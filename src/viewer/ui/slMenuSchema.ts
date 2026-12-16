@@ -149,6 +149,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
           { id: "tool-land", label: "Land Tool", shortcut: "Ctrl+5", actionId: "build.terrain", creatorOnly: true },
         ],
       },
+      { id: "build-upload", label: "Upload...", actionId: "build.upload.glb", creatorOnly: true },
       { id: "build-land-impact", label: "Show Land Impact Info", actionId: "build.options.landImpact" },
     ],
   },
@@ -236,15 +237,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
           { id: "imago-personal-light", label: "Personal Lighting (Local)...", actionId: "world.env.personalLighting" },
           { id: "imago-region-env", label: "Environment Editor (Sky & Ocean)...", actionId: "world.env.regionEditor", creatorOnly: true },
           { id: "imago-sky-ocean", label: "Imago Sky & Ocean Controls...", actionId: "world.env.inRealmPanel", creatorOnly: true },
-        ],
-      },
-      {
-        id: "imago-upload",
-        label: "Upload",
-        creatorOnly: true,
-        children: [
-          { id: "upload-glb", label: "Model (GLB / Mesh)...", actionId: "build.upload.glb", creatorOnly: true },
-          { id: "upload-xml", label: "SL XML Linkset...", actionId: "build.upload.slXml", creatorOnly: true },
         ],
       },
       { id: "imago-terrain", label: "Terrain / Land Editor...", actionId: "build.terrain", creatorOnly: true },
