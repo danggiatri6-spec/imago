@@ -122,7 +122,8 @@ describe("localAuthStore", () => {
     expect(imported.ok).toBe(true);
     expect(imported.importedAccounts).toBe(1);
     expect(imported.importedSettings).toBe(1);
-    // Importing a backup must not restore an authenticated session.\n    expect(loadTrustedSession()).toBeNull();
+    // Importing a backup must not restore an authenticated session.
+    expect(loadTrustedSession()).toBeNull();
     expect(loadUserPreferences(reg.user!.userId)?.flycamSpeed).toBe(12);
   });
 });
