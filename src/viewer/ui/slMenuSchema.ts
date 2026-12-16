@@ -82,6 +82,36 @@ export function isMenuItemEnabled(item: SlMenuItemNode, role: UserRole): boolean
  */
 export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
   {
+    id: "avatar",
+    label: "Avatar",
+    children: [
+      { id: "av-profile", label: "Profile", actionId: "me.profile" },
+      { id: "av-outfits", label: "Outfits", actionId: "me.appearance.outfit" },
+      { id: "av-shape", label: "Edit Shape...", actionId: "me.appearance.shape" },
+      { id: "av-hover", label: "Hover Height", actionId: "me.appearance.hover" },
+      {
+        id: "av-movement",
+        label: "Movement",
+        children: [
+          { id: "av-sit", label: "Sit Down / Stand Up", shortcut: "Alt+Shift+S", actionId: "me.movement.sitOrStand" },
+          { id: "av-fly", label: "Fly / Stop Flying", shortcut: "Home", actionId: "me.movement.fly" },
+          { id: "av-walk", label: "Walk / Run", actionId: "me.movement.walk" },
+        ],
+      },
+      { id: "av-camera", label: "Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
+      {
+        id: "av-health",
+        label: "Avatar Health",
+        children: [
+          { id: "av-stop-anim", label: "Stop Avatar Animations", shortcut: "Alt+Shift+A", actionId: "me.movement.stopAnim" },
+          { id: "av-posestand", label: "Pose Stand...", actionId: "me.appearance.poseStand" },
+        ],
+      },
+      { id: "av-snapshot", label: "Snapshot", shortcut: "Ctrl+Shift+S", actionId: "adv.snapshot" },
+      { id: "av-prefs", label: "Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },
+    ],
+  },
+  {
     id: "comm",
     label: "Comm",
     children: [
