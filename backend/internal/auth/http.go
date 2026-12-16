@@ -102,7 +102,7 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"status":"signed_out"})
 }
 
-func (s *Service) me(w http.ResponseWriter, r *http.Request) {
+func UserFromContext(ctx context.Context) (User, bool) {\n\tu, ok := ctx.Value(contextKey{}).(User)\n\treturn u, ok\n}\n\nfunc (s *Service) me(w http.ResponseWriter, r *http.Request) {
 	u, _ := r.Context().Value(contextKey{}).(User)
 	writeJSON(w, 200, u)
 }
