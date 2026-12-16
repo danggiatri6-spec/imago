@@ -975,7 +975,11 @@ export class LslScriptInstance {
           };
           if (Array.isArray(parsed)) return parsed.map(toLslJsonValue);
           if (parsed && typeof parsed === "object") {
-            return Object.entries(parsed).flatMap(([k, v]) => [k, toLslJsonValue(v)]);
+            const result: LslValue[] = [];
+            for (const [key, value] of Object.entries(parsed)) {
+              result.push(key, toLslJsonValue(value));
+            }
+            return result;
           }
           return [toLslJsonValue(parsed)];
         } catch {
