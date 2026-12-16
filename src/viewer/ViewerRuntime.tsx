@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
@@ -258,7 +259,7 @@ class ViewerErrorBoundary extends Component<{ children: ReactNode }, BoundarySta
     if (this.state.hasError) {
       return (
         <div className="viewer-fallback" role="alert">
-          <strong>3D Viewer encountered a rendering error</strong>
+          <strong>{t("3D Viewer encountered a rendering error")}</strong>
           <p>{this.state.message ?? "Please retry or return to the world catalogue."}</p>
         </div>
       );
@@ -2842,7 +2843,7 @@ export function ViewerRuntime({
       ) : (
         <>
       <ViewerErrorBoundary>
-        <Suspense fallback={<div className="viewer-fallback">Initializing 3D scene…</div>}>
+        <Suspense fallback={<div className="viewer-fallback">{t("Initializing 3D scene…")}</div>}>
           <Canvas
             key={canvasResetKey}
             onPointerMissed={handleMainCanvasDismiss}
@@ -3551,7 +3552,7 @@ export function ViewerRuntime({
 
       {!pureChatMode && underwaterState && underwaterState.submersionFactor > 0.02 && (
         <div
-          aria-label="Underwater optical absorption overlay"
+          aria-label={t("Underwater optical absorption overlay")}
           style={{
             position: "absolute",
             inset: 0,
@@ -4305,7 +4306,7 @@ export function ViewerRuntime({
           {publishModalOpen && publishReport && (
             <div
               role="dialog"
-              aria-label="Creator publish preflight panel"
+              aria-label={t("Creator publish preflight panel")}
               style={{
                 position: "absolute",
                 top: 64,
@@ -4322,12 +4323,12 @@ export function ViewerRuntime({
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <strong>🚀 创作者发布闭环检核</strong>
+                <strong>{t("🚀 创作者发布闭环检核")}</strong>
                 <button type="button" className="filter" onClick={() => setPublishModalOpen(false)}>✕</button>
               </div>
               {worldVisibility === "private" && (
                 <div style={{ marginBottom: 8 }}>
-                  <label style={{ display: "block", marginBottom: 4, opacity: 0.85 }}>私人空间邀请码</label>
+                  <label style={{ display: "block", marginBottom: 4, opacity: 0.85 }}>{t("私人空间邀请码")}</label>
                   <input
                     type="text"
                     value={publishInviteCode}
@@ -4389,8 +4390,8 @@ export function ViewerRuntime({
 
           {!landEditMode && !hintDismissed && slCameraMode === "follow" && (
             <div className="viewer-hint" role="status">
-              <span>WASD 移动 · 左键拖拽转镜头 · 滚轮或按 M 切第一人称</span>
-              <button type="button" className="filter" style={{ padding: "1px 6px", fontSize: 10 }} onClick={() => setHintDismissed(true)} title="隐藏底部操作提示">×</button>
+              <span>{t("WASD 移动 · 左键拖拽转镜头 · 滚轮或按 M 切第一人称")}</span>
+              <button type="button" className="filter" style={{ padding: "1px 6px", fontSize: 10 }} onClick={() => setHintDismissed(true)} title={t("隐藏底部操作提示")}>×</button>
             </div>
           )}
 
@@ -4439,7 +4440,7 @@ export function ViewerRuntime({
                 style={{ marginLeft: 8, padding: "4px 8px" }}
                 onClick={() => setAssetRetryKey((k) => k + 1)}
               >
-                Retry
+                {t("Retry")}
               </button>
             </div>
           )}
@@ -5096,7 +5097,7 @@ export function ViewerRuntime({
                 <div
                   className="avatar-radial-ring"
                   role="menu"
-                  aria-label="Avatar 环形菜单"
+                  aria-label={t("Avatar 环形菜单")}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="avatar-radial-title">{selectedPeerMenu.displayName}</div>
@@ -5358,7 +5359,7 @@ export function ViewerRuntime({
                 }}
               >
                 <div className="avatar-panel-header" style={{ marginBottom: 14 }}>
-                  <strong style={{ fontSize: 16 }}>👤 个人档案</strong>
+                  <strong style={{ fontSize: 16 }}>{t("👤 个人档案")}</strong>
                   <button
                     type="button"
                     className="filter"
@@ -5472,7 +5473,7 @@ export function ViewerRuntime({
                 </div>
 
                 <label style={{ display: "block", fontSize: 12, color: "#cbd5e1", marginBottom: 6 }}>
-                  个人介绍
+                  {t("个人介绍")}
                 </label>
                 <textarea
                   value={selfBio}
@@ -5570,7 +5571,7 @@ export function ViewerRuntime({
                 }}
               >
                 <div className="avatar-panel-header" style={{ marginBottom: 10 }}>
-                  <strong style={{ fontSize: 14 }}>🧍 身材编辑</strong>
+                  <strong style={{ fontSize: 14 }}>{t("🧍 身材编辑")}</strong>
                   <button
                     type="button"
                     className="filter"
@@ -5602,7 +5603,7 @@ export function ViewerRuntime({
 
                 <label style={{ display: "block", fontSize: 12, marginBottom: 8 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                    <span>身高比例</span>
+                    <span>{t("身高比例")}</span>
                     <span>{(avatarBodyShape.heightScale * 100).toFixed(0)}%</span>
                   </div>
                   <input
@@ -5620,7 +5621,7 @@ export function ViewerRuntime({
 
                 <label style={{ display: "block", fontSize: 12, marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                    <span>肩宽 / 体宽</span>
+                    <span>{t("肩宽 / 体宽")}</span>
                     <span>{(avatarBodyShape.widthScale * 100).toFixed(0)}%</span>
                   </div>
                   <input
@@ -5668,14 +5669,14 @@ export function ViewerRuntime({
               <div
                 className="avatar-panel avatar-center-modal avatar-profile-large"
                 role="dialog"
-                aria-label="Avatar 个人档案"
+                aria-label={t("Avatar 个人档案")}
                 style={{
                   background: "rgba(15, 23, 34, 0.9)",
                   backdropFilter: "blur(14px)",
                 }}
               >
                 <div className="avatar-panel-header" style={{ marginBottom: 14 }}>
-                  <strong style={{ fontSize: 16 }}>👤 个人档案</strong>
+                  <strong style={{ fontSize: 16 }}>{t("👤 个人档案")}</strong>
                   <button
                     type="button"
                     className="filter"
@@ -5743,7 +5744,7 @@ export function ViewerRuntime({
                     marginBottom: 12,
                   }}
                 >
-                  <div style={{ fontSize: 10, color: "#94a3b8", marginBottom: 3 }}>个人介绍</div>
+                  <div style={{ fontSize: 10, color: "#94a3b8", marginBottom: 3 }}>{t("个人介绍")}</div>
                   {selectedPeerProfile.bio}
                   {isPendingFriend && (
                     <div
@@ -5778,7 +5779,7 @@ export function ViewerRuntime({
                     type="button"
                     className="primary"
                     style={{ fontSize: 16, padding: "7px 6px" }}
-                    title="私聊 (IM)"
+                    title={t("私聊 (IM)")}
                     aria-label="私聊"
                     onClick={() => {
                       const peer = selectedPeerProfile;
@@ -5844,15 +5845,15 @@ export function ViewerRuntime({
                 zIndex: 45,
                 padding: 12,
               }}
-              aria-label="Create Landmark"
+              aria-label={t("Create Landmark")}
             >
               <div className="avatar-panel-header" style={{ marginBottom: 8 }}>
-                <strong>📍 创建当前位置地标</strong>
+                <strong>{t("📍 创建当前位置地标")}</strong>
                 <button
                   type="button"
                   className="filter"
                   onClick={() => setCreateLandmarkOpen(false)}
-                  aria-label="Close landmark dialog"
+                  aria-label={t("Close landmark dialog")}
                 >
                   ×
                 </button>
@@ -5893,7 +5894,7 @@ export function ViewerRuntime({
                   style={{ fontSize: 12 }}
                   onClick={() => setCreateLandmarkOpen(false)}
                 >
-                  取消
+                  {t("取消")}
                 </button>
               </div>
             </div>
