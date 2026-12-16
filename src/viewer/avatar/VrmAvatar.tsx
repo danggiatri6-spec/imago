@@ -888,14 +888,14 @@ export function VrmAvatar({
         const entry = getMakeHumanEntryById(makehumanBodyId);
         onMetaLoaded?.({
           title: entry?.name ?? "MakeHuman Base Body",
-          version: "CC0-1.0",
+          version: "unknown",
           authors: ["MakeHuman Community"],
         });
         onStateChange?.("loaded");
       })
       .catch((err) => {
         if (cancelled) return;
-        onStateChange?.("error", err instanceof Error ? err.message : String(err));
+        onStateChange?.("failed", err instanceof Error ? err.message : String(err));
       });
     return () => {
       cancelled = true;
