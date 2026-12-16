@@ -22,8 +22,10 @@ const _poseEuler = new THREE.Euler();
 const _deltaQuat = new THREE.Quaternion();
 const _targetQuat = new THREE.Quaternion();
 
-// MakeHuman mh_base_body.obj rests in A-pose (~38 deg down from horizontal T-pose)
-const A_POSE_ARM_CORRECTION = 0.66;
+// MakeHuman mh_base_body.obj arms rest in A-pose (~38 deg down from horizontal T-pose)
+const A_POSE_COMPENSATION = 0.66;
+const _armCompLeft = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, A_POSE_COMPENSATION));
+const _armCompRight = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -A_POSE_COMPENSATION));
 
 export function createMakeHumanRig(): MakeHumanRigInstance {
   const root = new THREE.Group();
@@ -43,14 +45,10 @@ export function createMakeHumanRig(): MakeHumanRigInstance {
     x: number,
     y: number,
     z: number,
-    restZ = 0,
   ): THREE.Bone => {
     const b = new THREE.Bone();
     b.name = name;
     b.position.set(x, y, z);
-    if (restZ !== 0) {
-      b.quaternion.setFromEuler(new THREE.Euler(0, 0, restZ));
-    }
     parent.add(b);
     bones[id] = b;
     restQuats[id] = b.quaternion.clone();
@@ -67,12 +65,12 @@ export function createMakeHumanRig(): MakeHumanRigInstance {
   makeBone("head", "mHead", neck, 0, 0.10, 0);
 
   // Left arm (+X in +Z-forward local space)
-  const lUpper = makeBone("leftUpperArm", "mShoulderLeft", chest, 0.17, 0.16, 0, A_POSE_ARM_CORRECTION);
+  const lUpper = makeBone("leftUpperArm", "mShoulderLeft", chest, 0.17, 0.16, 0);
   const lLower = makeBone("leftLowerArm", "mElbowLeft", lUpper, 0.19, -0.17, 0);
   makeBone("leftHand", "mWristLeft", lLower, 0.17, -0.15, 0);
 
   // Right arm (-X in +Z-forward local space)
-  const rUpper = makeBone("rightUpperArm", "mShoulderRight", chest, -0.17, 0.16, 0, -A_POSE_ARM_CORRECTION);
+  const rUpper = makeBone("rightUpperArm", "mShoulderRight", chest, -0.17, 0.16, 0);
   const rLower = makeBone("rightLowerArm", "mElbowRight", rUpper, -0.19, -0.17, 0);
   makeBone("rightHand", "mWristRight", rLower, -0.17, -0.15, 0);
 
@@ -130,8 +128,9 @@ export function attachMakeHumanSkinning(
     let b1 = pelvisIdx;
     let w1 = 0;
 
-    // 1. Arms: lateral vertices in upper body
-    if (absX > 0.16 && y > 0.72 && y < 1.56) {
+    // 1. Arms: only vertices above the armpit-to-wrist diagonal (excludes wide tunic hems/skirts)
+    const armFloorY = 1.24 - Math.max(0, absX - 0.18) * 0.95;
+    if (absX > 0.18 && y >= armFloorY && y < 1.56) {
       const upperIdx = isLeft ? boneIndexMap.leftUpperArm : boneIndexMap.rightUpperArm;
       const lowerIdx = isLeft ? boneIndexMap.leftLowerArm : boneIndexMap.rightLowerArm;
       const handIdx = isLeft ? boneIndexMap.leftHand : boneIndexMap.rightHand;
@@ -264,11 +263,16 @@ export function applyMakeHumanSlAnimationFrame(
       "bvh-yup",
     );
     for (const [id, q] of Object.entries(bvhQuats) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
-      if (id === "pelvis") continue;
       const bone = rig.bones[id];
       const rest = rig.restQuats[id];
       if (!bone || !rest) continue;
       _targetQuat.copy(rest).multiply(q);
+      // Compensate for MakeHuman's A-pose arm rest angle vs SL BVH T-pose
+      if (id === "leftUpperArm") {
+        _targetQuat.multiply(_armCompLeft);
+      } else if (id === "rightUpperArm") {
+        _targetQuat.multiply(_armCompRight);
+      }
       bone.quaternion.slerp(_targetQuat, alpha);
     }
     return;

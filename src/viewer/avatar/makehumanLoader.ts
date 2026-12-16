@@ -155,10 +155,21 @@ function fitObjTextWithMhclo(
     .join("\n");
 }
 
+function cloneGroupWithGeometries(src: THREE.Group): THREE.Group {
+  const cloned = src.clone(true);
+  cloned.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry) {
+      mesh.geometry = mesh.geometry.clone();
+    }
+  });
+  return cloned;
+}
+
 async function loadObjTemplate(relativePath: string, mhcloPath?: string): Promise<THREE.Group> {
   const cacheKey = mhcloPath ? `${relativePath}::${mhcloPath}` : relativePath;
   const cached = objCache.get(cacheKey);
-  if (cached) return cached.clone(true);
+  if (cached) return cloneGroupWithGeometries(cached);
 
   const loader = new OBJLoader();
   const url = getMakeHumanAssetUrl(relativePath);
@@ -186,7 +197,7 @@ async function loadObjTemplate(relativePath: string, mhcloPath?: string): Promis
   }
 
   objCache.set(cacheKey, group);
-  return group.clone(true);
+  return cloneGroupWithGeometries(group);
 }
 
 async function loadTextureCached(relativePath: string): Promise<THREE.Texture | null> {
