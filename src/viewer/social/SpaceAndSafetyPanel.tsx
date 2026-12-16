@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useState } from "react";
 import type { MirrorQualityMode } from "./InteractiveMirror";
 import {
@@ -191,7 +192,7 @@ export function SpaceAndSafetyPanel({
 
       {/* 1. Three-Tier Space Teleport (Room / Town / Private Land) */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">三层空间一键传送 (Room / Town / Land)</p>
+        <p className="avatar-panel-label">{t("三层空间一键传送 (Room / Town / Land)")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {SPACE_TIER_CONFIGS.map((tier) => {
             const active = spaceTier === tier.id;
@@ -302,7 +303,7 @@ export function SpaceAndSafetyPanel({
             </div>
           )}
           <p className="muted" style={{ fontSize: 10, margin: "4px 0 0", color: "#fbbf24" }}>
-            🚫 防传送保护已锁定：其他人无法直接传送到你的 Chatroom
+            {t("🚫 防传送保护已锁定：其他人无法直接传送到你的 Chatroom")}
           </p>
         </div>
       )}
@@ -343,7 +344,7 @@ export function SpaceAndSafetyPanel({
 
       {/* 3. Interactive Mirror Controls */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">场景互动落地镜 (Mirror)</p>
+        <p className="avatar-panel-label">{t("场景互动落地镜 (Mirror)")}</p>
         <div className="avatar-chip-row">
           {(
             [
@@ -370,7 +371,7 @@ export function SpaceAndSafetyPanel({
 
       {/* 4. Safety Shield & Personal Space Bubble */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">安全盾 (Safety Shield · 防炸房)</p>
+        <p className="avatar-panel-label">{t("安全盾 (Safety Shield · 防炸房)")}</p>
         <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
           {(
             [
@@ -392,7 +393,7 @@ export function SpaceAndSafetyPanel({
 
         <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12 }}>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>个人空间泡泡 (1.25m 防贴脸穿模)</span>
+            <span>{t("个人空间泡泡 (1.25m 防贴脸穿模)")}</span>
             <input
               type="checkbox"
               checked={safety.personalSpaceBubble}
@@ -402,7 +403,7 @@ export function SpaceAndSafetyPanel({
             />
           </label>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>屏蔽陌生人自定义 Shader</span>
+            <span>{t("屏蔽陌生人自定义 Shader")}</span>
             <input
               type="checkbox"
               checked={safety.blockStrangerShaders}
@@ -432,7 +433,7 @@ export function SpaceAndSafetyPanel({
             />
           </label>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>自动隐藏 Very Poor 超标模型</span>
+            <span>{t("自动隐藏 Very Poor 超标模型")}</span>
             <input
               type="checkbox"
               checked={safety.hideVeryPoorAvatars}
