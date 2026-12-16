@@ -228,13 +228,6 @@ export const FAVORITE_CATEGORY_META: Array<{ id: FavoriteCategory; label: string
 
 export function createDefaultFavorites(): FavoriteItem[] {
   const bodies: FavoriteBodyItem[] = [
-    ...FREE_VRM_AVATARS.map((vrm) => ({
-      id: `fav-body-${vrm.id}`,
-      category: "body" as const,
-      name: vrm.name,
-      subtitle: `${vrm.labelZh} · ${vrm.license}`,
-      vrmUrl: vrm.url,
-    })),
     ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category === "bodies").map((mh) => ({
       id: `fav-body-${mh.id}`,
       category: "body" as const,
@@ -242,6 +235,13 @@ export function createDefaultFavorites(): FavoriteItem[] {
       subtitle: `MakeHuman 身体素体 (bodies/) · ${mh.license}`,
       vrmUrl: "ruth-max://maxwell",
       makehumanId: mh.id,
+    })),
+    ...FREE_VRM_AVATARS.map((vrm) => ({
+      id: `fav-body-${vrm.id}`,
+      category: "body" as const,
+      name: vrm.name,
+      subtitle: `${vrm.labelZh} · ${vrm.license}`,
+      vrmUrl: vrm.url,
     })),
     {
       id: "fav-body-default-humanoid",
@@ -260,8 +260,17 @@ export function createDefaultFavorites(): FavoriteItem[] {
     eyes: "MakeHuman 眼眉五官 (eyes/)",
   };
 
-  // Include ALL modular 3D clothing, head/back accessories, handheld props, color themes, and MakeHuman CC0 items
+  // Include ALL MakeHuman CC0 items first, followed by modular 3D clothing, accessories, props, and color themes
   const clothing: FavoriteClothingItem[] = [
+    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies").map((mh) => ({
+      id: `fav-mh-${mh.id}`,
+      category: "clothing" as const,
+      name: mh.name,
+      subtitle: `${mhCategoryLabel[mh.category]} · ${mh.license}`,
+      kind: "makehuman" as const,
+      makehumanId: mh.id,
+      makehumanCategory: mh.category,
+    })),
     ...AVATAR_ACCESSORIES.map((acc) => ({
       id: `fav-cloth-${acc.id}`,
       category: "clothing" as const,
@@ -282,15 +291,6 @@ export function createDefaultFavorites(): FavoriteItem[] {
       subtitle: "服装配色染色主题",
       kind: "theme" as const,
       themeId: theme.id,
-    })),
-    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies").map((mh) => ({
-      id: `fav-mh-${mh.id}`,
-      category: "clothing" as const,
-      name: mh.name,
-      subtitle: `${mhCategoryLabel[mh.category]} · ${mh.license}`,
-      kind: "makehuman" as const,
-      makehumanId: mh.id,
-      makehumanCategory: mh.category,
     })),
   ];
 

@@ -257,7 +257,7 @@ export function FavoritesAndSearchPanel({
   return (
     <aside className="avatar-panel" aria-label={t("Favorites and People/Places Search")}>
       <div className="avatar-panel-header">
-        <strong>{activeTab === "favorites" ? "收藏夹 (身体·服饰·物体·地标·贴图)" : "搜索 (人物 · 地点)"}</strong>
+        <strong>{activeTab === "favorites" ? "库存 / 收藏夹 (Inventory)" : "搜索 (人物 · 地点)"}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close panel")}>
           ×
         </button>
