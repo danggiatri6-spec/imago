@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/danggiatri6-spec/imago/backend/internal/auth"
 )
 
 func main() {
@@ -37,7 +39,12 @@ func main() {
 		_, _ = w.Write([]byte("{\"status\":\"ready\"}"))
 	})
 
-	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	cookieSecure, err := strconv.ParseBool(env("IMAGO_COOKIE_SECURE", "true"))
+	if err != nil { log.Fatal("IMAGO_COOKIE_SECURE must be true or false") }
+	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, SessionTTL: 30*24*time.Hour}
+	authService.RegisterRoutes(mux)
+
+	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5*time.Second}
 	go func() {
 		log.Printf("Imago API listening on %s", addr)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) { log.Fatalf("http server: %v", err) }
