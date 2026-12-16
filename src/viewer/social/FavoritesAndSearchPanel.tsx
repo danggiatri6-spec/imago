@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import type {
   AssetLoadState,
@@ -370,10 +371,10 @@ export function FavoritesAndSearchPanel({
               </div>
 
               {vrmaLoadState === "loading" && (
-                <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>正在加载 VRMA 动作…</p>
+                <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>{t("正在加载 VRMA 动作…")}</p>
               )}
               {vrmLoadState === "loading" && (
-                <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>正在加载 VRM 身体…</p>
+                <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>{t("正在加载 VRM 身体…")}</p>
               )}
               {vrmMeta && (
                 <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>
@@ -481,7 +482,7 @@ export function FavoritesAndSearchPanel({
               {hasCustomVrm && nativeWearables.length > 0 && (
                 <div style={{ marginTop: 6 }}>
                   <p className="avatar-panel-label" style={{ marginBottom: 4 }}>
-                    VRM 自带服饰部件 (点击卸下/穿回)
+                    {t("VRM 自带服饰部件 (点击卸下/穿回)")}
                   </p>
                   <div className="avatar-chip-row">
                     {nativeWearables.map((mesh) => {
@@ -532,7 +533,7 @@ export function FavoritesAndSearchPanel({
           {/* TEXTURE TAB EXTRAS */}
           {favCategory === "texture" && (
             <div className="avatar-panel-section" style={{ marginBottom: 8 }}>
-              <p className="avatar-panel-label">应用贴图到 SL 地形高度层</p>
+              <p className="avatar-panel-label">{t("应用贴图到 SL 地形高度层")}</p>
               <div className="avatar-chip-row">
                 {([0, 1, 2, 3] as const).map((idx) => (
                   <button
@@ -749,7 +750,7 @@ export function FavoritesAndSearchPanel({
                 style={{ width: "100%", fontSize: 12, padding: "7px 10px" }}
                 onClick={onOpenCreatorMenu}
               >
-                ✨ 打开创造者菜单（导入 .glb 模型）
+                {t("✨ 打开创造者菜单（导入 .glb 模型）")}
               </button>
             </div>
           )}
