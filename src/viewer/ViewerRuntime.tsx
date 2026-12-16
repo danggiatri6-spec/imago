@@ -4298,7 +4298,9 @@ export function ViewerRuntime({
                     const nextActive = !showroomStore.getState().creatorModeActive;
                     showroomStore.setCreatorModeActive(nextActive);
                     if (nextActive) {
-                      setBuildFloaterOpen(true);
+                      // Entering Creator Mode changes the workspace only.
+                      // The object editor opens explicitly via Build / 5-Tab Build.
+                      setBuildFloaterOpen(false);
                       setInteractionNotice("⚡ 已进入独立 Creator 工作模式（支持建造/地形/海洋天空布展）");
                     } else {
                       setBuildFloaterOpen(false);
@@ -4990,7 +4992,7 @@ export function ViewerRuntime({
           />
 
           <ObjectEditPanel
-            open={(buildFloaterOpen || Boolean(selectedObjectId)) && showroomPerms.allowCreateObjects}
+            open={buildFloaterOpen && showroomPerms.allowCreateObjects}
             uploadRequest={uploadRequest}
             item={placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null}
             canUndo={historyMeta.canUndo}
