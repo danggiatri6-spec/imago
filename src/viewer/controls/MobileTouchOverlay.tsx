@@ -1406,7 +1406,6 @@ export function MobileTouchOverlay({
                         </div>
                         <small>
                           [{place.privacy}] {place.subtitle}
-                          {match.sharedTags.length > 0 ? ` · ${match.sharedTags.join("/")}` : ""}
                         </small>
                       </button>
                     ))}
