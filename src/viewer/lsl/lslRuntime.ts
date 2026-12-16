@@ -599,20 +599,37 @@ export class LslScriptInstance {
         this.host.callbacks.updateObject(this.objectId, { desc: lslToString(args[0]) });
         return 0;
       case "llGetPos":
+      case "llGetLocalPos":
         return makeVec(info.pos[0], info.pos[1], info.pos[2]);
       case "llSetPos":
+      case "llSetLocalPos":
       case "llSetRegionPos": {
         const v = lslToVector(args[0]);
         this.host.callbacks.updateObject(this.objectId, { pos: [v.x, v.y, v.z] });
         return 1;
       }
       case "llGetRot":
+      case "llGetLocalRot":
         return makeRot(info.rot[0], info.rot[1], info.rot[2], info.rot[3]);
-      case "llSetRot": {
+      case "llSetRot":
+      case "llSetLocalRot": {
         const r = lslToRot(args[0]);
         this.host.callbacks.updateObject(this.objectId, { rot: [r.x, r.y, r.z, r.s] });
         return 0;
       }
+      case "llVolumeDetect":
+        return 0;
+      case "llGetAgentSize": {
+        const id = lslToString(args[0]);
+        const av = this.host.callbacks.getAvatarInfo?.(id);
+        return av ? makeVec(0.45, 0.6, 1.73) : makeVec(0, 0, 0);
+      }
+      case "llGetInventoryNumber":
+        return 0;
+      case "llGetInventoryName":
+        return "";
+      case "llGiveInventory":
+        return 0;
       case "llGetScale":
         return makeVec(info.scale[0], info.scale[1], info.scale[2]);
       case "llSetScale": {
@@ -1299,6 +1316,20 @@ export class LslHostManager {
   public dispatchChanged(objectId: string, changeMask: number): void {
     for (const inst of this.getScriptsForObject(objectId)) {
       inst.dispatchEvent("changed", [changeMask]);
+    }
+  }
+
+  public dispatchCollisionStart(
+    objectId: string,
+    avatarId: string,
+    avatarName: string,
+    avatarPos: [number, number, number] = [0, 0, 0],
+  ): void {
+    const detected: DetectedAgentContext[] = [
+      { key: avatarId, name: avatarName, pos: avatarPos, rot: [0, 0, 0, 1] },
+    ];
+    for (const inst of this.getScriptsForObject(objectId)) {
+      inst.dispatchEvent("collision_start", [1], detected);
     }
   }
 
