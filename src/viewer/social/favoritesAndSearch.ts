@@ -51,6 +51,7 @@ export interface FavoriteObjectItem {
   subtitle: string;
   objectKind: PlaceableObjectKind;
   accentHex: string;
+  storedObject?: PlacedWorldObject;
 }
 
 export const CREATOR_LIGHT_CATALOG: Array<{
