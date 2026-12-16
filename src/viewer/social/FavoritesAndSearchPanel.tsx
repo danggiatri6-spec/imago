@@ -1,18 +1,10 @@
 import { t } from "../../i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   AssetLoadState,
-  AvatarExpressionPreset,
-  AvatarGesturePreset,
-  VrmMetaSummary,
 } from "../../types";
 import {
-  type AvatarAccessoryId,
-  getWearableSpec,
-  type OutfitThemeId,
-  type VrmNativeWearableMesh,
 } from "../avatar/freeAvatarCatalogue";
-import { validateVrmaFile, validateVrmFile } from "../avatar/vrmUtils";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 import {
@@ -59,37 +51,6 @@ export interface FavoritesAndSearchPanelProps {
   onClose: () => void;
   favorites: FavoriteItem[];
   placedObjects: PlacedWorldObject[];
-  // Unified Body (VRM / VRMA / Expression / Gesture) props
-  activeVrmUrl: string | null;
-  vrmMeta: VrmMetaSummary | null;
-  vrmLoadState: AssetLoadState;
-  vrmError: string | null;
-  vrmaClipName: string | null;
-  vrmaLoadState: AssetLoadState;
-  vrmaError: string | null;
-  hasVrma: boolean;
-  vrmaPlaying: boolean;
-  expression: AvatarExpressionPreset;
-  gesture: AvatarGesturePreset;
-  onSelectLocalVrm: (file: File) => void;
-  onSelectVrmUrl: (url: string) => void;
-  onSelectLocalVrma: (file: File) => void;
-  onToggleVrmaPlaying: () => void;
-  onClearVrma: () => void;
-  onChangeExpression: (next: AvatarExpressionPreset) => void;
-  onChangeGesture: (next: AvatarGesturePreset) => void;
-  // Unified Clothing (Outfits / Accessories / Props / Native VRM meshes / Unequip All) props
-  activeOutfitTheme: OutfitThemeId;
-  baseOutfitEquipped: boolean;
-  equippedAccessories: AvatarAccessoryId[];
-  equippedMakehumanIds?: string[];
-  nativeWearables: VrmNativeWearableMesh[];
-  hiddenVrmMeshIds: string[];
-  onToggleBaseOutfit: () => void;
-  onToggleAccessory: (id: AvatarAccessoryId) => void;
-  onChangeOutfitTheme: (next: OutfitThemeId) => void;
-  onToggleNativeWearable: (meshId: string) => void;
-  onUnequipAll: () => void;
   // Favorites & Search actions
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
@@ -101,6 +62,7 @@ export interface FavoritesAndSearchPanelProps {
   requestedFavCategory?: FavoriteCategory | null;
   onSaveCurrentLandmark: (name: string) => void;
   onSavePlaceAsLandmark: (place: DirectoryPlace) => void;
+  onApplySkin?: (item: FavoriteBodyItem) => void;
   onApplyTexture: (layerIndex: 0 | 1 | 2 | 3, presetId: TerrainTexturePresetId, label: string) => void;
   onRemoveFavorite: (id: string) => void;
   onPreviewPersonAvatar: (person: DirectoryPerson) => void;
@@ -124,23 +86,6 @@ export function FavoritesAndSearchPanel({
   favorites,
   placedObjects,
   activeVrmUrl,
-  vrmMeta,
-  vrmLoadState,
-  vrmError,
-  vrmaClipName,
-  vrmaLoadState,
-  vrmaError,
-  hasVrma,
-  vrmaPlaying,
-  expression,
-  gesture,
-  onSelectLocalVrm,
-  onSelectVrmUrl,
-  onSelectLocalVrma,
-  onToggleVrmaPlaying,
-  onClearVrma,
-  onChangeExpression,
-  onChangeGesture,
   activeOutfitTheme,
   baseOutfitEquipped,
   equippedAccessories,
@@ -611,7 +556,8 @@ export function FavoritesAndSearchPanel({
                     type="button"
                     className="filter"
                     style={{ fontSize: 11, flexShrink: 0 }}
-                    onClick={() => onApplyTexture(targetTextureLayer, texItem.presetId, texItem.name)}
+                    disabled={!texItem.presetId}
+                    onClick={() => { if (texItem.presetId) onApplyTexture(targetTextureLayer, texItem.presetId, texItem.name); }}
                   >
                     应用 L{targetTextureLayer + 1}
                   </button>
