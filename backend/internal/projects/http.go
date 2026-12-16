@@ -39,7 +39,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	var projects []Project
 	query := `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects ORDER BY updated_at DESC LIMIT 200`
 	args := []any{}
-	if u.EffectiveRole == "creator" { query = `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE owner_user_id=$1 OR status='published' ORDER BY updated_at DESC LIMIT 200`; args = append(args,u.ID) }
+	if u.EffectiveRole == "creator" { query = `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE (owner_user_id=$1 AND status <> 'deletion_pending') OR status='published' ORDER BY updated_at DESC LIMIT 200`; args = append(args,u.ID) }
 	if u.EffectiveRole == "player" { query = `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE status='published' ORDER BY updated_at DESC LIMIT 200` }
 	result, err := h.DB.Query(r.Context(),query,args...)
 	if err != nil { fail(w,500,"could not list projects"); return }
@@ -76,7 +76,10 @@ func (h *Handler) get(w http.ResponseWriter,r *http.Request) {
 
 func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return}
-	p,err:=h.find(r);if err!=nil{fail(w,404,"project not found");return}
+	p,err:=h.find(r);if err!=nil{
+		if errors.Is(err,pgx.ErrNoRows){fail(w,404,"project not found")}else{fail(w,500,"could not load project")}
+		return
+	}
 	if !canManage(u.EffectiveRole,p.OwnerUserID,u.ID){fail(w,404,"project not found");return}
 	var in struct { Name *string `json:"name"`; Status *string `json:"status"` }
 	if !decode(w,r,&in){return}
@@ -90,7 +93,10 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 
 func (h *Handler) archive(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return}
-	p,err:=h.find(r);if err!=nil{fail(w,404,"project not found");return}
+	p,err:=h.find(r);if err!=nil{
+		if errors.Is(err,pgx.ErrNoRows){fail(w,404,"project not found")}else{fail(w,500,"could not load project")}
+		return
+	}
 	if !canManage(u.EffectiveRole,p.OwnerUserID,u.ID){fail(w,404,"project not found");return}
 	_,err=h.DB.Exec(r.Context(),`UPDATE imago_projects SET status='deletion_pending',updated_at=now() WHERE id=$1`,p.ID)
 	if err!=nil{fail(w,500,"could not archive project");return}
