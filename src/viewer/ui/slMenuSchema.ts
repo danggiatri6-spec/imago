@@ -126,7 +126,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "World",
     children: [
       { id: "world-minimap", label: "Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
-      { id: "world-map", label: "World Map", shortcut: "Ctrl+M", actionId: "world.map" },
       { id: "world-landmark", label: "Landmark This Place", actionId: "world.landmark" },
       { id: "world-home", label: "Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
       { id: "world-about", label: "Parcel Details", actionId: "world.aboutLand" },
@@ -161,24 +160,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
       },
       { id: "build-upload", label: "Upload...", actionId: "build.upload.glb", creatorOnly: true },
       { id: "build-land-impact", label: "Show Land Impact Info", actionId: "build.options.landImpact" },
-    ],
-  },
-  {
-    id: "content",
-    label: "Content",
-    children: [
-      { id: "content-search", label: "Search", shortcut: "Ctrl+F", disabled: true },
-      { id: "content-market", label: "SL Marketplace", disabled: true },
-      { id: "content-market-data", label: "L$ Market Data", disabled: true },
-      { id: "content-script-library", label: "Script Library", disabled: true },
-      { id: "content-community", label: "SL Community (blogs, forums, news)", disabled: true },
-      { id: "content-firestorm-blog", label: "Firestorm Blog", disabled: true },
-      { id: "content-primfeed", label: "Firestorm Primfeed", disabled: true },
-      { id: "content-flickr", label: "Firestorm Flickr", disabled: true },
-      { id: "content-youtube", label: "Firestorm YouTube", disabled: true },
-      { id: "content-twitter", label: "Firestorm Twitter", disabled: true },
-      { id: "content-plurk", label: "Firestorm Plurk", disabled: true },
-      { id: "content-motd", label: "Message of the day", disabled: true },
     ],
   },
   {
