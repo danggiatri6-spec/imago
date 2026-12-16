@@ -89,6 +89,21 @@ export async function fetchAdminUsers(options: WorldApiRequestOptions = {}): Pro
 export function updateAdminUser(id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }, options: WorldApiRequestOptions = {}): Promise<void> {
   return adminRequest<void>(`/users/${encodeURIComponent(id)}`, "PATCH", changes, options);
 }
+
+export async function fetchDeletedInventoryIds(options: WorldApiRequestOptions = {}): Promise<string[]> {
+  if (!isApiConfigured(options.baseUrl)) return [];
+  const payload = await requestJson<{ deletedIds?: string[] }>("/users/me/inventory/deleted", options);
+  return Array.isArray(payload.deletedIds) ? payload.deletedIds.filter((x): x is string => typeof x === "string") : [];
+}
+
+export async function deleteInventoryItemOnBackend(itemId: string, options: WorldApiRequestOptions = {}): Promise<void> {
+  if (!isApiConfigured(options.baseUrl)) return;
+  await requestJson<{ deletedIds?: string[] }>("/users/me/inventory/deleted", {
+    ...options,
+    method: "POST",
+    body: { itemId },
+  });
+}
 export function revokeAdminUserSessions(id: string, options: WorldApiRequestOptions = {}): Promise<{ revoked: number }> {
   return adminRequest<{ revoked: number }>(`/users/${encodeURIComponent(id)}/sessions/revoke`, "POST", {}, options);
 }

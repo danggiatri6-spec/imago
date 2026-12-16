@@ -31,6 +31,11 @@ import {
   saveMeshBlobToDb,
 } from "../services/meshAssetDb";
 import {
+  deleteInventoryItemOnBackend,
+  fetchDeletedInventoryIds,
+  isApiConfigured,
+} from "../services/worldApi";
+import {
   loadSyncedWorldVisibility,
   loadTrustedSession,
   saveSyncedWorldVisibility,
@@ -638,6 +643,26 @@ export function ViewerRuntime({
       return defaults;
     }
   });
+
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    let cancelled = false;
+    void fetchDeletedInventoryIds()
+      .then((remoteDeletedIds) => {
+        if (cancelled || remoteDeletedIds.length === 0) return;
+        for (const id of remoteDeletedIds) {
+          persistDeletedFavoriteId(id);
+        }
+        const remoteSet = new Set(remoteDeletedIds);
+        setFavorites((prev) => prev.filter((item) => !remoteSet.has(item.id)));
+      })
+      .catch(() => {
+        // Offline or unauthenticated: localStorage deleted list still applies
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [createLandmarkOpen, setCreateLandmarkOpen] = useState(false);
   const [topLandmarkExpanded, setTopLandmarkExpanded] = useState(false);
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
@@ -6568,6 +6593,7 @@ export function ViewerRuntime({
             }}
             onRemoveFavorite={(id) => {
               persistDeletedFavoriteId(id);
+              void deleteInventoryItemOnBackend(id).catch(() => {});
               const removed = favorites.find((item) => item.id === id);
               if (removed && "makehumanId" in removed && removed.makehumanId) {
                 const mhId = removed.makehumanId;
