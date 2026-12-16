@@ -68,7 +68,6 @@ import {
 } from "./avatar/avatarStyleConverter";
 import { SocialChatVoicePanel } from "./social/SocialChatVoicePanel";
 import { resolveChatFaceFocusTarget, type ChatPartnerTarget } from "./social/chatFocusPolicy";
-import { DesktopRightJoystick } from "./controls/DesktopRightJoystick";
 import {
   MobileTouchOverlay,
   createEmptyMobileTouchInput,
@@ -392,10 +391,8 @@ function resolveInRealmWaterTint(
 export function ViewerRuntime({
   worldId,
   title,
-  isDemo = false,
   manifest = DEFAULT_DEMO_SCENE,
   budget = DEFAULT_PERFORMANCE_BUDGET,
-  allowFirstPerson = true,
   showHud = true,
   defaultVrmUrl = null,
   sessionUserId = null,
@@ -584,7 +581,7 @@ export function ViewerRuntime({
   const baselineTrackerRef = useRef<PerformanceBaselineTracker>(new PerformanceBaselineTracker(60));
   const [perfBaseline, setPerfBaseline] = useState<PerformanceBaselineSnapshot | null>(null);
   const [underwaterState, setUnderwaterState] = useState<UnderwaterCameraState | null>(null);
-  const [underwaterPreset] = useState<UnderwaterOpticalPresetId>(
+  const [underwaterPreset, setUnderwaterPreset] = useState<UnderwaterOpticalPresetId>(
     initialPrefs?.underwaterPreset ?? "tropical-clear",
   );
   const [trustedSession] = useState<TrustedSessionUser | null>(() =>
@@ -593,16 +590,13 @@ export function ViewerRuntime({
   const [worldVisibility] = useState<WorldVisibility>(() =>
     typeof window === "undefined" ? "public" : loadSyncedWorldVisibility(title),
   );
-  const [multiplayerEnabled] = useState(
+  const [multiplayerEnabled, setMultiplayerEnabled] = useState(
     initialPrefs?.multiplayerEnabled ?? true,
   );
   const [, setRemotePeerCount] = useState(0);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishInviteCode, setPublishInviteCode] = useState("WORLD-2026");
   const [publishReport, setPublishReport] = useState<CreatorPublishReport | null>(null);
-  const [publishedAtIso, setPublishedAtIso] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : (loadPublishedRecord(title)?.publishedAtIso ?? null),
-  );
   const [metrics, setMetrics] = useState<RenderMetrics>({
     drawCalls: 0,
     triangles: 0,
@@ -861,7 +855,7 @@ export function ViewerRuntime({
           pos: [obj?.x ?? 0, obj?.y ?? 0, obj?.z ?? 0],
           rot: [0, 0, 0, 1],
           scale: [obj?.scale ?? 1, obj?.scale ?? 1, obj?.scale ?? 1],
-          color: obj?.color ?? obj?.accentHex ?? "#ffffff",
+          color: obj?.accentHex ?? "#ffffff",
           alpha: 1,
           hoverText: "",
           linkNumber: 1,
@@ -1771,7 +1765,6 @@ export function ViewerRuntime({
         return;
       }
       if (
-        slBottomPopover ||
         envPanelOpen ||
         cameraPanelOpen ||
         spacePanelOpen ||
@@ -4059,7 +4052,7 @@ export function ViewerRuntime({
                     setSelfBodyEditorOpen(true);
                     break;
                   case "me.appearance.outfit":
-                    setAvatarStudioTabRequest({ tab: "wardrobe", nonce: Date.now() });
+                    setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
                     setAvatarStudioOpen(true);
                     break;
                   case "me.appearance.hover":
@@ -4622,7 +4615,7 @@ export function ViewerRuntime({
             userOwnedItemCount={filterUserPlacedObjects(placedObjects, trustedSession?.userId).length}
             creatorModeEnabled={creatorModeEnabled}
             onToggleCreatorMode={(enabled) => {
-              setCreatorModeEnabled(enabled);
+              showroomStore.setCreatorModeActive(enabled);
               if (!enabled && slCameraMode === "alt-zoom") {
                 setSlCameraMode("follow");
               }
@@ -6324,15 +6317,6 @@ export function ViewerRuntime({
               liveFaceStateRef.current = getExpressionPackPeakFrame(pack);
             }}
             onNotice={(msg) => setInteractionNotice(msg)}
-            isMobileLayout={isMobileLayout}
-            onLinkedVoiceHoldChange={(holding) => {
-              setVoiceLiveState((prev) => ({ ...prev, micLive: holding }));
-              if (holding) {
-                setLiveSubtitle("😊🎙️ 按住做表情 + 说话中（松手自动停止）");
-              } else {
-                window.setTimeout(() => setLiveSubtitle(null), 900);
-              }
-            }}
           />
 
           {liveSubtitle && slCameraMode === "mouselook" && (
