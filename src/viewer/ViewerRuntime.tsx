@@ -4066,7 +4066,7 @@ export function ViewerRuntime({
                       setInteractionNotice("无法拿回：找不到这个场景物体");
                       break;
                     }
-                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && showroomRole !== "admin")) {
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
                       setInteractionNotice("🔒 你没有权限拿回这个物体");
                       break;
                     }
