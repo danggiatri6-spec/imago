@@ -669,15 +669,26 @@ export function FavoritesAndSearchPanel({
                       <div className="muted" style={{ fontSize: 11 }}>{texItem.subtitle}</div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="filter"
-                    style={{ fontSize: 11, flexShrink: 0 }}
-                    disabled={!texItem.presetId}
-                    onClick={() => { if (texItem.presetId) onApplyTexture(1, texItem.presetId, texItem.name); }}
-                  >
-                    应用
-                  </button>
+                  <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="filter"
+                      style={{ fontSize: 11 }}
+                      disabled={!texItem.presetId}
+                      onClick={() => { if (texItem.presetId) onApplyTexture(1, texItem.presetId, texItem.name); }}
+                    >
+                      应用
+                    </button>
+                    <button
+                      type="button"
+                      className="filter"
+                      style={{ fontSize: 11 }}
+                      onClick={() => onRemoveFavorite(texItem.id)}
+                      title="永久删除"
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
               );
             })}

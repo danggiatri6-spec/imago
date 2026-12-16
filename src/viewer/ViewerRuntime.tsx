@@ -198,6 +198,8 @@ import {
 } from "./terrain/terrainTextures";
 import {
   createDefaultFavorites,
+  loadDeletedFavoriteIds,
+  persistDeletedFavoriteId,
   type DirectoryPerson,
   type DirectoryPlace,
   type FavoriteCategory,
@@ -625,11 +627,13 @@ export function ViewerRuntime({
     const defaults = createDefaultFavorites();
     if (typeof window === "undefined") return defaults;
     try {
+      const deletedSet = new Set(loadDeletedFavoriteIds());
       const raw = window.localStorage.getItem("world_custom_landmarks_v1");
       const saved = raw ? (JSON.parse(raw) as FavoriteItem[]) : [];
       const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
       const taken = takenRaw ? (JSON.parse(takenRaw) as FavoriteObjectItem[]) : [];
-      return [...(Array.isArray(saved) ? saved : []), ...(Array.isArray(taken) ? taken : []), ...defaults];
+      const merged = [...(Array.isArray(saved) ? saved : []), ...(Array.isArray(taken) ? taken : []), ...defaults];
+      return merged.filter((item) => !deletedSet.has(item.id));
     } catch {
       return defaults;
     }
@@ -6562,9 +6566,40 @@ export function ViewerRuntime({
               handleUpdateLayerPreset(layerIdx, presetId);
               setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
             }}
-            onRemoveFavorite={(id) =>
-              setFavorites((prev) => prev.filter((item) => item.id !== id))
-            }
+            onRemoveFavorite={(id) => {
+              persistDeletedFavoriteId(id);
+              const removed = favorites.find((item) => item.id === id);
+              if (removed && "makehumanId" in removed && removed.makehumanId) {
+                const mhId = removed.makehumanId;
+                setEquippedMakehumanIds((prev) => prev.filter((x) => x !== mhId));
+              }
+              try {
+                const lmRaw = window.localStorage.getItem("world_custom_landmarks_v1");
+                if (lmRaw) {
+                  const lms = JSON.parse(lmRaw) as FavoriteItem[];
+                  if (Array.isArray(lms)) {
+                    window.localStorage.setItem(
+                      "world_custom_landmarks_v1",
+                      JSON.stringify(lms.filter((x) => x.id !== id)),
+                    );
+                  }
+                }
+                const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
+                if (takenRaw) {
+                  const taken = JSON.parse(takenRaw) as FavoriteItem[];
+                  if (Array.isArray(taken)) {
+                    window.localStorage.setItem(
+                      "imago_taken_objects_v1",
+                      JSON.stringify(taken.filter((x) => x.id !== id)),
+                    );
+                  }
+                }
+              } catch {
+                // ignore storage errors
+              }
+              setFavorites((prev) => prev.filter((item) => item.id !== id));
+              setInteractionNotice(`已永久删除资源: ${removed?.name ?? id}`);
+            }}
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
           />
 

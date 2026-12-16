@@ -237,6 +237,42 @@ export const FAVORITE_CATEGORY_META: Array<{ id: FavoriteCategory; label: string
   { id: "texture", label: "贴图" },
 ];
 
+export const DELETED_FAVORITES_STORAGE_KEY = "imago_deleted_favorite_ids_v1";
+
+export function loadDeletedFavoriteIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(DELETED_FAVORITES_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function persistDeletedFavoriteId(id: string): string[] {
+  const existing = loadDeletedFavoriteIds();
+  if (existing.includes(id)) return existing;
+  const next = [...existing, id];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(DELETED_FAVORITES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function clearDeletedFavoriteIds(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DELETED_FAVORITES_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function createDefaultFavorites(): FavoriteItem[] {
   const skinBodies: FavoriteBodyItem[] = MAKEHUMAN_CATALOGUE.filter(
     (mh) => mh.category === "skins",
