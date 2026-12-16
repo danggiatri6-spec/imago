@@ -386,9 +386,9 @@ function normalizeLoadedRuthMaxScene(
     box.getCenter(center);
   }
 
-  // SL Collada faces +X after -90deg X rotation; rotate -90deg Y so avatar faces +Z
+  // SL Collada faces +X after -90deg X rotation; rotate +90deg Y so avatar faces -Z (SlCameraController forward)
   if (source === "local-asset" || source === "github-dae") {
-    wrapper.rotation.y = -Math.PI / 2;
+    wrapper.rotation.y = Math.PI / 2;
     wrapper.updateMatrixWorld(true);
     box.setFromObject(wrapper);
     box.getSize(size);
