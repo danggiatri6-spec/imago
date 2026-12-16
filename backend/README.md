@@ -57,3 +57,15 @@ The web app and API should preferably share one origin through a reverse proxy. 
 
 
 Apply the Imago migrations in order before starting the API: `0001_imago_platform.sql`, `0002_imago_sessions.sql`, then `0003_imago_user_display_names.sql`. Migration 0003 adds the profile display-name field required by the current registration and `/api/auth/me` response contract. Do not run these migrations against InRealm.
+
+
+### Imago Admin bootstrap and operations
+
+Apply migration `0004_imago_account_status.sql` after migrations 0001-0003. Set `IMAGO_ADMIN_BOOTSTRAP_TOKEN` to a long random secret before first startup. Send one request to `POST /api/admin/bootstrap` with that value in `X-Imago-Bootstrap-Token` and a JSON body containing `email`, `password` (12-72 bytes), and `displayName`. Bootstrap succeeds only while no Imago admin exists; a database advisory lock prevents concurrent first-admin creation. Sign in normally at `/api/auth/login`, then remove the bootstrap secret from the environment and restart the service.
+
+Authenticated Admin-only endpoints:
+- `GET /api/admin/users`: list Imago users and current effective entitlement summary.
+- `PATCH /api/admin/users/{id}`: set `role` to `creator` or `player`, and/or `status` to `active` or `suspended`. Admin role assignment is intentionally not exposed.
+- `POST /api/admin/users/{id}/sessions/revoke`: revoke all active sessions for that Imago user.
+
+Suspending an account immediately blocks authenticated requests and revokes its sessions. Creator trial activation is one-time; toggling a role later does not restart an expired trial. All endpoints and tables belong exclusively to Imago.
