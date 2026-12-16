@@ -1,4 +1,4 @@
-import { t } from "../../i18n";
+import { getCurrentAppLanguage, saveAppLanguage, setCurrentAppLanguage, t, type AppLanguage } from "../../i18n";
 import { Fragment, useEffect, useState } from "react";
 import {
   SHOWROOM_BOOTHS,
@@ -68,6 +68,7 @@ export function SlDesktopShell({
   onApplyHudSwatch,
   onPersonalLightingChange,
 }: SlDesktopShellProps) {
+  const [uiLanguage, setUiLanguage] = useState<AppLanguage>(() => getCurrentAppLanguage());
   const role = useShowroomSelector((s) => s.role);
   const creatorModeActive = useShowroomSelector((s) => s.creatorModeActive);
   const permissions = useShowroomSelector((s) => s.permissions);
