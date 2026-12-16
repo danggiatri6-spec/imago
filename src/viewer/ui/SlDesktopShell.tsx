@@ -158,7 +158,7 @@ export function SlDesktopShell({
   const renderMenuList = (items: readonly SlMenuItemNode[]) => (
     <div className="sl-dropdown-panel" role="menu">
       {items.map((item) => {
-        const enabled = isMenuItemEnabled(item, role);
+        const enabled = isMenuItemEnabled(item, role) && !item.disabled;
         const hasChildren = Boolean(item.children && item.children.length > 0);
         return (
           <Fragment key={item.id}>
@@ -167,6 +167,7 @@ export function SlDesktopShell({
                 type="button"
                 role="menuitem"
                 disabled={!enabled}
+                aria-disabled={!enabled}
                 className={enabled ? "sl-menu-row" : "sl-menu-row disabled"}
                 onClick={() => {
                   if (!enabled || hasChildren || !item.actionId) return;
