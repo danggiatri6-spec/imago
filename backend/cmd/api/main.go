@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/projects"
 )
 
 func main() {
@@ -43,6 +44,8 @@ func main() {
 	if err != nil { log.Fatal("IMAGO_COOKIE_SECURE must be true or false") }
 	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, SessionTTL: 30*24*time.Hour}
 	authService.RegisterRoutes(mux)
+	projectHandler := &projects.Handler{DB: db}
+	projectHandler.RegisterRoutes(mux, authService.Require)
 
 	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5*time.Second}
 	go func() {
