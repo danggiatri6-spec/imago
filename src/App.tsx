@@ -75,7 +75,7 @@ function getInitials(name: string): string {
 }
 
 export default function App() {
-  const [language, setLanguage] = useState<AppLanguage>(() => loadAppLanguage());
+  const [language, setLanguage] = useState<AppLanguage>(() => { const saved = loadAppLanguage(); setCurrentAppLanguage(saved); return saved; });
   const t = useCallback((value: string) => translate(language, value), [language]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
