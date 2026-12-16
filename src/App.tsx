@@ -88,7 +88,8 @@ export default function App() {
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
   const [capturedThumbs, setCapturedThumbs] = useState<Record<string, string>>({});
   useEffect(() => {
-    setCurrentAppLanguage(language);\n    saveAppLanguage(language);
+    setCurrentAppLanguage(language);
+    saveAppLanguage(language);
     document.documentElement.lang = language;
   }, [language]);
   const handleCaptureWorldScreenshot = useCallback((worldId: string, dataUrl: string) => {
