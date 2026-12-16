@@ -316,10 +316,10 @@ export function ObjectEditPanel({
         </div>
       )}
 
-      <aside className="avatar-panel" style={SL_PANEL_BG} aria-label="Second Life 物件編輯選單">
+      <aside className="avatar-panel" style={SL_PANEL_BG} aria-label={t("Second Life 物件編輯選單")}>
         {/* Top Window Bar: 5 SL Primary Tools + Environment + Close */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, marginBottom: 6 }}>
-          <div style={{ display: "flex", gap: 3 }} role="toolbar" aria-label="SL Primary Tools">
+          <div style={{ display: "flex", gap: 3 }} role="toolbar" aria-label={t("SL Primary Tools")}>
             {(
               [
                 { id: "focus", icon: "🔍", title: "縮放 / Focus" },
@@ -480,8 +480,8 @@ export function ObjectEditPanel({
                 onChange={(e) => onChangeSlGizmoSpace(e.target.value as SlGizmoSpace)}
                 style={{ ...SL_DARK_INPUT_STYLE, padding: "2px 4px", fontSize: 10 }}
               >
-                <option value="world">世界</option>
-                <option value="local">本地</option>
+                <option value="world">{t("世界")}</option>
+                <option value="local">{t("本地")}</option>
               </select>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, marginTop: 2 }}>
@@ -623,7 +623,7 @@ export function ObjectEditPanel({
                 disabled={!item}
                 onChange={(e) => onUpdate({ name: e.target.value })}
               />
-              <span>描述：</span>
+              <span>{t("描述：")}</span>
               <input
                 type="text"
                 style={SL_INPUT_STYLE}
@@ -632,32 +632,32 @@ export function ObjectEditPanel({
                 placeholder="物件描述"
                 onChange={(e) => onUpdate({ description: e.target.value })}
               />
-              <span>創造者：</span>
+              <span>{t("創造者：")}</span>
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
-              <span>所有人：</span>
+              <span>{t("所有人：")}</span>
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
-              <span>群組：</span>
+              <span>{t("群組：")}</span>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <span style={{ color: "#cbd5e1" }}>{t("InRealm Creators")}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input type="checkbox" checked={shareGroup} onChange={(e) => setShareGroup(e.target.checked)} />
-                  <span>分享</span>
+                  <span>{t("分享")}</span>
                 </label>
               </div>
-              <span>點按以：</span>
+              <span>{t("點按以：")}</span>
               <select value={clickAction} onChange={(e) => setClickAction(e.target.value)} style={SL_DARK_INPUT_STYLE}>
-                <option value="touch">觸碰 (預設)</option>
-                <option value="sit">坐下物件</option>
-                <option value="buy">購買物件</option>
-                <option value="pay">支付物件</option>
-                <option value="open">打開內容</option>
+                <option value="touch">{t("觸碰 (預設)")}</option>
+                <option value="sit">{t("坐下物件")}</option>
+                <option value="buy">{t("購買物件")}</option>
+                <option value="pay">{t("支付物件")}</option>
+                <option value="open">{t("打開內容")}</option>
               </select>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", borderTop: "1px solid #3f4754", paddingTop: 6 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={forSale} onChange={(e) => setForSale(e.target.checked)} />
-                <span>出售中：</span>
+                <span>{t("出售中：")}</span>
               </label>
               <span>L$</span>
               <input
@@ -669,7 +669,7 @@ export function ObjectEditPanel({
               />
               <label style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
                 <input type="checkbox" checked={showInSearch} onChange={(e) => setShowInSearch(e.target.checked)} />
-                <span>顯示在搜尋中</span>
+                <span>{t("顯示在搜尋中")}</span>
               </label>
             </div>
             {onOpenCreatorGlbPanel && (
@@ -679,7 +679,7 @@ export function ObjectEditPanel({
             )}
 
             <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ color: "#9ca3af" }}>任何人：</div>
+              <div style={{ color: "#9ca3af" }}>{t("任何人：")}</div>
               <div style={{ display: "flex", gap: 14 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input type="checkbox" checked={anyoneMove} onChange={(e) => setAnyoneMove(e.target.checked)} />
@@ -687,10 +687,10 @@ export function ObjectEditPanel({
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input type="checkbox" checked={anyoneCopy} onChange={(e) => setAnyoneCopy(e.target.checked)} />
-                  <span>複製</span>
+                  <span>{t("複製")}</span>
                 </label>
               </div>
-              <div style={{ color: "#9ca3af", marginTop: 2 }}>下一個所有人：</div>
+              <div style={{ color: "#9ca3af", marginTop: 2 }}>{t("下一個所有人：")}</div>
               <div style={{ display: "flex", gap: 12 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input
@@ -699,7 +699,7 @@ export function ObjectEditPanel({
                     disabled={!item}
                     onChange={(e) => onUpdate({ perms: { ...perms, modify: e.target.checked } })}
                   />
-                  <span>修改</span>
+                  <span>{t("修改")}</span>
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input
@@ -708,7 +708,7 @@ export function ObjectEditPanel({
                     disabled={!item}
                     onChange={(e) => onUpdate({ perms: { ...perms, copy: e.target.checked } })}
                   />
-                  <span>複製</span>
+                  <span>{t("複製")}</span>
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input
@@ -717,7 +717,7 @@ export function ObjectEditPanel({
                     disabled={!item}
                     onChange={(e) => onUpdate({ perms: { ...perms, transfer: e.target.checked } })}
                   />
-                  <span>轉移</span>
+                  <span>{t("轉移")}</span>
                 </label>
               </div>
             </div>
@@ -731,19 +731,19 @@ export function ObjectEditPanel({
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item?.locked)} disabled={!item} onChange={(e) => onUpdate({ locked: e.target.checked })} />
-                <span>已鎖住</span>
+                <span>{t("已鎖住")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={isPhysical} disabled={!item} onChange={(e) => setIsPhysical(e.target.checked)} />
-                <span>物理性</span>
+                <span>{t("物理性")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={isTemporary} onChange={(e) => setIsTemporary(e.target.checked)} />
-                <span>暫時性</span>
+                <span>{t("暫時性")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item && item.walkable === false)} disabled={!item} onChange={(e) => onUpdate({ walkable: !e.target.checked })} />
-                <span>幻影性</span>
+                <span>{t("幻影性")}</span>
               </label>
 
               {/* 位置 (公尺) */}
@@ -819,7 +819,7 @@ export function ObjectEditPanel({
                 <option value="prism">{t("稜柱 (Prism)")}</option>
               </select>
 
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>路徑切斷 (開始 / 結束)</div>
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("路徑切斷 (開始 / 結束)")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
                 <span>B</span>
                 <input type="number" step={0.05} style={SL_INPUT_STYLE} value={pathCutB} onChange={(e) => setPathCutB(e.target.value)} />
@@ -827,18 +827,18 @@ export function ObjectEditPanel({
                 <input type="number" step={0.05} style={SL_INPUT_STYLE} value={pathCutE} onChange={(e) => setPathCutE(e.target.value)} />
               </div>
 
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>中空</div>
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("中空")}</div>
               <input type="number" step={5} min={0} max={95} style={SL_INPUT_STYLE} value={hollow} onChange={(e) => setHollow(e.target.value)} />
 
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>中空形狀</div>
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("中空形狀")}</div>
               <select value={hollowShape} onChange={(e) => setHollowShape(e.target.value)} style={SL_DARK_INPUT_STYLE}>
-                <option value="default">預設</option>
-                <option value="circle">圓形</option>
-                <option value="square">方形</option>
-                <option value="triangle">三角形</option>
+                <option value="default">{t("預設")}</option>
+                <option value="circle">{t("圓形")}</option>
+                <option value="square">{t("方形")}</option>
+                <option value="triangle">{t("三角形")}</option>
               </select>
 
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>扭曲 (開始 / 結束)</div>
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("扭曲 (開始 / 結束)")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
                 <span>B</span>
                 <input type="number" style={SL_INPUT_STYLE} value={twistB} onChange={(e) => setTwistB(e.target.value)} />
@@ -846,7 +846,7 @@ export function ObjectEditPanel({
                 <input type="number" style={SL_INPUT_STYLE} value={twistE} onChange={(e) => setTwistE(e.target.value)} />
               </div>
 
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>錐化</div>
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("錐化")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
                 <span>X</span>
                 <input type="number" step={0.05} style={SL_INPUT_STYLE} value={taperX} onChange={(e) => setTaperX(e.target.value)} />
@@ -1114,7 +1114,7 @@ export function ObjectEditPanel({
                 onChange={(e) => setMappingType(e.target.value as "default" | "planar")}
                 style={SL_DARK_INPUT_STYLE}
               >
-                <option value="default">預設</option>
+                <option value="default">{t("預設")}</option>
                 <option value="planar">{t("平面 (Planar)")}</option>
               </select>
               <span>{t("水平重複 (U)")}</span>
