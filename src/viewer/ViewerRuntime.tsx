@@ -4129,7 +4129,7 @@ export function ViewerRuntime({
                     openRightPanel("favorites");
                     break;
                   case "content.worn":
-                    setAvatarStudioTabRequest({ tab: "wardrobe", nonce: Date.now() });
+                    setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
                     setAvatarStudioOpen(true);
                     break;
                   case "adv.snapshot":
