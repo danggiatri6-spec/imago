@@ -8,7 +8,6 @@ import {
 } from "./creatorGlbImport";
 import { SL_PRIM_CATALOG, type PlacedWorldObject } from "./favoritesAndSearch";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
-import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "../environment/customFilterPresets";
 import { CreatorFilterStudioSection } from "./CreatorFilterStudioSection";
 
