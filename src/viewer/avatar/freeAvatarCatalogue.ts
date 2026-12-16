@@ -58,17 +58,29 @@ export interface VrmNativeWearableMesh {
   category: "clothing" | "accessory";
 }
 
+function resolveVrmPublicBase(): string {
+  const rawBase =
+    typeof import.meta !== "undefined" && import.meta.env?.BASE_URL
+      ? import.meta.env.BASE_URL
+      : "/";
+  return rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+}
+
+export function getDefaultVrmAvatarUrl(): string {
+  return `${resolveVrmPublicBase()}avatars/vrm/Seed-san.vrm`;
+}
+
 /**
- * Verified free, open-license official VRM sample avatars hosted over CORS-enabled jsDelivr CDN.
+ * Verified free, open-license official VRM sample avatars (bundled locally + jsDelivr fallback).
  */
 export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
   {
     id: "seed-san",
     name: "Seed-san",
-    labelZh: "Seed-san (官方免费 VRM 1.0)",
+    labelZh: "Seed-san (默认 · 官方免费 VRM 1.0)",
     vrmVersion: "1.0",
     license: "VRM Public License / CC0",
-    url: "https://cdn.jsdelivr.net/gh/vrm-c/vrm-specification@master/samples/Seed-san/vrm/Seed-san.vrm",
+    url: `${resolveVrmPublicBase()}avatars/vrm/Seed-san.vrm`,
   },
   {
     id: "alicia-solid",
@@ -76,7 +88,7 @@ export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
     labelZh: "Alicia 爱丽丝 (二次元少女 VRM 0.x)",
     vrmVersion: "0.x",
     license: "Niconi Solid Free License",
-    url: "https://cdn.jsdelivr.net/gh/vrm-c/UniVRM@master/Tests/Models/Alicia_vrm-0.51/AliciaSolid_vrm-0.51.vrm",
+    url: `${resolveVrmPublicBase()}avatars/vrm/AliciaSolid.vrm`,
   },
   {
     id: "pixiv-vrm1",

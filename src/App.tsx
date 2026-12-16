@@ -616,7 +616,7 @@ export default function App() {
               budget={worldDetail?.performanceBudget}
               allowFirstPerson
               showHud
-              defaultVrmUrl={boundVrmUrl}
+              defaultVrmUrl={boundVrmUrl ?? undefined}
               sessionUserId={sessionUser?.id ?? null}
               initialSpaceTier={
                 activeCustomSim

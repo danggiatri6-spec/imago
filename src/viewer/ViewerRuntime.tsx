@@ -40,6 +40,7 @@ import {
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
+import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
   createEmptyVrmLiveFaceState,
@@ -395,7 +396,7 @@ export function ViewerRuntime({
   manifest = DEFAULT_DEMO_SCENE,
   budget = DEFAULT_PERFORMANCE_BUDGET,
   showHud = true,
-  defaultVrmUrl = null,
+  defaultVrmUrl = getDefaultVrmAvatarUrl(),
   sessionUserId = null,
   initialSpaceTier,
   initialTerrainPreset,
@@ -1009,9 +1010,10 @@ export function ViewerRuntime({
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
   const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(() => {
     const saved = initialPrefs?.accessories;
-    if (!saved) return ["hair-bob", "sneakers", "cat-ears"];
-    const isLegacyDefault = saved.length === 1 && saved[0] === "cat-ears";
-    return isLegacyDefault ? ["hair-bob", "sneakers", "cat-ears"] : saved;
+    if (!saved) return [];
+    const isRuthMaxDefaults =
+      saved.includes("hair-bob") || saved.includes("sneakers") || (saved.length === 1 && saved[0] === "cat-ears");
+    return isRuthMaxDefaults ? [] : saved;
   });
   const [nativeWearables, setNativeWearables] = useState<VrmNativeWearableMesh[]>([]);
   const [hiddenVrmMeshIds, setHiddenVrmMeshIds] = useState<string[]>([]);
