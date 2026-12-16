@@ -2043,6 +2043,49 @@ export function ViewerRuntime({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleUndo, handleRedo]);
 
+  // Hold Ctrl to temporarily switch the selected build object to rotate mode.
+  // Releasing Ctrl restores the user's previous gizmo tool.
+  const gizmoModeBeforeCtrlRef = useRef<SlGizmoMode | null>(null);
+  useEffect(() => {
+    const canRotateSelection = () => {
+      if (!buildFloaterOpen || objectEditMode !== "sl" || topDownBuildActive || !selectedObjectId) return false;
+      const selected = placedObjects.find((object) => object.instanceId === selectedObjectId);
+      return Boolean(selected && !selected.locked);
+    };
+
+    const handleCtrlDown = (event: KeyboardEvent) => {
+      if (event.key !== "Control" || event.repeat || !canRotateSelection()) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (gizmoModeBeforeCtrlRef.current === null) {
+        gizmoModeBeforeCtrlRef.current = slGizmoMode;
+      }
+      setSlGizmoMode("rotate");
+    };
+
+    const restoreGizmoMode = () => {
+      const previousMode = gizmoModeBeforeCtrlRef.current;
+      if (previousMode === null) return;
+      gizmoModeBeforeCtrlRef.current = null;
+      setSlGizmoMode(previousMode);
+    };
+
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key === "Control") restoreGizmoMode();
+    };
+    const handleWindowBlur = () => restoreGizmoMode();
+
+    window.addEventListener("keydown", handleCtrlDown);
+    window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("blur", handleWindowBlur);
+    return () => {
+      window.removeEventListener("keydown", handleCtrlDown);
+      window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("blur", handleWindowBlur);
+      restoreGizmoMode();
+    };
+  }, [buildFloaterOpen, objectEditMode, topDownBuildActive, selectedObjectId, placedObjects, slGizmoMode]);
+
   const handleCreateLightObject = useCallback(
     (kind: "point-light" | "spot-light" | "neon-strip") => {
       const spec = CREATOR_LIGHT_CATALOG.find((l) => l.kind === kind) ?? CREATOR_LIGHT_CATALOG[0];
