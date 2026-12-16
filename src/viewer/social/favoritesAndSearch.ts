@@ -8,6 +8,7 @@ import {
   OUTFIT_THEMES,
   type OutfitThemeId,
 } from "../avatar/freeAvatarCatalogue";
+import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
 
@@ -32,6 +33,7 @@ export interface FavoriteBodyItem {
   name: string;
   subtitle: string;
   vrmUrl: string | null;
+  makehumanId?: string;
 }
 
 export interface FavoriteClothingItem {
@@ -39,9 +41,11 @@ export interface FavoriteClothingItem {
   category: "clothing";
   name: string;
   subtitle: string;
-  kind: "accessory" | "theme";
+  kind: "accessory" | "theme" | "makehuman";
   accessoryId?: AvatarAccessoryId;
   themeId?: OutfitThemeId;
+  makehumanId?: string;
+  makehumanCategory?: MakeHumanAssetCategory;
 }
 
 export interface FavoriteObjectItem {
@@ -231,6 +235,14 @@ export function createDefaultFavorites(): FavoriteItem[] {
       subtitle: `${vrm.labelZh} · ${vrm.license}`,
       vrmUrl: vrm.url,
     })),
+    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category === "bodies").map((mh) => ({
+      id: `fav-body-${mh.id}`,
+      category: "body" as const,
+      name: mh.name,
+      subtitle: `MakeHuman 身体素体 (bodies/) · ${mh.license}`,
+      vrmUrl: "ruth-max://maxwell",
+      makehumanId: mh.id,
+    })),
     {
       id: "fav-body-default-humanoid",
       category: "body",
@@ -240,7 +252,15 @@ export function createDefaultFavorites(): FavoriteItem[] {
     },
   ];
 
-  // Include ALL modular 3D clothing, head/back accessories, handheld props, and color themes
+  const mhCategoryLabel: Record<MakeHumanAssetCategory, string> = {
+    bodies: "MakeHuman 身体素体 (bodies/)",
+    skins: "MakeHuman 皮肤材质 (skins/)",
+    clothes: "MakeHuman 服装 (clothes/)",
+    hair: "MakeHuman 发型 (hair/)",
+    eyes: "MakeHuman 眼眉五官 (eyes/)",
+  };
+
+  // Include ALL modular 3D clothing, head/back accessories, handheld props, color themes, and MakeHuman CC0 items
   const clothing: FavoriteClothingItem[] = [
     ...AVATAR_ACCESSORIES.map((acc) => ({
       id: `fav-cloth-${acc.id}`,
@@ -262,6 +282,15 @@ export function createDefaultFavorites(): FavoriteItem[] {
       subtitle: "服装配色染色主题",
       kind: "theme" as const,
       themeId: theme.id,
+    })),
+    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies").map((mh) => ({
+      id: `fav-mh-${mh.id}`,
+      category: "clothing" as const,
+      name: mh.name,
+      subtitle: `${mhCategoryLabel[mh.category]} · ${mh.license}`,
+      kind: "makehuman" as const,
+      makehumanId: mh.id,
+      makehumanCategory: mh.category,
     })),
   ];
 

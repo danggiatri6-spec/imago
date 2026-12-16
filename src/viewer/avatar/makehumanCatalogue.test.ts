@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { MAKEHUMAN_CATALOGUE } from "./makehumanCatalogue";
+import { createDefaultFavorites } from "../social/favoritesAndSearch";
 
 describe("MakeHuman categorized assets", () => {
   it("stores bodies, skins, clothes, hair, and eyes in separate folders", () => {
@@ -17,6 +18,25 @@ describe("MakeHuman categorized assets", () => {
       if (item.mhmatPath) {
         expect(item.mhmatPath.startsWith(`${item.category}/`)).toBe(true);
       }
+    }
+  });
+
+  it("registers MakeHuman bodies and skins/clothes/hair/eyes in default Inventory", () => {
+    const favorites = createDefaultFavorites();
+    const mhBodies = MAKEHUMAN_CATALOGUE.filter((m) => m.category === "bodies");
+    const mhWearables = MAKEHUMAN_CATALOGUE.filter((m) => m.category !== "bodies");
+
+    for (const body of mhBodies) {
+      expect(
+        favorites.some((f) => f.category === "body" && f.makehumanId === body.id),
+      ).toBe(true);
+    }
+    for (const item of mhWearables) {
+      expect(
+        favorites.some(
+          (f) => f.category === "clothing" && f.kind === "makehuman" && f.makehumanId === item.id,
+        ),
+      ).toBe(true);
     }
   });
 });

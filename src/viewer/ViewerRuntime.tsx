@@ -617,6 +617,7 @@ export function ViewerRuntime({
   // VRM Avatar & Wardrobe state
 
   // Favorites (5 categories: Body, Clothing, Object, Landmark, Texture) + People/Places Search
+  const [equippedMakehumanIds, setEquippedMakehumanIds] = useState<string[]>([]);
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
   const [socialPanelTab, setSocialPanelTab] = useState<SocialPanelTab>("favorites");
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() => {
@@ -2570,7 +2571,11 @@ export function ViewerRuntime({
       } else {
         handleResetVrm();
       }
-      setInteractionNotice(`已切换身体形象: ${item.name}`);
+      setInteractionNotice(
+        item.makehumanId
+          ? `已切换 MakeHuman 身体素体: ${item.name}（CC0）`
+          : `已切换身体形象: ${item.name}`,
+      );
     },
     [handleSelectVrmUrl, handleResetVrm],
   );
@@ -2581,6 +2586,18 @@ export function ViewerRuntime({
         handleToggleAccessory(item.accessoryId);
       } else if (item.kind === "theme" && item.themeId) {
         setOutfitTheme((prev) => (prev === item.themeId ? "original" : item.themeId!));
+      } else if (item.kind === "makehuman" && item.makehumanId) {
+        const mhId = item.makehumanId;
+        setEquippedMakehumanIds((prev) => {
+          const exists = prev.includes(mhId);
+          const next = exists ? prev.filter((id) => id !== mhId) : [...prev, mhId];
+          setInteractionNotice(
+            exists
+              ? `已卸下 MakeHuman 资源: ${item.name}`
+              : `已穿戴 MakeHuman 资源: ${item.name} (${item.makehumanCategory ?? "makehuman"})`,
+          );
+          return next;
+        });
       }
     },
     [handleToggleAccessory],
@@ -6500,6 +6517,7 @@ export function ViewerRuntime({
             activeOutfitTheme={outfitTheme}
             baseOutfitEquipped={baseOutfitEquipped}
             equippedAccessories={accessories}
+            equippedMakehumanIds={equippedMakehumanIds}
             nativeWearables={nativeWearables}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleBaseOutfit={handleToggleBaseOutfit}
