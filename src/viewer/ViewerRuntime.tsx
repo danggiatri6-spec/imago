@@ -4594,7 +4594,6 @@ export function ViewerRuntime({
             importedAssets={importedGlbAssets}
             placedGlbObjects={placedObjects.filter((o) => o.objectKind === "custom-glb")}
             selectedObjectId={selectedObjectId}
-            onImportLocalGlb={handleImportLocalGlb}
             onImportGlbUrl={handleImportGlbUrl}
             onPlaceImportedAsset={handlePlaceImportedGlb}
             onRemoveImportedAsset={handleRemoveImportedGlb}
