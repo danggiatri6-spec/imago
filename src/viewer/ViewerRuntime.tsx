@@ -5644,7 +5644,7 @@ export function ViewerRuntime({
                     style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
                     onClick={() => updateBody({ heightScale: 1, widthScale: 1 })}
                   >
-                    恢复默认
+                    {t("恢复默认")}
                   </button>
                   <button
                     type="button"
