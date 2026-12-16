@@ -1221,7 +1221,7 @@ export function ObjectEditPanel({
             <input
               type="text"
               style={SL_INPUT_STYLE}
-              placeholder="Enter filter text"
+              placeholder={t("Enter filter text")}
               value={contentFilter}
               onChange={(e) => setContentFilter(e.target.value)}
             />
