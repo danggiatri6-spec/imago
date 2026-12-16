@@ -205,10 +205,10 @@ export function SpaceAndSafetyPanel({
                 onClick={() => onTeleportSpaceTier(tier.id)}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                  <strong>{tier.label}</strong>
+                  <strong>{t(tier.label)}</strong>
                   <span style={{ opacity: 0.78, fontSize: 10 }}>{tier.badge}</span>
                 </div>
-                <div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>{tier.description}</div>
+                <div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>{t(tier.description)}</div>
               </button>
             );
           })}
