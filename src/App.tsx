@@ -246,6 +246,8 @@ export default function App() {
   const handleSignOut = async () => {
     try { if (apiEnabled) await logoutAccount(); } catch { /* Clear UI even if the server is unreachable. */ }
     setSessionUser(null);
+    setShowAdminPanel(false);
+    setAdminUsers([]);
     setBoundVrmUrl(null);
   };
 
@@ -400,7 +402,7 @@ export default function App() {
         {sessionUser ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="muted">
-              {sessionUser.displayName} · {sessionUser.role === "creator" ? "创作者" : "探索者"}
+              {sessionUser.displayName} · {sessionUser.role === "admin" ? "管理员" : sessionUser.role === "creator" ? "创作者" : "探索者"}
             </span>
             <button type="button" className="connect" onClick={handleSignOut}>
               退出登录
