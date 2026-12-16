@@ -285,9 +285,38 @@ export function UniversalMeshModel({ url, fileName, accentHex = "#38bdf8" }: Uni
           );
         } else if (ext === ".dae") {
           const { ColladaLoader } = await import("three/examples/jsm/loaders/ColladaLoader.js");
+          const companions = objCompanionCache.get(url);
+          const textureUrlByName = new Map<string, string>();
+          for (const textureFile of companions?.textureFiles ?? []) {
+            const textureUrl = URL.createObjectURL(textureFile);
+            createdBlobUrls.push(textureUrl);
+            textureUrlByName.set(baseNameLower(textureFile.name), textureUrl);
+          }
+
+          // SL mesh exports commonly reference texture files by relative filename in the DAE.
+          // Redirect those references to the files selected in the same batch upload.
+          const manager = new THREE.LoadingManager();
+          manager.setURLModifier((requestUrl) => {
+            let requestName = requestUrl;
+            try {
+              requestName = decodeURIComponent(requestUrl);
+            } catch {
+              // Keep the original URL when it contains malformed escaping.
+            }
+            const key = baseNameLower(requestName);
+            const exact = textureUrlByName.get(key);
+            if (exact) return exact;
+            const stem = key.replace(/\\.[^.]+$/, "");
+            for (const [fileName, localUrl] of textureUrlByName.entries()) {
+              if (fileName.replace(/\\.[^.]+$/, "") === stem) return localUrl;
+            }
+            return requestUrl;
+          });
+
+          const colladaLoader = new ColladaLoader(manager);
           const res = cachedFile
-            ? new ColladaLoader().parse(await cachedFile.text(), "")
-            : await new ColladaLoader().loadAsync(url);
+            ? colladaLoader.parse(await cachedFile.text(), "")
+            : await colladaLoader.loadAsync(url);
           root = res.scene;
         } else if (ext === ".3ds") {
           const { TDSLoader } = await import("three/examples/jsm/loaders/TDSLoader.js");
