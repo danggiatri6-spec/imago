@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetEntry } from "./makehumanCatalogue";
 
 export const MAKEHUMAN_URI_PREFIX = "makehuman://";
@@ -17,6 +18,7 @@ const DEFAULT_NORMALIZATION: MakeHumanNormalization = {
 const objCache = new Map<string, THREE.Group>();
 const textureCache = new Map<string, THREE.Texture>();
 let cachedBodyNormalization: MakeHumanNormalization | null = null;
+let cachedBodyVerticesPromise: Promise<Float32Array> | null = null;
 
 export function parseMakeHumanBodyIdFromUri(uri: string | null | undefined): string | null {
   if (!uri || !uri.startsWith(MAKEHUMAN_URI_PREFIX)) return null;
@@ -38,13 +40,152 @@ export function getMakeHumanAssetUrl(relativePath: string): string {
   return `${base}avatars/makehuman/${cleanRel}`;
 }
 
-async function loadObjTemplate(relativePath: string): Promise<THREE.Group> {
-  const cached = objCache.get(relativePath);
+function parseObjVertices(objText: string): Float32Array {
+  const coords: number[] = [];
+  const lines = objText.split(/\r?\n/);
+  for (const line of lines) {
+    if (line.startsWith("v ")) {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length >= 4) {
+        coords.push(parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3]));
+      }
+    }
+  }
+  return new Float32Array(coords);
+}
+
+async function getBaseBodyVertices(): Promise<Float32Array> {
+  if (!cachedBodyVerticesPromise) {
+    cachedBodyVerticesPromise = fetch(getMakeHumanAssetUrl("bodies/mh_base_body.obj"))
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to fetch mh_base_body.obj: ${res.status}`);
+        return res.text();
+      })
+      .then(parseObjVertices);
+  }
+  return cachedBodyVerticesPromise;
+}
+
+function fitObjTextWithMhclo(
+  objText: string,
+  mhcloText: string,
+  bodyVerts: Float32Array,
+): string {
+  const mhcloLines = mhcloText.split(/\r?\n/);
+  let sx = 1;
+  let sy = 1;
+  let sz = 1;
+  let inVerts = false;
+  const fittedVerts: [number, number, number][] = [];
+
+  const getBodyCoord = (idx: number): [number, number, number] => {
+    const o = idx * 3;
+    if (o + 2 >= bodyVerts.length) return [0, 0, 0];
+    return [bodyVerts[o], bodyVerts[o + 1], bodyVerts[o + 2]];
+  };
+
+  for (const rawLine of mhcloLines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    if (!inVerts) {
+      if (line.startsWith("x_scale ")) {
+        const [, a, b, d] = line.split(/\s+/);
+        const va = getBodyCoord(parseInt(a, 10));
+        const vb = getBodyCoord(parseInt(b, 10));
+        const denom = parseFloat(d) || 1;
+        sx = Math.abs(va[0] - vb[0]) / denom || 1;
+      } else if (line.startsWith("y_scale ")) {
+        const [, a, b, d] = line.split(/\s+/);
+        const va = getBodyCoord(parseInt(a, 10));
+        const vb = getBodyCoord(parseInt(b, 10));
+        const denom = parseFloat(d) || 1;
+        sy = Math.abs(va[1] - vb[1]) / denom || 1;
+      } else if (line.startsWith("z_scale ")) {
+        const [, a, b, d] = line.split(/\s+/);
+        const va = getBodyCoord(parseInt(a, 10));
+        const vb = getBodyCoord(parseInt(b, 10));
+        const denom = parseFloat(d) || 1;
+        sz = Math.abs(va[2] - vb[2]) / denom || 1;
+      } else if (line.startsWith("verts ")) {
+        inVerts = true;
+      }
+      continue;
+    }
+
+    const parts = line.split(/\s+/);
+    if (parts.length === 1) {
+      const idx = parseInt(parts[0], 10);
+      if (Number.isFinite(idx)) {
+        fittedVerts.push(getBodyCoord(idx));
+      }
+    } else if (parts.length >= 9) {
+      const i0 = parseInt(parts[0], 10);
+      const i1 = parseInt(parts[1], 10);
+      const i2 = parseInt(parts[2], 10);
+      const w0 = parseFloat(parts[3]);
+      const w1 = parseFloat(parts[4]);
+      const w2 = parseFloat(parts[5]);
+      const dx = parseFloat(parts[6]);
+      const dy = parseFloat(parts[7]);
+      const dz = parseFloat(parts[8]);
+      const p0 = getBodyCoord(i0);
+      const p1 = getBodyCoord(i1);
+      const p2 = getBodyCoord(i2);
+      fittedVerts.push([
+        w0 * p0[0] + w1 * p1[0] + w2 * p2[0] + dx * sx,
+        w0 * p0[1] + w1 * p1[1] + w2 * p2[1] + dy * sy,
+        w0 * p0[2] + w1 * p1[2] + w2 * p2[2] + dz * sz,
+      ]);
+    }
+  }
+
+  if (fittedVerts.length === 0) return objText;
+
+  let vIdx = 0;
+  return objText
+    .split(/\r?\n/)
+    .map((line) => {
+      if (line.startsWith("v ") && vIdx < fittedVerts.length) {
+        const [x, y, z] = fittedVerts[vIdx++];
+        return `v ${x.toFixed(5)} ${y.toFixed(5)} ${z.toFixed(5)}`;
+      }
+      return line;
+    })
+    .join("\n");
+}
+
+async function loadObjTemplate(relativePath: string, mhcloPath?: string): Promise<THREE.Group> {
+  const cacheKey = mhcloPath ? `${relativePath}::${mhcloPath}` : relativePath;
+  const cached = objCache.get(cacheKey);
   if (cached) return cached.clone(true);
+
   const loader = new OBJLoader();
   const url = getMakeHumanAssetUrl(relativePath);
-  const group = await loader.loadAsync(url);
-  objCache.set(relativePath, group);
+
+  let group: THREE.Group;
+  if (mhcloPath) {
+    try {
+      const [objRes, mhcloRes, bodyVerts] = await Promise.all([
+        fetch(url),
+        fetch(getMakeHumanAssetUrl(mhcloPath)),
+        getBaseBodyVertices(),
+      ]);
+      if (objRes.ok && mhcloRes.ok) {
+        const [objText, mhcloText] = await Promise.all([objRes.text(), mhcloRes.text()]);
+        const fittedText = fitObjTextWithMhclo(objText, mhcloText, bodyVerts);
+        group = loader.parse(fittedText);
+      } else {
+        group = await loader.loadAsync(url);
+      }
+    } catch {
+      group = await loader.loadAsync(url);
+    }
+  } else {
+    group = await loader.loadAsync(url);
+  }
+
+  objCache.set(cacheKey, group);
   return group.clone(true);
 }
 
@@ -109,15 +250,22 @@ const SKIN_TONE_PRESETS: Record<string, { base: string; pore: string }> = {
   "mh-skin-deep-ebony": { base: "#6f4935", pore: "#4f3223" },
 };
 
+function applySmoothNormals(mesh: THREE.Mesh): void {
+  if (!mesh.geometry) return;
+  try {
+    mesh.geometry = toCreasedNormals(mesh.geometry, Math.PI / 2.2);
+  } catch {
+    mesh.geometry.computeVertexNormals();
+  }
+}
+
 function applyMakeHumanTransform(
   group: THREE.Object3D,
   norm: MakeHumanNormalization,
   scaleMultiplier = 1,
 ): void {
-  const s = norm.scale * scaleMultiplier;
-  group.scale.setScalar(s);
-  // Keep vertical center/origin aligned when slightly inflating clothes over the body
-  group.position.set(0, norm.yOffset * scaleMultiplier, 0);
+  group.scale.setScalar(norm.scale * scaleMultiplier);
+  group.position.set(0, norm.yOffset, 0);
   // MakeHuman exports face toward +Z; rotate 180deg so avatar faces -Z (viewer forward)
   group.rotation.y = Math.PI;
 }
@@ -154,9 +302,7 @@ export async function loadMakeHumanBodyGroup(
   bodyObj.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
-    if (mesh.geometry) {
-      mesh.geometry.computeVertexNormals();
-    }
+    applySmoothNormals(mesh);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.material = skinMat;
@@ -175,7 +321,7 @@ export async function loadMakeHumanWearableGroup(
   normalization?: MakeHumanNormalization,
 ): Promise<THREE.Group | null> {
   if (!entry.objPath) return null;
-  const wearableObj = await loadObjTemplate(entry.objPath);
+  const wearableObj = await loadObjTemplate(entry.objPath, entry.mhcloPath);
   const norm = normalization ?? cachedBodyNormalization ?? DEFAULT_NORMALIZATION;
 
   const diffuseTex = entry.diffusePath ? await loadTextureCached(entry.diffusePath) : null;
@@ -207,16 +353,13 @@ export async function loadMakeHumanWearableGroup(
   wearableObj.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
-    if (mesh.geometry) {
-      mesh.geometry.computeVertexNormals();
-    }
+    applySmoothNormals(mesh);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.material = mat;
   });
 
-  const scaleMultiplier = isAlphaCutout ? 1.028 : 1.024;
-  applyMakeHumanTransform(wearableObj, norm, scaleMultiplier);
+  applyMakeHumanTransform(wearableObj, norm, 1.006);
 
   const wrapper = new THREE.Group();
   wrapper.name = `MakeHumanWearable_${entry.id}`;

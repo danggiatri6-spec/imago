@@ -160,7 +160,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     objPath: "clothes/tunic_viking/tunicviking.obj",
     mhcloPath: "clothes/tunic_viking/tunicviking.mhclo",
     mhmatPath: "clothes/tunic_viking/tunicviking.mhmat",
-    diffusePath: "clothes/tunic_viking/TunicViking.png",
+    diffusePath: "clothes/tunic_viking/TUNIC_Viking.png",
     license: "CC0-1.0",
   },
   {
