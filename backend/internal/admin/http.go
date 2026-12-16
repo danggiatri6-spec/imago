@@ -116,6 +116,11 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		if err != nil { fail(w,500,"could not update role"); return }
 	}
 	if in.Status != nil {
+		if *in.Status == "suspended" && currentRole == "admin" {
+			var activeAdmins int
+			if err = tx.QueryRow(r.Context(),"SELECT count(*) FROM imago_users WHERE account_role='admin' AND account_status='active'").Scan(&activeAdmins); err != nil { fail(w,500,"could not check admin safety"); return }
+			if activeAdmins <= 1 { fail(w,409,"cannot suspend the last active Imago admin"); return }
+		}
 		_, err = tx.Exec(r.Context(),"UPDATE imago_users SET account_status=$2,updated_at=now() WHERE id=$1",id,*in.Status)
 		if err != nil { fail(w,500,"could not update account status"); return }
 		if *in.Status == "suspended" {
