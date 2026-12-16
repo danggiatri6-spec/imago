@@ -2046,19 +2046,18 @@ export function ViewerRuntime({
   // Hold Ctrl to temporarily switch the selected build object to rotate mode.
   // Releasing Ctrl restores the user's previous gizmo tool.
   const gizmoModeBeforeCtrlRef = useRef<SlGizmoMode | null>(null);
+  const currentGizmoModeRef = useRef(slGizmoMode);
+  currentGizmoModeRef.current = slGizmoMode;
   useEffect(() => {
-    const canRotateSelection = () => {
-      if (!buildFloaterOpen || objectEditMode !== "sl" || topDownBuildActive || !selectedObjectId) return false;
-      const selected = placedObjects.find((object) => object.instanceId === selectedObjectId);
-      return Boolean(selected && !selected.locked);
-    };
+    const canRotateSelection = () =>
+      buildFloaterOpen && objectEditMode === "sl" && !topDownBuildActive && Boolean(selectedObjectId);
 
     const handleCtrlDown = (event: KeyboardEvent) => {
       if (event.key !== "Control" || event.repeat || !canRotateSelection()) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
       if (gizmoModeBeforeCtrlRef.current === null) {
-        gizmoModeBeforeCtrlRef.current = slGizmoMode;
+        gizmoModeBeforeCtrlRef.current = currentGizmoModeRef.current;
       }
       setSlGizmoMode("rotate");
     };
@@ -2084,7 +2083,7 @@ export function ViewerRuntime({
       window.removeEventListener("blur", handleWindowBlur);
       restoreGizmoMode();
     };
-  }, [buildFloaterOpen, objectEditMode, topDownBuildActive, selectedObjectId, placedObjects, slGizmoMode]);
+  }, [buildFloaterOpen, objectEditMode, topDownBuildActive, selectedObjectId]);
 
   const handleCreateLightObject = useCallback(
     (kind: "point-light" | "spot-light" | "neon-strip") => {
