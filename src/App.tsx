@@ -31,7 +31,7 @@ import {
   type CustomSimRecord,
 } from "./services/customSimsStore";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
-import { loadAppLanguage, saveAppLanguage, translate, type AppLanguage } from "./i18n";
+import { loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
   { children: ReactNode; onBack: () => void },
@@ -88,7 +88,7 @@ export default function App() {
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
   const [capturedThumbs, setCapturedThumbs] = useState<Record<string, string>>({});
   useEffect(() => {
-    saveAppLanguage(language);
+    setCurrentAppLanguage(language);\n    saveAppLanguage(language);
     document.documentElement.lang = language;
   }, [language]);
   const handleCaptureWorldScreenshot = useCallback((worldId: string, dataUrl: string) => {
@@ -403,7 +403,7 @@ export default function App() {
           className="filter language-select"
           aria-label={language === "zh-CN" ? "界面语言" : "Interface language"}
           value={language}
-          onChange={(event) => setLanguage(event.target.value as AppLanguage)}
+          onChange={(event) => { const next = event.target.value as AppLanguage; setCurrentAppLanguage(next); setLanguage(next); }}
         >
           <option value="en">English</option>
           <option value="zh-CN">简体中文</option>
