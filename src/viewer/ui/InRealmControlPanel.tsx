@@ -318,7 +318,7 @@ export function InRealmControlPanel({
                 whiteSpace: "nowrap",
               }}
             >
-              {tab.label}
+              {t(tab.label)}
             </button>
           );
         })}
@@ -378,7 +378,7 @@ export function InRealmControlPanel({
                   onClick={() => applyWeatherPreset(w.k)}
                   style={slMiniBtnStyle(weatherActiveKey === w.k)}
                 >
-                  {w.label}
+                  {t(w.label)}
                 </button>
               ))}
             </div>
@@ -563,7 +563,7 @@ export function InRealmControlPanel({
                     fontSize: 12,
                   }}
                 >
-                  {f.label}
+                  {t(f.label)}
                 </button>
               ))}
             </div>
