@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CREATOR_LIGHT_CATALOG,
   SL_PRIM_CATALOG,
@@ -29,6 +29,7 @@ type SlPbrChannel = "complete" | "base" | "metalRough" | "emissive" | "normal";
 
 export interface ObjectEditPanelProps {
   open?: boolean;
+  uploadRequest?: number;
   item: PlacedWorldObject | null;
   interactionMode: ObjectEditInteractionMode;
   slGizmoMode: SlGizmoMode;
@@ -123,6 +124,7 @@ const SL_PANEL_BG: React.CSSProperties = {
 
 export function ObjectEditPanel({
   open = false,
+  uploadRequest = 0,
   item,
   interactionMode,
   slGizmoMode,
@@ -165,6 +167,13 @@ export function ObjectEditPanel({
   onFocusCamera,
 }: ObjectEditPanelProps) {
   const [slTab, setSlTab] = useState<SlEditTab>("object");
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (uploadRequest > 0) setSlTab("content");
+  }, [uploadRequest]);
+  useEffect(() => {
+    if (uploadRequest > 0 && slTab === "content") uploadInputRef.current?.click();
+  }, [uploadRequest, slTab]);
   const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
   const [selectFaceMode, setSelectFaceMode] = useState(false);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
@@ -1192,9 +1201,10 @@ export function ObjectEditPanel({
               <button type="button" style={SL_BTN_STYLE} onClick={() => setSlTab("general")}>
                 權限
               </button>
-              <label style={{ ...SL_BTN_STYLE, textAlign: "center", display: "block" }}>
+              <label style={{ ...SL_BTN_STYLE, textAlign: "center", display: "none" }}>
                 📦 批量上传 Mesh / 贴图
                 <input
+                  ref={uploadInputRef}
                   type="file"
                   accept=".glb,.gltf,.obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.fbx,.stl,.ply,.dae,.xml,.oxp,text/xml,application/xml"
                   multiple
