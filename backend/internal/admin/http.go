@@ -3,6 +3,11 @@ package admin
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"crypto/rand"
+	"encoding/hex"
+	"io"
+
+	"golang.org/x/crypto/bcrypt"
 	"errors"
 	"net/http"
 	"strings"
@@ -103,7 +108,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		if *in.Role == "creator" {
 			_, err = tx.Exec(r.Context(),"UPDATE imago_users SET account_role='creator',updated_at=now() WHERE id=$1",id)
 			if err == nil {
-				_, err = tx.Exec(r.Context(),"INSERT INTO imago_creator_entitlements(user_id,trial_started_at,trial_ends_at) VALUES($1,now(),now()+interval '7 days') ON CONFLICT(user_id) DO UPDATE SET trial_started_at=COALESCE(imago_creator_entitlements.trial_started_at,now()),trial_ends_at=CASE WHEN imago_creator_entitlements.paid_until>now() THEN imago_creator_entitlements.trial_ends_at ELSE now()+interval '7 days' END,updated_at=now()",id)
+				_, err = tx.Exec(r.Context(),"INSERT INTO imago_creator_entitlements(user_id,trial_started_at,trial_ends_at) VALUES($1,now(),now()+interval '7 days') ON CONFLICT(user_id) DO UPDATE SET trial_started_at=COALESCE(imago_creator_entitlements.trial_started_at,now()),trial_ends_at=COALESCE(imago_creator_entitlements.trial_ends_at,now()+interval '7 days'),updated_at=now()",id)
 			}
 		} else {
 			_, err = tx.Exec(r.Context(),"UPDATE imago_users SET account_role='player',updated_at=now() WHERE id=$1",id)
@@ -146,6 +151,19 @@ func writeJSON(w http.ResponseWriter, status int, value any) { w.Header().Set("C
 func decode(w http.ResponseWriter, r *http.Request, value any) bool {
 	r.Body=http.MaxBytesReader(w,r.Body,16<<10); d:=json.NewDecoder(r.Body); d.DisallowUnknownFields()
 	if err:=d.Decode(value); err!=nil { fail(w,400,"invalid JSON body"); return false }
-	if err:=d.Decode(new(any)); err.Error()!="EOF" { fail(w,400,"request must contain one JSON object"); return false }
+	if err:=d.Decode(new(any)); !errors.Is(err,io.EOF) { fail(w,400,"request must contain one JSON object"); return false }
 	return true
+}
+
+func hashPassword(password string) (string,error) {
+	hash,err:=bcrypt.GenerateFromPassword([]byte(password),bcrypt.DefaultCost)
+	return string(hash),err
+}
+func newID() (string,error) {
+	b:=make([]byte,16)
+	if _,err:=rand.Read(b);err!=nil{return "",err}
+	b[6]=(b[6]&0x0f)|0x40
+	b[8]=(b[8]&0x3f)|0x80
+	h:=hex.EncodeToString(b)
+	return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil
 }
