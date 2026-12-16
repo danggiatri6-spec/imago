@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import * as THREE from "three";
 import { MAKEHUMAN_CATALOGUE } from "./makehumanCatalogue";
 import { createDefaultFavorites } from "../social/favoritesAndSearch";
+import {
+  applyMakeHumanSlAnimationFrame,
+  attachMakeHumanSkinning,
+  createMakeHumanRig,
+} from "./makehumanRig";
 
 describe("MakeHuman categorized assets", () => {
   it("stores bodies, skins, clothes, hair, and eyes in separate folders", () => {
@@ -73,5 +79,20 @@ describe("MakeHuman categorized assets", () => {
         ),
       ).toBe(true);
     }
+  });
+
+  it("creates an SL-compatible MakeHuman skeleton, computes skinning weights, and animates limbs", () => {
+    const rig = createMakeHumanRig();
+    expect(rig.skeleton.bones.length).toBe(17);
+    const geom = new THREE.BoxGeometry(0.4, 1.7, 0.2, 2, 6, 2);
+    geom.translate(0, 0.85, 0);
+    attachMakeHumanSkinning(geom, rig.boneIndexMap);
+    expect(geom.getAttribute("skinIndex")).toBeDefined();
+    expect(geom.getAttribute("skinWeight")).toBeDefined();
+
+    const before = rig.bones.leftUpperLeg!.quaternion.clone();
+    applyMakeHumanSlAnimationFrame(rig, "walk", 0.35, false, 1.0);
+    expect(rig.bones.leftUpperLeg!.quaternion.equals(before)).toBe(false);
+    expect(Number.isFinite(rig.bones.leftUpperLeg!.quaternion.x)).toBe(true);
   });
 });

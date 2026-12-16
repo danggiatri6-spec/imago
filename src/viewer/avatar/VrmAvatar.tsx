@@ -26,6 +26,12 @@ import {
   type MakeHumanNormalization,
 } from "./makehumanLoader";
 import {
+  applyMakeHumanSlAnimationFrame,
+  bindMakeHumanGroupToRig,
+  createMakeHumanRig,
+  type MakeHumanRigInstance,
+} from "./makehumanRig";
+import {
   type AvatarAccessoryId,
   classifyVrmWearableMesh,
   getOutfitTheme,
@@ -865,6 +871,8 @@ export function VrmAvatar({
   const [ruthMaxRig, setRuthMaxRig] = useState<RuthMaxRigInstance | null>(null);
   const ruthMaxRigRef = useRef<RuthMaxRigInstance | null>(null);
   const [makehumanGroup, setMakehumanGroup] = useState<THREE.Group | null>(null);
+  const [makehumanRig, setMakehumanRig] = useState<MakeHumanRigInstance | null>(null);
+  const makehumanRigRef = useRef<MakeHumanRigInstance | null>(null);
   const [makehumanNorm, setMakehumanNorm] = useState<MakeHumanNormalization | undefined>(undefined);
   const [makehumanWearablesGroup, setMakehumanWearablesGroup] = useState<THREE.Group | null>(null);
   const slBuiltinGroupRef = useRef<THREE.Group | null>(null);
@@ -873,9 +881,11 @@ export function VrmAvatar({
   const activeMakehumanSkinId =
     [...equippedMakehumanIds].reverse().find((id) => getMakeHumanEntryById(id)?.category === "skins") ?? null;
 
-  // MakeHuman CC0 Body (.obj) loader — reloads only when body or active skin changes
+  // MakeHuman CC0 Body (.obj) loader + SL Bento runtime skeleton — reloads only when body or active skin changes
   useEffect(() => {
     if (!makehumanBodyId) {
+      makehumanRigRef.current = null;
+      setMakehumanRig(null);
       setMakehumanGroup(null);
       return;
     }
@@ -885,7 +895,11 @@ export function VrmAvatar({
     void loadMakeHumanBodyGroup(makehumanBodyId, activeSkinId)
       .then(({ root, normalization }) => {
         if (cancelled) return;
-        setMakehumanGroup(root);
+        const rig = makehumanRigRef.current ?? createMakeHumanRig();
+        makehumanRigRef.current = rig;
+        const skinnedBody = bindMakeHumanGroupToRig(root, rig);
+        setMakehumanRig(rig);
+        setMakehumanGroup(skinnedBody);
         setMakehumanNorm(normalization);
         const entry = getMakeHumanEntryById(makehumanBodyId);
         onMetaLoaded?.({
@@ -904,7 +918,7 @@ export function VrmAvatar({
     };
   }, [makehumanBodyId, activeMakehumanSkinId, onMetaLoaded, onStateChange]);
 
-  // MakeHuman CC0 Wearables (.obj clothes, hair, eyes) loader — attaches to active MakeHuman, RuthMax, or VRM avatar
+  // MakeHuman Wearables (.obj clothes, hair, eyes) loader — attaches skinned to MakeHuman rig, or static overlay on RuthMax/VRM
   useEffect(() => {
     const wearableIds = equippedMakehumanIds.filter((id) => {
       const entry = getMakeHumanEntryById(id);
@@ -915,13 +929,16 @@ export function VrmAvatar({
       return;
     }
     let cancelled = false;
+    const activeRig = makehumanBodyId ? makehumanRig : null;
     const container = new THREE.Group();
     container.name = "MakeHumanWearablesOverlay";
     void Promise.all(
       wearableIds.map(async (id) => {
         const entry = getMakeHumanEntryById(id);
         if (!entry) return null;
-        return loadMakeHumanWearableGroup(entry, makehumanNorm);
+        const raw = await loadMakeHumanWearableGroup(entry, makehumanNorm, Boolean(activeRig));
+        if (!raw) return null;
+        return activeRig ? bindMakeHumanGroupToRig(raw, activeRig) : raw;
       }),
     ).then((loaded) => {
       if (cancelled) return;
@@ -933,7 +950,7 @@ export function VrmAvatar({
     return () => {
       cancelled = true;
     };
-  }, [equippedMakehumanIds, makehumanNorm]);
+  }, [equippedMakehumanIds, makehumanNorm, makehumanBodyId, makehumanRig]);
 
   // Built-in default avatar: GitHub RuthAndRoth/Max (SL Bento)
   // Renders built-in sculpted SL Bento rig immediately, then upgrades in-place to GitHub RuthAndRoth/Max .dae/.glb when available.
@@ -1445,7 +1462,18 @@ export function VrmAvatar({
 
   useFrame((state, delta) => {
     const vrm = vrmRef.current;
-    if (!vrm) return;
+    if (!vrm) {
+      if (makehumanRigRef.current) {
+        applyMakeHumanSlAnimationFrame(
+          makehumanRigRef.current,
+          gesture,
+          state.clock.elapsedTime,
+          reducedMotion,
+          Math.min(1, delta * 14),
+        );
+      }
+      return;
+    }
     const clampedDelta = Math.min(delta, 0.1);
 
     if (activeVrmaRef.current && mixerRef.current) {
@@ -1534,9 +1562,10 @@ export function VrmAvatar({
   }, [vrmInstance, avatarStyle]);
 
   if (!vrmInstance) {
-    if (makehumanBodyId && makehumanGroup) {
+    if (makehumanBodyId && makehumanGroup && makehumanRig) {
       return (
         <group name="MakeHumanAvatarRoot" userData={{ isAvatar: true }}>
+          <primitive object={makehumanRig.root} />
           <primitive object={makehumanGroup} />
           {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
         </group>

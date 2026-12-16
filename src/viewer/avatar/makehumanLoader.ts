@@ -257,6 +257,17 @@ function applySmoothNormals(mesh: THREE.Mesh): void {
   }
 }
 
+function bakeNormalizedGeometry(
+  mesh: THREE.Mesh,
+  norm: MakeHumanNormalization,
+  scaleMultiplier = 1,
+): void {
+  if (!mesh.geometry) return;
+  const s = norm.scale * scaleMultiplier;
+  mesh.geometry.scale(s, s, s);
+  mesh.geometry.translate(0, norm.yOffset, 0);
+}
+
 function applyMakeHumanTransform(
   group: THREE.Object3D,
   norm: MakeHumanNormalization,
@@ -310,6 +321,7 @@ export async function loadMakeHumanBodyGroup(
     const name = (mesh.name || "").toLowerCase();
     if (name === "helper-l-eye" || name === "helper-r-eye") {
       applySmoothNormals(mesh);
+      bakeNormalizedGeometry(mesh, normalization, 1);
       mesh.material = eyeMat;
       return;
     }
@@ -318,6 +330,7 @@ export async function loadMakeHumanBodyGroup(
       return;
     }
     applySmoothNormals(mesh);
+    bakeNormalizedGeometry(mesh, normalization, 1);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.material = skinMat;
@@ -325,8 +338,6 @@ export async function loadMakeHumanBodyGroup(
   for (const obj of toRemove) {
     obj.removeFromParent();
   }
-
-  applyMakeHumanTransform(bodyObj, normalization, 1);
 
   const root = new THREE.Group();
   root.name = `MakeHumanBody_${entry.id}`;
@@ -337,6 +348,7 @@ export async function loadMakeHumanBodyGroup(
 export async function loadMakeHumanWearableGroup(
   entry: MakeHumanAssetEntry,
   normalization?: MakeHumanNormalization,
+  forSkinnedRig = false,
 ): Promise<THREE.Group | null> {
   if (!entry.objPath) return null;
   const wearableObj = await loadObjTemplate(entry.objPath, entry.mhcloPath);
@@ -372,12 +384,17 @@ export async function loadMakeHumanWearableGroup(
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
     applySmoothNormals(mesh);
+    if (forSkinnedRig) {
+      bakeNormalizedGeometry(mesh, norm, 1.006);
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.material = mat;
   });
 
-  applyMakeHumanTransform(wearableObj, norm, 1.006);
+  if (!forSkinnedRig) {
+    applyMakeHumanTransform(wearableObj, norm, 1.006);
+  }
 
   const wrapper = new THREE.Group();
   wrapper.name = `MakeHumanWearable_${entry.id}`;
