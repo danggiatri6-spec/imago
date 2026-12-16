@@ -1,6 +1,8 @@
 package projects
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -31,8 +33,6 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, authenticated func(http.Han
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context()); if !ok { fail(w, 401, "authentication required"); return }
-	var rows interface{}
-	_ = rows
 	var projects []Project
 	query := `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects ORDER BY updated_at DESC LIMIT 200`
 	args := []any{}
@@ -99,7 +99,7 @@ func (h *Handler) find(r *http.Request)(Project,error){
 
 func canWrite(role string)bool{return role=="admin"||role=="creator"}
 func canManage(role,owner,actor string)bool{return role=="admin"||(role=="creator"&&owner==actor&&owner!="")}
-func canRead(role,owner,actor,status string)bool{return role=="admin"||status=="published"||(role=="creator"&&owner==actor)}
+func canRead(role,owner,actor,status string)bool{return role=="admin"||(status!="deletion_pending"&&(status=="published"||(role=="creator"&&owner==actor)))}
 
 func decode(w http.ResponseWriter,r *http.Request,v any)bool{
 	r.Body=http.MaxBytesReader(w,r.Body,16<<10);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields()
