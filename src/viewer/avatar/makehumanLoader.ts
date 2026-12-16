@@ -299,14 +299,34 @@ export async function loadMakeHumanBodyGroup(
     side: THREE.DoubleSide,
   });
 
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: "#223042",
+    roughness: 0.2,
+    metalness: 0.1,
+  });
+
+  const toRemove: THREE.Object3D[] = [];
   bodyObj.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
+    const name = (mesh.name || "").toLowerCase();
+    if (name === "helper-l-eye" || name === "helper-r-eye") {
+      applySmoothNormals(mesh);
+      mesh.material = eyeMat;
+      return;
+    }
+    if (name.startsWith("helper") || name.startsWith("joint")) {
+      toRemove.push(mesh);
+      return;
+    }
     applySmoothNormals(mesh);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.material = skinMat;
   });
+  for (const obj of toRemove) {
+    obj.removeFromParent();
+  }
 
   applyMakeHumanTransform(bodyObj, normalization, 1);
 
