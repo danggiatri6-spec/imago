@@ -24,6 +24,7 @@ const cookieName = "imago_session"
 type Service struct {
 	DB *pgxpool.Pool
 	CookieSecure bool
+	CookieSameSite http.SameSite
 	SessionTTL time.Duration
 }
 
@@ -101,7 +102,7 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
 		sum := sha256.Sum256([]byte(c.Value))
 		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL`, sum[:])
 	}
-	http.SetCookie(w, &http.Cookie{Name:cookieName, Value:"", Path:"/", HttpOnly:true, Secure:s.CookieSecure, SameSite:http.SameSiteLaxMode, MaxAge:-1})
+	http.SetCookie(w, &http.Cookie{Name:cookieName, Value:"", Path:"/", HttpOnly:true, Secure:s.CookieSecure, SameSite:s.cookieSameSite(), MaxAge:-1})
 	writeJSON(w, 200, map[string]string{"status":"signed_out"})
 }
 
@@ -153,7 +154,7 @@ func (s *Service) insertSession(ctx context.Context, tx pgx.Tx, userID string, h
 
 func (s *Service) setCookie(w http.ResponseWriter, token string) {
 	ttl := s.SessionTTL; if ttl <= 0 { ttl = 30*24*time.Hour }
-	http.SetCookie(w, &http.Cookie{Name:cookieName,Value:token,Path:"/",HttpOnly:true,Secure:s.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:int(ttl.Seconds())})
+	http.SetCookie(w, &http.Cookie{Name:cookieName,Value:token,Path:"/",HttpOnly:true,Secure:s.CookieSecure,SameSite:s.cookieSameSite(),MaxAge:int(ttl.Seconds())})
 }
 
 func newToken() (string, []byte, error) {
@@ -177,4 +178,11 @@ func writeError(w http.ResponseWriter,status int,message string){writeJSON(w,sta
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+func (s *Service) cookieSameSite() http.SameSite {
+	if s.CookieSameSite == http.SameSiteDefaultMode {
+		return http.SameSiteLaxMode
+	}
+	return s.CookieSameSite
 }
