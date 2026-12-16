@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useState } from "react";
 import type { WaterMode } from "../../types";
 import {
@@ -199,7 +200,7 @@ export function EnvironmentPanel({
         zIndex: 46,
         pointerEvents: "none",
       }}
-      aria-label="圆形环境菜单"
+      aria-label={t("圆形环境菜单")}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
     >
@@ -225,8 +226,8 @@ export function EnvironmentPanel({
             <button
               key={cat.id}
               type="button"
-              title={cat.label}
-              aria-label={cat.label}
+              title={t(cat.label)}
+              aria-label={t(cat.label)}
               aria-pressed={isActive}
               onClick={() => setActiveCat((prev) => (prev === cat.id ? null : cat.id))}
               style={{
@@ -422,7 +423,7 @@ export function EnvironmentPanel({
                       type="button"
                       className={(env.sunColorTemp ?? 5500) === preset.k ? "filter active" : "filter"}
                       style={{ width: 18, height: 18, padding: 0, background: kelvinToSunHex(preset.k), borderRadius: "50%" }}
-                      title={preset.label}
+                      title={t(preset.label)}
                       onClick={() => onUpdateEnv({ sunColorTemp: preset.k, sunColor: kelvinToSunHex(preset.k) })}
                     />
                   ))}
@@ -560,8 +561,8 @@ export function EnvironmentPanel({
                     type="button"
                     className={(env.weather ?? "clear") === w.id ? "filter active" : "filter"}
                     aria-pressed={(env.weather ?? "clear") === w.id}
-                    title={w.title}
-                    aria-label={w.title}
+                    title={t(w.title)}
+                    aria-label={t(w.title)}
                     style={{ fontSize: 16, padding: "6px 0" }}
                     onClick={() =>
                       onUpdateEnv({
