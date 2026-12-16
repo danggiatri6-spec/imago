@@ -87,6 +87,7 @@ export default function App() {
   const [enterCreatorMode, setEnterCreatorMode] = useState(false);
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
   const [capturedThumbs, setCapturedThumbs] = useState<Record<string, string>>({});
+  useEffect(() => {\n    saveAppLanguage(language);\n    document.documentElement.lang = language;\n  }, [language]);
   const handleCaptureWorldScreenshot = useCallback((worldId: string, dataUrl: string) => {
     setCapturedThumbs((prev) => ({ ...prev, [worldId]: dataUrl }));
   }, []);
