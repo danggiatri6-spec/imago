@@ -111,6 +111,7 @@ export function FavoritesAndSearchPanel({
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
   const [skinGenderFilter, setSkinGenderFilter] = useState<"all" | "female" | "male" | "other">("all");
+  const [clothingFolder, setClothingFolder] = useState<"all" | "hair" | "clothes" | "footwear" | "accessories">("all");
 
   useEffect(() => {
     if (requestedFavCategory) setFavCategory(requestedFavCategory);
@@ -138,6 +139,40 @@ export function FavoritesAndSearchPanel({
     return "vrm";
   };
 
+  const getClothingFolder = (
+    item: FavoriteClothingItem,
+  ): "hair" | "clothes" | "footwear" | "accessories" => {
+    const low = item.name.toLowerCase();
+    if (item.makehumanCategory === "hair" || low.includes("hair") || low.includes("发")) {
+      return "hair";
+    }
+    if (
+      low.includes("boot") ||
+      low.includes("sock") ||
+      low.includes("shoe") ||
+      low.includes("sneaker") ||
+      low.includes("鞋") ||
+      low.includes("靴")
+    ) {
+      return "footwear";
+    }
+    if (
+      item.makehumanCategory === "eyes" ||
+      low.includes("eyebrow") ||
+      low.includes("glasses") ||
+      low.includes("watch") ||
+      low.includes("sword") ||
+      low.includes("mask") ||
+      low.includes("glove") ||
+      low.includes("hat") ||
+      low.includes("beard") ||
+      low.includes("moustache")
+    ) {
+      return "accessories";
+    }
+    return "clothes";
+  };
+
   const filteredFavorites = favorites.filter((item) => {
     if (item.category !== favCategory) return false;
     if (item.category === "body") {
@@ -147,6 +182,9 @@ export function FavoritesAndSearchPanel({
       if (bodyFolder === "skins" && skinGenderFilter !== "all" && (item.gender ?? "other") !== skinGenderFilter) {
         return false;
       }
+    }
+    if (item.category === "clothing" && clothingFolder !== "all") {
+      if (getClothingFolder(item) !== clothingFolder) return false;
     }
     const q = favFilter.trim().toLowerCase();
     if (!q) return true;
@@ -279,9 +317,39 @@ export function FavoritesAndSearchPanel({
             </div>
           )}
 
-          {/* CLOTHING TAB EXTRAS: Currently Worn Bar + Unequip All + Native VRM Mesh Toggles */}
+          {/* CLOTHING TAB FOLDERS + Currently Worn Bar */}
           {favCategory === "clothing" && (
             <div className="avatar-panel-section" style={{ marginBottom: 8 }}>
+              <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
+                {(
+                  [
+                    { id: "all", label: "全部" },
+                    { id: "clothes", label: "📁 衣服" },
+                    { id: "hair", label: "📁 头发" },
+                    { id: "footwear", label: "📁 鞋袜" },
+                    { id: "accessories", label: "📁 配饰" },
+                  ] as const
+                ).map((cf) => {
+                  const count =
+                    cf.id === "all"
+                      ? favorites.filter((f) => f.category === "clothing").length
+                      : favorites.filter(
+                          (f): f is FavoriteClothingItem =>
+                            f.category === "clothing" && getClothingFolder(f) === cf.id,
+                        ).length;
+                  return (
+                    <button
+                      key={cf.id}
+                      type="button"
+                      className={clothingFolder === cf.id ? "filter active" : "filter"}
+                      style={{ fontSize: 11 }}
+                      onClick={() => setClothingFolder(cf.id)}
+                    >
+                      {cf.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <p className="avatar-panel-label" style={{ margin: 0 }}>
                   当前已穿戴 ({equippedAccessories.length + (!hasCustomVrm && baseOutfitEquipped ? 1 : 0)})
@@ -460,9 +528,28 @@ export function FavoritesAndSearchPanel({
                     className="avatar-panel-meta"
                     style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
-                      <div className="muted" style={{ fontSize: 11 }}>{item.subtitle}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                      {item.thumbUrl && (
+                        <img
+                          src={item.thumbUrl}
+                          alt=""
+                          loading="lazy"
+                          width={32}
+                          height={32}
+                          style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: 6,
+                            objectFit: "cover",
+                            border: "1px solid rgba(255,255,255,0.28)",
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
+                        <div className="muted" style={{ fontSize: 11 }}>{item.subtitle}</div>
+                      </div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                       <button

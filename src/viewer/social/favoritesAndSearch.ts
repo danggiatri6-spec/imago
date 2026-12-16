@@ -51,6 +51,7 @@ export interface FavoriteClothingItem {
   themeId?: OutfitThemeId;
   makehumanId?: string;
   makehumanCategory?: MakeHumanAssetCategory;
+  thumbUrl?: string;
 }
 
 export interface FavoriteObjectItem {
@@ -302,6 +303,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
       kind: "makehuman" as const,
       makehumanId: mh.id,
       makehumanCategory: mh.category,
+      thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
     })),
     ...AVATAR_ACCESSORIES.map((acc) => ({
       id: `fav-cloth-${acc.id}`,
