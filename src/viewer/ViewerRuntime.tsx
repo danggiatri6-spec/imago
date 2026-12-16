@@ -203,6 +203,7 @@ import {
   type FavoriteCategory,
   type FavoriteBodyItem,
   type FavoriteClothingItem,
+  type FavoriteTextureItem,
   type FavoriteItem,
   type FavoriteObjectItem,
   SL_PRIM_CATALOG,
@@ -2583,6 +2584,23 @@ export function ViewerRuntime({
       );
     },
     [handleSelectVrmUrl, handleResetVrm],
+  );
+
+  const handleApplyFavoriteSkin = useCallback(
+    (item: FavoriteTextureItem) => {
+      const mhId = item.makehumanId;
+      if (!mhId) return;
+      setEquippedMakehumanIds((prev) => {
+        const withoutSkins = prev.filter((id) => getMakeHumanEntryById(id)?.category !== "skins");
+        return prev.includes(mhId) ? withoutSkins : [...withoutSkins, mhId];
+      });
+      setInteractionNotice(`已更换 MakeHuman 皮肤贴图: ${item.name}`);
+      // Skins only render on a MakeHuman body — switch to the MakeHuman base body if another body is active
+      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) {
+        handleSelectVrmUrl("makehuman://mh-base-body");
+      }
+    },
+    [vrmUrl, handleSelectVrmUrl],
   );
 
   const handleApplyFavoriteClothing = useCallback(
@@ -6560,6 +6578,7 @@ export function ViewerRuntime({
             onTeleportToLandmark={(x, z, label, preset) => triggerTeleport(x, z, label, preset)}
             onSaveCurrentLandmark={handleSaveCurrentLandmark}
             onSavePlaceAsLandmark={handleSavePlaceAsLandmark}
+            onApplySkin={handleApplyFavoriteSkin}
             onApplyTexture={(layerIdx, presetId, label) => {
               handleUpdateLayerPreset(layerIdx, presetId);
               setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);

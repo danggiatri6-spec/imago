@@ -9,7 +9,7 @@ import {
   type OutfitThemeId,
 } from "../avatar/freeAvatarCatalogue";
 import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
-import { MAKEHUMAN_URI_PREFIX } from "../avatar/makehumanLoader";
+import { MAKEHUMAN_URI_PREFIX, getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
 
@@ -175,8 +175,13 @@ export interface FavoriteTextureItem {
   category: "texture";
   name: string;
   subtitle: string;
-  presetId: TerrainTexturePresetId;
+  /** "terrain" (default) = SL terrain layer preset; "skin" = MakeHuman body skin texture */
+  kind?: "terrain" | "skin";
+  presetId?: TerrainTexturePresetId;
   swatchHex: string;
+  makehumanId?: string;
+  thumbUrl?: string;
+  gender?: "female" | "male" | "other";
 }
 
 export type FavoriteItem =
@@ -267,7 +272,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
 
   // Include ALL MakeHuman CC0 items first, followed by modular 3D clothing, accessories, props, and color themes
   const clothing: FavoriteClothingItem[] = [
-    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies").map((mh) => ({
+    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies" && mh.category !== "skins").map((mh) => ({
       id: `fav-mh-${mh.id}`,
       category: "clothing" as const,
       name: mh.name,
@@ -406,14 +411,31 @@ export function createDefaultFavorites(): FavoriteItem[] {
     cobble: "#8b857c",
   };
 
-  const textures: FavoriteTextureItem[] = TERRAIN_TEXTURE_PRESETS.map((tex) => ({
+  const terrainTextures: FavoriteTextureItem[] = TERRAIN_TEXTURE_PRESETS.map((tex) => ({
     id: `fav-tex-${tex.id}`,
     category: "texture",
+    kind: "terrain",
     name: tex.label,
     subtitle: "SL 地形高度层材质贴图 · 支持一键应用",
     presetId: tex.id,
     swatchHex: textureSwatches[tex.id] ?? "#64748b",
   }));
+
+  const skinTextures: FavoriteTextureItem[] = MAKEHUMAN_CATALOGUE.filter(
+    (mh) => mh.category === "skins",
+  ).map((mh) => ({
+    id: `fav-skin-${mh.id}`,
+    category: "texture" as const,
+    kind: "skin" as const,
+    name: mh.name,
+    subtitle: `MakeHuman 皮肤贴图 (skins/) · ${mh.license}`,
+    swatchHex: "#d8b29a",
+    makehumanId: mh.id,
+    thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
+    gender: mh.gender,
+  }));
+
+  const textures: FavoriteTextureItem[] = [...skinTextures, ...terrainTextures];
 
   return [...bodies, ...clothing, ...objects, ...landmarks, ...textures];
 }

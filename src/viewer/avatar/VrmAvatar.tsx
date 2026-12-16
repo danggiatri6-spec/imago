@@ -870,15 +870,17 @@ export function VrmAvatar({
   const slBuiltinGroupRef = useRef<THREE.Group | null>(null);
   const smoothedRuthMaxFaceRef = useRef<VrmLiveFaceState>(createEmptyVrmLiveFaceState());
 
-  // MakeHuman CC0 Body (.obj) loader
+  const activeMakehumanSkinId =
+    [...equippedMakehumanIds].reverse().find((id) => getMakeHumanEntryById(id)?.category === "skins") ?? null;
+
+  // MakeHuman CC0 Body (.obj) loader — reloads only when body or active skin changes
   useEffect(() => {
     if (!makehumanBodyId) {
       setMakehumanGroup(null);
       return;
     }
     let cancelled = false;
-    const activeSkinId =
-      [...equippedMakehumanIds].reverse().find((id) => getMakeHumanEntryById(id)?.category === "skins") ?? null;
+    const activeSkinId = activeMakehumanSkinId;
     onStateChange?.("loading");
     void loadMakeHumanBodyGroup(makehumanBodyId, activeSkinId)
       .then(({ root, normalization }) => {
@@ -889,7 +891,7 @@ export function VrmAvatar({
         onMetaLoaded?.({
           title: entry?.name ?? "MakeHuman Base Body",
           version: "unknown",
-          authors: ["MakeHuman Community"],
+          authors: ["MakeHuman Community (CC0)"],
         });
         onStateChange?.("loaded");
       })
@@ -900,7 +902,7 @@ export function VrmAvatar({
     return () => {
       cancelled = true;
     };
-  }, [makehumanBodyId, equippedMakehumanIds, onMetaLoaded, onStateChange]);
+  }, [makehumanBodyId, activeMakehumanSkinId, onMetaLoaded, onStateChange]);
 
   // MakeHuman CC0 Wearables (.obj clothes, hair, eyes) loader — attaches to active MakeHuman, RuthMax, or VRM avatar
   useEffect(() => {

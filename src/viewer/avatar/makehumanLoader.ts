@@ -246,8 +246,6 @@ function createProceduralSkinTexture(baseHex: string, poreHex: string): THREE.Ca
 
 const SKIN_TONE_PRESETS: Record<string, { base: string; pore: string }> = {
   "mh-skin-default": { base: "#e2baa2", pore: "#c49378" },
-  "mh-skin-warm-tan": { base: "#c9926d", pore: "#a36c49" },
-  "mh-skin-deep-ebony": { base: "#6f4935", pore: "#4f3223" },
 };
 
 function applySmoothNormals(mesh: THREE.Mesh): void {

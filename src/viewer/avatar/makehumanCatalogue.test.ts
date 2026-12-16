@@ -18,13 +18,37 @@ describe("MakeHuman categorized assets", () => {
       if (item.mhmatPath) {
         expect(item.mhmatPath.startsWith(`${item.category}/`)).toBe(true);
       }
+      for (const rel of [item.diffusePath, item.thumbPath, item.mhcloPath]) {
+        if (rel) {
+          expect(rel.startsWith(`${item.category}/`)).toBe(true);
+          expect(fs.existsSync(path.join(root, rel)), `missing ${rel}`).toBe(true);
+        }
+      }
     }
   });
 
-  it("registers MakeHuman bodies and skins/clothes/hair/eyes in default Inventory", () => {
+  it("imports many community skins and lists them in the Texture tab (not Clothing)", () => {
+    const skins = MAKEHUMAN_CATALOGUE.filter((m) => m.category === "skins");
+    expect(skins.length).toBeGreaterThanOrEqual(40);
+    const favorites = createDefaultFavorites();
+    for (const skin of skins) {
+      expect(
+        favorites.some(
+          (f) => f.category === "texture" && f.kind === "skin" && f.makehumanId === skin.id,
+        ),
+      ).toBe(true);
+      expect(
+        favorites.some((f) => f.category === "clothing" && f.makehumanId === skin.id),
+      ).toBe(false);
+    }
+  });
+
+  it("registers MakeHuman bodies and clothes/hair/eyes in default Inventory", () => {
     const favorites = createDefaultFavorites();
     const mhBodies = MAKEHUMAN_CATALOGUE.filter((m) => m.category === "bodies");
-    const mhWearables = MAKEHUMAN_CATALOGUE.filter((m) => m.category !== "bodies");
+    const mhWearables = MAKEHUMAN_CATALOGUE.filter(
+      (m) => m.category !== "bodies" && m.category !== "skins",
+    );
 
     for (const body of mhBodies) {
       expect(

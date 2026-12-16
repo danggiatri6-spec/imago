@@ -1,3 +1,5 @@
+import { MAKEHUMAN_SKINS } from "./makehumanSkins.generated";
+
 export type MakeHumanAssetCategory = "bodies" | "skins" | "clothes" | "hair" | "eyes";
 
 export interface MakeHumanAssetEntry {
@@ -8,9 +10,21 @@ export interface MakeHumanAssetEntry {
   mhmatPath?: string;
   mhcloPath?: string;
   diffusePath?: string;
+  thumbPath?: string;
+  gender?: "female" | "male" | "other";
   defaultWearables?: readonly string[];
-  license: "CC0-1.0";
+  license: string;
 }
+
+const SKIN_ENTRIES: readonly MakeHumanAssetEntry[] = MAKEHUMAN_SKINS.map((skin) => ({
+  id: skin.id,
+  name: skin.name,
+  category: "skins" as const,
+  diffusePath: `skins/${skin.slug}/diffuse.webp`,
+  thumbPath: `skins/${skin.slug}/thumb.webp`,
+  gender: skin.gender,
+  license: "CC0-1.0",
+}));
 
 function mhBase(): string {
   const raw =
@@ -41,7 +55,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     category: "bodies",
     objPath: "bodies/mh_base_body.obj",
     defaultWearables: [
-      "mh-skin-viking-tattoos",
+      "mh-skin-rehmanpolanski-skin-viking-tattoos",
       "mh-viking-tunic",
       "mh-viking-pants",
       "mh-viking-boots",
@@ -74,7 +88,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     defaultWearables: ["mh-skin-default", "mh-male-labcoat", "mh-loose-pants"],
     license: "CC0-1.0",
   },
-  // Skins
+  // Skins (default + community skin packs skins01-03, imported to skins/<slug>/diffuse.webp)
   {
     id: "mh-skin-default",
     name: "Default MakeHuman Skin",
@@ -82,28 +96,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     mhmatPath: "skins/default.mhmat",
     license: "CC0-1.0",
   },
-  {
-    id: "mh-skin-warm-tan",
-    name: "Warm Tan MakeHuman Skin",
-    category: "skins",
-    mhmatPath: "skins/default.mhmat",
-    license: "CC0-1.0",
-  },
-  {
-    id: "mh-skin-deep-ebony",
-    name: "Deep Ebony MakeHuman Skin",
-    category: "skins",
-    mhmatPath: "skins/default.mhmat",
-    license: "CC0-1.0",
-  },
-  {
-    id: "mh-skin-viking-tattoos",
-    name: "Viking Tattoos Skin",
-    category: "skins",
-    mhmatPath: "skins/skin_viking_tattoos/viking_male.mhmat",
-    diffusePath: "skins/skin_viking_tattoos/viking_male_diffuse.png",
-    license: "CC0-1.0",
-  },
+  ...SKIN_ENTRIES,
   // Clothes (Male / Female / Footwear)
   {
     id: "mh-male-tshirt",
