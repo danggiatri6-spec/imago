@@ -2593,13 +2593,21 @@ export function ViewerRuntime({
         setOutfitTheme((prev) => (prev === item.themeId ? "original" : item.themeId!));
       } else if (item.kind === "makehuman" && item.makehumanId) {
         const mhId = item.makehumanId;
+        const isSkin = item.makehumanCategory === "skins";
         setEquippedMakehumanIds((prev) => {
           const exists = prev.includes(mhId);
-          const next = exists ? prev.filter((id) => id !== mhId) : [...prev, mhId];
+          let next: string[];
+          if (isSkin) {
+            // Skin slot is mutually exclusive: replace any other mh-skin-*
+            const withoutSkins = prev.filter((id) => getMakeHumanEntryById(id)?.category !== "skins");
+            next = exists ? withoutSkins : [...withoutSkins, mhId];
+          } else {
+            next = exists ? prev.filter((id) => id !== mhId) : [...prev, mhId];
+          }
           setInteractionNotice(
             exists
               ? `已卸下 MakeHuman 资源: ${item.name}`
-              : `已穿戴 MakeHuman 资源: ${item.name} (${item.makehumanCategory ?? "makehuman"})`,
+              : `已${isSkin ? "切换皮肤" : "穿戴"} MakeHuman 资源: ${item.name} (${item.makehumanCategory ?? "makehuman"})`,
           );
           return next;
         });

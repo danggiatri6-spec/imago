@@ -83,6 +83,20 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     license: "CC0-1.0",
   },
   {
+    id: "mh-skin-warm-tan",
+    name: "Warm Tan MakeHuman Skin",
+    category: "skins",
+    mhmatPath: "skins/default.mhmat",
+    license: "CC0-1.0",
+  },
+  {
+    id: "mh-skin-deep-ebony",
+    name: "Deep Ebony MakeHuman Skin",
+    category: "skins",
+    mhmatPath: "skins/default.mhmat",
+    license: "CC0-1.0",
+  },
+  {
     id: "mh-skin-viking-tattoos",
     name: "Viking Tattoos Skin",
     category: "skins",

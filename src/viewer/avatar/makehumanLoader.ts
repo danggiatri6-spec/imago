@@ -75,12 +75,49 @@ export function computeMakeHumanNormalization(bodyObj: THREE.Object3D): MakeHuma
   return { scale, yOffset };
 }
 
+function createProceduralSkinTexture(baseHex: string, poreHex: string): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = poreHex;
+    for (let y = 0; y < 256; y += 4) {
+      for (let x = 0; x < 256; x += 4) {
+        if (((x * 13 + y * 29) & 7) === 0) {
+          ctx.globalAlpha = 0.06;
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const SKIN_TONE_PRESETS: Record<string, { base: string; pore: string }> = {
+  "mh-skin-default": { base: "#e2baa2", pore: "#c49378" },
+  "mh-skin-warm-tan": { base: "#c9926d", pore: "#a36c49" },
+  "mh-skin-deep-ebony": { base: "#6f4935", pore: "#4f3223" },
+};
+
 function applyMakeHumanTransform(
   group: THREE.Object3D,
   norm: MakeHumanNormalization,
+  scaleMultiplier = 1,
 ): void {
-  group.scale.setScalar(norm.scale);
-  group.position.set(0, norm.yOffset, 0);
+  const s = norm.scale * scaleMultiplier;
+  group.scale.setScalar(s);
+  // Keep vertical center/origin aligned when slightly inflating clothes over the body
+  group.position.set(0, norm.yOffset * scaleMultiplier, 0);
   // MakeHuman exports face toward +Z; rotate 180deg so avatar faces -Z (viewer forward)
   group.rotation.y = Math.PI;
 }
@@ -99,13 +136,17 @@ export async function loadMakeHumanBodyGroup(
   const normalization = cachedBodyNormalization;
 
   const skinEntry = equippedSkinId ? getMakeHumanEntryById(equippedSkinId) : undefined;
-  const skinTex =
+  let skinTex =
     skinEntry?.diffusePath ? await loadTextureCached(skinEntry.diffusePath) : null;
+  if (!skinTex) {
+    const preset = SKIN_TONE_PRESETS[skinEntry?.id ?? "mh-skin-default"] ?? SKIN_TONE_PRESETS["mh-skin-default"];
+    skinTex = createProceduralSkinTexture(preset.base, preset.pore);
+  }
 
   const skinMat = new THREE.MeshStandardMaterial({
-    color: skinTex ? "#ffffff" : "#dfb89e",
-    map: skinTex ?? null,
-    roughness: 0.68,
+    color: "#ffffff",
+    map: skinTex,
+    roughness: 0.62,
     metalness: 0.02,
     side: THREE.DoubleSide,
   });
@@ -113,12 +154,15 @@ export async function loadMakeHumanBodyGroup(
   bodyObj.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
+    if (mesh.geometry) {
+      mesh.geometry.computeVertexNormals();
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.material = skinMat;
   });
 
-  applyMakeHumanTransform(bodyObj, normalization);
+  applyMakeHumanTransform(bodyObj, normalization, 1);
 
   const root = new THREE.Group();
   root.name = `MakeHumanBody_${entry.id}`;
@@ -155,17 +199,24 @@ export async function loadMakeHumanWearableGroup(
     side: THREE.DoubleSide,
     transparent: isAlphaCutout,
     alphaTest: isAlphaCutout ? 0.3 : 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
 
   wearableObj.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
+    if (mesh.geometry) {
+      mesh.geometry.computeVertexNormals();
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.material = mat;
   });
 
-  applyMakeHumanTransform(wearableObj, norm);
+  const scaleMultiplier = isAlphaCutout ? 1.028 : 1.024;
+  applyMakeHumanTransform(wearableObj, norm, scaleMultiplier);
 
   const wrapper = new THREE.Group();
   wrapper.name = `MakeHumanWearable_${entry.id}`;
