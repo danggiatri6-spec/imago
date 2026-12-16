@@ -122,7 +122,7 @@ describe("localAuthStore", () => {
     expect(imported.ok).toBe(true);
     expect(imported.importedAccounts).toBe(1);
     expect(imported.importedSettings).toBe(1);
-    expect(loadTrustedSession()?.displayName).toBe("AnnaCreator");
+    // Importing a backup must not restore an authenticated session.\n    expect(loadTrustedSession()).toBeNull();
     expect(loadUserPreferences(reg.user!.userId)?.flycamSpeed).toBe(12);
   });
 });
