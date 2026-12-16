@@ -1,0 +1,169 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/mail"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
+)
+
+const cookieName = "imago_session"
+
+type Service struct {
+	DB *pgxpool.Pool
+	CookieSecure bool
+	SessionTTL time.Duration
+}
+
+type User struct {
+	ID string `json:"id"`
+	Email string `json:"email"`
+	AccountRole string `json:"accountRole"`
+	EffectiveRole string `json:"effectiveRole"`
+}
+
+type contextKey struct{}
+
+func (s *Service) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/auth/register", s.register)
+	mux.HandleFunc("POST /api/auth/login", s.login)
+	mux.HandleFunc("POST /api/auth/logout", s.logout)
+	mux.Handle("GET /api/auth/me", s.Require(http.HandlerFunc(s.me)))
+}
+
+func (s *Service) register(w http.ResponseWriter, r *http.Request) {
+	var in struct { Email string `json:"email"`; Password string `json:"password"`; Role string `json:"role"` }
+	if !decode(w, r, &in) { return }
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if _, err := mail.ParseAddress(email); err != nil || len(email) > 254 { writeError(w, 400, "invalid email"); return }
+	if len(in.Password) < 12 || len(in.Password) > 72 { writeError(w, 400, "password must be 12-72 bytes"); return }
+	role := strings.TrimSpace(in.Role)
+	if role == "" { role = "player" }
+	if role != "player" && role != "creator" { writeError(w, 400, "public registration role must be player or creator"); return }
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
+	if err != nil { writeError(w, 500, "could not create account"); return }
+	userID, err := newID()
+	if err != nil { writeError(w, 500, "could not create account"); return }
+	now := time.Now().UTC()
+	tx, err := s.DB.Begin(r.Context())
+	if err != nil { writeError(w, 500, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role) VALUES($1,$2,$3,$4)`, userID, email, string(hash), role)
+	if err != nil {
+		if isUniqueViolation(err) { writeError(w, 409, "email already registered") } else { writeError(w, 500, "could not create account") }
+		return
+	}
+	if role == "creator" {
+		_, err = tx.Exec(r.Context(), `INSERT INTO imago_creator_entitlements(user_id,trial_started_at,trial_ends_at) VALUES($1,$2,$3)`, userID, now, now.Add(7*24*time.Hour))
+		if err != nil { writeError(w, 500, "could not start creator trial"); return }
+	}
+	raw, tokenHash, err := newToken()
+	if err != nil { writeError(w, 500, "could not create session"); return }
+	if err = s.insertSession(r.Context(), tx, userID, tokenHash); err != nil { writeError(w, 500, "could not create session"); return }
+	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create account"); return }
+	s.setCookie(w, raw)
+	writeJSON(w, 201, User{ID:userID, Email:email, AccountRole:role, EffectiveRole:role})
+}
+
+func (s *Service) login(w http.ResponseWriter, r *http.Request) {
+	var in struct { Email string `json:"email"`; Password string `json:"password"` }
+	if !decode(w, r, &in) { return }
+	var id, hash string
+	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash FROM imago_users WHERE email=$1`, strings.ToLower(strings.TrimSpace(in.Email))).Scan(&id,&hash)
+	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil { writeError(w, 401, "invalid email or password"); return }
+	raw, tokenHash, err := newToken()
+	if err != nil { writeError(w, 500, "could not create session"); return }
+	tx, err := s.DB.Begin(r.Context())
+	if err != nil { writeError(w, 500, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	if err = s.insertSession(r.Context(), tx, id, tokenHash); err != nil { writeError(w, 500, "could not create session"); return }
+	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create session"); return }
+	s.setCookie(w, raw)
+	writeJSON(w, 200, map[string]string{"status":"authenticated"})
+}
+
+func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(cookieName); err == nil {
+		sum := sha256.Sum256([]byte(c.Value))
+		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL`, sum[:])
+	}
+	http.SetCookie(w, &http.Cookie{Name:cookieName, Value:"", Path:"/", HttpOnly:true, Secure:s.CookieSecure, SameSite:http.SameSiteLaxMode, MaxAge:-1})
+	writeJSON(w, 200, map[string]string{"status":"signed_out"})
+}
+
+func (s *Service) me(w http.ResponseWriter, r *http.Request) {
+	u, _ := r.Context().Value(contextKey{}).(User)
+	writeJSON(w, 200, u)
+}
+
+func (s *Service) Require(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(cookieName)
+		if err != nil || c.Value == "" { writeError(w, 401, "authentication required"); return }
+		sum := sha256.Sum256([]byte(c.Value))
+		var u User
+		var trialEnd, paidUntil *time.Time
+		err = s.DB.QueryRow(r.Context(), `
+			SELECT u.id::text,u.email,u.account_role,e.trial_ends_at,e.paid_until
+			FROM imago_sessions s
+			JOIN imago_users u ON u.id=s.user_id
+			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
+			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
+		`, sum[:]).Scan(&u.ID,&u.Email,&u.AccountRole,&trialEnd,&paidUntil)
+		if err != nil { writeError(w, 401, "session expired"); return }
+		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
+		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1`, sum[:])
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, u)))
+	})
+}
+
+func effective(role string, trialEnd, paidUntil *time.Time, now time.Time) string {
+	if role == "admin" { return "admin" }
+	if role != "creator" { return "player" }
+	if (trialEnd != nil && trialEnd.After(now)) || (paidUntil != nil && paidUntil.After(now)) { return "creator" }
+	return "player"
+}
+
+func (s *Service) insertSession(ctx context.Context, tx pgx.Tx, userID string, hash []byte) error {
+	ttl := s.SessionTTL
+	if ttl <= 0 { ttl = 30*24*time.Hour }
+	id, err := newID(); if err != nil { return err }
+	_, err = tx.Exec(ctx, `INSERT INTO imago_sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4)`, id,userID,hash,time.Now().UTC().Add(ttl))
+	return err
+}
+
+func (s *Service) setCookie(w http.ResponseWriter, token string) {
+	ttl := s.SessionTTL; if ttl <= 0 { ttl = 30*24*time.Hour }
+	http.SetCookie(w, &http.Cookie{Name:cookieName,Value:token,Path:"/",HttpOnly:true,Secure:s.CookieSecure,SameSite:http.SameSiteLaxMode,MaxAge:int(ttl.Seconds())})
+}
+
+func newToken() (string, []byte, error) {
+	b := make([]byte,32); if _,err:=rand.Read(b); err!=nil{return "",nil,err}
+	raw:=hex.EncodeToString(b); sum:=sha256.Sum256([]byte(raw)); return raw,sum[:],nil
+}
+func newID() (string,error) {
+	b:=make([]byte,16); if _,err:=rand.Read(b);err!=nil{return "",err}
+	b[6]=(b[6]&0x0f)|0x40; b[8]=(b[8]&0x3f)|0x80
+	h:=hex.EncodeToString(b)
+	return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil
+}
+func decode(w http.ResponseWriter,r *http.Request,dst any) bool {
+	r.Body=http.MaxBytesReader(w,r.Body,16<<10); dec:=json.NewDecoder(r.Body); dec.DisallowUnknownFields()
+	if err:=dec.Decode(dst);err!=nil{writeError(w,400,"invalid request body");return false}
+	if err:=dec.Decode(new(any)); !errors.Is(err,io.EOF){writeError(w,400,"request must contain one JSON object");return false}
+	return true
+}
+func writeJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
+func writeError(w http.ResponseWriter,status int,message string){writeJSON(w,status,map[string]string{"error":message})}
+func isUniqueViolation(err error) bool { return strings.Contains(err.Error(),"23505") }
