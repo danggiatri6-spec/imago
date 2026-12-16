@@ -1036,6 +1036,10 @@ export function VrmAvatar({
       VRMUtils.removeUnnecessaryVertices(loadedVrm.scene);
       VRMUtils.combineSkeletons(loadedVrm.scene);
       VRMUtils.rotateVRM0(loadedVrm);
+      if (loadedVrm.meta?.metaVersion === "1") {
+        // VRM 1.0 faces +Z in Three.js; rotate 180deg Y so all avatars face -Z (Rear camera behind, Front camera ahead)
+        loadedVrm.scene.rotation.y = Math.PI;
+      }
 
       const detectedWearables: VrmNativeWearableMesh[] = [];
       let meshIdx = 0;

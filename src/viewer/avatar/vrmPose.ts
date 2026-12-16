@@ -289,13 +289,20 @@ export function applyVrmProceduralFrame(
   reducedMotion = false,
 ): void {
   const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
+  const isVrm1 = vrm.meta?.metaVersion === "1";
   const humanoid = vrm.humanoid;
   if (humanoid) {
     for (const [boneName, euler] of Object.entries(pose)) {
       if (!euler) continue;
       const node = humanoid.getNormalizedBoneNode(boneName as VRMHumanBoneName);
       if (node) {
-        node.rotation.set(euler.x, euler.y, euler.z);
+        const isArm =
+          boneName === "leftUpperArm" ||
+          boneName === "rightUpperArm" ||
+          boneName === "leftLowerArm" ||
+          boneName === "rightLowerArm";
+        const z = isVrm1 && isArm ? -euler.z : euler.z;
+        node.rotation.set(euler.x, euler.y, z);
       }
     }
   }
