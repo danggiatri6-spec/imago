@@ -275,14 +275,14 @@ export function SlDesktopShell({
                 type="button"
                 className="fs-status-chip"
                 onClick={() => showroomStore.setStatsBarOpen(!statsBarOpen)}
-                title="Click to toggle Firestorm Statistics Bar (Ctrl+Shift+1)"
+                title={t("Click to toggle Firestorm Statistics Bar (Ctrl+Shift+1)")}
               >
                 <span className="fs-fps-dot" style={{ backgroundColor: fpsColor }} />
                 <span>{fps} FPS</span>
               </button>
             )}
 
-            <span className="fs-clock-chip" title="Imago Local Time">
+            <span className="fs-clock-chip" title={t("Imago Local Time")}>
               {clockText}
             </span>
             <select
@@ -307,9 +307,9 @@ export function SlDesktopShell({
                 type="button"
                 className={creatorModeActive ? "sl-creator-mode-pill active" : "sl-creator-mode-pill"}
                 onClick={() => onDispatchMenuAction("build.creatorMode")}
-                title="Toggle Dedicated Creator Mode Workspace (Ctrl+Shift+C)"
+                title={t("Toggle Dedicated Creator Mode Workspace (Ctrl+Shift+C)")}
               >
-                {creatorModeActive ? "⚡ Creator Mode: ON" : "🛠️ Creator Mode"}
+                {t(creatorModeActive ? "⚡ Creator Mode: ON" : "🛠️ Creator Mode")}
               </button>
             )}
 
@@ -317,9 +317,9 @@ export function SlDesktopShell({
               type="button"
               className={role === "creator" ? "sl-role-badge creator" : "sl-role-badge player"}
               onClick={() => showroomStore.setRole(role === "creator" ? "player" : "creator")}
-              title="Switch Role: Creator (Full Build/Land/Sky + Creator Mode) vs Player (Same Menu, Read-Only Locks)"
+              title={t("Switch Role: Creator (Full Build/Land/Sky + Creator Mode) vs Player (Same Menu, Read-Only Locks)")}
             >
-              {role === "creator" ? "CREATOR" : "PLAYER"}
+              {t(role === "creator" ? "CREATOR" : "PLAYER")}
             </button>
           </div>
         </header>
