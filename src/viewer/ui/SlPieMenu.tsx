@@ -1,6 +1,5 @@
 import { t } from "../../i18n";
 import { useState } from "react";
-import { t } from "../../i18n";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
 import { getPieSectors, type PieActionId } from "./slMenuSchema";
 
