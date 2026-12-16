@@ -305,17 +305,13 @@ export function importAccountAndWorldBackupJson(rawJson: string): BackupImportRe
       safeLocalStorageSetItem(BILLING_USAGE_KEY, parsed.billingUsageRaw);
     }
 
-    let restoredUser = loadTrustedSession();
-    if (parsed.session && typeof parsed.session.userId === "string") {
-      saveTrustedSession(parsed.session);
-      restoredUser = parsed.session;
-    }
-
+    // Local backup data is not an authentication credential. Never restore a
+    // trusted session from an import; the user must authenticate with Imago API.
     return {
       ok: true,
       importedAccounts,
       importedSettings,
-      user: restoredUser,
+      user: null,
     };
   } catch {
     return { ok: false, importedAccounts: 0, importedSettings: 0, error: "无法解析备份 JSON 文件" };
