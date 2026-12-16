@@ -1051,7 +1051,7 @@ export function ObjectEditPanel({
                     ).map((ch) => (
                       <label key={ch.id} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, cursor: "pointer" }}>
                         <input type="radio" name="pbr-ch" checked={pbrChannel === ch.id} onChange={() => setPbrChannel(ch.id)} />
-                        <span>{ch.label}</span>
+                        <span>{t(ch.label)}</span>
                       </label>
                     ))}
                   </div>
@@ -1065,7 +1065,7 @@ export function ObjectEditPanel({
                     >
                       {BASE_LAYER_OPTIONS.map((opt) => (
                         <option key={opt.id} value={opt.id}>
-                          {opt.label}
+                          {t(opt.label)}
                         </option>
                       ))}
                     </select>
