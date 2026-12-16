@@ -28,9 +28,13 @@ describe("MakeHuman categorized assets", () => {
 
     for (const body of mhBodies) {
       expect(
-        favorites.some((f) => f.category === "body" && f.makehumanId === body.id),
+        favorites.some(
+          (f) => f.category === "body" && f.makehumanId === body.id && f.bodyFolder === "makehuman",
+        ),
       ).toBe(true);
     }
+    expect(favorites.some((f) => f.category === "body" && f.bodyFolder === "vrm")).toBe(true);
+    expect(favorites.some((f) => f.category === "body" && f.bodyFolder === "secondlife")).toBe(true);
     for (const item of mhWearables) {
       expect(
         favorites.some(

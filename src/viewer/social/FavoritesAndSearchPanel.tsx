@@ -167,6 +167,7 @@ export function FavoritesAndSearchPanel({
   requestedFavCategory,
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
+  const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife">("all");
 
   useEffect(() => {
     if (requestedFavCategory) setFavCategory(requestedFavCategory);
@@ -174,12 +175,6 @@ export function FavoritesAndSearchPanel({
   const [favFilter, setFavFilter] = useState("");
   const [newLandmarkName, setNewLandmarkName] = useState("");
   const [targetTextureLayer, setTargetTextureLayer] = useState<0 | 1 | 2 | 3>(1);
-
-  const vrmInputRef = useRef<HTMLInputElement | null>(null);
-  const vrmaInputRef = useRef<HTMLInputElement | null>(null);
-  const [vrmUrlInput, setVrmUrlInput] = useState("");
-  const [localVrmErr, setLocalVrmErr] = useState<string | null>(null);
-  const [localVrmaErr, setLocalVrmaErr] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchScope, setSearchScope] = useState<"all" | "people" | "places">("all");
@@ -193,8 +188,18 @@ export function FavoritesAndSearchPanel({
     (item): item is FavoriteLandmarkItem => item.category === "landmark",
   );
 
+  const getBodyFolder = (item: FavoriteBodyItem): "makehuman" | "vrm" | "secondlife" => {
+    if (item.bodyFolder) return item.bodyFolder;
+    if (item.makehumanId) return "makehuman";
+    if (!item.vrmUrl || item.vrmUrl.startsWith("ruth-max://")) return "secondlife";
+    return "vrm";
+  };
+
   const filteredFavorites = favorites.filter((item) => {
     if (item.category !== favCategory) return false;
+    if (item.category === "body" && bodyFolder !== "all" && getBodyFolder(item) !== bodyFolder) {
+      return false;
+    }
     const q = favFilter.trim().toLowerCase();
     if (!q) return true;
     return item.name.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q);
@@ -211,48 +216,6 @@ export function FavoritesAndSearchPanel({
     activeOutfitTheme !== "original" ||
     (!hasCustomVrm && baseOutfitEquipped) ||
     (hasCustomVrm && nativeWearables.some((m) => !hiddenVrmMeshIds.includes(m.id)));
-
-  const handleVrmFile = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const check = validateVrmFile(file.name, file.size);
-    if (!check.valid) {
-      setLocalVrmErr(check.error ?? "Invalid VRM file.");
-      return;
-    }
-    setLocalVrmErr(null);
-    onSelectLocalVrm(file);
-  };
-
-  const handleVrmUrlSubmit = () => {
-    const trimmed = vrmUrlInput.trim();
-    if (!trimmed) return;
-    try {
-      const parsed = new URL(trimmed);
-      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-        setLocalVrmErr("URL 必须以 http:// 或 https:// 开头");
-        return;
-      }
-    } catch {
-      setLocalVrmErr("VRM URL 格式不正确");
-      return;
-    }
-    setLocalVrmErr(null);
-    onSelectVrmUrl(trimmed);
-    setVrmUrlInput("");
-  };
-
-  const handleVrmaFile = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const check = validateVrmaFile(file.name, file.size);
-    if (!check.valid) {
-      setLocalVrmaErr(check.error ?? "Invalid VRMA file.");
-      return;
-    }
-    setLocalVrmaErr(null);
-    onSelectLocalVrma(file);
-  };
 
   return (
     <aside className="avatar-panel" aria-label={t("Favorites and People/Places Search")}>
@@ -310,119 +273,36 @@ export function FavoritesAndSearchPanel({
             placeholder={`筛选${FAVORITE_CATEGORY_META.find((c) => c.id === favCategory)?.label ?? ""}收藏...`}
           />
 
-          {/* BODY TAB EXTRAS: Custom VRM Upload/URL, VRMA Animation, Expression & Gesture */}
+          {/* BODY TAB FOLDERS: makehuman · vrm · secondlife */}
           {favCategory === "body" && (
-            <div className="avatar-panel-section" style={{ marginBottom: 8 }}>
-              <input
-                ref={vrmInputRef}
-                type="file"
-                accept=".vrm"
-                style={{ display: "none" }}
-                onChange={handleVrmFile}
-              />
-              <input
-                ref={vrmaInputRef}
-                type="file"
-                accept=".vrma"
-                style={{ display: "none" }}
-                onChange={handleVrmaFile}
-              />
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
-                <button
-                  type="button"
-                  className="primary"
-                  style={{ fontSize: 11, padding: "5px 10px" }}
-                  onClick={() => vrmInputRef.current?.click()}
-                >
-                  + 上传本地 .vrm
-                </button>
-                <button
-                  type="button"
-                  className="filter"
-                  style={{ fontSize: 11 }}
-                  disabled={!hasCustomVrm}
-                  onClick={() => vrmaInputRef.current?.click()}
-                  title={hasCustomVrm ? "导入外部 .vrma 动作" : "请先切换到一个 VRM 身体"}
-                >
-                  + 导入 .vrma 动作
-                </button>
-                {hasVrma && (
-                  <>
-                    <button type="button" className="filter active" style={{ fontSize: 11 }} onClick={onToggleVrmaPlaying}>
-                      {vrmaPlaying ? "暂停" : "播放"}
-                    </button>
-                    <button type="button" className="filter" style={{ fontSize: 11 }} onClick={onClearVrma}>
-                      停止
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                <input
-                  type="url"
-                  className="auth-input"
-                  style={{ flex: 1, padding: "5px 8px", fontSize: 11 }}
-                  value={vrmUrlInput}
-                  onChange={(e) => setVrmUrlInput(e.target.value)}
-                  placeholder="粘贴 .vrm 链接导入到身体收藏..."
-                />
-                <button type="button" className="filter" style={{ fontSize: 11 }} onClick={handleVrmUrlSubmit}>
-                  导入
-                </button>
-              </div>
-
-              {vrmaLoadState === "loading" && (
-                <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>{t("正在加载 VRMA 动作…")}</p>
-              )}
-              {vrmLoadState === "loading" && (
-                <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>{t("正在加载 VRM 身体…")}</p>
-              )}
-              {vrmMeta && (
-                <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>
-                  当前身体：{vrmMeta.title} (VRM {vrmMeta.version})
-                </p>
-              )}
-              {vrmaClipName && hasVrma && (
-                <p style={{ fontSize: 11, margin: "2px 0", color: "#b8f36b" }}>
-                  正在播放动作：{vrmaClipName}
-                </p>
-              )}
-              {(localVrmErr || vrmError || localVrmaErr || vrmaError) && (
-                <p style={{ fontSize: 11, margin: "2px 0", color: "#fca5a5" }}>
-                  {localVrmErr ?? vrmError ?? localVrmaErr ?? vrmaError}
-                </p>
-              )}
-
-              <div style={{ marginTop: 6 }}>
-                <p className="avatar-panel-label" style={{ marginBottom: 4 }}>表情 & 动作</p>
-                <div className="avatar-chip-row" style={{ marginBottom: 4 }}>
-                  {EXPRESSIONS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={expression === item.id ? "filter active" : "filter"}
-                      style={{ fontSize: 11 }}
-                      onClick={() => onChangeExpression(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="avatar-chip-row">
-                  {GESTURES.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={gesture === item.id ? "filter active" : "filter"}
-                      style={{ fontSize: 11 }}
-                      onClick={() => onChangeGesture(item.id)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
+              {(
+                [
+                  { id: "all", label: "全部" },
+                  { id: "makehuman", label: "📁 makehuman" },
+                  { id: "vrm", label: "📁 vrm" },
+                  { id: "secondlife", label: "📁 secondlife" },
+                ] as const
+              ).map((folder) => {
+                const count =
+                  folder.id === "all"
+                    ? favorites.filter((f) => f.category === "body").length
+                    : favorites.filter(
+                        (f): f is FavoriteBodyItem =>
+                          f.category === "body" && getBodyFolder(f) === folder.id,
+                      ).length;
+                return (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    className={bodyFolder === folder.id ? "filter active" : "filter"}
+                    style={{ fontSize: 11 }}
+                    onClick={() => setBodyFolder(folder.id)}
+                  >
+                    {folder.label} ({count})
+                  </button>
+                );
+              })}
             </div>
           )}
 

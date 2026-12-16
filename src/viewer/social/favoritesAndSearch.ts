@@ -34,6 +34,7 @@ export interface FavoriteBodyItem {
   subtitle: string;
   vrmUrl: string | null;
   makehumanId?: string;
+  bodyFolder?: "makehuman" | "vrm" | "secondlife";
 }
 
 export interface FavoriteClothingItem {
@@ -235,6 +236,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
       subtitle: `MakeHuman 身体素体 (bodies/) · ${mh.license}`,
       vrmUrl: "ruth-max://maxwell",
       makehumanId: mh.id,
+      bodyFolder: "makehuman" as const,
     })),
     ...FREE_VRM_AVATARS.map((vrm) => ({
       id: `fav-body-${vrm.id}`,
@@ -242,6 +244,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
       name: vrm.name,
       subtitle: `${vrm.labelZh} · ${vrm.license}`,
       vrmUrl: vrm.url,
+      bodyFolder: vrm.url.startsWith("ruth-max://") ? ("secondlife" as const) : ("vrm" as const),
     })),
     {
       id: "fav-body-default-humanoid",
@@ -249,6 +252,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
       name: "WORLD 基础素体",
       subtitle: "内置轻量人偶素体 · 移动端秒开",
       vrmUrl: null,
+      bodyFolder: "secondlife",
     },
   ];
 
