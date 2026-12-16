@@ -423,7 +423,7 @@ export function AvatarPanel({
               aria-pressed={outfitTheme === item.id}
               onClick={() => onChangeOutfitTheme(item.id)}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
@@ -575,7 +575,7 @@ export function AvatarPanel({
               aria-pressed={expression === item.id}
               onClick={() => onChangeExpression(item.id)}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
@@ -592,7 +592,7 @@ export function AvatarPanel({
               aria-pressed={gesture === item.id}
               onClick={() => onChangeGesture(item.id)}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
