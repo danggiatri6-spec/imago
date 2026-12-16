@@ -497,7 +497,7 @@ export default function App() {
 
         <div className="discovery-tools">
           <label className="search-label" htmlFor="space-search">
-            Search spaces
+            {t("Search spaces")}
           </label>
           <input
             id="space-search"
@@ -524,7 +524,7 @@ export default function App() {
           <div className="api-notice" role="alert">
             <span>{apiErrorMessage ?? t("Could not load live worlds.")}</span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
-              Retry
+              {t("Retry")}
             </button>
           </div>
         )}
@@ -651,10 +651,10 @@ export default function App() {
             </div>
             <div className="detail-actions">
               <button type="button" className="filter" onClick={() => setPreviewExpanded(false)}>
-                Reset preview
+                {t("Reset preview")}
               </button>
               <button type="button" className="filter" onClick={() => setSelectedSpace(null)}>
-                Close detail ×
+                {t("Close detail ×")}
               </button>
             </div>
           </div>
