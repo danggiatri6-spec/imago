@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "../social/voiceActivityGate";
 import { buildBehaviorAwareAiReply, loadBehaviorProfile } from "../social/hybridBehaviorEngine";
@@ -1838,7 +1839,7 @@ export function BottomLeftChatBar({
 
         <button
           type="button"
-          title="聊天 (Chat)"
+          title={t("聊天 (Chat)")}
           aria-label="聊天"
           onClick={() => {
             if (tab === "closed") {
