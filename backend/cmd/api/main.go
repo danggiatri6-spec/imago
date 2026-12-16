@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,12 +43,24 @@ func main() {
 
 	cookieSecure, err := strconv.ParseBool(env("IMAGO_COOKIE_SECURE", "true"))
 	if err != nil { log.Fatal("IMAGO_COOKIE_SECURE must be true or false") }
-	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, SessionTTL: 30*24*time.Hour}
+	sameSite := http.SameSiteLaxMode
+	switch strings.ToLower(strings.TrimSpace(env("IMAGO_COOKIE_SAME_SITE", "Lax"))) {
+	case "lax": sameSite = http.SameSiteLaxMode
+	case "strict": sameSite = http.SameSiteStrictMode
+	case "none": sameSite = http.SameSiteNoneMode
+	default: log.Fatal("IMAGO_COOKIE_SAME_SITE must be Lax, Strict, or None")
+	}
+	if sameSite == http.SameSiteNoneMode && !cookieSecure { log.Fatal("SameSite=None requires IMAGO_COOKIE_SECURE=true") }
+	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, CookieSameSite: sameSite, SessionTTL: 30*24*time.Hour}
 	authService.RegisterRoutes(mux)
 	projectHandler := &projects.Handler{DB: db}
 	projectHandler.RegisterRoutes(mux, authService.Require)
 
-	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5*time.Second}
+	handler := http.Handler(mux)
+	if allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN")); allowedOrigin != "" {
+		handler = corsMiddleware(allowedOrigin, handler)
+	}
+	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5*time.Second}
 	go func() {
 		log.Printf("Imago API listening on %s", addr)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) { log.Fatalf("http server: %v", err) }
@@ -61,4 +74,27 @@ func main() {
 func env(key, fallback string) string {
 	if value := os.Getenv(key); value != "" { return value }
 	return fallback
+}
+
+func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			if origin != allowedOrigin {
+				http.Error(w, "origin not allowed", http.StatusForbidden)
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Add("Vary", "Origin")
+		}
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Max-Age", "600")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
