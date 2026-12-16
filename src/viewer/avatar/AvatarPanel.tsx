@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useRef, useState } from "react";
 import type {
   AssetLoadState,
@@ -195,8 +196,8 @@ export function AvatarPanel({
   return (
     <aside className="avatar-panel" aria-label="VRM Avatar and Wardrobe controls">
       <div className="avatar-panel-header">
-        <strong>VRM 形象与服装道具</strong>
-        <button type="button" className="filter" onClick={onClose} aria-label="Close avatar panel">
+        <strong>{t("VRM 形象与服装道具")}</strong>
+        <button type="button" className="filter" onClick={onClose} aria-label={t("Close avatar panel")}>
           ×
         </button>
       </div>
@@ -293,7 +294,7 @@ export function AvatarPanel({
 
       {/* 1. One-click Free Official VRM Avatar Presets */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">免费官方 VRM 形象一键导入</p>
+        <p className="avatar-panel-label">{t("免费官方 VRM 形象一键导入")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {FREE_VRM_AVATARS.map((preset) => (
             <button
@@ -316,7 +317,7 @@ export function AvatarPanel({
       {/* 2. Native VRM Clothing / Prop Mesh Toggle (when detected in loaded VRM) */}
       {hasCustomVrm && nativeWearables.length > 0 && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">VRM 模型自带服饰部件 (点击穿戴/卸下)</p>
+          <p className="avatar-panel-label">{t("VRM 模型自带服饰部件 (点击穿戴/卸下)")}</p>
           <div className="avatar-chip-row">
             {nativeWearables.map((mesh) => {
               const worn = !hiddenVrmMeshIds.includes(mesh.id);
@@ -339,7 +340,7 @@ export function AvatarPanel({
 
       {/* 3. Modular 3D Clothing Garments & Base Outfit Toggle */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">3D 服装穿戴 / 卸下</p>
+        <p className="avatar-panel-label">{t("3D 服装穿戴 / 卸下")}</p>
         <div className="avatar-chip-row">
           {!hasCustomVrm && (
             <button
@@ -430,7 +431,7 @@ export function AvatarPanel({
 
       {/* 7. Local .vrm Upload / Custom URL */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">自定义 .vrm 模型导入</p>
+        <p className="avatar-panel-label">{t("自定义 .vrm 模型导入")}</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -465,13 +466,13 @@ export function AvatarPanel({
             aria-label="VRM avatar URL"
           />
           <button type="button" className="filter" onClick={handleLoadUrl}>
-            Load
+            {t("Load")}
           </button>
         </div>
 
         {vrmLoadState === "loading" && (
           <p className="muted" role="status" style={{ fontSize: 12, margin: "4px 0 0" }}>
-            Loading VRM avatar…
+            {t("Loading VRM avatar…")}
           </p>
         )}
         {(localError || vrmError) && (
@@ -518,7 +519,7 @@ export function AvatarPanel({
                 {vrmaPlaying ? "Pause" : "Play"}
               </button>
               <button type="button" className="filter" onClick={onClearVrma}>
-                Stop
+                {t("Stop")}
               </button>
             </>
           )}
@@ -541,13 +542,13 @@ export function AvatarPanel({
             onClick={handleLoadVrmaUrl}
             disabled={!hasCustomVrm}
           >
-            Load
+            {t("Load")}
           </button>
         </div>
 
         {vrmaLoadState === "loading" && (
           <p className="muted" role="status" style={{ fontSize: 12, margin: "4px 0 0" }}>
-            Loading VRMA animation…
+            {t("Loading VRMA animation…")}
           </p>
         )}
         {vrmaClipName && hasVrma && (
@@ -564,7 +565,7 @@ export function AvatarPanel({
 
       {/* 9. Expressions & Procedural Gestures */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">表情 Expression</p>
+        <p className="avatar-panel-label">{t("表情 Expression")}</p>
         <div className="avatar-chip-row">
           {EXPRESSIONS.map((item) => (
             <button
@@ -581,7 +582,7 @@ export function AvatarPanel({
       </div>
 
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">动作 Gesture</p>
+        <p className="avatar-panel-label">{t("动作 Gesture")}</p>
         <div className="avatar-chip-row">
           {GESTURES.map((item) => (
             <button
