@@ -86,7 +86,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "Avatar",
     children: [
       { id: "av-profile", label: "Profile", actionId: "me.profile" },
-      { id: "av-outfits", label: "Outfits", actionId: "me.appearance.outfit" },
       { id: "av-shape", label: "Edit Shape...", actionId: "me.appearance.shape" },
       { id: "av-hover", label: "Hover Height", actionId: "me.appearance.hover" },
       {
