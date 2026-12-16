@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
@@ -8,9 +8,11 @@ import type {
 } from "../../types";
 import {
   type AvatarAccessoryId,
+  getWearableSpec,
   type OutfitThemeId,
   type VrmNativeWearableMesh,
 } from "../avatar/freeAvatarCatalogue";
+import { validateVrmaFile, validateVrmFile } from "../avatar/vrmUtils";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 import {
@@ -34,6 +36,21 @@ import {
 } from "./favoritesAndSearch";
 
 export type SocialPanelTab = "favorites" | "search";
+
+const EXPRESSIONS: Array<{ id: AvatarExpressionPreset; label: string }> = [
+  { id: "neutral", label: "平静" },
+  { id: "happy", label: "开心" },
+  { id: "relaxed", label: "放松" },
+  { id: "surprised", label: "惊讶" },
+  { id: "sad", label: "难过" },
+  { id: "angry", label: "生气" },
+];
+
+const GESTURES: Array<{ id: AvatarGesturePreset; label: string }> = [
+  { id: "idle", label: "站立" },
+  { id: "wave", label: "招手" },
+  { id: "bow", label: "鞠躬" },
+];
 
 export interface FavoritesAndSearchPanelProps {
   open: boolean;
@@ -85,7 +102,6 @@ export interface FavoritesAndSearchPanelProps {
   onSaveCurrentLandmark: (name: string) => void;
   onSavePlaceAsLandmark: (place: DirectoryPlace) => void;
   onApplyTexture: (layerIndex: 0 | 1 | 2 | 3, presetId: TerrainTexturePresetId, label: string) => void;
-  onApplySkin?: (item: FavoriteTextureItem) => void;
   onRemoveFavorite: (id: string) => void;
   onPreviewPersonAvatar: (person: DirectoryPerson) => void;
 }
@@ -107,6 +123,35 @@ export function FavoritesAndSearchPanel({
   onClose,
   favorites,
   placedObjects,
+  activeVrmUrl,
+  vrmMeta,
+  vrmLoadState,
+  vrmError,
+  vrmaClipName,
+  vrmaLoadState,
+  vrmaError,
+  hasVrma,
+  vrmaPlaying,
+  expression,
+  gesture,
+  onSelectLocalVrm,
+  onSelectVrmUrl,
+  onSelectLocalVrma,
+  onToggleVrmaPlaying,
+  onClearVrma,
+  onChangeExpression,
+  onChangeGesture,
+  activeOutfitTheme,
+  baseOutfitEquipped,
+  equippedAccessories,
+  equippedMakehumanIds,
+  nativeWearables,
+  hiddenVrmMeshIds,
+  onToggleBaseOutfit,
+  onToggleAccessory,
+  onChangeOutfitTheme,
+  onToggleNativeWearable,
+  onUnequipAll,
   onApplyBody,
   onApplyClothing,
   onRezObject,
@@ -117,14 +162,12 @@ export function FavoritesAndSearchPanel({
   onSaveCurrentLandmark,
   onSavePlaceAsLandmark,
   onApplyTexture,
-  onApplySkin,
   onRemoveFavorite,
   onPreviewPersonAvatar,
   requestedFavCategory,
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife">("all");
-  const [textureKind, setTextureKind] = useState<"all" | "skin-female" | "skin-male" | "skin-other" | "terrain">("all");
 
   useEffect(() => {
     if (requestedFavCategory) setFavCategory(requestedFavCategory);
@@ -156,12 +199,6 @@ export function FavoritesAndSearchPanel({
     if (item.category !== favCategory) return false;
     if (item.category === "body" && bodyFolder !== "all" && getBodyFolder(item) !== bodyFolder) {
       return false;
-    }
-    if (item.category === "texture" && textureKind !== "all") {
-      const isSkin = item.kind === "skin";
-      if (textureKind === "terrain" ? isSkin : !isSkin || `skin-${item.gender ?? "other"}` !== textureKind) {
-        return false;
-      }
     }
     const q = favFilter.trim().toLowerCase();
     if (!q) return true;
@@ -375,48 +412,23 @@ export function FavoritesAndSearchPanel({
             </div>
           )}
 
-          {/* TEXTURE TAB: MakeHuman skins (by gender) + SL terrain layer textures */}
+          {/* TEXTURE TAB EXTRAS */}
           {favCategory === "texture" && (
             <div className="avatar-panel-section" style={{ marginBottom: 8 }}>
-              <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
-                {(
-                  [
-                    { id: "all", label: "全部" },
-                    { id: "skin-female", label: "👩 皮肤·女" },
-                    { id: "skin-male", label: "👨 皮肤·男" },
-                    { id: "skin-other", label: "👽 皮肤·特殊" },
-                    { id: "terrain", label: "🏞 地形" },
-                  ] as const
-                ).map((k) => (
+              <p className="avatar-panel-label">{t("应用贴图到 SL 地形高度层")}</p>
+              <div className="avatar-chip-row">
+                {([0, 1, 2, 3] as const).map((idx) => (
                   <button
-                    key={k.id}
+                    key={idx}
                     type="button"
-                    className={textureKind === k.id ? "filter active" : "filter"}
+                    className={targetTextureLayer === idx ? "filter active" : "filter"}
                     style={{ fontSize: 11 }}
-                    onClick={() => setTextureKind(k.id)}
+                    onClick={() => setTargetTextureLayer(idx)}
                   >
-                    {k.label}
+                    L{idx + 1} {["浅滩", "平原", "山坡", "峰顶"][idx]}
                   </button>
                 ))}
               </div>
-              {(textureKind === "all" || textureKind === "terrain") && (
-                <>
-                  <p className="avatar-panel-label">{t("地形贴图应用到 SL 地形高度层")}</p>
-                  <div className="avatar-chip-row">
-                    {([0, 1, 2, 3] as const).map((idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        className={targetTextureLayer === idx ? "filter active" : "filter"}
-                        style={{ fontSize: 11 }}
-                        onClick={() => setTargetTextureLayer(idx)}
-                      >
-                        L{idx + 1} {["浅滩", "平原", "山坡", "峰顶"][idx]}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
             </div>
           )}
 
@@ -573,10 +585,6 @@ export function FavoritesAndSearchPanel({
               }
 
               const texItem = item as FavoriteTextureItem;
-              const isSkinTex = texItem.kind === "skin";
-              const skinActive = isSkinTex
-                ? (equippedMakehumanIds?.includes(texItem.makehumanId ?? "") ?? false)
-                : false;
               return (
                 <div
                   key={texItem.id}
@@ -584,61 +592,29 @@ export function FavoritesAndSearchPanel({
                   style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                    {isSkinTex && texItem.thumbUrl ? (
-                      <img
-                        src={texItem.thumbUrl}
-                        alt=""
-                        loading="lazy"
-                        width={36}
-                        height={36}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 6,
-                          objectFit: "cover",
-                          border: "1px solid rgba(255,255,255,0.28)",
-                          flexShrink: 0,
-                        }}
-                      />
-                    ) : (
-                      <span
-                        style={{
-                          width: 18,
-                          height: 18,
-                          borderRadius: 4,
-                          background: texItem.swatchHex,
-                          border: "1px solid rgba(255,255,255,0.28)",
-                          flexShrink: 0,
-                        }}
-                      />
-                    )}
+                    <span
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: 4,
+                        background: texItem.swatchHex,
+                        border: "1px solid rgba(255,255,255,0.28)",
+                        flexShrink: 0,
+                      }}
+                    />
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 600 }}>{texItem.name}</div>
                       <div className="muted" style={{ fontSize: 11 }}>{texItem.subtitle}</div>
                     </div>
                   </div>
-                  {isSkinTex ? (
-                    <button
-                      type="button"
-                      className={skinActive ? "filter active" : "filter"}
-                      style={{ fontSize: 11, flexShrink: 0 }}
-                      onClick={() => onApplySkin?.(texItem)}
-                    >
-                      {skinActive ? "使用中" : "换肤"}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="filter"
-                      style={{ fontSize: 11, flexShrink: 0 }}
-                      onClick={() =>
-                        texItem.presetId &&
-                        onApplyTexture(targetTextureLayer, texItem.presetId, texItem.name)
-                      }
-                    >
-                      应用 L{targetTextureLayer + 1}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="filter"
+                    style={{ fontSize: 11, flexShrink: 0 }}
+                    onClick={() => onApplyTexture(targetTextureLayer, texItem.presetId, texItem.name)}
+                  >
+                    应用 L{targetTextureLayer + 1}
+                  </button>
                 </div>
               );
             })}
