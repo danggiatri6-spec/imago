@@ -278,7 +278,7 @@ export function CreatorMenuPanel({
 
       {/* Local GLB Import + Dropzone */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("📦 导入任意 Mesh 3D 模型文件")}</p>
+        <p className="avatar-panel-label">{t("📦 批量导入 SL Mesh / 3D 模型与贴图")}</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -325,7 +325,7 @@ export function CreatorMenuPanel({
             {t("点击选择或拖拽 3D 网格文件到此处")}
           </div>
           <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-            支持 .glb / .gltf / .obj / .fbx / .stl / .ply / .dae / .3ds / .usdz / .3mf / .amf / .wrl，导入后支持长宽高与角度编辑
+            可一次多选 .dae（Second Life Mesh）与对应 PNG / JPG / WebP / BMP / TGA 贴图；也支持 .glb / .gltf / .obj / .fbx / .stl / .ply / .3ds / .usdz / .3mf / .amf / .wrl。DAE 会按文件名自动匹配批次中的贴图，导入后可编辑尺寸与角度。
           </div>
         </div>
       </div>
