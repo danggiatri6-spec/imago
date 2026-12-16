@@ -10,6 +10,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"errors"
 	"net/http"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -51,7 +52,7 @@ func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
 	var in struct { Email string `json:"email"`; Password string `json:"password"`; DisplayName string `json:"displayName"` }
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if email == "" || len(email) > 254 || !strings.Contains(email, "@") || len(strings.TrimSpace(in.DisplayName)) < 2 || len(strings.TrimSpace(in.DisplayName)) > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
+	if _, err := mail.ParseAddress(email); err != nil || email == "" || len(email) > 254 || len(strings.TrimSpace(in.DisplayName)) < 2 || len(strings.TrimSpace(in.DisplayName)) > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
 		fail(w, http.StatusBadRequest, "valid email, 2-80 character display name and 12-72 byte password are required"); return
 	}
 	hash, err := hashPassword(in.Password)
@@ -93,7 +94,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 	var in struct { Role *string `json:"role"`; Status *string `json:"status"` }
 	if !decode(w,r,&in) { return }
 	if in.Role == nil && in.Status == nil { fail(w,400,"role or status is required"); return }
-	if in.Role != nil && *in.Role != "creator" && *in.Role != "player" { fail(w,400,"role must be creator or player; admin cannot be assigned here"); return }
+	if in.Role != nil && !canAssignRole(*in.Role) { fail(w,400,"role must be creator or player; admin cannot be assigned here"); return }
 	if in.Status != nil && *in.Status != "active" && *in.Status != "suspended" { fail(w,400,"status must be active or suspended"); return }
 	id := r.PathValue("id")
 	tx, err := h.DB.Begin(r.Context())
@@ -117,6 +118,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Status != nil {
 		if *in.Status == "suspended" && currentRole == "admin" {
+			if _, err = tx.Exec(r.Context(),"SELECT pg_advisory_xact_lock(731904221)"); err != nil { fail(w,500,"could not lock admin safety check"); return }
 			var activeAdmins int
 			if err = tx.QueryRow(r.Context(),"SELECT count(*) FROM imago_users WHERE account_role='admin' AND account_status='active'").Scan(&activeAdmins); err != nil { fail(w,500,"could not check admin safety"); return }
 			if activeAdmins <= 1 { fail(w,409,"cannot suspend the last active Imago admin"); return }
@@ -172,3 +174,5 @@ func newID() (string,error) {
 	h:=hex.EncodeToString(b)
 	return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil
 }
+
+func canAssignRole(role string) bool { return role == "creator" || role == "player" }
