@@ -159,6 +159,7 @@ import {
 } from "./runtime/quality";
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
+import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1466,6 +1467,39 @@ export function ViewerRuntime({
     setTerrainLayers((prev) =>
       prev.map((layer) => (layer.index === index ? { ...layer, tileScale } : layer)),
     );
+  }, []);
+
+  const handleExportRawHeightmap = useCallback(() => {
+    try {
+      const raw = encodeSlRawHeightmap(heightsRef.current, TERRAIN_RESOLUTION, SL_RAW_TERRAIN_RESOLUTION);
+      const blob = new Blob([raw], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `terrain-${SL_RAW_TERRAIN_RESOLUTION}x${SL_RAW_TERRAIN_RESOLUTION}.raw`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setInteractionNotice("已导出 SL RAW 地形（256×256，16-bit）");
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导出失败");
+    }
+  }, []);
+
+  const handleImportRawHeightmap = useCallback(async (file: File) => {
+    if (!showroomStore.getState().permissions.allowTerraform) {
+      setInteractionNotice("🔒 当前角色没有地形编辑权限");
+      return;
+    }
+    try {
+      const buffer = await file.arrayBuffer();
+      const imported = decodeSlRawHeightmap(buffer, TERRAIN_RESOLUTION, SL_RAW_TERRAIN_RESOLUTION);
+      heightsRef.current = imported;
+      baseHeightsRef.current = new Float32Array(imported);
+      setTerrainRevision((revision) => revision + 1);
+      setInteractionNotice(`已导入 RAW 地形：${file.name}（256×256 → 当前地形分辨率）`);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导入失败");
+    }
   }, []);
 
   const handleExportHeightmap = useCallback(() => {
@@ -4839,6 +4873,8 @@ export function ViewerRuntime({
             preset={terrainPreset}
             onGeneratePreset={handleGenerateTerrain}
             onExportHeightmap={handleExportHeightmap}
+            onExportRawHeightmap={handleExportRawHeightmap}
+            onImportRawHeightmap={handleImportRawHeightmap}
             layers={terrainLayers}
             elevationRanges={elevationRanges}
             onUpdateLayerPreset={handleUpdateLayerPreset}
