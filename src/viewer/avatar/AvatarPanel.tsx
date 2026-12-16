@@ -134,7 +134,7 @@ export function AvatarPanel({
     if (!file) return;
     const validation = validateVrmFile(file.name, file.size);
     if (!validation.valid) {
-      setLocalError(validation.error ?? "Invalid VRM file.");
+      setLocalError(validation.error ?? t("Invalid VRM file."));
       return;
     }
     setLocalError(null);
@@ -166,7 +166,7 @@ export function AvatarPanel({
     if (!file) return;
     const validation = validateVrmaFile(file.name, file.size);
     if (!validation.valid) {
-      setLocalVrmaError(validation.error ?? "Invalid VRMA file.");
+      setLocalVrmaError(validation.error ?? t("Invalid VRMA file."));
       return;
     }
     setLocalVrmaError(null);
@@ -362,7 +362,7 @@ export function AvatarPanel({
                 aria-pressed={equipped}
                 onClick={() => onToggleAccessory(item.id)}
               >
-                {item.label} {equipped ? "×" : "+"}
+                {t(item.label)} {equipped ? "×" : "+"}
               </button>
             );
           })}
@@ -383,7 +383,7 @@ export function AvatarPanel({
                 aria-pressed={equipped}
                 onClick={() => onToggleAccessory(acc.id)}
               >
-                {acc.label} {equipped ? "×" : "+"}
+                {t(acc.label)} {equipped ? "×" : "+"}
               </button>
             );
           })}
@@ -404,7 +404,7 @@ export function AvatarPanel({
                 aria-pressed={equipped}
                 onClick={() => onToggleAccessory(prop.id)}
               >
-                {prop.label} {equipped ? "×" : "+"}
+                {t(prop.label)} {equipped ? "×" : "+"}
               </button>
             );
           })}
