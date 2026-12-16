@@ -508,8 +508,7 @@ export function exportMonthlyBillingCsv(
 
   const escapeCsv = (v: string | number) => {
     const s = String(v);
-    return /[",
-]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
 
   const rows: string[] = [headers.map(escapeCsv).join(",")];
@@ -540,6 +539,5 @@ export function exportMonthlyBillingCsv(
       );
     }
   }
-  return `﻿${rows.join("
-")}`;
+  return `\uFEFF${rows.join("\n")}`;
 }
