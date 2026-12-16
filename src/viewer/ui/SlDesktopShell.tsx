@@ -176,7 +176,7 @@ export function SlDesktopShell({
                 <span className="sl-menu-row-label">
                   {t(item.label)}
                   {!enabled && (
-                    <span className="sl-lock-badge" title="Creator Only">
+                    <span className="sl-lock-badge" title={t("Creator Only")}>
                       🔒
                     </span>
                   )}
@@ -212,7 +212,7 @@ export function SlDesktopShell({
         <header
           className="sl-menubar"
           role="menubar"
-          aria-label="Imago Firestorm Main Menu"
+          aria-label={t("Imago Firestorm Main Menu")}
           onContextMenu={(e) => {
             e.preventDefault();
             setOpenTopMenu(null);
@@ -220,7 +220,7 @@ export function SlDesktopShell({
           }}
         >
           <div className="sl-menubar-left">
-            <span className="fs-brand-mark" title="Imago Viewer (Firestorm UI)">
+            <span className="fs-brand-mark" title={t("Imago Viewer (Firestorm UI)")}>
               🔥 Imago
             </span>
             {SL_TOP_MENU_TREE.map((top) => (
@@ -247,7 +247,7 @@ export function SlDesktopShell({
 
           {/* Right Status Bar: Parcel Permission Flags, FPS Color Indicator, Clock, Creator Mode, Role */}
           <div className="sl-parcel-bar">
-            <div className="sl-parcel-icons" aria-label="Parcel Permission Flags">
+            <div className="sl-parcel-icons" aria-label={t("Parcel Permission Flags")}>
               <span
                 title={
                   permissions.allowCreateObjects
@@ -309,7 +309,7 @@ export function SlDesktopShell({
 
         {/* Row 2: Authentic Firestorm Navigation & Location Bar */}
         {barPrefs.showNavBar && (
-          <div className="fs-navbar" aria-label="Firestorm Navigation Bar">
+          <div className="fs-navbar" aria-label={t("Firestorm Navigation Bar")}>
             <div className="fs-nav-group">
               <button
                 type="button"
@@ -367,7 +367,7 @@ export function SlDesktopShell({
                 G
               </span>
               <select
-                aria-label="Current Imago Location SLURL"
+                aria-label={t("Current Imago Location SLURL")}
                 className="fs-location-select"
                 value={activeBoothId}
                 onChange={(e) => {
@@ -388,7 +388,7 @@ export function SlDesktopShell({
                 type="button"
                 className="fs-nav-icon-btn"
                 onClick={() => onDispatchMenuAction("world.landmark")}
-                title="Landmark This Place"
+                title={t("Landmark This Place")}
               >
                 ★
               </button>
@@ -396,7 +396,7 @@ export function SlDesktopShell({
                 type="button"
                 className="fs-nav-icon-btn"
                 onClick={() => onDispatchMenuAction("world.copySlurl")}
-                title="Copy Imago SLURL"
+                title={t("Copy Imago SLURL")}
               >
                 🔗
               </button>
@@ -414,8 +414,8 @@ export function SlDesktopShell({
                   type="search"
                   value={navSearchDraft}
                   onChange={(e) => setNavSearchDraft(e.target.value)}
-                  placeholder="Search Imago..."
-                  aria-label="Search Imago"
+                  placeholder={t("Search Imago...")}
+                  aria-label={t("Search Imago")}
                 />
               </form>
             )}
@@ -424,7 +424,7 @@ export function SlDesktopShell({
 
         {/* Row 3: Authentic Firestorm Favorites Bar */}
         {barPrefs.showFavoritesBar && (
-          <div className="fs-favorites-bar" aria-label="Firestorm Favorites Bar">
+          <div className="fs-favorites-bar" aria-label={t("Firestorm Favorites Bar")}>
             <span className="fs-fav-label">{t("★ Favorites:")}</span>
             {SHOWROOM_BOOTHS.map((b) => (
               <button
@@ -442,7 +442,7 @@ export function SlDesktopShell({
 
         {/* Dedicated Creator Mode Workspace Strip (Creator Only) */}
         {role === "creator" && creatorModeActive && (
-          <div className="sl-creator-workspace-bar" role="toolbar" aria-label="Imago Creator Mode Workspace">
+          <div className="sl-creator-workspace-bar" role="toolbar" aria-label={t("Imago Creator Mode Workspace")}>
             <span className="sl-creator-ws-tag">{t("⚡ CREATOR MODE")}</span>
             <div className="sl-creator-ws-group">
               <button
@@ -616,7 +616,7 @@ export function SlDesktopShell({
         <aside
           className="sl-floater sl-stats-floater"
           style={{ top: topStackOffset + 42 }}
-          aria-label="Firestorm Statistics Bar"
+          aria-label={t("Firestorm Statistics Bar")}
         >
           <div className="sl-floater-header">
             <span>{t("Statistics Bar")}</span>
@@ -667,7 +667,7 @@ export function SlDesktopShell({
         <aside
           className="sl-floater sl-about-land"
           style={{ top: topStackOffset + 10 }}
-          aria-label="About Land"
+          aria-label={t("About Land")}
         >
           <div className="sl-floater-header">
             <span>About Land — {worldTitle}</span>
@@ -712,7 +712,7 @@ export function SlDesktopShell({
 
       {/* Authentic Firestorm Quick Preferences Panel (floater_quickprefs.xml) */}
       {quickPrefsOpen && (
-        <aside className="sl-floater sl-quickprefs" aria-label="Imago Quick Preferences">
+        <aside className="sl-floater sl-quickprefs" aria-label={t("Imago Quick Preferences")}>
           <div className="sl-floater-header">
             <span>{t("🔥 Quick Preferences")}</span>
             <button type="button" onClick={() => showroomStore.setQuickPrefsOpen(false)}>
@@ -861,7 +861,7 @@ export function SlDesktopShell({
 
       {/* Right-Side Creator Texture/Applier HUD Attachment Slot */}
       {activeCreatorHud && (
-        <aside className="sl-floater sl-creator-hud" aria-label="Creator Texture HUD">
+        <aside className="sl-floater sl-creator-hud" aria-label={t("Creator Texture HUD")}>
           <div className="sl-floater-header">
             <span>HUD · {activeCreatorHud.title}</span>
             <button type="button" onClick={() => showroomStore.setActiveCreatorHud(null)}>
@@ -887,7 +887,7 @@ export function SlDesktopShell({
       )}
 
       {/* ================= AUTHENTIC FIRESTORM BOTTOM TOOLBAR ================= */}
-      <footer className="sl-bottom-dock" aria-label="Firestorm Bottom Toolbar">
+      <footer className="sl-bottom-dock" aria-label={t("Firestorm Bottom Toolbar")}>
         <div className="sl-nearby-chat-box">
           {nearbyChatOpen && (
             <div className="sl-nearby-chat-log" role="log" aria-live="polite">
@@ -921,7 +921,7 @@ export function SlDesktopShell({
               className="sl-nearby-chat-input"
               value={chatDraft}
               onChange={(e) => setChatDraft(e.target.value)}
-              placeholder="To Nearby Chat (or /1 command)..."
+              placeholder={t("To Nearby Chat (or /1 command)...")}
             />
           </form>
         </div>
