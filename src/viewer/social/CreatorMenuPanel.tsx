@@ -91,111 +91,17 @@ export function CreatorMenuPanel({
   onCaptureFilterThumbnail,
   onFilterNotice,
 }: CreatorMenuPanelProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const xmlInputRef = useRef<HTMLInputElement | null>(null);
   const [slXmlText, setSlXmlText] = useState("");
   const [slXmlStatus, setSlXmlStatus] = useState<string | null>(null);
   const [urlInput, setUrlInput] = useState("");
   const [nameInput, setNameInput] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [dragActive, setDragActive] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
 
   if (!open) return null;
-
-  const handleFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const list = Array.from(files);
-    const mtlFiles = list.filter((file) => file.name.trim().toLowerCase().endsWith(".mtl"));
-    const textureFiles = list.filter((file) => /\.(png|jpe?g|webp|bmp|tga)$/i.test(file.name.trim()));
-    const xmlFiles = list.filter((file) => /\.(xml|oxp)$/i.test(file.name.trim()));
-    const meshFiles = list.filter(
-      (file) => !mtlFiles.includes(file) && !textureFiles.includes(file) && !xmlFiles.includes(file),
-    );
-    const validMeshFiles: File[] = [];
-    const rejectedFiles: string[] = [];
-
-    for (const file of meshFiles) {
-      const check = validateMeshFile(file.name, file.size);
-      if (check.valid) validMeshFiles.push(file);
-      else rejectedFiles.push(file.name);
-    }
-
-    // GLB embeds its own materials/textures. OBJ receives its matching MTL and referenced textures.
-    for (const file of validMeshFiles) {
-      const extension = file.name.trim().toLowerCase().split(".").pop();
-      let companions: ObjCompanionAssets | undefined;
-
-      if (extension === "obj") {
-        const objText = await file.text();
-        const objMtlNames = objText
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter((line) => /^mtllib\s+/i.test(line))
-          .flatMap((line) => line.replace(/^mtllib\s+/i, "").split(/\s+/))
-          .map((name) => name.split(/[\\/]/).pop()?.toLowerCase() ?? "");
-
-        const stem = file.name.replace(/\.[^.]+$/, "").toLowerCase();
-        const matchingMtl = mtlFiles.filter((mtl) => {
-          const lowerName = mtl.name.toLowerCase();
-          const mtlStem = lowerName.replace(/\.mtl$/i, "");
-          return objMtlNames.includes(lowerName) || mtlStem === stem;
-        });
-        const objCount = validMeshFiles.filter((mesh) => mesh.name.toLowerCase().endsWith(".obj")).length;
-        const selectedMtlFiles = matchingMtl.length > 0
-          ? matchingMtl
-          : objCount === 1 && mtlFiles.length === 1
-            ? mtlFiles
-            : [];
-
-        const referencedTextures = new Set<string>();
-        for (const mtl of selectedMtlFiles) {
-          const mtlText = await mtl.text();
-          for (const line of mtlText.split(/\r?\n/)) {
-            const trimmed = line.trim();
-            if (!/^(map_\w+|bump|norm|disp|decal|refl)\s+/i.test(trimmed)) continue;
-            const textureName = trimmed.split(/\s+/).pop()?.replace(/^["']|["']$/g, "");
-            if (textureName) referencedTextures.add(textureName.split(/[\\/]/).pop()!.toLowerCase());
-          }
-        }
-        const selectedTextures = textureFiles.filter((texture) => {
-          const lowerName = texture.name.toLowerCase();
-          const textureStem = lowerName.replace(/\.[^.]+$/, "");
-          return referencedTextures.has(lowerName) ||
-            [...referencedTextures].some((name) => name.replace(/\.[^.]+$/, "") === textureStem) ||
-            (referencedTextures.size === 0 && textureStem.startsWith(stem));
-        });
-        companions = { mtlFiles: selectedMtlFiles, textureFiles: selectedTextures };
-      } else if (extension === "dae") {
-        companions = { mtlFiles: [], textureFiles };
-      }
-
-      onImportLocalGlb(file, companions);
-    }
-
-    for (const file of xmlFiles) {
-      if (!onImportSecondLifeXml) continue;
-      try {
-        const xmlText = await readSlXmlOrOxpFile(file);
-        const result = onImportSecondLifeXml(xmlText, file.name);
-        setSlXmlStatus(
-          result.ok
-            ? "✅ 已从 " + file.name + " 导入 " + (result.count ?? 1) + " 个 SL 物体"
-            : "❌ " + (result.error ?? "XML 解析失败"),
-        );
-      } catch {
-        setSlXmlStatus("❌ " + file.name + " 读取失败");
-      }
-    }
-
-    setErrorMsg(
-      rejectedFiles.length > 0
-        ? "已跳过不支持的文件：" + rejectedFiles.join("、")
-        : null,
-    );
-  };
 
   const handleUrlImport = () => {
     const check = validateMeshUrl(urlInput);
@@ -333,61 +239,6 @@ export function CreatorMenuPanel({
           </p>
         </div>
       )}
-
-      {/* Local GLB Import + Dropzone */}
-      <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("📦 批量导入 SL Mesh / 3D 模型与贴图")}</p>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={`${SUPPORTED_MESH_ACCEPT},.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.xml,.oxp,text/xml,application/xml`}
-          multiple
-          style={{ display: "none" }}
-          onChange={(e) => {
-            handleFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => fileInputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragActive(true);
-          }}
-          onDragLeave={() => setDragActive(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragActive(false);
-            handleFiles(e.dataTransfer.files);
-          }}
-          style={{
-            border: dragActive
-              ? "1.5px dashed #38bdf8"
-              : "1.5px dashed rgba(148, 163, 184, 0.45)",
-            borderRadius: 10,
-            padding: "12px 10px",
-            textAlign: "center",
-            cursor: "pointer",
-            background: dragActive ? "rgba(56, 189, 248, 0.14)" : "rgba(15, 23, 42, 0.45)",
-          }}
-        >
-          <div style={{ fontSize: 13, fontWeight: 700, color: "#e2e8f0" }}>
-            {t("点击选择或拖拽 3D 网格文件到此处")}
-          </div>
-          <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-            支持一次批量选择多个 .glb 和 .obj；GLB 保留内嵌材质与贴图，OBJ 可同时选择对应 .mtl 和贴图（按模型 / 材质引用自动匹配）。也支持 .dae（Second Life Mesh）及其它列出的网格格式。每个模型会分别导入并加入场景。
-          </div>
-        </div>
-      </div>
-
 
       {/* Second Life XML Object Import */}
       {onImportSecondLifeXml && (
