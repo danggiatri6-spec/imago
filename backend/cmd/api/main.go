@@ -1,0 +1,103 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/admin"
+	"github.com/danggiatri6-spec/imago/backend/internal/projects"
+)
+
+func main() {
+	addr := env("IMAGO_HTTP_ADDR", ":8080")
+	dsn := os.Getenv("IMAGO_DATABASE_URL")
+	if dsn == "" { log.Fatal("IMAGO_DATABASE_URL is required") }
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	db, err := pgxpool.New(ctx, dsn)
+	if err != nil { log.Fatalf("create database pool: %v", err) }
+	defer db.Close()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("{\"status\":\"ok\",\"service\":\"imago-api\"}"))
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		checkCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := db.Ping(checkCtx); err != nil { http.Error(w, "database unavailable", http.StatusServiceUnavailable); return }
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("{\"status\":\"ready\"}"))
+	})
+
+	cookieSecure, err := strconv.ParseBool(env("IMAGO_COOKIE_SECURE", "true"))
+	if err != nil { log.Fatal("IMAGO_COOKIE_SECURE must be true or false") }
+	sameSite := http.SameSiteLaxMode
+	switch strings.ToLower(strings.TrimSpace(env("IMAGO_COOKIE_SAME_SITE", "Lax"))) {
+	case "lax": sameSite = http.SameSiteLaxMode
+	case "strict": sameSite = http.SameSiteStrictMode
+	case "none": sameSite = http.SameSiteNoneMode
+	default: log.Fatal("IMAGO_COOKIE_SAME_SITE must be Lax, Strict, or None")
+	}
+	if sameSite == http.SameSiteNoneMode && !cookieSecure { log.Fatal("SameSite=None requires IMAGO_COOKIE_SECURE=true") }
+	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, CookieSameSite: sameSite, SessionTTL: 30*24*time.Hour}
+	authService.RegisterRoutes(mux)
+	projectHandler := &projects.Handler{DB: db}
+	projectHandler.RegisterRoutes(mux, authService.Require)
+	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
+	adminHandler.RegisterRoutes(mux, authService.Require)
+
+	handler := http.Handler(mux)
+	if allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN")); allowedOrigin != "" {
+		handler = corsMiddleware(allowedOrigin, handler)
+	}
+	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5*time.Second}
+	go func() {
+		log.Printf("Imago API listening on %s", addr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) { log.Fatalf("http server: %v", err) }
+	}()
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil { log.Printf("shutdown: %v", err) }
+}
+
+func env(key, fallback string) string {
+	if value := os.Getenv(key); value != "" { return value }
+	return fallback
+}
+
+func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin != "" {
+			if origin != allowedOrigin {
+				http.Error(w, "origin not allowed", http.StatusForbidden)
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Add("Vary", "Origin")
+		}
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token")
+			w.Header().Set("Access-Control-Max-Age", "600")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

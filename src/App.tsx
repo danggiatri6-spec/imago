@@ -3,27 +3,26 @@ import { DEFAULT_DEMO_SCENE, DEMO_WORLDS } from "./features/discovery/demoCatalo
 import { filterWorlds, WORLD_CATEGORIES } from "./features/discovery/filterWorlds";
 import {
   type AuthSessionUser,
-  devSignIn,
+  type AdminUserSummary,
+  fetchAdminUsers,
+  updateAdminUser,
+  revokeAdminUserSessions,
   fetchCurrentUser,
   fetchMyAvatar,
   fetchPublicCreator,
   fetchPublicCreators,
   fetchPublicWorlds,
   fetchWorldDetail,
-  getStoredSessionToken,
   isApiConfigured,
-  setStoredSessionToken,
+  registerAccount,
+  loginAccount,
+  logoutAccount,
 } from "./services/worldApi";
 import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
-  isUsernameTaken,
-  loginLocalAccount,
-  logoutLocalAccount,
-  registerLocalAccount,
 } from "./services/localAuthStore";
-import { loadTrustedSession } from "./services/platformSession";
-import { hydrateVaultFromIndexedDb, hydrateVaultSyncFromWindowName } from "./services/localVaultSync";
+import { hydrateVaultFromIndexedDb } from "./services/localVaultSync";
 import type { CreatorPublicSummary, ScenePrimitiveSpec, WorldDetail, WorldSummary } from "./types";
 import {
   customSimToWorldDetail,
@@ -95,35 +94,18 @@ export default function App() {
   const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(() => {
-    hydrateVaultSyncFromWindowName();
-    const local = loadTrustedSession();
-    if (!local) return null;
-    return {
-      id: local.userId,
-      email: `${local.handle.replace(/^@/, "")}@world.local`,
-      displayName: local.displayName,
-      role: local.role === "creator" ? "creator" : (local.role === "admin" || local.role === "super_admin") ? "admin" : "visitor",
-    };
-  });
+  const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [adminUsers, setAdminUsers] = useState<AdminUserSummary[]>([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState<string | null>(null);
   const [boundVrmUrl, setBoundVrmUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     void hydrateVaultFromIndexedDb().then((count) => {
       if (!active || count <= 0) return;
-      const local = loadTrustedSession();
       setCustomSims(loadCustomSims());
-      if (local) {
-        setSessionUser((prev) =>
-          prev ?? {
-            id: local.userId,
-            email: `${local.handle.replace(/^@/, "")}@world.local`,
-            displayName: local.displayName,
-            role: local.role === "creator" ? "creator" : (local.role === "admin" || local.role === "super_admin") ? "admin" : "visitor",
-          },
-        );
-      }
     });
     return () => {
       active = false;
@@ -162,18 +144,10 @@ export default function App() {
         setAuthError(res.error ?? "备份恢复失败");
         return;
       }
-      if (res.user) {
-        setSessionUser({
-          id: res.user.userId,
-          email: `${res.user.handle.replace(/^@/, "")}@world.local`,
-          displayName: res.user.displayName,
-          role: res.user.role === "creator" ? "creator" : (res.user.role === "admin" || res.user.role === "super_admin") ? "admin" : "visitor",
-        });
-      }
       setCustomSims(loadCustomSims());
       setAuthError(null);
       setBackupNotice(
-        `恢复成功：导入 ${res.importedAccounts} 个账号、${res.importedSettings} 份设置。${res.user ? `当前已登录 ${res.user.displayName}。` : ""}`,
+        `恢复成功：导入 ${res.importedAccounts} 个本地账号备份、${res.importedSettings} 份设置。账号备份不会恢复服务器登录状态，请使用邮箱和密码重新登录。`,
       );
     } catch {
       setAuthError("读取备份文件失败");
@@ -217,20 +191,14 @@ export default function App() {
     if (!apiEnabled) return;
     const controller = new AbortController();
     void loadCatalogue(controller.signal);
-    if (getStoredSessionToken()) {
-      fetchCurrentUser({ signal: controller.signal })
+    fetchCurrentUser({ signal: controller.signal })
         .then((user) => {
           setSessionUser(user);
           return fetchMyAvatar({ signal: controller.signal })
             .then((av) => setBoundVrmUrl(av?.vrmUrl ?? null))
             .catch(() => setBoundVrmUrl(null));
         })
-        .catch(() => {
-          setStoredSessionToken(null);
-          setSessionUser(null);
-          setBoundVrmUrl(null);
-        });
-    }
+        .catch(() => { setSessionUser(null); setBoundVrmUrl(null); });
     return () => controller.abort();
   }, [loadCatalogue]);
 
@@ -250,64 +218,36 @@ export default function App() {
 
   const handleSignIn = async () => {
     setAuthError(null);
-    if (apiEnabled) {
-      try {
-        const result = await devSignIn(authIdentifier);
-        setStoredSessionToken(result.accessToken);
-        setSessionUser(result.user);
-        fetchMyAvatar()
-          .then((av) => setBoundVrmUrl(av?.vrmUrl ?? null))
-          .catch(() => setBoundVrmUrl(null));
-        setAuthModalOpen(false);
-        return;
-      } catch (error: unknown) {
-        setAuthError(error instanceof Error ? error.message : "登录失败，请重试");
-        return;
-      }
-    }
-    const res = loginLocalAccount(authIdentifier, authPassword);
-    if (!res.ok || !res.user) {
-      setAuthError(res.error ?? "登录失败");
-      return;
-    }
-    setSessionUser({
-      id: res.user.userId,
-      email: res.user.handle,
-      displayName: res.user.displayName,
-      role: res.user.role === "creator" ? "creator" : (res.user.role === "admin" || res.user.role === "super_admin") ? "admin" : "visitor",
-    });
-    setAuthPassword("");
-    setAuthModalOpen(false);
+    if (!apiEnabled) { setAuthError("线上账号服务尚未配置，当前不能登录。"); return; }
+    try {
+      const user = await loginAccount(authIdentifier.trim(), authPassword);
+      setSessionUser(user);
+      setAuthPassword("");
+      setAuthModalOpen(false);
+      fetchMyAvatar().then((av) => setBoundVrmUrl(av?.vrmUrl ?? null)).catch(() => setBoundVrmUrl(null));
+    } catch (error: unknown) { setAuthError(error instanceof Error ? error.message : "登录失败，请重试"); }
   };
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     setAuthError(null);
-    const res = registerLocalAccount({
-      username: authUsername,
-      email: authEmail,
-      password: authPassword,
-      confirmPassword: authConfirmPassword,
-      role: authRole,
-    });
-    if (!res.ok || !res.user) {
-      setAuthError(res.error ?? "注册失败");
-      return;
-    }
-    setSessionUser({
-      id: res.user.userId,
-      email: authEmail.trim().toLowerCase() || res.user.handle,
-      displayName: res.user.displayName,
-      role: res.user.role === "creator" ? "creator" : (res.user.role === "admin" || res.user.role === "super_admin") ? "admin" : "visitor",
-    });
-    setAuthPassword("");
-    setAuthConfirmPassword("");
-    setAuthModalOpen(false);
+    if (!apiEnabled) { setAuthError("线上账号服务尚未配置，当前不能注册。"); return; }
+    if (authPassword !== authConfirmPassword) { setAuthError("两次输入的密码不一致"); return; }
+    if (authPassword.length < 12) { setAuthError("密码至少需要 12 个字符"); return; }
+    if (authUsername.trim().length < 2) { setAuthError("用户名至少需要 2 个字符"); return; }
+    if (!authEmail.trim()) { setAuthError("请填写邮箱"); return; }
+    try {
+      const user = await registerAccount({ email: authEmail.trim().toLowerCase(), password: authPassword, displayName: authUsername.trim(), role: authRole === "creator" ? "creator" : "player" });
+      setSessionUser(user);
+      setAuthPassword(""); setAuthConfirmPassword("");
+      setAuthModalOpen(false);
+    } catch (error: unknown) { setAuthError(error instanceof Error ? error.message : "注册失败，请重试"); }
   };
 
-  const handleSignOut = () => {
-    setStoredSessionToken(null);
-    logoutLocalAccount();
+  const handleSignOut = async () => {
+    try { if (apiEnabled) await logoutAccount(); } catch { /* Clear UI even if the server is unreachable. */ }
     setSessionUser(null);
+    setShowAdminPanel(false);
+    setAdminUsers([]);
     setBoundVrmUrl(null);
   };
 
@@ -337,14 +277,7 @@ export default function App() {
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     immersiveDialogRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.pointerLockElement) {
-        setEnteredPreview(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus();
     };
   }, [enteredPreview]);
@@ -382,6 +315,29 @@ export default function App() {
     return () => controller.abort();
   }, [selectedSpace]);
 
+  const loadAdminUsers = useCallback(async () => {
+    setAdminLoading(true); setAdminError(null);
+    try { setAdminUsers(await fetchAdminUsers()); }
+    catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "无法加载用户列表"); }
+    finally { setAdminLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    if (showAdminPanel && sessionUser?.role === "admin") void loadAdminUsers();
+  }, [showAdminPanel, sessionUser?.role, loadAdminUsers]);
+
+  const handleAdminUserChange = async (id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }) => {
+    setAdminError(null);
+    try { await updateAdminUser(id, changes); await loadAdminUsers(); }
+    catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "用户更新失败"); }
+  };
+
+  const handleAdminRevokeSessions = async (id: string) => {
+    setAdminError(null);
+    try { await revokeAdminUserSessions(id); await loadAdminUsers(); }
+    catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "Session 撤销失败"); }
+  };
+
   const allSpaces = useMemo(
     () => [...customSims.map(customSimToWorldSummary), ...spaces],
     [customSims, spaces],
@@ -415,6 +371,7 @@ export default function App() {
           <a href="#discover">Discover</a>
           <a href="#creators">Creators</a>
           <a href="#about">About</a>
+          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>管理后台</button>}
           <button
             type="button"
             className="primary"
@@ -438,7 +395,7 @@ export default function App() {
         {sessionUser ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="muted">
-              {sessionUser.displayName} · {sessionUser.role === "creator" ? "创作者" : "探索者"}
+              {sessionUser.displayName} · {sessionUser.role === "admin" ? "管理员" : sessionUser.role === "creator" ? "创作者" : "探索者"}
             </span>
             <button type="button" className="connect" onClick={handleSignOut}>
               退出登录
@@ -471,6 +428,39 @@ export default function App() {
           </div>
         )}
       </header>
+
+      {showAdminPanel && sessionUser?.role === "admin" && (
+        <section className="discover" aria-labelledby="admin-panel-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">IMAGO PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
+            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>刷新</button>
+          </div>
+          {adminError && <div className="api-notice" role="alert">{adminError}</div>}
+          {adminLoading ? <p className="muted">正在加载用户…</p> : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+                <thead><tr><th style={{ padding: 10 }}>用户</th><th style={{ padding: 10 }}>角色</th><th style={{ padding: 10 }}>状态</th><th style={{ padding: 10 }}>试用 / 付费到期</th><th style={{ padding: 10 }}>操作</th></tr></thead>
+                <tbody>{adminUsers.map((user) => (
+                  <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
+                    <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
+                    <td style={{ padding: 10 }}>{user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
+                    <td style={{ padding: 10 }}>{user.accountStatus}</td>
+                    <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
+                    <td style={{ padding: 10 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
+                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
+                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="discover" id="discover" aria-busy={apiState === "loading"}>
         <div className="section-heading">
@@ -922,18 +912,13 @@ export default function App() {
                       placeholder="用户名（即昵称，至少 2 个字，例如 Anna）"
                       aria-label="用户名"
                     />
-                    {authUsername.trim().length >= 2 && isUsernameTaken(authUsername) && (
-                      <p role="alert" style={{ color: "#fbbf24", fontSize: 11, margin: "4px 0 0" }}>
-                        ⚠️ 用户名“{authUsername.trim()}”已被注册，请换一个用户名
-                      </p>
-                    )}
                   </div>
                   <input
                     type="email"
                     className="auth-input"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
-                    placeholder="邮箱（可选，如 name@world.local）"
+                    placeholder="邮箱"
                     aria-label="邮箱"
                   />
                 </>
@@ -943,7 +928,7 @@ export default function App() {
                   className="auth-input"
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
-                  placeholder="用户名或邮箱（例如 Anna）"
+                  placeholder="邮箱"
                   aria-label="用户名或邮箱"
                 />
               )}
@@ -956,7 +941,7 @@ export default function App() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && authMode === "login") void handleSignIn();
                 }}
-                placeholder="密码（至少 6 位）"
+                placeholder="密码（至少 12 位）"
                 aria-label="密码"
               />
 

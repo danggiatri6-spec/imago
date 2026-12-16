@@ -1,0 +1,178 @@
+package admin
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"crypto/rand"
+	"encoding/hex"
+	"io"
+
+	"golang.org/x/crypto/bcrypt"
+	"errors"
+	"net/http"
+	"net/mail"
+	"strings"
+	"time"
+
+	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Handler struct {
+	DB *pgxpool.Pool
+	BootstrapToken string
+}
+
+type userSummary struct {
+	ID string `json:"id"`
+	Email string `json:"email"`
+	DisplayName string `json:"displayName"`
+	AccountRole string `json:"accountRole"`
+	EffectiveRole string `json:"effectiveRole"`
+	AccountStatus string `json:"accountStatus"`
+	CreatedAt time.Time `json:"createdAt"`
+	TrialEndsAt *time.Time `json:"trialEndsAt"`
+	PaidUntil *time.Time `json:"paidUntil"`
+}
+
+func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) http.Handler) {
+	mux.HandleFunc("POST /api/admin/bootstrap", h.bootstrap)
+	mux.Handle("GET /api/admin/users", require(http.HandlerFunc(h.listUsers)))
+	mux.Handle("PATCH /api/admin/users/{id}", require(http.HandlerFunc(h.updateUser)))
+	mux.Handle("POST /api/admin/users/{id}/sessions/revoke", require(http.HandlerFunc(h.revokeSessions)))
+}
+
+func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
+	if h.BootstrapToken == "" { fail(w, http.StatusNotFound, "bootstrap is disabled"); return }
+	provided := r.Header.Get("X-Imago-Bootstrap-Token")
+	if len(provided) != len(h.BootstrapToken) || subtle.ConstantTimeCompare([]byte(provided), []byte(h.BootstrapToken)) != 1 {
+		fail(w, http.StatusUnauthorized, "invalid bootstrap credential"); return
+	}
+	var in struct { Email string `json:"email"`; Password string `json:"password"`; DisplayName string `json:"displayName"` }
+	if !decode(w, r, &in) { return }
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if _, err := mail.ParseAddress(email); err != nil || email == "" || len(email) > 254 || len(strings.TrimSpace(in.DisplayName)) < 2 || len(strings.TrimSpace(in.DisplayName)) > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
+		fail(w, http.StatusBadRequest, "valid email, 2-80 character display name and 12-72 byte password are required"); return
+	}
+	hash, err := hashPassword(in.Password)
+	if err != nil { fail(w, http.StatusInternalServerError, "could not hash password"); return }
+	id, err := newID()
+	if err != nil { fail(w, http.StatusInternalServerError, "could not create admin"); return }
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil { fail(w, http.StatusInternalServerError, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	if _, err = tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(731904221)"); err != nil { fail(w, 500, "database unavailable"); return }
+	var count int
+	if err = tx.QueryRow(r.Context(), "SELECT count(*) FROM imago_users WHERE account_role='admin'").Scan(&count); err != nil { fail(w, 500, "database unavailable"); return }
+	if count != 0 { fail(w, http.StatusConflict, "an Imago admin already exists; bootstrap is closed"); return }
+	_, err = tx.Exec(r.Context(), "INSERT INTO imago_users(id,email,password_hash,display_name,account_role,account_status) VALUES($1,$2,$3,$4,'admin','active')", id, email, hash, strings.TrimSpace(in.DisplayName))
+	if err != nil { fail(w, 500, "could not create admin"); return }
+	if err = tx.Commit(r.Context()); err != nil { fail(w, 500, "could not create admin"); return }
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id, "email": email, "role": "admin", "message": "Admin created. Sign in through /api/auth/login."})
+}
+
+func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w, r) { return }
+	rows, err := h.DB.Query(r.Context(), "SELECT u.id::text,u.email,u.display_name,u.account_role,u.account_status,u.created_at,e.trial_ends_at,e.paid_until FROM imago_users u LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id ORDER BY u.created_at DESC LIMIT 500")
+	if err != nil { fail(w, 500, "could not list users"); return }
+	defer rows.Close()
+	users := make([]userSummary, 0)
+	for rows.Next() {
+		var u userSummary
+		if err := rows.Scan(&u.ID,&u.Email,&u.DisplayName,&u.AccountRole,&u.AccountStatus,&u.CreatedAt,&u.TrialEndsAt,&u.PaidUntil); err != nil { fail(w,500,"could not read users"); return }
+		u.EffectiveRole = effectiveRole(u.AccountRole, u.TrialEndsAt, u.PaidUntil, time.Now().UTC())
+		if u.AccountStatus != "active" { u.EffectiveRole = "suspended" }
+		users = append(users,u)
+	}
+	if rows.Err() != nil { fail(w,500,"could not read users"); return }
+	writeJSON(w,200,map[string]any{"users":users})
+}
+
+func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w,r) { return }
+	var in struct { Role *string `json:"role"`; Status *string `json:"status"` }
+	if !decode(w,r,&in) { return }
+	if in.Role == nil && in.Status == nil { fail(w,400,"role or status is required"); return }
+	if in.Role != nil && !canAssignRole(*in.Role) { fail(w,400,"role must be creator or player; admin cannot be assigned here"); return }
+	if in.Status != nil && *in.Status != "active" && *in.Status != "suspended" { fail(w,400,"status must be active or suspended"); return }
+	id := r.PathValue("id")
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil { fail(w,500,"database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	var currentRole string
+	if err = tx.QueryRow(r.Context(),"SELECT account_role FROM imago_users WHERE id=$1 FOR UPDATE",id).Scan(&currentRole); err != nil {
+		if errors.Is(err,pgx.ErrNoRows) { fail(w,404,"user not found") } else { fail(w,500,"could not load user") }
+		return
+	}
+	if in.Role != nil {
+		if *in.Role == "creator" {
+			_, err = tx.Exec(r.Context(),"UPDATE imago_users SET account_role='creator',updated_at=now() WHERE id=$1",id)
+			if err == nil {
+				_, err = tx.Exec(r.Context(),"INSERT INTO imago_creator_entitlements(user_id,trial_started_at,trial_ends_at) VALUES($1,now(),now()+interval '7 days') ON CONFLICT(user_id) DO UPDATE SET trial_started_at=COALESCE(imago_creator_entitlements.trial_started_at,now()),trial_ends_at=COALESCE(imago_creator_entitlements.trial_ends_at,now()+interval '7 days'),updated_at=now()",id)
+			}
+		} else {
+			_, err = tx.Exec(r.Context(),"UPDATE imago_users SET account_role='player',updated_at=now() WHERE id=$1",id)
+		}
+		if err != nil { fail(w,500,"could not update role"); return }
+	}
+	if in.Status != nil {
+		if *in.Status == "suspended" && currentRole == "admin" {
+			if _, err = tx.Exec(r.Context(),"SELECT pg_advisory_xact_lock(731904221)"); err != nil { fail(w,500,"could not lock admin safety check"); return }
+			var activeAdmins int
+			if err = tx.QueryRow(r.Context(),"SELECT count(*) FROM imago_users WHERE account_role='admin' AND account_status='active'").Scan(&activeAdmins); err != nil { fail(w,500,"could not check admin safety"); return }
+			if activeAdmins <= 1 { fail(w,409,"cannot suspend the last active Imago admin"); return }
+		}
+		_, err = tx.Exec(r.Context(),"UPDATE imago_users SET account_status=$2,updated_at=now() WHERE id=$1",id,*in.Status)
+		if err != nil { fail(w,500,"could not update account status"); return }
+		if *in.Status == "suspended" {
+			_, err = tx.Exec(r.Context(),"UPDATE imago_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",id)
+			if err != nil { fail(w,500,"could not revoke sessions"); return }
+		}
+	}
+	if err = tx.Commit(r.Context()); err != nil { fail(w,500,"could not update user"); return }
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) revokeSessions(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w,r) { return }
+	tag, err := h.DB.Exec(r.Context(),"UPDATE imago_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",r.PathValue("id"))
+	if err != nil { fail(w,500,"could not revoke sessions"); return }
+	writeJSON(w,200,map[string]int64{"revoked":tag.RowsAffected()})
+}
+
+func requireAdmin(w http.ResponseWriter, r *http.Request) bool {
+	u, ok := auth.UserFromContext(r.Context())
+	if !ok { fail(w,401,"authentication required"); return false }
+	if u.EffectiveRole != "admin" { fail(w,403,"Admin role required"); return false }
+	return true
+}
+func effectiveRole(role string, trialEnd, paidUntil *time.Time, now time.Time) string {
+	if role == "admin" { return "admin" }
+	if role != "creator" { return "player" }
+	if (trialEnd != nil && trialEnd.After(now)) || (paidUntil != nil && paidUntil.After(now)) { return "creator" }
+	return "player"
+}
+func fail(w http.ResponseWriter, status int, message string) { writeJSON(w,status,map[string]string{"error":message}) }
+func writeJSON(w http.ResponseWriter, status int, value any) { w.Header().Set("Content-Type","application/json"); w.WriteHeader(status); _ = json.NewEncoder(w).Encode(value) }
+func decode(w http.ResponseWriter, r *http.Request, value any) bool {
+	r.Body=http.MaxBytesReader(w,r.Body,16<<10); d:=json.NewDecoder(r.Body); d.DisallowUnknownFields()
+	if err:=d.Decode(value); err!=nil { fail(w,400,"invalid JSON body"); return false }
+	if err:=d.Decode(new(any)); !errors.Is(err,io.EOF) { fail(w,400,"request must contain one JSON object"); return false }
+	return true
+}
+
+func hashPassword(password string) (string,error) {
+	hash,err:=bcrypt.GenerateFromPassword([]byte(password),bcrypt.DefaultCost)
+	return string(hash),err
+}
+func newID() (string,error) {
+	b:=make([]byte,16)
+	if _,err:=rand.Read(b);err!=nil{return "",err}
+	b[6]=(b[6]&0x0f)|0x40
+	b[8]=(b[8]&0x3f)|0x80
+	h:=hex.EncodeToString(b)
+	return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil
+}
+
+func canAssignRole(role string) bool { return role == "creator" || role == "player" }

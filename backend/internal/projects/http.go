@@ -1,0 +1,133 @@
+package projects
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Handler struct { DB *pgxpool.Pool }
+
+type Project struct {
+	ID string `json:"id"`
+	OwnerUserID string `json:"ownerUserId"`
+	Name string `json:"name"`
+	Status string `json:"status"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+func (h *Handler) RegisterRoutes(mux *http.ServeMux, authenticated func(http.Handler) http.Handler) {
+	mux.Handle("GET /api/projects", authenticated(http.HandlerFunc(h.list)))
+	mux.Handle("POST /api/projects", authenticated(http.HandlerFunc(h.create)))
+	mux.Handle("GET /api/projects/{id}", authenticated(http.HandlerFunc(h.get)))
+	mux.Handle("PATCH /api/projects/{id}", authenticated(http.HandlerFunc(h.update)))
+	mux.Handle("DELETE /api/projects/{id}", authenticated(http.HandlerFunc(h.archive)))
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	u, ok := auth.UserFromContext(r.Context()); if !ok { fail(w, 401, "authentication required"); return }
+	var projects []Project
+	query := `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects ORDER BY updated_at DESC LIMIT 200`
+	args := []any{}
+	if u.EffectiveRole == "creator" { query = `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE (owner_user_id=$1 AND status <> 'deletion_pending') OR status='published' ORDER BY updated_at DESC LIMIT 200`; args = append(args,u.ID) }
+	if u.EffectiveRole == "player" { query = `SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE status='published' ORDER BY updated_at DESC LIMIT 200` }
+	result, err := h.DB.Query(r.Context(),query,args...)
+	if err != nil { fail(w,500,"could not list projects"); return }
+	defer result.Close()
+	for result.Next() { var p Project; if err:=result.Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt);err!=nil{fail(w,500,"could not read projects");return}; projects=append(projects,p) }
+	if result.Err()!=nil { fail(w,500,"could not read projects");return }
+	if projects==nil { projects=[]Project{} }
+	respond(w,200,projects)
+}
+
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	u, ok := auth.UserFromContext(r.Context()); if !ok { fail(w,401,"authentication required");return }
+	if !canWrite(u.EffectiveRole) { fail(w,403,"Creator or Admin role required");return }
+	var in struct { Name string `json:"name"` }
+	if !decode(w,r,&in) { return }
+	name:=strings.TrimSpace(in.Name)
+	if name=="" || len(name)>120 { fail(w,400,"project name must be 1-120 characters");return }
+	id,err:=newUUID();if err!=nil{fail(w,500,"could not create project");return}
+	var p Project
+	err=h.DB.QueryRow(r.Context(),`INSERT INTO imago_projects(id,owner_user_id,name,status) VALUES($1,$2,$3,'draft') RETURNING id::text,owner_user_id::text,name,status,created_at,updated_at`,id,u.ID,name).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
+	if err!=nil{fail(w,500,"could not create project");return}
+	respond(w,201,p)
+}
+
+func (h *Handler) get(w http.ResponseWriter,r *http.Request) {
+	u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return}
+	p,err:=h.find(r);if err!=nil{
+		if errors.Is(err,pgx.ErrNoRows){fail(w,404,"project not found")}else{fail(w,500,"could not load project")}
+		return
+	}
+	if !canRead(u.EffectiveRole,p.OwnerUserID,u.ID,p.Status){fail(w,404,"project not found");return}
+	respond(w,200,p)
+}
+
+func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
+	u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return}
+	p,err:=h.find(r);if err!=nil{
+		if errors.Is(err,pgx.ErrNoRows){fail(w,404,"project not found")}else{fail(w,500,"could not load project")}
+		return
+	}
+	if !canManage(u.EffectiveRole,p.OwnerUserID,u.ID){fail(w,404,"project not found");return}
+	var in struct { Name *string `json:"name"`; Status *string `json:"status"` }
+	if !decode(w,r,&in){return}
+	name:=p.Name;status:=p.Status
+	if in.Name!=nil{name=strings.TrimSpace(*in.Name);if name==""||len(name)>120{fail(w,400,"project name must be 1-120 characters");return}}
+	if in.Status!=nil{status=*in.Status;if status!="draft"&&status!="published"&&!(u.EffectiveRole=="admin"&&status=="suspended"){fail(w,400,"invalid project status");return}}
+	err=h.DB.QueryRow(r.Context(),`UPDATE imago_projects SET name=$2,status=$3,updated_at=now() WHERE id=$1 RETURNING id::text,owner_user_id::text,name,status,created_at,updated_at`,p.ID,name,status).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
+	if err!=nil{fail(w,500,"could not update project");return}
+	respond(w,200,p)
+}
+
+func (h *Handler) archive(w http.ResponseWriter,r *http.Request) {
+	u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return}
+	p,err:=h.find(r);if err!=nil{
+		if errors.Is(err,pgx.ErrNoRows){fail(w,404,"project not found")}else{fail(w,500,"could not load project")}
+		return
+	}
+	if !canManage(u.EffectiveRole,p.OwnerUserID,u.ID){fail(w,404,"project not found");return}
+	_,err=h.DB.Exec(r.Context(),`UPDATE imago_projects SET status='deletion_pending',updated_at=now() WHERE id=$1`,p.ID)
+	if err!=nil{fail(w,500,"could not archive project");return}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) find(r *http.Request)(Project,error){
+	var p Project
+	err:=h.DB.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE id=$1`,r.PathValue("id")).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
+	return p,err
+}
+
+func canWrite(role string)bool{return role=="admin"||role=="creator"}
+func canManage(role,owner,actor string)bool{return role=="admin"||(role=="creator"&&owner==actor&&owner!="")}
+func canRead(role,owner,actor,status string)bool{return role=="admin"||(status!="deletion_pending"&&(status=="published"||(role=="creator"&&owner==actor)))}
+
+func decode(w http.ResponseWriter,r *http.Request,v any)bool{
+	r.Body=http.MaxBytesReader(w,r.Body,16<<10);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields()
+	if err:=d.Decode(v);err!=nil{fail(w,400,"invalid JSON body");return false}
+	if err:=d.Decode(new(any));!errors.Is(err,io.EOF){fail(w,400,"request must contain one JSON object");return false}
+	return true
+}
+func respond(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
+func fail(w http.ResponseWriter,status int,msg string){respond(w,status,map[string]string{"error":msg})}
+var randRead = rand.Read
+var hexEncode = hex.EncodeToString
+
+func newUUID()(string,error){
+	var b [16]byte
+	if _,err:=randRead(b[:]);err!=nil{return "",err}
+	b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80
+	h:=hexEncode(b[:])
+	return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil
+}
