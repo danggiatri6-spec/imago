@@ -1,0 +1,1065 @@
+import { Fragment, useEffect, useState } from "react";
+import {
+  SHOWROOM_BOOTHS,
+  showroomStore,
+  useShowroomSelector,
+  type ShowroomBooth,
+} from "../store/useShowroomStore";
+import { AVATAR_RIG_CAPABILITIES } from "../avatar/core/avatarDriver";
+import {
+  isMenuItemEnabled,
+  SL_TOP_MENU_TREE,
+  type PieActionId,
+  type SlActionId,
+  type SlMenuItemNode,
+} from "./slMenuSchema";
+import { SlPieMenu } from "./SlPieMenu";
+import { SlDialogModal } from "./SlDialogModal";
+
+export interface SlDesktopShellProps {
+  worldTitle: string;
+  avatarCoords: { x: number; y: number; z: number };
+  landImpactUsed: number;
+  landImpactBudget: number;
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+  textures: number;
+  isFlying: boolean;
+  slGizmoMode?: "translate" | "rotate" | "scale";
+  slGridSnap?: number | null;
+  onCycleGridSnap?: () => void;
+  onDispatchMenuAction: (actionId: SlActionId) => void;
+  onTeleportBooth: (booth: ShowroomBooth) => void;
+  onPieAction: (
+    action: PieActionId,
+    ctx: { targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number } },
+  ) => void;
+  onDialogButton: (dialogId: string, objectId: string, channel: number, buttonLabel: string) => void;
+  onSubmitNearbyChat: (rawText: string) => void;
+  onApplyHudSwatch: (objectId: string, swatchId: string, label: string, colorHex?: string) => void;
+  onPersonalLightingChange: (enabled: boolean, intensity: number, azimuth: number) => void;
+}
+
+function formatClock(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+export function SlDesktopShell({
+  worldTitle,
+  avatarCoords,
+  landImpactUsed,
+  landImpactBudget,
+  fps,
+  drawCalls,
+  triangles,
+  textures,
+  isFlying,
+  slGizmoMode = "translate",
+  slGridSnap = null,
+  onCycleGridSnap,
+  onDispatchMenuAction,
+  onTeleportBooth,
+  onPieAction,
+  onDialogButton,
+  onSubmitNearbyChat,
+  onApplyHudSwatch,
+  onPersonalLightingChange,
+}: SlDesktopShellProps) {
+  const role = useShowroomSelector((s) => s.role);
+  const creatorModeActive = useShowroomSelector((s) => s.creatorModeActive);
+  const permissions = useShowroomSelector((s) => s.permissions);
+  const activeRig = useShowroomSelector((s) => s.activeRig);
+  const activeBoothId = useShowroomSelector((s) => s.activeBooth);
+  const boothHistory = useShowroomSelector((s) => s.boothHistory);
+  const boothHistoryIndex = useShowroomSelector((s) => s.boothHistoryIndex);
+  const barPrefs = useShowroomSelector((s) => s.barPrefs);
+  const poseStandActive = useShowroomSelector((s) => s.poseStandActive);
+  const usePieMenu = useShowroomSelector((s) => s.usePieMenu);
+  const quickPrefsOpen = useShowroomSelector((s) => s.quickPrefsOpen);
+  const aboutLandOpen = useShowroomSelector((s) => s.aboutLandOpen);
+  const statsBarOpen = useShowroomSelector((s) => s.statsBarOpen);
+  const nearbyChatOpen = useShowroomSelector((s) => s.nearbyChatOpen);
+  const hoverHeight = useShowroomSelector((s) => s.hoverHeight);
+  const lodFactor = useShowroomSelector((s) => s.lodFactor);
+  const drawDistance = useShowroomSelector((s) => s.drawDistance);
+  const personalLightEnabled = useShowroomSelector((s) => s.personalLightEnabled);
+  const personalLightAzimuth = useShowroomSelector((s) => s.personalLightAzimuth);
+  const personalLightIntensity = useShowroomSelector((s) => s.personalLightIntensity);
+  const activeDialog = useShowroomSelector((s) => s.activeDialog);
+  const activeCreatorHud = useShowroomSelector((s) => s.activeCreatorHud);
+  const nearbyChatHistory = useShowroomSelector((s) => s.nearbyChatHistory);
+
+  const [openTopMenu, setOpenTopMenu] = useState<string | null>(null);
+  const [topBarCtxMenu, setTopBarCtxMenu] = useState<{ x: number; y: number } | null>(null);
+  const [chatDraft, setChatDraft] = useState("");
+  const [navSearchDraft, setNavSearchDraft] = useState("");
+  const [clockText, setClockText] = useState<string>(formatClock);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockText(formatClock()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Classic Firestorm / SL keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "c") {
+        e.preventDefault();
+        if (showroomStore.getState().role === "creator") {
+          onDispatchMenuAction("build.creatorMode");
+        } else {
+          showroomStore.appendNearbyChat("Imago", "Creator Mode requires Creator permission.", true);
+        }
+      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h") {
+        e.preventDefault();
+        onDispatchMenuAction("world.teleportHome");
+      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        if (showroomStore.getState().permissions.allowCreateObjects) {
+          onDispatchMenuAction("build.open");
+        } else {
+          showroomStore.appendNearbyChat("Imago", "Build is locked on this parcel (Player mode).", true);
+        }
+      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "h") {
+        e.preventDefault();
+        showroomStore.setNearbyChatOpen(!showroomStore.getState().nearbyChatOpen);
+      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        onDispatchMenuAction("content.inventory");
+      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "m") {
+        e.preventDefault();
+        onDispatchMenuAction("world.map");
+      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        onDispatchMenuAction("adv.snapshot");
+      } else if (e.ctrlKey && e.shiftKey && e.key === "1") {
+        e.preventDefault();
+        showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
+      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        showroomStore.setQuickPrefsOpen(!showroomStore.getState().quickPrefsOpen);
+      } else if (e.key === "Escape") {
+        setOpenTopMenu(null);
+        setTopBarCtxMenu(null);
+        showroomStore.closePieMenu();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onDispatchMenuAction]);
+
+  const renderMenuList = (items: readonly SlMenuItemNode[]) => (
+    <div className="sl-dropdown-panel" role="menu">
+      {items.map((item) => {
+        const enabled = isMenuItemEnabled(item, role);
+        const hasChildren = Boolean(item.children && item.children.length > 0);
+        return (
+          <Fragment key={item.id}>
+            <div className="sl-dropdown-item-wrap">
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!enabled}
+                className={enabled ? "sl-menu-row" : "sl-menu-row disabled"}
+                onClick={() => {
+                  if (!enabled || hasChildren || !item.actionId) return;
+                  setOpenTopMenu(null);
+                  onDispatchMenuAction(item.actionId);
+                }}
+              >
+                <span className="sl-menu-row-label">
+                  {item.label}
+                  {!enabled && (
+                    <span className="sl-lock-badge" title="Creator Only">
+                      🔒
+                    </span>
+                  )}
+                </span>
+                <span className="sl-menu-row-right">
+                  {hasChildren ? "▶" : item.shortcut ?? ""}
+                </span>
+              </button>
+              {hasChildren && enabled && item.children && (
+                <div className="sl-submenu-flyout">{renderMenuList(item.children)}</div>
+              )}
+            </div>
+            {item.dividerAfter && <div className="sl-menu-divider" />}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+
+  const rigInfo = AVATAR_RIG_CAPABILITIES[activeRig];
+  const fpsColor = fps >= 45 ? "#4ade80" : fps >= 25 ? "#facc15" : "#f87171";
+  const topStackOffset =
+    26 +
+    (barPrefs.showNavBar ? 28 : 0) +
+    (barPrefs.showFavoritesBar ? 24 : 0) +
+    (role === "creator" && creatorModeActive ? 30 : 0);
+
+  return (
+    <div className="sl-desktop-shell">
+      {/* ================= FIRESTORM TOP STACK (Row 1 + Row 2 Nav + Row 3 Favorites + Creator Mode) ================= */}
+      <div className="fs-top-stack">
+        {/* Row 1: Authentic Firestorm Menu Bar + Right Status Bar */}
+        <header
+          className="sl-menubar"
+          role="menubar"
+          aria-label="Imago Firestorm Main Menu"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setOpenTopMenu(null);
+            setTopBarCtxMenu({ x: e.clientX, y: e.clientY });
+          }}
+        >
+          <div className="sl-menubar-left">
+            <span className="fs-brand-mark" title="Imago Viewer (Firestorm UI)">
+              🔥 Imago
+            </span>
+            {SL_TOP_MENU_TREE.map((top) => (
+              <div key={top.id} className="sl-top-menu-slot">
+                <button
+                  type="button"
+                  className={openTopMenu === top.id ? "sl-top-menu-btn active" : "sl-top-menu-btn"}
+                  onClick={() => {
+                    setTopBarCtxMenu(null);
+                    setOpenTopMenu((cur) => (cur === top.id ? null : top.id));
+                  }}
+                  onMouseEnter={() => {
+                    if (openTopMenu) setOpenTopMenu(top.id);
+                  }}
+                >
+                  {top.label}
+                </button>
+                {openTopMenu === top.id && top.children && (
+                  <div className="sl-top-dropdown-anchor">{renderMenuList(top.children)}</div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Right Status Bar: Parcel Permission Flags, FPS Color Indicator, Clock, Creator Mode, Role */}
+          <div className="sl-parcel-bar">
+            <div className="sl-parcel-icons" aria-label="Parcel Permission Flags">
+              <span
+                title={
+                  permissions.allowCreateObjects
+                    ? "Build & Terraform Allowed (Creator)"
+                    : "No Build / No Terraform (Player Visitor)"
+                }
+              >
+                {permissions.allowCreateObjects ? "🛠️" : "🚫"}
+              </span>
+              <span
+                title={
+                  permissions.allowEditEnvironment
+                    ? "Sky & Ocean Environment Editable (Creator)"
+                    : "Sky & Ocean Locked by Parcel Owner"
+                }
+              >
+                {permissions.allowEditEnvironment ? "🌤️" : "🔒"}
+              </span>
+              <span title="LSL Furniture & Rezzer Scripts Running">📜</span>
+            </div>
+
+            {barPrefs.showFpsIndicator && (
+              <button
+                type="button"
+                className="fs-status-chip"
+                onClick={() => showroomStore.setStatsBarOpen(!statsBarOpen)}
+                title="Click to toggle Firestorm Statistics Bar (Ctrl+Shift+1)"
+              >
+                <span className="fs-fps-dot" style={{ backgroundColor: fpsColor }} />
+                <span>{fps} FPS</span>
+              </button>
+            )}
+
+            <span className="fs-clock-chip" title="Imago Local Time">
+              {clockText}
+            </span>
+
+            {role === "creator" && (
+              <button
+                type="button"
+                className={creatorModeActive ? "sl-creator-mode-pill active" : "sl-creator-mode-pill"}
+                onClick={() => onDispatchMenuAction("build.creatorMode")}
+                title="Toggle Dedicated Creator Mode Workspace (Ctrl+Shift+C)"
+              >
+                {creatorModeActive ? "⚡ Creator Mode: ON" : "🛠️ Creator Mode"}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className={role === "creator" ? "sl-role-badge creator" : "sl-role-badge player"}
+              onClick={() => showroomStore.setRole(role === "creator" ? "player" : "creator")}
+              title="Switch Role: Creator (Full Build/Land/Sky + Creator Mode) vs Player (Same Menu, Read-Only Locks)"
+            >
+              {role === "creator" ? "CREATOR" : "PLAYER"}
+            </button>
+          </div>
+        </header>
+
+        {/* Row 2: Authentic Firestorm Navigation & Location Bar */}
+        {barPrefs.showNavBar && (
+          <div className="fs-navbar" aria-label="Firestorm Navigation Bar">
+            <div className="fs-nav-group">
+              <button
+                type="button"
+                className="fs-nav-icon-btn"
+                disabled={boothHistoryIndex <= 0}
+                onClick={() => {
+                  const prev = showroomStore.navigateBoothHistory(-1);
+                  if (prev) onTeleportBooth(prev);
+                }}
+                title="Back to previous location"
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                className="fs-nav-icon-btn"
+                disabled={boothHistoryIndex >= boothHistory.length - 1}
+                onClick={() => {
+                  const next = showroomStore.navigateBoothHistory(1);
+                  if (next) onTeleportBooth(next);
+                }}
+                title="Forward to next location"
+              >
+                ▶
+              </button>
+              <button
+                type="button"
+                className="fs-nav-icon-btn"
+                onClick={() => onDispatchMenuAction("world.teleportHome")}
+                title="Teleport Home (Ctrl+Shift+H)"
+              >
+                🏠
+              </button>
+              <button
+                type="button"
+                className={aboutLandOpen ? "fs-nav-btn active" : "fs-nav-btn"}
+                onClick={() => showroomStore.setAboutLandOpen(!aboutLandOpen)}
+                title="Parcel Details (About Land)"
+              >
+                Land
+              </button>
+              <button
+                type="button"
+                className={personalLightEnabled ? "fs-nav-btn active" : "fs-nav-btn"}
+                onClick={() => showroomStore.setQuickPrefsOpen(true)}
+                title="Personal Lighting (Local Only)"
+              >
+                Lighting
+              </button>
+            </div>
+
+            {/* Firestorm Location / Imago SLURL Bar */}
+            <div className="fs-location-bar">
+              <span className="fs-maturity-badge" title="General Maturity Rating">
+                G
+              </span>
+              <select
+                aria-label="Current Imago Location SLURL"
+                className="fs-location-select"
+                value={activeBoothId}
+                onChange={(e) => {
+                  const booth = SHOWROOM_BOOTHS.find((b) => b.id === e.target.value);
+                  if (booth) onTeleportBooth(booth);
+                }}
+              >
+                {SHOWROOM_BOOTHS.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    imago://{worldTitle}/{b.name}
+                    {barPrefs.showCoordinates
+                      ? ` (${Math.round(avatarCoords.x + 128)}, ${Math.round(avatarCoords.z + 128)}, ${Math.round(avatarCoords.y + 24)})`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="fs-nav-icon-btn"
+                onClick={() => onDispatchMenuAction("world.landmark")}
+                title="Landmark This Place"
+              >
+                ★
+              </button>
+              <button
+                type="button"
+                className="fs-nav-icon-btn"
+                onClick={() => onDispatchMenuAction("world.copySlurl")}
+                title="Copy Imago SLURL"
+              >
+                🔗
+              </button>
+            </div>
+
+            {barPrefs.showSearchInNav && (
+              <form
+                className="fs-nav-search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onDispatchMenuAction("comm.friends");
+                }}
+              >
+                <input
+                  type="search"
+                  value={navSearchDraft}
+                  onChange={(e) => setNavSearchDraft(e.target.value)}
+                  placeholder="Search Imago..."
+                  aria-label="Search Imago"
+                />
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* Row 3: Authentic Firestorm Favorites Bar */}
+        {barPrefs.showFavoritesBar && (
+          <div className="fs-favorites-bar" aria-label="Firestorm Favorites Bar">
+            <span className="fs-fav-label">★ Favorites:</span>
+            {SHOWROOM_BOOTHS.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={activeBoothId === b.id ? "fs-fav-pill active" : "fs-fav-pill"}
+                onClick={() => onTeleportBooth(b)}
+                title={`${b.slurl} — ${b.description}`}
+              >
+                {b.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Dedicated Creator Mode Workspace Strip (Creator Only) */}
+        {role === "creator" && creatorModeActive && (
+          <div className="sl-creator-workspace-bar" role="toolbar" aria-label="Imago Creator Mode Workspace">
+            <span className="sl-creator-ws-tag">⚡ CREATOR MODE</span>
+            <div className="sl-creator-ws-group">
+              <button
+                type="button"
+                className="sl-ws-btn"
+                onClick={() => onDispatchMenuAction("build.tool.focus")}
+                title="Focus Tool (Ctrl+1)"
+              >
+                Focus
+              </button>
+              <button
+                type="button"
+                className={slGizmoMode === "translate" ? "sl-ws-btn active" : "sl-ws-btn"}
+                onClick={() => onDispatchMenuAction("build.tool.move")}
+                title="Move Tool (Ctrl+2)"
+              >
+                Move
+              </button>
+              <button
+                type="button"
+                className={slGizmoMode === "rotate" ? "sl-ws-btn active" : "sl-ws-btn"}
+                onClick={() => onDispatchMenuAction("build.tool.rotate")}
+                title="Rotate Tool (Ctrl+3)"
+              >
+                Rotate
+              </button>
+              <button
+                type="button"
+                className={slGizmoMode === "scale" ? "sl-ws-btn active" : "sl-ws-btn"}
+                onClick={() => onDispatchMenuAction("build.tool.scale")}
+                title="Stretch / Scale Tool (Ctrl+4)"
+              >
+                Scale
+              </button>
+              {onCycleGridSnap && (
+                <button
+                  type="button"
+                  className={slGridSnap ? "sl-ws-btn active" : "sl-ws-btn"}
+                  onClick={onCycleGridSnap}
+                  title="Cycle Grid Snap Step"
+                >
+                  Snap: {slGridSnap ? `${slGridSnap}m` : "Off"}
+                </button>
+              )}
+            </div>
+            <div className="sl-creator-ws-group">
+              <button type="button" className="sl-ws-btn" onClick={() => onDispatchMenuAction("build.open")}>
+                5-Tab Build
+              </button>
+              <button type="button" className="sl-ws-btn" onClick={() => onDispatchMenuAction("build.upload.glb")}>
+                Upload GLB/XML
+              </button>
+              <button type="button" className="sl-ws-btn" onClick={() => onDispatchMenuAction("build.terrain")}>
+                Terrain
+              </button>
+              <button
+                type="button"
+                className="sl-ws-btn"
+                onClick={() => onDispatchMenuAction("world.env.regionEditor")}
+              >
+                Sky &amp; Ocean
+              </button>
+              <button
+                type="button"
+                className="sl-ws-btn"
+                onClick={() => onDispatchMenuAction("world.env.inRealmPanel")}
+              >
+                Imago Sky/Water
+              </button>
+            </div>
+            <div className="sl-creator-ws-right">
+              <span className="sl-ws-li">
+                LI {landImpactUsed}/{landImpactBudget}
+              </span>
+              <button
+                type="button"
+                className="sl-ws-exit"
+                onClick={() => onDispatchMenuAction("build.creatorMode")}
+              >
+                Exit Creator Mode
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Top Menu Bar Right-Click Context Menu (Authentic Firestorm Top Bar Config) */}
+      {topBarCtxMenu && (
+        <>
+          <div className="sl-menu-clickaway" onClick={() => setTopBarCtxMenu(null)} />
+          <div
+            className="sl-context-list"
+            style={{ left: Math.min(topBarCtxMenu.x, window.innerWidth - 220), top: topBarCtxMenu.y + 4, width: 215 }}
+          >
+            <div className="sl-context-list-title">Top Bar Options</div>
+            <button
+              type="button"
+              className="sl-menu-row"
+              onClick={() => {
+                showroomStore.updateBarPrefs({ showNavBar: !barPrefs.showNavBar });
+                setTopBarCtxMenu(null);
+              }}
+            >
+              <span>Show Navigation &amp; Search Bar</span>
+              <span>{barPrefs.showNavBar ? "✓" : ""}</span>
+            </button>
+            <button
+              type="button"
+              className="sl-menu-row"
+              onClick={() => {
+                showroomStore.updateBarPrefs({ showFavoritesBar: !barPrefs.showFavoritesBar });
+                setTopBarCtxMenu(null);
+              }}
+            >
+              <span>Show Favorites Bar</span>
+              <span>{barPrefs.showFavoritesBar ? "✓" : ""}</span>
+            </button>
+            <button
+              type="button"
+              className="sl-menu-row"
+              onClick={() => {
+                showroomStore.updateBarPrefs({ showCoordinates: !barPrefs.showCoordinates });
+                setTopBarCtxMenu(null);
+              }}
+            >
+              <span>Show Coordinates</span>
+              <span>{barPrefs.showCoordinates ? "✓" : ""}</span>
+            </button>
+            <button
+              type="button"
+              className="sl-menu-row"
+              onClick={() => {
+                showroomStore.updateBarPrefs({ showFpsIndicator: !barPrefs.showFpsIndicator });
+                setTopBarCtxMenu(null);
+              }}
+            >
+              <span>Show Frames per Second</span>
+              <span>{barPrefs.showFpsIndicator ? "✓" : ""}</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {openTopMenu && <div className="sl-menu-clickaway" onClick={() => setOpenTopMenu(null)} />}
+
+      {/* ================= FIRESTORM TOP-RIGHT CHICLET BAR ================= */}
+      <div className="fs-chiclet-bar" style={{ top: topStackOffset + 8 }} aria-label="Firestorm Chiclet Bar">
+        <span className="sl-rig-chip" title={`Active Avatar Driver: ${rigInfo.label}`}>
+          {rigInfo.label}
+        </span>
+        <button
+          type="button"
+          className={nearbyChatOpen ? "fs-chiclet active" : "fs-chiclet"}
+          onClick={() => showroomStore.setNearbyChatOpen(!nearbyChatOpen)}
+          title="Nearby Chat & Conversations"
+        >
+          💬 <span>{nearbyChatHistory.length}</span>
+        </button>
+        {activeDialog && (
+          <span className="fs-chiclet active" title={`Active LSL Dialog: ${activeDialog.objectName}`}>
+            📜 1
+          </span>
+        )}
+      </div>
+
+      {/* ================= FLOATING FIRESTORM WINDOWS ================= */}
+      <SlDialogModal onSelectButton={onDialogButton} />
+      <SlPieMenu onAction={onPieAction} />
+
+      {statsBarOpen && (
+        <aside
+          className="sl-floater sl-stats-floater"
+          style={{ top: topStackOffset + 42 }}
+          aria-label="Firestorm Statistics Bar"
+        >
+          <div className="sl-floater-header">
+            <span>Statistics Bar</span>
+            <button type="button" onClick={() => showroomStore.setStatsBarOpen(false)}>
+              ✕
+            </button>
+          </div>
+          <div className="sl-stats-rows">
+            <div>
+              <span>FPS</span>
+              <strong style={{ color: fpsColor }}>{fps}</strong>
+            </div>
+            <div>
+              <span>Draw Distance</span>
+              <strong>{drawDistance} m</strong>
+            </div>
+            <div>
+              <span>LOD Factor</span>
+              <strong>{lodFactor.toFixed(1)}</strong>
+            </div>
+            <div>
+              <span>Draw Calls</span>
+              <strong>{drawCalls}</strong>
+            </div>
+            <div>
+              <span>Triangles</span>
+              <strong>{triangles.toLocaleString()}</strong>
+            </div>
+            <div>
+              <span>Textures</span>
+              <strong>{textures}</strong>
+            </div>
+            <div>
+              <span>Land Impact</span>
+              <strong>
+                {landImpactUsed} / {landImpactBudget}
+              </strong>
+            </div>
+            <div>
+              <span>Avatar Rig</span>
+              <strong>{rigInfo.label}</strong>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {aboutLandOpen && (
+        <aside
+          className="sl-floater sl-about-land"
+          style={{ top: topStackOffset + 10 }}
+          aria-label="About Land"
+        >
+          <div className="sl-floater-header">
+            <span>About Land — {worldTitle}</span>
+            <button type="button" onClick={() => showroomStore.setAboutLandOpen(false)}>
+              ✕
+            </button>
+          </div>
+          <div className="sl-floater-body">
+            <div className="sl-kv">
+              <span>Parcel Owner</span>
+              <strong>Imago Showroom Creator</strong>
+            </div>
+            <div className="sl-kv">
+              <span>Current Role</span>
+              <strong>{role.toUpperCase()}</strong>
+            </div>
+            <div className="sl-kv">
+              <span>Land Impact</span>
+              <strong>
+                {landImpactUsed} / {landImpactBudget} LI
+              </strong>
+            </div>
+            <div className="sl-kv">
+              <span>Create Objects</span>
+              <strong>{permissions.allowCreateObjects ? "Allowed" : "Locked 🚫"}</strong>
+            </div>
+            <div className="sl-kv">
+              <span>Edit Terrain</span>
+              <strong>{permissions.allowTerraform ? "Allowed" : "Locked 🚫"}</strong>
+            </div>
+            <div className="sl-kv">
+              <span>Sky &amp; Ocean</span>
+              <strong>{permissions.allowEditEnvironment ? "Creator Editable" : "Locked 🔒"}</strong>
+            </div>
+            <div className="sl-kv">
+              <span>Scripts &amp; Sit</span>
+              <strong>Enabled 📜</strong>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Authentic Firestorm Quick Preferences Panel (floater_quickprefs.xml) */}
+      {quickPrefsOpen && (
+        <aside className="sl-floater sl-quickprefs" aria-label="Imago Quick Preferences">
+          <div className="sl-floater-header">
+            <span>🔥 Quick Preferences</span>
+            <button type="button" onClick={() => showroomStore.setQuickPrefsOpen(false)}>
+              ✕
+            </button>
+          </div>
+          <div className="sl-floater-body">
+            <div className="sl-slider-row">
+              <div>
+                <span>Draw Distance</span>
+                <span>{drawDistance} m</span>
+              </div>
+              <input
+                type="range"
+                min={32}
+                max={512}
+                step={16}
+                value={drawDistance}
+                onChange={(e) => showroomStore.setDrawDistance(Number(e.target.value))}
+              />
+            </div>
+
+            <div className="sl-slider-row">
+              <div>
+                <span>LOD Factor</span>
+                <span>{lodFactor.toFixed(1)}</span>
+              </div>
+              <input
+                type="range"
+                min={1.0}
+                max={4.0}
+                step={0.1}
+                value={lodFactor}
+                onChange={(e) => showroomStore.setLodFactor(Number(e.target.value))}
+              />
+            </div>
+
+            <div className="sl-slider-row">
+              <div>
+                <span>Hover Height (FS 7.2+)</span>
+                <span>{hoverHeight.toFixed(2)} m</span>
+              </div>
+              <input
+                type="range"
+                min={-3.0}
+                max={3.0}
+                step={0.02}
+                value={hoverHeight}
+                onChange={(e) => showroomStore.setHoverHeight(Number(e.target.value))}
+              />
+            </div>
+
+            <div className="sl-menu-divider" />
+
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+              <label className="sl-check-row" style={{ flex: 1 }}>
+                <span>Personal Lighting (Local)</span>
+                <input
+                  type="checkbox"
+                  checked={personalLightEnabled}
+                  onChange={(e) => {
+                    showroomStore.updatePersonalLighting({ personalLightEnabled: e.target.checked });
+                    onPersonalLightingChange(e.target.checked, personalLightIntensity, personalLightAzimuth);
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="fs-nav-icon-btn"
+                title="Reset to Shared Environment"
+                onClick={() => {
+                  showroomStore.updatePersonalLighting({
+                    personalLightEnabled: false,
+                    personalLightIntensity: 1.15,
+                    personalLightAzimuth: 35,
+                  });
+                  onPersonalLightingChange(false, 1.15, 35);
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="sl-slider-row">
+              <div>
+                <span>Light Intensity</span>
+                <span>{personalLightIntensity.toFixed(2)}</span>
+              </div>
+              <input
+                type="range"
+                min={0.2}
+                max={2.0}
+                step={0.05}
+                value={personalLightIntensity}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  showroomStore.updatePersonalLighting({ personalLightEnabled: true, personalLightIntensity: val });
+                  onPersonalLightingChange(true, val, personalLightAzimuth);
+                }}
+              />
+            </div>
+
+            <div className="sl-slider-row">
+              <div>
+                <span>Light Azimuth</span>
+                <span>{Math.round(personalLightAzimuth)}°</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                step={5}
+                value={personalLightAzimuth}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  showroomStore.updatePersonalLighting({ personalLightEnabled: true, personalLightAzimuth: val });
+                  onPersonalLightingChange(true, personalLightIntensity, val);
+                }}
+              />
+            </div>
+
+            <div className="sl-menu-divider" />
+
+            <label className="sl-check-row">
+              <span>Use Radial Pie Menu (Right-Click)</span>
+              <input
+                type="checkbox"
+                checked={usePieMenu}
+                onChange={(e) => showroomStore.setUsePieMenu(e.target.checked)}
+              />
+            </label>
+            <label className="sl-check-row">
+              <span>Pose Stand (Freeze for Skin/Shape)</span>
+              <input
+                type="checkbox"
+                checked={poseStandActive}
+                onChange={(e) => {
+                  showroomStore.setPoseStandActive(e.target.checked);
+                  onDispatchMenuAction("me.appearance.poseStand");
+                }}
+              />
+            </label>
+          </div>
+        </aside>
+      )}
+
+      {/* Right-Side Creator Texture/Applier HUD Attachment Slot */}
+      {activeCreatorHud && (
+        <aside className="sl-floater sl-creator-hud" aria-label="Creator Texture HUD">
+          <div className="sl-floater-header">
+            <span>HUD · {activeCreatorHud.title}</span>
+            <button type="button" onClick={() => showroomStore.setActiveCreatorHud(null)}>
+              ✕
+            </button>
+          </div>
+          <div className="sl-hud-swatches">
+            {activeCreatorHud.swatches.map((sw) => (
+              <button
+                key={sw.id}
+                type="button"
+                className="sl-hud-swatch-btn"
+                onClick={() => onApplyHudSwatch(activeCreatorHud.objectId, sw.id, sw.label, sw.colorHex)}
+              >
+                {sw.colorHex && (
+                  <span className="sl-hud-swatch-dot" style={{ backgroundColor: sw.colorHex }} />
+                )}
+                <span>{sw.label}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+
+      {/* ================= AUTHENTIC FIRESTORM BOTTOM TOOLBAR ================= */}
+      <footer className="sl-bottom-dock" aria-label="Firestorm Bottom Toolbar">
+        <div className="sl-nearby-chat-box">
+          {nearbyChatOpen && (
+            <div className="sl-nearby-chat-log" role="log" aria-live="polite">
+              {nearbyChatHistory.map((m) => (
+                <div key={m.id} className={m.isSystem ? "sl-chat-line sys" : "sl-chat-line"}>
+                  <span className="sl-chat-time">[{m.time}]</span>{" "}
+                  <strong>{m.sender}:</strong> {m.text}
+                </div>
+              ))}
+            </div>
+          )}
+          <form
+            className="sl-nearby-chat-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!chatDraft.trim()) return;
+              onSubmitNearbyChat(chatDraft);
+              setChatDraft("");
+            }}
+          >
+            <button
+              type="button"
+              className={nearbyChatOpen ? "sl-dock-chip active" : "sl-dock-chip"}
+              onClick={() => showroomStore.setNearbyChatOpen(!nearbyChatOpen)}
+              title="Toggle Local Chat History (Ctrl+H)"
+            >
+              💬
+            </button>
+            <input
+              type="text"
+              className="sl-nearby-chat-input"
+              value={chatDraft}
+              onChange={(e) => setChatDraft(e.target.value)}
+              placeholder="To Nearby Chat (or /1 command)..."
+            />
+          </form>
+        </div>
+
+        {/* Unified Firestorm Bottom Toolbar Buttons (same layout for Player & Creator, permission-gated) */}
+        <div className="sl-dock-actions">
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("comm.conversations")}
+            title="Conversations & Voice"
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("comm.voice")}
+            title="Speak / Voice Controls"
+          >
+            Speak
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("world.map")}
+            title="World Map & Destinations (Ctrl+M)"
+          >
+            Map
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("comm.friends")}
+            title="People / Friends"
+          >
+            People
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("me.profile")}
+            title="Avatar Profile"
+          >
+            Profile
+          </button>
+          <button
+            type="button"
+            className={isFlying ? "sl-dock-chip active" : "sl-dock-chip"}
+            onClick={() => onDispatchMenuAction("me.movement.fly")}
+            title="Walk / Run / Fly (Home)"
+          >
+            {isFlying ? "Stop Fly" : "Move"}
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("me.camera")}
+            title="Camera Controls"
+          >
+            Camera
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("me.appearance.outfit")}
+            title="Appearance & RuthAndRoth/Max Outfit"
+          >
+            Appearance
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("content.inventory")}
+            title="Inventory (Ctrl+I)"
+          >
+            Inventory
+          </button>
+          <button
+            type="button"
+            className="sl-dock-chip"
+            onClick={() => onDispatchMenuAction("adv.snapshot")}
+            title="Snapshot (Ctrl+Shift+S)"
+          >
+            Snapshot
+          </button>
+
+          {/* Creator-gated tools at fixed Firestorm positions */}
+          <button
+            type="button"
+            disabled={!permissions.allowCreateObjects}
+            className={permissions.allowCreateObjects ? "sl-dock-chip creator" : "sl-dock-chip locked"}
+            onClick={() => onDispatchMenuAction("build.open")}
+            title={
+              permissions.allowCreateObjects
+                ? `Build Floater (Ctrl+B) · LI ${landImpactUsed}/${landImpactBudget}`
+                : "Build locked (Creator permission required)"
+            }
+          >
+            {permissions.allowCreateObjects ? `Build · LI ${landImpactUsed}` : "Build 🔒"}
+          </button>
+          <button
+            type="button"
+            disabled={!permissions.allowTerraform}
+            className={permissions.allowTerraform ? "sl-dock-chip creator" : "sl-dock-chip locked"}
+            onClick={() => onDispatchMenuAction("build.terrain")}
+            title={
+              permissions.allowTerraform
+                ? "Land / Terrain Editor (Ctrl+5)"
+                : "Terrain editing locked (Creator permission required)"
+            }
+          >
+            {permissions.allowTerraform ? "Land" : "Land 🔒"}
+          </button>
+          <button
+            type="button"
+            disabled={!permissions.allowEditEnvironment}
+            className={permissions.allowEditEnvironment ? "sl-dock-chip creator" : "sl-dock-chip locked"}
+            onClick={() => onDispatchMenuAction("world.env.regionEditor")}
+            title={
+              permissions.allowEditEnvironment
+                ? "Region Sky & Ocean Environment Editor"
+                : "Global Sky & Ocean locked (Creator permission required)"
+            }
+          >
+            {permissions.allowEditEnvironment ? "Env" : "Env 🔒"}
+          </button>
+        </div>
+
+        {/* Iconic Far-Right Firestorm Quick Preferences Button */}
+        <button
+          type="button"
+          className={quickPrefsOpen ? "fs-quickprefs-btn active" : "fs-quickprefs-btn"}
+          onClick={() => showroomStore.setQuickPrefsOpen(!quickPrefsOpen)}
+          title="Firestorm Quick Preferences (Ctrl+P)"
+        >
+          🔥 Quick Prefs
+        </button>
+      </footer>
+    </div>
+  );
+}

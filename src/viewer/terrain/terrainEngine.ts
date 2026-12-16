@@ -1,0 +1,400 @@
+export type TerrainPreset = "island" | "coastal-bay" | "alpine-valley" | "flat-sandbox";
+
+export type TerraformTool = "raise" | "lower" | "flatten" | "smooth" | "roughen" | "revert";
+
+export interface LandParcelFlags {
+  allowBuild: boolean;
+  allowFly: boolean;
+  allowScripts: boolean;
+  safeZone: boolean;
+  publicEntry: boolean;
+}
+
+export interface LandParcel {
+  id: string;
+  name: string;
+  owner: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  forSale: boolean;
+  price: number;
+  flags: LandParcelFlags;
+}
+
+export const TERRAIN_SIZE = 96;
+export const SL_REGION_TERRAIN_SIZE = 256; // Second Life 1:1 standard Sim (256m x 256m)
+export const ANNA_TERRAIN_SIZE = 512;
+export const ANNA_OCEAN_SIZE = 960;
+export const SANDBOX_TERRAIN_SIZE = 1024;
+export const SANDBOX_OCEAN_SIZE = 1600;
+export const TERRAIN_RESOLUTION = 97; // 96x96 quads = 1m per vertex
+export const SL_PARCEL_GRID_STEP = 4; // Second Life standard 4m x 4m parcel subdivision grid
+
+function hash2D(ix: number, iz: number, seed: number): number {
+  let n = ix * 374761393 + iz * 668265263 + seed * 1442695041;
+  n = (n ^ (n >> 13)) * 1274126177;
+  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise2D(x: number, z: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+
+  const a = hash2D(ix, iz, seed);
+  const b = hash2D(ix + 1, iz, seed);
+  const c = hash2D(ix, iz + 1, seed);
+  const d = hash2D(ix + 1, iz + 1, seed);
+
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+
+function fbm2D(x: number, z: number, seed: number, octaves = 4): number {
+  let value = 0;
+  let amp = 0.5;
+  let freq = 1;
+  for (let i = 0; i < octaves; i++) {
+    value += amp * valueNoise2D(x * freq, z * freq, seed + i * 31);
+    freq *= 2.02;
+    amp *= 0.5;
+  }
+  return value;
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Generates an SL-style heightmap terrain array (`resolution * resolution` floats)
+ * centered at (0, 0) spanning [-size/2, +size/2] on X and Z.
+ */
+export function generateTerrainHeightfield(
+  resolution = TERRAIN_RESOLUTION,
+  size = TERRAIN_SIZE,
+  preset: TerrainPreset = "island",
+  seed = 42,
+): Float32Array {
+  const heights = new Float32Array(resolution * resolution);
+  const half = size * 0.5;
+
+  for (let iz = 0; iz < resolution; iz++) {
+    const wz = (iz / (resolution - 1)) * size - half;
+    for (let ix = 0; ix < resolution; ix++) {
+      const wx = (ix / (resolution - 1)) * size - half;
+      const dist = Math.hypot(wx, wz) / half;
+      const freqScale = 96 / Math.max(32, size);
+      const nMain = fbm2D(wx * 0.045 * freqScale + 10, wz * 0.045 * freqScale + 10, seed, 4);
+      const nDetail = fbm2D(wx * 0.14 * freqScale - 5, wz * 0.14 * freqScale + 3, seed + 101, 3);
+
+      let h = 0;
+      if (preset === "flat-sandbox") {
+        // Gentle flat build plateau surrounded by coastal drop-off
+        const islandMask = 1 - smoothstep(0.55, 0.92, dist);
+        h = -2.2 + islandMask * 2.55 + (nDetail - 0.5) * 0.12 * islandMask;
+      } else if (preset === "coastal-bay") {
+        // Crescent bay with harbor cove in front and cliffs behind
+        const cove = Math.exp(-((wx - 2) ** 2 + (wz - 8) ** 2) / 220);
+        const ridge = smoothstep(-0.35, 0.55, -wz / half) * 6.8;
+        const falloff = 1 - smoothstep(0.68, 1.0, dist);
+        h = (-2.6 + ridge + nMain * 3.4 - cove * 4.5) * falloff - 1.4 * (1 - falloff);
+      } else if (preset === "alpine-valley") {
+        // Dramatic peaks on sides with a walkable valley and river bed in center
+        const valley = smoothstep(0.08, 0.52, Math.abs(wx + Math.sin(wz * 0.08) * 6) / half);
+        const edgeFade = 1 - smoothstep(0.75, 1.0, dist);
+        h = (-1.4 + valley * 9.5 * nMain + nDetail * 1.4) * edgeFade - 1.6 * (1 - edgeFade);
+      } else {
+        // Default: Tropical Island with walkable central beach plaza + scenic hills
+        const islandEnvelope = 1 - smoothstep(0.28, 0.78, dist);
+        const spawnPlaza = 1 - smoothstep(0.08, 0.24, Math.hypot(wx, wz - 3) / half);
+        const hills = (nMain * 6.4 + nDetail * 1.1) * islandEnvelope;
+        const rawH = -2.8 + islandEnvelope * 2.9 + hills * 0.65;
+        // Blend a gently leveled coastal terrace near spawn so primitives & avatar sit cleanly
+        h = rawH * (1 - spawnPlaza * 0.65) + 0.35 * (spawnPlaza * 0.65);
+      }
+
+      heights[iz * resolution + ix] = Number(h.toFixed(4));
+    }
+  }
+
+  return heights;
+}
+
+/**
+ * Samples terrain height at any world (x, z) using bilinear interpolation.
+ */
+export function sampleTerrainHeight(
+  heights: Float32Array,
+  resolution: number,
+  size: number,
+  worldX: number,
+  worldZ: number,
+): number {
+  const half = size * 0.5;
+  const fx = ((worldX + half) / size) * (resolution - 1);
+  const fz = ((worldZ + half) / size) * (resolution - 1);
+
+  const x0 = Math.max(0, Math.min(resolution - 2, Math.floor(fx)));
+  const z0 = Math.max(0, Math.min(resolution - 2, Math.floor(fz)));
+  const tx = Math.max(0, Math.min(1, fx - x0));
+  const tz = Math.max(0, Math.min(1, fz - z0));
+
+  const h00 = heights[z0 * resolution + x0];
+  const h10 = heights[z0 * resolution + x0 + 1];
+  const h01 = heights[(z0 + 1) * resolution + x0];
+  const h11 = heights[(z0 + 1) * resolution + x0 + 1];
+
+  const hx0 = h00 + (h10 - h00) * tx;
+  const hx1 = h01 + (h11 - h01) * tx;
+  return hx0 + (hx1 - hx0) * tz;
+}
+
+/**
+ * Applies a Second Life-style radial terraforming brush directly onto the heightfield in place.
+ * Returns true if any vertex height changed.
+ */
+export function applyTerraformBrush(
+  heights: Float32Array,
+  baseHeights: Float32Array,
+  resolution: number,
+  size: number,
+  worldX: number,
+  worldZ: number,
+  tool: TerraformTool,
+  radius: number,
+  strength: number,
+  targetHeight = 0.5,
+): boolean {
+  const half = size * 0.5;
+  const cellStep = size / (resolution - 1);
+  const minIx = Math.max(0, Math.floor((worldX - radius + half) / cellStep));
+  const maxIx = Math.min(resolution - 1, Math.ceil((worldX + radius + half) / cellStep));
+  const minIz = Math.max(0, Math.floor((worldZ - radius + half) / cellStep));
+  const maxIz = Math.min(resolution - 1, Math.ceil((worldZ + radius + half) / cellStep));
+
+  const snapshot = tool === "smooth" ? new Float32Array(heights) : null;
+  let modified = false;
+
+  for (let iz = minIz; iz <= maxIz; iz++) {
+    const wz = (iz / (resolution - 1)) * size - half;
+    for (let ix = minIx; ix <= maxIx; ix++) {
+      const wx = (ix / (resolution - 1)) * size - half;
+      const dist = Math.hypot(wx - worldX, wz - worldZ);
+      if (dist > radius) continue;
+
+      const falloff = 1 - smoothstep(0, radius, dist);
+      const weight = falloff * strength;
+      const idx = iz * resolution + ix;
+      const current = heights[idx];
+      let next = current;
+
+      if (tool === "raise") {
+        next = Math.min(18, current + weight * 0.45);
+      } else if (tool === "lower") {
+        next = Math.max(-8, current - weight * 0.45);
+      } else if (tool === "flatten") {
+        next = current + (targetHeight - current) * Math.min(1, weight * 0.65);
+      } else if (tool === "smooth" && snapshot) {
+        let sum = 0;
+        let count = 0;
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = ix + dx;
+            const nz = iz + dz;
+            if (nx >= 0 && nx < resolution && nz >= 0 && nz < resolution) {
+              sum += snapshot[nz * resolution + nx];
+              count++;
+            }
+          }
+        }
+        const avg = count > 0 ? sum / count : current;
+        next = current + (avg - current) * Math.min(1, weight * 0.75);
+      } else if (tool === "roughen") {
+        const jitter = (hash2D(ix + Math.round(worldX * 3), iz + Math.round(worldZ * 3), 99) - 0.5) * 0.9;
+        next = Math.max(-8, Math.min(18, current + jitter * weight));
+      } else if (tool === "revert") {
+        const base = baseHeights[idx] ?? 0;
+        next = current + (base - current) * Math.min(1, weight * 0.75);
+      }
+
+      if (Math.abs(next - current) > 1e-5) {
+        heights[idx] = next;
+        modified = true;
+      }
+    }
+  }
+
+  return modified;
+}
+
+/**
+ * Computes multi-biome RGB vertex colors (underwater sand, wet shoreline, warm beach,
+ * meadow grass, granite rock cliff, alpine snow) from height and local slope.
+ */
+export function computeTerrainVertexColors(
+  heights: Float32Array,
+  resolution: number,
+  waterLevelY = -0.22,
+): Float32Array {
+  const colors = new Float32Array(resolution * resolution * 3);
+
+  for (let iz = 0; iz < resolution; iz++) {
+    for (let ix = 0; ix < resolution; ix++) {
+      const idx = iz * resolution + ix;
+      const h = heights[idx];
+      const relH = h - waterLevelY;
+
+      // Approximate local slope from neighbors
+      const hL = heights[iz * resolution + Math.max(0, ix - 1)];
+      const hR = heights[iz * resolution + Math.min(resolution - 1, ix + 1)];
+      const hD = heights[Math.max(0, iz - 1) * resolution + ix];
+      const hU = heights[Math.min(resolution - 1, iz + 1) * resolution + ix];
+      const slope = Math.hypot(hR - hL, hU - hD) * 0.5;
+
+      let r = 0.32;
+      let g = 0.54;
+      let b = 0.30;
+
+      if (relH < -0.45) {
+        // Underwater sandy seabed
+        r = 0.36;
+        g = 0.42;
+        b = 0.38;
+      } else if (relH < 0.25) {
+        // Wet shore sand
+        const t = smoothstep(-0.45, 0.25, relH);
+        r = 0.36 + (0.76 - 0.36) * t;
+        g = 0.42 + (0.70 - 0.42) * t;
+        b = 0.38 + (0.52 - 0.38) * t;
+      } else if (relH < 0.95) {
+        // Sunlit beach transitioning into coastal meadow grass
+        const t = smoothstep(0.25, 0.95, relH);
+        r = 0.76 + (0.34 - 0.76) * t;
+        g = 0.70 + (0.60 - 0.70) * t;
+        b = 0.52 + (0.28 - 0.52) * t;
+      } else if (relH < 4.5) {
+        // Lush stylized meadow to deeper highland green
+        const t = smoothstep(0.95, 4.5, relH);
+        r = 0.34 + (0.25 - 0.34) * t;
+        g = 0.60 + (0.44 - 0.60) * t;
+        b = 0.28 + (0.25 - 0.28) * t;
+      } else {
+        // Highland rock to alpine snow peak
+        const t = smoothstep(4.5, 8.2, relH);
+        r = 0.44 + (0.90 - 0.44) * t;
+        g = 0.45 + (0.93 - 0.45) * t;
+        b = 0.47 + (0.96 - 0.47) * t;
+      }
+
+      // Blend granite rock color onto steep cliff faces
+      if (relH > 0.3 && slope > 0.42) {
+        const rockMix = smoothstep(0.42, 1.05, slope);
+        r = r + (0.43 - r) * rockMix;
+        g = g + (0.44 - g) * rockMix;
+        b = b + (0.46 - b) * rockMix;
+      }
+
+      colors[idx * 3] = r;
+      colors[idx * 3 + 1] = g;
+      colors[idx * 3 + 2] = b;
+    }
+  }
+
+  return colors;
+}
+
+
+export function createAnnaParcel(): LandParcel {
+  const half = ANNA_TERRAIN_SIZE * 0.5;
+  return {
+    id: "parcel-anna",
+    name: "Anna (512×512㎡ 独立地块)",
+    owner: "Anna Estates",
+    minX: -half,
+    maxX: half,
+    minZ: -half,
+    maxZ: half,
+    forSale: false,
+    price: 0,
+    flags: {
+      allowBuild: true,
+      allowFly: true,
+      allowScripts: true,
+      safeZone: false,
+      publicEntry: true,
+    },
+  };
+}
+
+export function createSandboxParcel(): LandParcel {
+  const half = SANDBOX_TERRAIN_SIZE * 0.5;
+  return {
+    id: "parcel-sandbox",
+    name: "Sandbox (1024×1024㎡ 沙盒)",
+    owner: "Sandbox Creator",
+    minX: -half,
+    maxX: half,
+    minZ: -half,
+    maxZ: half,
+    forSale: false,
+    price: 0,
+    flags: {
+      allowBuild: true,
+      allowFly: true,
+      allowScripts: true,
+      safeZone: false,
+      publicEntry: true,
+    },
+  };
+}
+
+export function createDefaultParcels(): LandParcel[] {
+  return [
+    {
+      id: "parcel-harbor-plaza",
+      name: "Harbor Plaza (主岛海湾广场)",
+      owner: "WORLD Estates",
+      minX: -12,
+      maxX: 12,
+      minZ: -12,
+      maxZ: 12,
+      forSale: false,
+      price: 0,
+      flags: {
+        allowBuild: true,
+        allowFly: true,
+        allowScripts: true,
+        safeZone: true,
+        publicEntry: true,
+      },
+    },
+    {
+      id: "parcel-east-villa",
+      name: "East Cliff Villa Lot (东岸海景宅地)",
+      owner: "Available",
+      minX: 12,
+      maxX: 28,
+      minZ: -12,
+      maxZ: 8,
+      forSale: true,
+      price: 2500,
+      flags: {
+        allowBuild: true,
+        allowFly: true,
+        allowScripts: true,
+        safeZone: false,
+        publicEntry: true,
+      },
+    },
+  ];
+}
+
+export function snapToSlParcelGrid(value: number): number {
+  return Math.round(value / SL_PARCEL_GRID_STEP) * SL_PARCEL_GRID_STEP;
+}

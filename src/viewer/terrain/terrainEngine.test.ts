@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import {
+  ANNA_OCEAN_SIZE,
+  ANNA_TERRAIN_SIZE,
+  SANDBOX_OCEAN_SIZE,
+  SANDBOX_TERRAIN_SIZE,
+  applyTerraformBrush,
+  computeTerrainVertexColors,
+  createAnnaParcel,
+  createSandboxParcel,
+  createDefaultParcels,
+  generateTerrainHeightfield,
+  sampleTerrainHeight,
+  snapToSlParcelGrid,
+} from "./terrainEngine";
+
+describe("SL-style terrain engine", () => {
+  it("generates deterministic heightfields per preset and seed", () => {
+    const a = generateTerrainHeightfield(33, 64, "island", 42);
+    const b = generateTerrainHeightfield(33, 64, "island", 42);
+    const c = generateTerrainHeightfield(33, 64, "alpine-valley", 42);
+
+    expect(a.length).toBe(33 * 33);
+    expect(Array.from(a)).toEqual(Array.from(b));
+    expect(Array.from(a)).not.toEqual(Array.from(c));
+  });
+
+  it("raises, lowers, flattens, and reverts heights cleanly", () => {
+    const base = generateTerrainHeightfield(33, 64, "flat-sandbox", 7);
+    const working = new Float32Array(base);
+
+    const before = sampleTerrainHeight(working, 33, 64, 0, 0);
+    applyTerraformBrush(working, base, 33, 64, 0, 0, "raise", 8, 1.0);
+    const raised = sampleTerrainHeight(working, 33, 64, 0, 0);
+    expect(raised).toBeGreaterThan(before);
+
+    applyTerraformBrush(working, base, 33, 64, 0, 0, "lower", 8, 2.0);
+    const lowered = sampleTerrainHeight(working, 33, 64, 0, 0);
+    expect(lowered).toBeLessThan(raised);
+
+    applyTerraformBrush(working, base, 33, 64, 0, 0, "flatten", 8, 2.0, 3.0);
+    expect(sampleTerrainHeight(working, 33, 64, 0, 0)).toBeGreaterThan(2.0);
+
+    for (let i = 0; i < 6; i++) {
+      applyTerraformBrush(working, base, 33, 64, 0, 0, "revert", 8, 1.0);
+    }
+    expect(Math.abs(sampleTerrainHeight(working, 33, 64, 0, 0) - before)).toBeLessThan(0.05);
+  });
+
+  it("produces RGB vertex colors and snaps SL parcels to 4m grid", () => {
+    const heights = generateTerrainHeightfield(17, 32, "island", 12);
+    const colors = computeTerrainVertexColors(heights, 17, -0.22);
+    expect(colors.length).toBe(17 * 17 * 3);
+    expect(snapToSlParcelGrid(10.3)).toBe(12);
+    expect(snapToSlParcelGrid(-5.8)).toBe(-4);
+    expect(createDefaultParcels().length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("supports the 512x512m Anna independent parcel with outer ocean bounds", () => {
+    expect(ANNA_TERRAIN_SIZE).toBe(512);
+    expect(ANNA_OCEAN_SIZE).toBeGreaterThan(ANNA_TERRAIN_SIZE);
+    const parcel = createAnnaParcel();
+    expect(parcel.id).toBe("parcel-anna");
+    expect(parcel.maxX - parcel.minX).toBe(512);
+    expect(parcel.maxZ - parcel.minZ).toBe(512);
+
+    const annaHeights = generateTerrainHeightfield(65, ANNA_TERRAIN_SIZE, "island", 42);
+    expect(annaHeights.length).toBe(65 * 65);
+    const center = sampleTerrainHeight(annaHeights, 65, ANNA_TERRAIN_SIZE, 0, 0);
+    const edge = sampleTerrainHeight(annaHeights, 65, ANNA_TERRAIN_SIZE, 250, 250);
+    expect(center).toBeGreaterThan(edge);
+  });
+
+  it("creates a 1024x1024㎡ Sandbox parcel with outer ocean bounds", () => {
+    expect(SANDBOX_TERRAIN_SIZE).toBe(1024);
+    expect(SANDBOX_OCEAN_SIZE).toBeGreaterThan(SANDBOX_TERRAIN_SIZE);
+    const parcel = createSandboxParcel();
+    expect(parcel.id).toBe("parcel-sandbox");
+    expect(parcel.maxX - parcel.minX).toBe(1024);
+    expect(parcel.maxZ - parcel.minZ).toBe(1024);
+    expect(parcel.flags.allowBuild).toBe(true);
+  });
+});

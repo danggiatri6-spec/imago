@@ -1,0 +1,210 @@
+import * as THREE from "three";
+
+export type TerrainTexturePresetId =
+  | "sand"
+  | "grass"
+  | "rock"
+  | "snow"
+  | "moss"
+  | "sakura"
+  | "basalt"
+  | "cobble";
+
+export interface TerrainTextureLayer {
+  index: 0 | 1 | 2 | 3;
+  name: string;
+  preset: TerrainTexturePresetId;
+  customUrl: string | null;
+  tileScale: number;
+}
+
+export interface TerrainElevationRanges {
+  /** Height boundary between Layer 1 (Low) and Layer 2 (Low-Mid) */
+  level1To2: number;
+  /** Height boundary between Layer 2 (Low-Mid) and Layer 3 (High-Mid) */
+  level2To3: number;
+  /** Height boundary between Layer 3 (High-Mid) and Layer 4 (High) */
+  level3To4: number;
+  /** Smooth gradient transition width between adjacent height layers (meters) */
+  blendWidth: number;
+}
+
+export const TERRAIN_TEXTURE_PRESETS: Array<{ id: TerrainTexturePresetId; label: string }> = [
+  { id: "sand", label: "海滩细沙 Sand" },
+  { id: "grass", label: "青翠草地 Grass" },
+  { id: "rock", label: "花岗岩土 Rock" },
+  { id: "snow", label: "高山雪顶 Snow" },
+  { id: "moss", label: "森林苔藓 Moss" },
+  { id: "sakura", label: "樱花瓣地 Sakura" },
+  { id: "basalt", label: "火山玄武岩 Basalt" },
+  { id: "cobble", label: "古风石板 Cobble" },
+];
+
+export const DEFAULT_TERRAIN_LAYERS: TerrainTextureLayer[] = [
+  { index: 0, name: "高度层 1 (低海拔 · 水底/沙滩)", preset: "sand", customUrl: null, tileScale: 0.22 },
+  { index: 1, name: "高度层 2 (中低海拔 · 草地/平原)", preset: "grass", customUrl: null, tileScale: 0.20 },
+  { index: 2, name: "高度层 3 (中高海拔 · 岩石/山坡)", preset: "rock", customUrl: null, tileScale: 0.16 },
+  { index: 3, name: "高度层 4 (高海拔 · 峰顶/雪地)", preset: "snow", customUrl: null, tileScale: 0.18 },
+];
+
+export const DEFAULT_ELEVATION_RANGES: TerrainElevationRanges = {
+  level1To2: 0.45,
+  level2To3: 2.35,
+  level3To4: 4.6,
+  blendWidth: 1.15,
+};
+
+function seededRand(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Generates a tileable 256x256 procedural CanvasTexture for built-in SL terrain material presets
+ * so every height layer looks richly textured even with zero external network assets.
+ */
+export function createProceduralTerrainTexture(preset: TerrainTexturePresetId): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    const rand = seededRand(preset.split("").reduce((acc, c) => acc * 31 + c.charCodeAt(0), 7));
+
+    if (preset === "sand") {
+      ctx.fillStyle = "#d8c49b";
+      ctx.fillRect(0, 0, size, size);
+      // Soft wind-blown sand ripples (tileable)
+      for (let y = 0; y < size; y += 2) {
+        const wave = Math.sin((y / size) * Math.PI * 12) * 10;
+        ctx.fillStyle = `rgba(182, 152, 108, ${0.08 + (wave + 10) * 0.004})`;
+        ctx.fillRect(0, y, size, 2);
+      }
+      for (let i = 0; i < 3200; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const bright = rand() > 0.5;
+        ctx.fillStyle = bright ? "rgba(255,248,225,0.28)" : "rgba(145,118,82,0.24)";
+        ctx.fillRect(x, y, 2, 2);
+      }
+    } else if (preset === "grass") {
+      ctx.fillStyle = "#4d8a42";
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 240; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 8 + rand() * 20;
+        ctx.fillStyle = rand() > 0.5 ? "rgba(108,168,78,0.22)" : "rgba(44,96,42,0.22)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Fine grass blades
+      for (let i = 0; i < 2200; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        ctx.fillStyle = rand() > 0.45 ? "rgba(148,205,96,0.34)" : "rgba(38,78,34,0.34)";
+        ctx.fillRect(x, y, 1.5, 4 + rand() * 3);
+      }
+    } else if (preset === "rock") {
+      ctx.fillStyle = "#6e7275";
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 420; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const w = 10 + rand() * 28;
+        const h = 6 + rand() * 18;
+        const shade = Math.floor(82 + rand() * 64);
+        ctx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 5}, 0.35)`;
+        ctx.fillRect(x, y, w, h);
+      }
+      // Subtle strata cracks
+      ctx.strokeStyle = "rgba(40,42,46,0.35)";
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 48; i++) {
+        ctx.beginPath();
+        const x = rand() * size;
+        const y = rand() * size;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rand() - 0.5) * 44, y + (rand() - 0.5) * 24);
+        ctx.stroke();
+      }
+    } else if (preset === "snow") {
+      ctx.fillStyle = "#eaf3fa";
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 180; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 10 + rand() * 26;
+        ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.45)" : "rgba(182,208,232,0.22)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = "rgba(255,255,255,0.65)";
+        ctx.fillRect(rand() * size, rand() * size, 1.5, 1.5);
+      }
+    } else if (preset === "moss") {
+      ctx.fillStyle = "#356647";
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 500; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 4 + rand() * 14;
+        ctx.fillStyle = rand() > 0.4 ? "rgba(88,154,96,0.28)" : "rgba(28,64,44,0.32)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (preset === "sakura") {
+      ctx.fillStyle = "#5c9452";
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 1200; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        ctx.fillStyle = rand() > 0.35 ? "rgba(255,198,220,0.72)" : "rgba(255,152,190,0.65)";
+        ctx.beginPath();
+        ctx.ellipse(x, y, 2.5 + rand() * 2, 1.5 + rand(), rand() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (preset === "basalt") {
+      ctx.fillStyle = "#2b2f38";
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 600; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const shade = Math.floor(32 + rand() * 44);
+        ctx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade + 10}, 0.42)`;
+        ctx.fillRect(x, y, 6 + rand() * 16, 6 + rand() * 16);
+      }
+    } else {
+      // Cobblestone
+      ctx.fillStyle = "#6c6f73";
+      ctx.fillRect(0, 0, size, size);
+      const cell = 32;
+      for (let row = 0; row < size / cell; row++) {
+        for (let col = 0; col < size / cell; col++) {
+          const ox = (row % 2) * (cell * 0.5);
+          const x = (col * cell + ox) % size;
+          const y = row * cell;
+          const shade = Math.floor(118 + rand() * 48);
+          ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade - 6})`;
+          ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+        }
+      }
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}

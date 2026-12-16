@@ -1,0 +1,401 @@
+import { useSyncExternalStore } from "react";
+
+export type UserRole = "creator" | "player";
+export type DevicePlatform = "desktop" | "mobile";
+export type AvatarRigType = "sl-bento" | "vrm" | "makehuman";
+export type RuthMaxVariant = "max" | "maxine" | "maxwell";
+
+export type ShowroomBoothId =
+  | "skin-shape-hall"
+  | "landscape-park"
+  | "house-rezzer"
+  | "lsl-furniture";
+
+export interface ShowroomBooth {
+  id: ShowroomBoothId;
+  name: string;
+  slurl: string;
+  x: number;
+  y: number;
+  z: number;
+  description: string;
+}
+
+export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
+  {
+    id: "skin-shape-hall",
+    name: "Skin & Shape Hall",
+    slurl: "imago://Showroom/128/128/25",
+    x: 0,
+    y: 0,
+    z: 4,
+    description: "BOM Skin, Shape & Pose Stand Try-On Pavilion",
+  },
+  {
+    id: "landscape-park",
+    name: "Trees & Landscape Park",
+    slurl: "imago://Showroom/180/96/24",
+    x: 16,
+    y: 0,
+    z: -12,
+    description: "Botanical Trees, Shoreline Water & Sky Showcase",
+  },
+  {
+    id: "house-rezzer",
+    name: "Model House Rezzer",
+    slurl: "imago://Showroom/84/164/25",
+    x: -16,
+    y: 0,
+    z: -10,
+    description: "Prefab Houses, Land Impact & Footprint Preview",
+  },
+  {
+    id: "lsl-furniture",
+    name: "LSL Furniture Lounge",
+    slurl: "imago://Showroom/142/178/25",
+    x: 8,
+    y: 0,
+    z: 14,
+    description: "AVsitter Poses, Texture HUD & Interactive Props",
+  },
+] as const;
+
+/** OpenSim / Firestorm ParcelFlags-inspired role permission mask */
+export interface ParcelPermissions {
+  allowCreateObjects: boolean;
+  allowModifyObjects: boolean;
+  allowTerraform: boolean;
+  allowEditEnvironment: boolean;
+  allowPersonalLighting: boolean;
+  allowOtherScripts: boolean;
+  allowSit: boolean;
+}
+
+export interface SlDialogState {
+  id: string;
+  objectId: string;
+  objectName: string;
+  ownerName: string;
+  channel: number;
+  message: string;
+  buttons: string[];
+  page: number;
+}
+
+export interface PieMenuContext {
+  open: boolean;
+  x: number;
+  y: number;
+  targetType: "object" | "terrain" | "self";
+  targetId?: string;
+  targetName?: string;
+  worldPoint?: { x: number; y: number; z: number };
+}
+
+export interface CreatorHudSwatch {
+  id: string;
+  label: string;
+  colorHex?: string;
+}
+
+export interface CreatorHudState {
+  title: string;
+  objectId: string;
+  swatches: CreatorHudSwatch[];
+}
+
+export interface NearbyChatEntry {
+  id: string;
+  sender: string;
+  text: string;
+  time: string;
+  isSystem?: boolean;
+}
+
+/** Firestorm Top Bar visibility preferences (right-click top menu bar to toggle) */
+export interface FirestormBarPrefs {
+  showNavBar: boolean;
+  showSearchInNav: boolean;
+  showFavoritesBar: boolean;
+  showCoordinates: boolean;
+  showFpsIndicator: boolean;
+  showNameTags: boolean;
+}
+
+export interface ShowroomState {
+  role: UserRole;
+  /** Dedicated Creator Mode workspace (only activatable when role === "creator") */
+  creatorModeActive: boolean;
+  platform: DevicePlatform;
+  permissions: ParcelPermissions;
+  activeRig: AvatarRigType;
+  ruthMaxVariant: RuthMaxVariant;
+  activeBooth: ShowroomBoothId;
+  boothHistory: ShowroomBoothId[];
+  boothHistoryIndex: number;
+  poseStandActive: boolean;
+  usePieMenu: boolean;
+  quickPrefsOpen: boolean;
+  aboutLandOpen: boolean;
+  statsBarOpen: boolean;
+  nearbyChatOpen: boolean;
+  /** Firestorm 7.2+ Hover Height (-3.0m .. +3.0m) */
+  hoverHeight: number;
+  /** Firestorm Quick Prefs LOD Factor (1.0 .. 4.0) */
+  lodFactor: number;
+  /** Firestorm Quick Prefs Draw Distance (32m .. 512m) */
+  drawDistance: number;
+  personalLightEnabled: boolean;
+  personalLightAzimuth: number;
+  personalLightIntensity: number;
+  barPrefs: FirestormBarPrefs;
+  activeDialog: SlDialogState | null;
+  pieMenu: PieMenuContext;
+  activeCreatorHud: CreatorHudState | null;
+  nearbyChatHistory: NearbyChatEntry[];
+}
+
+export function resolveParcelPermissions(role: UserRole): ParcelPermissions {
+  const isCreator = role === "creator";
+  return {
+    allowCreateObjects: isCreator,
+    allowModifyObjects: isCreator,
+    allowTerraform: isCreator,
+    allowEditEnvironment: isCreator,
+    allowPersonalLighting: true,
+    allowOtherScripts: true,
+    allowSit: true,
+  };
+}
+
+function nowStamp(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+let state: ShowroomState = {
+  role: "player",
+  creatorModeActive: false,
+  platform: "desktop",
+  permissions: resolveParcelPermissions("player"),
+  activeRig: "sl-bento",
+  ruthMaxVariant: "max",
+  activeBooth: "skin-shape-hall",
+  boothHistory: ["skin-shape-hall"],
+  boothHistoryIndex: 0,
+  poseStandActive: false,
+  usePieMenu: true,
+  quickPrefsOpen: false,
+  aboutLandOpen: false,
+  statsBarOpen: false,
+  nearbyChatOpen: false,
+  hoverHeight: 0,
+  lodFactor: 2.0,
+  drawDistance: 192,
+  personalLightEnabled: false,
+  personalLightAzimuth: 35,
+  personalLightIntensity: 1.15,
+  barPrefs: {
+    showNavBar: true,
+    showSearchInNav: true,
+    showFavoritesBar: true,
+    showCoordinates: true,
+    showFpsIndicator: true,
+    showNameTags: true,
+  },
+  activeDialog: null,
+  pieMenu: { open: false, x: 0, y: 0, targetType: "terrain" },
+  activeCreatorHud: null,
+  nearbyChatHistory: [
+    {
+      id: "sys-welcome",
+      sender: "Imago",
+      text: "Welcome to Imago (Firestorm UI). Right-click for 8-sector Pie Menu, Alt+Click to orbit camera, Ctrl+Shift+C for Creator Mode.",
+      time: nowStamp(),
+      isSystem: true,
+    },
+  ],
+};
+
+const listeners = new Set<() => void>();
+
+function emitChange() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export const showroomStore = {
+  getState(): ShowroomState {
+    return state;
+  },
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  setRole(role: UserRole) {
+    if (state.role === role) return;
+    state = {
+      ...state,
+      role,
+      permissions: resolveParcelPermissions(role),
+      creatorModeActive: role === "creator" ? state.creatorModeActive : false,
+    };
+    emitChange();
+  },
+  setCreatorModeActive(active: boolean) {
+    if (active && state.role !== "creator") return;
+    if (state.creatorModeActive === active) return;
+    state = { ...state, creatorModeActive: active };
+    emitChange();
+  },
+  toggleCreatorMode() {
+    if (state.role !== "creator") return;
+    state = { ...state, creatorModeActive: !state.creatorModeActive };
+    emitChange();
+  },
+  setPlatform(platform: DevicePlatform) {
+    if (state.platform === platform) return;
+    state = { ...state, platform };
+    emitChange();
+  },
+  setActiveRig(activeRig: AvatarRigType) {
+    state = { ...state, activeRig };
+    emitChange();
+  },
+  setRuthMaxVariant(ruthMaxVariant: RuthMaxVariant) {
+    state = { ...state, ruthMaxVariant, activeRig: "sl-bento" };
+    emitChange();
+  },
+  setActiveBooth(activeBooth: ShowroomBoothId, pushHistory = true) {
+    if (!pushHistory) {
+      state = { ...state, activeBooth };
+      emitChange();
+      return;
+    }
+    const trimmed = state.boothHistory.slice(0, state.boothHistoryIndex + 1);
+    const nextHistory =
+      trimmed[trimmed.length - 1] === activeBooth ? trimmed : [...trimmed, activeBooth].slice(-20);
+    state = {
+      ...state,
+      activeBooth,
+      boothHistory: nextHistory,
+      boothHistoryIndex: nextHistory.length - 1,
+    };
+    emitChange();
+  },
+  navigateBoothHistory(delta: -1 | 1): ShowroomBooth | null {
+    const nextIdx = state.boothHistoryIndex + delta;
+    if (nextIdx < 0 || nextIdx >= state.boothHistory.length) return null;
+    const boothId = state.boothHistory[nextIdx];
+    const booth = SHOWROOM_BOOTHS.find((b) => b.id === boothId) ?? null;
+    if (!booth) return null;
+    state = {
+      ...state,
+      activeBooth: booth.id,
+      boothHistoryIndex: nextIdx,
+    };
+    emitChange();
+    return booth;
+  },
+  updateBarPrefs(patch: Partial<FirestormBarPrefs>) {
+    state = { ...state, barPrefs: { ...state.barPrefs, ...patch } };
+    emitChange();
+  },
+  setPoseStandActive(poseStandActive: boolean) {
+    state = { ...state, poseStandActive };
+    emitChange();
+  },
+  setUsePieMenu(usePieMenu: boolean) {
+    state = { ...state, usePieMenu };
+    emitChange();
+  },
+  setQuickPrefsOpen(quickPrefsOpen: boolean) {
+    state = { ...state, quickPrefsOpen };
+    emitChange();
+  },
+  setAboutLandOpen(aboutLandOpen: boolean) {
+    state = { ...state, aboutLandOpen };
+    emitChange();
+  },
+  setStatsBarOpen(statsBarOpen: boolean) {
+    state = { ...state, statsBarOpen };
+    emitChange();
+  },
+  setNearbyChatOpen(nearbyChatOpen: boolean) {
+    state = { ...state, nearbyChatOpen };
+    emitChange();
+  },
+  setHoverHeight(hoverHeight: number) {
+    const clamped = Math.max(-3.0, Math.min(3.0, hoverHeight));
+    state = { ...state, hoverHeight: Math.round(clamped * 100) / 100 };
+    emitChange();
+  },
+  setLodFactor(lodFactor: number) {
+    state = { ...state, lodFactor: Math.max(1.0, Math.min(4.0, Math.round(lodFactor * 10) / 10)) };
+    emitChange();
+  },
+  setDrawDistance(drawDistance: number) {
+    state = { ...state, drawDistance: Math.max(32, Math.min(512, Math.round(drawDistance))) };
+    emitChange();
+  },
+  updatePersonalLighting(patch: {
+    personalLightEnabled?: boolean;
+    personalLightAzimuth?: number;
+    personalLightIntensity?: number;
+  }) {
+    state = { ...state, ...patch };
+    emitChange();
+  },
+  openPieMenu(ctx: Omit<PieMenuContext, "open">) {
+    state = { ...state, pieMenu: { ...ctx, open: true } };
+    emitChange();
+  },
+  closePieMenu() {
+    if (!state.pieMenu.open) return;
+    state = { ...state, pieMenu: { ...state.pieMenu, open: false } };
+    emitChange();
+  },
+  openSlDialog(dialog: Omit<SlDialogState, "page">) {
+    state = { ...state, activeDialog: { ...dialog, page: 0 } };
+    emitChange();
+  },
+  setSlDialogPage(page: number) {
+    if (!state.activeDialog) return;
+    state = { ...state, activeDialog: { ...state.activeDialog, page } };
+    emitChange();
+  },
+  closeSlDialog() {
+    if (!state.activeDialog) return;
+    state = { ...state, activeDialog: null };
+    emitChange();
+  },
+  setActiveCreatorHud(activeCreatorHud: CreatorHudState | null) {
+    state = { ...state, activeCreatorHud };
+    emitChange();
+  },
+  appendNearbyChat(sender: string, text: string, isSystem = false) {
+    const clean = text.trim();
+    if (!clean) return;
+    const entry: NearbyChatEntry = {
+      id: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      sender,
+      text: clean,
+      time: nowStamp(),
+      isSystem,
+    };
+    state = {
+      ...state,
+      nearbyChatHistory: [...state.nearbyChatHistory.slice(-49), entry],
+    };
+    emitChange();
+  },
+};
+
+export function useShowroomSelector<T>(selector: (s: ShowroomState) => T): T {
+  return useSyncExternalStore(
+    showroomStore.subscribe,
+    () => selector(showroomStore.getState()),
+    () => selector(showroomStore.getState()),
+  );
+}

@@ -1,0 +1,1284 @@
+import { useEffect, useState } from "react";
+import {
+  CREATOR_LIGHT_CATALOG,
+  SL_PRIM_CATALOG,
+  type GlbSubMeshInfo,
+  type PlacedLinkPart,
+  type PlacedWorldObject,
+} from "./favoritesAndSearch";
+import {
+  BASE_LAYER_OPTIONS,
+  DEFAULT_OBJECT_MATERIAL_LAYERS,
+  SL_GLTF_PBR_PRESETS,
+  type ObjectMaterialLayers,
+} from "./objectTextureEngine";
+import type { SceneLandImpactReport } from "./sceneLandImpact";
+import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
+import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
+import type {
+  ObjectEditInteractionMode,
+  SlGizmoMode,
+  SlGizmoSpace,
+} from "./PlacedObjectsLayer";
+
+type SlEditTab = "general" | "object" | "features" | "texture" | "content";
+type SlPrimaryTool = "focus" | "move" | "edit" | "create" | "land";
+type SlMaterialSystem = "pbr" | "legacy";
+type SlPbrChannel = "complete" | "base" | "metalRough" | "emissive" | "normal";
+
+export interface ObjectEditPanelProps {
+  open?: boolean;
+  item: PlacedWorldObject | null;
+  interactionMode: ObjectEditInteractionMode;
+  slGizmoMode: SlGizmoMode;
+  slGizmoSpace: SlGizmoSpace;
+  slGridSnap: number | null;
+  topDownActive: boolean;
+  isLifting: boolean;
+  onChangeInteractionMode: (mode: ObjectEditInteractionMode) => void;
+  onChangeSlGizmoMode: (mode: SlGizmoMode) => void;
+  onChangeSlGizmoSpace: (space: SlGizmoSpace) => void;
+  onChangeSlGridSnap: (snap: number | null) => void;
+  onToggleTopDown: () => void;
+  onUpdate: (patch: Partial<PlacedWorldObject>) => void;
+  onSnapToGround: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+  selectedLinkpartName?: string | null;
+  onSelectLinkpart?: (name: string | null) => void;
+  allObjects?: PlacedWorldObject[];
+  onLinkObject?: (targetInstanceId: string) => void;
+  onUnlinkAll?: () => void;
+  onUnlinkPart?: (partId: string) => void;
+  onCreateSlPrim?: (shape: SlPrimShape) => void;
+  onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  multiSelectedCount?: number;
+  onAlignSelected?: (mode: "x" | "z" | "y" | "dist-x") => void;
+  onBatchDuplicate?: () => void;
+  onBatchDelete?: () => void;
+  onSurfaceSnap?: () => void;
+  landImpactReport?: SceneLandImpactReport | null;
+  onOpenLandEditor?: () => void;
+  onOpenSkyOceanPanel?: () => void;
+  onOpenCreatorGlbPanel?: () => void;
+  onImportLocalMesh?: (file: File, companions?: ObjCompanionAssets) => void;
+  onImportSecondLifeXml?: (xmlText: string, sourceName?: string) => { ok: boolean; count?: number; error?: string };
+  onExportEntireSkyboxGlb?: (includeTerrain: boolean) => Promise<string | void> | void;
+  onFocusCamera?: () => void;
+  glbSubMeshes?: GlbSubMeshInfo[];
+  onUnlinkGlbSubMesh?: (meshName: string) => void;
+  onUnlinkAllGlbSubMeshes?: () => void;
+}
+
+const SL_INPUT_STYLE: React.CSSProperties = {
+  width: "100%",
+  background: "#d9dde3",
+  color: "#111827",
+  border: "1px solid #475569",
+  borderRadius: 3,
+  padding: "2px 5px",
+  fontSize: 11,
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+  boxSizing: "border-box",
+};
+
+const SL_DARK_INPUT_STYLE: React.CSSProperties = {
+  ...SL_INPUT_STYLE,
+  background: "#262b33",
+  color: "#e2e8f0",
+  border: "1px solid #3f4754",
+};
+
+const SL_BTN_STYLE: React.CSSProperties = {
+  background: "#353b45",
+  color: "#e5e7eb",
+  border: "1px solid #4b5563",
+  borderRadius: 3,
+  padding: "3px 6px",
+  fontSize: 11,
+  cursor: "pointer",
+};
+
+const SL_PANEL_BG: React.CSSProperties = {
+  left: 16,
+  right: "auto",
+  width: 326,
+  maxWidth: "calc(100vw - 24px)",
+  maxHeight: "calc(100vh - 92px)",
+  overflowY: "auto",
+  background: "rgba(32, 35, 41, 0.96)",
+  border: "1px solid #4b5563",
+  borderRadius: 6,
+  padding: "8px 10px 10px",
+  color: "#e5e7eb",
+  fontSize: 11,
+  boxShadow: "0 14px 36px rgba(0,0,0,0.55)",
+};
+
+export function ObjectEditPanel({
+  open = false,
+  item,
+  interactionMode,
+  slGizmoMode,
+  slGizmoSpace,
+  slGridSnap,
+  topDownActive,
+  onChangeInteractionMode,
+  onChangeSlGizmoMode,
+  onChangeSlGizmoSpace,
+  onChangeSlGridSnap,
+  onToggleTopDown,
+  onUpdate,
+  onSnapToGround,
+  onDuplicate,
+  onDelete,
+  onClose,
+  selectedLinkpartName = null,
+  onSelectLinkpart,
+  allObjects = [],
+  onLinkObject,
+  onUnlinkAll,
+  onUnlinkPart,
+  onCreateSlPrim,
+  onCreateLightObject,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
+  multiSelectedCount = 0,
+  onAlignSelected,
+  onBatchDuplicate,
+  onBatchDelete,
+  landImpactReport = null,
+  onOpenLandEditor,
+  onOpenSkyOceanPanel,
+  onOpenCreatorGlbPanel,
+  onImportLocalMesh,
+  onImportSecondLifeXml,
+  onExportEntireSkyboxGlb,
+  onFocusCamera,
+}: ObjectEditPanelProps) {
+  const [slTab, setSlTab] = useState<SlEditTab>("object");
+  const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
+  const [selectFaceMode, setSelectFaceMode] = useState(false);
+  const [editLinkedMode, setEditLinkedMode] = useState(false);
+  const [stretchBothSides, setStretchBothSides] = useState(false);
+  const [stretchTextures, setStretchTextures] = useState(true);
+
+  // General tab local fields (SL parity)
+  const [clickAction, setClickAction] = useState("touch");
+  const [forSale, setForSale] = useState(false);
+  const [salePrice, setSalePrice] = useState("10");
+  const [showInSearch, setShowInSearch] = useState(false);
+  const [shareGroup, setShareGroup] = useState(false);
+  const [anyoneMove, setAnyoneMove] = useState(false);
+  const [anyoneCopy, setAnyoneCopy] = useState(false);
+
+  // Object tab Prim shape params (SL parity)
+  const [pathCutB, setPathCutB] = useState("0.000");
+  const [pathCutE, setPathCutE] = useState("1.000");
+  const [hollow, setHollow] = useState("0.0");
+  const [hollowShape, setHollowShape] = useState("default");
+  const [twistB, setTwistB] = useState("0");
+  const [twistE, setTwistE] = useState("0");
+  const [taperX, setTaperX] = useState("0.00");
+  const [taperY, setTaperY] = useState("0.00");
+  const [shearX, setShearX] = useState("0.00");
+  const [shearY, setShearY] = useState("0.00");
+  const [sliceB, setSliceB] = useState("0.000");
+  const [sliceE, setSliceE] = useState("1.000");
+  const [isTemporary, setIsTemporary] = useState(false);
+  const [isPhysical, setIsPhysical] = useState(false);
+
+  // Texture tab local state (PBR Metallic vs Legacy)
+  const [materialSystem, setMaterialSystem] = useState<SlMaterialSystem>("pbr");
+  const [pbrChannel, setPbrChannel] = useState<SlPbrChannel>("complete");
+  const [mappingType, setMappingType] = useState<"default" | "planar">("default");
+  const [hideWater, setHideWater] = useState(false);
+
+  // Content tab local state
+  const [contentFilter, setContentFilter] = useState("");
+  const [contentItems, setContentItems] = useState<Array<{ id: string; kind: "script" | "notecard"; name: string }>>([]);
+  const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
+
+  // Live numeric drafts for Position / Size / Rotation
+  const [posDraft, setPosDraft] = useState({ x: "0.000", y: "0.000", z: "0.000" });
+  const [sizeDraft, setSizeDraft] = useState({ x: "1.000", y: "1.000", z: "1.000" });
+  const [rotDraft, setRotDraft] = useState({ x: "0.00", y: "0.00", z: "0.00" });
+
+  const radToDegStr = (rad = 0) => (((rad * 180) / Math.PI + 360) % 360).toFixed(2);
+
+  useEffect(() => {
+    if (!item) return;
+    setSlTool("edit");
+    setPosDraft({ x: item.x.toFixed(3), y: item.y.toFixed(3), z: item.z.toFixed(3) });
+    const base = item.scale ?? 1;
+    setSizeDraft({
+      x: (item.scaleX ?? base).toFixed(3),
+      y: (item.scaleY ?? base).toFixed(3),
+      z: (item.scaleZ ?? base).toFixed(3),
+    });
+    setRotDraft({
+      x: radToDegStr(item.rotationX ?? 0),
+      y: radToDegStr(item.rotationY),
+      z: radToDegStr(item.rotationZ ?? 0),
+    });
+  }, [
+    item?.instanceId,
+    item?.x,
+    item?.y,
+    item?.z,
+    item?.scale,
+    item?.scaleX,
+    item?.scaleY,
+    item?.scaleZ,
+    item?.rotationX,
+    item?.rotationY,
+    item?.rotationZ,
+  ]);
+
+  if (!open && !item) return null;
+
+  const linkedParts: PlacedLinkPart[] = item?.linkedParts ?? [];
+  const linkableTarget = item ? allObjects.find((o) => o.instanceId !== item.instanceId) : undefined;
+  const perms = item?.perms ?? { modify: true, copy: true, transfer: true };
+  const matLayers: ObjectMaterialLayers = item?.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
+  const objLi = item && landImpactReport ? landImpactReport.byObjectId[item.instanceId]?.landImpact ?? 1 : 0;
+
+  const commitPos = (axis: "x" | "y" | "z", raw: string) => {
+    setPosDraft((p) => ({ ...p, [axis]: raw }));
+    const n = Number(raw);
+    if (!item || !Number.isFinite(n)) return;
+    onUpdate({ [axis]: n } as Partial<PlacedWorldObject>);
+  };
+
+  const commitSize = (axis: "x" | "y" | "z", raw: string) => {
+    setSizeDraft((p) => ({ ...p, [axis]: raw }));
+    const n = Number(raw);
+    if (!item || !Number.isFinite(n)) return;
+    const clamped = Math.max(0.01, Math.min(64, n));
+    if (axis === "x") onUpdate({ scaleX: clamped });
+    if (axis === "y") onUpdate({ scaleY: clamped });
+    if (axis === "z") onUpdate({ scaleZ: clamped });
+  };
+
+  const commitRot = (axis: "x" | "y" | "z", raw: string) => {
+    setRotDraft((p) => ({ ...p, [axis]: raw }));
+    const deg = Number(raw);
+    if (!item || !Number.isFinite(deg)) return;
+    const rad = (deg * Math.PI) / 180;
+    if (axis === "x") onUpdate({ rotationX: rad });
+    if (axis === "y") onUpdate({ rotationY: rad });
+    if (axis === "z") onUpdate({ rotationZ: rad });
+  };
+
+  const updateMatLayer = (patch: Partial<ObjectMaterialLayers>) => {
+    if (!item) return;
+    onUpdate({ materialLayers: { ...matLayers, ...patch } });
+  };
+
+  const filteredContents = contentItems.filter((c) =>
+    c.name.toLowerCase().includes(contentFilter.trim().toLowerCase()),
+  );
+
+  return (
+    <>
+      {/* SL Top-Center Live X / Y / Z Readout Pill (matches SL screenshot!) */}
+      {item && (
+        <div
+          style={{
+            position: "fixed",
+            top: 52,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 75,
+            background: "rgba(15, 23, 42, 0.88)",
+            border: "1px solid rgba(148, 163, 184, 0.35)",
+            borderRadius: 999,
+            padding: "4px 14px",
+            display: "flex",
+            gap: 14,
+            fontSize: 11,
+            fontWeight: 700,
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+            pointerEvents: "none",
+          }}
+        >
+          <span style={{ color: "#f87171" }}>X: {sizeDraft.x}</span>
+          <span style={{ color: "#4ade80" }}>Y: {sizeDraft.y}</span>
+          <span style={{ color: "#60a5fa" }}>Z: {sizeDraft.z}</span>
+        </div>
+      )}
+
+      <aside className="avatar-panel" style={SL_PANEL_BG} aria-label="Second Life 物件編輯選單">
+        {/* Top Window Bar: 5 SL Primary Tools + Environment + Close */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, marginBottom: 6 }}>
+          <div style={{ display: "flex", gap: 3 }} role="toolbar" aria-label="SL Primary Tools">
+            {(
+              [
+                { id: "focus", icon: "🔍", title: "縮放 / Focus" },
+                { id: "move", icon: "✋", title: "移動 / Move" },
+                { id: "edit", icon: "↖️", title: "編輯 / Edit" },
+                { id: "create", icon: "✨", title: "建造 / Create" },
+                { id: "land", icon: "🏔️", title: "土地 / Land" },
+              ] as Array<{ id: SlPrimaryTool; icon: string; title: string }>
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                title={t.title}
+                onClick={() => {
+                  setSlTool(t.id);
+                  if (t.id === "focus") onFocusCamera?.();
+                  if (t.id === "move") onChangeSlGizmoMode("translate");
+                  if (t.id === "edit") onChangeInteractionMode("sl");
+                  if (t.id === "land") onOpenLandEditor?.();
+                }}
+                style={{
+                  ...SL_BTN_STYLE,
+                  width: 34,
+                  height: 26,
+                  padding: 0,
+                  background: slTool === t.id ? "#4b6b8f" : "#353b45",
+                  borderColor: slTool === t.id ? "#7dd3fc" : "#4b5563",
+                  fontSize: 13,
+                }}
+              >
+                {t.icon}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+            {onOpenSkyOceanPanel && (
+              <button type="button" style={{ ...SL_BTN_STYLE, fontSize: 10 }} onClick={onOpenSkyOceanPanel} title="天空/海洋環境面板">
+                🌤️
+              </button>
+            )}
+            <button type="button" style={{ ...SL_BTN_STYLE, padding: "2px 7px" }} onClick={onClose} aria-label="關閉編輯視窗">
+              ×
+            </button>
+          </div>
+        </div>
+
+        {/* SL Hint Line */}
+        <div style={{ fontSize: 10, color: "#9ca3af", marginBottom: 6 }}>
+          {slTool === "create"
+            ? "選擇下方基本幾何體（Prim）或導入模型，即可在場景中建立"
+            : "按住並拖曳三軸控制柄，即可精確移動、旋轉或伸展物件"}
+        </div>
+
+        {/* Classic SL 2-Column Tool Mode & Options Block (Exact Match to Screenshot!) */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 8,
+            paddingBottom: 8,
+            marginBottom: 8,
+            borderBottom: "1px solid #3f4754",
+          }}
+        >
+          {/* Left Column: Move / Rotate / Stretch / Select Face / Edit Linked */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+              <input
+                type="radio"
+                name="sl-edit-op"
+                checked={!selectFaceMode && slGizmoMode === "translate"}
+                onChange={() => {
+                  setSelectFaceMode(false);
+                  onChangeSlGizmoMode("translate");
+                }}
+              />
+              <span>移動</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+              <input
+                type="radio"
+                name="sl-edit-op"
+                checked={!selectFaceMode && slGizmoMode === "rotate"}
+                onChange={() => {
+                  setSelectFaceMode(false);
+                  onChangeSlGizmoMode("rotate");
+                }}
+              />
+              <span>旋轉 (Ctrl)</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+              <input
+                type="radio"
+                name="sl-edit-op"
+                checked={!selectFaceMode && slGizmoMode === "scale"}
+                onChange={() => {
+                  setSelectFaceMode(false);
+                  onChangeSlGizmoMode("scale");
+                }}
+              />
+              <span>伸展 (Ctrl+Shift)</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+              <input
+                type="radio"
+                name="sl-edit-op"
+                checked={selectFaceMode}
+                onChange={() => {
+                  setSelectFaceMode(true);
+                  setSlTab("texture");
+                }}
+              />
+              <span>選擇面</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", marginTop: 2 }}>
+              <input
+                type="checkbox"
+                checked={editLinkedMode}
+                onChange={(e) => {
+                  setEditLinkedMode(e.target.checked);
+                  if (!e.target.checked) onSelectLinkpart?.(null);
+                }}
+              />
+              <span>編輯聯結部分</span>
+            </label>
+          </div>
+
+          {/* Right Column: Stretch Both Sides / Stretch Textures / Snap + Space / Link & Unlink */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={stretchBothSides}
+                onChange={(e) => setStretchBothSides(e.target.checked)}
+              />
+              <span>同時伸展兩側</span>
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={stretchTextures}
+                onChange={(e) => setStretchTextures(e.target.checked)}
+              />
+              <span>伸展材質</span>
+            </label>
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer", whiteSpace: "nowrap" }}>
+                <input
+                  type="checkbox"
+                  checked={slGridSnap !== null}
+                  onChange={(e) => onChangeSlGridSnap(e.target.checked ? 0.5 : null)}
+                />
+                <span>Snap</span>
+              </label>
+              <select
+                value={slGizmoSpace}
+                onChange={(e) => onChangeSlGizmoSpace(e.target.value as SlGizmoSpace)}
+                style={{ ...SL_DARK_INPUT_STYLE, padding: "2px 4px", fontSize: 10 }}
+              >
+                <option value="world">世界</option>
+                <option value="local">本地</option>
+              </select>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, marginTop: 2 }}>
+              <button
+                type="button"
+                style={{ ...SL_BTN_STYLE, opacity: item && linkableTarget && onLinkObject ? 1 : 0.45 }}
+                disabled={!item || !linkableTarget || !onLinkObject}
+                onClick={() => linkableTarget && onLinkObject?.(linkableTarget.instanceId)}
+              >
+                聯結
+              </button>
+              <button
+                type="button"
+                style={{ ...SL_BTN_STYLE, opacity: item && linkedParts.length > 0 && onUnlinkAll ? 1 : 0.45 }}
+                disabled={!item || linkedParts.length === 0 || !onUnlinkAll}
+                onClick={() => onUnlinkAll?.()}
+              >
+                取消聯結
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* SL Create Prim Palette (shown when Create tool is active or no item selected) */}
+        {(slTool === "create" || !item) && onCreateSlPrim && (
+          <div style={{ marginBottom: 8, padding: 6, background: "#252931", border: "1px solid #3f4754", borderRadius: 4 }}>
+            <div style={{ fontSize: 10, color: "#93c5fd", fontWeight: 700, marginBottom: 5 }}>
+              ✨ 建造基本幾何體 (Create Prim)
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
+              {SL_PRIM_CATALOG.map((prim) => (
+                <button
+                  key={prim.shape}
+                  type="button"
+                  style={{ ...SL_BTN_STYLE, fontSize: 10, padding: "4px 2px" }}
+                  onClick={() => onCreateSlPrim(prim.shape)}
+                >
+                  {prim.icon} {prim.label.split(" ")[0]}
+                </button>
+              ))}
+            </div>
+            {onCreateLightObject && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4, marginTop: 4 }}>
+                {CREATOR_LIGHT_CATALOG.map((lt) => (
+                  <button
+                    key={lt.kind}
+                    type="button"
+                    style={{ ...SL_BTN_STYLE, fontSize: 10, padding: "4px 2px" }}
+                    onClick={() => onCreateLightObject(lt.kind)}
+                  >
+                    {lt.icon} {lt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Selection & Land Impact Status Line (Exact SL wording!) */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, fontSize: 11 }}>
+          <span>
+            選取了 <strong>{item ? Math.max(1, multiSelectedCount) : 0}</strong> 個物件，土地沿革量{" "}
+            <span style={{ color: "#60a5fa", fontWeight: 700 }}>{item ? objLi : landImpactReport?.totalLi ?? 0}</span>
+          </span>
+          <div style={{ display: "flex", gap: 3 }}>
+            <button type="button" style={{ ...SL_BTN_STYLE, padding: "1px 5px", opacity: canUndo ? 1 : 0.4 }} disabled={!canUndo} onClick={onUndo} title="撤銷">
+              ↶
+            </button>
+            <button type="button" style={{ ...SL_BTN_STYLE, padding: "1px 5px", opacity: canRedo ? 1 : 0.4 }} disabled={!canRedo} onClick={onRedo} title="重做">
+              ↷
+            </button>
+            <button
+              type="button"
+              style={{ ...SL_BTN_STYLE, padding: "1px 5px", background: topDownActive ? "#4b6b8f" : "#353b45" }}
+              onClick={onToggleTopDown}
+              title={interactionMode === "mobile-topdown" ? "切回 SL 三軸" : "切換手機頂視圖"}
+            >
+              📱
+            </button>
+          </div>
+        </div>
+
+        {/* Multi-select quick align bar */}
+        {multiSelectedCount > 1 && (
+          <div style={{ display: "flex", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
+            {onAlignSelected && (
+              <>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => onAlignSelected("x")}>對齊 X</button>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => onAlignSelected("z")}>對齊 Z</button>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => onAlignSelected("y")}>對齊高</button>
+              </>
+            )}
+            {onBatchDuplicate && <button type="button" style={SL_BTN_STYLE} onClick={onBatchDuplicate}>批次複製</button>}
+            {onBatchDelete && <button type="button" style={{ ...SL_BTN_STYLE, color: "#fca5a5" }} onClick={onBatchDelete}>批次刪除</button>}
+          </div>
+        )}
+
+        {/* Exact SL 5-Tab Bar: 一般 | 物件 | 特性 | 材質 | 內容 */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 2, marginBottom: 8 }}>
+          {(
+            [
+              { id: "general", label: "一般" },
+              { id: "object", label: "物件" },
+              { id: "features", label: "特性" },
+              { id: "texture", label: "材質" },
+              { id: "content", label: "內容" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setSlTab(t.id)}
+              style={{
+                background: slTab === t.id ? "#4b6b8f" : "#2b3038",
+                color: slTab === t.id ? "#ffffff" : "#cbd5e1",
+                border: "1px solid #4b5563",
+                borderBottom: slTab === t.id ? "2px solid #7dd3fc" : "1px solid #4b5563",
+                borderRadius: "3px 3px 0 0",
+                padding: "4px 2px",
+                fontSize: 11,
+                fontWeight: slTab === t.id ? 700 : 500,
+                cursor: "pointer",
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ==================== TAB 1: 一般 (General) ==================== */}
+        {slTab === "general" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "56px 1fr", alignItems: "center", gap: 6 }}>
+              <span>名稱：</span>
+              <input
+                type="text"
+                style={SL_INPUT_STYLE}
+                value={item?.name ?? "Object"}
+                disabled={!item}
+                onChange={(e) => onUpdate({ name: e.target.value })}
+              />
+              <span>描述：</span>
+              <input
+                type="text"
+                style={SL_INPUT_STYLE}
+                value={item?.description ?? ""}
+                disabled={!item}
+                placeholder="物件描述"
+                onChange={(e) => onUpdate({ description: e.target.value })}
+              />
+              <span>創造者：</span>
+              <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
+              <span>所有人：</span>
+              <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
+              <span>群組：</span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                <span style={{ color: "#cbd5e1" }}>InRealm Creators</span>
+                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <input type="checkbox" checked={shareGroup} onChange={(e) => setShareGroup(e.target.checked)} />
+                  <span>分享</span>
+                </label>
+              </div>
+              <span>點按以：</span>
+              <select value={clickAction} onChange={(e) => setClickAction(e.target.value)} style={SL_DARK_INPUT_STYLE}>
+                <option value="touch">觸碰 (預設)</option>
+                <option value="sit">坐下物件</option>
+                <option value="buy">購買物件</option>
+                <option value="pay">支付物件</option>
+                <option value="open">打開內容</option>
+              </select>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", borderTop: "1px solid #3f4754", paddingTop: 6 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input type="checkbox" checked={forSale} onChange={(e) => setForSale(e.target.checked)} />
+                <span>出售中：</span>
+              </label>
+              <span>L$</span>
+              <input
+                type="number"
+                style={{ ...SL_INPUT_STYLE, width: 58 }}
+                value={salePrice}
+                disabled={!forSale}
+                onChange={(e) => setSalePrice(e.target.value)}
+              />
+              <label style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
+                <input type="checkbox" checked={showInSearch} onChange={(e) => setShowInSearch(e.target.checked)} />
+                <span>顯示在搜尋中</span>
+              </label>
+            </div>
+            {onOpenCreatorGlbPanel && (
+              <button type="button" style={SL_BTN_STYLE} onClick={() => onOpenCreatorGlbPanel()}>
+                📦 打開完整 3D / SL XML 導入管理器
+              </button>
+            )}
+
+            <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ color: "#9ca3af" }}>任何人：</div>
+              <div style={{ display: "flex", gap: 14 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <input type="checkbox" checked={anyoneMove} onChange={(e) => setAnyoneMove(e.target.checked)} />
+                  <span>移動</span>
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <input type="checkbox" checked={anyoneCopy} onChange={(e) => setAnyoneCopy(e.target.checked)} />
+                  <span>複製</span>
+                </label>
+              </div>
+              <div style={{ color: "#9ca3af", marginTop: 2 }}>下一個所有人：</div>
+              <div style={{ display: "flex", gap: 12 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <input
+                    type="checkbox"
+                    checked={perms.modify}
+                    disabled={!item}
+                    onChange={(e) => onUpdate({ perms: { ...perms, modify: e.target.checked } })}
+                  />
+                  <span>修改</span>
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <input
+                    type="checkbox"
+                    checked={perms.copy}
+                    disabled={!item}
+                    onChange={(e) => onUpdate({ perms: { ...perms, copy: e.target.checked } })}
+                  />
+                  <span>複製</span>
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <input
+                    type="checkbox"
+                    checked={perms.transfer}
+                    disabled={!item}
+                    onChange={(e) => onUpdate({ perms: { ...perms, transfer: e.target.checked } })}
+                  />
+                  <span>轉移</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 2: 物件 (Object) ==================== */}
+        {slTab === "object" && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1.15fr", gap: 10 }}>
+            {/* Left Column: Flags + Position / Size / Rotation (X red, Y green, Z blue) */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input type="checkbox" checked={Boolean(item?.locked)} disabled={!item} onChange={(e) => onUpdate({ locked: e.target.checked })} />
+                <span>已鎖住</span>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input type="checkbox" checked={isPhysical} disabled={!item} onChange={(e) => setIsPhysical(e.target.checked)} />
+                <span>物理性</span>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input type="checkbox" checked={isTemporary} onChange={(e) => setIsTemporary(e.target.checked)} />
+                <span>暫時性</span>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input type="checkbox" checked={Boolean(item && item.walkable === false)} disabled={!item} onChange={(e) => onUpdate({ walkable: !e.target.checked })} />
+                <span>幻影性</span>
+              </label>
+
+              {/* 位置 (公尺) */}
+              <div style={{ marginTop: 4, fontWeight: 700, color: "#cbd5e1" }}>▾ 位置 (公尺)</div>
+              {(["x", "y", "z"] as const).map((ax) => (
+                <div key={`p-${ax}`} style={{ display: "grid", gridTemplateColumns: "16px 1fr", alignItems: "center", gap: 4 }}>
+                  <span style={{ color: ax === "x" ? "#f87171" : ax === "y" ? "#4ade80" : "#60a5fa", fontWeight: 700 }}>
+                    {ax.toUpperCase()}
+                  </span>
+                  <input
+                    type="number"
+                    step={0.1}
+                    disabled={!item}
+                    style={SL_INPUT_STYLE}
+                    value={posDraft[ax]}
+                    onChange={(e) => commitPos(ax, e.target.value)}
+                  />
+                </div>
+              ))}
+
+              {/* 尺寸 (公尺) */}
+              <div style={{ marginTop: 4, fontWeight: 700, color: "#cbd5e1" }}>▾ 尺寸 (公尺)</div>
+              {(["x", "y", "z"] as const).map((ax) => (
+                <div key={`s-${ax}`} style={{ display: "grid", gridTemplateColumns: "16px 1fr", alignItems: "center", gap: 4 }}>
+                  <span style={{ color: ax === "x" ? "#f87171" : ax === "y" ? "#4ade80" : "#60a5fa", fontWeight: 700 }}>
+                    {ax.toUpperCase()}
+                  </span>
+                  <input
+                    type="number"
+                    step={0.1}
+                    min={0.01}
+                    max={64}
+                    disabled={!item}
+                    style={SL_INPUT_STYLE}
+                    value={sizeDraft[ax]}
+                    onChange={(e) => commitSize(ax, e.target.value)}
+                  />
+                </div>
+              ))}
+
+              {/* 旋轉 (角度) */}
+              <div style={{ marginTop: 4, fontWeight: 700, color: "#cbd5e1" }}>▾ 旋轉 (角度)</div>
+              {(["x", "y", "z"] as const).map((ax) => (
+                <div key={`r-${ax}`} style={{ display: "grid", gridTemplateColumns: "16px 1fr", alignItems: "center", gap: 4 }}>
+                  <span style={{ color: ax === "x" ? "#f87171" : ax === "y" ? "#4ade80" : "#60a5fa", fontWeight: 700 }}>
+                    {ax.toUpperCase()}
+                  </span>
+                  <input
+                    type="number"
+                    step={1}
+                    disabled={!item}
+                    style={SL_INPUT_STYLE}
+                    value={rotDraft[ax]}
+                    onChange={(e) => commitRot(ax, e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Right Column: Prim Shape Parameters (Exact SL Screenshot Parity!) */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, borderLeft: "1px solid #3f4754", paddingLeft: 8 }}>
+              <select
+                value={item?.slPrimShape ?? "box"}
+                disabled={!item}
+                onChange={(e) => onUpdate({ slPrimShape: e.target.value as SlPrimShape })}
+                style={SL_DARK_INPUT_STYLE}
+              >
+                <option value="box">箱子 (Box)</option>
+                <option value="cylinder">圓柱體 (Cylinder)</option>
+                <option value="sphere">球體 (Sphere)</option>
+                <option value="torus">環面 (Torus)</option>
+                <option value="cone">圓錐體 (Cone)</option>
+                <option value="prism">稜柱 (Prism)</option>
+              </select>
+
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>路徑切斷 (開始 / 結束)</div>
+              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
+                <span>B</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={pathCutB} onChange={(e) => setPathCutB(e.target.value)} />
+                <span>E</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={pathCutE} onChange={(e) => setPathCutE(e.target.value)} />
+              </div>
+
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>中空</div>
+              <input type="number" step={5} min={0} max={95} style={SL_INPUT_STYLE} value={hollow} onChange={(e) => setHollow(e.target.value)} />
+
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>中空形狀</div>
+              <select value={hollowShape} onChange={(e) => setHollowShape(e.target.value)} style={SL_DARK_INPUT_STYLE}>
+                <option value="default">預設</option>
+                <option value="circle">圓形</option>
+                <option value="square">方形</option>
+                <option value="triangle">三角形</option>
+              </select>
+
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>扭曲 (開始 / 結束)</div>
+              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
+                <span>B</span>
+                <input type="number" style={SL_INPUT_STYLE} value={twistB} onChange={(e) => setTwistB(e.target.value)} />
+                <span>E</span>
+                <input type="number" style={SL_INPUT_STYLE} value={twistE} onChange={(e) => setTwistE(e.target.value)} />
+              </div>
+
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>錐化</div>
+              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
+                <span>X</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={taperX} onChange={(e) => setTaperX(e.target.value)} />
+                <span>Y</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={taperY} onChange={(e) => setTaperY(e.target.value)} />
+              </div>
+
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>頂部斜推</div>
+              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
+                <span>X</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={shearX} onChange={(e) => setShearX(e.target.value)} />
+                <span>Y</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={shearY} onChange={(e) => setShearY(e.target.value)} />
+              </div>
+
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>Slice (開始 / 結束)</div>
+              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
+                <span>B</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={sliceB} onChange={(e) => setSliceB(e.target.value)} />
+                <span>E</span>
+                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={sliceE} onChange={(e) => setSliceE(e.target.value)} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 3: 特性 (Features) ==================== */}
+        {slTab === "features" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={Boolean((item?.lightIntensity ?? 0) > 0)}
+                disabled={!item}
+                onChange={(e) => onUpdate({ lightIntensity: e.target.checked ? Math.max(1.2, item?.lightIntensity ?? 1.2) : 0 })}
+              />
+              <strong>💡 光源 (Point Light)</strong>
+            </label>
+            <div style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: 6, alignItems: "center" }}>
+              <span>光源顏色</span>
+              <input
+                type="color"
+                disabled={!item}
+                value={matLayers.emissiveColor || "#fff4d6"}
+                onChange={(e) => updateMatLayer({ emissiveColor: e.target.value })}
+              />
+              <span>光照強度</span>
+              <input
+                type="range"
+                min={0}
+                max={4}
+                step={0.1}
+                disabled={!item}
+                value={item?.lightIntensity ?? 1.2}
+                onChange={(e) => onUpdate({ lightIntensity: Number(e.target.value) })}
+              />
+              <span>照明半徑</span>
+              <input
+                type="range"
+                min={1}
+                max={20}
+                step={0.5}
+                disabled={!item}
+                value={item?.lightDistance ?? 8}
+                onChange={(e) => onUpdate({ lightDistance: Number(e.target.value) })}
+              />
+              <span>物理形狀</span>
+              <select
+                disabled={!item}
+                value={item?.walkable === false ? "none" : "prim"}
+                onChange={(e) => onUpdate({ walkable: e.target.value !== "none" })}
+                style={SL_DARK_INPUT_STYLE}
+              >
+                <option value="prim">基本幾何體 (Prim)</option>
+                <option value="hull">凸包 (Convex Hull)</option>
+                <option value="none">無碰撞 (None)</option>
+              </select>
+            </div>
+            {editLinkedMode && linkedParts.length > 0 && (
+              <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6 }}>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>已聯結子零件 ({linkedParts.length})</div>
+                {linkedParts.map((pt) => (
+                  <div key={pt.partId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 }}>
+                    <button
+                      type="button"
+                      style={{ ...SL_BTN_STYLE, background: selectedLinkpartName === pt.partId ? "#4b6b8f" : "#353b45" }}
+                      onClick={() => onSelectLinkpart?.(pt.partId)}
+                    >
+                      {pt.name}
+                    </button>
+                    {onUnlinkPart && (
+                      <button type="button" style={SL_BTN_STYLE} onClick={() => onUnlinkPart(pt.partId)}>
+                        拆離
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== TAB 4: 材質 (Texture — PBR Metallic & 傳統) ==================== */}
+        {slTab === "texture" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {/* Top Row: 顏色 | 透明度 % | 光暈 */}
+            <div style={{ display: "grid", gridTemplateColumns: "56px 1fr 1fr", gap: 6, alignItems: "end" }}>
+              <div>
+                <div style={{ fontSize: 10, marginBottom: 2 }}>顏色</div>
+                <input
+                  type="color"
+                  disabled={!item}
+                  style={{ width: "100%", height: 22, padding: 0, border: "1px solid #4b5563" }}
+                  value={item?.accentHex ?? "#ffffff"}
+                  onChange={(e) => onUpdate({ accentHex: e.target.value })}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 10, marginBottom: 2 }}>透明度 %</div>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  disabled={!item}
+                  style={SL_INPUT_STYLE}
+                  value={Math.round((1 - (matLayers.opacity ?? 1)) * 100)}
+                  onChange={(e) => updateMatLayer({ opacity: Math.max(0.15, Math.min(1, 1 - Number(e.target.value) / 100)) })}
+                />
+              </div>
+              <div>
+                <div style={{ fontSize: 10, marginBottom: 2 }}>光暈</div>
+                <input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  disabled={!item}
+                  style={SL_INPUT_STYLE}
+                  value={(item?.glow ?? 0).toFixed(2)}
+                  onChange={(e) => onUpdate({ glow: Math.max(0, Math.min(1, Number(e.target.value))) })}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 18 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(matLayers.emissiveIntensity >= 1)}
+                  disabled={!item}
+                  onChange={(e) => updateMatLayer({ emissiveIntensity: e.target.checked ? 1.5 : 0 })}
+                />
+                <span>全亮</span>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input type="checkbox" checked={hideWater} onChange={(e) => setHideWater(e.target.checked)} />
+                <span>Hide water</span>
+              </label>
+            </div>
+
+            {/* Material System Switch: PBR Metallic vs 傳統 */}
+            <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6 }}>
+              <div style={{ fontSize: 10, color: "#9ca3af", marginBottom: 4 }}>Material</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: 8 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <select
+                    value={materialSystem}
+                    onChange={(e) => setMaterialSystem(e.target.value as SlMaterialSystem)}
+                    style={SL_DARK_INPUT_STYLE}
+                  >
+                    <option value="pbr">PBR Metallic</option>
+                    <option value="legacy">傳統 (Blinn-Phong)</option>
+                  </select>
+                  <div
+                    style={{
+                      width: "100%",
+                      height: 62,
+                      background: item?.accentHex ?? "#475569",
+                      border: "1px solid #64748b",
+                      borderRadius: 3,
+                      display: "grid",
+                      placeItems: "center",
+                      fontSize: 10,
+                      color: "#0f172a",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {materialSystem === "pbr" ? "PBR Material" : "Legacy Texture"}
+                  </div>
+                </div>
+
+                {materialSystem === "pbr" ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                    {(
+                      [
+                        { id: "complete", label: "Complete material" },
+                        { id: "base", label: "Base color" },
+                        { id: "metalRough", label: "Metallic/roughness" },
+                        { id: "emissive", label: "Emissive" },
+                        { id: "normal", label: "Normal" },
+                      ] as const
+                    ).map((ch) => (
+                      <label key={ch.id} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, cursor: "pointer" }}>
+                        <input type="radio" name="pbr-ch" checked={pbrChannel === ch.id} onChange={() => setPbrChannel(ch.id)} />
+                        <span>{ch.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <select
+                      disabled={!item}
+                      value={matLayers.baseLayer}
+                      onChange={(e) => updateMatLayer({ baseLayer: e.target.value as ObjectMaterialLayers["baseLayer"] })}
+                      style={SL_DARK_INPUT_STYLE}
+                    >
+                      {BASE_LAYER_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+                      <button type="button" style={SL_BTN_STYLE} onClick={() => updateMatLayer({ repeat: 1, repeatU: 1, repeatV: 1 })}>
+                        對齊
+                      </button>
+                      <button type="button" style={SL_BTN_STYLE} onClick={() => onUpdate({ materialLayers: DEFAULT_OBJECT_MATERIAL_LAYERS })}>
+                        移除
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Quick PBR Material Presets */}
+              {materialSystem === "pbr" && item && (
+                <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6 }}>
+                  {SL_GLTF_PBR_PRESETS.slice(0, 4).map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      style={{ ...SL_BTN_STYLE, fontSize: 10, padding: "2px 6px" }}
+                      onClick={() =>
+                        onUpdate({
+                          accentHex: preset.accentHex,
+                          materialLayers: {
+                            ...matLayers,
+                            ...preset.layers,
+                          },
+                        })
+                      }
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* UV Mapping Section: 映射方式 / 水平重複 / 垂直重複 / 旋轉角度 / 偏移 */}
+            <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "grid", gridTemplateColumns: "92px 1fr", gap: 5, alignItems: "center" }}>
+              <span>映射方式</span>
+              <select
+                value={mappingType}
+                onChange={(e) => setMappingType(e.target.value as "default" | "planar")}
+                style={SL_DARK_INPUT_STYLE}
+              >
+                <option value="default">預設</option>
+                <option value="planar">平面 (Planar)</option>
+              </select>
+              <span>水平重複 (U)</span>
+              <input
+                type="number"
+                step={0.1}
+                disabled={!item}
+                style={SL_INPUT_STYLE}
+                value={(matLayers.repeatU ?? matLayers.repeat ?? 1).toFixed(2)}
+                onChange={(e) => { const v = Math.max(0.1, Number(e.target.value) || 1); updateMatLayer({ repeatU: v, repeat: v }); }}
+              />
+              <span>垂直重複 (V)</span>
+              <input
+                type="number"
+                step={0.1}
+                disabled={!item}
+                style={SL_INPUT_STYLE}
+                value={(matLayers.repeatV ?? matLayers.repeat ?? 1).toFixed(2)}
+                onChange={(e) => updateMatLayer({ repeatV: Math.max(0.1, Number(e.target.value) || 1) })}
+              />
+              <span>金屬度</span>
+              <input
+                type="number"
+                step={0.05}
+                min={0}
+                max={1}
+                disabled={!item}
+                style={SL_INPUT_STYLE}
+                value={(matLayers.metalness ?? 0).toFixed(2)}
+                onChange={(e) => updateMatLayer({ metalness: Math.max(0, Math.min(1, Number(e.target.value) || 0)) })}
+              />
+              <span>粗糙度</span>
+              <input
+                type="number"
+                step={0.05}
+                min={0}
+                max={1}
+                disabled={!item}
+                style={SL_INPUT_STYLE}
+                value={matLayers.roughness.toFixed(2)}
+                onChange={(e) => updateMatLayer({ roughness: Math.max(0, Math.min(1, Number(e.target.value) || 0.5)) })}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 5: 內容 (Content) ==================== */}
+        {slTab === "content" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+              <button
+                type="button"
+                style={SL_BTN_STYLE}
+                onClick={() =>
+                  setContentItems((prev) => [
+                    ...prev,
+                    { id: `scr-${Date.now()}`, kind: "script", name: `New Script ${prev.length + 1}.lsl` },
+                  ])
+                }
+              >
+                新腳本 ▾
+              </button>
+              <button
+                type="button"
+                style={SL_BTN_STYLE}
+                onClick={() =>
+                  setContentItems((prev) => [
+                    ...prev,
+                    { id: `nc-${Date.now()}`, kind: "notecard", name: `New Notecard ${prev.length + 1}` },
+                  ])
+                }
+              >
+                New Notecard
+              </button>
+              <button type="button" style={SL_BTN_STYLE} onClick={() => setSlTab("general")}>
+                權限
+              </button>
+              <label style={{ ...SL_BTN_STYLE, textAlign: "center", display: "block" }}>
+                導入 OBJ/XML
+                <input
+                  type="file"
+                  accept=".obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.glb,.gltf,.fbx,.stl,.ply,.dae,.xml,.oxp,text/xml,application/xml"
+                  multiple
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    if (!files) return;
+                    const list = Array.from(files);
+                    const mtlFiles = list.filter((f) => f.name.trim().toLowerCase().endsWith(".mtl"));
+                    const textureFiles = list.filter((f) => /\.(png|jpe?g|webp|bmp|tga)$/i.test(f.name.trim()));
+                    for (const f of list) {
+                      if (/\.(xml|oxp)$/i.test(f.name.trim())) {
+                        void readSlXmlOrOxpFile(f).then((txt) => onImportSecondLifeXml?.(txt, f.name));
+                      } else if (!mtlFiles.includes(f) && !textureFiles.includes(f)) {
+                        onImportLocalMesh?.(f, { mtlFiles, textureFiles });
+                      }
+                    }
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+
+            <input
+              type="text"
+              style={SL_INPUT_STYLE}
+              placeholder="Enter filter text"
+              value={contentFilter}
+              onChange={(e) => setContentFilter(e.target.value)}
+            />
+
+            <div
+              style={{
+                minHeight: 130,
+                background: "#1c2026",
+                border: "1px solid #3f4754",
+                borderRadius: 3,
+                padding: 6,
+                fontSize: 11,
+              }}
+            >
+              <div style={{ fontWeight: 700, color: "#fbbf24", marginBottom: 4 }}>📁 Contents</div>
+              {filteredContents.length === 0 ? (
+                <div style={{ color: "#6b7280", paddingLeft: 14 }}>（暫無腳本或記事卡）</div>
+              ) : (
+                filteredContents.map((c) => (
+                  <div key={c.id} style={{ paddingLeft: 14, paddingBlock: 2, display: "flex", justifyContent: "space-between" }}>
+                    <span>
+                      {c.kind === "script" ? "📜" : "📝"} {c.name}
+                    </span>
+                    <button
+                      type="button"
+                      style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", fontSize: 10 }}
+                      onClick={() => setContentItems((prev) => prev.filter((x) => x.id !== c.id))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {onExportEntireSkyboxGlb && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10 }}>
+                  <input type="checkbox" checked={exportIncludeTerrain} onChange={(e) => setExportIncludeTerrain(e.target.checked)} />
+                  <span>導出地面（僅 0 標尺以上）</span>
+                </label>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => void onExportEntireSkyboxGlb(exportIncludeTerrain)}>
+                  ☁️ 導出整個場景為 .glb
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Bottom Quick Object Actions */}
+        {item && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4, marginTop: 8, paddingTop: 6, borderTop: "1px solid #3f4754" }}>
+            <button type="button" style={SL_BTN_STYLE} onClick={onDuplicate}>📋 複製</button>
+            <button type="button" style={SL_BTN_STYLE} onClick={onSnapToGround}>⬇️ 貼地</button>
+            <button type="button" style={{ ...SL_BTN_STYLE, color: "#fca5a5" }} onClick={onDelete}>🗑️ 刪除</button>
+          </div>
+        )}
+      </aside>
+    </>
+  );
+}
