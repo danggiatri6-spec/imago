@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
@@ -8,11 +8,9 @@ import type {
 } from "../../types";
 import {
   type AvatarAccessoryId,
-  getWearableSpec,
   type OutfitThemeId,
   type VrmNativeWearableMesh,
 } from "../avatar/freeAvatarCatalogue";
-import { validateVrmaFile, validateVrmFile } from "../avatar/vrmUtils";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 import {
@@ -36,21 +34,6 @@ import {
 } from "./favoritesAndSearch";
 
 export type SocialPanelTab = "favorites" | "search";
-
-const EXPRESSIONS: Array<{ id: AvatarExpressionPreset; label: string }> = [
-  { id: "neutral", label: "平静" },
-  { id: "happy", label: "开心" },
-  { id: "relaxed", label: "放松" },
-  { id: "surprised", label: "惊讶" },
-  { id: "sad", label: "难过" },
-  { id: "angry", label: "生气" },
-];
-
-const GESTURES: Array<{ id: AvatarGesturePreset; label: string }> = [
-  { id: "idle", label: "站立" },
-  { id: "wave", label: "招手" },
-  { id: "bow", label: "鞠躬" },
-];
 
 export interface FavoritesAndSearchPanelProps {
   open: boolean;
@@ -123,35 +106,6 @@ export function FavoritesAndSearchPanel({
   onClose,
   favorites,
   placedObjects,
-  activeVrmUrl,
-  vrmMeta,
-  vrmLoadState,
-  vrmError,
-  vrmaClipName,
-  vrmaLoadState,
-  vrmaError,
-  hasVrma,
-  vrmaPlaying,
-  expression,
-  gesture,
-  onSelectLocalVrm,
-  onSelectVrmUrl,
-  onSelectLocalVrma,
-  onToggleVrmaPlaying,
-  onClearVrma,
-  onChangeExpression,
-  onChangeGesture,
-  activeOutfitTheme,
-  baseOutfitEquipped,
-  equippedAccessories,
-  equippedMakehumanIds,
-  nativeWearables,
-  hiddenVrmMeshIds,
-  onToggleBaseOutfit,
-  onToggleAccessory,
-  onChangeOutfitTheme,
-  onToggleNativeWearable,
-  onUnequipAll,
   onApplyBody,
   onApplyClothing,
   onRezObject,
