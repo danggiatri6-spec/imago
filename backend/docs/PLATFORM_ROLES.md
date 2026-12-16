@@ -17,5 +17,9 @@ Expiry revokes write access immediately. Cleanup is a separate, idempotent worke
 
 Project data removal is staged through `imago_cleanup_jobs`. Permanent object deletion must be guarded by an explicit retention policy/configuration before the worker is enabled. This keeps authorization expiry deterministic without silently hard-deleting creator work before the retention window is decided.
 
+## Project access
+
+Project handlers enforce role and owner checks on every request. Players can list/read published projects only. Creators can create projects and edit/archive only their own projects. Admins can manage all projects. The DELETE endpoint only marks `deletion_pending`; it does not physically delete records or objects.
+
 ## Remaining security work
-Email verification, login/register rate limiting, password reset, explicit origin/CSRF protection for cross-site deployments, payment webhook verification, project/asset authorization handlers, and realtime session revocation are not yet implemented. These are required before production exposure.
+Email verification, login/register rate limiting, password reset, explicit origin/CSRF protection for cross-site deployments, payment webhook verification, asset upload authorization and realtime session revocation are not yet implemented. These are required before production exposure.
