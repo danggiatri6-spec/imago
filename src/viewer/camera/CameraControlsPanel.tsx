@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import {
   type FollowPreset,
   type ScriptedCameraParams,
@@ -40,17 +41,17 @@ export function CameraControlsPanel({
     <aside
       className="avatar-panel"
       style={{ right: 14, top: 64, width: 300 }}
-      aria-label="Camera Controls"
+      aria-label={t("Camera Controls")}
     >
       <div className="avatar-panel-header">
-        <strong>视角控制 (跟随 / 第一人称)</strong>
-        <button type="button" className="filter" onClick={onClose} aria-label="Close camera panel">
+        <strong>{t("视角控制 (跟随 / 第一人称)")}</strong>
+        <button type="button" className="filter" onClick={onClose} aria-label={t("Close camera panel")}>
           ×
         </button>
       </div>
 
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">视角模式</p>
+        <p className="avatar-panel-label">{t("视角模式")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {MODES.map((item) => (
             <button
@@ -69,7 +70,7 @@ export function CameraControlsPanel({
 
       {cameraMode === "follow" && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">跟随预设 (Follow View Presets)</p>
+          <p className="avatar-panel-label">{t("跟随预设 (Follow View Presets)")}</p>
           <div className="avatar-chip-row">
             {(
               [
@@ -97,7 +98,7 @@ export function CameraControlsPanel({
 
       <div className="avatar-panel-section">
         <button type="button" className="filter" style={{ width: "100%" }} onClick={onResetCamera}>
-          复位默认跟随视角 (Reset Camera)
+          {t("复位默认跟随视角 (Reset Camera)")}
         </button>
       </div>
     </aside>
