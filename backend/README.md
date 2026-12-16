@@ -27,7 +27,7 @@ Apply Imago migrations in order before using authentication:
 
 Only a SHA-256 hash of the opaque session token is stored. Protected requests resolve the user and current trial/payment expiry from PostgreSQL; role claims from the browser are never trusted. Sessions expire after 30 days. The cookie is Secure by default.
 
-## Boundary
+## Project API\n\nAll project endpoints require a valid Imago session cookie:\n- `GET /api/projects`: Admin sees all; Creator sees owned projects and published projects; Player sees published projects only.\n- `POST /api/projects`: Creator/Admin create a draft owned by the authenticated account.\n- `GET /api/projects/{id}`: visibility is enforced server-side.\n- `PATCH /api/projects/{id}`: Creator can edit only owned projects; Admin can manage all. Creator can set draft/published; Admin can also suspend.\n- `DELETE /api/projects/{id}`: marks the project `deletion_pending`; this is a soft state transition, not a physical deletion or storage cleanup.\n\nPlayer write requests are rejected server-side. The project owner is always taken from the authenticated session, never from the request body.\n\n## Boundary
 
 - This service owns its schema under the `imago_` table namespace.
 - It does not import, call, migrate, or delete data from InRealm.
