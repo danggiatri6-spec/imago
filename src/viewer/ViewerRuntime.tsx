@@ -845,13 +845,13 @@ export function ViewerRuntime({
   const redoStackRef = useRef<PlacedWorldObject[][]>([]);
   const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
-  const placedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
-  placedObjectsRef.current = placedObjects;
+  const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
+  lslPlacedObjectsRef.current = placedObjects;
   const lslHostRef = useRef<LslHostManager | null>(null);
   if (!lslHostRef.current) {
     lslHostRef.current = new LslHostManager({
       getObjectInfo: (objectId) => {
-        const obj = placedObjectsRef.current.find((o) => o.instanceId === objectId);
+        const obj = lslPlacedObjectsRef.current.find((o) => o.instanceId === objectId);
         return {
           id: objectId,
           name: obj?.name ?? title,
