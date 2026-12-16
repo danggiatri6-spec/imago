@@ -7,7 +7,6 @@ import { WaterM6InteractionLayer } from "./environment/WaterM6InteractionLayer";
 import { WaterM7RainLayer } from "./environment/WaterM7RainLayer";
 import { RemotePeersLayer } from "./multiplayer/RemotePeersLayer";
 import {
-  loadPublishedRecord,
   runCreatorPublishPreflight,
   savePublishedRecord,
   type CreatorPublishReport,
@@ -597,6 +596,7 @@ export function ViewerRuntime({
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishInviteCode, setPublishInviteCode] = useState("WORLD-2026");
   const [publishReport, setPublishReport] = useState<CreatorPublishReport | null>(null);
+  const [, setPublishedAtIso] = useState<string | null>(null);
   const [metrics, setMetrics] = useState<RenderMetrics>({
     drawCalls: 0,
     triangles: 0,
@@ -4229,7 +4229,7 @@ export function ViewerRuntime({
                     openRightPanel("favorites");
                     break;
                   case "content.worn":
-                    setAvatarStudioTabRequest({ tab: "wardrobe", nonce: Date.now() });
+                    setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
                     setAvatarStudioOpen(true);
                     break;
                   case "adv.snapshot":
