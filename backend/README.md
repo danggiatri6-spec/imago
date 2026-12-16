@@ -54,3 +54,6 @@ Email verification, login/register rate limiting, password reset, CSRF/origin po
 ### Browser authentication deployment
 
 The web app and API should preferably share one origin through a reverse proxy. If they use different origins, set `IMAGO_ALLOWED_ORIGIN` to the exact web-app origin (scheme, host, and optional port; no wildcard) so credentialed CORS preflight is allowed. Keep `IMAGO_COOKIE_SAME_SITE=Lax` for same-site subdomains. Only use `None` when the web app and API are genuinely cross-site, and keep `IMAGO_COOKIE_SECURE=true` (HTTPS is mandatory). The frontend sends the Imago session cookie with `credentials: include`; it never stores the session token in localStorage.
+
+
+Apply the Imago migrations in order before starting the API: `0001_imago_platform.sql`, `0002_imago_sessions.sql`, then `0003_imago_user_display_names.sql`. Migration 0003 adds the profile display-name field required by the current registration and `/api/auth/me` response contract. Do not run these migrations against InRealm.
