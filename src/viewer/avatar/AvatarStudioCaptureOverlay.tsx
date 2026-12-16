@@ -10,7 +10,7 @@ import {
   type AvatarStyleConfig,
 } from "./avatarStyleConverter";
 import { RUTH_MAX_PRESETS } from "./ruthMaxAvatarLoader";
-import { MAKEHUMAN_CATALOGUE, getMakeHumanEntryById } from "./makehumanCatalogue";
+import { getMakeHumanEntryById } from "./makehumanCatalogue";
 import {
   AVATAR_ACCESSORIES,
   FREE_VRM_AVATARS,
@@ -136,7 +136,8 @@ export function AvatarStudioCaptureOverlay({
   const makeHumanGroups = [
     { label: "Skin / 皮肤", items: equippedMakehuman.filter((entry) => entry.category === "skins") },
     { label: "Hair / 头发", items: equippedMakehuman.filter((entry) => entry.category === "hair") },
-    { label: "Clothes / 衣服与鞋", items: equippedMakehuman.filter((entry) => entry.category === "clothes") },
+    { label: "Clothes / 衣服", items: equippedMakehuman.filter((entry) => entry.category === "clothes" && !/shoe|boot|sandal/i.test(entry.id + " " + entry.name)) },
+    { label: "Shoes / 鞋", items: equippedMakehuman.filter((entry) => entry.category === "clothes" && /shoe|boot|sandal/i.test(entry.id + " " + entry.name)) },
     { label: "Eyes / 眼部", items: equippedMakehuman.filter((entry) => entry.category === "eyes") },
   ];
   const wornAccessories = AVATAR_ACCESSORIES.filter((item) => equippedAccessories.includes(item.id));
@@ -214,7 +215,9 @@ export function AvatarStudioCaptureOverlay({
             <span>身高 {(bodyShape.heightScale * 100).toFixed(0)}% · 体宽 {(bodyShape.widthScale * 100).toFixed(0)}%</span>
             <span style={{ color: "#94a3b8" }}>Skin / 肤色</span>
             <span>{SKIN_TONE_HEX[avatarStyle.skinTone]?.label ?? avatarStyle.skinTone}</span>
-            <span style={{ color: "#94a3b8" }}>Texture / 画风</span>
+            <span style={{ color: "#94a3b8" }}>Texture / 贴图</span>
+            <span>{equippedMakehuman.find((entry) => entry.category === "skins")?.diffusePath?.split("/").pop() ?? "当前肤色程序贴图"}</span>
+            <span style={{ color: "#94a3b8" }}>Style / 画风</span>
             <span>{AVATAR_STYLE_SPECS[avatarStyle.style].label}</span>
             <span style={{ color: "#94a3b8" }}>Base Outfit</span>
             <span>{baseOutfitEquipped ? "已穿戴" : "未穿戴"}</span>
