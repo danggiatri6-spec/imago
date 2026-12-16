@@ -18,7 +18,6 @@ export interface CreatorMenuPanelProps {
   importedAssets: ImportedGlbAsset[];
   placedGlbObjects: PlacedWorldObject[];
   selectedObjectId: string | null;
-  onImportLocalGlb: (file: File, companions?: ObjCompanionAssets) => void;
   onImportGlbUrl: (url: string, customName?: string) => void;
   onPlaceImportedAsset: (asset: ImportedGlbAsset) => void;
   onRemoveImportedAsset: (assetId: string) => void;
@@ -57,7 +56,6 @@ export function CreatorMenuPanel({
   importedAssets,
   placedGlbObjects,
   selectedObjectId,
-  onImportLocalGlb,
   onImportGlbUrl,
   onPlaceImportedAsset,
   onRemoveImportedAsset,
