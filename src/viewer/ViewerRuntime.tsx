@@ -260,7 +260,7 @@ class ViewerErrorBoundary extends Component<{ children: ReactNode }, BoundarySta
       return (
         <div className="viewer-fallback" role="alert">
           <strong>{t("3D Viewer encountered a rendering error")}</strong>
-          <p>{this.state.message ?? "Please retry or return to the world catalogue."}</p>
+          <p>{this.state.message ?? t("Please retry or return to the world catalogue.")}</p>
         </div>
       );
     }
