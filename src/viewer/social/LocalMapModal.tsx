@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlacedWorldObject } from "./favoritesAndSearch";
 
@@ -207,7 +208,7 @@ export function LocalMapModal({
           <div>
             <h3 style={{ margin: 0, fontSize: 15 }}>🗺️ 本地地图 · {spaceLabel}</h3>
             <p className="muted" style={{ margin: "2px 0 0", fontSize: 11 }}>
-              点击地图任意位置即可立即传送过去（绿点：当前位置 · 黄点：导入 GLB）
+              {t("点击地图任意位置即可立即传送过去（绿点：当前位置 · 黄点：导入 GLB）")}
             </p>
           </div>
           <button type="button" className="filter" onClick={onClose} aria-label="关闭本地地图">
@@ -289,7 +290,7 @@ export function LocalMapModal({
               checked={closeOnTeleport}
               onChange={(e) => setCloseOnTeleport(e.target.checked)}
             />
-            <span>传送后关闭地图</span>
+            <span>{t("传送后关闭地图")}</span>
           </label>
         </div>
       </div>
