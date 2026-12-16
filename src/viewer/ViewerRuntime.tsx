@@ -6578,7 +6578,6 @@ export function ViewerRuntime({
             onTeleportToLandmark={(x, z, label, preset) => triggerTeleport(x, z, label, preset)}
             onSaveCurrentLandmark={handleSaveCurrentLandmark}
             onSavePlaceAsLandmark={handleSavePlaceAsLandmark}
-            onApplySkin={handleApplyFavoriteSkin}
             onApplyTexture={(layerIdx, presetId, label) => {
               handleUpdateLayerPreset(layerIdx, presetId);
               setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
