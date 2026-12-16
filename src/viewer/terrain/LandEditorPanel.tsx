@@ -24,6 +24,8 @@ export interface LandEditorPanelProps {
   preset: TerrainPreset;
   onGeneratePreset: (preset: TerrainPreset, randomizeSeed?: boolean) => void;
   onExportHeightmap: () => void;
+  onExportRawHeightmap: () => void;
+  onImportRawHeightmap: (file: File) => void;
   layers: TerrainTextureLayer[];
   elevationRanges: TerrainElevationRanges;
   onUpdateLayerPreset: (index: 0 | 1 | 2 | 3, preset: TerrainTexturePresetId) => void;
@@ -73,6 +75,8 @@ export function LandEditorPanel({
   preset,
   onGeneratePreset,
   onExportHeightmap,
+  onExportRawHeightmap,
+  onImportRawHeightmap,
   layers,
   elevationRanges,
   onUpdateLayerPreset,
@@ -92,6 +96,7 @@ export function LandEditorPanel({
 }: LandEditorPanelProps) {
   const [tab, setTab] = useState<"terrain" | "textures" | "parcel" | "water">("terrain");
   const uploadInputRefs = useRef<Array<HTMLInputElement | null>>([null, null, null, null]);
+  const rawInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
 
@@ -245,9 +250,31 @@ export function LandEditorPanel({
                 随机种子重生
               </button>
               <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportHeightmap}>
-                {t("导出高度图 JSON")}
+                {t("导出配置 JSON")}
               </button>
             </div>
+            <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+              <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportRawHeightmap}>
+                导出 RAW 地形...
+              </button>
+              <input
+                ref={rawInputRef}
+                type="file"
+                accept=".raw,application/octet-stream"
+                style={{ display: "none" }}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) onImportRawHeightmap(file);
+                  event.currentTarget.value = "";
+                }}
+              />
+              <button type="button" className="filter" style={{ flex: 1 }} onClick={() => rawInputRef.current?.click()}>
+                上传 RAW 地形...
+              </button>
+            </div>
+            <p className="muted" style={{ fontSize: 10, margin: "6px 0 0" }}>
+              SL RAW：256×256、16-bit little-endian。导入会替换当前地形高度。
+            </p>
           </div>
         </>
       )}
