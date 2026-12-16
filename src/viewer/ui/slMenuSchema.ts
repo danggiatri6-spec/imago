@@ -97,7 +97,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
           { id: "av-walk", label: "Walk / Run", actionId: "me.movement.walk" },
         ],
       },
-      { id: "av-move-controls", label: "Move Controls" },
       { id: "av-camera", label: "Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
       {
         id: "av-health",
@@ -115,7 +114,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     id: "comm",
     label: "Comm",
     children: [
-      { id: "comm-status", label: "Online Status" },
       { id: "comm-chat", label: "Chat...", shortcut: "Ctrl+H", actionId: "comm.nearbyChat" },
       { id: "comm-conv", label: "Conversations", actionId: "comm.conversations" },
       { id: "comm-people", label: "Nearby People / Friends", actionId: "comm.friends" },
@@ -126,13 +124,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     id: "world",
     label: "World",
     children: [
-      { id: "world-radar", label: "Nearby Avatars / Radar", actionId: "comm.friends" },
-      { id: "world-destinations", label: "Destinations" , children: [
-        { id: "tp-skin", label: "Skin & Shape Hall", actionId: "world.tp.skinHall" },
-        { id: "tp-land", label: "Trees & Landscape Park", actionId: "world.tp.landscape" },
-        { id: "tp-house", label: "Model House Rezzer", actionId: "world.tp.houses" },
-        { id: "tp-furn", label: "LSL Furniture Lounge", actionId: "world.tp.furniture" },
-      ]},
       { id: "world-minimap", label: "Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
       { id: "world-map", label: "World Map", shortcut: "Ctrl+M", actionId: "world.map" },
       { id: "world-landmark", label: "Landmark This Place", actionId: "world.landmark" },
@@ -153,7 +144,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
           { id: "tool-focus", label: "Focus Tool", shortcut: "Ctrl+1", actionId: "build.tool.focus", creatorOnly: true },
           { id: "tool-move", label: "Move Tool", shortcut: "Ctrl+2", actionId: "build.tool.move", creatorOnly: true },
           { id: "tool-rot", label: "Edit Tool", shortcut: "Ctrl+3", actionId: "build.tool.rotate", creatorOnly: true },
-          { id: "tool-create", label: "Create Tool", shortcut: "Ctrl+4", actionId: "build.tool.create", creatorOnly: true },
+          { id: "tool-create", label: "Create Tool", shortcut: "Ctrl+4", actionId: "build.tool.scale", creatorOnly: true },
           { id: "tool-land", label: "Land Tool", shortcut: "Ctrl+5", actionId: "build.terrain", creatorOnly: true },
         ],
       },
@@ -198,6 +189,16 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     children: [
       { id: "imago-creator-mode", label: "Creator Mode (Workspace)", shortcut: "Ctrl+Shift+C", actionId: "build.creatorMode", creatorOnly: true },
       { id: "imago-slurl", label: "Copy Imago SLURL", actionId: "world.copySlurl" },
+      {
+        id: "imago-destinations",
+        label: "Destinations / Booths",
+        children: [
+          { id: "tp-skin", label: "Skin & Shape Hall", actionId: "world.tp.skinHall" },
+          { id: "tp-land", label: "Trees & Landscape Park", actionId: "world.tp.landscape" },
+          { id: "tp-house", label: "Model House Rezzer", actionId: "world.tp.houses" },
+          { id: "tp-furn", label: "LSL Furniture Lounge", actionId: "world.tp.furniture" },
+        ],
+      },
       {
         id: "imago-environment",
         label: "Environment",
