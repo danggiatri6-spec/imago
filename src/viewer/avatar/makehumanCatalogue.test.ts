@@ -8,6 +8,7 @@ import {
   applyMakeHumanSlAnimationFrame,
   attachMakeHumanSkinning,
   createMakeHumanRig,
+  parseMakeHumanBvhPose,
 } from "./makehumanRig";
 
 describe("MakeHuman categorized assets", () => {
@@ -94,5 +95,13 @@ describe("MakeHuman categorized assets", () => {
     applyMakeHumanSlAnimationFrame(rig, "walk", 0.35, false, 1.0);
     expect(rig.bones.leftUpperLeg!.quaternion.equals(before)).toBe(false);
     expect(Number.isFinite(rig.bones.leftUpperLeg!.quaternion.x)).toBe(true);
+
+    const standingBvh = fs.readFileSync(
+      path.resolve(process.cwd(), "public/avatars/makehuman/poses/standing01/standing01.bvh"),
+      "utf-8",
+    );
+    const parsedPose = parseMakeHumanBvhPose(standingBvh);
+    expect(parsedPose.leftUpperArm).toBeDefined();
+    expect(parsedPose.rightUpperArm).toBeDefined();
   });
 });

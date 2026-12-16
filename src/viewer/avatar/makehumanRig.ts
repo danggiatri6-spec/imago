@@ -1,16 +1,10 @@
 import * as THREE from "three";
 import type { AvatarGesturePreset } from "../../types";
 import type { CanonicalBoneId } from "./core/avatarDriver";
-import {
-  getCachedSlBvhClip,
-  preloadCoreSlAnimations,
-  preloadSlBvhClip,
-  sampleSlBvhQuaternions,
-} from "./core/slBvhLoader";
-import { computeProceduralPose } from "./vrmPose";
+import { getMakeHumanAssetUrl } from "./makehumanLoader";
 
 export interface MakeHumanRigInstance {
-  /** Root group rotated PI around Y so local +Z (SL BVH forward) faces world -Z. */
+  /** Root group rotated PI around Y so local +Z (MakeHuman forward) faces world -Z. */
   root: THREE.Group;
   skeleton: THREE.Skeleton;
   bones: Partial<Record<CanonicalBoneId, THREE.Bone>>;
@@ -21,11 +15,161 @@ export interface MakeHumanRigInstance {
 const _poseEuler = new THREE.Euler();
 const _deltaQuat = new THREE.Quaternion();
 const _targetQuat = new THREE.Quaternion();
+const DEG2RAD = Math.PI / 180;
 
-// MakeHuman mh_base_body.obj arms rest in A-pose (~38 deg down from horizontal T-pose)
-const A_POSE_COMPENSATION = 0.66;
-const _armCompLeft = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, A_POSE_COMPENSATION));
-const _armCompRight = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -A_POSE_COMPENSATION));
+const MAKEHUMAN_GESTURE_POSE_FILES: Partial<Record<AvatarGesturePreset, string>> = {
+  idle: "poses/standing01/standing01.bvh",
+  walk: "poses/standing02/standing02.bvh",
+  run: "poses/run01/run01.bvh",
+  fly: "poses/fly01/fly01.bvh",
+  jump: "poses/fly02/fly02.bvh",
+  "jump-charge": "poses/fly02/fly02.bvh",
+  sit: "poses/sit01/sit01.bvh",
+  bow: "poses/fight01/fight01.bvh",
+  dance: "poses/gym01/gym01.bvh",
+  laugh: "poses/standing03/standing03.bvh",
+  cheer: "poses/elvs_yoga_star_pose_1/elvs_yoga_star_pose_1.bvh",
+  wave: "poses/henny_cyclist_waving/henny_cyclist_waving.bvh",
+};
+
+const MH_BVH_JOINT_TO_CANONICAL: Record<string, CanonicalBoneId> = {
+  root: "pelvis",
+  spine05: "spine",
+  spine04: "spine",
+  spine03: "spine",
+  spine02: "chest",
+  spine01: "chest",
+  neck01: "neck",
+  neck02: "neck",
+  head: "head",
+  "upperarm01.l": "leftUpperArm",
+  "lowerarm01.l": "leftLowerArm",
+  "wrist.l": "leftHand",
+  "upperarm01.r": "rightUpperArm",
+  "lowerarm01.r": "rightLowerArm",
+  "wrist.r": "rightHand",
+  "upperleg01.l": "leftUpperLeg",
+  "lowerleg01.l": "leftLowerLeg",
+  "foot.l": "leftFoot",
+  "upperleg01.r": "rightUpperLeg",
+  "lowerleg01.r": "rightLowerLeg",
+  "foot.r": "rightFoot",
+};
+
+type ParsedMakeHumanPose = Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
+const mhPoseCache = new Map<string, ParsedMakeHumanPose>();
+const mhPoseInflight = new Map<string, Promise<ParsedMakeHumanPose | null>>();
+
+export function parseMakeHumanBvhPose(bvhText: string): ParsedMakeHumanPose {
+  const lines = bvhText.split(/\r?\n/);
+  const stack: Array<{ name: string }> = [];
+  const joints: Array<{
+    boneId: CanonicalBoneId | null;
+    channelOffset: number;
+    hasPos: boolean;
+    rotOrder: THREE.EulerOrder;
+  }> = [];
+  let channelOffset = 0;
+  let motionStartIdx = -1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    if (line === "MOTION") {
+      motionStartIdx = i;
+      break;
+    }
+    if (line.startsWith("ROOT ") || line.startsWith("JOINT ")) {
+      const name = line.split(/\s+/)[1] ?? "";
+      stack.push({ name });
+    } else if (line.startsWith("End Site")) {
+      stack.push({ name: "__end__" });
+    } else if (line === "}") {
+      stack.pop();
+    } else if (line.startsWith("CHANNELS ")) {
+      const parts = line.split(/\s+/);
+      const count = parseInt(parts[1] ?? "0", 10);
+      const chans = parts.slice(2, 2 + count);
+      const hasPos = chans.some((c) => c.endsWith("position"));
+      const rotChars = chans
+        .filter((c) => c.endsWith("rotation"))
+        .map((c) => c[0].toUpperCase())
+        .join("");
+      const rotOrder = (rotChars.length === 3 ? rotChars : "XYZ") as THREE.EulerOrder;
+      const curName = (stack[stack.length - 1]?.name ?? "").toLowerCase();
+      const boneId = MH_BVH_JOINT_TO_CANONICAL[curName] ?? null;
+      joints.push({ boneId, channelOffset, hasPos, rotOrder });
+      channelOffset += count;
+    }
+  }
+
+  const out: ParsedMakeHumanPose = {};
+  if (motionStartIdx < 0) return out;
+
+  // Read first frame values (whitespace-separated numbers after Frame Time:)
+  const nums: number[] = [];
+  for (let i = motionStartIdx + 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line || line.startsWith("Frames:") || line.startsWith("Frame Time:")) continue;
+    for (const tok of line.split(/\s+/)) {
+      const v = parseFloat(tok);
+      if (Number.isFinite(v)) nums.push(v);
+    }
+    if (nums.length >= channelOffset) break;
+  }
+
+  for (const j of joints) {
+    if (!j.boneId) continue;
+    const off = j.channelOffset + (j.hasPos ? 3 : 0);
+    if (off + 2 >= nums.length) continue;
+    let rx = 0;
+    let ry = 0;
+    let rz = 0;
+    for (let k = 0; k < 3; k++) {
+      const axis = j.rotOrder[k];
+      const rad = nums[off + k] * DEG2RAD;
+      if (axis === "X") rx = rad;
+      else if (axis === "Y") ry = rad;
+      else if (axis === "Z") rz = rad;
+    }
+    _poseEuler.set(rx, ry, rz, j.rotOrder);
+    _deltaQuat.setFromEuler(_poseEuler);
+    if (out[j.boneId]) {
+      out[j.boneId]!.multiply(_deltaQuat);
+    } else {
+      out[j.boneId] = _deltaQuat.clone();
+    }
+  }
+
+  return out;
+}
+
+function getCachedMakeHumanPose(gesture: AvatarGesturePreset): ParsedMakeHumanPose | null {
+  const file = MAKEHUMAN_GESTURE_POSE_FILES[gesture] ?? MAKEHUMAN_GESTURE_POSE_FILES.idle!;
+  return mhPoseCache.get(file) ?? null;
+}
+
+function preloadMakeHumanPose(gesture: AvatarGesturePreset): Promise<ParsedMakeHumanPose | null> {
+  const file = MAKEHUMAN_GESTURE_POSE_FILES[gesture] ?? MAKEHUMAN_GESTURE_POSE_FILES.idle!;
+  const cached = mhPoseCache.get(file);
+  if (cached) return Promise.resolve(cached);
+  const inflight = mhPoseInflight.get(file);
+  if (inflight) return inflight;
+
+  const promise = fetch(getMakeHumanAssetUrl(file))
+    .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+    .then((text) => {
+      const parsed = parseMakeHumanBvhPose(text);
+      mhPoseCache.set(file, parsed);
+      return parsed;
+    })
+    .catch(() => null)
+    .finally(() => {
+      mhPoseInflight.delete(file);
+    });
+  mhPoseInflight.set(file, promise);
+  return promise;
+}
 
 export function createMakeHumanRig(): MakeHumanRigInstance {
   const root = new THREE.Group();
@@ -135,8 +279,7 @@ export function attachMakeHumanSkinning(
       const lowerIdx = isLeft ? boneIndexMap.leftLowerArm : boneIndexMap.rightLowerArm;
       const handIdx = isLeft ? boneIndexMap.leftHand : boneIndexMap.rightHand;
 
-      // Blend smoothly from chest at shoulder seam (absX 0.16..0.22)
-      const armBlend = smoothstep(0.16, 0.22, absX);
+      const armBlend = smoothstep(0.18, 0.24, absX);
       if (absX < 0.36) {
         b0 = upperIdx;
         w0 = armBlend;
@@ -244,6 +387,10 @@ export function bindMakeHumanGroupToRig(
   return skinnedContainer;
 }
 
+/**
+ * Drives MakeHuman avatar bones using MakeHuman's native .bvh poses (public/avatars/makehuman/poses/)
+ * combined with smooth locomotion swing for walk/run/fly/dance.
+ */
 export function applyMakeHumanSlAnimationFrame(
   rig: MakeHumanRigInstance,
   gesture: AvatarGesturePreset,
@@ -252,56 +399,60 @@ export function applyMakeHumanSlAnimationFrame(
   smoothAlpha: number,
 ): void {
   const alpha = Math.max(0.05, Math.min(1, smoothAlpha));
-  preloadCoreSlAnimations();
-  const bvhClip = getCachedSlBvhClip(gesture);
-  if (!bvhClip) {
-    void preloadSlBvhClip(gesture);
-  } else {
-    const bvhQuats = sampleSlBvhQuaternions(
-      bvhClip,
-      reducedMotion ? elapsedSec * 0.25 : elapsedSec,
-      "bvh-yup",
-    );
-    for (const [id, q] of Object.entries(bvhQuats) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
-      const bone = rig.bones[id];
-      const rest = rig.restQuats[id];
-      if (!bone || !rest) continue;
-      _targetQuat.copy(rest).multiply(q);
-      // Compensate for MakeHuman's A-pose arm rest angle vs SL BVH T-pose
-      if (id === "leftUpperArm") {
-        _targetQuat.multiply(_armCompLeft);
-      } else if (id === "rightUpperArm") {
-        _targetQuat.multiply(_armCompRight);
-      }
-      bone.quaternion.slerp(_targetQuat, alpha);
-    }
-    return;
+  const pose = getCachedMakeHumanPose(gesture);
+  if (!pose) {
+    void preloadMakeHumanPose(gesture);
   }
 
-  // Procedural fallback while BVH clip is still fetching
-  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
-  const applyBone = (id: CanonicalBoneId, rx: number, ry: number, rz: number) => {
+  const t = reducedMotion ? elapsedSec * 0.25 : elapsedSec;
+  const stride =
+    gesture === "run"
+      ? Math.sin(t * 9.5) * 0.55
+      : gesture === "walk"
+        ? Math.sin(t * 6.5) * 0.36
+        : 0;
+  const kneeSwing =
+    gesture === "run"
+      ? Math.max(0, -Math.sin(t * 9.5)) * 0.55
+      : gesture === "walk"
+        ? Math.max(0, -Math.sin(t * 6.5)) * 0.32
+        : 0;
+  const kneeSwingR =
+    gesture === "run"
+      ? Math.max(0, Math.sin(t * 9.5)) * 0.55
+      : gesture === "walk"
+        ? Math.max(0, Math.sin(t * 6.5)) * 0.32
+        : 0;
+  const sway = gesture === "dance" ? Math.sin(t * 4.5) * 0.14 : Math.sin(t * 1.4) * 0.015;
+
+  for (const id of Object.keys(rig.bones) as CanonicalBoneId[]) {
     const bone = rig.bones[id];
     const rest = rig.restQuats[id];
-    if (!bone || !rest) return;
-    _poseEuler.set(rx, ry, rz, "YXZ");
-    _deltaQuat.setFromEuler(_poseEuler);
-    _targetQuat.copy(rest).multiply(_deltaQuat);
+    if (!bone || !rest) continue;
+
+    _targetQuat.copy(rest);
+    const poseQuat = pose?.[id];
+    if (poseQuat) {
+      _targetQuat.multiply(poseQuat);
+    }
+
+    // Add gentle locomotion swing in MakeHuman's +Z-forward local space (X-axis = sagittal pitch)
+    let pitchX = 0;
+    let rollZ = 0;
+    if (id === "leftUpperLeg") pitchX = stride;
+    else if (id === "rightUpperLeg") pitchX = -stride;
+    else if (id === "leftLowerLeg") pitchX = -kneeSwing;
+    else if (id === "rightLowerLeg") pitchX = -kneeSwingR;
+    else if (id === "leftUpperArm") pitchX = -stride * 0.65;
+    else if (id === "rightUpperArm") pitchX = stride * 0.65;
+    else if (id === "chest" || id === "spine") rollZ = sway;
+
+    if (pitchX !== 0 || rollZ !== 0) {
+      _poseEuler.set(pitchX, 0, rollZ, "XYZ");
+      _deltaQuat.setFromEuler(_poseEuler);
+      _targetQuat.multiply(_deltaQuat);
+    }
+
     bone.quaternion.slerp(_targetQuat, alpha);
-  };
-  const mapPose = (key: keyof typeof pose, boneId: CanonicalBoneId, zBias = 0) => {
-    const p = pose[key];
-    applyBone(boneId, p?.x ?? 0, p?.y ?? 0, (p?.z ?? 0) + zBias);
-  };
-  mapPose("spine", "spine");
-  mapPose("chest", "chest");
-  mapPose("head", "head");
-  mapPose("leftUpperArm", "leftUpperArm", -0.45);
-  mapPose("rightUpperArm", "rightUpperArm", 0.45);
-  mapPose("leftLowerArm", "leftLowerArm");
-  mapPose("rightLowerArm", "rightLowerArm");
-  mapPose("leftUpperLeg", "leftUpperLeg");
-  mapPose("rightUpperLeg", "rightUpperLeg");
-  mapPose("leftLowerLeg", "leftLowerLeg");
-  mapPose("rightLowerLeg", "rightLowerLeg");
+  }
 }
