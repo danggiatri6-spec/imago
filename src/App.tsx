@@ -3,6 +3,10 @@ import { DEFAULT_DEMO_SCENE, DEMO_WORLDS } from "./features/discovery/demoCatalo
 import { filterWorlds, WORLD_CATEGORIES } from "./features/discovery/filterWorlds";
 import {
   type AuthSessionUser,
+  type AdminUserSummary,
+  fetchAdminUsers,
+  updateAdminUser,
+  revokeAdminUserSessions,
   fetchCurrentUser,
   fetchMyAvatar,
   fetchPublicCreator,
@@ -91,6 +95,10 @@ export default function App() {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [adminUsers, setAdminUsers] = useState<AdminUserSummary[]>([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState<string | null>(null);
   const [boundVrmUrl, setBoundVrmUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -312,6 +320,29 @@ export default function App() {
     return () => controller.abort();
   }, [selectedSpace]);
 
+  const loadAdminUsers = useCallback(async () => {
+    setAdminLoading(true); setAdminError(null);
+    try { setAdminUsers(await fetchAdminUsers()); }
+    catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "无法加载用户列表"); }
+    finally { setAdminLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    if (showAdminPanel && sessionUser?.role === "admin") void loadAdminUsers();
+  }, [showAdminPanel, sessionUser?.role, loadAdminUsers]);
+
+  const handleAdminUserChange = async (id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }) => {
+    setAdminError(null);
+    try { await updateAdminUser(id, changes); await loadAdminUsers(); }
+    catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "用户更新失败"); }
+  };
+
+  const handleAdminRevokeSessions = async (id: string) => {
+    setAdminError(null);
+    try { await revokeAdminUserSessions(id); await loadAdminUsers(); }
+    catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "Session 撤销失败"); }
+  };
+
   const allSpaces = useMemo(
     () => [...customSims.map(customSimToWorldSummary), ...spaces],
     [customSims, spaces],
@@ -345,6 +376,7 @@ export default function App() {
           <a href="#discover">Discover</a>
           <a href="#creators">Creators</a>
           <a href="#about">About</a>
+          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>管理后台</button>}
           <button
             type="button"
             className="primary"
@@ -401,6 +433,39 @@ export default function App() {
           </div>
         )}
       </header>
+
+      {showAdminPanel && sessionUser?.role === "admin" && (
+        <section className="discover" aria-labelledby="admin-panel-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">IMAGO PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
+            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>刷新</button>
+          </div>
+          {adminError && <div className="api-notice" role="alert">{adminError}</div>}
+          {adminLoading ? <p className="muted">正在加载用户…</p> : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+                <thead><tr><th style={{ padding: 10 }}>用户</th><th style={{ padding: 10 }}>角色</th><th style={{ padding: 10 }}>状态</th><th style={{ padding: 10 }}>试用 / 付费到期</th><th style={{ padding: 10 }}>操作</th></tr></thead>
+                <tbody>{adminUsers.map((user) => (
+                  <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
+                    <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
+                    <td style={{ padding: 10 }}>{user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
+                    <td style={{ padding: 10 }}>{user.accountStatus}</td>
+                    <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
+                    <td style={{ padding: 10 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
+                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
+                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="discover" id="discover" aria-busy={apiState === "loading"}>
         <div className="section-heading">
