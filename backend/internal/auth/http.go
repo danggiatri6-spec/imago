@@ -30,6 +30,7 @@ type Service struct {
 type User struct {
 	ID string `json:"id"`
 	Email string `json:"email"`
+	DisplayName string `json:"displayName"`
 	AccountRole string `json:"accountRole"`
 	EffectiveRole string `json:"effectiveRole"`
 }
@@ -44,10 +45,11 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 }
 
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
-	var in struct { Email string `json:"email"`; Password string `json:"password"`; Role string `json:"role"` }
+	var in struct { Email string `json:"email"`; Password string `json:"password"`; Role string `json:"role"`; DisplayName string `json:"displayName"` }
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if _, err := mail.ParseAddress(email); err != nil || len(email) > 254 { writeError(w, 400, "invalid email"); return }
+	if len(strings.TrimSpace(in.DisplayName)) < 2 || len(strings.TrimSpace(in.DisplayName)) > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
 	if len(in.Password) < 12 || len(in.Password) > 72 { writeError(w, 400, "password must be 12-72 bytes"); return }
 	role := strings.TrimSpace(in.Role)
 	if role == "" { role = "player" }
@@ -60,7 +62,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	tx, err := s.DB.Begin(r.Context())
 	if err != nil { writeError(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
-	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role) VALUES($1,$2,$3,$4)`, userID, email, string(hash), role)
+	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role,display_name) VALUES($1,$2,$3,$4,$5)`, userID, email, string(hash), role, strings.TrimSpace(in.DisplayName))
 	if err != nil {
 		if isUniqueViolation(err) { writeError(w, 409, "email already registered") } else { writeError(w, 500, "could not create account") }
 		return
@@ -74,7 +76,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if err = s.insertSession(r.Context(), tx, userID, tokenHash); err != nil { writeError(w, 500, "could not create session"); return }
 	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create account"); return }
 	s.setCookie(w, raw)
-	writeJSON(w, 201, User{ID:userID, Email:email, AccountRole:role, EffectiveRole:role})
+	writeJSON(w, 201, User{ID:userID, Email:email, DisplayName:strings.TrimSpace(in.DisplayName), AccountRole:role, EffectiveRole:role})
 }
 
 func (s *Service) login(w http.ResponseWriter, r *http.Request) {
@@ -121,12 +123,12 @@ func (s *Service) Require(next http.Handler) http.Handler {
 		var u User
 		var trialEnd, paidUntil *time.Time
 		err = s.DB.QueryRow(r.Context(), `
-			SELECT u.id::text,u.email,u.account_role,e.trial_ends_at,e.paid_until
+			SELECT u.id::text,u.email,u.display_name,u.account_role,e.trial_ends_at,e.paid_until
 			FROM imago_sessions s
 			JOIN imago_users u ON u.id=s.user_id
 			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
 			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
-		`, sum[:]).Scan(&u.ID,&u.Email,&u.AccountRole,&trialEnd,&paidUntil)
+		`, sum[:]).Scan(&u.ID,&u.Email,&u.DisplayName,&u.AccountRole,&trialEnd,&paidUntil)
 		if err != nil { writeError(w, 401, "session expired"); return }
 		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
 		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1`, sum[:])
