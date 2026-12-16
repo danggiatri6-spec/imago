@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/admin"
 	"github.com/danggiatri6-spec/imago/backend/internal/projects"
 )
 
@@ -55,6 +56,8 @@ func main() {
 	authService.RegisterRoutes(mux)
 	projectHandler := &projects.Handler{DB: db}
 	projectHandler.RegisterRoutes(mux, authService.Require)
+	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
+	adminHandler.RegisterRoutes(mux, authService.Require)
 
 	handler := http.Handler(mux)
 	if allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN")); allowedOrigin != "" {
