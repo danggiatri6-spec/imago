@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useState } from "react";
 import type { AvatarRenderStyleId } from "../avatar/avatarStyleConverter";
 import type { SpaceTierId } from "../social/SpaceAndSafetyPanel";
@@ -402,7 +403,7 @@ export function MobileLobbyHome({
           onClick={() => setTab("home")}
         >
           <span className="vrc-lobby-nav-icon">🏠</span>
-          <small>世界</small>
+          <small>{t("世界")}</small>
         </button>
         <button
           type="button"
