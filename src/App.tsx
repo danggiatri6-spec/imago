@@ -277,14 +277,7 @@ export default function App() {
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     immersiveDialogRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.pointerLockElement) {
-        setEnteredPreview(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus();
     };
   }, [enteredPreview]);
