@@ -3,6 +3,8 @@ package admin
 import (
 	"testing"
 	"time"
+	"net/http/httptest"
+	"strings"
 )
 
 func TestEffectiveRoleUsesCurrentServerEntitlement(t *testing.T) {
@@ -29,4 +31,21 @@ func TestRoleAssignmentDoesNotAllowAdminEscalation(t *testing.T) {
 		if canAssignRole(role) { t.Fatalf("role %q must not be assignable through user management",role) }
 	}
 	if !canAssignRole("creator") || !canAssignRole("player") { t.Fatal("Creator and Player must remain assignable") }
+}
+
+func TestBootstrapDisabledWithoutConfiguredSecret(t *testing.T) {
+	h := &Handler{}
+	req := httptest.NewRequest("POST", "/api/admin/bootstrap", strings.NewReader("{}"))
+	res := httptest.NewRecorder()
+	h.bootstrap(res, req)
+	if res.Code != 404 { t.Fatalf("expected disabled bootstrap 404, got %d",res.Code) }
+}
+
+func TestBootstrapRejectsWrongSecretBeforeDatabaseAccess(t *testing.T) {
+	h := &Handler{BootstrapToken:"expected-long-secret"}
+	req := httptest.NewRequest("POST", "/api/admin/bootstrap", strings.NewReader("{}"))
+	req.Header.Set("X-Imago-Bootstrap-Token","wrong")
+	res := httptest.NewRecorder()
+	h.bootstrap(res, req)
+	if res.Code != 401 { t.Fatalf("expected unauthorized 401, got %d",res.Code) }
 }
