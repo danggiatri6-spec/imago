@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useRef, useState } from "react";
 import type { LandParcel, TerrainPreset, TerraformTool } from "./terrainEngine";
 import type { MultiWaterConfig } from "../environment/multiWaterSystem";
@@ -110,8 +111,8 @@ export function LandEditorPanel({
       aria-label="SL Land Generation, Ground Textures, and Terraforming Editor"
     >
       <div className="avatar-panel-header">
-        <strong>土地生成与编辑 (SL 模式)</strong>
-        <button type="button" className="filter" onClick={onClose} aria-label="Close land editor">
+        <strong>{t("土地生成与编辑 (SL 模式)")}</strong>
+        <button type="button" className="filter" onClick={onClose} aria-label={t("Close land editor")}>
           ×
         </button>
       </div>
@@ -173,7 +174,7 @@ export function LandEditorPanel({
           </div>
 
           <div className="avatar-panel-section">
-            <p className="avatar-panel-label">SL 地形画笔 (Edit Terrain)</p>
+            <p className="avatar-panel-label">{t("SL 地形画笔 (Edit Terrain)")}</p>
             <div className="avatar-chip-row">
               {TOOLS.map((item) => (
                 <button
@@ -190,7 +191,7 @@ export function LandEditorPanel({
 
           <div className="avatar-panel-section">
             <label className="avatar-panel-label" style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>画笔半径 Brush Size</span>
+              <span>{t("画笔半径 Brush Size")}</span>
               <span>{brushRadius.toFixed(1)}m</span>
             </label>
             <input
@@ -206,7 +207,7 @@ export function LandEditorPanel({
               className="avatar-panel-label"
               style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}
             >
-              <span>画笔强度 Strength</span>
+              <span>{t("画笔强度 Strength")}</span>
               <span>{Math.round(brushStrength * 100)}%</span>
             </label>
             <input
@@ -221,7 +222,7 @@ export function LandEditorPanel({
           </div>
 
           <div className="avatar-panel-section">
-            <p className="avatar-panel-label">土地预设 (Land Presets)</p>
+            <p className="avatar-panel-label">{t("土地预设 (Land Presets)")}</p>
             <div className="avatar-chip-row">
               {PRESETS.map((item) => (
                 <button
@@ -244,7 +245,7 @@ export function LandEditorPanel({
                 随机种子重生
               </button>
               <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportHeightmap}>
-                导出高度图 JSON
+                {t("导出高度图 JSON")}
               </button>
             </div>
           </div>
@@ -254,7 +255,7 @@ export function LandEditorPanel({
       {tab === "textures" && (
         <>
           <div className="avatar-panel-section">
-            <p className="avatar-panel-label">SL 4层高度自定义贴图 (Ground Textures)</p>
+            <p className="avatar-panel-label">{t("SL 4层高度自定义贴图 (Ground Textures)")}</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {layers.map((layer) => (
                 <div
@@ -342,7 +343,7 @@ export function LandEditorPanel({
           </div>
 
           <div className="avatar-panel-section">
-            <p className="avatar-panel-label">高度渐变融合阈值 (Elevation Ranges)</p>
+            <p className="avatar-panel-label">{t("高度渐变融合阈值 (Elevation Ranges)")}</p>
             <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
               <span>层 1 → 层 2 高度</span>
               <span>{elevationRanges.level1To2.toFixed(2)}m</span>
@@ -392,7 +393,7 @@ export function LandEditorPanel({
             />
 
             <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: 4 }}>
-              <span>层间渐变融合宽度 (Blend)</span>
+              <span>{t("层间渐变融合宽度 (Blend)")}</span>
               <span>{elevationRanges.blendWidth.toFixed(2)}m</span>
             </label>
             <input
@@ -415,7 +416,7 @@ export function LandEditorPanel({
           <div className="avatar-panel-section">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <span className="avatar-panel-label" style={{ margin: 0 }}>
-                4m×4m 地块边界线
+                {t("4m×4m 地块边界线")}
               </span>
               <button
                 type="button"
@@ -450,7 +451,7 @@ export function LandEditorPanel({
 
           {selectedParcel && (
             <div className="avatar-panel-section">
-              <p className="avatar-panel-label">地块属性 &amp; 权限 (About Land)</p>
+              <p className="avatar-panel-label">{t("地块属性 &amp; 权限 (About Land)")}</p>
               <input
                 type="text"
                 className="auth-input"
@@ -473,7 +474,7 @@ export function LandEditorPanel({
                   {selectedParcel.forSale ? `待售 · ${selectedParcel.price} W$` : "非卖品"}
                 </button>
                 <button type="button" className="filter" onClick={onSubdivideSelectedParcel}>
-                  一分为二 (Subdivide)
+                  {t("一分为二 (Subdivide)")}
                 </button>
               </div>
               <div className="avatar-chip-row">
@@ -516,7 +517,7 @@ export function LandEditorPanel({
               同一场景支持全局海面与多处独立海拔湖泊、样条河流共存，角色按所在坐标自动匹配最高一层水面。
             </p>
             <label className="vrc-mob-toggle-row" style={{ marginBottom: 6 }}>
-              <span>🌊 全局海面 (Global Ocean)</span>
+              <span>{t("🌊 全局海面 (Global Ocean)")}</span>
               <input
                 type="checkbox"
                 checked={multiWater.oceanEnabled}
