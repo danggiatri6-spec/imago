@@ -23,3 +23,8 @@ Project handlers enforce role and owner checks on every request. Players can lis
 
 ## Remaining security work
 Email verification, login/register rate limiting, password reset, explicit origin/CSRF protection for cross-site deployments, payment webhook verification, asset upload authorization and realtime session revocation are not yet implemented. These are required before production exposure.
+
+
+## Admin operations
+
+The first Imago Admin is created only through the one-time protected bootstrap endpoint while no Admin exists. Public registration cannot create Admin accounts. Admin APIs can list Imago users, switch users between Creator and Player, suspend/reactivate accounts, and revoke their active sessions. They cannot promote another account to Admin. The last active Admin cannot be suspended. Creator trial dates are not reset by repeated role changes. Suspension blocks subsequent authenticated requests and revokes existing sessions. These controls are confined to the Imago database and never grant InRealm privileges.
