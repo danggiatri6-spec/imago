@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { RtmpRelayStreamer, type RtmpRelayTelemetry } from "./rtmpRelayClient";
 import { ObsWebSocketClient, type ObsTelemetry } from "./obsWebSocketClient";
@@ -1411,7 +1412,7 @@ export function CameraCapturePanel({
       {/* Studio Portrait Lighting Rig (Key + Fill + Rim around Avatar) */}
       {onChangeStudioLighting && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">💡 人像影棚打光系统（拍照 / Live / 视频 / 直播实时生效）</p>
+          <p className="avatar-panel-label">{t("💡 人像影棚打光系统（拍照 / Live / 视频 / 直播实时生效）")}</p>
           <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
             {(Object.keys(STUDIO_LIGHTING_PRESETS) as StudioLightingPresetId[]).map((pid) => (
               <button
@@ -1500,7 +1501,7 @@ export function CameraCapturePanel({
 
       {/* Shared Live Filter Bar (applies to LIVE 3D viewport + Photo + Live + Video!) */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">实时画面与成片滤镜（拍照/Live/视频/直播同步生效）</p>
+        <p className="avatar-panel-label">{t("实时画面与成片滤镜（拍照/Live/视频/直播同步生效）")}</p>
         <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
           {PHOTO_FILTERS.map((f) => (
             <button
@@ -1755,7 +1756,7 @@ export function CameraCapturePanel({
                     🔌 连接本机 OBS 并一键同步 3D 场景与推流码
                   </button>
                   <p className="muted" style={{ fontSize: 10, margin: 0 }}>
-                    在 OBS 顶部「工具 → WebSocket 服务器设置」勾选「开启 WebSocket 服务器」后即可直连
+                    {t("在 OBS 顶部「工具 → WebSocket 服务器设置」勾选「开启 WebSocket 服务器」后即可直连")}
                   </p>
                 </>
               ) : (
