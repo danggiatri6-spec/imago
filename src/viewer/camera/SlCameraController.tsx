@@ -671,8 +671,8 @@ export function SlCameraController({
       const toCamX = camera.position.x - posRef.current.x;
       const toCamZ = camera.position.z - posRef.current.z;
       const toCamLen = Math.hypot(toCamX, toCamZ);
-      const preYawFwdX = Math.sin(yawRef.current);
-      const preYawFwdZ = Math.cos(yawRef.current);
+      const preYawFwdX = -Math.sin(yawRef.current);
+      const preYawFwdZ = -Math.cos(yawRef.current);
       // Camera right vector in XZ plane: cross(camFwd, up) where camFwd = (-toCamX, 0, -toCamZ) / toCamLen => camRight = (toCamZ, 0, -toCamX) / toCamLen
       const facingDot =
         cameraMode !== "mouselook" && toCamLen > 0.25
@@ -700,7 +700,7 @@ export function SlCameraController({
       }
 
       const yaw = yawRef.current;
-      forwardVec.current.set(Math.sin(yaw), 0, Math.cos(yaw));
+      forwardVec.current.set(-Math.sin(yaw), 0, -Math.cos(yaw));
       rightVec.current.set(Math.cos(yaw), 0, -Math.sin(yaw));
       moveVec.current.set(0, 0, 0);
 
