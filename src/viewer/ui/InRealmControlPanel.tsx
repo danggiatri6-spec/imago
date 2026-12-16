@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useState } from "react";
 import type { EnvironmentSettings, WeatherMode, WorldFilterId } from "../environment/environmentConfig";
 
@@ -257,7 +258,7 @@ export function InRealmControlPanel({
             cursor: "pointer",
           }}
         >
-          InRealm: ON
+          {t("InRealm: ON")}
         </button>
         <button
           type="button"
@@ -273,7 +274,7 @@ export function InRealmControlPanel({
             cursor: "pointer",
           }}
         >
-          InRealm: OFF
+          {t("InRealm: OFF")}
         </button>
       </div>
 
@@ -341,7 +342,7 @@ export function InRealmControlPanel({
       >
         {activeTab === "sky" && (
           <>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0" }}>Time of Day</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0" }}>{t("Time of Day")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5 }}>
               {(["morning", "noon", "evening", "night"] as const).map((t) => (
                 <button
@@ -360,7 +361,7 @@ export function InRealmControlPanel({
               ))}
             </div>
 
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0", marginTop: 2 }}>Weather System</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0", marginTop: 2 }}>{t("Weather System")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 }}>
               {(
                 [
@@ -471,7 +472,7 @@ export function InRealmControlPanel({
 
         {activeTab === "ocean" && (
           <>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0" }}>Ocean Tuning (Live)</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0" }}>{t("Ocean Tuning (Live)")}</div>
             <SlSliderRow
               label="Wave Height"
               value={envSettings.waveHeight}
@@ -549,7 +550,7 @@ export function InRealmControlPanel({
 
         {activeTab === "filter" && (
           <>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0" }}>Fullscreen World Filters</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0" }}>{t("Fullscreen World Filters")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
               {SL_FILTER_BUTTONS.map((f) => (
                 <button
@@ -585,21 +586,21 @@ export function InRealmControlPanel({
             <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0" }}>
               Move Scene ({sceneOffset.x.toFixed(1)}, {sceneOffset.y.toFixed(1)}, {sceneOffset.z.toFixed(1)}m)
             </div>
-            <div style={{ fontSize: 10, color: "#94a3b8" }}>Height (Z)</div>
+            <div style={{ fontSize: 10, color: "#94a3b8" }}>{t("Height (Z)")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5 }}>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("z", -1.5)}>-1.5m</button>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("z", -0.5)}>-0.5m</button>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("z", 0.5)}>+0.5m</button>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("z", 1.5)}>+1.5m</button>
             </div>
-            <div style={{ fontSize: 10, color: "#94a3b8" }}>Forward / Back (Y)</div>
+            <div style={{ fontSize: 10, color: "#94a3b8" }}>{t("Forward / Back (Y)")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5 }}>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("y", -2)}>Back 2m</button>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("y", -0.5)}>Back .5</button>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("y", 0.5)}>Fwd .5</button>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("y", 2)}>Fwd 2m</button>
             </div>
-            <div style={{ fontSize: 10, color: "#94a3b8" }}>Left / Right (X)</div>
+            <div style={{ fontSize: 10, color: "#94a3b8" }}>{t("Left / Right (X)")}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5 }}>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("x", -2)}>Left 2m</button>
               <button type="button" style={slMiniBtnStyle(false)} onClick={() => onAdjustSceneOffset("x", -0.5)}>Left .5</button>
@@ -608,7 +609,7 @@ export function InRealmControlPanel({
             </div>
 
             <div style={{ fontSize: 11, fontWeight: 700, color: "#e2e8f0", marginTop: 4 }}>
-              Floor Radio Stream URL (±30m band)
+              {t("Floor Radio Stream URL (±30m band)")}
             </div>
             <input
               type="url"
@@ -657,7 +658,7 @@ export function InRealmControlPanel({
                   cursor: "pointer",
                 }}
               >
-                Stop Stream
+                {t("Stop Stream")}
               </button>
             </div>
             <SlSliderRow
@@ -681,16 +682,16 @@ export function InRealmControlPanel({
                 gap: 6,
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#67e8f9" }}>Creator Build Tools</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#67e8f9" }}>{t("Creator Build Tools")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                 {onOpenBuildFloater && (
                   <button type="button" style={slMiniBtnStyle(true)} onClick={onOpenBuildFloater}>
-                    ✏️ SL Edit / Build
+                    {t("✏️ SL Edit / Build")}
                   </button>
                 )}
                 {onOpenCreatorGlbPanel && (
                   <button type="button" style={slMiniBtnStyle(false)} onClick={onOpenCreatorGlbPanel}>
-                    📦 GLB / SL XML
+                    {t("📦 GLB / SL XML")}
                   </button>
                 )}
                 {onOpenObjectCatalog && (
@@ -750,7 +751,7 @@ export function InRealmControlPanel({
             cursor: "pointer",
           }}
         >
-          Save to Scene (Sync All Visitors)
+          {t("Save to Scene (Sync All Visitors)")}
         </button>
       </div>
     </aside>
