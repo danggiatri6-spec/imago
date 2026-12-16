@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useEffect, useState } from "react";
 import {
   CREATOR_LIGHT_CATALOG,
@@ -408,7 +409,7 @@ export function ObjectEditPanel({
                   onChangeSlGizmoMode("rotate");
                 }}
               />
-              <span>旋轉 (Ctrl)</span>
+              <span>{t("旋轉 (Ctrl)")}</span>
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
               <input
@@ -420,7 +421,7 @@ export function ObjectEditPanel({
                   onChangeSlGizmoMode("scale");
                 }}
               />
-              <span>伸展 (Ctrl+Shift)</span>
+              <span>{t("伸展 (Ctrl+Shift)")}</span>
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
               <input
@@ -472,7 +473,7 @@ export function ObjectEditPanel({
                   checked={slGridSnap !== null}
                   onChange={(e) => onChangeSlGridSnap(e.target.checked ? 0.5 : null)}
                 />
-                <span>Snap</span>
+                <span>{t("Snap")}</span>
               </label>
               <select
                 value={slGizmoSpace}
@@ -508,7 +509,7 @@ export function ObjectEditPanel({
         {(slTool === "create" || !item) && onCreateSlPrim && (
           <div style={{ marginBottom: 8, padding: 6, background: "#252931", border: "1px solid #3f4754", borderRadius: 4 }}>
             <div style={{ fontSize: 10, color: "#93c5fd", fontWeight: 700, marginBottom: 5 }}>
-              ✨ 建造基本幾何體 (Create Prim)
+              {t("✨ 建造基本幾何體 (Create Prim)")}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
               {SL_PRIM_CATALOG.map((prim) => (
@@ -637,7 +638,7 @@ export function ObjectEditPanel({
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
               <span>群組：</span>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ color: "#cbd5e1" }}>InRealm Creators</span>
+                <span style={{ color: "#cbd5e1" }}>{t("InRealm Creators")}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input type="checkbox" checked={shareGroup} onChange={(e) => setShareGroup(e.target.checked)} />
                   <span>分享</span>
@@ -810,12 +811,12 @@ export function ObjectEditPanel({
                 onChange={(e) => onUpdate({ slPrimShape: e.target.value as SlPrimShape })}
                 style={SL_DARK_INPUT_STYLE}
               >
-                <option value="box">箱子 (Box)</option>
-                <option value="cylinder">圓柱體 (Cylinder)</option>
-                <option value="sphere">球體 (Sphere)</option>
-                <option value="torus">環面 (Torus)</option>
-                <option value="cone">圓錐體 (Cone)</option>
-                <option value="prism">稜柱 (Prism)</option>
+                <option value="box">{t("箱子 (Box)")}</option>
+                <option value="cylinder">{t("圓柱體 (Cylinder)")}</option>
+                <option value="sphere">{t("球體 (Sphere)")}</option>
+                <option value="torus">{t("環面 (Torus)")}</option>
+                <option value="cone">{t("圓錐體 (Cone)")}</option>
+                <option value="prism">{t("稜柱 (Prism)")}</option>
               </select>
 
               <div style={{ fontSize: 10, color: "#cbd5e1" }}>路徑切斷 (開始 / 結束)</div>
@@ -861,7 +862,7 @@ export function ObjectEditPanel({
                 <input type="number" step={0.05} style={SL_INPUT_STYLE} value={shearY} onChange={(e) => setShearY(e.target.value)} />
               </div>
 
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>Slice (開始 / 結束)</div>
+              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("Slice (開始 / 結束)")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
                 <span>B</span>
                 <input type="number" step={0.05} style={SL_INPUT_STYLE} value={sliceB} onChange={(e) => setSliceB(e.target.value)} />
@@ -882,7 +883,7 @@ export function ObjectEditPanel({
                 disabled={!item}
                 onChange={(e) => onUpdate({ lightIntensity: e.target.checked ? Math.max(1.2, item?.lightIntensity ?? 1.2) : 0 })}
               />
-              <strong>💡 光源 (Point Light)</strong>
+              <strong>{t("💡 光源 (Point Light)")}</strong>
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: 6, alignItems: "center" }}>
               <span>光源顏色</span>
@@ -919,9 +920,9 @@ export function ObjectEditPanel({
                 onChange={(e) => onUpdate({ walkable: e.target.value !== "none" })}
                 style={SL_DARK_INPUT_STYLE}
               >
-                <option value="prim">基本幾何體 (Prim)</option>
-                <option value="hull">凸包 (Convex Hull)</option>
-                <option value="none">無碰撞 (None)</option>
+                <option value="prim">{t("基本幾何體 (Prim)")}</option>
+                <option value="hull">{t("凸包 (Convex Hull)")}</option>
+                <option value="none">{t("無碰撞 (None)")}</option>
               </select>
             </div>
             {editLinkedMode && linkedParts.length > 0 && (
@@ -1002,13 +1003,13 @@ export function ObjectEditPanel({
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={hideWater} onChange={(e) => setHideWater(e.target.checked)} />
-                <span>Hide water</span>
+                <span>{t("Hide water")}</span>
               </label>
             </div>
 
             {/* Material System Switch: PBR Metallic vs 傳統 */}
             <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6 }}>
-              <div style={{ fontSize: 10, color: "#9ca3af", marginBottom: 4 }}>Material</div>
+              <div style={{ fontSize: 10, color: "#9ca3af", marginBottom: 4 }}>{t("Material")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: 8 }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <select
@@ -1016,8 +1017,8 @@ export function ObjectEditPanel({
                     onChange={(e) => setMaterialSystem(e.target.value as SlMaterialSystem)}
                     style={SL_DARK_INPUT_STYLE}
                   >
-                    <option value="pbr">PBR Metallic</option>
-                    <option value="legacy">傳統 (Blinn-Phong)</option>
+                    <option value="pbr">{t("PBR Metallic")}</option>
+                    <option value="legacy">{t("傳統 (Blinn-Phong)")}</option>
                   </select>
                   <div
                     style={{
@@ -1114,9 +1115,9 @@ export function ObjectEditPanel({
                 style={SL_DARK_INPUT_STYLE}
               >
                 <option value="default">預設</option>
-                <option value="planar">平面 (Planar)</option>
+                <option value="planar">{t("平面 (Planar)")}</option>
               </select>
-              <span>水平重複 (U)</span>
+              <span>{t("水平重複 (U)")}</span>
               <input
                 type="number"
                 step={0.1}
@@ -1125,7 +1126,7 @@ export function ObjectEditPanel({
                 value={(matLayers.repeatU ?? matLayers.repeat ?? 1).toFixed(2)}
                 onChange={(e) => { const v = Math.max(0.1, Number(e.target.value) || 1); updateMatLayer({ repeatU: v, repeat: v }); }}
               />
-              <span>垂直重複 (V)</span>
+              <span>{t("垂直重複 (V)")}</span>
               <input
                 type="number"
                 step={0.1}
@@ -1235,7 +1236,7 @@ export function ObjectEditPanel({
                 fontSize: 11,
               }}
             >
-              <div style={{ fontWeight: 700, color: "#fbbf24", marginBottom: 4 }}>📁 Contents</div>
+              <div style={{ fontWeight: 700, color: "#fbbf24", marginBottom: 4 }}>{t("📁 Contents")}</div>
               {filteredContents.length === 0 ? (
                 <div style={{ color: "#6b7280", paddingLeft: 14 }}>（暫無腳本或記事卡）</div>
               ) : (
