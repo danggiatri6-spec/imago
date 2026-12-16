@@ -623,9 +623,10 @@ export function ViewerRuntime({
     if (typeof window === "undefined") return defaults;
     try {
       const raw = window.localStorage.getItem("world_custom_landmarks_v1");
-      if (!raw) return defaults;
-      const saved = JSON.parse(raw) as FavoriteItem[];
-      return Array.isArray(saved) ? [...saved, ...defaults] : defaults;
+      const saved = raw ? (JSON.parse(raw) as FavoriteItem[]) : [];
+      const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
+      const taken = takenRaw ? (JSON.parse(takenRaw) as FavoriteObjectItem[]) : [];
+      return [...(Array.isArray(saved) ? saved : []), ...(Array.isArray(taken) ? taken : []), ...defaults];
     } catch {
       return defaults;
     }
@@ -1985,18 +1986,28 @@ export function ViewerRuntime({
       const rx = Math.max(-44, Math.min(44, ax + Math.sin(offsetAngle) * 3.0));
       const rz = Math.max(-44, Math.min(44, az - Math.cos(offsetAngle) * 3.0));
       const ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
-      const placed: PlacedWorldObject = {
-        instanceId: `obj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-        favoriteId: item.id,
-        name: item.name,
-        objectKind: item.objectKind,
-        accentHex: item.accentHex,
-        x: rx,
-        y: ry,
-        z: rz,
-        rotationY: 0,
-        ownerId: trustedSession?.userId,
-      };
+      const placed: PlacedWorldObject = item.storedObject
+        ? {
+            ...item.storedObject,
+            instanceId: `obj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+            favoriteId: item.id,
+            x: rx,
+            y: ry,
+            z: rz,
+            ownerId: trustedSession?.userId,
+          }
+        : {
+            instanceId: `obj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+            favoriteId: item.id,
+            name: item.name,
+            objectKind: item.objectKind,
+            accentHex: item.accentHex,
+            x: rx,
+            y: ry,
+            z: rz,
+            rotationY: 0,
+            ownerId: trustedSession?.userId,
+          };
       setPlacedObjects((prev) => [...prev, { ...placed, scale: 1, elevationOffset: 0 }]);
       setSelectedObjectId(placed.instanceId);
       setInteractionNotice(`已摆放「${item.name}」· 双击可进 90° 顶视图建造，长按 0.3 秒上下升降`);
@@ -4048,13 +4059,40 @@ export function ViewerRuntime({
                     );
                     setInteractionNotice(`🪑 已坐下并唤起 ${ctx.targetName ?? "LSL 家具"} 姿势菜单`);
                     break;
-                  case "hud":
-                    showroomStore.setActiveCreatorHud({
-                      title: ctx.targetName ?? "Exhibit Applier",
-                      objectId: ctx.targetId ?? "showroom-exhibit",
-                      swatches: DEFAULT_CREATOR_HUD_SWATCHES,
+                  case "hud": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("无法拿回：找不到这个场景物体");
+                      break;
+                    }
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && showroomRole !== "admin")) {
+                      setInteractionNotice("🔒 你没有权限拿回这个物体");
+                      break;
+                    }
+                    const inventoryItem: FavoriteObjectItem = {
+                      id: `taken-${target.instanceId}`,
+                      category: "object",
+                      name: target.name,
+                      subtitle: "已拿回 · 我的物品",
+                      objectKind: target.objectKind,
+                      accentHex: target.accentHex,
+                      storedObject: { ...target },
+                    };
+                    setFavorites((prev) => {
+                      const next = [inventoryItem, ...prev.filter((item) => item.id !== inventoryItem.id)];
+                      try {
+                        window.localStorage.setItem("imago_taken_objects_v1", JSON.stringify(next.filter((item): item is FavoriteObjectItem => item.category === "object" && item.id.startsWith("taken-"))));
+                      } catch {
+                        setInteractionNotice("物体已从场景收回，但本地物品库存储失败（可能是浏览器存储空间不足）");
+                      }
+                      return next;
                     });
+                    setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
+                    setSelectedObjectId(null);
+                    setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体`);
                     break;
+                  }
                   case "zoom":
                     setAltZoomTarget(
                       ctx.worldPoint ?? {
