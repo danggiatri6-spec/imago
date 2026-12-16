@@ -1005,9 +1005,9 @@ export function ViewerRuntime({
   const [sleepMode, setSleepMode] = useState(false);
   const [vrmUrl, setVrmUrl] = useState<string | null>(defaultVrmUrl);
   const [vrmaUrl, setVrmaUrl] = useState<string | null>(null);
-  const [vrmaClipName, setVrmaClipName] = useState<string | null>(null);
-  const [vrmaLoadState, setVrmaLoadState] = useState<AssetLoadState>("loaded");
-  const [vrmaError, setVrmaError] = useState<string | null>(null);
+  const [, setVrmaClipName] = useState<string | null>(null);
+  const [, setVrmaLoadState] = useState<AssetLoadState>("loaded");
+  const [, setVrmaError] = useState<string | null>(null);
   const [vrmaPlaying, setVrmaPlaying] = useState(true);
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>(initialPrefs?.outfitTheme ?? "original");
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
@@ -1021,9 +1021,9 @@ export function ViewerRuntime({
   const [nativeWearables, setNativeWearables] = useState<VrmNativeWearableMesh[]>([]);
   const [hiddenVrmMeshIds, setHiddenVrmMeshIds] = useState<string[]>([]);
   const vrmaBlobUrlRef = useRef<string | null>(null);
-  const [vrmMeta, setVrmMeta] = useState<VrmMetaSummary | null>(null);
-  const [vrmLoadState, setVrmLoadState] = useState<AssetLoadState>("loaded");
-  const [vrmError, setVrmError] = useState<string | null>(null);
+  const [, setVrmMeta] = useState<VrmMetaSummary | null>(null);
+  const [, setVrmLoadState] = useState<AssetLoadState>("loaded");
+  const [, setVrmError] = useState<string | null>(null);
   const [avatarExpression, setAvatarExpression] = useState<AvatarExpressionPreset>("neutral");
   const [avatarStyle, setAvatarStyle] = useState<AvatarStyleConfig>(initialPrefs?.avatarStyle ?? DEFAULT_AVATAR_STYLE);
   const [avatarGesture, setAvatarGesture] = useState<AvatarGesturePreset>("idle");
@@ -1777,6 +1777,9 @@ export function ViewerRuntime({
     setVrmaClipName(null);
     setVrmaError(null);
   }, []);
+  void handleSelectLocalVrm;
+  void handleSelectLocalVrma;
+  void handleClearVrma;
 
   const handleObjectInteraction = useCallback(
     (spec: ScenePrimitiveSpec) => {
@@ -2584,6 +2587,22 @@ export function ViewerRuntime({
       );
     },
     [handleSelectVrmUrl, handleResetVrm],
+  );
+
+  const handleApplyFavoriteSkin = useCallback(
+    (item: FavoriteTextureItem) => {
+      const mhId = item.makehumanId;
+      if (!mhId) return;
+      setEquippedMakehumanIds((prev) => {
+        const withoutSkins = prev.filter((id) => getMakeHumanEntryById(id)?.category !== "skins");
+        return prev.includes(mhId) ? withoutSkins : [...withoutSkins, mhId];
+      });
+      setInteractionNotice(`已更换 MakeHuman 皮肤贴图: ${item.name}`);
+      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) {
+        handleSelectVrmUrl("makehuman://mh-base-body");
+      }
+    },
+    [vrmUrl, handleSelectVrmUrl],
   );
 
   const handleApplyFavoriteClothing = useCallback(
@@ -6518,22 +6537,6 @@ export function ViewerRuntime({
             favorites={favorites}
             placedObjects={placedObjects}
             activeVrmUrl={vrmUrl}
-            vrmLoadState={vrmLoadState}
-            vrmError={vrmError}
-            vrmaClipName={vrmaClipName}
-            vrmaLoadState={vrmaLoadState}
-            vrmaError={vrmaError}
-            hasVrma={Boolean(vrmaUrl)}
-            vrmaPlaying={vrmaPlaying}
-            expression={avatarExpression}
-            gesture={avatarGesture}
-            onSelectLocalVrm={handleSelectLocalVrm}
-            onSelectVrmUrl={handleSelectVrmUrl}
-            onSelectLocalVrma={handleSelectLocalVrma}
-            onToggleVrmaPlaying={() => setVrmaPlaying((p) => !p)}
-            onClearVrma={handleClearVrma}
-            onChangeExpression={setAvatarExpression}
-            onChangeGesture={setAvatarGesture}
             activeOutfitTheme={outfitTheme}
             baseOutfitEquipped={baseOutfitEquipped}
             equippedAccessories={accessories}
@@ -6560,6 +6563,7 @@ export function ViewerRuntime({
             onTeleportToLandmark={(x, z, label, preset) => triggerTeleport(x, z, label, preset)}
             onSaveCurrentLandmark={handleSaveCurrentLandmark}
             onSavePlaceAsLandmark={handleSavePlaceAsLandmark}
+            onApplySkin={handleApplyFavoriteSkin}
             onApplyTexture={(layerIdx, presetId, label) => {
               handleUpdateLayerPreset(layerIdx, presetId);
               setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
