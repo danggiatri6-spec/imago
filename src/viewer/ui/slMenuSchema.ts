@@ -72,112 +72,78 @@ export function isMenuItemEnabled(item: SlMenuItemNode, role: UserRole): boolean
 }
 
 /**
- * Authentic Firestorm Viewer (phoenix-firestorm menu_viewer.xml) Top Menu Bar:
- * Avatar | Comm | World | Build | Content | Help | Advanced
- * Both Player and Creator share this exact menu tree; Creator-only items are permission-locked for Players.
+ * Firestorm-compatible top-level menu order, checked against the official
+ * FirestormViewer/phoenix-firestorm menu_viewer.xml (master).
+ *
+ * Native menus retain their Firestorm names and familiar grouping. Imago-only
+ * workflows are deliberately isolated under the final "Imago" extension menu;
+ * they are not presented as native Firestorm commands.
  */
 export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
   {
     id: "avatar",
     label: "Avatar",
     children: [
-      { id: "av-profile", label: "Profile...", actionId: "me.profile", dividerAfter: true },
+      { id: "av-profile", label: "Profile", actionId: "me.profile" },
+      { id: "av-outfits", label: "Outfits", actionId: "me.appearance.outfit" },
+      { id: "av-shape", label: "Edit Shape...", actionId: "me.appearance.shape" },
+      { id: "av-hover", label: "Hover Height", actionId: "me.appearance.hover" },
       {
-        id: "av-appearance",
-        label: "Appearance",
+        id: "av-movement",
+        label: "Movement",
         children: [
-          { id: "av-shape", label: "Edit Shape...", actionId: "me.appearance.shape" },
-          { id: "av-outfit", label: "Outfits / Skin...", actionId: "me.appearance.outfit" },
-          { id: "av-hover", label: "Hover Height...", actionId: "me.appearance.hover" },
+          { id: "av-sit", label: "Sit Down / Stand Up", shortcut: "Alt+Shift+S", actionId: "me.movement.sitOrStand" },
+          { id: "av-fly", label: "Fly / Stop Flying", shortcut: "Home", actionId: "me.movement.fly" },
+          { id: "av-walk", label: "Walk / Run", actionId: "me.movement.walk" },
         ],
       },
+      { id: "av-move-controls", label: "Move Controls" },
+      { id: "av-camera", label: "Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
       {
         id: "av-health",
         label: "Avatar Health",
         children: [
-          { id: "av-stop-anim", label: "Stop Avatar Animations", actionId: "me.movement.stopAnim" },
-          { id: "av-posestand", label: "Pose Stand", actionId: "me.appearance.poseStand" },
+          { id: "av-stop-anim", label: "Stop Avatar Animations", shortcut: "Alt+Shift+A", actionId: "me.movement.stopAnim" },
+          { id: "av-posestand", label: "Pose Stand...", actionId: "me.appearance.poseStand" },
         ],
       },
-      {
-        id: "av-movement",
-        label: "Movement",
-        dividerAfter: true,
-        children: [
-          { id: "av-walk", label: "Walk / Run", actionId: "me.movement.walk" },
-          { id: "av-fly", label: "Fly / Stop Flying", shortcut: "Home", actionId: "me.movement.fly" },
-          { id: "av-sit", label: "Sit Down / Stand Up", shortcut: "Alt+Shift+S", actionId: "me.movement.sitOrStand" },
-        ],
-      },
-      { id: "av-camera", label: "Camera Controls...", actionId: "me.camera" },
-      { id: "av-snapshot", label: "Snapshot...", shortcut: "Ctrl+Shift+S", actionId: "adv.snapshot", dividerAfter: true },
-      { id: "av-prefs", label: "Quick Preferences...", shortcut: "Ctrl+P", actionId: "me.preferences" },
+      { id: "av-snapshot", label: "Snapshot", shortcut: "Ctrl+Shift+S", actionId: "adv.snapshot" },
+      { id: "av-prefs", label: "Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },
     ],
   },
   {
     id: "comm",
     label: "Comm",
     children: [
-      { id: "comm-nearby", label: "Nearby Chat", shortcut: "Ctrl+H", actionId: "comm.nearbyChat" },
-      { id: "comm-conv", label: "Conversations...", actionId: "comm.conversations" },
-      { id: "comm-friends", label: "Friends / People", actionId: "comm.friends", dividerAfter: true },
-      { id: "comm-voice", label: "Voice Controls...", actionId: "comm.voice" },
+      { id: "comm-status", label: "Online Status" },
+      { id: "comm-chat", label: "Chat...", shortcut: "Ctrl+H", actionId: "comm.nearbyChat" },
+      { id: "comm-conv", label: "Conversations", actionId: "comm.conversations" },
+      { id: "comm-people", label: "Nearby People / Friends", actionId: "comm.friends" },
+      { id: "comm-voice", label: "Nearby Voice", actionId: "comm.voice" },
     ],
   },
   {
     id: "world",
     label: "World",
     children: [
-      { id: "world-home", label: "Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
-      { id: "world-landmark", label: "Landmark This Place", actionId: "world.landmark" },
-      { id: "world-slurl", label: "Copy Imago SLURL", actionId: "world.copySlurl", dividerAfter: true },
-      {
-        id: "world-tp",
-        label: "Destinations / Booths",
-        dividerAfter: true,
-        children: [
-          { id: "tp-skin", label: "Skin & Shape Hall", actionId: "world.tp.skinHall" },
-          { id: "tp-land", label: "Trees & Landscape Park", actionId: "world.tp.landscape" },
-          { id: "tp-house", label: "Model House Rezzer", actionId: "world.tp.houses" },
-          { id: "tp-furn", label: "LSL Furniture Lounge", actionId: "world.tp.furniture" },
-        ],
-      },
+      { id: "world-radar", label: "Nearby Avatars / Radar", actionId: "comm.friends" },
+      { id: "world-destinations", label: "Destinations" , children: [
+        { id: "tp-skin", label: "Skin & Shape Hall", actionId: "world.tp.skinHall" },
+        { id: "tp-land", label: "Trees & Landscape Park", actionId: "world.tp.landscape" },
+        { id: "tp-house", label: "Model House Rezzer", actionId: "world.tp.houses" },
+        { id: "tp-furn", label: "LSL Furniture Lounge", actionId: "world.tp.furniture" },
+      ]},
+      { id: "world-minimap", label: "Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
       { id: "world-map", label: "World Map", shortcut: "Ctrl+M", actionId: "world.map" },
-      { id: "world-minimap", label: "Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap", dividerAfter: true },
-      { id: "world-about", label: "Parcel Details (About Land)...", actionId: "world.aboutLand", dividerAfter: true },
-      {
-        id: "world-env",
-        label: "Environment",
-        children: [
-          { id: "env-personal", label: "Personal Lighting... (Local)", actionId: "world.env.personalLighting" },
-          {
-            id: "env-region",
-            label: "Environment Editor (Sky & Ocean)...",
-            actionId: "world.env.regionEditor",
-            creatorOnly: true,
-          },
-          {
-            id: "env-inrealm",
-            label: "Imago Sky & Ocean Controls...",
-            actionId: "world.env.inRealmPanel",
-            creatorOnly: true,
-          },
-        ],
-      },
+      { id: "world-landmark", label: "Landmark This Place", actionId: "world.landmark" },
+      { id: "world-home", label: "Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
+      { id: "world-about", label: "Parcel Details", actionId: "world.aboutLand" },
     ],
   },
   {
     id: "build",
     label: "Build",
     children: [
-      {
-        id: "build-creator-mode",
-        label: "Creator Mode (Workspace)",
-        shortcut: "Ctrl+Shift+C",
-        actionId: "build.creatorMode",
-        creatorOnly: true,
-        dividerAfter: true,
-      },
       { id: "build-open", label: "Build", shortcut: "Ctrl+B", actionId: "build.open", creatorOnly: true },
       {
         id: "build-tool",
@@ -186,42 +152,19 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
         children: [
           { id: "tool-focus", label: "Focus Tool", shortcut: "Ctrl+1", actionId: "build.tool.focus", creatorOnly: true },
           { id: "tool-move", label: "Move Tool", shortcut: "Ctrl+2", actionId: "build.tool.move", creatorOnly: true },
-          { id: "tool-rot", label: "Edit / Rotate Tool", shortcut: "Ctrl+3", actionId: "build.tool.rotate", creatorOnly: true },
-          { id: "tool-create", label: "Create / Scale Tool", shortcut: "Ctrl+4", actionId: "build.tool.scale", creatorOnly: true },
+          { id: "tool-rot", label: "Edit Tool", shortcut: "Ctrl+3", actionId: "build.tool.rotate", creatorOnly: true },
+          { id: "tool-create", label: "Create Tool", shortcut: "Ctrl+4", actionId: "build.tool.create", creatorOnly: true },
           { id: "tool-land", label: "Land Tool", shortcut: "Ctrl+5", actionId: "build.terrain", creatorOnly: true },
         ],
       },
-      {
-        id: "build-upload",
-        label: "Upload",
-        creatorOnly: true,
-        dividerAfter: true,
-        children: [
-          { id: "upload-glb", label: "Model (GLB / Mesh)...", actionId: "build.upload.glb", creatorOnly: true },
-          { id: "upload-xml", label: "SL XML Linkset...", actionId: "build.upload.slXml", creatorOnly: true },
-        ],
-      },
-      {
-        id: "build-terrain",
-        label: "Terrain / Land Editor...",
-        actionId: "build.terrain",
-        creatorOnly: true,
-        dividerAfter: true,
-      },
-      {
-        id: "build-opts",
-        label: "Options",
-        children: [
-          { id: "opts-li", label: "Show Land Impact Info", actionId: "build.options.landImpact" },
-        ],
-      },
+      { id: "build-land-impact", label: "Show Land Impact Info", actionId: "build.options.landImpact" },
     ],
   },
   {
     id: "content",
     label: "Content",
     children: [
-      { id: "content-inv", label: "Inventory & Showroom Catalog", shortcut: "Ctrl+I", actionId: "content.inventory" },
+      { id: "content-inv", label: "Inventory", shortcut: "Ctrl+I", actionId: "content.inventory" },
       { id: "content-worn", label: "Worn Items...", actionId: "content.worn" },
     ],
   },
@@ -229,31 +172,64 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     id: "help",
     label: "Help",
     children: [
-      { id: "help-keys", label: "Keyboard & Camera Shortcuts...", actionId: "help.shortcuts" },
-      { id: "help-about", label: "About Imago (Firestorm UI)...", actionId: "help.aboutImago" },
+      { id: "help-shortcuts", label: "Keyboard Shortcuts...", actionId: "help.shortcuts" },
+      { id: "help-about", label: "About Imago...", actionId: "help.aboutImago" },
     ],
   },
   {
     id: "advanced",
     label: "Advanced",
     children: [
-      { id: "adv-snap", label: "Snapshot (Photo & Filters)...", shortcut: "Ctrl+Shift+S", actionId: "adv.snapshot" },
-      { id: "adv-stream", label: "Live Stream (OBS / RTMP)...", actionId: "adv.liveStream" },
-      { id: "adv-filter", label: "World Style Filter...", actionId: "adv.styleFilter", dividerAfter: true },
+      { id: "adv-snapshot", label: "High-res Snapshot...", actionId: "adv.snapshot" },
+      { id: "adv-stats", label: "Performance Tools / Statistics Bar", shortcut: "Ctrl+Shift+1", actionId: "adv.stats" },
+      { id: "adv-shortcuts", label: "Shortcuts", actionId: "adv.shortcuts" },
+    ],
+  },
+  {
+    id: "developer",
+    label: "Developer",
+    children: [
+      { id: "dev-mobile", label: "Switch to Mobile UI", actionId: "adv.mobileMode" },
+    ],
+  },
+  {
+    id: "imago",
+    label: "Imago",
+    children: [
+      { id: "imago-creator-mode", label: "Creator Mode (Workspace)", shortcut: "Ctrl+Shift+C", actionId: "build.creatorMode", creatorOnly: true },
+      { id: "imago-slurl", label: "Copy Imago SLURL", actionId: "world.copySlurl" },
       {
-        id: "adv-rig",
+        id: "imago-environment",
+        label: "Environment",
+        children: [
+          { id: "imago-personal-light", label: "Personal Lighting (Local)...", actionId: "world.env.personalLighting" },
+          { id: "imago-region-env", label: "Environment Editor (Sky & Ocean)...", actionId: "world.env.regionEditor", creatorOnly: true },
+          { id: "imago-sky-ocean", label: "Imago Sky & Ocean Controls...", actionId: "world.env.inRealmPanel", creatorOnly: true },
+        ],
+      },
+      {
+        id: "imago-upload",
+        label: "Upload",
+        creatorOnly: true,
+        children: [
+          { id: "upload-glb", label: "Model (GLB / Mesh)...", actionId: "build.upload.glb", creatorOnly: true },
+          { id: "upload-xml", label: "SL XML Linkset...", actionId: "build.upload.slXml", creatorOnly: true },
+        ],
+      },
+      { id: "imago-terrain", label: "Terrain / Land Editor...", actionId: "build.terrain", creatorOnly: true },
+      { id: "imago-stream", label: "Live Stream (OBS / RTMP)...", actionId: "adv.liveStream" },
+      { id: "imago-style", label: "World Style Filter...", actionId: "adv.styleFilter" },
+      {
+        id: "imago-rig",
         label: "Avatar Rig Driver",
-        dividerAfter: true,
         children: [
           { id: "rig-bento", label: "RuthAndRoth/Max (Default SL Bento)", actionId: "adv.rig.slBento" },
           { id: "rig-maxine", label: "RuthAndRoth/Maxine (Female Morph)", actionId: "adv.rig.maxine" },
           { id: "rig-maxwell", label: "RuthAndRoth/Maxwell (Male Morph)", actionId: "adv.rig.maxwell" },
-          { id: "rig-vrm", label: "VRM 0.x / 1.0 (Preserved)", actionId: "adv.rig.vrm" },
-          { id: "rig-mh", label: "MakeHuman (Adapter Ready)", actionId: "adv.rig.makehuman" },
+          { id: "rig-vrm", label: "VRM 0.x / 1.0", actionId: "adv.rig.vrm" },
+          { id: "rig-mh", label: "MakeHuman", actionId: "adv.rig.makehuman" },
         ],
       },
-      { id: "adv-stats", label: "Performance Tools → Statistics Bar", shortcut: "Ctrl+Shift+1", actionId: "adv.stats" },
-      { id: "adv-mobile", label: "Switch to Mobile VRChat UI", actionId: "adv.mobileMode" },
     ],
   },
 ] as const;
