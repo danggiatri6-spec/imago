@@ -737,7 +737,6 @@ export function SlCameraController({
       }
 
       const autoSprint = false;
-      }
 
       sceneColliderTimerRef.current += dt;
       if (walkableMeshesRef.current.length === 0 || sceneCollidersRef.current.length === 0 || sceneColliderTimerRef.current >= 0.45) {
