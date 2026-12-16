@@ -78,7 +78,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if err = s.insertSession(r.Context(), tx, userID, tokenHash); err != nil { writeError(w, 500, "could not create session"); return }
 	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create account"); return }
 	s.setCookie(w, raw)
-	writeJSON(w, 201, User{ID:userID, Email:email, DisplayName:strings.TrimSpace(in.DisplayName), AccountRole:role, EffectiveRole:role})
+	writeJSON(w, 201, User{ID:userID, Email:email, DisplayName:strings.TrimSpace(in.DisplayName), AccountRole:role, EffectiveRole:role, AccountStatus:"active"})
 }
 
 func (s *Service) login(w http.ResponseWriter, r *http.Request) {
