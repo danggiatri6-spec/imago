@@ -513,6 +513,7 @@ export function ViewerRuntime({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [creatorPanelOpen, setCreatorPanelOpen] = useState(false);
   const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
+  const [uploadRequest, setUploadRequest] = useState(0);
   const [inRealmControlOpen, setInRealmControlOpen] = useState(false);
   const [inRealmActive, setInRealmActive] = useState(true);
   const [foamScale, setFoamScale] = useState(1.25);
@@ -4266,7 +4267,8 @@ export function ViewerRuntime({
                       setInteractionNotice("🔒 访客模式禁止上传模型");
                       return;
                     }
-                    openRightPanel("creator");
+                    setBuildFloaterOpen(true);
+                    setUploadRequest((request) => request + 1);
                     break;
                   case "build.terrain":
                     if (!perms.allowTerraform) {
@@ -4903,6 +4905,7 @@ export function ViewerRuntime({
 
           <ObjectEditPanel
             open={(buildFloaterOpen || Boolean(selectedObjectId)) && showroomPerms.allowCreateObjects}
+            uploadRequest={uploadRequest}
             item={placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null}
             canUndo={historyMeta.canUndo}
             canRedo={historyMeta.canRedo}
