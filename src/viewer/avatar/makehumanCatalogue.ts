@@ -61,7 +61,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
       "mh-cloth-pants-viking",
       "mh-cloth-boots-viking",
       "mh-hair-scalp-viking",
-      "mh-eyebrows-viking",
+      "mh-eye-eyebrows-vkg",
     ],
     license: "CC0-1.0",
   },
@@ -98,17 +98,6 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     license: "CC0-1.0",
   },
   ...SKIN_ENTRIES,
-  // Clothes & Hair (all 31 clothes/shoes/accessories + 22 hairstyles)
+  // Clothes, Hair & Eyes (222 MakeHuman asset-pack wearables)
   ...MAKEHUMAN_WEARABLES,
-  // Eyes
-  {
-    id: "mh-eyebrows-viking",
-    name: "Viking Eyebrows",
-    category: "eyes",
-    objPath: "eyes/eyebrows_vkg/eyebrowvkg.obj",
-    mhcloPath: "eyes/eyebrows_vkg/eyebrowvkg.mhclo",
-    mhmatPath: "eyes/eyebrows_vkg/eyebrowvkg.mhmat",
-    diffusePath: "eyes/eyebrows_vkg/eyebrowVKG.png",
-    license: "CC0-1.0",
-  },
 ];
