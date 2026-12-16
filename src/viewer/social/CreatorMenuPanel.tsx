@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useRef, useState } from "react";
 import {
   formatGlbFileSize,
@@ -156,7 +157,7 @@ export function CreatorMenuPanel({
     <aside className="avatar-panel" aria-label="创造者菜单">
       <div className="avatar-panel-header">
         <div>
-          <p className="avatar-panel-kicker">CREATOR STUDIO · ALL MESH</p>
+          <p className="avatar-panel-kicker">{t("CREATOR STUDIO · ALL MESH")}</p>
           <h2>✨ 创造者菜单</h2>
         </div>
         <button
@@ -247,7 +248,7 @@ export function CreatorMenuPanel({
             </div>
           )}
           <p className="muted" style={{ fontSize: 10, margin: "4px 0 0" }}>
-            提示：全景模式下可左键拖放 360° 环视，鼠标滚轮 / Alt+滚轮自由缩放。
+            {t("提示：全景模式下可左键拖放 360° 环视，鼠标滚轮 / Alt+滚轮自由缩放。")}
           </p>
         </div>
       )}
@@ -255,7 +256,7 @@ export function CreatorMenuPanel({
       {/* SL Prim Creation (Box / Sphere / Cylinder / Cone / Torus / Prism) */}
       {onCreateSlPrim && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">🧱 SL 建造原语 (创建基础几何体)</p>
+          <p className="avatar-panel-label">{t("🧱 SL 建造原语 (创建基础几何体)")}</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
             {SL_PRIM_CATALOG.map((prim) => (
               <button
@@ -270,14 +271,14 @@ export function CreatorMenuPanel({
             ))}
           </div>
           <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
-            点击即可在角色前方生成并选中编辑，支持在编辑面板中与其它物体 Link 组合或解散。
+            {t("点击即可在角色前方生成并选中编辑，支持在编辑面板中与其它物体 Link 组合或解散。")}
           </p>
         </div>
       )}
 
       {/* Local GLB Import + Dropzone */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">📦 导入任意 Mesh 3D 模型文件</p>
+        <p className="avatar-panel-label">{t("📦 导入任意 Mesh 3D 模型文件")}</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -321,7 +322,7 @@ export function CreatorMenuPanel({
           }}
         >
           <div style={{ fontSize: 13, fontWeight: 700, color: "#e2e8f0" }}>
-            点击选择或拖拽 3D 网格文件到此处
+            {t("点击选择或拖拽 3D 网格文件到此处")}
           </div>
           <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
             支持 .glb / .gltf / .obj / .fbx / .stl / .ply / .dae / .3ds / .usdz / .3mf / .amf / .wrl，导入后支持长宽高与角度编辑
@@ -333,7 +334,7 @@ export function CreatorMenuPanel({
       {/* Second Life XML Object Import */}
       {onImportSecondLifeXml && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">🧱 Second Life 物体 XML 导入 (.xml)</p>
+          <p className="avatar-panel-label">{t("🧱 Second Life 物体 XML 导入 (.xml)")}</p>
           <input
             ref={xmlInputRef}
             type="file"
@@ -396,7 +397,7 @@ export function CreatorMenuPanel({
 
       {/* Remote GLB URL Import */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">🔗 通过 3D 网格链接导入</p>
+        <p className="avatar-panel-label">{t("🔗 通过 3D 网格链接导入")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <input
             type="text"
@@ -438,7 +439,7 @@ export function CreatorMenuPanel({
         <p className="avatar-panel-label">🗂️ 已导入 3D 网格资产 ({importedAssets.length})</p>
         {importedAssets.length === 0 ? (
           <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>
-            暂无已导入的 .glb 文件，点击上方按钮即可导入并放置到当前世界。
+            {t("暂无已导入的 .glb 文件，点击上方按钮即可导入并放置到当前世界。")}
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 170, overflowY: "auto" }}>
@@ -553,7 +554,7 @@ export function CreatorMenuPanel({
       {/* Export Same-User Objects & Textures as GLB */}
       {onExportUserBundleGlb && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">📤 打包导出用户物品与贴图 (.glb)</p>
+          <p className="avatar-panel-label">{t("📤 打包导出用户物品与贴图 (.glb)")}</p>
           <button
             type="button"
             className="primary"
