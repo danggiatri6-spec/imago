@@ -139,7 +139,7 @@ export default function App() {
       setCustomSims(loadCustomSims());
       setAuthError(null);
       setBackupNotice(
-        `恢复成功：导入 ${res.importedAccounts} 个账号、${res.importedSettings} 份设置。${res.user ? `当前已登录 ${res.user.displayName}。` : ""}`,
+        `恢复成功：导入 ${res.importedAccounts} 个本地账号备份、${res.importedSettings} 份设置。账号备份不会恢复服务器登录状态，请使用邮箱和密码重新登录。`,
       );
     } catch {
       setAuthError("读取备份文件失败");
@@ -852,11 +852,6 @@ export default function App() {
                       placeholder="用户名（即昵称，至少 2 个字，例如 Anna）"
                       aria-label="用户名"
                     />
-                    {false && authUsername.trim().length >= 2 && (
-                      <p role="alert" style={{ color: "#fbbf24", fontSize: 11, margin: "4px 0 0" }}>
-                        ⚠️ 用户名“{authUsername.trim()}”已被注册，请换一个用户名
-                      </p>
-                    )}
                   </div>
                   <input
                     type="email"
@@ -873,7 +868,7 @@ export default function App() {
                   className="auth-input"
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
-                  placeholder="用户名或邮箱（例如 Anna）"
+                  placeholder="邮箱"
                   aria-label="用户名或邮箱"
                 />
               )}
