@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
 
 export interface SlDialogModalProps {
@@ -80,7 +81,7 @@ export function SlDialogModal({ onSelectButton }: SlDialogModalProps) {
           className="sl-dialog-ignore"
           onClick={() => showroomStore.closeSlDialog()}
         >
-          Ignore
+          {t("Ignore")}
         </button>
       </div>
     </div>
