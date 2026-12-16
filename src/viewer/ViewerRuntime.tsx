@@ -4079,15 +4079,25 @@ export function ViewerRuntime({
                       accentHex: target.accentHex,
                       storedObject: { ...target },
                     };
-                    setFavorites((prev) => {
-                      const next = [inventoryItem, ...prev.filter((item) => item.id !== inventoryItem.id)];
-                      try {
-                        window.localStorage.setItem("imago_taken_objects_v1", JSON.stringify(next.filter((item): item is FavoriteObjectItem => item.category === "object" && item.id.startsWith("taken-"))));
-                      } catch {
-                        setInteractionNotice("物体已从场景收回，但本地物品库存储失败（可能是浏览器存储空间不足）");
-                      }
-                      return next;
-                    });
+                    // Persist the inventory copy before removing the scene instance.
+                    // If storage fails, leave the object in-world so Take never destroys it.
+                    const takenObjects = [
+                      inventoryItem,
+                      ...favorites.filter(
+                        (item): item is FavoriteObjectItem =>
+                          item.category === "object" && item.id.startsWith("taken-") && item.id !== inventoryItem.id,
+                      ),
+                    ];
+                    try {
+                      window.localStorage.setItem("imago_taken_objects_v1", JSON.stringify(takenObjects));
+                    } catch {
+                      setInteractionNotice("拿回失败：无法保存到本地库存，请检查浏览器存储空间后重试。物体仍保留在场景中。");
+                      break;
+                    }
+                    setFavorites((prev) => [
+                      inventoryItem,
+                      ...prev.filter((item) => item.id !== inventoryItem.id),
+                    ]);
                     setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
                     setSelectedObjectId(null);
                     setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体`);
