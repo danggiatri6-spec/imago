@@ -4225,6 +4225,10 @@ export function ViewerRuntime({
                     setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
                     setAvatarStudioOpen(true);
                     break;
+                  case "me.appearance.myOutfit":
+                    setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
+                    setAvatarStudioOpen(true);
+                    break;
                   case "me.appearance.hover":
                   case "me.preferences":
                     showroomStore.setQuickPrefsOpen(true);
@@ -6418,6 +6422,8 @@ export function ViewerRuntime({
             avatarStyle={avatarStyle}
             onChangeAvatarStyle={setAvatarStyle}
             activeOutfitTheme={outfitTheme}
+            equippedMakehumanIds={equippedMakehumanIds}
+            bodyShape={avatarBodyShape}
             onChangeOutfitTheme={setOutfitTheme}
             baseOutfitEquipped={baseOutfitEquipped}
             onToggleBaseOutfit={handleToggleBaseOutfit}
