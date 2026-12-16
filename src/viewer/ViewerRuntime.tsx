@@ -59,6 +59,8 @@ import {
   DEFAULT_CREATOR_HUD_SWATCHES,
   parseSlChannelCommand,
 } from "./social/lslFurnitureRuntime";
+import { LslHostManager } from "./lsl/lslRuntime";
+import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
   DEFAULT_AVATAR_STYLE,
@@ -843,6 +845,75 @@ export function ViewerRuntime({
   const redoStackRef = useRef<PlacedWorldObject[][]>([]);
   const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
+  const placedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
+  placedObjectsRef.current = placedObjects;
+  const lslHostRef = useRef<LslHostManager | null>(null);
+  if (!lslHostRef.current) {
+    lslHostRef.current = new LslHostManager({
+      getObjectInfo: (objectId) => {
+        const obj = placedObjectsRef.current.find((o) => o.instanceId === objectId);
+        return {
+          id: objectId,
+          name: obj?.name ?? title,
+          desc: "",
+          ownerId: sessionUserId ?? "local-user",
+          ownerName: trustedSession?.displayName ?? "Showroom Creator",
+          pos: [obj?.x ?? 0, obj?.y ?? 0, obj?.z ?? 0],
+          rot: [0, 0, 0, 1],
+          scale: [obj?.scale ?? 1, obj?.scale ?? 1, obj?.scale ?? 1],
+          color: obj?.color ?? obj?.accentHex ?? "#ffffff",
+          alpha: 1,
+          hoverText: "",
+          linkNumber: 1,
+          primCount: 1,
+        };
+      },
+      updateObject: (objectId, patch) => {
+        setPlacedObjects((prev) =>
+          prev.map((o) => {
+            if (o.instanceId !== objectId) return o;
+            return {
+              ...o,
+              ...(patch.name !== undefined ? { name: patch.name } : {}),
+              ...(patch.color !== undefined ? { color: patch.color } : {}),
+              ...(patch.pos !== undefined ? { x: patch.pos[0], y: patch.pos[1], z: patch.pos[2] } : {}),
+              ...(patch.scale !== undefined ? { scale: patch.scale[0] } : {}),
+            };
+          }),
+        );
+      },
+      onSay: (channel, senderName, _senderId, message, mode) => {
+        const prefix = channel !== 0 ? `[Ch ${channel}] ` : mode === "whisper" ? "(whisper) " : mode === "shout" ? "(shout) " : "";
+        showroomStore.appendNearbyChat(senderName, `${prefix}${message}`, mode === "owner");
+      },
+      onDialog: (params) => {
+        showroomStore.openSlDialog({
+          id: `dlg-${Date.now().toString(36)}`,
+          objectId: params.objectId,
+          objectName: params.objectName,
+          ownerName: params.ownerName,
+          channel: params.channel,
+          message: params.message,
+          buttons: params.buttons,
+        });
+      },
+      onStartAnimation: (_avatarId, animName) => {
+        const lower = animName.toLowerCase();
+        if (lower === "wave" || lower === "cheer" || lower === "dance" || lower === "bow") {
+          setAvatarGesture(lower);
+        }
+      },
+      onStopAnimation: () => {
+        setAvatarGesture("idle");
+      },
+      getRegionName: () => title,
+    });
+  }
+  useEffect(() => {
+    return () => {
+      lslHostRef.current?.dispose();
+    };
+  }, []);
   const [glbSubMeshesById, setGlbSubMeshesById] = useState<Record<string, GlbSubMeshInfo[]>>({});
   const [topDownBuildActive, setTopDownBuildActive] = useState(false);
   const [isLiftingObject, setIsLiftingObject] = useState(false);
@@ -3772,6 +3843,12 @@ export function ViewerRuntime({
                 const cmd = parseSlChannelCommand(rawText);
                 if (cmd) {
                   showroomStore.appendNearbyChat("You (LSL)", `/${cmd.channel} ${cmd.message}`);
+                  lslHostRef.current?.dispatchListen(
+                    cmd.channel,
+                    trustedSession?.displayName ?? "Visitor",
+                    sessionUserId ?? "local-user",
+                    cmd.message,
+                  );
                   if (cmd.message.toLowerCase().includes("stand")) {
                     setAvatarGesture("idle");
                     showroomStore.setPoseStandActive(false);
@@ -3795,6 +3872,12 @@ export function ViewerRuntime({
                   return;
                 }
                 showroomStore.appendNearbyChat(trustedSession?.displayName ?? "Visitor", rawText);
+                lslHostRef.current?.dispatchListen(
+                  0,
+                  trustedSession?.displayName ?? "Visitor",
+                  sessionUserId ?? "local-user",
+                  rawText,
+                );
                 setLiveSubtitle(`💬 ${rawText}`);
                 window.setTimeout(() => setLiveSubtitle(null), 4000);
               }}
@@ -3809,6 +3892,12 @@ export function ViewerRuntime({
               }}
               onDialogButton={(_dialogId, objectId, channel, buttonLabel) => {
                 showroomStore.appendNearbyChat("llDialog", `[Ch ${channel}] Selected "${buttonLabel}"`, true);
+                lslHostRef.current?.dispatchListen(
+                  channel,
+                  trustedSession?.displayName ?? "Visitor",
+                  sessionUserId ?? "local-user",
+                  buttonLabel,
+                );
                 const pose = DEFAULT_AVSITTER_POSES.find((p) => p.label === buttonLabel);
                 if (pose) {
                   setAvatarGesture(pose.gesture);
@@ -3845,14 +3934,28 @@ export function ViewerRuntime({
               onPieAction={(action: PieActionId, ctx) => {
                 const perms = showroomStore.getState().permissions;
                 switch (action) {
-                  case "touch":
-                    showroomStore.openSlDialog(
-                      buildObjectLslDialog({
-                        objectId: ctx.targetId ?? "showroom-exhibit",
-                        objectName: ctx.targetName ?? title,
-                      }),
-                    );
+                  case "touch": {
+                    const targetId = ctx.targetId ?? "showroom-exhibit";
+                    const host = lslHostRef.current;
+                    if (host) {
+                      if (host.getScriptsForObject(targetId).length === 0) {
+                        host.registerScript(`default-${targetId}`, targetId, LSL_DEFAULT_OBJECT_SCRIPT);
+                      }
+                      host.dispatchTouch(
+                        targetId,
+                        sessionUserId ?? "local-user",
+                        trustedSession?.displayName ?? "Visitor",
+                      );
+                    } else {
+                      showroomStore.openSlDialog(
+                        buildObjectLslDialog({
+                          objectId: targetId,
+                          objectName: ctx.targetName ?? title,
+                        }),
+                      );
+                    }
                     break;
+                  }
                   case "sit":
                     setAvatarGesture("idle");
                     showroomStore.openSlDialog(
