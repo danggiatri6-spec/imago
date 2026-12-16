@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "./voiceActivityGate";
 import { BUILTIN_EXPRESSION_PACKS, type ExpressionPackItem } from "../avatar/expressionPackLibrary";
@@ -417,7 +418,7 @@ export function SocialChatVoicePanel({
               style={{ fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
               onClick={onTogglePureChatMode}
             >
-              ← 返回 3D 模式
+              {t("← 返回 3D 模式")}
             </button>
           ) : (
             <strong title="聊天">💬</strong>
@@ -581,7 +582,7 @@ export function SocialChatVoicePanel({
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-            <span className="muted">3D 气泡:</span>
+            <span className="muted">{t("3D 气泡:")}</span>
             {(["everyone", "friends", "mine"] as const).map((vf) => (
               <button
                 key={vf}
