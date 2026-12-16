@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { useState } from "react";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
 import { getPieSectors, type PieActionId } from "./slMenuSchema";
@@ -183,7 +184,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             fill="#94a3b8"
             fontSize="8.5"
           >
-            Close
+            {t("Close")}
           </text>
         </svg>
       </div>
