@@ -973,14 +973,6 @@ export function SlDesktopShell({
           <button
             type="button"
             className="sl-dock-chip"
-            onClick={() => onDispatchMenuAction("comm.friends")}
-            title="People / Friends"
-          >
-            {t("People")}
-          </button>
-          <button
-            type="button"
-            className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("me.profile")}
             title="Avatar Profile"
           >
