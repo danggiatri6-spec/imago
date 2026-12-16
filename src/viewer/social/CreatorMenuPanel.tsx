@@ -217,7 +217,7 @@ export function CreatorMenuPanel({
             style={{ width: "100%", fontSize: 12 }}
             onClick={onTogglePanorama}
           >
-            {panoramaActive ? "🌐 退出全景模式（返回跟随）" : "🌐 开启 360° 全景环视模式"}
+            {t(panoramaActive ? "🌐 退出全景模式（返回跟随）" : "🌐 开启 360° 全景环视模式")}
           </button>
           {panoramaActive && (
             <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
