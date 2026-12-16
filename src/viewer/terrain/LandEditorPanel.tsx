@@ -276,7 +276,7 @@ export function LandEditorPanel({
                       fontSize: 11,
                     }}
                   >
-                    <strong>{layer.name}</strong>
+                    <strong>{t(layer.name)}</strong>
                     <span className="muted">平铺 {layer.tileScale.toFixed(2)}</span>
                   </div>
                   <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
@@ -291,7 +291,7 @@ export function LandEditorPanel({
                     >
                       {TERRAIN_TEXTURE_PRESETS.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.label}
+                          {t(p.label)}
                         </option>
                       ))}
                     </select>
@@ -458,7 +458,7 @@ export function LandEditorPanel({
                 style={{ padding: "5px 8px", fontSize: 12, marginBottom: 6 }}
                 value={selectedParcel.name}
                 onChange={(e) => onUpdateParcel(selectedParcel.id, { name: e.target.value })}
-                aria-label="Parcel name"
+                aria-label={t("Parcel name")}
               />
               <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
                 <button
