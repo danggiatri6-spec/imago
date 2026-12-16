@@ -6221,20 +6221,6 @@ export function ViewerRuntime({
               liveFaceStateRef.current = getExpressionPackPeakFrame(pack);
             }}
             onNotice={(msg) => setInteractionNotice(msg)}
-                  }}
-                  isMobileLayout={isMobileLayout}
-                  onNotice={(msg) => setInteractionNotice(msg)}
-                  onLinkedVoiceHoldChange={(holding) => {
-                    setVoiceLiveState((prev) => ({ ...prev, micLive: holding }));
-                    if (holding) {
-                      setLiveSubtitle("😊🎙️ 按住做表情 + 说话中（松手自动停止）");
-                    } else {
-                      window.setTimeout(() => setLiveSubtitle(null), 900);
-                    }
-                  }}
-                />
-              ) : null
-            }
           />
 
           {liveSubtitle && slCameraMode === "mouselook" && (
