@@ -63,3 +63,32 @@ export async function fetchPublicCreators(options: WorldApiRequestOptions = {}):
 export function fetchPublicCreator(id: string, options: WorldApiRequestOptions = {}): Promise<CreatorPublicSummary> { return requestJson<CreatorPublicSummary>(`/creators/${encodeURIComponent(id)}`, options); }
 export interface BoundAvatarProfile { id: string; ownerId: string; name: string; vrmAssetId?: string; vrmUrl?: string; vrmVersion?: "0.x" | "1.0" | "unknown"; thumbnailUrl?: string; }
 export async function fetchMyAvatar(options: WorldApiRequestOptions = {}): Promise<BoundAvatarProfile | null> { const payload = await requestJson<{ avatar?: BoundAvatarProfile | null }>("/users/me/avatar", options); return payload.avatar ?? null; }
+
+export interface AdminUserSummary {
+  id: string; email: string; displayName: string; accountRole: "admin" | "creator" | "player";
+  effectiveRole: "admin" | "creator" | "player" | "suspended"; accountStatus: "active" | "suspended";
+  createdAt: string; trialEndsAt: string | null; paidUntil: string | null;
+}
+async function adminRequest<T>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown, options: WorldApiRequestOptions = {}): Promise<T> {
+  const origin = normalizeBaseUrl(options.baseUrl);
+  if (!origin) throw new WorldApiError({ statusCode: 0, code: "API_NOT_CONFIGURED", message: "Admin API is not configured." });
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const response = await fetchImpl(`${origin}/api/admin${path}`, { method, headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body), credentials: "include", signal: options.signal });
+  if (!response.ok) {
+    let message = `Admin request failed (HTTP ${response.status})`;
+    try { const payload = await response.json() as { error?: string; message?: string }; message = payload.error || payload.message || message; } catch { /* status fallback */ }
+    throw new WorldApiError({ statusCode: response.status, code: `ADMIN_HTTP_${response.status}`, message });
+  }
+  if (response.status === 204) return undefined as T;
+  return await response.json() as T;
+}
+export async function fetchAdminUsers(options: WorldApiRequestOptions = {}): Promise<AdminUserSummary[]> {
+  const payload = await adminRequest<{ users: AdminUserSummary[] }>("/users", "GET", undefined, options);
+  return payload.users;
+}
+export function updateAdminUser(id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }, options: WorldApiRequestOptions = {}): Promise<void> {
+  return adminRequest<void>(`/users/${encodeURIComponent(id)}`, "PATCH", changes, options);
+}
+export function revokeAdminUserSessions(id: string, options: WorldApiRequestOptions = {}): Promise<{ revoked: number }> {
+  return adminRequest<{ revoked: number }>(`/users/${encodeURIComponent(id)}/sessions/revoke`, "POST", {}, options);
+}
