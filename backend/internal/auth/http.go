@@ -85,7 +85,8 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) { return }
 	var id, hash string
 	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash FROM imago_users WHERE email=$1`, strings.ToLower(strings.TrimSpace(in.Email))).Scan(&id,&hash)
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil { writeError(w, 401, "invalid email or password"); return }
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil) { writeError(w, 401, "invalid email or password"); return }
+	if err != nil { writeError(w, 500, "database unavailable"); return }
 	raw, tokenHash, err := newToken()
 	if err != nil { writeError(w, 500, "could not create session"); return }
 	tx, err := s.DB.Begin(r.Context())
@@ -130,7 +131,8 @@ func (s *Service) Require(next http.Handler) http.Handler {
 			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
 			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
 		`, sum[:]).Scan(&u.ID,&u.Email,&u.DisplayName,&u.AccountRole,&trialEnd,&paidUntil)
-		if err != nil { writeError(w, 401, "session expired"); return }
+		if errors.Is(err, pgx.ErrNoRows) { writeError(w, 401, "session expired"); return }
+		if err != nil { writeError(w, 500, "database unavailable"); return }
 		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
 		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1`, sum[:])
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, u)))
