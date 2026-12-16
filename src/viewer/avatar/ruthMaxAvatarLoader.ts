@@ -303,7 +303,9 @@ function normalizeLoadedRuthMaxScene(
       const rawMap = (mat as THREE.MeshStandardMaterial | undefined)?.map ?? null;
       const rawNormal = (mat as THREE.MeshStandardMaterial | undefined)?.normalMap ?? null;
       const hasValidMap = Boolean(
-        rawMap && rawMap.image && ((rawMap.image as HTMLImageElement).width ?? 0) > 0,
+        rawMap &&
+          (source === "local-asset" ||
+            (rawMap.image && ((rawMap.image as HTMLImageElement).width ?? 0) > 0)),
       );
       const hasValidNormal = Boolean(
         rawNormal && rawNormal.image && ((rawNormal.image as HTMLImageElement).width ?? 0) > 0,
@@ -333,6 +335,8 @@ function normalizeLoadedRuthMaxScene(
         roughness: isEye ? 0.25 : 0.58,
         metalness: 0.04,
         side: THREE.DoubleSide,
+        transparent: isEyelash,
+        alphaTest: isEyelash ? 0.35 : 0,
         vertexColors: false,
       });
       if (isCloth) {
@@ -359,6 +363,8 @@ function normalizeLoadedRuthMaxScene(
   wrapper.traverse((o) => {
     const sk = o as THREE.SkinnedMesh;
     if (sk.isSkinnedMesh && sk.skeleton) {
+      sk.bind(sk.skeleton, sk.matrixWorld);
+      sk.skeleton.calculateInverses();
       sk.skeleton.update();
     }
   });
@@ -393,6 +399,15 @@ function normalizeLoadedRuthMaxScene(
   box.setFromObject(wrapper);
   box.getCenter(center);
   wrapper.position.set(-center.x, -box.min.y, -center.z);
+  wrapper.updateMatrixWorld(true);
+  wrapper.traverse((o) => {
+    const sk = o as THREE.SkinnedMesh;
+    if (sk.isSkinnedMesh && sk.skeleton) {
+      sk.bind(sk.skeleton, sk.matrixWorld);
+      sk.skeleton.calculateInverses();
+      sk.skeleton.update();
+    }
+  });
   root.add(wrapper);
 
   const { bones, restQuats } = mapSlBentoBones(rawScene);
@@ -451,7 +466,8 @@ async function tryLoadExternalAssetUrl(
       const xmlText = await res.text();
       if (!xmlText.includes("<COLLADA") && !xmlText.includes("<collada")) return null;
       const { ColladaLoader } = await import("three/examples/jsm/loaders/ColladaLoader.js");
-      const parsed = new ColladaLoader().parse(xmlText, "");
+      const resourcePath = url.includes("/") ? url.slice(0, url.lastIndexOf("/") + 1) : "";
+      const parsed = new ColladaLoader().parse(xmlText, resourcePath);
       if (!parsed?.scene) return null;
       return normalizeLoadedRuthMaxScene(parsed.scene, variant, source, sourceLabel);
     }
