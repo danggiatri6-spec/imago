@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { useState } from "react";
+import { t } from "../../i18n";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
 import { getPieSectors, type PieActionId } from "./slMenuSchema";
 
@@ -77,7 +78,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="sl-context-list-title">
-            {pieMenu.targetName ?? (pieMenu.targetType === "self" ? "My Avatar" : "Terrain / Parcel")}
+            {pieMenu.targetName ?? (pieMenu.targetType === "self" ? t("My Avatar") : t("Terrain / Parcel"))}
           </div>
           {sectors.map((sec) => {
             const locked = Boolean(sec.creatorOnly && role !== "creator");
@@ -89,7 +90,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
                 className={locked ? "sl-menu-row disabled" : "sl-menu-row"}
                 onClick={() => trigger(sec.id, locked)}
               >
-                <span>{sec.label}</span>
+                <span>{t(sec.label)}</span>
                 {locked && <span className="sl-lock-badge">🔒</span>}
               </button>
             );
@@ -150,7 +151,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
                   fontSize="10.5"
                   fontWeight={isHover ? 700 : 500}
                 >
-                  {locked ? `${sec.label} 🔒` : sec.label}
+                  {locked ? `${t(sec.label)} 🔒` : t(sec.label)}
                 </text>
               </g>
             );
@@ -174,7 +175,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             fontSize="9"
             fontWeight={700}
           >
-            {pieMenu.targetType === "object" ? "OBJECT" : pieMenu.targetType === "self" ? "AVATAR" : "LAND"}
+            {pieMenu.targetType === "object" ? t("OBJECT") : pieMenu.targetType === "self" ? t("AVATAR") : t("LAND")}
           </text>
           <text
             x={CENTER}
