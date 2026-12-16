@@ -1193,23 +1193,75 @@ export function ObjectEditPanel({
                 權限
               </button>
               <label style={{ ...SL_BTN_STYLE, textAlign: "center", display: "block" }}>
-                導入 OBJ/XML
+                📦 批量上传 Mesh / 贴图
                 <input
                   type="file"
-                  accept=".obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.glb,.gltf,.fbx,.stl,.ply,.dae,.xml,.oxp,text/xml,application/xml"
+                  accept=".glb,.gltf,.obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.fbx,.stl,.ply,.dae,.xml,.oxp,text/xml,application/xml"
                   multiple
                   style={{ display: "none" }}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const files = e.target.files;
                     if (!files) return;
                     const list = Array.from(files);
-                    const mtlFiles = list.filter((f) => f.name.trim().toLowerCase().endsWith(".mtl"));
-                    const textureFiles = list.filter((f) => /\.(png|jpe?g|webp|bmp|tga)$/i.test(f.name.trim()));
-                    for (const f of list) {
-                      if (/\.(xml|oxp)$/i.test(f.name.trim())) {
-                        void readSlXmlOrOxpFile(f).then((txt) => onImportSecondLifeXml?.(txt, f.name));
-                      } else if (!mtlFiles.includes(f) && !textureFiles.includes(f)) {
-                        onImportLocalMesh?.(f, { mtlFiles, textureFiles });
+                    const mtlFiles = list.filter((file) => file.name.trim().toLowerCase().endsWith(".mtl"));
+                    const textureFiles = list.filter((file) => /\.(png|jpe?g|webp|bmp|tga)$/i.test(file.name.trim()));
+                    const meshFiles = list.filter((file) =>
+                      !mtlFiles.includes(file) &&
+                      !textureFiles.includes(file) &&
+                      !/\.(xml|oxp)$/i.test(file.name.trim())
+                    );
+
+                    for (const file of meshFiles) {
+                      const extension = file.name.trim().toLowerCase().split(".").pop();
+                      let companions: ObjCompanionAssets | undefined;
+                      if (extension === "obj") {
+                        const objText = await file.text();
+                        const referencedMtlNames = objText
+                          .split(/\r?\n/)
+                          .map((line) => line.trim())
+                          .filter((line) => /^mtllib\s+/i.test(line))
+                          .flatMap((line) => line.replace(/^mtllib\s+/i, "").split(/\s+/))
+                          .map((name) => name.split(/[\\/]/).pop()?.toLowerCase() ?? "");
+                        const stem = file.name.replace(/\.[^.]+$/, "").toLowerCase();
+                        const matchingMtl = mtlFiles.filter((mtl) =>
+                          referencedMtlNames.includes(mtl.name.toLowerCase()) ||
+                          mtl.name.replace(/\.mtl$/i, "").toLowerCase() === stem
+                        );
+                        const selectedMtl = matchingMtl.length > 0
+                          ? matchingMtl
+                          : meshFiles.filter((mesh) => mesh.name.toLowerCase().endsWith(".obj")).length === 1 && mtlFiles.length === 1
+                            ? mtlFiles
+                            : [];
+                        const referencedTextures = new Set<string>();
+                        for (const mtl of selectedMtl) {
+                          const mtlText = await mtl.text();
+                          for (const line of mtlText.split(/\r?\n/)) {
+                            const trimmed = line.trim();
+                            if (!/^(map_\w+|bump|norm|disp|decal|refl)\s+/i.test(trimmed)) continue;
+                            const textureName = trimmed.split(/\s+/).pop()?.replace(/^["']|["']$/g, "");
+                            if (textureName) referencedTextures.add(textureName.split(/[\\/]/).pop()!.toLowerCase());
+                          }
+                        }
+                        const selectedTextures = textureFiles.filter((texture) => {
+                          const lower = texture.name.toLowerCase();
+                          const stemName = lower.replace(/\.[^.]+$/, "");
+                          return referencedTextures.has(lower) ||
+                            [...referencedTextures].some((name) => name.replace(/\.[^.]+$/, "") === stemName) ||
+                            (referencedTextures.size === 0 && stemName.startsWith(stem));
+                        });
+                        companions = { mtlFiles: selectedMtl, textureFiles: selectedTextures };
+                      } else if (extension === "dae") {
+                        companions = { mtlFiles: [], textureFiles };
+                      }
+                      onImportLocalMesh?.(file, companions);
+                    }
+
+                    for (const file of list.filter((candidate) => /\.(xml|oxp)$/i.test(candidate.name.trim()))) {
+                      try {
+                        const xml = await readSlXmlOrOxpFile(file);
+                        onImportSecondLifeXml?.(xml, file.name);
+                      } catch {
+                        // Ignore an invalid XML file and continue importing the rest of the batch.
                       }
                     }
                     e.target.value = "";
