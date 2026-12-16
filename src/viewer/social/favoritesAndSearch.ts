@@ -9,6 +9,7 @@ import {
   type OutfitThemeId,
 } from "../avatar/freeAvatarCatalogue";
 import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
+import { MAKEHUMAN_URI_PREFIX } from "../avatar/makehumanLoader";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
 
@@ -234,7 +235,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
       category: "body" as const,
       name: mh.name,
       subtitle: `MakeHuman 身体素体 (bodies/) · ${mh.license}`,
-      vrmUrl: "ruth-max://maxwell",
+      vrmUrl: `${MAKEHUMAN_URI_PREFIX}${mh.id}`,
       makehumanId: mh.id,
       bodyFolder: "makehuman" as const,
     })),

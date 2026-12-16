@@ -40,6 +40,7 @@ import {
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
+import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
@@ -2566,6 +2567,10 @@ export function ViewerRuntime({
 
   const handleApplyFavoriteBody = useCallback(
     (item: FavoriteBodyItem) => {
+      if (item.makehumanId) {
+        const entry = getMakeHumanEntryById(item.makehumanId);
+        setEquippedMakehumanIds([...(entry?.defaultWearables ?? [])]);
+      }
       if (item.vrmUrl) {
         handleSelectVrmUrl(item.vrmUrl);
       } else {
@@ -3573,6 +3578,7 @@ export function ViewerRuntime({
               outfitTheme={outfitTheme}
               baseOutfitEquipped={baseOutfitEquipped}
               accessories={accessories}
+              equippedMakehumanIds={equippedMakehumanIds}
               hiddenVrmMeshIds={hiddenVrmMeshIds}
               manualGesture={avatarGesture}
               onStandUp={() => setAvatarGesture("idle")}

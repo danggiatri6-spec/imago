@@ -19,6 +19,13 @@ import builtinFlyVrmaUrl from "../../../public/vrma/Fly.vrma?url";
 import { worldAssetCache } from "../assets/assetCache";
 import { configureCompressedGltfLoader } from "../assets/compressedAssetLoaders";
 import {
+  getMakeHumanEntryById,
+  loadMakeHumanBodyGroup,
+  loadMakeHumanWearableGroup,
+  parseMakeHumanBodyIdFromUri,
+  type MakeHumanNormalization,
+} from "./makehumanLoader";
+import {
   type AvatarAccessoryId,
   classifyVrmWearableMesh,
   getOutfitTheme,
@@ -58,6 +65,7 @@ export interface VrmAvatarProps {
   outfitTheme?: OutfitThemeId;
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
+  equippedMakehumanIds?: string[];
   hiddenVrmMeshIds?: string[];
   gesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -835,6 +843,7 @@ export function VrmAvatar({
   outfitTheme = "original",
   baseOutfitEquipped = true,
   accessories = [],
+  equippedMakehumanIds = [],
   hiddenVrmMeshIds = [],
   gesture,
   expression,
@@ -848,19 +857,86 @@ export function VrmAvatar({
 }: VrmAvatarProps) {
   const [vrmInstance, setVrmInstance] = useState<VRM | null>(null);
   const vrmRef = useRef<VRM | null>(null);
+  const makehumanBodyId = parseMakeHumanBodyIdFromUri(vrmUrl);
   const effectiveRuthMaxVariant: RuthMaxVariant =
     parseRuthMaxVariantFromUri(vrmUrl) ?? ruthMaxVariant;
   const resolvedExternalVrmUrl =
-    vrmUrl && !parseRuthMaxVariantFromUri(vrmUrl) ? vrmUrl : null;
+    vrmUrl && !parseRuthMaxVariantFromUri(vrmUrl) && !makehumanBodyId ? vrmUrl : null;
   const [ruthMaxRig, setRuthMaxRig] = useState<RuthMaxRigInstance | null>(null);
   const ruthMaxRigRef = useRef<RuthMaxRigInstance | null>(null);
+  const [makehumanGroup, setMakehumanGroup] = useState<THREE.Group | null>(null);
+  const [makehumanNorm, setMakehumanNorm] = useState<MakeHumanNormalization | undefined>(undefined);
+  const [makehumanWearablesGroup, setMakehumanWearablesGroup] = useState<THREE.Group | null>(null);
   const slBuiltinGroupRef = useRef<THREE.Group | null>(null);
   const smoothedRuthMaxFaceRef = useRef<VrmLiveFaceState>(createEmptyVrmLiveFaceState());
+
+  // MakeHuman CC0 Body (.obj) loader
+  useEffect(() => {
+    if (!makehumanBodyId) {
+      setMakehumanGroup(null);
+      return;
+    }
+    let cancelled = false;
+    const activeSkinId =
+      [...equippedMakehumanIds].reverse().find((id) => getMakeHumanEntryById(id)?.category === "skins") ?? null;
+    onStateChange?.("loading");
+    void loadMakeHumanBodyGroup(makehumanBodyId, activeSkinId)
+      .then(({ root, normalization }) => {
+        if (cancelled) return;
+        setMakehumanGroup(root);
+        setMakehumanNorm(normalization);
+        const entry = getMakeHumanEntryById(makehumanBodyId);
+        onMetaLoaded?.({
+          title: entry?.name ?? "MakeHuman Base Body",
+          version: "CC0-1.0",
+          authors: ["MakeHuman Community"],
+        });
+        onStateChange?.("loaded");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        onStateChange?.("error", err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [makehumanBodyId, equippedMakehumanIds, onMetaLoaded, onStateChange]);
+
+  // MakeHuman CC0 Wearables (.obj clothes, hair, eyes) loader — attaches to active MakeHuman, RuthMax, or VRM avatar
+  useEffect(() => {
+    const wearableIds = equippedMakehumanIds.filter((id) => {
+      const entry = getMakeHumanEntryById(id);
+      return entry && entry.category !== "skins" && entry.category !== "bodies" && entry.objPath;
+    });
+    if (wearableIds.length === 0) {
+      setMakehumanWearablesGroup(null);
+      return;
+    }
+    let cancelled = false;
+    const container = new THREE.Group();
+    container.name = "MakeHumanWearablesOverlay";
+    void Promise.all(
+      wearableIds.map(async (id) => {
+        const entry = getMakeHumanEntryById(id);
+        if (!entry) return null;
+        return loadMakeHumanWearableGroup(entry, makehumanNorm);
+      }),
+    ).then((loaded) => {
+      if (cancelled) return;
+      for (const item of loaded) {
+        if (item) container.add(item);
+      }
+      setMakehumanWearablesGroup(container);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [equippedMakehumanIds, makehumanNorm]);
 
   // Built-in default avatar: GitHub RuthAndRoth/Max (SL Bento)
   // Renders built-in sculpted SL Bento rig immediately, then upgrades in-place to GitHub RuthAndRoth/Max .dae/.glb when available.
   useEffect(() => {
-    if (resolvedExternalVrmUrl || !useSlBuiltinAvatar) {
+    if (resolvedExternalVrmUrl || makehumanBodyId || !useSlBuiltinAvatar) {
       if (ruthMaxRigRef.current) {
         ruthMaxRigRef.current.dispose();
         ruthMaxRigRef.current = null;
@@ -1456,10 +1532,19 @@ export function VrmAvatar({
   }, [vrmInstance, avatarStyle]);
 
   if (!vrmInstance) {
+    if (makehumanBodyId && makehumanGroup) {
+      return (
+        <group name="MakeHumanAvatarRoot" userData={{ isAvatar: true }}>
+          <primitive object={makehumanGroup} />
+          {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
+        </group>
+      );
+    }
     if (useSlBuiltinAvatar && ruthMaxRig) {
       return (
         <group ref={slBuiltinGroupRef} name="SlBuiltinAvatarRoot" userData={{ isAvatar: true }}>
           <primitive object={ruthMaxRig.root} />
+          {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
         </group>
       );
     }
@@ -1480,6 +1565,7 @@ export function VrmAvatar({
   return (
     <group name="VrmAvatarRoot" userData={{ isAvatar: true }}>
       <primitive object={vrmInstance.scene} />
+      {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
     </group>
   );
 }

@@ -8,6 +8,7 @@ export interface MakeHumanAssetEntry {
   mhmatPath?: string;
   mhcloPath?: string;
   diffusePath?: string;
+  defaultWearables?: readonly string[];
   license: "CC0-1.0";
 }
 
@@ -25,12 +26,52 @@ export function getMakeHumanCategoryDir(category: MakeHumanAssetCategory): strin
 }
 
 export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
-  // Bodies
+  // Bodies (MakeHuman base & character presets)
   {
     id: "mh-base-body",
     name: "MakeHuman Base Body",
     category: "bodies",
     objPath: "bodies/mh_base_body.obj",
+    defaultWearables: ["mh-skin-default"],
+    license: "CC0-1.0",
+  },
+  {
+    id: "mh-body-viking",
+    name: "MakeHuman Viking Warrior",
+    category: "bodies",
+    objPath: "bodies/mh_base_body.obj",
+    defaultWearables: [
+      "mh-skin-viking-tattoos",
+      "mh-viking-tunic",
+      "mh-viking-pants",
+      "mh-viking-boots",
+      "mh-hair-scalp-viking",
+      "mh-eyebrows-viking",
+    ],
+    license: "CC0-1.0",
+  },
+  {
+    id: "mh-body-casual-male",
+    name: "MakeHuman Casual Male",
+    category: "bodies",
+    objPath: "bodies/mh_base_body.obj",
+    defaultWearables: ["mh-skin-default", "mh-male-tshirt", "mh-loose-pants"],
+    license: "CC0-1.0",
+  },
+  {
+    id: "mh-body-casual-female",
+    name: "MakeHuman Casual Female",
+    category: "bodies",
+    objPath: "bodies/mh_base_body.obj",
+    defaultWearables: ["mh-skin-default", "mh-female-tshirt", "mh-loose-pants"],
+    license: "CC0-1.0",
+  },
+  {
+    id: "mh-body-lab-scientist",
+    name: "MakeHuman Lab Scientist",
+    category: "bodies",
+    objPath: "bodies/mh_base_body.obj",
+    defaultWearables: ["mh-skin-default", "mh-male-labcoat", "mh-loose-pants"],
     license: "CC0-1.0",
   },
   // Skins
@@ -45,7 +86,8 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     id: "mh-skin-viking-tattoos",
     name: "Viking Tattoos Skin",
     category: "skins",
-    mhmatPath: "skins/skin_viking_tattoos/viking_tattoos.mhmat",
+    mhmatPath: "skins/skin_viking_tattoos/viking_male.mhmat",
+    diffusePath: "skins/skin_viking_tattoos/viking_male_diffuse.png",
     license: "CC0-1.0",
   },
   // Clothes (Male / Female / Footwear)
@@ -127,6 +169,16 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     diffusePath: "clothes/boots_viking/BootsViking.png",
     license: "CC0-1.0",
   },
+  {
+    id: "mh-watch",
+    name: "Wrist Watch",
+    category: "clothes",
+    objPath: "clothes/watch/wristwatch.obj",
+    mhcloPath: "clothes/watch/wristwatch.mhclo",
+    mhmatPath: "clothes/watch/wristwatch.mhmat",
+    diffusePath: "clothes/watch/Watch.png",
+    license: "CC0-1.0",
+  },
   // Hair
   {
     id: "mh-hair-scalp-viking",
@@ -135,6 +187,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     objPath: "hair/scalp_viking/scalpviking.obj",
     mhcloPath: "hair/scalp_viking/scalpviking.mhclo",
     mhmatPath: "hair/scalp_viking/scalpviking.mhmat",
+    diffusePath: "hair/scalp_viking/scalpVKG.png",
     license: "CC0-1.0",
   },
   // Eyes

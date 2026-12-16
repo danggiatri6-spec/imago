@@ -76,6 +76,7 @@ export interface SlCameraControllerProps {
   outfitTheme?: OutfitThemeId;
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
+  equippedMakehumanIds?: string[];
   hiddenVrmMeshIds?: string[];
   manualGesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -189,6 +190,7 @@ export function SlCameraController({
   outfitTheme = "original",
   baseOutfitEquipped = true,
   accessories = [],
+  equippedMakehumanIds = [],
   hiddenVrmMeshIds = [],
   manualGesture,
   expression,
@@ -1261,6 +1263,7 @@ export function SlCameraController({
             outfitTheme={outfitTheme}
             baseOutfitEquipped={baseOutfitEquipped}
             accessories={accessories}
+            equippedMakehumanIds={equippedMakehumanIds}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             gesture={activeGesture}
             expression={expression}
