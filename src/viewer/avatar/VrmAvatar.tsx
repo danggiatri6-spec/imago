@@ -807,7 +807,7 @@ export function VrmAvatar({
     setRuthMaxRig(builtinRig);
     onMetaLoaded?.({
       title: `RuthAndRoth/Max (${effectiveRuthMaxVariant})`,
-      version: "SL Bento · CC-BY-4.0",
+      version: "unknown",
       authors: [RUTH_MAX_GITHUB_REPO],
     });
     onStateChange?.("loaded");
@@ -989,15 +989,17 @@ export function VrmAvatar({
       );
     };
 
-    const isBlobUrl = vrmUrl.startsWith("blob:");
-    const cached = !isBlobUrl ? worldAssetCache.get(vrmUrl) : null;
+    const externalUrl = resolvedExternalVrmUrl;
+    if (!externalUrl) return;
+    const isBlobUrl = externalUrl.startsWith("blob:");
+    const cached = !isBlobUrl ? worldAssetCache.get(externalUrl) : null;
 
     if (cached) {
       onStateChange?.("loading");
       parseBuffer(cached);
     } else {
       onStateChange?.("loading");
-      fetch(resolvedExternalVrmUrl, { signal: controller.signal })
+      fetch(externalUrl, { signal: controller.signal })
         .then(async (response) => {
           if (!response.ok) {
             throw new Error(`VRM asset returned HTTP ${response.status}`);
@@ -1005,7 +1007,7 @@ export function VrmAvatar({
           const buffer = await response.arrayBuffer();
           if (cancelled) return;
           if (!isBlobUrl) {
-            worldAssetCache.set(resolvedExternalVrmUrl, buffer);
+            worldAssetCache.set(externalUrl, buffer);
           }
           parseBuffer(buffer);
         })
