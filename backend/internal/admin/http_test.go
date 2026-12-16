@@ -25,7 +25,8 @@ func TestEffectiveRoleUsesCurrentServerEntitlement(t *testing.T) {
 }
 
 func TestRoleAssignmentDoesNotAllowAdminEscalation(t *testing.T) {
-	for _, role := range []string{"admin","super_admin","owner",""} {
-		if role == "creator" || role == "player" { t.Fatalf("unexpected accepted role %q",role) }
+	for _, role := range []string{"admin","super_admin","owner","", "moderator"} {
+		if canAssignRole(role) { t.Fatalf("role %q must not be assignable through user management",role) }
 	}
+	if !canAssignRole("creator") || !canAssignRole("player") { t.Fatal("Creator and Player must remain assignable") }
 }
