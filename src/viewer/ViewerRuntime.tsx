@@ -66,7 +66,6 @@ import {
 } from "./avatar/avatarStyleConverter";
 import { SocialChatVoicePanel } from "./social/SocialChatVoicePanel";
 import { resolveChatFaceFocusTarget, type ChatPartnerTarget } from "./social/chatFocusPolicy";
-import { DesktopRightJoystick } from "./controls/DesktopRightJoystick";
 import {
   MobileTouchOverlay,
   createEmptyMobileTouchInput,
@@ -390,10 +389,8 @@ function resolveInRealmWaterTint(
 export function ViewerRuntime({
   worldId,
   title,
-  isDemo = false,
   manifest = DEFAULT_DEMO_SCENE,
   budget = DEFAULT_PERFORMANCE_BUDGET,
-  allowFirstPerson = true,
   showHud = true,
   defaultVrmUrl = null,
   sessionUserId = null,
@@ -520,7 +517,7 @@ export function ViewerRuntime({
   const showroomRole = useShowroomSelector((s) => s.role);
   const showroomPerms = useShowroomSelector((s) => s.permissions);
   const ruthMaxVariant = useShowroomSelector((s) => s.ruthMaxVariant);
-  const creatorModeEnabled = showroomPerms.allowCreateObjects;
+  const creatorModeEnabled = useShowroomSelector((s) => s.creatorModeActive);
   const [importedGlbAssets, setImportedGlbAssets] = useState<ImportedGlbAsset[]>(() => initialPrefs?.importedGlbAssets ?? []);
   const [proximityTarget, setProximityTarget] = useState<ScenePrimitiveSpec | null>(null);
   const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
@@ -582,7 +579,7 @@ export function ViewerRuntime({
   const baselineTrackerRef = useRef<PerformanceBaselineTracker>(new PerformanceBaselineTracker(60));
   const [perfBaseline, setPerfBaseline] = useState<PerformanceBaselineSnapshot | null>(null);
   const [underwaterState, setUnderwaterState] = useState<UnderwaterCameraState | null>(null);
-  const [underwaterPreset] = useState<UnderwaterOpticalPresetId>(
+  const [underwaterPreset, setUnderwaterPreset] = useState<UnderwaterOpticalPresetId>(
     initialPrefs?.underwaterPreset ?? "tropical-clear",
   );
   const [trustedSession] = useState<TrustedSessionUser | null>(() =>
@@ -591,14 +588,14 @@ export function ViewerRuntime({
   const [worldVisibility] = useState<WorldVisibility>(() =>
     typeof window === "undefined" ? "public" : loadSyncedWorldVisibility(title),
   );
-  const [multiplayerEnabled] = useState(
+  const [multiplayerEnabled, setMultiplayerEnabled] = useState(
     initialPrefs?.multiplayerEnabled ?? true,
   );
   const [, setRemotePeerCount] = useState(0);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishInviteCode, setPublishInviteCode] = useState("WORLD-2026");
   const [publishReport, setPublishReport] = useState<CreatorPublishReport | null>(null);
-  const [publishedAtIso, setPublishedAtIso] = useState<string | null>(() =>
+  const [, setPublishedAtIso] = useState<string | null>(() =>
     typeof window === "undefined" ? null : (loadPublishedRecord(title)?.publishedAtIso ?? null),
   );
   const [metrics, setMetrics] = useState<RenderMetrics>({
@@ -1700,7 +1697,6 @@ export function ViewerRuntime({
         return;
       }
       if (
-        slBottomPopover ||
         envPanelOpen ||
         cameraPanelOpen ||
         spacePanelOpen ||
@@ -3956,7 +3952,7 @@ export function ViewerRuntime({
                     setSelfBodyEditorOpen(true);
                     break;
                   case "me.appearance.outfit":
-                    setAvatarStudioTabRequest({ tab: "wardrobe", nonce: Date.now() });
+                    setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
                     setAvatarStudioOpen(true);
                     break;
                   case "me.appearance.hover":
@@ -4519,7 +4515,7 @@ export function ViewerRuntime({
             userOwnedItemCount={filterUserPlacedObjects(placedObjects, trustedSession?.userId).length}
             creatorModeEnabled={creatorModeEnabled}
             onToggleCreatorMode={(enabled) => {
-              setCreatorModeEnabled(enabled);
+              showroomStore.setCreatorModeActive(enabled);
               if (!enabled && slCameraMode === "alt-zoom") {
                 setSlCameraMode("follow");
               }
