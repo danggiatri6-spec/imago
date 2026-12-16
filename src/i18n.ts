@@ -3,7 +3,7 @@ export type AppLanguage = "en" | "zh-CN";
 const LANGUAGE_STORAGE_KEY = "imago_ui_language_v1";
 let currentLanguage: AppLanguage = "en";
 
-export function setCurrentAppLanguage(language: AppLanguage): void { currentLanguage = language; }
+export function setCurrentAppLanguage(language: AppLanguage): void { currentLanguage = language; if (typeof window !== "undefined") window.dispatchEvent(new Event("imago-language-change")); }
 export function getCurrentAppLanguage(): AppLanguage { return currentLanguage; }
 export function t(value: string): string { return translate(currentLanguage, value); }
 
