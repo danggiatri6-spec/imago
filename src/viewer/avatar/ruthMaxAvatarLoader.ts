@@ -89,6 +89,8 @@ export interface RuthMaxRigInstance {
     hips: THREE.Object3D | null;
     rightHand: THREE.Object3D | null;
     leftHand: THREE.Object3D | null;
+    leftFoot: THREE.Object3D | null;
+    rightFoot: THREE.Object3D | null;
   };
   skinMaterials: THREE.MeshStandardMaterial[];
   outfitMaterials: THREE.MeshStandardMaterial[];
@@ -433,6 +435,8 @@ function normalizeLoadedRuthMaxScene(
       hips: bones.pelvis ?? null,
       rightHand: bones.rightHand ?? null,
       leftHand: bones.leftHand ?? null,
+      leftFoot: bones.leftFoot ?? null,
+      rightFoot: bones.rightFoot ?? null,
     },
     skinMaterials,
     outfitMaterials,
@@ -895,6 +899,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
       hips: mPelvis,
       rightHand: rightArm.wrist,
       leftHand: leftArm.wrist,
+      leftFoot: leftLeg.ankle,
+      rightFoot: rightLeg.ankle,
     },
     skinMaterials: [skinMat],
     outfitMaterials: [topMat, bottomMat],

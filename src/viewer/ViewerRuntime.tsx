@@ -1004,7 +1004,9 @@ export function ViewerRuntime({
   const [vrmaPlaying, setVrmaPlaying] = useState(true);
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>(initialPrefs?.outfitTheme ?? "original");
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
-  const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(initialPrefs?.accessories ?? ["cat-ears"]);
+  const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(
+    initialPrefs?.accessories ?? ["hair-bob", "sneakers", "cat-ears"],
+  );
   const [nativeWearables, setNativeWearables] = useState<VrmNativeWearableMesh[]>([]);
   const [hiddenVrmMeshIds, setHiddenVrmMeshIds] = useState<string[]>([]);
   const vrmaBlobUrlRef = useRef<string | null>(null);

@@ -94,7 +94,79 @@ function buildAccessoryMeshGroup(
   const primary = new THREE.Color(primaryHex);
   const accent = new THREE.Color(accentHex);
 
-  if (id === "cat-ears") {
+  if (id === "hair-bob" || id === "hair-long") {
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: "#231b18",
+      roughness: 0.46,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
+    const isLong = id === "hair-long";
+    // Crown cap
+    const crown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.112, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      hairMat,
+    );
+    crown.position.set(0, 0.088, -0.008);
+    crown.scale.set(1.0, 1.04, 1.08);
+    // Back volume
+    const back = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.106, isLong ? 0.145 : 0.115, isLong ? 0.38 : 0.18, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9),
+      hairMat,
+    );
+    back.position.set(0, isLong ? -0.08 : 0.02, -0.015);
+    group.add(crown, back);
+    // Side locks framing face
+    for (const side of [-1, 1]) {
+      const lock = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.026, isLong ? 0.28 : 0.12, 6, 12),
+        hairMat,
+      );
+      lock.position.set(side * 0.092, isLong ? -0.03 : 0.04, 0.028);
+      lock.rotation.z = side * 0.08;
+      group.add(lock);
+    }
+    // Forehead bangs
+    const bangs = new THREE.Mesh(
+      new THREE.SphereGeometry(0.106, 18, 12, -Math.PI * 0.35, Math.PI * 0.7, Math.PI * 0.18, Math.PI * 0.28),
+      hairMat,
+    );
+    bangs.position.set(0, 0.092, 0.012);
+    bangs.rotation.y = Math.PI / 2;
+    group.add(bangs);
+  } else if (id === "sneakers" || id === "boots") {
+    const isBoot = id === "boots";
+    const upperMat = new THREE.MeshStandardMaterial({
+      color: isBoot ? "#1e1b18" : primary,
+      roughness: isBoot ? 0.42 : 0.55,
+      metalness: isBoot ? 0.15 : 0.05,
+    });
+    const soleMat = new THREE.MeshStandardMaterial({
+      color: isBoot ? "#0f172a" : "#f1f5f9",
+      roughness: 0.75,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: accent,
+      roughness: 0.4,
+    });
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.026, 0.245), soleMat);
+    sole.position.set(0, -0.072, 0.055);
+    const upper = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.046, 0.135, 8, 14),
+      upperMat,
+    );
+    upper.rotation.x = Math.PI / 2;
+    upper.scale.set(1.04, 1.0, 0.85);
+    upper.position.set(0, -0.045, 0.06);
+    const cuff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.052, 0.054, isBoot ? 0.14 : 0.055, 16),
+      upperMat,
+    );
+    cuff.position.set(0, isBoot ? 0.01 : -0.025, -0.005);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.014, 0.09), trimMat);
+    stripe.position.set(0, -0.052, 0.045);
+    group.add(sole, upper, cuff, stripe);
+  } else if (id === "cat-ears") {
     const outerMat = new THREE.MeshStandardMaterial({ color: "#232533", roughness: 0.45 });
     const innerMat = new THREE.MeshStandardMaterial({
       color: "#ffb4cc",
@@ -368,6 +440,7 @@ function DefaultHumanoidAvatar({
 
     for (const accId of accessories) {
       const spec = getWearableSpec(accId);
+      if (spec?.bone === "feet") continue;
       const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
       const target = anchors[spec?.bone ?? "head"];
       if (target) {
@@ -855,6 +928,24 @@ export function VrmAvatar({
     const mounted: THREE.Group[] = [];
     for (const accId of accessories) {
       const spec = getWearableSpec(accId);
+      if (spec?.bone === "feet") {
+        for (const footKey of ["leftFoot", "rightFoot"] as const) {
+          const target = rig.anchors[footKey];
+          if (!target) continue;
+          const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
+          if (isZUpBone) {
+            const adapter = new THREE.Group();
+            adapter.quaternion.setFromRotationMatrix(zUpAdapter);
+            adapter.add(grp);
+            target.add(adapter);
+            mounted.push(adapter);
+          } else {
+            target.add(grp);
+            mounted.push(grp);
+          }
+        }
+        continue;
+      }
       const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
       if (isZUpBone) {
         const adapter = new THREE.Group();
@@ -1091,11 +1182,23 @@ export function VrmAvatar({
       hips: vrmInstance.humanoid?.getNormalizedBoneNode("hips"),
       rightHand: vrmInstance.humanoid?.getNormalizedBoneNode("rightHand"),
       leftHand: vrmInstance.humanoid?.getNormalizedBoneNode("leftHand"),
+      leftFoot: vrmInstance.humanoid?.getNormalizedBoneNode("leftFoot"),
+      rightFoot: vrmInstance.humanoid?.getNormalizedBoneNode("rightFoot"),
     };
     const mounted: THREE.Group[] = [];
 
     for (const accId of accessories) {
       const spec = getWearableSpec(accId);
+      if (spec?.bone === "feet") {
+        for (const footKey of ["leftFoot", "rightFoot"] as const) {
+          const target = boneTargets[footKey];
+          if (!target) continue;
+          const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
+          target.add(grp);
+          mounted.push(grp);
+        }
+        continue;
+      }
       const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
       const target = boneTargets[spec?.bone ?? "head"];
       if (target) {

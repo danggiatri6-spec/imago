@@ -7,6 +7,10 @@ export type OutfitThemeId =
   | "sunset-kimono";
 
 export type AvatarAccessoryId =
+  | "hair-bob"
+  | "hair-long"
+  | "sneakers"
+  | "boots"
   | "cat-ears"
   | "angel-halo"
   | "witch-hat"
@@ -21,7 +25,7 @@ export type AvatarAccessoryId =
 
 export type WearableSlot = "clothing" | "accessory" | "prop";
 
-export type WearableBoneTarget = "head" | "upperChest" | "hips" | "rightHand" | "leftHand";
+export type WearableBoneTarget = "head" | "upperChest" | "hips" | "rightHand" | "leftHand" | "feet";
 
 export interface FreeVrmPreset {
   id: string;
@@ -130,6 +134,11 @@ export const OUTFIT_THEMES: OutfitThemePreset[] = [
 ];
 
 export const AVATAR_ACCESSORIES: AvatarAccessorySpec[] = [
+  // Hair & Footwear
+  { id: "hair-bob", label: "利落短发", slot: "clothing", bone: "head" },
+  { id: "hair-long", label: "垂顺长发", slot: "clothing", bone: "head" },
+  { id: "sneakers", label: "运动板鞋", slot: "clothing", bone: "feet" },
+  { id: "boots", label: "机能短靴", slot: "clothing", bone: "feet" },
   // Modular 3D Clothing Garments
   { id: "cape-cloak", label: "星夜披风", slot: "clothing", bone: "upperChest" },
   { id: "pleated-skirt", label: "学院百褶裙", slot: "clothing", bone: "hips" },
