@@ -62,6 +62,7 @@ export interface SlMenuItemNode {
   shortcut?: string;
   actionId?: SlActionId;
   creatorOnly?: boolean;
+  disabled?: boolean;
   dividerAfter?: boolean;
   children?: SlMenuItemNode[];
 }
@@ -155,8 +156,18 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     id: "content",
     label: "Content",
     children: [
-      { id: "content-inv", label: "Inventory", shortcut: "Ctrl+I", actionId: "content.inventory" },
-      { id: "content-worn", label: "Worn Items...", actionId: "content.worn" },
+      { id: "content-search", label: "Search", shortcut: "Ctrl+F", disabled: true },
+      { id: "content-market", label: "SL Marketplace", disabled: true },
+      { id: "content-market-data", label: "L$ Market Data", disabled: true },
+      { id: "content-script-library", label: "Script Library", disabled: true },
+      { id: "content-community", label: "SL Community (blogs, forums, news)", disabled: true },
+      { id: "content-firestorm-blog", label: "Firestorm Blog", disabled: true },
+      { id: "content-primfeed", label: "Firestorm Primfeed", disabled: true },
+      { id: "content-flickr", label: "Firestorm Flickr", disabled: true },
+      { id: "content-youtube", label: "Firestorm YouTube", disabled: true },
+      { id: "content-twitter", label: "Firestorm Twitter", disabled: true },
+      { id: "content-plurk", label: "Firestorm Plurk", disabled: true },
+      { id: "content-motd", label: "Message of the day", disabled: true },
     ],
   },
   {
@@ -168,12 +179,23 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     ],
   },
   {
+    id: "rlva",
+    label: "RLVa",
+    children: [
+      { id: "rlva-top-level", label: "Show Top-level RLVa Menu", disabled: true },
+      { id: "rlva-locked-layers", label: "Hide Locked Layers", disabled: true },
+      { id: "rlva-locked-attachments", label: "Hide Locked Attachments", disabled: true },
+      { id: "rlva-shared-wear", label: "Enable Shared Wear", disabled: true },
+    ],
+  },
+  {
     id: "advanced",
     label: "Advanced",
     children: [
       { id: "adv-snapshot", label: "High-res Snapshot...", actionId: "adv.snapshot" },
       { id: "adv-stats", label: "Performance Tools / Statistics Bar", shortcut: "Ctrl+Shift+1", actionId: "adv.stats" },
       { id: "adv-shortcuts", label: "Shortcuts", actionId: "adv.shortcuts" },
+      { id: "adv-debug-settings", label: "Show Debug Settings", disabled: true },
     ],
   },
   {
@@ -181,6 +203,14 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "Developer",
     children: [
       { id: "dev-mobile", label: "Switch to Mobile UI", actionId: "adv.mobileMode" },
+      { id: "dev-console", label: "Consoles / Debug Displays", disabled: true },
+    ],
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    children: [
+      { id: "admin-god-tools", label: "God Tools", disabled: true },
     ],
   },
   {
