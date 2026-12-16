@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
 import { configureCompressedGltfLoader } from "../assets/compressedAssetLoaders";
 import { SL_BENTO_BONE_ALIASES, type CanonicalBoneId } from "./core/avatarDriver";
+import { attachMissingSlBentoBones, indexSlBentoBones } from "./core/slSkeleton";
 import { computeProceduralPose } from "./vrmPose";
 import type { VrmLiveFaceState } from "./expressionPackLibrary";
 import {
@@ -79,6 +80,8 @@ export interface RuthMaxRigInstance {
   sourceLabel: string;
   variant: RuthMaxVariant;
   bones: Partial<Record<CanonicalBoneId, THREE.Object3D>>;
+  slBones: Record<string, THREE.Object3D>;
+  bentoBoneCount: number;
   restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
   anchors: {
     head: THREE.Object3D | null;
@@ -249,6 +252,8 @@ async function discoverRuthMaxRepoPaths(signal?: AbortSignal): Promise<string[]>
 
 function mapSlBentoBones(root: THREE.Object3D): {
   bones: Partial<Record<CanonicalBoneId, THREE.Object3D>>;
+  slBones: Record<string, THREE.Object3D>;
+  bentoBoneCount: number;
   restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
 } {
   const bones: Partial<Record<CanonicalBoneId, THREE.Object3D>> = {};
@@ -353,6 +358,8 @@ function normalizeLoadedRuthMaxScene(
   root.add(wrapper);
 
   const { bones, restQuats } = mapSlBentoBones(rawScene);
+  const slBoneMap = indexSlBentoBones(rawScene);
+  attachMissingSlBentoBones(slBoneMap, uniformScale);
 
   return {
     root,
@@ -360,6 +367,8 @@ function normalizeLoadedRuthMaxScene(
     sourceLabel,
     variant,
     bones,
+    slBones: Object.fromEntries(slBoneMap),
+    bentoBoneCount: slBoneMap.size,
     restQuats,
     anchors: {
       head: bones.head ?? null,
@@ -437,11 +446,16 @@ export async function loadRuthMaxAvatarFromRepo(
   signal?: AbortSignal,
 ): Promise<RuthMaxRigInstance | null> {
   // Tier 1: Local bundled assets under public/avatars/ruth-max/
+  const rawBase =
+    typeof import.meta !== "undefined" && import.meta.env?.BASE_URL
+      ? import.meta.env.BASE_URL
+      : "/";
+  const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
   const localCandidates = [
-    `/avatars/ruth-max/${variant}.glb`,
-    `/avatars/ruth-max/${variant}.dae`,
-    "/avatars/ruth-max/max.glb",
-    "/avatars/ruth-max/max.dae",
+    `${base}avatars/ruth-max/${variant}.glb`,
+    `${base}avatars/ruth-max/${variant}.dae`,
+    `${base}avatars/ruth-max/max.glb`,
+    `${base}avatars/ruth-max/max.dae`,
   ];
   for (const localUrl of localCandidates) {
     if (signal?.aborted) return null;
@@ -805,6 +819,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   for (const [k, bone] of Object.entries(bones) as Array<[CanonicalBoneId, THREE.Object3D]>) {
     restQuats[k] = bone.quaternion.clone();
   }
+  const slBoneMap = indexSlBentoBones(root);
+  attachMissingSlBentoBones(slBoneMap, scaleH);
 
   return {
     root,
@@ -812,6 +828,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     sourceLabel: `RuthAndRoth/Max (${variant} · Built-in SL Bento)`,
     variant,
     bones,
+    slBones: Object.fromEntries(slBoneMap),
+    bentoBoneCount: slBoneMap.size,
     restQuats,
     anchors: {
       head: mHead,
