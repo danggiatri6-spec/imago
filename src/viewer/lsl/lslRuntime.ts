@@ -28,10 +28,8 @@ import type {
   LslHostCallbacks,
   LslListenerRecord,
   LslProgramAst,
-  LslRot,
   LslStmt,
   LslValue,
-  LslVector,
 } from "./lslTypes";
 
 class ReturnSignal {
@@ -969,11 +967,17 @@ export class LslScriptInstance {
       case "llJson2List": {
         try {
           const parsed = JSON.parse(lslToString(args[0]));
-          if (Array.isArray(parsed)) return parsed.map((x) => (typeof x === "object" ? JSON.stringify(x) : x));
+          const toLslJsonValue = (value: unknown): LslValue => {
+            if (value === null || value === undefined) return "";
+            if (typeof value === "boolean") return value ? 1 : 0;
+            if (typeof value === "number" || typeof value === "string") return value;
+            return JSON.stringify(value);
+          };
+          if (Array.isArray(parsed)) return parsed.map(toLslJsonValue);
           if (parsed && typeof parsed === "object") {
-            return Object.entries(parsed).flatMap(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : v]);
+            return Object.entries(parsed).flatMap(([k, v]) => [k, toLslJsonValue(v)]);
           }
-          return [parsed];
+          return [toLslJsonValue(parsed)];
         } catch {
           return [];
         }
