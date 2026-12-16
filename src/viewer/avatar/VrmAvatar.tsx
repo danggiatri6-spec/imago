@@ -824,7 +824,7 @@ export function VrmAvatar({
       setRuthMaxRig(repoRig);
       onMetaLoaded?.({
         title: repoRig.sourceLabel,
-        version: "SL Bento · CC-BY-4.0",
+        version: "unknown",
         authors: [RUTH_MAX_GITHUB_REPO],
       });
     });
