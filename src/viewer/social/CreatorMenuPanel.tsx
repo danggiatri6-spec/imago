@@ -3,8 +3,6 @@ import { useRef, useState } from "react";
 import {
   formatGlbFileSize,
   stripMeshExtension,
-  SUPPORTED_MESH_ACCEPT,
-  validateMeshFile,
   validateMeshUrl,
   type ImportedGlbAsset,
 } from "./creatorGlbImport";
