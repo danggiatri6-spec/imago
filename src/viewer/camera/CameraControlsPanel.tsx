@@ -61,8 +61,8 @@ export function CameraControlsPanel({
               style={{ textAlign: "left", fontSize: 12 }}
               onClick={() => onChangeMode(item.id)}
             >
-              <div>{item.label}</div>
-              <div style={{ fontSize: 10, opacity: 0.72, marginTop: 1 }}>{item.hint}</div>
+              <div>{t(item.label)}</div>
+              <div style={{ fontSize: 10, opacity: 0.72, marginTop: 1 }}>{t(item.hint)}</div>
             </button>
           ))}
         </div>
@@ -91,7 +91,7 @@ export function CameraControlsPanel({
             ))}
           </div>
           <p className="muted" style={{ fontSize: 11, margin: "5px 0 0" }}>
-            左键拖拽旋转视角 · 滚轮拉到最近自动切入第一人称
+            {t("左键拖拽旋转视角 · 滚轮拉到最近自动切入第一人称")}
           </p>
         </div>
       )}
