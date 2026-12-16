@@ -403,6 +403,12 @@ export function ViewerRuntime({
   onCaptureWorldScreenshot,
   onSelectObject,
 }: ViewerRuntimeProps) {
+  const [, forceLanguageRender] = useState(0);
+  useEffect(() => {
+    const onLanguageChange = () => forceLanguageRender((value) => value + 1);
+    window.addEventListener("imago-language-change", onLanguageChange);
+    return () => window.removeEventListener("imago-language-change", onLanguageChange);
+  }, []);
   const initialPrefs = useMemo(
     () =>
       loadUserPreferences(
