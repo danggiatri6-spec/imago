@@ -285,6 +285,22 @@ export function SlDesktopShell({
             <span className="fs-clock-chip" title="Imago Local Time">
               {clockText}
             </span>
+            <select
+              className="fs-status-chip"
+              aria-label={t("Interface language")}
+              title={t("Interface language")}
+              value={uiLanguage}
+              onChange={(event) => {
+                const next = event.target.value as AppLanguage;
+                setUiLanguage(next);
+                setCurrentAppLanguage(next);
+                saveAppLanguage(next);
+              }}
+              style={{ maxWidth: 94, padding: "3px 5px", background: "#17212b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 5 }}
+            >
+              <option value="en">English</option>
+              <option value="zh-CN">简体中文</option>
+            </select>
 
             {role === "creator" && (
               <button
