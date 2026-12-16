@@ -4,6 +4,12 @@ import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
 import { configureCompressedGltfLoader } from "../assets/compressedAssetLoaders";
 import { SL_BENTO_BONE_ALIASES, type CanonicalBoneId } from "./core/avatarDriver";
 import { attachMissingSlBentoBones, indexSlBentoBones } from "./core/slSkeleton";
+import {
+  getCachedSlBvhClip,
+  preloadCoreSlAnimations,
+  preloadSlBvhClip,
+  sampleSlBvhQuaternions,
+} from "./core/slBvhLoader";
 import { computeProceduralPose } from "./vrmPose";
 import type { VrmLiveFaceState } from "./expressionPackLibrary";
 import {
@@ -989,10 +995,36 @@ export function applySlBentoPoseFrame(
   smoothAlpha: number,
   liveFace?: VrmLiveFaceState | null,
 ): void {
-  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
   const alpha = Math.max(0.05, Math.min(1, smoothAlpha));
   const isBuiltinDownArms = rig.source === "builtin-bento";
   const isZUpCollada = rig.source === "local-asset" || rig.source === "github-dae";
+
+  if (isZUpCollada) {
+    preloadCoreSlAnimations();
+    const bvhClip = getCachedSlBvhClip(gesture);
+    if (!bvhClip) {
+      void preloadSlBvhClip(gesture);
+    } else {
+      const bvhQuats = sampleSlBvhQuaternions(bvhClip, reducedMotion ? elapsedSec * 0.25 : elapsedSec, "sl-zup");
+      const faceW = liveFace?.activeWeight ?? 0;
+      for (const [id, q] of Object.entries(bvhQuats) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
+        if (id === "pelvis") continue;
+        const bone = rig.bones[id];
+        const rest = rig.restQuats[id];
+        if (!bone || !rest) continue;
+        _targetQuat.copy(rest).multiply(q);
+        if (id === "head" && faceW > 0.001 && liveFace) {
+          _poseEuler.set(0, liveFace.headPitch * faceW, liveFace.headYaw * faceW, "ZXY");
+          _deltaQuat.setFromEuler(_poseEuler);
+          _targetQuat.multiply(_deltaQuat);
+        }
+        bone.quaternion.slerp(_targetQuat, alpha);
+      }
+      return;
+    }
+  }
+
+  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
 
   const applyBone = (
     id: CanonicalBoneId,
