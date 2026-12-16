@@ -10,6 +10,7 @@ import {
   type AvatarStyleConfig,
 } from "./avatarStyleConverter";
 import { RUTH_MAX_PRESETS } from "./ruthMaxAvatarLoader";
+import { MAKEHUMAN_CATALOGUE, getMakeHumanEntryById } from "./makehumanCatalogue";
 import {
   AVATAR_ACCESSORIES,
   FREE_VRM_AVATARS,
@@ -27,6 +28,8 @@ export interface AvatarStudioCaptureOverlayProps {
   avatarStyle: AvatarStyleConfig;
   onChangeAvatarStyle: (next: AvatarStyleConfig) => void;
   activeOutfitTheme: OutfitThemeId;
+  equippedMakehumanIds: string[];
+  bodyShape: { heightScale: number; widthScale: number };
   onChangeOutfitTheme: (theme: OutfitThemeId) => void;
   baseOutfitEquipped: boolean;
   onToggleBaseOutfit: () => void;
@@ -89,6 +92,8 @@ export function AvatarStudioCaptureOverlay({
   avatarStyle,
   onChangeAvatarStyle,
   activeOutfitTheme,
+  equippedMakehumanIds,
+  bodyShape,
   onChangeOutfitTheme,
   baseOutfitEquipped,
   onToggleBaseOutfit,
@@ -124,6 +129,17 @@ export function AvatarStudioCaptureOverlay({
   if (!open) return null;
 
   const lightingActive = studioLighting.preset !== "off";
+
+  const equippedMakehuman = equippedMakehumanIds
+    .map((id) => getMakeHumanEntryById(id))
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+  const makeHumanGroups = [
+    { label: "Skin / 皮肤", items: equippedMakehuman.filter((entry) => entry.category === "skins") },
+    { label: "Hair / 头发", items: equippedMakehuman.filter((entry) => entry.category === "hair") },
+    { label: "Clothes / 衣服与鞋", items: equippedMakehuman.filter((entry) => entry.category === "clothes") },
+    { label: "Eyes / 眼部", items: equippedMakehuman.filter((entry) => entry.category === "eyes") },
+  ];
+  const wornAccessories = AVATAR_ACCESSORIES.filter((item) => equippedAccessories.includes(item.id));
 
   const handleCycleLighting = () => {
     const order = Object.keys(STUDIO_LIGHTING_PRESETS) as StudioLightingPresetId[];
@@ -171,6 +187,55 @@ export function AvatarStudioCaptureOverlay({
       >
         ← 返回
       </button>
+
+      {activeTab === "outfit" && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            position: "fixed",
+            left: 12,
+            top: 58,
+            width: "min(270px, calc(100vw - 96px))",
+            maxHeight: "42vh",
+            overflowY: "auto",
+            padding: 12,
+            borderRadius: 14,
+            background: "rgba(15, 23, 42, 0.86)",
+            border: "1px solid rgba(255,255,255,0.18)",
+            color: "#f8fafc",
+            backdropFilter: "blur(12px)",
+            pointerEvents: "auto",
+            fontSize: 11,
+          }}
+        >
+          <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>My Outfit（我的装扮）</strong>
+          <div style={{ display: "grid", gridTemplateColumns: "74px 1fr", gap: "5px 8px" }}>
+            <span style={{ color: "#94a3b8" }}>Shape / 体型</span>
+            <span>身高 {(bodyShape.heightScale * 100).toFixed(0)}% · 体宽 {(bodyShape.widthScale * 100).toFixed(0)}%</span>
+            <span style={{ color: "#94a3b8" }}>Skin / 肤色</span>
+            <span>{SKIN_TONE_HEX[avatarStyle.skinTone]?.label ?? avatarStyle.skinTone}</span>
+            <span style={{ color: "#94a3b8" }}>Texture / 画风</span>
+            <span>{AVATAR_STYLE_SPECS[avatarStyle.style].label}</span>
+            <span style={{ color: "#94a3b8" }}>Base Outfit</span>
+            <span>{baseOutfitEquipped ? "已穿戴" : "未穿戴"}</span>
+            <span style={{ color: "#94a3b8" }}>配色</span>
+            <span>{OUTFIT_THEMES.find((item) => item.id === activeOutfitTheme)?.label ?? "原始"}</span>
+            <span style={{ color: "#94a3b8" }}>配饰</span>
+            <span>{wornAccessories.map((item) => item.label).join("、") || "无"}</span>
+            <span style={{ color: "#94a3b8" }}>VRM 部件</span>
+            <span>{nativeWearables.filter((mesh) => !hiddenVrmMeshIds.includes(mesh.id)).map((mesh) => mesh.name).join("、") || "无"}</span>
+          </div>
+          {makeHumanGroups.filter((group) => group.items.length > 0).map((group) => (
+            <div key={group.label} style={{ marginTop: 8 }}>
+              <span style={{ color: "#94a3b8" }}>{group.label}：</span>
+              <span>{group.items.map((item) => item.name).join("、")}</span>
+            </div>
+          ))}
+          {equippedMakehuman.length === 0 && wornAccessories.length === 0 && !baseOutfitEquipped && (
+            <div style={{ marginTop: 8, color: "#94a3b8" }}>当前没有穿戴额外的 MakeHuman 服装或配饰。</div>
+          )}
+        </div>
+      )}
 
       {/* Right Vertical Translucent Tool Rail */}
       <div
