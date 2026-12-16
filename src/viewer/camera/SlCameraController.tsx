@@ -964,7 +964,7 @@ export function SlCameraController({
       avatarGroupRef.current.rotation.order = "YXZ";
       avatarGroupRef.current.rotation.y = yawRef.current;
       avatarGroupRef.current.rotation.x = isAvatarFlying
-        ? (isMoving ? -1.36 : -1.15)
+        ? (isMoving ? -1.28 : -0.18)
         : isSitting
           ? 0
           : activeStance === "prone"
@@ -1008,7 +1008,7 @@ export function SlCameraController({
       camera.position.lerp(desiredCamPos.current, alpha);
       camera.lookAt(desiredTarget.current);
     } else if (cameraMode === "follow") {
-      const flyPitch = isAvatarFlying ? (isMoving ? -1.36 : -1.15) : 0;
+      const flyPitch = isAvatarFlying ? (isMoving ? -1.28 : -0.18) : 0;
       const avatarGroupY =
         posRef.current.y + stanceOffsetRef.current + jumpHeightRef.current + (isAvatarFlying ? 0.45 : 0);
       const torsoDist = 0.92;

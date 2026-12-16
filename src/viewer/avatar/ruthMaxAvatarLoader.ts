@@ -1015,10 +1015,10 @@ export function applySlBentoPoseFrame(
 
   const headPose = pose.head ?? { x: 0, y: 0, z: 0 };
   const faceW = liveFace?.activeWeight ?? 0;
-  const flyPitch = gesture === "fly" ? 0.85 : 0;
+  // vrmPose.ts already tilts head.x = -0.78 during "fly" to look forward in SL Z-up space
   applyBone(
     "head",
-    headPose.x + flyPitch + (liveFace?.headPitch ?? 0) * faceW,
+    headPose.x + (liveFace?.headPitch ?? 0) * faceW,
     headPose.y + (liveFace?.headYaw ?? 0) * faceW,
     headPose.z + (liveFace?.headRoll ?? 0) * faceW,
   );
