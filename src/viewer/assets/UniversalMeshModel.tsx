@@ -306,9 +306,9 @@ export function UniversalMeshModel({ url, fileName, accentHex = "#38bdf8" }: Uni
             const key = baseNameLower(requestName);
             const exact = textureUrlByName.get(key);
             if (exact) return exact;
-            const stem = key.replace(/\\.[^.]+$/, "");
+            const stem = key.replace(/\.[^.]+$/, "");
             for (const [fileName, localUrl] of textureUrlByName.entries()) {
-              if (fileName.replace(/\\.[^.]+$/, "") === stem) return localUrl;
+              if (fileName.replace(/\.[^.]+$/, "") === stem) return localUrl;
             }
             return requestUrl;
           });
