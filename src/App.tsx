@@ -31,6 +31,7 @@ import {
   type CustomSimRecord,
 } from "./services/customSimsStore";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
+import { loadAppLanguage, saveAppLanguage, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
   { children: ReactNode; onBack: () => void },
@@ -74,6 +75,8 @@ function getInitials(name: string): string {
 }
 
 export default function App() {
+  const [language, setLanguage] = useState<AppLanguage>(() => loadAppLanguage());
+  const t = useCallback((value: string) => translate(language, value), [language]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [spaces, setSpaces] = useState<WorldSummary[]>(apiEnabled ? [] : DEMO_WORLDS);
@@ -367,10 +370,10 @@ export default function App() {
         <a className="brand" href="/" aria-label="WORLD home">
           WORLD<span>.</span>
         </a>
-        <nav aria-label="Main navigation">
-          <a href="#discover">Discover</a>
-          <a href="#creators">Creators</a>
-          <a href="#about">About</a>
+        <nav aria-label={language === "zh-CN" ? "主导航" : "Main navigation"}>
+          <a href="#discover">{t("Discover")}</a>
+          <a href="#creators">{t("Creators")}</a>
+          <a href="#about">{t("About")}</a>
           {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>管理后台</button>}
           <button
             type="button"
@@ -465,17 +468,17 @@ export default function App() {
       <section className="discover" id="discover" aria-busy={apiState === "loading"}>
         <div className="section-heading">
           <div>
-            <p className="eyebrow">THE UNIVERSE</p>
-            <h2>Places to explore</h2>
+            <p className="eyebrow">{t("THE UNIVERSE")}</p>
+            <h2>{t("Places to explore")}</h2>
           </div>
           <span className="muted">
             {apiState === "connected"
-              ? "Live world catalogue"
+              ? t("Live world catalogue")
               : apiState === "loading"
-                ? "Connecting to WORLD API…"
+                ? t("Connecting to WORLD API…")
                 : apiState === "error"
-                  ? "API unavailable"
-                  : "Local preview catalogue"}
+                  ? t("API unavailable")
+                  : t("Local preview catalogue")}
           </span>
         </div>
 
@@ -487,9 +490,9 @@ export default function App() {
             id="space-search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by name, tag, or description"
+            placeholder={t("Search by name, tag, or description")}
           />
-          <div className="filters" aria-label="Filter by category">
+          <div className="filters" aria-label={language === "zh-CN" ? "按类别筛选" : "Filter by category"}>
             {WORLD_CATEGORIES.map((item) => (
               <button
                 type="button"
@@ -506,7 +509,7 @@ export default function App() {
 
         {apiState === "error" && (
           <div className="api-notice" role="alert">
-            <span>{apiErrorMessage ?? "Could not load live worlds."}</span>
+            <span>{apiErrorMessage ?? t("Could not load live worlds.")}</span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
               Retry
             </button>
@@ -514,7 +517,7 @@ export default function App() {
         )}
 
         <p className="muted" role="status">
-          {filteredSpaces.length} {filteredSpaces.length === 1 ? "world" : "worlds"} shown
+          {language === "zh-CN" ? `显示 ${filteredSpaces.length} 个世界` : `${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown`}
         </p>
 
         <div className="space-grid" aria-live="polite">
@@ -541,7 +544,7 @@ export default function App() {
                     }
                   />
                   <span className="card-shot-badge">
-                    {capturedThumbs[space.id] ? "📸 实景截图" : "📸 3D 预览"}
+                    {t(capturedThumbs[space.id] ? "📸 实景截图" : "📸 3D 预览")}
                   </span>
                 </div>
               ) : (
@@ -552,7 +555,7 @@ export default function App() {
               <div className="card-meta">
                 <div>
                   <h3>{space.title}</h3>
-                  <p>{space.category ?? "Community"}</p>
+                  <p>{t(space.category ?? "Community")}</p>
                 </div>
                 <span className="coming">{space.id.startsWith("sim-") ? "SIM" : space.isDemo ? "demo" : space.status}</span>
               </div>
@@ -560,7 +563,7 @@ export default function App() {
             </button>
           ))}
           {apiState !== "loading" && filteredSpaces.length === 0 && (
-            <p className="empty-state">No public worlds match this search yet.</p>
+            <p className="empty-state">{t("No public worlds match this search yet.")}</p>
           )}
         </div>
 
@@ -572,7 +575,7 @@ export default function App() {
               onClick={() => void handleLoadMore()}
               disabled={loadingMore}
             >
-              {loadingMore ? "Loading more worlds…" : "Load more worlds"}
+              {loadingMore ? t("Loading more worlds…") : t("Load more worlds")}
             </button>
           </div>
         )}
@@ -666,7 +669,7 @@ export default function App() {
             </div>
 
             <div className="world-detail-copy">
-              <p>{worldDetail?.description ?? selectedSpace.description ?? "No description provided."}</p>
+              <p>{worldDetail?.description ?? selectedSpace.description ?? t("No description provided.")}</p>
               <div className="preview-controls">
                 <button
                   type="button"
@@ -674,45 +677,45 @@ export default function App() {
                   onClick={() => setPreviewExpanded((expanded) => !expanded)}
                   aria-pressed={previewExpanded}
                 >
-                  {previewExpanded ? "Compact preview" : "Expand preview"}
+                  {t(previewExpanded ? "Compact preview" : "Expand preview")}
                 </button>
               </div>
               <dl>
                 <div>
-                  <dt>Status</dt>
+                  <dt>{t("Status")}</dt>
                   <dd>{worldDetail?.status ?? selectedSpace.status}</dd>
                 </div>
                 <div>
-                  <dt>Visibility</dt>
+                  <dt>{t("Visibility")}</dt>
                   <dd>{worldDetail?.visibility ?? selectedSpace.visibility}</dd>
                 </div>
                 <div>
-                  <dt>Creator</dt>
+                  <dt>{t("Creator")}</dt>
                   <dd>
                     {worldDetail?.creator?.displayName ??
                       worldDetail?.creatorId ??
-                      "Creator profile unavailable"}
+                      t("Creator profile unavailable")}
                   </dd>
                 </div>
                 {selectedObject && (
                   <div>
-                    <dt>Selected Object</dt>
+                    <dt>{t("Selected Object")}</dt>
                     <dd>
                       {selectedObject.label ?? selectedObject.id} ({selectedObject.type})
                     </dd>
                   </div>
                 )}
               </dl>
-              {detailState === "loading" && <p role="status">Loading world details…</p>}
+              {detailState === "loading" && <p role="status">{t("Loading world details…")}</p>}
               {detailState === "error" && (
                 <p role="status">
-                  Could not retrieve additional world details. Showing catalogue metadata.
+                  {t("Could not retrieve additional world details. Showing catalogue metadata.")}
                 </p>
               )}
-              {detailState === "loaded" && <p role="status">World details loaded from WORLD API.</p>}
+              {detailState === "loaded" && <p role="status">{t("World details loaded from WORLD API.")}</p>}
               {activeIsDemo && (
                 <p className="muted">
-                  This is a local preview scene. Configure VITE_API_BASE_URL to connect live worlds.
+                  {t("This is a local preview scene. Configure VITE_API_BASE_URL to connect live worlds.")}
                 </p>
               )}
             </div>
@@ -723,11 +726,11 @@ export default function App() {
       <section className="creator-section" id="creators">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">THE PEOPLE BEHIND THE WORLDS</p>
-            <h2>Meet the creators</h2>
+            <p className="eyebrow">{t("THE PEOPLE BEHIND THE WORLDS")}</p>
+            <h2>{t("Meet the creators")}</h2>
           </div>
           <span className="muted">
-            {apiState === "connected" ? "Live creator directory" : "Featured studio partners"}
+            {apiState === "connected" ? t("Live creator directory") : t("Featured studio partners")}
           </span>
         </div>
         <div className="creator-grid">
@@ -754,8 +757,8 @@ export default function App() {
 
       <section className="creator-cta" id="creator-studio">
         <div>
-          <p className="eyebrow">MAKE SOMETHING THAT LASTS</p>
-          <h2>Your world starts here.</h2>
+          <p className="eyebrow">{t("MAKE SOMETHING THAT LASTS")}</p>
+          <h2>{t("Your world starts here.")}</h2>
           <p>
             Publish 3D scenes, upload GLB assets via signed URLs, and manage your catalog in the
             WORLD platform backend.
@@ -778,10 +781,10 @@ export default function App() {
               }
             }}
           >
-            ✨ 进入创造模式 <span>→</span>
+            {t("✨ 进入创造模式")} <span>→</span>
           </button>
           <a className="filter" href="#discover">
-            Browse Live Worlds <span>↗</span>
+            {t("Browse Live Worlds")} <span>↗</span>
           </a>
         </div>
       </section>
@@ -790,7 +793,7 @@ export default function App() {
         <span className="brand">
           WORLD<span>.</span>
         </span>
-        <span>Built for imagination.</span>
+        <span>{t("Built for imagination.")}</span>
       </footer>
 
       {selectedCreator && (
@@ -818,22 +821,22 @@ export default function App() {
                 type="button"
                 className="filter"
                 onClick={() => setSelectedCreator(null)}
-                aria-label="Close creator profile"
+                aria-label={t("Close creator profile")}
               >
                 ×
               </button>
             </div>
             <p style={{ margin: "14px 0" }}>
-              {selectedCreator.bio ?? "Spatial creator building interactive Web3D worlds."}
+              {selectedCreator.bio ?? t("Spatial creator building interactive Web3D worlds.")}
             </p>
-            {creatorLoading && <p className="muted">Refreshing creator profile…</p>}
+            {creatorLoading && <p className="muted">{t("Refreshing creator profile…")}</p>}
             <div>
               <p className="eyebrow" style={{ marginBottom: 8 }}>
-                PUBLIC WORLDS ({creatorWorlds.length})
+                {t("PUBLIC WORLDS")} ({creatorWorlds.length})
               </p>
               {creatorWorlds.length === 0 ? (
                 <p className="muted" style={{ margin: 0 }}>
-                  No public worlds loaded for this creator yet.
+                  {t("No public worlds loaded for this creator yet.")}
                 </p>
               ) : (
                 <div style={{ display: "grid", gap: 8 }}>
@@ -849,7 +852,7 @@ export default function App() {
                       }}
                     >
                       <span>{world.title}</span>
-                      <span className="muted">Open →</span>
+                      <span className="muted">{t("Open →")}</span>
                     </button>
                   ))}
                 </div>
@@ -860,11 +863,11 @@ export default function App() {
       )}
 
       {authModalOpen && (
-        <div className="auth-backdrop" role="dialog" aria-modal="true" aria-label="账号登录与注册">
+        <div className="auth-backdrop" role="dialog" aria-modal="true" aria-label={t("账号登录与注册")}>
           <div className="auth-modal">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h3 style={{ margin: 0 }}>
-                {authMode === "login" ? "登录 WORLD" : "注册 WORLD 账号"}
+                {t(authMode === "login" ? "登录 WORLD" : "注册 WORLD 账号")}
               </h3>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
                 ×
@@ -909,8 +912,8 @@ export default function App() {
                         setAuthUsername(e.target.value);
                         if (authError) setAuthError(null);
                       }}
-                      placeholder="用户名（即昵称，至少 2 个字，例如 Anna）"
-                      aria-label="用户名"
+                      placeholder={t("用户名（即昵称，至少 2 个字，例如 Anna）")}
+                      aria-label={t("用户名")}
                     />
                   </div>
                   <input
@@ -918,8 +921,8 @@ export default function App() {
                     className="auth-input"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
-                    placeholder="邮箱"
-                    aria-label="邮箱"
+                    placeholder={t("邮箱")}
+                    aria-label={t("邮箱")}
                   />
                 </>
               ) : (
@@ -929,7 +932,7 @@ export default function App() {
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
                   placeholder="邮箱"
-                  aria-label="用户名或邮箱"
+                  aria-label={t("用户名或邮箱")}
                 />
               )}
 
@@ -941,8 +944,8 @@ export default function App() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && authMode === "login") void handleSignIn();
                 }}
-                placeholder="密码（至少 12 位）"
-                aria-label="密码"
+                placeholder={t("密码（至少 12 位）")}
+                aria-label={t("密码")}
               />
 
               {authMode === "register" && (
@@ -955,8 +958,8 @@ export default function App() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleRegister();
                     }}
-                    placeholder="确认密码"
-                    aria-label="确认密码"
+                    placeholder={t("确认密码")}
+                    aria-label={t("确认密码")}
                   />
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
@@ -993,7 +996,7 @@ export default function App() {
                 style={{ flex: 1 }}
                 onClick={() => (authMode === "login" ? void handleSignIn() : handleRegister())}
               >
-                {authMode === "login" ? "立即登录" : "注册并登录"}
+                {t(authMode === "login" ? "立即登录" : "注册并登录")}
               </button>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
                 取消
@@ -1011,7 +1014,7 @@ export default function App() {
               }}
             >
               <div style={{ fontSize: 11, color: "rgba(226, 232, 240, 0.72)", lineHeight: 1.45 }}>
-                提示：每次从不同路径或新窗口打开独立 HTML 时，浏览器会隔离本地存储；可随时导出/恢复备份以保留账号与世界设置。
+                {t("提示：每次从不同路径或新窗口打开独立 HTML 时，浏览器会隔离本地存储；可随时导出/恢复备份以保留账号与世界设置。")}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button
