@@ -4,6 +4,7 @@ export type SlActionId =
   | "me.profile"
   | "me.appearance.shape"
   | "me.appearance.outfit"
+  | "me.appearance.myOutfit"
   | "me.appearance.hover"
   | "me.appearance.poseStand"
   | "me.movement.walk"
@@ -86,6 +87,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "Avatar",
     children: [
       { id: "av-profile", label: "Profile", actionId: "me.profile" },
+      { id: "av-my-outfit", label: "My Outfit（我的装扮）", actionId: "me.appearance.myOutfit" },
       { id: "av-shape", label: "Edit Shape...", actionId: "me.appearance.shape" },
       { id: "av-hover", label: "Hover Height", actionId: "me.appearance.hover" },
       {
