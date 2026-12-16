@@ -203,7 +203,6 @@ import {
   type FavoriteCategory,
   type FavoriteBodyItem,
   type FavoriteClothingItem,
-  type FavoriteTextureItem,
   type FavoriteItem,
   type FavoriteObjectItem,
   SL_PRIM_CATALOG,
@@ -2571,6 +2570,18 @@ export function ViewerRuntime({
 
   const handleApplyFavoriteBody = useCallback(
     (item: FavoriteBodyItem) => {
+      if (item.kind === "skin" && item.makehumanId) {
+        const mhId = item.makehumanId;
+        setEquippedMakehumanIds((prev) => {
+          const withoutSkins = prev.filter((id) => getMakeHumanEntryById(id)?.category !== "skins");
+          return prev.includes(mhId) ? withoutSkins : [...withoutSkins, mhId];
+        });
+        setInteractionNotice(`已更换 MakeHuman 皮肤贴图: ${item.name}`);
+        if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) {
+          handleSelectVrmUrl("makehuman://mh-base-body");
+        }
+        return;
+      }
       if (item.makehumanId) {
         const entry = getMakeHumanEntryById(item.makehumanId);
         setEquippedMakehumanIds([...(entry?.defaultWearables ?? [])]);
@@ -2586,23 +2597,7 @@ export function ViewerRuntime({
           : `已切换身体形象: ${item.name}`,
       );
     },
-    [handleSelectVrmUrl, handleResetVrm],
-  );
-
-  const handleApplyFavoriteSkin = useCallback(
-    (item: FavoriteTextureItem) => {
-      const mhId = item.makehumanId;
-      if (!mhId) return;
-      setEquippedMakehumanIds((prev) => {
-        const withoutSkins = prev.filter((id) => getMakeHumanEntryById(id)?.category !== "skins");
-        return prev.includes(mhId) ? withoutSkins : [...withoutSkins, mhId];
-      });
-      setInteractionNotice(`已更换 MakeHuman 皮肤贴图: ${item.name}`);
-      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) {
-        handleSelectVrmUrl("makehuman://mh-base-body");
-      }
-    },
-    [vrmUrl, handleSelectVrmUrl],
+    [vrmUrl, handleSelectVrmUrl, handleResetVrm],
   );
 
   const handleApplyFavoriteClothing = useCallback(
@@ -6563,7 +6558,6 @@ export function ViewerRuntime({
             onTeleportToLandmark={(x, z, label, preset) => triggerTeleport(x, z, label, preset)}
             onSaveCurrentLandmark={handleSaveCurrentLandmark}
             onSavePlaceAsLandmark={handleSavePlaceAsLandmark}
-            onApplySkin={handleApplyFavoriteSkin}
             onApplyTexture={(layerIdx, presetId, label) => {
               handleUpdateLayerPreset(layerIdx, presetId);
               setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);

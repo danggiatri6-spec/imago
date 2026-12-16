@@ -35,7 +35,10 @@ export interface FavoriteBodyItem {
   subtitle: string;
   vrmUrl: string | null;
   makehumanId?: string;
-  bodyFolder?: "makehuman" | "vrm" | "secondlife";
+  bodyFolder?: "makehuman" | "vrm" | "secondlife" | "skins";
+  kind?: "body" | "skin";
+  thumbUrl?: string;
+  gender?: "female" | "male" | "other";
 }
 
 export interface FavoriteClothingItem {
@@ -234,10 +237,26 @@ export const FAVORITE_CATEGORY_META: Array<{ id: FavoriteCategory; label: string
 ];
 
 export function createDefaultFavorites(): FavoriteItem[] {
+  const skinBodies: FavoriteBodyItem[] = MAKEHUMAN_CATALOGUE.filter(
+    (mh) => mh.category === "skins",
+  ).map((mh) => ({
+    id: `fav-skin-${mh.id}`,
+    category: "body" as const,
+    kind: "skin" as const,
+    name: mh.name,
+    subtitle: `MakeHuman 皮肤贴图 (skins/) · ${mh.license}`,
+    vrmUrl: "makehuman://mh-base-body",
+    makehumanId: mh.id,
+    bodyFolder: "skins" as const,
+    thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
+    gender: mh.gender,
+  }));
+
   const bodies: FavoriteBodyItem[] = [
     ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category === "bodies").map((mh) => ({
       id: `fav-body-${mh.id}`,
       category: "body" as const,
+      kind: "body" as const,
       name: mh.name,
       subtitle: `MakeHuman 身体素体 (bodies/) · ${mh.license}`,
       vrmUrl: `${MAKEHUMAN_URI_PREFIX}${mh.id}`,
@@ -247,6 +266,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
     ...FREE_VRM_AVATARS.map((vrm) => ({
       id: `fav-body-${vrm.id}`,
       category: "body" as const,
+      kind: "body" as const,
       name: vrm.name,
       subtitle: `${vrm.labelZh} · ${vrm.license}`,
       vrmUrl: vrm.url,
@@ -255,11 +275,13 @@ export function createDefaultFavorites(): FavoriteItem[] {
     {
       id: "fav-body-default-humanoid",
       category: "body",
+      kind: "body",
       name: "WORLD 基础素体",
       subtitle: "内置轻量人偶素体 · 移动端秒开",
       vrmUrl: null,
       bodyFolder: "secondlife",
     },
+    ...skinBodies,
   ];
 
   const mhCategoryLabel: Record<MakeHumanAssetCategory, string> = {
@@ -411,7 +433,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
     cobble: "#8b857c",
   };
 
-  const terrainTextures: FavoriteTextureItem[] = TERRAIN_TEXTURE_PRESETS.map((tex) => ({
+  const textures: FavoriteTextureItem[] = TERRAIN_TEXTURE_PRESETS.map((tex) => ({
     id: `fav-tex-${tex.id}`,
     category: "texture",
     kind: "terrain",
@@ -420,22 +442,6 @@ export function createDefaultFavorites(): FavoriteItem[] {
     presetId: tex.id,
     swatchHex: textureSwatches[tex.id] ?? "#64748b",
   }));
-
-  const skinTextures: FavoriteTextureItem[] = MAKEHUMAN_CATALOGUE.filter(
-    (mh) => mh.category === "skins",
-  ).map((mh) => ({
-    id: `fav-skin-${mh.id}`,
-    category: "texture" as const,
-    kind: "skin" as const,
-    name: mh.name,
-    subtitle: `MakeHuman 皮肤贴图 (skins/) · ${mh.license}`,
-    swatchHex: "#d8b29a",
-    makehumanId: mh.id,
-    thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
-    gender: mh.gender,
-  }));
-
-  const textures: FavoriteTextureItem[] = [...skinTextures, ...terrainTextures];
 
   return [...bodies, ...clothing, ...objects, ...landmarks, ...textures];
 }

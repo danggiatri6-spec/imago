@@ -61,7 +61,6 @@ export interface FavoritesAndSearchPanelProps {
   onSaveCurrentLandmark: (name: string) => void;
   onSavePlaceAsLandmark: (place: DirectoryPlace) => void;
   onApplyTexture: (layerIndex: 0 | 1 | 2 | 3, presetId: TerrainTexturePresetId, label: string) => void;
-  onApplySkin?: (item: FavoriteTextureItem) => void;
   onRemoveFavorite: (id: string) => void;
   onPreviewPersonAvatar: (person: DirectoryPerson) => void;
 }
@@ -105,14 +104,13 @@ export function FavoritesAndSearchPanel({
   onSaveCurrentLandmark,
   onSavePlaceAsLandmark,
   onApplyTexture,
-  onApplySkin,
   onRemoveFavorite,
   onPreviewPersonAvatar,
   requestedFavCategory,
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
-  const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife">("all");
-  const [textureKind, setTextureKind] = useState<"all" | "skin-female" | "skin-male" | "skin-other" | "terrain">("all");
+  const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
+  const [skinGenderFilter, setSkinGenderFilter] = useState<"all" | "female" | "male" | "other">("all");
 
   useEffect(() => {
     if (requestedFavCategory) setFavCategory(requestedFavCategory);
@@ -132,8 +130,9 @@ export function FavoritesAndSearchPanel({
     (item): item is FavoriteLandmarkItem => item.category === "landmark",
   );
 
-  const getBodyFolder = (item: FavoriteBodyItem): "makehuman" | "vrm" | "secondlife" => {
+  const getBodyFolder = (item: FavoriteBodyItem): "makehuman" | "vrm" | "secondlife" | "skins" => {
     if (item.bodyFolder) return item.bodyFolder;
+    if (item.kind === "skin") return "skins";
     if (item.makehumanId) return "makehuman";
     if (!item.vrmUrl || item.vrmUrl.startsWith("ruth-max://")) return "secondlife";
     return "vrm";
@@ -141,12 +140,11 @@ export function FavoritesAndSearchPanel({
 
   const filteredFavorites = favorites.filter((item) => {
     if (item.category !== favCategory) return false;
-    if (item.category === "body" && bodyFolder !== "all" && getBodyFolder(item) !== bodyFolder) {
-      return false;
-    }
-    if (item.category === "texture" && textureKind !== "all") {
-      const isSkin = item.kind === "skin";
-      if (textureKind === "terrain" ? isSkin : !isSkin || `skin-${item.gender ?? "other"}` !== textureKind) {
+    if (item.category === "body") {
+      if (bodyFolder !== "all" && getBodyFolder(item) !== bodyFolder) {
+        return false;
+      }
+      if (bodyFolder === "skins" && skinGenderFilter !== "all" && (item.gender ?? "other") !== skinGenderFilter) {
         return false;
       }
     }
@@ -223,36 +221,61 @@ export function FavoritesAndSearchPanel({
             placeholder={`筛选${FAVORITE_CATEGORY_META.find((c) => c.id === favCategory)?.label ?? ""}收藏...`}
           />
 
-          {/* BODY TAB FOLDERS: makehuman · vrm · secondlife */}
+          {/* BODY TAB FOLDERS: makehuman · vrm · secondlife · skins */}
           {favCategory === "body" && (
-            <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
-              {(
-                [
-                  { id: "all", label: "全部" },
-                  { id: "makehuman", label: "📁 makehuman" },
-                  { id: "vrm", label: "📁 vrm" },
-                  { id: "secondlife", label: "📁 secondlife" },
-                ] as const
-              ).map((folder) => {
-                const count =
-                  folder.id === "all"
-                    ? favorites.filter((f) => f.category === "body").length
-                    : favorites.filter(
-                        (f): f is FavoriteBodyItem =>
-                          f.category === "body" && getBodyFolder(f) === folder.id,
-                      ).length;
-                return (
-                  <button
-                    key={folder.id}
-                    type="button"
-                    className={bodyFolder === folder.id ? "filter active" : "filter"}
-                    style={{ fontSize: 11 }}
-                    onClick={() => setBodyFolder(folder.id)}
-                  >
-                    {folder.label} ({count})
-                  </button>
-                );
-              })}
+            <div style={{ marginBottom: 8 }}>
+              <div className="avatar-chip-row" style={{ marginBottom: bodyFolder === "skins" ? 6 : 0 }}>
+                {(
+                  [
+                    { id: "all", label: "全部" },
+                    { id: "makehuman", label: "📁 makehuman" },
+                    { id: "vrm", label: "📁 vrm" },
+                    { id: "secondlife", label: "📁 secondlife" },
+                    { id: "skins", label: "📁 皮肤贴图" },
+                  ] as const
+                ).map((folder) => {
+                  const count =
+                    folder.id === "all"
+                      ? favorites.filter((f) => f.category === "body").length
+                      : favorites.filter(
+                          (f): f is FavoriteBodyItem =>
+                            f.category === "body" && getBodyFolder(f) === folder.id,
+                        ).length;
+                  return (
+                    <button
+                      key={folder.id}
+                      type="button"
+                      className={bodyFolder === folder.id ? "filter active" : "filter"}
+                      style={{ fontSize: 11 }}
+                      onClick={() => setBodyFolder(folder.id)}
+                    >
+                      {folder.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+              {bodyFolder === "skins" && (
+                <div className="avatar-chip-row">
+                  {(
+                    [
+                      { id: "all", label: "全部皮肤" },
+                      { id: "female", label: "👩 女" },
+                      { id: "male", label: "👨 男" },
+                      { id: "other", label: "👽 特殊" },
+                    ] as const
+                  ).map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      className={skinGenderFilter === g.id ? "filter active" : "filter"}
+                      style={{ fontSize: 11 }}
+                      onClick={() => setSkinGenderFilter(g.id)}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -362,47 +385,42 @@ export function FavoritesAndSearchPanel({
             </div>
           )}
 
-          {/* TEXTURE TAB: MakeHuman skins (by gender) + SL terrain layer textures */}
-          {favCategory === "texture" && (
-            <div className="avatar-panel-section" style={{ marginBottom: 8 }}>
-              <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
-                {(
-                  [
-                    { id: "all", label: "全部" },
-                    { id: "skin-female", label: "👩 皮肤·女" },
-                    { id: "skin-male", label: "👨 皮肤·男" },
-                    { id: "skin-other", label: "👽 皮肤·特殊" },
-                    { id: "terrain", label: "🏞 地形" },
-                  ] as const
-                ).map((k) => (
-                  <button
-                    key={k.id}
-                    type="button"
-                    className={textureKind === k.id ? "filter active" : "filter"}
-                    style={{ fontSize: 11 }}
-                    onClick={() => setTextureKind(k.id)}
-                  >
-                    {k.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Favorites Item List */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {filteredFavorites.map((item) => {
               if (item.category === "body") {
-                const isActive = activeVrmUrl === item.vrmUrl;
+                const isSkinItem = item.kind === "skin";
+                const isActive = isSkinItem
+                  ? (equippedMakehumanIds?.includes(item.makehumanId ?? "") ?? false)
+                  : activeVrmUrl === item.vrmUrl;
                 return (
                   <div
                     key={item.id}
                     className="avatar-panel-meta"
                     style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
-                      <div className="muted" style={{ fontSize: 11 }}>{item.subtitle}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                      {isSkinItem && item.thumbUrl && (
+                        <img
+                          src={item.thumbUrl}
+                          alt=""
+                          loading="lazy"
+                          width={36}
+                          height={36}
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 6,
+                            objectFit: "cover",
+                            border: "1px solid rgba(255,255,255,0.28)",
+                            flexShrink: 0,
+                          }}
+                        />
+                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
+                        <div className="muted" style={{ fontSize: 11 }}>{item.subtitle}</div>
+                      </div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                       <button
@@ -411,7 +429,7 @@ export function FavoritesAndSearchPanel({
                         style={{ fontSize: 11 }}
                         onClick={() => onApplyBody(item)}
                       >
-                        {isActive ? "使用中" : "切换"}
+                        {isActive ? "使用中" : isSkinItem ? "换肤" : "切换"}
                       </button>
                       <button
                         type="button"
@@ -542,10 +560,6 @@ export function FavoritesAndSearchPanel({
               }
 
               const texItem = item as FavoriteTextureItem;
-              const isSkinTex = texItem.kind === "skin";
-              const skinActive = isSkinTex
-                ? (equippedMakehumanIds?.includes(texItem.makehumanId ?? "") ?? false)
-                : false;
               return (
                 <div
                   key={texItem.id}
@@ -553,59 +567,30 @@ export function FavoritesAndSearchPanel({
                   style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                    {isSkinTex && texItem.thumbUrl ? (
-                      <img
-                        src={texItem.thumbUrl}
-                        alt=""
-                        loading="lazy"
-                        width={36}
-                        height={36}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 6,
-                          objectFit: "cover",
-                          border: "1px solid rgba(255,255,255,0.28)",
-                          flexShrink: 0,
-                        }}
-                      />
-                    ) : (
-                      <span
-                        style={{
-                          width: 18,
-                          height: 18,
-                          borderRadius: 4,
-                          background: texItem.swatchHex,
-                          border: "1px solid rgba(255,255,255,0.28)",
-                          flexShrink: 0,
-                        }}
-                      />
-                    )}
+                    <span
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: 4,
+                        background: texItem.swatchHex,
+                        border: "1px solid rgba(255,255,255,0.28)",
+                        flexShrink: 0,
+                      }}
+                    />
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 600 }}>{texItem.name}</div>
                       <div className="muted" style={{ fontSize: 11 }}>{texItem.subtitle}</div>
                     </div>
                   </div>
-                  {isSkinTex ? (
-                    <button
-                      type="button"
-                      className={skinActive ? "filter active" : "filter"}
-                      style={{ fontSize: 11, flexShrink: 0 }}
-                      onClick={() => onApplySkin?.(texItem)}
-                    >
-                      {skinActive ? "使用中" : "换肤"}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="filter"
-                      style={{ fontSize: 11, flexShrink: 0 }}
-                      disabled={!texItem.presetId}
-                      onClick={() => { if (texItem.presetId) onApplyTexture(1, texItem.presetId, texItem.name); }}
-                    >
-                      应用
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="filter"
+                    style={{ fontSize: 11, flexShrink: 0 }}
+                    disabled={!texItem.presetId}
+                    onClick={() => { if (texItem.presetId) onApplyTexture(1, texItem.presetId, texItem.name); }}
+                  >
+                    应用
+                  </button>
                 </div>
               );
             })}

@@ -27,18 +27,25 @@ describe("MakeHuman categorized assets", () => {
     }
   });
 
-  it("imports many community skins and lists them in the Texture tab (not Clothing)", () => {
+  it("imports many community skins and lists them in the Body tab skins folder (not Clothing or Texture)", () => {
     const skins = MAKEHUMAN_CATALOGUE.filter((m) => m.category === "skins");
     expect(skins.length).toBeGreaterThanOrEqual(40);
     const favorites = createDefaultFavorites();
     for (const skin of skins) {
       expect(
         favorites.some(
-          (f) => f.category === "texture" && f.kind === "skin" && f.makehumanId === skin.id,
+          (f) =>
+            f.category === "body" &&
+            f.bodyFolder === "skins" &&
+            f.kind === "skin" &&
+            f.makehumanId === skin.id,
         ),
       ).toBe(true);
       expect(
         favorites.some((f) => f.category === "clothing" && f.makehumanId === skin.id),
+      ).toBe(false);
+      expect(
+        favorites.some((f) => f.category === "texture" && f.makehumanId === skin.id),
       ).toBe(false);
     }
   });
