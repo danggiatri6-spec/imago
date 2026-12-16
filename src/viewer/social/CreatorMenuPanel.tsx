@@ -464,7 +464,7 @@ export function CreatorMenuPanel({
                       whiteSpace: "nowrap",
                     }}
                   >
-                    🧩 {asset.name}
+                    🧩 {t(asset.name)}
                   </div>
                   <div className="muted" style={{ fontSize: 10 }}>
                     {asset.fileName} · {formatGlbFileSize(asset.sizeBytes)}
