@@ -119,7 +119,6 @@ export function FavoritesAndSearchPanel({
   }, [requestedFavCategory]);
   const [favFilter, setFavFilter] = useState("");
   const [newLandmarkName, setNewLandmarkName] = useState("");
-  const [targetTextureLayer, setTargetTextureLayer] = useState<0 | 1 | 2 | 3>(1);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchScope, setSearchScope] = useState<"all" | "people" | "places">("all");
@@ -387,24 +386,6 @@ export function FavoritesAndSearchPanel({
                   </button>
                 ))}
               </div>
-              {(textureKind === "all" || textureKind === "terrain") && (
-                <>
-                  <p className="avatar-panel-label">{t("应用贴图到 SL 地形高度层")}</p>
-                  <div className="avatar-chip-row">
-                    {([0, 1, 2, 3] as const).map((idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        className={targetTextureLayer === idx ? "filter active" : "filter"}
-                        style={{ fontSize: 11 }}
-                        onClick={() => setTargetTextureLayer(idx)}
-                      >
-                        L{idx + 1} {["浅滩", "平原", "山坡", "峰顶"][idx]}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
             </div>
           )}
 
@@ -620,9 +601,9 @@ export function FavoritesAndSearchPanel({
                       className="filter"
                       style={{ fontSize: 11, flexShrink: 0 }}
                       disabled={!texItem.presetId}
-                      onClick={() => { if (texItem.presetId) onApplyTexture(targetTextureLayer, texItem.presetId, texItem.name); }}
+                      onClick={() => { if (texItem.presetId) onApplyTexture(1, texItem.presetId, texItem.name); }}
                     >
-                      应用 L{targetTextureLayer + 1}
+                      应用
                     </button>
                   )}
                 </div>
