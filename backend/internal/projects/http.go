@@ -4,11 +4,14 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -63,7 +66,10 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) get(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return}
-	p,err:=h.find(r);if err!=nil{fail(w,404,"project not found");return}
+	p,err:=h.find(r);if err!=nil{
+		if errors.Is(err,pgx.ErrNoRows){fail(w,404,"project not found")}else{fail(w,500,"could not load project")}
+		return
+	}
 	if !canRead(u.EffectiveRole,p.OwnerUserID,u.ID,p.Status){fail(w,404,"project not found");return}
 	respond(w,200,p)
 }
@@ -103,7 +109,9 @@ func canRead(role,owner,actor,status string)bool{return role=="admin"||(status!=
 
 func decode(w http.ResponseWriter,r *http.Request,v any)bool{
 	r.Body=http.MaxBytesReader(w,r.Body,16<<10);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields()
-	if err:=d.Decode(v);err!=nil{fail(w,400,"invalid JSON body");return false};return true
+	if err:=d.Decode(v);err!=nil{fail(w,400,"invalid JSON body");return false}
+	if err:=d.Decode(new(any));!errors.Is(err,io.EOF){fail(w,400,"request must contain one JSON object");return false}
+	return true
 }
 func respond(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
 func fail(w http.ResponseWriter,status int,msg string){respond(w,status,map[string]string{"error":msg})}
