@@ -175,7 +175,7 @@ export function InRealmControlPanel({
   return (
     <aside
       className="inrealm-sl-floater"
-      aria-label="InRealm Controls"
+      aria-label={t("InRealm Controls")}
       style={{
         position: "fixed",
         top: 66,
@@ -223,7 +223,7 @@ export function InRealmControlPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="关闭 InRealm Controls"
+          aria-label={t("关闭 InRealm Controls")}
           style={{
             width: 24,
             height: 24,
@@ -281,7 +281,7 @@ export function InRealmControlPanel({
       {/* 4-Tab Bar (Sky | Ocean | Filter | Scene&Stream) */}
       <div
         role="tablist"
-        aria-label="InRealm Control Tabs"
+        aria-label={t("InRealm Control Tabs")}
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
