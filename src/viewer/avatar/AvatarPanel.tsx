@@ -251,7 +251,7 @@ export function AvatarPanel({
                 className="filter active"
                 style={{ fontSize: 11 }}
                 onClick={() => onToggleAccessory(accId)}
-                title="点击卸下该穿戴件"
+                title={t("点击卸下该穿戴件")}
               >
                 {spec?.label ?? accId} ×
               </button>
@@ -259,7 +259,7 @@ export function AvatarPanel({
           })}
           {accessories.length === 0 && (hasCustomVrm || !baseOutfitEquipped) && outfitTheme === "original" && (
             <span className="muted" style={{ fontSize: 11 }}>
-              未穿戴附加服装或道具（点击下方穿戴）
+              {t("未穿戴附加服装或道具（点击下方穿戴）")}
             </span>
           )}
         </div>
@@ -328,7 +328,7 @@ export function AvatarPanel({
                   className={worn ? "filter active" : "filter"}
                   aria-pressed={worn}
                   onClick={() => onToggleNativeWearable(mesh.id)}
-                  title={worn ? "点击卸下此部件" : "点击重新穿上"}
+                  title={t(worn ? "点击卸下此部件" : "点击重新穿上")}
                 >
                   {mesh.name} {worn ? "×" : "+"}
                 </button>
@@ -371,7 +371,7 @@ export function AvatarPanel({
 
       {/* 4. Head & Back Accessories */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">头饰与背饰 (点击穿戴/卸下)</p>
+        <p className="avatar-panel-label">{t("头饰与背饰 (点击穿戴/卸下)")}</p>
         <div className="avatar-chip-row">
           {accessoryItems.map((acc) => {
             const equipped = accessories.includes(acc.id);
@@ -392,7 +392,7 @@ export function AvatarPanel({
 
       {/* 5. Handheld Props */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">手持道具 (左手/右手骨骼绑定)</p>
+        <p className="avatar-panel-label">{t("手持道具 (左手/右手骨骼绑定)")}</p>
         <div className="avatar-chip-row">
           {propItems.map((prop) => {
             const equipped = accessories.includes(prop.id);
@@ -413,7 +413,7 @@ export function AvatarPanel({
 
       {/* 6. Outfit Color Theme */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">服装配色换装</p>
+        <p className="avatar-panel-label">{t("服装配色换装")}</p>
         <div className="avatar-chip-row">
           {OUTFIT_THEMES.map((item) => (
             <button
@@ -446,11 +446,11 @@ export function AvatarPanel({
             style={{ padding: "6px 12px", fontSize: 12 }}
             onClick={() => fileInputRef.current?.click()}
           >
-            本地上传 .vrm
+            {t("本地上传 .vrm")}
           </button>
           {hasCustomVrm && (
             <button type="button" className="filter" onClick={onResetAvatar}>
-              恢复默认
+              {t("恢复默认")}
             </button>
           )}
         </div>
@@ -511,12 +511,12 @@ export function AvatarPanel({
             disabled={!hasCustomVrm}
             title={hasCustomVrm ? "Load a .vrma clip" : "Load a .vrm avatar first"}
           >
-            选择 .vrma
+            {t("选择 .vrma")}
           </button>
           {hasVrma && (
             <>
               <button type="button" className="filter active" onClick={onToggleVrmaPlaying}>
-                {vrmaPlaying ? "Pause" : "Play"}
+                {t(vrmaPlaying ? "Pause" : "Play")}
               </button>
               <button type="button" className="filter" onClick={onClearVrma}>
                 {t("Stop")}
