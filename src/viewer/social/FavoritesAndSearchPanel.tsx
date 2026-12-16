@@ -1,9 +1,10 @@
 import { t } from "../../i18n";
 import { useEffect, useState } from "react";
-import type {
-  AssetLoadState,
-} from "../../types";
 import {
+  getWearableSpec,
+  type AvatarAccessoryId,
+  type OutfitThemeId,
+  type VrmNativeWearableMesh,
 } from "../avatar/freeAvatarCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
@@ -29,21 +30,6 @@ import {
 
 export type SocialPanelTab = "favorites" | "search";
 
-const EXPRESSIONS: Array<{ id: AvatarExpressionPreset; label: string }> = [
-  { id: "neutral", label: "平静" },
-  { id: "happy", label: "开心" },
-  { id: "relaxed", label: "放松" },
-  { id: "surprised", label: "惊讶" },
-  { id: "sad", label: "难过" },
-  { id: "angry", label: "生气" },
-];
-
-const GESTURES: Array<{ id: AvatarGesturePreset; label: string }> = [
-  { id: "idle", label: "站立" },
-  { id: "wave", label: "招手" },
-  { id: "bow", label: "鞠躬" },
-];
-
 export interface FavoritesAndSearchPanelProps {
   open: boolean;
   activeTab: SocialPanelTab;
@@ -51,6 +37,18 @@ export interface FavoritesAndSearchPanelProps {
   onClose: () => void;
   favorites: FavoriteItem[];
   placedObjects: PlacedWorldObject[];
+  activeVrmUrl: string | null;
+  activeOutfitTheme: OutfitThemeId;
+  baseOutfitEquipped: boolean;
+  equippedAccessories: AvatarAccessoryId[];
+  equippedMakehumanIds?: string[];
+  nativeWearables: VrmNativeWearableMesh[];
+  hiddenVrmMeshIds: string[];
+  onToggleBaseOutfit: () => void;
+  onToggleAccessory: (id: AvatarAccessoryId) => void;
+  onChangeOutfitTheme: (id: OutfitThemeId) => void;
+  onToggleNativeWearable: (meshId: string) => void;
+  onUnequipAll: () => void;
   // Favorites & Search actions
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
@@ -62,7 +60,6 @@ export interface FavoritesAndSearchPanelProps {
   requestedFavCategory?: FavoriteCategory | null;
   onSaveCurrentLandmark: (name: string) => void;
   onSavePlaceAsLandmark: (place: DirectoryPlace) => void;
-  onApplySkin?: (item: FavoriteBodyItem) => void;
   onApplyTexture: (layerIndex: 0 | 1 | 2 | 3, presetId: TerrainTexturePresetId, label: string) => void;
   onRemoveFavorite: (id: string) => void;
   onPreviewPersonAvatar: (person: DirectoryPerson) => void;
