@@ -42,3 +42,31 @@ describe("worldApi service", () => {
     await expect(fetchCurrentUser({ baseUrl: "" })).rejects.toMatchObject({ code: "API_NOT_CONFIGURED" });
   });
 });
+
+describe("Imago admin API", () => {
+  it("loads users through the cookie-authenticated admin endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ users: [{ id: "u1", email: "a@example.com", displayName: "Anna", accountRole: "creator", effectiveRole: "creator", accountStatus: "active", createdAt: "2026-12-16T00:00:00Z", trialEndsAt: "2026-12-23T00:00:00Z", paidUntil: null }] }) });
+    const { fetchAdminUsers } = await import("./worldApi");
+    const users = await fetchAdminUsers({ baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(users[0]?.effectiveRole).toBe("creator");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.example.com/api/admin/users");
+    expect(init.credentials).toBe("include");
+  });
+  it("sends role and suspension changes to the admin API", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204, json: async () => ({}) });
+    const { updateAdminUser } = await import("./worldApi");
+    await updateAdminUser("user/1", { role: "player", status: "suspended" }, { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.example.com/api/admin/users/user%2F1");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ role: "player", status: "suspended" });
+  });
+  it("revokes a user's active sessions", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ revoked: 3 }) });
+    const { revokeAdminUserSessions } = await import("./worldApi");
+    const result = await revokeAdminUserSessions("u1", { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(result.revoked).toBe(3);
+    expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].method).toBe("POST");
+  });
+});
