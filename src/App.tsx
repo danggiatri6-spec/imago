@@ -18,7 +18,7 @@ import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
 } from "./services/localAuthStore";
-import { hydrateVaultFromIndexedDb, hydrateVaultSyncFromWindowName } from "./services/localVaultSync";
+import { hydrateVaultFromIndexedDb } from "./services/localVaultSync";
 import type { CreatorPublicSummary, ScenePrimitiveSpec, WorldDetail, WorldSummary } from "./types";
 import {
   customSimToWorldDetail,
