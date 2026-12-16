@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { Fragment, useEffect, useState } from "react";
 import {
   SHOWROOM_BOOTHS,
@@ -348,7 +349,7 @@ export function SlDesktopShell({
                 onClick={() => showroomStore.setAboutLandOpen(!aboutLandOpen)}
                 title="Parcel Details (About Land)"
               >
-                Land
+                {t("Land")}
               </button>
               <button
                 type="button"
@@ -356,7 +357,7 @@ export function SlDesktopShell({
                 onClick={() => showroomStore.setQuickPrefsOpen(true)}
                 title="Personal Lighting (Local Only)"
               >
-                Lighting
+                {t("Lighting")}
               </button>
             </div>
 
@@ -424,7 +425,7 @@ export function SlDesktopShell({
         {/* Row 3: Authentic Firestorm Favorites Bar */}
         {barPrefs.showFavoritesBar && (
           <div className="fs-favorites-bar" aria-label="Firestorm Favorites Bar">
-            <span className="fs-fav-label">★ Favorites:</span>
+            <span className="fs-fav-label">{t("★ Favorites:")}</span>
             {SHOWROOM_BOOTHS.map((b) => (
               <button
                 key={b.id}
@@ -442,7 +443,7 @@ export function SlDesktopShell({
         {/* Dedicated Creator Mode Workspace Strip (Creator Only) */}
         {role === "creator" && creatorModeActive && (
           <div className="sl-creator-workspace-bar" role="toolbar" aria-label="Imago Creator Mode Workspace">
-            <span className="sl-creator-ws-tag">⚡ CREATOR MODE</span>
+            <span className="sl-creator-ws-tag">{t("⚡ CREATOR MODE")}</span>
             <div className="sl-creator-ws-group">
               <button
                 type="button"
@@ -450,7 +451,7 @@ export function SlDesktopShell({
                 onClick={() => onDispatchMenuAction("build.tool.focus")}
                 title="Focus Tool (Ctrl+1)"
               >
-                Focus
+                {t("Focus")}
               </button>
               <button
                 type="button"
@@ -458,7 +459,7 @@ export function SlDesktopShell({
                 onClick={() => onDispatchMenuAction("build.tool.move")}
                 title="Move Tool (Ctrl+2)"
               >
-                Move
+                {t("Move")}
               </button>
               <button
                 type="button"
@@ -466,7 +467,7 @@ export function SlDesktopShell({
                 onClick={() => onDispatchMenuAction("build.tool.rotate")}
                 title="Rotate Tool (Ctrl+3)"
               >
-                Rotate
+                {t("Rotate")}
               </button>
               <button
                 type="button"
@@ -474,7 +475,7 @@ export function SlDesktopShell({
                 onClick={() => onDispatchMenuAction("build.tool.scale")}
                 title="Stretch / Scale Tool (Ctrl+4)"
               >
-                Scale
+                {t("Scale")}
               </button>
               {onCycleGridSnap && (
                 <button
@@ -489,27 +490,27 @@ export function SlDesktopShell({
             </div>
             <div className="sl-creator-ws-group">
               <button type="button" className="sl-ws-btn" onClick={() => onDispatchMenuAction("build.open")}>
-                5-Tab Build
+                {t("5-Tab Build")}
               </button>
               <button type="button" className="sl-ws-btn" onClick={() => onDispatchMenuAction("build.upload.glb")}>
-                Upload GLB/XML
+                {t("Upload GLB/XML")}
               </button>
               <button type="button" className="sl-ws-btn" onClick={() => onDispatchMenuAction("build.terrain")}>
-                Terrain
+                {t("Terrain")}
               </button>
               <button
                 type="button"
                 className="sl-ws-btn"
                 onClick={() => onDispatchMenuAction("world.env.regionEditor")}
               >
-                Sky &amp; Ocean
+                {t("Sky &amp; Ocean")}
               </button>
               <button
                 type="button"
                 className="sl-ws-btn"
                 onClick={() => onDispatchMenuAction("world.env.inRealmPanel")}
               >
-                Imago Sky/Water
+                {t("Imago Sky/Water")}
               </button>
             </div>
             <div className="sl-creator-ws-right">
@@ -521,7 +522,7 @@ export function SlDesktopShell({
                 className="sl-ws-exit"
                 onClick={() => onDispatchMenuAction("build.creatorMode")}
               >
-                Exit Creator Mode
+                {t("Exit Creator Mode")}
               </button>
             </div>
           </div>
@@ -536,7 +537,7 @@ export function SlDesktopShell({
             className="sl-context-list"
             style={{ left: Math.min(topBarCtxMenu.x, window.innerWidth - 220), top: topBarCtxMenu.y + 4, width: 215 }}
           >
-            <div className="sl-context-list-title">Top Bar Options</div>
+            <div className="sl-context-list-title">{t("Top Bar Options")}</div>
             <button
               type="button"
               className="sl-menu-row"
@@ -545,7 +546,7 @@ export function SlDesktopShell({
                 setTopBarCtxMenu(null);
               }}
             >
-              <span>Show Navigation &amp; Search Bar</span>
+              <span>{t("Show Navigation &amp; Search Bar")}</span>
               <span>{barPrefs.showNavBar ? "✓" : ""}</span>
             </button>
             <button
@@ -556,7 +557,7 @@ export function SlDesktopShell({
                 setTopBarCtxMenu(null);
               }}
             >
-              <span>Show Favorites Bar</span>
+              <span>{t("Show Favorites Bar")}</span>
               <span>{barPrefs.showFavoritesBar ? "✓" : ""}</span>
             </button>
             <button
@@ -567,7 +568,7 @@ export function SlDesktopShell({
                 setTopBarCtxMenu(null);
               }}
             >
-              <span>Show Coordinates</span>
+              <span>{t("Show Coordinates")}</span>
               <span>{barPrefs.showCoordinates ? "✓" : ""}</span>
             </button>
             <button
@@ -578,7 +579,7 @@ export function SlDesktopShell({
                 setTopBarCtxMenu(null);
               }}
             >
-              <span>Show Frames per Second</span>
+              <span>{t("Show Frames per Second")}</span>
               <span>{barPrefs.showFpsIndicator ? "✓" : ""}</span>
             </button>
           </div>
@@ -618,44 +619,44 @@ export function SlDesktopShell({
           aria-label="Firestorm Statistics Bar"
         >
           <div className="sl-floater-header">
-            <span>Statistics Bar</span>
+            <span>{t("Statistics Bar")}</span>
             <button type="button" onClick={() => showroomStore.setStatsBarOpen(false)}>
               ✕
             </button>
           </div>
           <div className="sl-stats-rows">
             <div>
-              <span>FPS</span>
+              <span>{t("FPS")}</span>
               <strong style={{ color: fpsColor }}>{fps}</strong>
             </div>
             <div>
-              <span>Draw Distance</span>
+              <span>{t("Draw Distance")}</span>
               <strong>{drawDistance} m</strong>
             </div>
             <div>
-              <span>LOD Factor</span>
+              <span>{t("LOD Factor")}</span>
               <strong>{lodFactor.toFixed(1)}</strong>
             </div>
             <div>
-              <span>Draw Calls</span>
+              <span>{t("Draw Calls")}</span>
               <strong>{drawCalls}</strong>
             </div>
             <div>
-              <span>Triangles</span>
+              <span>{t("Triangles")}</span>
               <strong>{triangles.toLocaleString()}</strong>
             </div>
             <div>
-              <span>Textures</span>
+              <span>{t("Textures")}</span>
               <strong>{textures}</strong>
             </div>
             <div>
-              <span>Land Impact</span>
+              <span>{t("Land Impact")}</span>
               <strong>
                 {landImpactUsed} / {landImpactBudget}
               </strong>
             </div>
             <div>
-              <span>Avatar Rig</span>
+              <span>{t("Avatar Rig")}</span>
               <strong>{rigInfo.label}</strong>
             </div>
           </div>
@@ -676,34 +677,34 @@ export function SlDesktopShell({
           </div>
           <div className="sl-floater-body">
             <div className="sl-kv">
-              <span>Parcel Owner</span>
-              <strong>Imago Showroom Creator</strong>
+              <span>{t("Parcel Owner")}</span>
+              <strong>{t("Imago Showroom Creator")}</strong>
             </div>
             <div className="sl-kv">
-              <span>Current Role</span>
+              <span>{t("Current Role")}</span>
               <strong>{role.toUpperCase()}</strong>
             </div>
             <div className="sl-kv">
-              <span>Land Impact</span>
+              <span>{t("Land Impact")}</span>
               <strong>
                 {landImpactUsed} / {landImpactBudget} LI
               </strong>
             </div>
             <div className="sl-kv">
-              <span>Create Objects</span>
+              <span>{t("Create Objects")}</span>
               <strong>{permissions.allowCreateObjects ? "Allowed" : "Locked 🚫"}</strong>
             </div>
             <div className="sl-kv">
-              <span>Edit Terrain</span>
+              <span>{t("Edit Terrain")}</span>
               <strong>{permissions.allowTerraform ? "Allowed" : "Locked 🚫"}</strong>
             </div>
             <div className="sl-kv">
-              <span>Sky &amp; Ocean</span>
+              <span>{t("Sky &amp; Ocean")}</span>
               <strong>{permissions.allowEditEnvironment ? "Creator Editable" : "Locked 🔒"}</strong>
             </div>
             <div className="sl-kv">
-              <span>Scripts &amp; Sit</span>
-              <strong>Enabled 📜</strong>
+              <span>{t("Scripts &amp; Sit")}</span>
+              <strong>{t("Enabled 📜")}</strong>
             </div>
           </div>
         </aside>
@@ -713,7 +714,7 @@ export function SlDesktopShell({
       {quickPrefsOpen && (
         <aside className="sl-floater sl-quickprefs" aria-label="Imago Quick Preferences">
           <div className="sl-floater-header">
-            <span>🔥 Quick Preferences</span>
+            <span>{t("🔥 Quick Preferences")}</span>
             <button type="button" onClick={() => showroomStore.setQuickPrefsOpen(false)}>
               ✕
             </button>
@@ -721,7 +722,7 @@ export function SlDesktopShell({
           <div className="sl-floater-body">
             <div className="sl-slider-row">
               <div>
-                <span>Draw Distance</span>
+                <span>{t("Draw Distance")}</span>
                 <span>{drawDistance} m</span>
               </div>
               <input
@@ -736,7 +737,7 @@ export function SlDesktopShell({
 
             <div className="sl-slider-row">
               <div>
-                <span>LOD Factor</span>
+                <span>{t("LOD Factor")}</span>
                 <span>{lodFactor.toFixed(1)}</span>
               </div>
               <input
@@ -751,7 +752,7 @@ export function SlDesktopShell({
 
             <div className="sl-slider-row">
               <div>
-                <span>Hover Height (FS 7.2+)</span>
+                <span>{t("Hover Height (FS 7.2+)")}</span>
                 <span>{hoverHeight.toFixed(2)} m</span>
               </div>
               <input
@@ -768,7 +769,7 @@ export function SlDesktopShell({
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
               <label className="sl-check-row" style={{ flex: 1 }}>
-                <span>Personal Lighting (Local)</span>
+                <span>{t("Personal Lighting (Local)")}</span>
                 <input
                   type="checkbox"
                   checked={personalLightEnabled}
@@ -797,7 +798,7 @@ export function SlDesktopShell({
 
             <div className="sl-slider-row">
               <div>
-                <span>Light Intensity</span>
+                <span>{t("Light Intensity")}</span>
                 <span>{personalLightIntensity.toFixed(2)}</span>
               </div>
               <input
@@ -816,7 +817,7 @@ export function SlDesktopShell({
 
             <div className="sl-slider-row">
               <div>
-                <span>Light Azimuth</span>
+                <span>{t("Light Azimuth")}</span>
                 <span>{Math.round(personalLightAzimuth)}°</span>
               </div>
               <input
@@ -836,7 +837,7 @@ export function SlDesktopShell({
             <div className="sl-menu-divider" />
 
             <label className="sl-check-row">
-              <span>Use Radial Pie Menu (Right-Click)</span>
+              <span>{t("Use Radial Pie Menu (Right-Click)")}</span>
               <input
                 type="checkbox"
                 checked={usePieMenu}
@@ -844,7 +845,7 @@ export function SlDesktopShell({
               />
             </label>
             <label className="sl-check-row">
-              <span>Pose Stand (Freeze for Skin/Shape)</span>
+              <span>{t("Pose Stand (Freeze for Skin/Shape)")}</span>
               <input
                 type="checkbox"
                 checked={poseStandActive}
@@ -933,7 +934,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("comm.conversations")}
             title="Conversations & Voice"
           >
-            Chat
+            {t("Chat")}
           </button>
           <button
             type="button"
@@ -941,7 +942,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("comm.voice")}
             title="Speak / Voice Controls"
           >
-            Speak
+            {t("Speak")}
           </button>
           <button
             type="button"
@@ -949,7 +950,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("world.map")}
             title="World Map & Destinations (Ctrl+M)"
           >
-            Map
+            {t("Map")}
           </button>
           <button
             type="button"
@@ -957,7 +958,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("comm.friends")}
             title="People / Friends"
           >
-            People
+            {t("People")}
           </button>
           <button
             type="button"
@@ -965,7 +966,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("me.profile")}
             title="Avatar Profile"
           >
-            Profile
+            {t("Profile")}
           </button>
           <button
             type="button"
@@ -979,9 +980,9 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("me.camera")}
-            title="Camera Controls"
+            title={t("Camera Controls")}
           >
-            Camera
+            {t("Camera")}
           </button>
           <button
             type="button"
@@ -989,7 +990,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("me.appearance.outfit")}
             title="Appearance & RuthAndRoth/Max Outfit"
           >
-            Appearance
+            {t("Appearance")}
           </button>
           <button
             type="button"
@@ -997,7 +998,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("content.inventory")}
             title="Inventory (Ctrl+I)"
           >
-            Inventory
+            {t("Inventory")}
           </button>
           <button
             type="button"
@@ -1005,7 +1006,7 @@ export function SlDesktopShell({
             onClick={() => onDispatchMenuAction("adv.snapshot")}
             title="Snapshot (Ctrl+Shift+S)"
           >
-            Snapshot
+            {t("Snapshot")}
           </button>
 
           {/* Creator-gated tools at fixed Firestorm positions */}
@@ -1057,7 +1058,7 @@ export function SlDesktopShell({
           onClick={() => showroomStore.setQuickPrefsOpen(!quickPrefsOpen)}
           title="Firestorm Quick Preferences (Ctrl+P)"
         >
-          🔥 Quick Prefs
+          {t("🔥 Quick Prefs")}
         </button>
       </footer>
     </div>
