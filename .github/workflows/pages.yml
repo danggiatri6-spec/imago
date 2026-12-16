@@ -35,7 +35,7 @@ jobs:
       - name: Build
         env:
           VITE_BASE_PATH: /imago/
-        run: pnpm build
+        run: pnpm exec vite build
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
