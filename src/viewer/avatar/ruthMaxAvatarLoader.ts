@@ -316,7 +316,7 @@ function normalizeLoadedRuthMaxScene(
       const lname = `${mesh.name} ${mat?.name ?? ""}`.toLowerCase();
       const isEyelash = /lash|brow/.test(lname);
       const isEye = /eye|iris/.test(lname) && !isEyelash;
-      const isCloth = /cloth|shirt|pant|skirt|dress|shoe|boot|top|jacket|outfit/.test(lname);
+      const isCloth = /tank|short|feet|cloth|shirt|pant|skirt|dress|shoe|boot|top|jacket|outfit/.test(lname);
 
       const defaultColor = existingMap
         ? "#ffffff"
@@ -341,6 +341,7 @@ function normalizeLoadedRuthMaxScene(
         vertexColors: false,
       });
       if (isCloth) {
+        std.userData.__skinMap = existingMap;
         outfitMaterials.push(std);
       } else if (isEye || isEyelash) {
         // Keep natural iris/eyelash textures without neon emissive tint
@@ -931,9 +932,26 @@ export function applyRuthMaxStyleAndOutfit(
   }
   for (const mat of rig.outfitMaterials) {
     if (baseOutfitEquipped) {
-      mat.color.set(theme.primaryColor);
+      if (mat.userData.__skinMap === undefined) {
+        mat.userData.__skinMap = mat.map ?? null;
+      }
+      if (mat.map) {
+        mat.map = null;
+        mat.needsUpdate = true;
+      }
+      const lowerName = (mat.name || "").toLowerCase();
+      if (/short|pant|skirt|feet|shoe|boot/.test(lowerName)) {
+        mat.color.set("#1e293b");
+      } else {
+        mat.color.set(theme.primaryColor);
+      }
     } else {
-      mat.color.set(skinSpec.hex);
+      const skinMap = (mat.userData.__skinMap as THREE.Texture | null | undefined) ?? null;
+      if (mat.map !== skinMap) {
+        mat.map = skinMap;
+        mat.needsUpdate = true;
+      }
+      mat.color.set(skinMap ? "#ffffff" : skinSpec.hex);
     }
   }
   const accentHex =
