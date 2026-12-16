@@ -130,6 +130,16 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
       { id: "world-landmark", label: "Landmark This Place", actionId: "world.landmark" },
       { id: "world-home", label: "Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
       { id: "world-about", label: "Parcel Details", actionId: "world.aboutLand" },
+      { id: "world-edit-land", label: "Edit Land / Terrain...", actionId: "build.terrain", creatorOnly: true },
+      {
+        id: "world-environment",
+        label: "Time & Environment",
+        children: [
+          { id: "world-time-environment", label: "Time of Day & Environment Editor...", actionId: "world.env.regionEditor", creatorOnly: true },
+          { id: "world-personal-light", label: "Personal Lighting (Local)...", actionId: "world.env.personalLighting" },
+          { id: "world-sky-ocean", label: "Advanced Sky & Ocean Controls...", actionId: "world.env.inRealmPanel", creatorOnly: true },
+        ],
+      },
     ],
   },
   {
@@ -230,16 +240,6 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
           { id: "tp-furn", label: "LSL Furniture Lounge", actionId: "world.tp.furniture" },
         ],
       },
-      {
-        id: "imago-environment",
-        label: "Environment",
-        children: [
-          { id: "imago-personal-light", label: "Personal Lighting (Local)...", actionId: "world.env.personalLighting" },
-          { id: "imago-region-env", label: "Environment Editor (Sky & Ocean)...", actionId: "world.env.regionEditor", creatorOnly: true },
-          { id: "imago-sky-ocean", label: "Imago Sky & Ocean Controls...", actionId: "world.env.inRealmPanel", creatorOnly: true },
-        ],
-      },
-      { id: "imago-terrain", label: "Terrain / Land Editor...", actionId: "build.terrain", creatorOnly: true },
       { id: "imago-stream", label: "Live Stream (OBS / RTMP)...", actionId: "adv.liveStream" },
       { id: "imago-style", label: "World Style Filter...", actionId: "adv.styleFilter" },
       {
