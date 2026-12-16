@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import { type MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
 import { BottomLeftChatBar, type BottomChatMenuTab } from "./BottomLeftChatBar";
 import type { AvatarRenderStyleId } from "../avatar/avatarStyleConverter";
@@ -494,7 +495,7 @@ export function MobileTouchOverlay({
           className={activePanel === "search" ? "vrc-mob-pill active" : "vrc-mob-pill"}
           onClick={() => openPanelAndClose("search")}
           title="搜索世界与地点"
-          aria-label="搜索"
+          aria-label={t("搜索")}
         >
           🔍
         </button>
