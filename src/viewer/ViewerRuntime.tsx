@@ -2586,23 +2586,6 @@ export function ViewerRuntime({
     [handleSelectVrmUrl, handleResetVrm],
   );
 
-  const handleApplyFavoriteSkin = useCallback(
-    (item: FavoriteTextureItem) => {
-      const mhId = item.makehumanId;
-      if (!mhId) return;
-      setEquippedMakehumanIds((prev) => {
-        const withoutSkins = prev.filter((id) => getMakeHumanEntryById(id)?.category !== "skins");
-        return prev.includes(mhId) ? withoutSkins : [...withoutSkins, mhId];
-      });
-      setInteractionNotice(`已更换 MakeHuman 皮肤贴图: ${item.name}`);
-      // Skins only render on a MakeHuman body — switch to the MakeHuman base body if another body is active
-      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) {
-        handleSelectVrmUrl("makehuman://mh-base-body");
-      }
-    },
-    [vrmUrl, handleSelectVrmUrl],
-  );
-
   const handleApplyFavoriteClothing = useCallback(
     (item: FavoriteClothingItem) => {
       if (item.kind === "accessory" && item.accessoryId) {
@@ -6535,7 +6518,6 @@ export function ViewerRuntime({
             favorites={favorites}
             placedObjects={placedObjects}
             activeVrmUrl={vrmUrl}
-            vrmMeta={vrmMeta}
             vrmLoadState={vrmLoadState}
             vrmError={vrmError}
             vrmaClipName={vrmaClipName}
