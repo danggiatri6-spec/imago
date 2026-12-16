@@ -1,0 +1,22 @@
+# MakeHuman2 Material definition for lightblue_sml_pupil
+name lightblue_sml_pupil
+description lightblue_sml_pupil material
+
+ambientColor 1.0 1.0 1.0
+diffuseColor 1.0 1.0 1.0
+specularColor 1.0 1.0 1.0
+emissiveColor 0.0 0.0 0.0
+metallicFactor 0.0
+roughnessFactor 0.25
+
+transparent True
+alphaToCoverage True
+backfaceCull True
+
+diffuseTexture lightblue_sml_pupil_eye.png
+aomapIntensity 1.6
+
+
+shader pbr
+
+

@@ -1,0 +1,22 @@
+# MakeHuman2 Material definition for viking_male
+name viking_male
+description viking_male material
+
+ambientColor 1.0 1.0 1.0
+diffuseColor 0.6403 0.6403 0.6403
+specularColor 0.0431 0.0275 0.0275
+emissiveColor 0.1961 0.102 0.102
+metallicFactor 0.0
+roughnessFactor 0.9
+
+transparent False
+alphaToCoverage True
+backfaceCull True
+
+diffuseTexture viking_male_diffuse.png
+aomapIntensity 1.6
+
+
+shader pbr
+
+
