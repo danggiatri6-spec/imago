@@ -1,16 +1,12 @@
 import type { ApiErrorPayload, CreatorPublicSummary, PaginatedWorldsResponse, WorldDetail } from "../types";
 export interface AuthSessionUser { id: string; email: string; displayName: string; role: "visitor" | "creator" | "moderator" | "admin"; creatorId?: string; }
-export interface AuthTokenResponse { accessToken: string; tokenType: "Bearer"; expiresInSeconds: number; user: AuthSessionUser; }
 export class WorldApiError extends Error {
   readonly statusCode: number; readonly code: string; readonly requestId?: string;
   constructor(payload: ApiErrorPayload) { super(payload.message); this.name = "WorldApiError"; this.statusCode = payload.statusCode; this.code = payload.code; this.requestId = payload.requestId; }
 }
 export interface ListPublicWorldsParams { cursor?: string | null; limit?: number; category?: string; search?: string; }
-export interface WorldApiRequestOptions { baseUrl?: string; token?: string | null; signal?: AbortSignal; timeoutMs?: number; fetchImpl?: typeof fetch; }
+export interface WorldApiRequestOptions { baseUrl?: string; signal?: AbortSignal; timeoutMs?: number; fetchImpl?: typeof fetch; }
 const DEFAULT_TIMEOUT_MS = 10_000;
-const TOKEN_STORAGE_KEY = "world_viewer_session_token";
-export function getStoredSessionToken(): string | null { try { return localStorage.getItem(TOKEN_STORAGE_KEY); } catch { return null; } }
-export function setStoredSessionToken(token: string | null): void { try { if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token); else localStorage.removeItem(TOKEN_STORAGE_KEY); } catch { /* storage unavailable */ } }
 function normalizeBaseUrl(baseUrl?: string): string { const raw = baseUrl ?? (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ""; return raw.trim().replace(/\/+$/, ""); }
 export function isApiConfigured(baseUrl?: string): boolean { return normalizeBaseUrl(baseUrl).length > 0; }
 async function requestJson<T>(path: string, options: WorldApiRequestOptions & { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
@@ -23,8 +19,6 @@ async function requestJson<T>(path: string, options: WorldApiRequestOptions & { 
   const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  const activeToken = options.token !== undefined ? options.token : getStoredSessionToken();
-  if (activeToken) headers.Authorization = `Bearer ${activeToken}`;
   try {
     const response = await fetchImpl(`${origin}/api/v1${path}`, { method: options.method ?? "GET", headers, body: options.body === undefined ? undefined : JSON.stringify(options.body), signal: controller.signal, credentials: "include" });
     if (!response.ok) {
