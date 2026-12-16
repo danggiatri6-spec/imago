@@ -87,7 +87,10 @@ export default function App() {
   const [enterCreatorMode, setEnterCreatorMode] = useState(false);
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
   const [capturedThumbs, setCapturedThumbs] = useState<Record<string, string>>({});
-  useEffect(() => {\n    saveAppLanguage(language);\n    document.documentElement.lang = language;\n  }, [language]);
+  useEffect(() => {
+    saveAppLanguage(language);
+    document.documentElement.lang = language;
+  }, [language]);
   const handleCaptureWorldScreenshot = useCallback((worldId: string, dataUrl: string) => {
     setCapturedThumbs((prev) => ({ ...prev, [worldId]: dataUrl }));
   }, []);
@@ -396,6 +399,15 @@ export default function App() {
             ✨ 创造
           </button>
         </nav>
+        <select
+          className="filter language-select"
+          aria-label={language === "zh-CN" ? "界面语言" : "Interface language"}
+          value={language}
+          onChange={(event) => setLanguage(event.target.value as AppLanguage)}
+        >
+          <option value="en">English</option>
+          <option value="zh-CN">简体中文</option>
+        </select>
         {sessionUser ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="muted">
