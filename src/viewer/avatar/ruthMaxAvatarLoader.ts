@@ -300,21 +300,44 @@ function normalizeLoadedRuthMaxScene(
     mesh.frustumCulled = false;
 
     const upgrade = (mat: THREE.Material | null | undefined): THREE.MeshStandardMaterial => {
-      const existingMap = (mat as THREE.MeshStandardMaterial | undefined)?.map ?? null;
-      const existingNormal = (mat as THREE.MeshStandardMaterial | undefined)?.normalMap ?? null;
+      const rawMap = (mat as THREE.MeshStandardMaterial | undefined)?.map ?? null;
+      const rawNormal = (mat as THREE.MeshStandardMaterial | undefined)?.normalMap ?? null;
+      const hasValidMap = Boolean(
+        rawMap && rawMap.image && ((rawMap.image as HTMLImageElement).width ?? 0) > 0,
+      );
+      const hasValidNormal = Boolean(
+        rawNormal && rawNormal.image && ((rawNormal.image as HTMLImageElement).width ?? 0) > 0,
+      );
+      const existingMap = hasValidMap ? rawMap : null;
+      const existingNormal = hasValidNormal ? rawNormal : null;
+      const lname = `${mesh.name} ${mat?.name ?? ""}`.toLowerCase();
+      const isEyelash = /lash|brow/.test(lname);
+      const isEye = /eye|iris/.test(lname) && !isEyelash;
+      const isCloth = /cloth|shirt|pant|skirt|dress|shoe|boot|top|jacket|outfit/.test(lname);
+
+      const defaultColor = existingMap
+        ? "#ffffff"
+        : isEyelash
+          ? "#1e293b"
+          : isEye
+            ? "#e2e8f0"
+            : isCloth
+              ? "#334155"
+              : "#e8c4aa";
+
       const std = new THREE.MeshStandardMaterial({
         name: mat?.name || mesh.name || "RuthMaxMat",
-        color: existingMap ? "#ffffff" : "#e8c4aa",
+        color: defaultColor,
         map: existingMap,
         normalMap: existingNormal,
-        roughness: 0.58,
+        roughness: isEye ? 0.25 : 0.58,
         metalness: 0.04,
         side: THREE.DoubleSide,
+        vertexColors: false,
       });
-      const lname = `${mesh.name} ${std.name}`.toLowerCase();
-      if (/cloth|shirt|pant|skirt|dress|shoe|boot|top|jacket|outfit/.test(lname)) {
+      if (isCloth) {
         outfitMaterials.push(std);
-      } else if (/eye|iris|lash|hair|brow|accent/.test(lname)) {
+      } else if (isEye || isEyelash || /hair|accent/.test(lname)) {
         accentMaterials.push(std);
       } else {
         skinMaterials.push(std);
@@ -333,6 +356,12 @@ function normalizeLoadedRuthMaxScene(
   const wrapper = new THREE.Group();
   wrapper.add(rawScene);
   wrapper.updateMatrixWorld(true);
+  wrapper.traverse((o) => {
+    const sk = o as THREE.SkinnedMesh;
+    if (sk.isSkinnedMesh && sk.skeleton) {
+      sk.skeleton.update();
+    }
+  });
   const box = new THREE.Box3().setFromObject(wrapper);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
@@ -348,7 +377,16 @@ function normalizeLoadedRuthMaxScene(
     box.getCenter(center);
   }
 
-  const maxY = Math.max(0.05, size.y);
+  // SL Collada faces +X after -90deg X rotation; rotate -90deg Y so avatar faces +Z
+  if (source === "local-asset" || source === "github-dae") {
+    wrapper.rotation.y = -Math.PI / 2;
+    wrapper.updateMatrixWorld(true);
+    box.setFromObject(wrapper);
+    box.getSize(size);
+    box.getCenter(center);
+  }
+
+  const maxY = Math.max(0.5, size.y);
   const uniformScale = props.height / maxY;
   wrapper.scale.setScalar(uniformScale);
   wrapper.updateMatrixWorld(true);
@@ -911,6 +949,7 @@ export function applySlBentoPoseFrame(
   const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
   const alpha = Math.max(0.05, Math.min(1, smoothAlpha));
   const isBuiltinDownArms = rig.source === "builtin-bento";
+  const isZUpCollada = rig.source === "local-asset" || rig.source === "github-dae";
 
   const applyBone = (
     id: CanonicalBoneId,
@@ -921,7 +960,12 @@ export function applySlBentoPoseFrame(
     const bone = rig.bones[id];
     const rest = rig.restQuats[id];
     if (!bone || !rest) return;
-    _poseEuler.set(eulerX, eulerY, eulerZ, "YXZ");
+    if (isZUpCollada) {
+      // Convert VRM Y-up Euler (X=pitch, Y=yaw, Z=roll) into SL Z-up bone local space (+X fwd, +Y left, +Z up)
+      _poseEuler.set(-eulerZ, eulerX, eulerY, "ZXY");
+    } else {
+      _poseEuler.set(eulerX, eulerY, eulerZ, "YXZ");
+    }
     _deltaQuat.setFromEuler(_poseEuler);
     _targetQuat.copy(rest).multiply(_deltaQuat);
     bone.quaternion.slerp(_targetQuat, alpha);
