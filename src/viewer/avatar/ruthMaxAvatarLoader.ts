@@ -341,7 +341,9 @@ function normalizeLoadedRuthMaxScene(
       });
       if (isCloth) {
         outfitMaterials.push(std);
-      } else if (isEye || isEyelash || /hair|accent/.test(lname)) {
+      } else if (isEye || isEyelash) {
+        // Keep natural iris/eyelash textures without neon emissive tint
+      } else if (/hair|accent/.test(lname)) {
         accentMaterials.push(std);
       } else {
         skinMaterials.push(std);

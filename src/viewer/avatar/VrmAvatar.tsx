@@ -846,13 +846,28 @@ export function VrmAvatar({
     applyRuthMaxStyleAndOutfit(rig, outfitTheme, baseOutfitEquipped, avatarStyle, expression);
 
     const theme = getOutfitTheme(outfitTheme);
+    const isZUpBone = rig.source === "local-asset" || rig.source === "github-dae";
+    const zUpAdapter = new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(1, 0, 0),
+    );
     const mounted: THREE.Group[] = [];
     for (const accId of accessories) {
       const spec = getWearableSpec(accId);
       const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
-      const target = rig.anchors[spec?.bone ?? "head"] ?? rig.root;
-      target.add(grp);
-      mounted.push(grp);
+      if (isZUpBone) {
+        const adapter = new THREE.Group();
+        adapter.quaternion.setFromRotationMatrix(zUpAdapter);
+        adapter.add(grp);
+        const target = rig.anchors[spec?.bone ?? "head"] ?? rig.root;
+        target.add(adapter);
+        mounted.push(adapter);
+      } else {
+        const target = rig.anchors[spec?.bone ?? "head"] ?? rig.root;
+        target.add(grp);
+        mounted.push(grp);
+      }
     }
     return () => {
       for (const grp of mounted) {
