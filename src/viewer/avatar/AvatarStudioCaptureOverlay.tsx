@@ -10,7 +10,7 @@ import {
   type AvatarStyleConfig,
 } from "./avatarStyleConverter";
 import { RUTH_MAX_PRESETS } from "./ruthMaxAvatarLoader";
-import { getMakeHumanEntryById } from "./makehumanCatalogue";
+import { getMakeHumanEntryById } from "./makehumanLoader";
 import {
   AVATAR_ACCESSORIES,
   FREE_VRM_AVATARS,
