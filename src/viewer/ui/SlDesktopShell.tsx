@@ -174,7 +174,7 @@ export function SlDesktopShell({
                 }}
               >
                 <span className="sl-menu-row-label">
-                  {item.label}
+                  {t(item.label)}
                   {!enabled && (
                     <span className="sl-lock-badge" title="Creator Only">
                       🔒
@@ -236,7 +236,7 @@ export function SlDesktopShell({
                     if (openTopMenu) setOpenTopMenu(top.id);
                   }}
                 >
-                  {top.label}
+                  {t(top.label)}
                 </button>
                 {openTopMenu === top.id && top.children && (
                   <div className="sl-top-dropdown-anchor">{renderMenuList(top.children)}</div>
@@ -590,7 +590,7 @@ export function SlDesktopShell({
 
       {/* ================= FIRESTORM TOP-RIGHT CHICLET BAR ================= */}
       <div className="fs-chiclet-bar" style={{ top: topStackOffset + 8 }} aria-label="Firestorm Chiclet Bar">
-        <span className="sl-rig-chip" title={`Active Avatar Driver: ${rigInfo.label}`}>
+        <span className="sl-rig-chip" title={`Active Avatar Driver: ${t(rigInfo.label)}`}>
           {rigInfo.label}
         </span>
         <button
