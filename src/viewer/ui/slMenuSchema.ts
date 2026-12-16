@@ -286,7 +286,7 @@ export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSec
     return [
       { id: "touch", label: "Touch" },
       { id: "sit", label: "Sit Here" },
-      { id: "hud", label: "Texture HUD" },
+      { id: "hud", label: "Take" },
       { id: "zoom", label: "Zoom In" },
       { id: "inspect", label: "Inspect" },
       { id: "edit", label: "Edit", creatorOnly: true },
