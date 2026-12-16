@@ -807,7 +807,8 @@ export function VrmAvatar({
     setRuthMaxRig(builtinRig);
     onMetaLoaded?.({
       title: `RuthAndRoth/Max (${effectiveRuthMaxVariant})`,
-      version: "SL Bento · CC-BY-4.0",
+      version: "unknown",
+      license: "CC-BY-4.0",
       authors: [RUTH_MAX_GITHUB_REPO],
     });
     onStateChange?.("loaded");
@@ -824,7 +825,8 @@ export function VrmAvatar({
       setRuthMaxRig(repoRig);
       onMetaLoaded?.({
         title: repoRig.sourceLabel,
-        version: "SL Bento · CC-BY-4.0",
+        version: "unknown",
+        license: "CC-BY-4.0",
         authors: [RUTH_MAX_GITHUB_REPO],
       });
     });
@@ -974,8 +976,9 @@ export function VrmAvatar({
       );
     };
 
-    const isBlobUrl = vrmUrl.startsWith("blob:");
-    const cached = !isBlobUrl ? worldAssetCache.get(vrmUrl) : null;
+    const sourceUrl = vrmUrl ?? resolvedExternalVrmUrl;
+    const isBlobUrl = sourceUrl.startsWith("blob:");
+    const cached = !isBlobUrl ? worldAssetCache.get(sourceUrl) : null;
 
     if (cached) {
       onStateChange?.("loading");

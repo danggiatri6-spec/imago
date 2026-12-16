@@ -244,9 +244,6 @@ export function SocialChatVoicePanel({
         return;
       }
 
-        return;
-      }
-
       appendMessage({
         channel: "local",
         sender: "我",

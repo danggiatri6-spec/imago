@@ -847,7 +847,7 @@ export function applyRuthMaxStyleAndOutfit(
   expression: AvatarExpressionPreset = "neutral",
 ): void {
   const theme = getOutfitTheme(outfitTheme);
-  const skinSpec = SKIN_TONE_HEX[avatarStyle.skinTone ?? "fair"] ?? SKIN_TONE_HEX.fair;
+  const skinSpec = SKIN_TONE_HEX[avatarStyle.skinTone ?? "natural"] ?? SKIN_TONE_HEX.natural;
 
   for (const mat of rig.skinMaterials) {
     if (!mat.map) {
