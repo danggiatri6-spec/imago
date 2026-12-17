@@ -101,5 +101,12 @@ describe("MakeHuman categorized assets", () => {
     applyMakeHumanSlAnimationFrame(rig, "walk", 0.35, false, 1.0);
     expect(rig.bones.leftUpperLeg!.quaternion.equals(before)).toBe(false);
     expect(Number.isFinite(rig.bones.leftUpperLeg!.quaternion.x)).toBe(true);
+
+    // Verify leg splay straightening brings A-pose ankle (0.218, 0.10) inward toward vertical (~0.10)
+    const legGeom = new THREE.BufferGeometry();
+    legGeom.setAttribute("position", new THREE.Float32BufferAttribute([0.218, 0.1, 0, -0.218, 0.1, 0], 3));
+    liftMakeHumanArmsToTPose(legGeom);
+    expect(legGeom.getAttribute("position").getX(0)).toBeLessThan(0.13);
+    expect(legGeom.getAttribute("position").getX(1)).toBeGreaterThan(-0.13);
   });
 });

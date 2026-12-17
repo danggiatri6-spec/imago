@@ -22,10 +22,13 @@ const _poseEuler = new THREE.Euler();
 const _deltaQuat = new THREE.Quaternion();
 const _targetQuat = new THREE.Quaternion();
 
-// Exact measured shoulder pivot & A-pose arm angle of normalized mh_base_body.obj (1.72m tall)
+// Exact measured shoulder/hip pivots & A-pose angles of normalized mh_base_body.obj (1.72m tall)
 const SHOULDER_X = 0.165;
 const SHOULDER_Y = 1.374;
 const A_POSE_ARM_ANGLE = 0.785; // ~45 deg downward slope from shoulder to elbow/wrist
+const HIP_X = 0.095;
+const HIP_Y = 0.88;
+const A_POSE_LEG_SPLAY = 0.145; // ~8.3 deg outward leg splay from hip to ankle in mh_base_body.obj
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -83,12 +86,12 @@ export function createMakeHumanRig(): MakeHumanRigInstance {
   makeBone("rightHand", "mWristRight", rLower, -0.225, 0, 0);
 
   // Left leg (+X)
-  const lHip = makeBone("leftUpperLeg", "mHipLeft", pelvis, 0.09, -0.04, 0);
+  const lHip = makeBone("leftUpperLeg", "mHipLeft", pelvis, HIP_X, -0.04, 0);
   const lKnee = makeBone("leftLowerLeg", "mKneeLeft", lHip, 0, -0.42, 0);
   makeBone("leftFoot", "mAnkleLeft", lKnee, 0, -0.40, 0);
 
   // Right leg (-X)
-  const rHip = makeBone("rightUpperLeg", "mHipRight", pelvis, -0.09, -0.04, 0);
+  const rHip = makeBone("rightUpperLeg", "mHipRight", pelvis, -HIP_X, -0.04, 0);
   const rKnee = makeBone("rightLowerLeg", "mKneeRight", rHip, 0, -0.42, 0);
   makeBone("rightFoot", "mAnkleRight", rKnee, 0, -0.40, 0);
 
@@ -100,8 +103,8 @@ export function createMakeHumanRig(): MakeHumanRigInstance {
 }
 
 /**
- * Smoothly lifts MakeHuman A-pose arm vertices up by +45° around the shoulder pivot
- * into horizontal SL T-pose so SL .bvh animations deform the mesh without offset artifacts.
+ * Smoothly lifts MakeHuman A-pose arms (+45°) into horizontal SL T-pose AND brings
+ * splayed A-pose legs (~8.3° outward) inward to straight vertical SL T-pose legs.
  */
 export function liftMakeHumanArmsToTPose(geometry: THREE.BufferGeometry): void {
   const pos = geometry.getAttribute("position");
@@ -112,26 +115,52 @@ export function liftMakeHumanArmsToTPose(geometry: THREE.BufferGeometry): void {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const absX = Math.abs(x);
+
+    // 1. Lift A-pose arms to horizontal T-pose
     const armFloorY = 1.20 - Math.max(0, absX - SHOULDER_X) * 1.15;
-    if (absX <= 0.13 || y < armFloorY || y >= 1.56) continue;
+    if (absX > 0.13 && y >= armFloorY && y < 1.56) {
+      const w = smoothstep(0.13, 0.21, absX);
+      const sign = x >= 0 ? 1 : -1;
+      const angle = sign * A_POSE_ARM_ANGLE * w;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
 
-    const w = smoothstep(0.13, 0.21, absX);
-    const sign = x >= 0 ? 1 : -1;
-    const angle = sign * A_POSE_ARM_ANGLE * w;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
+      const sx = sign * SHOULDER_X;
+      const dx = x - sx;
+      const dy = y - SHOULDER_Y;
+      pos.setX(i, sx + dx * cos - dy * sin);
+      pos.setY(i, SHOULDER_Y + dx * sin + dy * cos);
 
-    const sx = sign * SHOULDER_X;
-    const dx = x - sx;
-    const dy = y - SHOULDER_Y;
-    pos.setX(i, sx + dx * cos - dy * sin);
-    pos.setY(i, SHOULDER_Y + dx * sin + dy * cos);
+      if (norm) {
+        const nx = norm.getX(i);
+        const ny = norm.getY(i);
+        norm.setX(i, nx * cos - ny * sin);
+        norm.setY(i, nx * sin + ny * cos);
+      }
+      continue;
+    }
 
-    if (norm) {
-      const nx = norm.getX(i);
-      const ny = norm.getY(i);
-      norm.setX(i, nx * cos - ny * sin);
-      norm.setY(i, nx * sin + ny * cos);
+    // 2. Straighten A-pose splayed legs into vertical SL T-pose legs
+    if (y < HIP_Y && absX > 0.01) {
+      const w = smoothstep(HIP_Y, 0.76, y);
+      const sign = x >= 0 ? 1 : -1;
+      // Left leg (+X) rotates -A_POSE_LEG_SPLAY around Z to swing inward (-X); Right leg (-X) rotates +A_POSE_LEG_SPLAY
+      const angle = -sign * A_POSE_LEG_SPLAY * w;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      const hx = sign * HIP_X;
+      const dx = x - hx;
+      const dy = y - HIP_Y;
+      pos.setX(i, hx + dx * cos - dy * sin);
+      pos.setY(i, HIP_Y + dx * sin + dy * cos);
+
+      if (norm) {
+        const nx = norm.getX(i);
+        const ny = norm.getY(i);
+        norm.setX(i, nx * cos - ny * sin);
+        norm.setY(i, nx * sin + ny * cos);
+      }
     }
   }
   pos.needsUpdate = true;
