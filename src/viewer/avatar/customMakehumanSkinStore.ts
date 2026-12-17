@@ -1,4 +1,5 @@
 import type { MakeHumanAssetEntry } from "./makehumanCatalogue";
+import { createImSkinPackage, readImSkinPackage } from "./imSkinPackage";
 
 const DB_NAME = "imago-makehuman-skins";
 const STORE_NAME = "skins";
@@ -9,6 +10,11 @@ export interface CustomMakeHumanSkin {
   name: string;
   mimeType: string;
   createdAt: number;
+}
+
+interface StoredSkin extends CustomMakeHumanSkin {
+  blob: Blob;
+  packageBlob: Blob;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -37,23 +43,43 @@ async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectS
 }
 
 export async function saveCustomMakeHumanSkin(file: File, name: string): Promise<CustomMakeHumanSkin> {
+  const bitmap = await createImageBitmap(file);
+  const width = bitmap.width;
+  const height = bitmap.height;
+  bitmap.close();
   const id = `mh-custom-skin-${crypto.randomUUID()}`;
-  const record = { id, name: name.trim() || file.name.replace(/\.[^.]+$/, ""), mimeType: file.type, createdAt: Date.now(), blob: file };
+  const createdAt = Date.now();
+  const displayName = name.trim() || file.name.replace(/\.[^.]+$/, "") || "MakeHuman Skin";
+  const packageBlob = await createImSkinPackage(file, { id, name: displayName, width, height, createdAt });
+  const record: StoredSkin = {
+    id, name: displayName, mimeType: file.type, createdAt,
+    blob: file, packageBlob,
+  };
   await withStore("readwrite", (store) => store.put(record));
   registerCustomMakeHumanSkinUrl(id, URL.createObjectURL(file));
-  return { id, name: record.name, mimeType: record.mimeType, createdAt: record.createdAt };
+  return { id, name: displayName, mimeType: file.type, createdAt };
+}
+
+export async function importCustomMakeHumanSkinPackage(file: File): Promise<CustomMakeHumanSkin> {
+  const { manifest, texture } = await readImSkinPackage(file);
+  return saveCustomMakeHumanSkin(texture, manifest.name);
+}
+
+export async function exportCustomMakeHumanSkin(id: string): Promise<Blob | null> {
+  const record = await withStore<StoredSkin | undefined>("readonly", (store) => store.get(id));
+  return record?.packageBlob ?? null;
 }
 
 export async function listCustomMakeHumanSkins(): Promise<CustomMakeHumanSkin[]> {
-  const records = await withStore<Array<{ id: string; name: string; mimeType: string; createdAt: number }>>("readonly", (store) => store.getAll());
+  const records = await withStore<StoredSkin[]>("readonly", (store) => store.getAll());
   return records.map(({ id, name, mimeType, createdAt }) => ({ id, name, mimeType, createdAt }));
 }
 
 export async function hydrateCustomMakeHumanSkinUrls(): Promise<CustomMakeHumanSkin[]> {
   const db = await openDb();
-  const records = await new Promise<Array<{ id: string; name: string; mimeType: string; createdAt: number; blob: Blob }>>((resolve, reject) => {
+  const records = await new Promise<StoredSkin[]>((resolve, reject) => {
     const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => resolve(request.result as StoredSkin[]);
     request.onerror = () => reject(request.error);
   });
   db.close();
