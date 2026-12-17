@@ -649,7 +649,7 @@ export function ViewerRuntime({
       const validDimensions = bitmap.width >= 256 && bitmap.height >= 256;
       bitmap.close();
       if (!validDimensions) throw new Error("贴图尺寸过小，至少需要 256 × 256 像素。");
-      const skin = await saveCustomMakeHumanSkin(file, file.name.replace(/\\.[^.]+$/, ""));
+      const skin = await saveCustomMakeHumanSkin(file, file.name.replace(/\.[^.]+$/, ""));
       registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
       setEquippedMakehumanIds((previous) => [...previous.filter((id) => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
       if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
