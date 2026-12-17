@@ -1,4 +1,4 @@
-import type { MakeHumanAssetEntry } from "./makehumanCatalogue";
+import { MAKEHUMAN_UV_STANDARD, type MakeHumanAssetEntry } from "./makehumanCatalogue";
 import { createImSkinPackage, readImSkinPackage } from "./imSkinPackage";
 
 const DB_NAME = "imago-makehuman-skins";
@@ -96,5 +96,5 @@ export function registerCustomMakeHumanSkinUrl(id: string, url: string): void {
 export function getCustomMakeHumanSkinUrl(id: string): string | undefined { return urls.get(id); }
 
 export function createCustomMakeHumanSkinEntry(id: string, name: string): MakeHumanAssetEntry {
-  return { id, name, category: "skins", diffusePath: `custom://${id}`, license: "User uploaded" };
+  return { id, name, category: "skins", diffusePath: `custom://${id}`, uvStandard: MAKEHUMAN_UV_STANDARD, license: "User uploaded" };
 }
