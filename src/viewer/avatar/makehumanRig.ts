@@ -38,8 +38,8 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 export function createMakeHumanRig(): MakeHumanRigInstance {
   const root = new THREE.Group();
   root.name = "MakeHumanSlRigRoot";
-  // Local +Z faces world -Z (avatar forward), local +X is avatar's left, local +Y is up
-  root.rotation.y = Math.PI;
+  // Keep root unrotated at bind time so skeleton boneInverses match the +Z-forward mesh vertices;
+  // MakeHumanAvatarRoot applies the outer rotation.y = Math.PI to face world -Z.
 
   const bones: Partial<Record<CanonicalBoneId, THREE.Bone>> = {};
   const restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>> = {};

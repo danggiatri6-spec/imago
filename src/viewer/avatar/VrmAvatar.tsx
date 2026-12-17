@@ -1564,7 +1564,7 @@ export function VrmAvatar({
   if (!vrmInstance) {
     if (makehumanBodyId && makehumanGroup && makehumanRig) {
       return (
-        <group name="MakeHumanAvatarRoot" userData={{ isAvatar: true }}>
+        <group name="MakeHumanAvatarRoot" rotation={[0, Math.PI, 0]} userData={{ isAvatar: true }}>
           <primitive object={makehumanRig.root} />
           <primitive object={makehumanGroup} />
           {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}

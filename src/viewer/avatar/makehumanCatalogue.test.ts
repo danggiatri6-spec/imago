@@ -85,6 +85,11 @@ describe("MakeHuman categorized assets", () => {
   it("creates an SL-compatible MakeHuman skeleton, computes skinning weights, and animates limbs", () => {
     const rig = createMakeHumanRig();
     expect(rig.skeleton.bones.length).toBe(17);
+    expect(rig.root.rotation.y).toBe(0);
+    const lShoulderWorld = new THREE.Vector3();
+    rig.bones.leftUpperArm!.getWorldPosition(lShoulderWorld);
+    expect(lShoulderWorld.x).toBeGreaterThan(0.15);
+    expect(lShoulderWorld.y).toBeCloseTo(1.374, 2);
     const geom = new THREE.BoxGeometry(0.4, 1.7, 0.2, 2, 6, 2);
     geom.translate(0, 0.85, 0);
     liftMakeHumanArmsToTPose(geom);
