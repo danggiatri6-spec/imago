@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";\nimport type { CSSProperties } from "react";
 import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
 import type { MirrorQualityMode } from "../social/InteractiveMirror";
 import type { StudioLightingSettings } from "../social/CameraCapturePanel";
@@ -48,7 +48,7 @@ export interface AvatarStudioCaptureOverlayProps {
   requestedTabNonce?: number;
 }
 
-const panelStyle: React.CSSProperties = {
+const panelStyle: CSSProperties = {
   border: "1px solid rgba(255,255,255,.13)",
   borderRadius: 12,
   background: "rgba(15,23,42,.72)",
