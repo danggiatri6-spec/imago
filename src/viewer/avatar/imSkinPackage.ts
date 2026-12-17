@@ -85,6 +85,13 @@ export async function createImSkinPackage(
   file: File,
   details: { id: string; name: string; width: number; height: number; createdAt: number },
 ): Promise<Blob> {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Unsupported Skin texture format.");
+  if (file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("Skin texture must be between 1 byte and 20 MB.");
+  if (!details.name.trim() || details.name.length > 120) throw new Error("Skin name must be 1-120 characters.");
+  if (!Number.isInteger(details.width) || !Number.isInteger(details.height) ||
+      details.width < 256 || details.height < 256 || details.width > 8192 || details.height > 8192) {
+    throw new Error("Skin texture dimensions are outside the supported range.");
+  }
   const extension = file.type === "image/png" ? "png" : file.type === "image/jpeg" ? "jpg" : "webp";
   const texturePath = `textures/albedo.${extension}`;
   const manifest: ImSkinManifest = {
@@ -147,12 +154,13 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
     offset = dataEnd;
   }
   const manifestBytes = entries.get("manifest.json");
-  if (!manifestBytes) throw new Error("Skin 文件缺少 manifest.json。");
+  if (!manifestBytes || entries.size !== 2) throw new Error("Skin 文件必须包含 manifest.json 和一张贴图。");
   let manifest: ImSkinManifest;
   try { manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as ImSkinManifest; }
   catch { throw new Error("Skin 文件的 manifest 无法读取。"); }
-  if (manifest.format !== IMSKIN_FORMAT || manifest.version !== IMSKIN_VERSION || manifest.assetType !== "skin") {
-    throw new Error("不支持的 Skin 文件格式或版本。");
+  if (manifest.format !== IMSKIN_FORMAT || manifest.version !== IMSKIN_VERSION || manifest.assetType !== "skin" ||
+      typeof manifest.name !== "string" || manifest.name.trim().length < 1 || manifest.name.length > 120) {
+    throw new Error("不支持的 Skin 文件格式、名称或版本。");
   }
   if (manifest.bodyCompatibility?.standard !== "makehuman" ||
       manifest.bodyCompatibility.uvStandard !== MAKEHUMAN_UV_STANDARD ||
@@ -167,8 +175,11 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
       !textureBytes || textureBytes.length !== manifest.texture.byteSize || textureBytes.length > 20 * 1024 * 1024) {
     throw new Error("Skin 文件中的贴图缺失或大小不正确。");
   }
-  if (!["image/png", "image/jpeg", "image/webp"].includes(manifest.texture.mimeType)) {
-    throw new Error("Skin 文件中的贴图格式不受支持。");
+  const expectedPath = manifest.texture.mimeType === "image/png" ? "textures/albedo.png" :
+    manifest.texture.mimeType === "image/jpeg" ? "textures/albedo.jpg" :
+    manifest.texture.mimeType === "image/webp" ? "textures/albedo.webp" : "";
+  if (!expectedPath || manifest.texture.path !== expectedPath) {
+    throw new Error("Skin 文件中的贴图格式与文件路径不一致。");
   }
   return {
     manifest,
