@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetEntry } from "./makehumanCatalogue";
+import { MAKEHUMAN_CATALOGUE, getCustomMakeHumanSkinEntry, type MakeHumanAssetEntry } from "./makehumanCatalogue";
+import { getCustomMakeHumanSkinUrl } from "./customMakehumanSkinStore";
 
 export const MAKEHUMAN_URI_PREFIX = "makehuman://";
 
@@ -27,7 +28,7 @@ export function parseMakeHumanBodyIdFromUri(uri: string | null | undefined): str
 }
 
 export function getMakeHumanEntryById(id: string): MakeHumanAssetEntry | undefined {
-  return MAKEHUMAN_CATALOGUE.find((entry) => entry.id === id);
+  return getCustomMakeHumanSkinEntry(id) ?? MAKEHUMAN_CATALOGUE.find((entry) => entry.id === id);
 }
 
 export function getMakeHumanAssetUrl(relativePath: string): string {
@@ -172,7 +173,9 @@ async function loadObjTemplate(relativePath: string, mhcloPath?: string): Promis
   if (cached) return cloneGroupWithGeometries(cached);
 
   const loader = new OBJLoader();
-  const url = getMakeHumanAssetUrl(relativePath);
+  const customId = relativePath.startsWith("custom://") ? relativePath.slice("custom://".length) : null;
+  const url = customId ? getCustomMakeHumanSkinUrl(customId) : getMakeHumanAssetUrl(relativePath);
+  if (!url) return null;
 
   let group: THREE.Group;
   if (mhcloPath) {
