@@ -6558,7 +6558,7 @@ export function ViewerRuntime({
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
-            onUploadMakeHumanSkin={(file) => { void handleUploadMakeHumanSkin(file); }}
+            onSaveSkin={(file, name) => { void handleCreateMakeHumanSkin(file, name); }}
             onExportMakeHumanSkin={(id) => { void handleExportMakeHumanSkin(id); }}
             onImportMakeHumanSkin={(file) => { void handleImportMakeHumanSkin(file); }}
             savedCustomMakeHumanSkins={savedCustomMakeHumanSkins}
