@@ -640,25 +640,14 @@ export function ViewerRuntime({
     });
     return () => { active = false; };
   }, []);
-  const handleUploadMakeHumanSkin = async (file: File) => {
-    const allowed = ["image/png", "image/jpeg", "image/webp"];
-    if (!allowed.includes(file.type) || file.size > 20 * 1024 * 1024) {
-      setInteractionNotice("上传失败：请选择 PNG、JPG 或 WEBP 图片，且文件不超过 20 MB。");
-      return;
-    }
+  const handleCreateMakeHumanSkin = async (file: File, name: string) => {
     try {
-      const bitmap = await createImageBitmap(file);
-      const validDimensions = bitmap.width >= 256 && bitmap.height >= 256;
-      bitmap.close();
-      if (!validDimensions) throw new Error("贴图尺寸过小，至少需要 256 × 256 像素。");
-      const skin = await saveCustomMakeHumanSkin(file, file.name.replace(/\.[^.]+$/, ""));
+      const skin = await saveCustomMakeHumanSkin(file, name);
       registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
       setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
-      setEquippedMakehumanIds((previous) => [...previous.filter((id) => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
-      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-      setInteractionNotice(`已上传并应用 MakeHuman 皮肤：${skin.name}`);
+      setInteractionNotice(`已保存 Skin：${skin.name}。它现在出现在 My Skins 中；尚未自动穿戴。`);
     } catch (error) {
-      setInteractionNotice(error instanceof Error ? `皮肤上传失败：${error.message}` : "皮肤上传失败，请重试。");
+      setInteractionNotice(error instanceof Error ? `Skin 保存失败：${error.message}` : "Skin 保存失败，请重试。");
     }
   };
   const handleImportMakeHumanSkin = async (file: File) => {
@@ -6569,7 +6558,7 @@ export function ViewerRuntime({
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
-            onUploadMakeHumanSkin={(file) => { void handleUploadMakeHumanSkin(file); }}
+            onSaveSkin={(file, name) => { void handleCreateMakeHumanSkin(file, name); }}
             onExportMakeHumanSkin={(id) => { void handleExportMakeHumanSkin(id); }}
             onImportMakeHumanSkin={(file) => { void handleImportMakeHumanSkin(file); }}
             savedCustomMakeHumanSkins={savedCustomMakeHumanSkins}
