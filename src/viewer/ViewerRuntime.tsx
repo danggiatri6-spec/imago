@@ -3077,6 +3077,7 @@ export function ViewerRuntime({
                 }
                 groundPressStart = null;
               };
+              eventController.signal.addEventListener("abort", cancelGroundPress, { once: true });
               canvas.addEventListener("pointerdown", (e) => {
                 closeAllPopups({ keepCapture: true, keepEnv: true });
                 cancelGroundPress();
