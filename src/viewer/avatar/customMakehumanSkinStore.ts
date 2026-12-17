@@ -1,5 +1,5 @@
 import type { MakeHumanAssetEntry } from "./makehumanCatalogue";
-import { createImSkinPackage } from "./imSkinPackage";
+import { createImSkinPackage, readImSkinPackage } from "./imSkinPackage";
 
 const DB_NAME = "imago-makehuman-skins";
 const STORE_NAME = "skins";
@@ -58,6 +58,11 @@ export async function saveCustomMakeHumanSkin(file: File, name: string): Promise
   await withStore("readwrite", (store) => store.put(record));
   registerCustomMakeHumanSkinUrl(id, URL.createObjectURL(file));
   return { id, name: displayName, mimeType: file.type, createdAt };
+}
+
+export async function importCustomMakeHumanSkinPackage(file: File): Promise<CustomMakeHumanSkin> {
+  const { manifest, texture } = await readImSkinPackage(file);
+  return saveCustomMakeHumanSkin(texture, manifest.name);
 }
 
 export async function exportCustomMakeHumanSkin(id: string): Promise<Blob | null> {
