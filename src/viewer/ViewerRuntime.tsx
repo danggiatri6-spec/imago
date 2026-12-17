@@ -666,6 +666,11 @@ export function ViewerRuntime({
   const [createLandmarkOpen, setCreateLandmarkOpen] = useState(false);
   const [topLandmarkExpanded, setTopLandmarkExpanded] = useState(false);
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
+  const canvasEventsAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    canvasEventsAbortRef.current?.abort();
+    canvasEventsAbortRef.current = null;
+  }, []);
   const canvasTapStartRef = useRef<{ x: number; y: number } | null>(null);
   const last3DObjectClickRef = useRef<number>(0);
   const [capturePanelOpen, setCapturePanelOpen] = useState(false);
@@ -3046,6 +3051,10 @@ export function ViewerRuntime({
             onCreated={({ gl, scene, camera }) => {
               sceneRef.current = scene;
               cameraRef.current = camera;
+              canvasEventsAbortRef.current?.abort();
+              const eventController = new AbortController();
+              canvasEventsAbortRef.current = eventController;
+              const eventOptions = { signal: eventController.signal };
               const canvas = gl.domElement;
               if (onCaptureWorldScreenshot) {
                 window.setTimeout(() => {
@@ -3089,15 +3098,15 @@ export function ViewerRuntime({
                   }, 750);
                   void pressedAt;
                 }
-              });
+              }, eventOptions);
               window.addEventListener("pointermove", (e) => {
                 if (!groundPressStart) return;
                 if (Math.hypot(e.clientX - groundPressStart.x, e.clientY - groundPressStart.y) > 10) {
                   cancelGroundPress();
                 }
-              });
-              window.addEventListener("pointerup", cancelGroundPress);
-              window.addEventListener("pointercancel", cancelGroundPress);
+              }, eventOptions);
+              window.addEventListener("pointerup", cancelGroundPress, eventOptions);
+              window.addEventListener("pointercancel", cancelGroundPress, eventOptions);
               canvas.addEventListener(
                 "webglcontextlost",
                 (event) => {
@@ -3114,7 +3123,7 @@ export function ViewerRuntime({
                   setWebglError("WebGL context was lost.");
                   setLifecycle("failed");
                 },
-                false,
+                eventOptions,
               );
               canvas.addEventListener(
                 "webglcontextrestored",
@@ -3123,7 +3132,7 @@ export function ViewerRuntime({
                   setLifecycle("ready");
                   setInteractionNotice("✅ 3D WebGL 渲染上下文已自动恢复");
                 },
-                false,
+                eventOptions,
               );
             }}
           >
