@@ -198,13 +198,12 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     }
   };
 
-  const exportShape = (shape: ShapeAsset) => {
-    const url = URL.createObjectURL(shape.blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = shape.fileName;
-    anchor.click();
-    URL.revokeObjectURL(url);
+  const exportShape = async (shape: ShapeAsset) => {
+    try {
+      await downloadShapeAsset(shape);
+    } catch (error) {
+      props.onStatusNotice?.(error instanceof Error ? error.message : "云端 Shape 下载失败。");
+    }
   };
 
   const removeShape = async (id: string) => {
