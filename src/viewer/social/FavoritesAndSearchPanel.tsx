@@ -110,7 +110,6 @@ export function FavoritesAndSearchPanel({
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
-  const [skinGenderFilter, setSkinGenderFilter] = useState<"all" | "female" | "male" | "other">("all");
   const [clothingFolder, setClothingFolder] = useState<"all" | "hair" | "clothes" | "footwear" | "accessories">("all");
 
   useEffect(() => {
@@ -177,9 +176,6 @@ export function FavoritesAndSearchPanel({
     if (item.category !== favCategory) return false;
     if (item.category === "body") {
       if (bodyFolder !== "all" && getBodyFolder(item) !== bodyFolder) {
-        return false;
-      }
-      if (bodyFolder === "skins" && skinGenderFilter !== "all" && (item.gender ?? "other") !== skinGenderFilter) {
         return false;
       }
     }
@@ -269,7 +265,7 @@ export function FavoritesAndSearchPanel({
                     { id: "makehuman", label: "📁 makehuman" },
                     { id: "vrm", label: "📁 vrm" },
                     { id: "secondlife", label: "📁 secondlife" },
-                    { id: "skins", label: "📁 皮肤贴图" },
+                    { id: "skins", label: "📁 皮肤" },
                   ] as const
                 ).map((folder) => {
                   const count =
@@ -292,28 +288,7 @@ export function FavoritesAndSearchPanel({
                   );
                 })}
               </div>
-              {bodyFolder === "skins" && (
-                <div className="avatar-chip-row">
-                  {(
-                    [
-                      { id: "all", label: "全部皮肤" },
-                      { id: "female", label: "👩 女" },
-                      { id: "male", label: "👨 男" },
-                      { id: "other", label: "👽 特殊" },
-                    ] as const
-                  ).map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      className={skinGenderFilter === g.id ? "filter active" : "filter"}
-                      style={{ fontSize: 11 }}
-                      onClick={() => setSkinGenderFilter(g.id)}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+}
             </div>
           )}
 
