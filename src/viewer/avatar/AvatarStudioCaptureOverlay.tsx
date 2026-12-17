@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";\nimport type { CSSProperties } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
 import type { MirrorQualityMode } from "../social/InteractiveMirror";
 import type { StudioLightingSettings } from "../social/CameraCapturePanel";
