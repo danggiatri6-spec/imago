@@ -665,6 +665,7 @@ export function ViewerRuntime({
     try {
       const skin = await importCustomMakeHumanSkinPackage(file);
       registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
+      setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
       setEquippedMakehumanIds((previous) => [...previous.filter((id) => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
       if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
       setInteractionNotice(`已导入并穿戴 Skin：${skin.name}`);
