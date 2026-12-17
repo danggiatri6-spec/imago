@@ -74,7 +74,11 @@ function zipStored(entries: Array<{ name: string; data: Uint8Array }>): Blob {
   put32(ev, 0, 0x06054b50); put16(ev, 4, 0); put16(ev, 6, 0);
   put16(ev, 8, entries.length); put16(ev, 10, entries.length);
   put32(ev, 12, centralSize); put32(ev, 16, offset); put16(ev, 20, 0);
-  return new Blob([...localParts, ...centralParts, end], { type: "application/vnd.imago.skin+zip" });
+  const chunks = [...localParts, ...centralParts, end];
+  const blobParts = chunks.map((part) =>
+    part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) as ArrayBuffer,
+  );
+  return new Blob(blobParts, { type: "application/vnd.imago.skin+zip" });
 }
 
 export async function createImSkinPackage(
