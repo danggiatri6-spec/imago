@@ -3,6 +3,7 @@ package shapes
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -117,7 +118,7 @@ func (h *Handler) objectRequest(ctx context.Context,method,key string,body []byt
 func (h *Handler) objectRequestBytes(ctx context.Context,method,key string,body []byte,contentType string)([]byte,error){
 	if !h.configured(){return nil,errors.New("object storage is not configured")}
 	base,err:=url.Parse(h.Endpoint);if err!=nil{return nil,err}
-	base.Path=strings.TrimRight(base.Path,"/")+"/"+url.PathEscape(h.Bucket)+"/"+escapeKey(key)
+	base.Path=strings.TrimRight(base.Path,"/")+"/"+h.Bucket+"/"+key
 	payloadHash:=sha256.Sum256(body);payloadHex:=hex.EncodeToString(payloadHash[:])
 	now:=time.Now().UTC();amzDate:=now.Format("20060102T150405Z");date:=now.Format("20060102")
 	host:=base.Host
@@ -142,10 +143,7 @@ func (h *Handler) objectRequestBytes(ctx context.Context,method,key string,body 
 	if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("object storage returned HTTP %d: %s",resp.StatusCode,string(result))}
 	return result,nil
 }
-func escapeKey(key string)string{parts:=strings.Split(key,"/");for i:=range parts{parts[i]=url.PathEscape(parts[i])};return strings.Join(parts,"/")}
 func hmacSHA(key []byte,value string)[]byte{m:=hmac.New(sha256.New,key);_,_=m.Write([]byte(value));return m.Sum(nil)}
-func newID()(string,error){var b [16]byte;if _,err:=io.ReadFull(randReader{},b[:]);err!=nil{return "",err};b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;v:=hex.EncodeToString(b[:]);return v[:8]+"-"+v[8:12]+"-"+v[12:16]+"-"+v[16:20]+"-"+v[20:],nil}
-type randReader struct{}
-func(randReader)Read(p []byte)(int,error){return os.ReadFile("/dev/urandom") /* replaced below */}
+func newID()(string,error){var b [16]byte;if _,err:=rand.Read(b[:]);err!=nil{return "",err};b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;v:=hex.EncodeToString(b[:]);return v[:8]+"-"+v[8:12]+"-"+v[12:16]+"-"+v[16:20]+"-"+v[20:],nil}
 func writeJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_=json.NewEncoder(w).Encode(v)}
 func writeError(w http.ResponseWriter,status int,msg string){writeJSON(w,status,map[string]string{"error":msg})}
