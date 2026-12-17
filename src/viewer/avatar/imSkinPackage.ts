@@ -1,6 +1,6 @@
 export const IMSKIN_FORMAT = "imago.skin";
 export const IMSKIN_VERSION = 1;
-export const MAKEHUMAN_UV_STANDARD = "makehuman-base-uv-v1";
+import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
 
 export interface ImSkinManifest {
   format: typeof IMSKIN_FORMAT;
