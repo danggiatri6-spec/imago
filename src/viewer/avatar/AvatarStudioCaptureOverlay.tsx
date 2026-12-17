@@ -51,6 +51,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onChangeStudioLighting: (next: StudioLightingSettings) => void;
   onStatusNotice?: (msg: string) => void;
   onUploadMakeHumanSkin?: (file: File) => void;
+  onExportMakeHumanSkin?: (id: string) => void;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
 }
@@ -116,6 +117,7 @@ export function AvatarStudioCaptureOverlay({
   onChangeStudioLighting,
   onStatusNotice,
   onUploadMakeHumanSkin,
+  onExportMakeHumanSkin,
   requestedTab,
   requestedTabNonce,
 }: AvatarStudioCaptureOverlayProps) {
@@ -236,7 +238,19 @@ export function AvatarStudioCaptureOverlay({
               上传已制作的皮肤贴图
               <input type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" style={{ display: "none" }} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) onUploadMakeHumanSkin?.(file); event.currentTarget.value = ""; }} />
             </label>
-            <div style={{ color: "#94a3b8", marginTop: 5, lineHeight: 1.4 }}>支持 PNG / JPG / WEBP；使用当前 MakeHuman 身体 UV。仅保存在此浏览器。</div>
+            <div style={{ color: "#94a3b8", marginTop: 5, lineHeight: 1.4 }}>导入后自动生成 .imskin 穿戴资产；贴图原样保留。当前版本按 MakeHuman Base UV 标准匹配。</div>
+            {equippedMakehuman.find((entry) => entry.category === "skins" && entry.id.startsWith("mh-custom-skin-")) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const skin = equippedMakehuman.find((entry) => entry.category === "skins" && entry.id.startsWith("mh-custom-skin-"));
+                  if (skin) onExportMakeHumanSkin?.(skin.id);
+                }}
+                style={{ marginTop: 7, padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: "pointer", fontSize: 11 }}
+              >
+                导出当前 Skin（.imskin）
+              </button>
+            )}
           </div>
           {makeHumanGroups.filter((group) => group.items.length > 0).map((group) => (
             <div key={group.label} style={{ marginTop: 8 }}>
