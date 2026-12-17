@@ -8,7 +8,7 @@ import {
   applyMakeHumanSlAnimationFrame,
   attachMakeHumanSkinning,
   createMakeHumanRig,
-  parseMakeHumanBvhPose,
+  liftMakeHumanArmsToTPose,
 } from "./makehumanRig";
 
 describe("MakeHuman categorized assets", () => {
@@ -87,6 +87,7 @@ describe("MakeHuman categorized assets", () => {
     expect(rig.skeleton.bones.length).toBe(17);
     const geom = new THREE.BoxGeometry(0.4, 1.7, 0.2, 2, 6, 2);
     geom.translate(0, 0.85, 0);
+    liftMakeHumanArmsToTPose(geom);
     attachMakeHumanSkinning(geom, rig.boneIndexMap);
     expect(geom.getAttribute("skinIndex")).toBeDefined();
     expect(geom.getAttribute("skinWeight")).toBeDefined();
@@ -95,13 +96,5 @@ describe("MakeHuman categorized assets", () => {
     applyMakeHumanSlAnimationFrame(rig, "walk", 0.35, false, 1.0);
     expect(rig.bones.leftUpperLeg!.quaternion.equals(before)).toBe(false);
     expect(Number.isFinite(rig.bones.leftUpperLeg!.quaternion.x)).toBe(true);
-
-    const standingBvh = fs.readFileSync(
-      path.resolve(process.cwd(), "public/avatars/makehuman/poses/standing01/standing01.bvh"),
-      "utf-8",
-    );
-    const parsedPose = parseMakeHumanBvhPose(standingBvh);
-    expect(parsedPose.leftUpperArm).toBeDefined();
-    expect(parsedPose.rightUpperArm).toBeDefined();
   });
 });
