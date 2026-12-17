@@ -47,7 +47,7 @@ import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
-import { createCustomMakeHumanSkinEntry, hydrateCustomMakeHumanSkinUrls, saveCustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
+import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, saveCustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
 import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
@@ -656,6 +656,23 @@ export function ViewerRuntime({
       setInteractionNotice(`已上传并应用 MakeHuman 皮肤：${skin.name}`);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? `皮肤上传失败：${error.message}` : "皮肤上传失败，请重试。");
+    }
+  };
+  const handleExportMakeHumanSkin = async (id: string) => {
+    try {
+      const packageBlob = await exportCustomMakeHumanSkin(id);
+      if (!packageBlob) throw new Error("找不到已保存的 Skin 文件。");
+      const url = URL.createObjectURL(packageBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${getMakeHumanEntryById(id)?.name ?? "MakeHuman-Skin"}.imskin`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setInteractionNotice("已导出 .imskin Skin 文件。");
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? `Skin 导出失败：${error.message}` : "Skin 导出失败。");
     }
   };
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
@@ -6531,6 +6548,7 @@ export function ViewerRuntime({
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
             onUploadMakeHumanSkin={(file) => { void handleUploadMakeHumanSkin(file); }}
+            onExportMakeHumanSkin={(id) => { void handleExportMakeHumanSkin(id); }}
           />
           <SocialChatVoicePanel
             open={chatPanelOpen}
