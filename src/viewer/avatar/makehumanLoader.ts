@@ -173,9 +173,7 @@ async function loadObjTemplate(relativePath: string, mhcloPath?: string): Promis
   if (cached) return cloneGroupWithGeometries(cached);
 
   const loader = new OBJLoader();
-  const customId = relativePath.startsWith("custom://") ? relativePath.slice("custom://".length) : null;
-  const url = customId ? getCustomMakeHumanSkinUrl(customId) : getMakeHumanAssetUrl(relativePath);
-  if (!url) return null;
+  const url = getMakeHumanAssetUrl(relativePath);
 
   let group: THREE.Group;
   if (mhcloPath) {
@@ -207,7 +205,9 @@ async function loadTextureCached(relativePath: string): Promise<THREE.Texture | 
   const cached = textureCache.get(relativePath);
   if (cached) return cached;
   const loader = new THREE.TextureLoader();
-  const url = getMakeHumanAssetUrl(relativePath);
+  const customId = relativePath.startsWith("custom://") ? relativePath.slice("custom://".length) : null;
+  const url = customId ? getCustomMakeHumanSkinUrl(customId) : getMakeHumanAssetUrl(relativePath);
+  if (!url) return null;
   try {
     const tex = await loader.loadAsync(url);
     tex.colorSpace = THREE.SRGBColorSpace;
