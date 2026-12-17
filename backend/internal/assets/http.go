@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -57,7 +56,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context()); if !ok { fail(w,401,"authentication required"); return }
-	if err:=r.ParseMultipartForm(maxSkinBytes+1<<20); err!=nil { fail(w,400,"invalid multipart upload or upload too large"); return }
+	r.Body=http.MaxBytesReader(w,r.Body,maxSkinBytes+(1<<20))
+	if err:=r.ParseMultipartForm(maxSkinBytes+(1<<20)); err!=nil { fail(w,400,"invalid multipart upload or upload too large"); return }
 	if r.MultipartForm!=nil { defer r.MultipartForm.RemoveAll() }
 	file, header, err := r.FormFile("file"); if err!=nil { fail(w,400,"file field is required");return }; defer file.Close()
 	if header.Size<=0 || header.Size>maxSkinBytes { fail(w,400,"skin texture must be between 1 byte and 20 MB");return }
@@ -65,7 +65,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	contentType,width,height,err:=inspectImage(data);if err!=nil{fail(w,400,err.Error());return}
 	name:=strings.TrimSpace(r.FormValue("name"));if name==""{name=strings.TrimSuffix(filepath.Base(header.Filename),filepath.Ext(header.Filename))};if name==""{name="MakeHuman Skin"};if len([]rune(name))>120{fail(w,400,"name must be 1-120 characters");return}
 	id,err:=newUUID();if err!=nil{fail(w,500,"could not create asset");return}
-	key:=id+filepath.Ext(strings.ToLower(header.Filename));if key==id { switch contentType {case "image/png":key+=".png";case "image/jpeg":key+=".jpg";case "image/webp":key+=".webp"} }
+	key:=id;switch contentType {case "image/png":key+=".png";case "image/jpeg":key+=".jpg";case "image/webp":key+=".webp"}
 	if err:=os.MkdirAll(h.StorageDir,0700);err!=nil{fail(w,500,"asset storage unavailable");return}
 	path:=filepath.Join(h.StorageDir,key)
 	if err:=writeAtomic(path,data);err!=nil{fail(w,500,"could not store skin texture");return}
@@ -101,7 +101,7 @@ func (h *Handler) findOwned(r *http.Request)(Skin,string,error) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{return Skin{},"",errors.New("unauthorized")}
 	var s Skin;var key string
 	err:=h.DB.QueryRow(r.Context(),`SELECT id::text,name,content_type,byte_size,width,height,created_at::text,storage_key FROM imago_user_assets WHERE id=$1 AND owner_user_id=$2 AND asset_type='makehuman_skin'`,r.PathValue("id"),u.ID).Scan(&s.ID,&s.Name,&s.ContentType,&s.ByteSize,&s.Width,&s.Height,&s.CreatedAt,&key)
-	if err==nil{s.TextureURL="/api/assets/makehuman-skins/"+s.ID+"/texture};return s,key,err
+	if err==nil{s.TextureURL="/api/assets/makehuman-skins/"+s.ID+"/texture"};return s,key,err
 }
 func (h *Handler) findError(w http.ResponseWriter,err error){if errors.Is(err,pgx.ErrNoRows){fail(w,404,"skin asset not found")}else if err.Error()=="unauthorized"{fail(w,401,"authentication required")}else{fail(w,500,"could not load skin asset")}}
 func inspectImage(b []byte)(string,int,int,error){
@@ -123,4 +123,3 @@ func writeAtomic(path string,b []byte)error{f,err:=os.CreateTemp(filepath.Dir(pa
 func newUUID()(string,error){var b [16]byte;if _,err:=rand.Read(b[:]);err!=nil{return "",err};b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;h:=hex.EncodeToString(b[:]);return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil}
 func respond(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
 func fail(w http.ResponseWriter,status int,msg string){respond(w,status,map[string]string{"error":msg})}
-var _ = mime.TypeByExtension
