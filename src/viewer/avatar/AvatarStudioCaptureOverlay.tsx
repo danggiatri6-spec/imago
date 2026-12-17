@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { deleteShapeAsset, listShapeAssets, saveShapeAsset, validateShapeModelFile, type ShapeAsset, type ShapeModelStats } from "./shapeModelStore";
+import { deleteShapeAsset, downloadShapeAsset, listShapeAssets, saveShapeAsset, validateShapeModelFile, type ShapeAsset, type ShapeModelStats } from "../../services/shapeCloudApi";
 
 export type AvatarStudioTabId = "style" | "outfit" | "accessory" | "expression";
 
@@ -190,7 +190,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
       setShapeFile(null);
       setShapeStats(null);
       setShapeName("");
-      props.onStatusNotice?.("Shape 已保存到 My Shapes；不会自动替换或穿戴当前 Avatar。");
+      props.onStatusNotice?.("Shape 已保存到 Imago 云端 My Shapes；不会自动替换或穿戴当前 Avatar。");
     } catch (error) {
       setShapeError(error instanceof Error ? error.message : "Shape 保存失败。");
     } finally {
@@ -211,7 +211,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     try {
       await deleteShapeAsset(id);
       await refreshShapes();
-      props.onStatusNotice?.("Shape 已从本机 My Shapes 删除。");
+      props.onStatusNotice?.("Shape 已从 Imago 云端删除。");
     } catch (error) {
       props.onStatusNotice?.(error instanceof Error ? error.message : "删除 Shape 失败。");
     }
@@ -301,7 +301,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               </div>)}
             </div>}
           </div>
-          <p style={{ color: "#94a3b8", fontSize: 11, margin: "12px 0 0" }}>当前版本保存原始模型文件与网格信息到本机浏览器。OBJ / DAE 的外部材质与贴图依赖暂不打包；建议需要保留完整材质时使用自包含 GLB。</p>
+          <p style={{ color: "#94a3b8", fontSize: 11, margin: "12px 0 0" }}>Shape 文件保存在 Imago 云端账户资产库，可跨设备访问。OBJ / DAE 的外部材质与贴图依赖暂不打包；需要保留完整材质时建议使用自包含 GLB。</p>
         </div>
       </section>
     </div>
