@@ -6530,6 +6530,7 @@ export function ViewerRuntime({
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
+            onUploadMakeHumanSkin={(file) => { void handleUploadMakeHumanSkin(file); }}
           />
           <SocialChatVoicePanel
             open={chatPanelOpen}
