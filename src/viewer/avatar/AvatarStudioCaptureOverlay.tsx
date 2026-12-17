@@ -169,7 +169,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
       });
       if (meshCount < 1 || vertexCount < 1) throw new Error("文件中没有检测到有效的 3D 网格。");
       setShapeFile(file);
-      setShapeName(file.name.replace(/\\.[^.]+$/, "") || "My Shape");
+      setShapeName(file.name.replace(/\.[^.]+$/, "") || "My Shape");
       setShapeStats({ meshCount, vertexCount, triangleCount });
       props.onStatusNotice?.(`模型检查完成：${meshCount} 个网格，${vertexCount.toLocaleString()} 个顶点。`);
     } catch (error) {
