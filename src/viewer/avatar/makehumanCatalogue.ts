@@ -1,6 +1,8 @@
 import { MAKEHUMAN_SKINS } from "./makehumanSkins.generated";
 import { MAKEHUMAN_WEARABLES } from "./makehumanWearables.generated";
 
+export const MAKEHUMAN_UV_STANDARD = "makehuman-base-uv-v1";
+
 export type MakeHumanAssetCategory = "bodies" | "skins" | "clothes" | "hair" | "eyes";
 
 export interface MakeHumanAssetEntry {
@@ -13,6 +15,7 @@ export interface MakeHumanAssetEntry {
   diffusePath?: string;
   thumbPath?: string;
   gender?: "female" | "male" | "other";
+  uvStandard?: string;
   defaultWearables?: readonly string[];
   license: string;
 }
@@ -22,6 +25,7 @@ const SKIN_ENTRIES: readonly MakeHumanAssetEntry[] = MAKEHUMAN_SKINS.map((skin) 
   name: skin.name,
   category: "skins" as const,
   diffusePath: `skins/${skin.slug}/diffuse.webp`,
+  uvStandard: MAKEHUMAN_UV_STANDARD,
   thumbPath: `skins/${skin.slug}/thumb.webp`,
   gender: skin.gender,
   license: "CC0-1.0",
@@ -56,6 +60,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     id: "mh-base-body",
     name: "MakeHuman Base Body",
     category: "bodies",
+    uvStandard: MAKEHUMAN_UV_STANDARD,
     objPath: "bodies/mh_base_body.obj",
     defaultWearables: ["mh-skin-default"],
     license: "CC0-1.0",
@@ -64,6 +69,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     id: "mh-body-viking",
     name: "MakeHuman Viking Warrior",
     category: "bodies",
+    uvStandard: MAKEHUMAN_UV_STANDARD,
     objPath: "bodies/mh_base_body.obj",
     defaultWearables: [
       "mh-skin-rehmanpolanski-skin-viking-tattoos",
@@ -79,6 +85,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     id: "mh-body-casual-male",
     name: "MakeHuman Casual Male",
     category: "bodies",
+    uvStandard: MAKEHUMAN_UV_STANDARD,
     objPath: "bodies/mh_base_body.obj",
     defaultWearables: ["mh-skin-default", "mh-cloth-male-crude-tshirt", "mh-cloth-crude-loose-pants"],
     license: "CC0-1.0",
@@ -87,6 +94,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     id: "mh-body-casual-female",
     name: "MakeHuman Casual Female",
     category: "bodies",
+    uvStandard: MAKEHUMAN_UV_STANDARD,
     objPath: "bodies/mh_base_body.obj",
     defaultWearables: ["mh-skin-default", "mh-cloth-crude-female-tshirt", "mh-cloth-crude-loose-pants"],
     license: "CC0-1.0",
@@ -95,6 +103,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     id: "mh-body-lab-scientist",
     name: "MakeHuman Lab Scientist",
     category: "bodies",
+    uvStandard: MAKEHUMAN_UV_STANDARD,
     objPath: "bodies/mh_base_body.obj",
     defaultWearables: ["mh-skin-default", "mh-cloth-male-crude-labcoat", "mh-cloth-crude-loose-pants"],
     license: "CC0-1.0",
@@ -105,6 +114,7 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     name: "Default MakeHuman Skin",
     category: "skins",
     mhmatPath: "skins/default.mhmat",
+    uvStandard: MAKEHUMAN_UV_STANDARD,
     license: "CC0-1.0",
   },
   ...SKIN_ENTRIES,

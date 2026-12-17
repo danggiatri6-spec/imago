@@ -307,6 +307,9 @@ export async function loadMakeHumanBodyGroup(
   const normalization = cachedBodyNormalization;
 
   const skinEntry = equippedSkinId ? getMakeHumanEntryById(equippedSkinId) : undefined;
+  if (skinEntry && (!skinEntry.uvStandard || skinEntry.uvStandard !== entry.uvStandard)) {
+    throw new Error(`Skin "${skinEntry.name}" uses UV layout "${skinEntry.uvStandard}", which is incompatible with body "${entry.name}".`);
+  }
   let skinTex =
     skinEntry?.diffusePath ? await loadTextureCached(skinEntry.diffusePath) : null;
   if (!skinTex) {

@@ -11,6 +11,7 @@ import {
 } from "./avatarStyleConverter";
 import { RUTH_MAX_PRESETS } from "./ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./makehumanLoader";
+import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
 import {
   AVATAR_ACCESSORIES,
   FREE_VRM_AVATARS,
@@ -51,6 +52,10 @@ export interface AvatarStudioCaptureOverlayProps {
   onChangeStudioLighting: (next: StudioLightingSettings) => void;
   onStatusNotice?: (msg: string) => void;
   onUploadMakeHumanSkin?: (file: File) => void;
+  onExportMakeHumanSkin?: (id: string) => void;
+  onImportMakeHumanSkin?: (file: File) => void;
+  savedCustomMakeHumanSkins?: CustomMakeHumanSkin[];
+  onWearMakeHumanSkin?: (id: string) => void;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
 }
@@ -116,6 +121,10 @@ export function AvatarStudioCaptureOverlay({
   onChangeStudioLighting,
   onStatusNotice,
   onUploadMakeHumanSkin,
+  onExportMakeHumanSkin,
+  onImportMakeHumanSkin,
+  savedCustomMakeHumanSkins = [],
+  onWearMakeHumanSkin,
   requestedTab,
   requestedTabNonce,
 }: AvatarStudioCaptureOverlayProps) {
@@ -236,7 +245,44 @@ export function AvatarStudioCaptureOverlay({
               上传已制作的皮肤贴图
               <input type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" style={{ display: "none" }} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) onUploadMakeHumanSkin?.(file); event.currentTarget.value = ""; }} />
             </label>
-            <div style={{ color: "#94a3b8", marginTop: 5, lineHeight: 1.4 }}>支持 PNG / JPG / WEBP；使用当前 MakeHuman 身体 UV。仅保存在此浏览器。</div>
+            <div style={{ color: "#94a3b8", marginTop: 5, lineHeight: 1.4 }}>导入后自动生成 .imskin 穿戴资产；贴图原样保留。当前 Imago 身体预设共用 Base UV，其他 UV 布局会被拒绝。</div>
+            <label style={{ display: "inline-flex", alignItems: "center", marginTop: 7, marginLeft: 6, padding: "7px 10px", borderRadius: 8, background: "rgba(71,85,105,0.9)", color: "#fff", cursor: "pointer", fontSize: 11 }}>
+              导入 .imskin
+              <input type="file" accept=".imskin,application/vnd.imago.skin+zip" style={{ display: "none" }} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) onImportMakeHumanSkin?.(file); event.currentTarget.value = ""; }} />
+            </label>
+            {savedCustomMakeHumanSkins.length > 0 && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,0.12)" }}>
+                <strong style={{ display: "block", marginBottom: 6 }}>我的 Skin / My Skins</strong>
+                {savedCustomMakeHumanSkins.map((skin) => {
+                  const worn = equippedMakehumanIds.includes(skin.id);
+                  return (
+                    <div key={skin.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 5 }}>
+                      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#e2e8f0", fontSize: 11 }}>{skin.name}</span>
+                      <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+                        <button type="button" disabled={worn} onClick={() => onWearMakeHumanSkin?.(skin.id)} style={{ padding: "5px 8px", borderRadius: 7, border: "1px solid rgba(148,163,184,0.35)", background: worn ? "rgba(22,101,52,0.55)" : "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: worn ? "default" : "pointer", fontSize: 10 }}>
+                          {worn ? "已穿戴" : "Wear"}
+                        </button>
+                        <button type="button" onClick={() => onExportMakeHumanSkin?.(skin.id)} style={{ padding: "5px 8px", borderRadius: 7, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: "pointer", fontSize: 10 }}>
+                          Export
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {equippedMakehuman.find((entry) => entry.category === "skins" && entry.id.startsWith("mh-custom-skin-")) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const skin = equippedMakehuman.find((entry) => entry.category === "skins" && entry.id.startsWith("mh-custom-skin-"));
+                  if (skin) onExportMakeHumanSkin?.(skin.id);
+                }}
+                style={{ marginTop: 7, padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: "pointer", fontSize: 11 }}
+              >
+                导出当前 Skin（.imskin）
+              </button>
+            )}
           </div>
           {makeHumanGroups.filter((group) => group.items.length > 0).map((group) => (
             <div key={group.label} style={{ marginTop: 8 }}>
