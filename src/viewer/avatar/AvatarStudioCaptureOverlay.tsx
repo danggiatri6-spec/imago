@@ -258,9 +258,14 @@ export function AvatarStudioCaptureOverlay({
                   return (
                     <div key={skin.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 5 }}>
                       <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#e2e8f0", fontSize: 11 }}>{skin.name}</span>
-                      <button type="button" disabled={worn} onClick={() => onWearMakeHumanSkin?.(skin.id)} style={{ padding: "5px 8px", borderRadius: 7, border: "1px solid rgba(148,163,184,0.35)", background: worn ? "rgba(22,101,52,0.55)" : "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: worn ? "default" : "pointer", fontSize: 10 }}>
-                        {worn ? "已穿戴" : "Wear / 穿上"}
-                      </button>
+                      <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+                        <button type="button" disabled={worn} onClick={() => onWearMakeHumanSkin?.(skin.id)} style={{ padding: "5px 8px", borderRadius: 7, border: "1px solid rgba(148,163,184,0.35)", background: worn ? "rgba(22,101,52,0.55)" : "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: worn ? "default" : "pointer", fontSize: 10 }}>
+                          {worn ? "已穿戴" : "Wear"}
+                        </button>
+                        <button type="button" onClick={() => onExportMakeHumanSkin?.(skin.id)} style={{ padding: "5px 8px", borderRadius: 7, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: "pointer", fontSize: 10 }}>
+                          Export
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
