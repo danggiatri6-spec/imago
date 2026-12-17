@@ -29,6 +29,7 @@ import {
   applyMakeHumanSlAnimationFrame,
   bindMakeHumanGroupToRig,
   createMakeHumanRig,
+  preloadMakeHumanSlRigData,
   type MakeHumanRigInstance,
 } from "./makehumanRig";
 import {
@@ -892,8 +893,11 @@ export function VrmAvatar({
     let cancelled = false;
     const activeSkinId = activeMakehumanSkinId;
     onStateChange?.("loading");
-    void loadMakeHumanBodyGroup(makehumanBodyId, activeSkinId)
-      .then(({ root, normalization }) => {
+    void Promise.all([
+      preloadMakeHumanSlRigData(),
+      loadMakeHumanBodyGroup(makehumanBodyId, activeSkinId),
+    ])
+      .then(([, { root, normalization }]) => {
         if (cancelled) return;
         const rig = makehumanRigRef.current ?? createMakeHumanRig();
         makehumanRigRef.current = rig;

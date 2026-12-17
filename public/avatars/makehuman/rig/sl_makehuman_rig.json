@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "source": "Ruth2 v4 (Avastar DAE) weights collapsed onto SL default skeleton; fitted to MakeHuman T-pose",
+  "bones": [
+    {
+      "id": "pelvis",
+      "name": "mPelvis",
+      "parent": null,
+      "pos": [
+        0.0,
+        0.92092,
+        0.0
+      ]
+    },
+    {
+      "id": "spine",
+      "name": "mTorso",
+      "parent": "pelvis",
+      "pos": [
+        0.0,
+        0.08383,
+        0.0
+      ]
+    },
+    {
+      "id": "chest",
+      "name": "mChest",
+      "parent": "spine",
+      "pos": [
+        0.0,
+        0.20459,
+        -0.01389
+      ]
+    },
+    {
+      "id": "neck",
+      "name": "mNeck",
+      "parent": "chest",
+      "pos": [
+        0.0,
+        0.25296,
+        -0.00926
+      ]
+    },
+    {
+      "id": "head",
+      "name": "mHead",
+      "parent": "neck",
+      "pos": [
+        0.0,
+        0.07803,
+        0.0
+      ]
+    },
+    {
+      "id": "leftShoulder",
+      "name": "mCollarLeft",
+      "parent": "chest",
+      "pos": [
+        0.07869,
+        0.16467,
+        -0.01944
+      ]
+    },
+    {
+      "id": "leftUpperArm",
+      "name": "mShoulderLeft",
+      "parent": "leftShoulder",
+      "pos": [
+        0.08631,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "leftLowerArm",
+      "name": "mElbowLeft",
+      "parent": "leftUpperArm",
+      "pos": [
+        0.23,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "leftHand",
+      "name": "mWristLeft",
+      "parent": "leftLowerArm",
+      "pos": [
+        0.18,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "rightShoulder",
+      "name": "mCollarRight",
+      "parent": "chest",
+      "pos": [
+        -0.07869,
+        0.16467,
+        -0.01944
+      ]
+    },
+    {
+      "id": "rightUpperArm",
+      "name": "mShoulderRight",
+      "parent": "rightShoulder",
+      "pos": [
+        -0.08631,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "rightLowerArm",
+      "name": "mElbowRight",
+      "parent": "rightUpperArm",
+      "pos": [
+        -0.23,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "rightHand",
+      "name": "mWristRight",
+      "parent": "rightLowerArm",
+      "pos": [
+        -0.18,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": "leftUpperLeg",
+      "name": "mHipLeft",
+      "parent": "pelvis",
+      "pos": [
+        0.11757,
+        -0.04092,
+        0.03147
+      ]
+    },
+    {
+      "id": "leftLowerLeg",
+      "name": "mKneeLeft",
+      "parent": "leftUpperLeg",
+      "pos": [
+        -0.04258,
+        -0.42113,
+        -0.00093
+      ]
+    },
+    {
+      "id": "leftFoot",
+      "name": "mAnkleLeft",
+      "parent": "leftLowerLeg",
+      "pos": [
+        0.00093,
+        -0.4014,
+        -0.02685
+      ]
+    },
+    {
+      "id": "rightUpperLeg",
+      "name": "mHipRight",
+      "parent": "pelvis",
+      "pos": [
+        -0.11942,
+        -0.04092,
+        0.03147
+      ]
+    },
+    {
+      "id": "rightLowerLeg",
+      "name": "mKneeRight",
+      "parent": "rightUpperLeg",
+      "pos": [
+        0.04536,
+        -0.42113,
+        -0.00093
+      ]
+    },
+    {
+      "id": "rightFoot",
+      "name": "mAnkleRight",
+      "parent": "rightLowerLeg",
+      "pos": [
+        0.0,
+        -0.4014,
+        -0.02685
+      ]
+    }
+  ]
+}
