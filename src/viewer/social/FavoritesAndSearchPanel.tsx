@@ -288,7 +288,6 @@ export function FavoritesAndSearchPanel({
                   );
                 })}
               </div>
-}
             </div>
           )}
 
