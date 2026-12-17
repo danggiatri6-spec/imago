@@ -38,7 +38,7 @@ async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectS
 
 export async function saveCustomMakeHumanSkin(file: File, name: string): Promise<CustomMakeHumanSkin> {
   const id = `mh-custom-skin-${crypto.randomUUID()}`;
-  const record = { id, name: name.trim() || file.name.replace(/\\.[^.]+$/, ""), mimeType: file.type, createdAt: Date.now(), blob: file };
+  const record = { id, name: name.trim() || file.name.replace(/\.[^.]+$/, ""), mimeType: file.type, createdAt: Date.now(), blob: file };
   await withStore("readwrite", (store) => store.put(record));
   registerCustomMakeHumanSkinUrl(id, URL.createObjectURL(file));
   return { id, name: record.name, mimeType: record.mimeType, createdAt: record.createdAt };
