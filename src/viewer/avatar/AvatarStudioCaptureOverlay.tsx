@@ -11,6 +11,7 @@ import {
 } from "./avatarStyleConverter";
 import { RUTH_MAX_PRESETS } from "./ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./makehumanLoader";
+import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
 import {
   AVATAR_ACCESSORIES,
   FREE_VRM_AVATARS,
@@ -53,6 +54,8 @@ export interface AvatarStudioCaptureOverlayProps {
   onUploadMakeHumanSkin?: (file: File) => void;
   onExportMakeHumanSkin?: (id: string) => void;
   onImportMakeHumanSkin?: (file: File) => void;
+  savedCustomMakeHumanSkins?: CustomMakeHumanSkin[];
+  onWearMakeHumanSkin?: (id: string) => void;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
 }
@@ -120,6 +123,8 @@ export function AvatarStudioCaptureOverlay({
   onUploadMakeHumanSkin,
   onExportMakeHumanSkin,
   onImportMakeHumanSkin,
+  savedCustomMakeHumanSkins = [],
+  onWearMakeHumanSkin,
   requestedTab,
   requestedTabNonce,
 }: AvatarStudioCaptureOverlayProps) {
@@ -245,6 +250,22 @@ export function AvatarStudioCaptureOverlay({
               导入 .imskin
               <input type="file" accept=".imskin,application/vnd.imago.skin+zip" style={{ display: "none" }} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) onImportMakeHumanSkin?.(file); event.currentTarget.value = ""; }} />
             </label>
+            {savedCustomMakeHumanSkins.length > 0 && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,0.12)" }}>
+                <strong style={{ display: "block", marginBottom: 6 }}>我的 Skin / My Skins</strong>
+                {savedCustomMakeHumanSkins.map((skin) => {
+                  const worn = equippedMakehumanIds.includes(skin.id);
+                  return (
+                    <div key={skin.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 5 }}>
+                      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#e2e8f0", fontSize: 11 }}>{skin.name}</span>
+                      <button type="button" disabled={worn} onClick={() => onWearMakeHumanSkin?.(skin.id)} style={{ padding: "5px 8px", borderRadius: 7, border: "1px solid rgba(148,163,184,0.35)", background: worn ? "rgba(22,101,52,0.55)" : "rgba(30,41,59,0.9)", color: "#f8fafc", cursor: worn ? "default" : "pointer", fontSize: 10 }}>
+                        {worn ? "已穿戴" : "Wear / 穿上"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {equippedMakehuman.find((entry) => entry.category === "skins" && entry.id.startsWith("mh-custom-skin-")) && (
               <button
                 type="button"
