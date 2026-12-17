@@ -46,6 +46,8 @@ import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
+import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
+import { createCustomMakeHumanSkinEntry, hydrateCustomMakeHumanSkinUrls, saveCustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
 import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
@@ -626,6 +628,36 @@ export function ViewerRuntime({
 
   // Favorites (5 categories: Body, Clothing, Object, Landmark, Texture) + People/Places Search
   const [equippedMakehumanIds, setEquippedMakehumanIds] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    void hydrateCustomMakeHumanSkinUrls().then((skins) => {
+      if (!active) return;
+      for (const skin of skins) registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
+    }).catch((error: unknown) => {
+      console.warn("Could not restore local MakeHuman skins", error);
+    });
+    return () => { active = false; };
+  }, []);
+  const handleUploadMakeHumanSkin = async (file: File) => {
+    const allowed = ["image/png", "image/jpeg", "image/webp"];
+    if (!allowed.includes(file.type) || file.size > 20 * 1024 * 1024) {
+      setInteractionNotice("上传失败：请选择 PNG、JPG 或 WEBP 图片，且文件不超过 20 MB。");
+      return;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const validDimensions = bitmap.width >= 256 && bitmap.height >= 256;
+      bitmap.close();
+      if (!validDimensions) throw new Error("贴图尺寸过小，至少需要 256 × 256 像素。");
+      const skin = await saveCustomMakeHumanSkin(file, file.name.replace(/\.[^.]+$/, ""));
+      registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
+      setEquippedMakehumanIds((previous) => [...previous.filter((id) => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
+      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
+      setInteractionNotice(`已上传并应用 MakeHuman 皮肤：${skin.name}`);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? `皮肤上传失败：${error.message}` : "皮肤上传失败，请重试。");
+    }
+  };
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
   const [socialPanelTab, setSocialPanelTab] = useState<SocialPanelTab>("favorites");
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() => {
@@ -6498,6 +6530,7 @@ export function ViewerRuntime({
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
+            onUploadMakeHumanSkin={(file) => { void handleUploadMakeHumanSkin(file); }}
           />
           <SocialChatVoicePanel
             open={chatPanelOpen}

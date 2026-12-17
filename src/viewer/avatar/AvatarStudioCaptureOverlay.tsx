@@ -50,6 +50,7 @@ export interface AvatarStudioCaptureOverlayProps {
   studioLighting: StudioLightingSettings;
   onChangeStudioLighting: (next: StudioLightingSettings) => void;
   onStatusNotice?: (msg: string) => void;
+  onUploadMakeHumanSkin?: (file: File) => void;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
 }
@@ -114,6 +115,7 @@ export function AvatarStudioCaptureOverlay({
   studioLighting,
   onChangeStudioLighting,
   onStatusNotice,
+  onUploadMakeHumanSkin,
   requestedTab,
   requestedTabNonce,
 }: AvatarStudioCaptureOverlayProps) {
@@ -227,6 +229,14 @@ export function AvatarStudioCaptureOverlay({
             <span>{wornAccessories.map((item) => item.label).join("、") || "无"}</span>
             <span style={{ color: "#94a3b8" }}>VRM 部件</span>
             <span>{nativeWearables.filter((mesh) => !hiddenVrmMeshIds.includes(mesh.id)).map((mesh) => mesh.name).join("、") || "无"}</span>
+          </div>
+          <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(255,255,255,0.14)" }}>
+            <strong style={{ display: "block", marginBottom: 6 }}>MakeHuman Skin / 皮肤贴图</strong>
+            <label style={{ display: "inline-flex", alignItems: "center", padding: "7px 10px", borderRadius: 8, background: "rgba(37,99,235,0.82)", color: "#fff", cursor: "pointer", fontSize: 11 }}>
+              上传已制作的皮肤贴图
+              <input type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" style={{ display: "none" }} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) onUploadMakeHumanSkin?.(file); event.currentTarget.value = ""; }} />
+            </label>
+            <div style={{ color: "#94a3b8", marginTop: 5, lineHeight: 1.4 }}>支持 PNG / JPG / WEBP；使用当前 MakeHuman 身体 UV。仅保存在此浏览器。</div>
           </div>
           {makeHumanGroups.filter((group) => group.items.length > 0).map((group) => (
             <div key={group.label} style={{ marginTop: 8 }}>
