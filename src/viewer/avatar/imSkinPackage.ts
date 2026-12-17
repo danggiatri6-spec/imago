@@ -183,6 +183,8 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
   }
   return {
     manifest,
-    texture: new File([textureBytes], manifest.texture.path.split("/").pop() ?? "skin-texture", { type: manifest.texture.mimeType }),
+    texture: new File([
+      textureBytes.buffer.slice(textureBytes.byteOffset, textureBytes.byteOffset + textureBytes.byteLength) as ArrayBuffer,
+    ], manifest.texture.path.split("/").pop() ?? "skin-texture", { type: manifest.texture.mimeType }),
   };
 }
