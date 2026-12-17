@@ -115,6 +115,7 @@ export function AvatarStudioCaptureOverlay({
   studioLighting,
   onChangeStudioLighting,
   onStatusNotice,
+  onUploadMakeHumanSkin,
   requestedTab,
   requestedTabNonce,
 }: AvatarStudioCaptureOverlayProps) {
