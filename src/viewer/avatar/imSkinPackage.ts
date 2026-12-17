@@ -123,6 +123,7 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
   while (offset + 30 <= bytes.length && read32(view, offset) === 0x04034b50) {
     const flags = read16(view, offset + 6);
     const method = read16(view, offset + 8);
+    const expectedCrc = read32(view, offset + 14);
     const compressedSize = read32(view, offset + 18);
     const uncompressedSize = read32(view, offset + 22);
     const nameLength = read16(view, offset + 26);
@@ -136,7 +137,9 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
     if (dataEnd > bytes.length) throw new Error("Skin 文件内容不完整。");
     const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLength));
     if (name.startsWith("/") || name.split("/").includes("..")) throw new Error("Skin 文件包含非法路径。");
-    entries.set(name, bytes.slice(dataStart, dataEnd));
+    const entryBytes = bytes.slice(dataStart, dataEnd);
+    if (crc32(entryBytes) !== expectedCrc) throw new Error("Skin 文件校验失败，内容可能已损坏。");
+    entries.set(name, entryBytes);
     offset = dataEnd;
   }
   const manifestBytes = entries.get("manifest.json");
@@ -153,7 +156,11 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
     throw new Error("此 Skin 的 UV 标准与当前 MakeHuman 身体不兼容。");
   }
   const textureBytes = entries.get(manifest.texture?.path);
-  if (!textureBytes || textureBytes.length !== manifest.texture.byteSize || textureBytes.length > 20 * 1024 * 1024) {
+  if (!manifest.texture || !["textures/albedo.png", "textures/albedo.jpg", "textures/albedo.webp"].includes(manifest.texture.path) ||
+      !Number.isInteger(manifest.texture.width) || !Number.isInteger(manifest.texture.height) ||
+      manifest.texture.width < 256 || manifest.texture.height < 256 ||
+      manifest.texture.width > 8192 || manifest.texture.height > 8192 ||
+      !textureBytes || textureBytes.length !== manifest.texture.byteSize || textureBytes.length > 20 * 1024 * 1024) {
     throw new Error("Skin 文件中的贴图缺失或大小不正确。");
   }
   if (!["image/png", "image/jpeg", "image/webp"].includes(manifest.texture.mimeType)) {
