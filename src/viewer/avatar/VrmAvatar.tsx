@@ -1005,7 +1005,7 @@ export function VrmAvatar({
       onMetaLoaded?.({
         title: repoRig.sourceLabel,
         version: "unknown",
-        authors: [RUTH_MAX_GITHUB_REPO],
+        authors: [repoRig.variant === "ruth2v4" ? "RuthAndRoth/Ruth2" : RUTH_MAX_GITHUB_REPO],
       });
     });
 
