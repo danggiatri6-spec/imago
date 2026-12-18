@@ -97,6 +97,8 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [busy, setBusy] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [selectedDualUvZone, setSelectedDualUvZone] = useState<DualUvZoneKey>("head");
+  const [dualUvTemplatePreview, setDualUvTemplatePreview] = useState<{ outline: string; mask: string } | null>(null);
+  const [dualUvTemplateLoading, setDualUvTemplateLoading] = useState(false);
   const [dualUvUiParams, setDualUvUiParams] = useState<Record<DualUvZoneKey, DualUvUiParams>>({
     head: createDefaultDualUvUiParams("head"),
     chest: createDefaultDualUvUiParams("chest"),
@@ -110,6 +112,37 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
       pelvis: createDefaultDualUvUiParams("pelvis"),
     });
   }, [props.dualUvController]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let createdUrls: string[] = [];
+    setDualUvTemplatePreview(null);
+    if (!props.open || !props.dualUvController || !props.dualUvCapabilities?.zones[selectedDualUvZone]) {
+      setDualUvTemplateLoading(false);
+      return;
+    }
+    setDualUvTemplateLoading(true);
+    void Promise.all([
+      props.dualUvController.exportUvTemplate(selectedDualUvZone, "outline", 1024),
+      props.dualUvController.exportUvTemplate(selectedDualUvZone, "mask", 1024),
+    ]).then(([outlineBlob, maskBlob]) => {
+      if (cancelled) return;
+      if (!outlineBlob || !maskBlob) {
+        props.onStatusNotice?.("无法生成当前区域 UV 预览；请确认身体模型含有效 UV0。");
+        return;
+      }
+      createdUrls = [URL.createObjectURL(outlineBlob), URL.createObjectURL(maskBlob)];
+      setDualUvTemplatePreview({ outline: createdUrls[0], mask: createdUrls[1] });
+    }).catch((error: unknown) => {
+      if (!cancelled) props.onStatusNotice?.(error instanceof Error ? error.message : "UV 预览生成失败。");
+    }).finally(() => {
+      if (!cancelled) setDualUvTemplateLoading(false);
+    });
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [props.open, props.dualUvController, props.dualUvCapabilities, props.onStatusNotice, selectedDualUvZone]);
 
   const refreshTextures = async () => {
     const records = await listSkinTextures();
@@ -249,7 +282,21 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
                 <div key={selectedDualUvZone} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12 }}>
                   <div style={{ border: "1px solid rgba(255,255,255,.1)", borderRadius: 9, padding: 12 }}>
                     <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>Creator UV 创作模板</strong>
-                    <p style={{ color: "#94a3b8", fontSize: 11, margin: "0 0 9px" }}>从当前 Ruth2 v4 身体真实 UV0 和对应材质组生成，2048×2048 透明 PNG。模板线稿用于定位；白色 Mask 用于限制绘制范围。</p>
+                    <p style={{ color: "#94a3b8", fontSize: 11, margin: "0 0 9px" }}>从当前身体真实 UV0 和对应材质组生成。预览为 1024×1024；下载文件为 2048×2048 透明 PNG。线稿用于定位，Mask 用于限制绘制范围。</p>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, marginBottom: 10 }}>
+                      <div>
+                        <span style={{ display: "block", color: "#cbd5e1", fontSize: 10, marginBottom: 5 }}>UV 线稿预览</span>
+                        <div style={{ aspectRatio: "1", display: "grid", placeItems: "center", overflow: "hidden", borderRadius: 7, border: "1px solid rgba(255,255,255,.12)", background: "#e2e8f0" }}>
+                          {dualUvTemplatePreview?.outline ? <img src={dualUvTemplatePreview.outline} alt={selectedDualUvZone + " UV 线稿"} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <span style={{ color: "#475569", fontSize: 11 }}>{dualUvTemplateLoading ? "正在生成…" : "预览不可用"}</span>}
+                        </div>
+                      </div>
+                      <div>
+                        <span style={{ display: "block", color: "#cbd5e1", fontSize: 10, marginBottom: 5 }}>UV 区域 Mask</span>
+                        <div style={{ aspectRatio: "1", display: "grid", placeItems: "center", overflow: "hidden", borderRadius: 7, border: "1px solid rgba(255,255,255,.12)", background: "#334155" }}>
+                          {dualUvTemplatePreview?.mask ? <img src={dualUvTemplatePreview.mask} alt={selectedDualUvZone + " UV Mask"} style={{ width: "100%", height: "100%", objectFit: "contain" }} /> : <span style={{ color: "#e2e8f0", fontSize: 11 }}>{dualUvTemplateLoading ? "正在生成…" : "预览不可用"}</span>}
+                        </div>
+                      </div>
+                    </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
                       <button type="button" onClick={async () => {
                         const blob = await props.dualUvController?.exportUvTemplate(selectedDualUvZone, "outline", 2048);
