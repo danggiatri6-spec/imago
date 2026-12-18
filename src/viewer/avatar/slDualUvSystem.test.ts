@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { attachSLDualUvSystem } from "./slDualUvSystem";
 
-function makeZoneMesh(materialName = "mat_head-material") {
+function makeZoneMesh(materialName = "1head") {
   const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
   const material = new THREE.MeshStandardMaterial({ color: "#ffffff" });
   material.name = materialName;
@@ -37,6 +37,20 @@ describe("SL dual-UV bind-space isolation", () => {
     expect(secondUniforms.uMeshToAvatarBind.value.elements[12]).toBeCloseTo(1.1);
     expect(firstUniforms.uMeshToAvatarNormal.value.elements).toHaveLength(9);
     expect(firstUniforms.uMeshToAvatarNormal.value.elements[0]).toBeCloseTo(0.5);
+    controller.dispose();
+  });
+
+  it("does not misclassify tank and shorts clothing materials as skin zones", () => {
+    const root = new THREE.Group();
+    const tank = makeZoneMesh("3tank");
+    const shorts = makeZoneMesh("6shorts");
+    root.add(tank.mesh, shorts.mesh);
+
+    const controller = attachSLDualUvSystem(root);
+    expect(controller.capabilities.zones.head).toBe(false);
+    expect(controller.capabilities.zones.chest).toBe(false);
+    expect(controller.capabilities.zones.pelvis).toBe(false);
+    expect(controller.capabilities.detectedSlots.every((slot) => slot.assignedZone === null)).toBe(true);
     controller.dispose();
   });
 
