@@ -146,6 +146,8 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
 
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
+        uniform mat4 uObjectToAvatar;
+        uniform mat3 uNormalToAvatar;
         varying vec3 vImagoBindPosition;
         varying vec3 vImagoBindNormal;
         ${uvVarying}`)
