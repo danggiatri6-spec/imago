@@ -383,9 +383,14 @@ function normalizeLoadedRuthMaxScene(
       const existingMap = hasValidMap ? rawMap : null;
       const existingNormal = hasValidNormal ? rawNormal : null;
       const lname = `${mesh.name} ${mat?.name ?? ""}`.toLowerCase();
+      const materialName = (mat?.name ?? "").toLowerCase().replace(/-material$/, "");
+      const isRuth2BodyMaterial =
+        sourceLabel.includes("Ruth2v4") &&
+        /^mat_(head|neck|tank|sleeves|hands|shorts|stockings)$/.test(materialName);
       const isEyelash = /lash|brow/.test(lname);
       const isEye = /eye|iris/.test(lname) && !isEyelash;
-      const isCloth = /tank|short|feet|cloth|shirt|pant|skirt|dress|shoe|boot|top|jacket|outfit/.test(lname);
+      // Ruth2 v4 uses these as texture groups on one body mesh, not detachable clothing.
+      const isCloth = !isRuth2BodyMaterial && /tank|short|feet|cloth|shirt|pant|skirt|dress|shoe|boot|top|jacket|outfit/.test(lname);
 
       const defaultColor = existingMap
         ? "#ffffff"
