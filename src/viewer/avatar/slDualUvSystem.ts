@@ -230,7 +230,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
   const rootInverse = root.matrixWorld.clone().invert();
   const avatarBox = new THREE.Box3();
   const materialUseCount = new Map<THREE.Material, number>();
-  const materialReplacements = new Map<THREE.Material, THREE.Material[]>();
+  const materialReplacements = new Map<THREE.Material, THREE.MeshStandardMaterial[]>();
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
