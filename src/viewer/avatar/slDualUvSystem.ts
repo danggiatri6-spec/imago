@@ -239,7 +239,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
     templateSources: [], materials: new Set<THREE.MeshStandardMaterial>(),
     overlaySlot: { requestSeq: 0, texture: null, ownedObjectUrl: null } as TextureSlotState,
     shimmerSlot: { requestSeq: 0, texture: null, ownedObjectUrl: null } as TextureSlotState,
-  }])) as Record<DualUvZoneKey, ZoneRuntime>;
+  }])) as unknown as Record<DualUvZoneKey, ZoneRuntime>;
   let disposed = false;
   const frontSign = options.frontSign === -1 ? -1 : 1;
   const textureLoader = new THREE.TextureLoader();
