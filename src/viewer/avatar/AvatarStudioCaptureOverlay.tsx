@@ -10,6 +10,26 @@ import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skin
 import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
 import { EYESHADOW_MAKEUP_PRESETS, type DualUvCapabilities, type DualUvZoneKey, type SLDualUvController } from "./slDualUvSystem";
 
+type DualUvUiParams = {
+  opacity: number;
+  roughness: number;
+  metalness: number;
+  pearlIntensity: number;
+  shimmerIntensity: number;
+  shimmerScale: number;
+  shimmerColor: string;
+};
+
+const createDefaultDualUvUiParams = (): DualUvUiParams => ({
+  opacity: 1,
+  roughness: 0.34,
+  metalness: 0.08,
+  pearlIntensity: 0.35,
+  shimmerIntensity: 0.25,
+  shimmerScale: 260,
+  shimmerColor: "#fff3de",
+});
+
 export type AvatarStudioTabId = "style" | "outfit" | "accessory" | "expression";
 
 export interface AvatarStudioCaptureOverlayProps {
@@ -66,7 +86,12 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [busy, setBusy] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [selectedDualUvZone, setSelectedDualUvZone] = useState<DualUvZoneKey>("head");
-  const [dualUvUiParams, setDualUvUiParams] = useState({ opacity: 1, roughness: 0.34, metalness: 0.08, pearlIntensity: 0.35, shimmerIntensity: 0.25, shimmerScale: 260, shimmerColor: "#fff3de" });
+  const [dualUvUiParams, setDualUvUiParams] = useState<Record<DualUvZoneKey, DualUvUiParams>>({
+    head: createDefaultDualUvUiParams(),
+    chest: createDefaultDualUvUiParams(),
+    pelvis: createDefaultDualUvUiParams(),
+  });
+  const activeDualUvUiParams = dualUvUiParams[selectedDualUvZone];
 
   const refreshTextures = async () => {
     const records = await listSkinTextures();
@@ -245,7 +270,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
                     <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>材质效果</strong>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
                       {EYESHADOW_MAKEUP_PRESETS.map((preset) => (
-                        <button key={preset.id} type="button" onClick={() => { props.dualUvController?.applyPreset(selectedDualUvZone, preset.id); setDualUvUiParams((current) => ({ ...current, roughness: preset.params.roughness, metalness: preset.params.metalness, pearlIntensity: preset.params.pearlIntensity, shimmerIntensity: preset.params.shimmerIntensity, shimmerScale: preset.params.shimmerScale, shimmerColor: String(preset.params.shimmerColor) })); }}
+                        <button key={preset.id} type="button" onClick={() => { props.dualUvController?.applyPreset(selectedDualUvZone, preset.id); setDualUvUiParams((current) => ({ ...current, [selectedDualUvZone]: { ...current[selectedDualUvZone], roughness: preset.params.roughness, metalness: preset.params.metalness, pearlIntensity: preset.params.pearlIntensity, shimmerIntensity: preset.params.shimmerIntensity, shimmerScale: preset.params.shimmerScale, shimmerColor: String(preset.params.shimmerColor) } })); }}
                           style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,.16)", background: "rgba(255,255,255,.06)", color: "#e2e8f0", fontSize: 10 }}>{preset.label}</button>
                       ))}
                     </div>
@@ -259,14 +284,14 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
                     ] as Array<[string, "opacity" | "roughness" | "metalness" | "pearlIntensity" | "shimmerIntensity" | "shimmerScale", number, number, number]>).map(([label, key, min, max, step]) => (
                       <label key={key} style={{ display: "grid", gridTemplateColumns: "76px 1fr 42px", alignItems: "center", gap: 8, margin: "9px 0", fontSize: 11, color: "#cbd5e1" }}>
                         <span>{label}</span>
-                        <input type="range" min={min} max={max} step={step} value={dualUvUiParams[key]}
-                          onChange={(event) => { const next = Number(event.currentTarget.value); setDualUvUiParams((current) => ({ ...current, [key]: next })); props.dualUvController?.setParams(selectedDualUvZone, { [key]: next }); }} />
-                        <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{dualUvUiParams[key]}</span>
+                        <input type="range" min={min} max={max} step={step} value={activeDualUvUiParams[key]}
+                          onChange={(event) => { const next = Number(event.currentTarget.value); setDualUvUiParams((current) => ({ ...current, [selectedDualUvZone]: { ...current[selectedDualUvZone], [key]: next } })); props.dualUvController?.setParams(selectedDualUvZone, { [key]: next }); }} />
+                        <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{activeDualUvUiParams[key]}</span>
                       </label>
                     ))}
                     <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10, fontSize: 11, color: "#cbd5e1" }}>
                       Shimmer 颜色
-                      <input type="color" value={dualUvUiParams.shimmerColor} onChange={(event) => { const shimmerColor = event.currentTarget.value; setDualUvUiParams((current) => ({ ...current, shimmerColor })); props.dualUvController?.setParams(selectedDualUvZone, { shimmerColor }); }} />
+                      <input type="color" value={activeDualUvUiParams.shimmerColor} onChange={(event) => { const shimmerColor = event.currentTarget.value; setDualUvUiParams((current) => ({ ...current, [selectedDualUvZone]: { ...current[selectedDualUvZone], shimmerColor } })); props.dualUvController?.setParams(selectedDualUvZone, { shimmerColor }); }} />
                     </label>
                     <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 11, color: "#cbd5e1" }}>
                       <input type="checkbox" onChange={(event) => props.dualUvController?.setParams(selectedDualUvZone, { debugZone: event.currentTarget.checked })} />
