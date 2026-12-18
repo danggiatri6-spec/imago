@@ -300,6 +300,7 @@ function logRuthMaxAssetProbe(
   const size = box.getSize(new THREE.Vector3());
   const axis = (v: THREE.Vector3) => v.transformDirection(root.matrixWorld).toArray().map((n) => Number(n.toFixed(4)));
   const meshes: Array<Record<string, unknown>> = [];
+  const frontSign: 1 | -1 = source === "github-dae" || sourceLabel.toLowerCase().includes(".dae") ? -1 : 1;
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -319,7 +320,7 @@ function logRuthMaxAssetProbe(
     meshes.push({ mesh: mesh.name || "(unnamed)", materials: mats.map((m) => m?.name || "(unnamed)"), hasUv1: Boolean(uv1), uv1Range });
   });
   console.info("[Imago][SLDualUV asset probe]", {
-    variant, source, sourceLabel,
+    variant, source, sourceLabel, frontSign, forwardAxis: frontSign < 0 ? "-Z" : "+Z (glTF/local default; verify from runtime probe)",
     bodyKind: source === "builtin-bento" ? "procedural-bento-unsupported" : "external-sl-uv-candidate",
     avatarBounds: { min: box.min.toArray(), max: box.max.toArray(), size: size.toArray() },
     avatarAxes: { localUpY: axis(new THREE.Vector3(0, 1, 0)), localForwardMinusZ: axis(new THREE.Vector3(0, 0, -1)), localForwardPlusZ: axis(new THREE.Vector3(0, 0, 1)) },
@@ -465,7 +466,8 @@ function normalizeLoadedRuthMaxScene(
   root.add(wrapper);
   root.updateMatrixWorld(true);
   logRuthMaxAssetProbe(root, variant, source, sourceLabel);
-  const dualUv = attachSLDualUvSystem(root);
+  const frontSign: 1 | -1 = source === "github-dae" || sourceLabel.toLowerCase().includes(".dae") ? -1 : 1;
+  const dualUv = attachSLDualUvSystem(root, { frontSign });
 
   const { bones, restQuats } = mapSlBentoBones(rawScene);
   const slBoneMap = indexSlBentoBones(rawScene);
