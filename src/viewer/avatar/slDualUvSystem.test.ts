@@ -16,7 +16,7 @@ describe("SL dual-UV bind-space isolation", () => {
     const root = new THREE.Group();
     const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
     const shared = new THREE.MeshStandardMaterial();
-    shared.name = "mat_head-material";
+    shared.name = "1head";
     const first = new THREE.Mesh(geometry, shared);
     const second = new THREE.Mesh(geometry, shared);
     first.position.set(0.1, 0.2, 0.3);
