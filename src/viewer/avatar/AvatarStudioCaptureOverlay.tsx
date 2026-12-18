@@ -10,6 +10,17 @@ import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skin
 import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
 import { EYESHADOW_MAKEUP_PRESETS, type DualUvCapabilities, type DualUvZoneKey, type SLDualUvController } from "./slDualUvSystem";
 
+function downloadDualUvTemplate(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
+
 type DualUvUiParams = {
   opacity: number;
   roughness: number;
@@ -237,6 +248,20 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               {props.dualUvCapabilities.zones[selectedDualUvZone] ? (
                 <div key={selectedDualUvZone} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12 }}>
                   <div style={{ border: "1px solid rgba(255,255,255,.1)", borderRadius: 9, padding: 12 }}>
+                    <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>Creator UV 创作模板</strong>
+                    <p style={{ color: "#94a3b8", fontSize: 11, margin: "0 0 9px" }}>从当前 Ruth2 v4 身体真实 UV0 和对应材质组生成，2048×2048 透明 PNG。模板线稿用于定位；白色 Mask 用于限制绘制范围。</p>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginBottom: 14 }}>
+                      <button type="button" onClick={async () => {
+                        const blob = await props.dualUvController?.exportUvTemplate(selectedDualUvZone, "outline", 2048);
+                        if (!blob) { props.onStatusNotice?.("无法生成 UV 线稿：请确认当前身体已加载 UV0。"); return; }
+                        downloadDualUvTemplate(blob, `Ruth2v4-${selectedDualUvZone}-UV-template-2048.png`);
+                      }} style={{ padding: "8px 10px", borderRadius: 7, border: "1px solid rgba(96,165,250,.5)", background: "rgba(37,99,235,.2)", color: "#dbeafe", fontSize: 11 }}>下载 UV 线稿 PNG</button>
+                      <button type="button" onClick={async () => {
+                        const blob = await props.dualUvController?.exportUvTemplate(selectedDualUvZone, "mask", 2048);
+                        if (!blob) { props.onStatusNotice?.("无法生成 UV Mask：请确认当前身体已加载 UV0。"); return; }
+                        downloadDualUvTemplate(blob, `Ruth2v4-${selectedDualUvZone}-UV-mask-2048.png`);
+                      }} style={{ padding: "8px 10px", borderRadius: 7, border: "1px solid rgba(16,185,129,.5)", background: "rgba(5,150,105,.16)", color: "#a7f3d0", fontSize: 11 }}>下载 UV 区域 Mask</button>
+                    </div>
                     <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>透明 PNG 叠加贴图</strong>
                     <label style={{ display: "inline-flex", padding: "8px 11px", borderRadius: 7, background: "#2563eb", color: "white", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
                       上传 PNG
