@@ -52,6 +52,7 @@ import {
   type RuthMaxRigInstance,
   type RuthMaxVariant,
 } from "./ruthMaxAvatarLoader";
+import type { DualUvCapabilities, SLDualUvController } from "./slDualUvSystem";
 import { extractVrmMeta } from "./vrmUtils";
 import {
   applyAvatarRenderStyleToScene,
@@ -83,6 +84,7 @@ export interface VrmAvatarProps {
   onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
   onStateChange?: (state: AssetLoadState, error?: string) => void;
   onVrmaStateChange?: (state: AssetLoadState, clipName?: string, error?: string) => void;
+  onDualUvControllerChange?: (controller: SLDualUvController | null, capabilities: DualUvCapabilities | null) => void;
 }
 
 const FACE_OR_SKIN_REGEX = /face|skin|body|eye|iris|mouth|brow|lash|teeth|tongue|hair|ear/i;
@@ -844,7 +846,7 @@ function DefaultHumanoidAvatar({
 export function VrmAvatar({
   vrmUrl,
   useSlBuiltinAvatar = true,
-  ruthMaxVariant = "max",
+  ruthMaxVariant = "ruth2v4",
   vrmaUrl,
   vrmaPlaying = true,
   outfitTheme = "original",
@@ -861,6 +863,7 @@ export function VrmAvatar({
   onNativeWearablesDetected,
   onStateChange,
   onVrmaStateChange,
+  onDualUvControllerChange,
 }: VrmAvatarProps) {
   const [vrmInstance, setVrmInstance] = useState<VRM | null>(null);
   const vrmRef = useRef<VRM | null>(null);
@@ -871,6 +874,11 @@ export function VrmAvatar({
     vrmUrl && !parseRuthMaxVariantFromUri(vrmUrl) && !makehumanBodyId ? vrmUrl : null;
   const [ruthMaxRig, setRuthMaxRig] = useState<RuthMaxRigInstance | null>(null);
   const ruthMaxRigRef = useRef<RuthMaxRigInstance | null>(null);
+
+  useEffect(() => {
+    onDualUvControllerChange?.(ruthMaxRig?.dualUv ?? null, ruthMaxRig?.dualUvCapabilities ?? null);
+    return () => onDualUvControllerChange?.(null, null);
+  }, [ruthMaxRig, onDualUvControllerChange]);
   const [makehumanGroup, setMakehumanGroup] = useState<THREE.Group | null>(null);
   const [makehumanRig, setMakehumanRig] = useState<MakeHumanRigInstance | null>(null);
   const makehumanRigRef = useRef<MakeHumanRigInstance | null>(null);
@@ -978,9 +986,9 @@ export function VrmAvatar({
     ruthMaxRigRef.current = builtinRig;
     setRuthMaxRig(builtinRig);
     onMetaLoaded?.({
-      title: `RuthAndRoth/Max (${effectiveRuthMaxVariant})`,
+      title: builtinRig.sourceLabel,
       version: "unknown",
-      authors: [RUTH_MAX_GITHUB_REPO],
+      authors: [effectiveRuthMaxVariant === "ruth2v4" ? "RuthAndRoth/Ruth2" : RUTH_MAX_GITHUB_REPO],
     });
     onStateChange?.("loaded");
 
@@ -997,7 +1005,7 @@ export function VrmAvatar({
       onMetaLoaded?.({
         title: repoRig.sourceLabel,
         version: "unknown",
-        authors: [RUTH_MAX_GITHUB_REPO],
+        authors: [repoRig.variant === "ruth2v4" ? "RuthAndRoth/Ruth2" : RUTH_MAX_GITHUB_REPO],
       });
     });
 

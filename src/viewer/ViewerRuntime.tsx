@@ -45,6 +45,7 @@ import {
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
+import type { DualUvCapabilities, SLDualUvController } from "./avatar/slDualUvSystem";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
 import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
@@ -1112,6 +1113,10 @@ export function ViewerRuntime({
     return isRuthMaxDefaults ? [] : saved;
   });
   const [nativeWearables, setNativeWearables] = useState<VrmNativeWearableMesh[]>([]);
+  const [dualUvRuntime, setDualUvRuntime] = useState<{ controller: SLDualUvController; capabilities: DualUvCapabilities } | null>(null);
+  const handleDualUvControllerChange = useCallback((controller: SLDualUvController | null, capabilities: DualUvCapabilities | null) => {
+    setDualUvRuntime(controller && capabilities ? { controller, capabilities } : null);
+  }, []);
   const [hiddenVrmMeshIds, setHiddenVrmMeshIds] = useState<string[]>([]);
   const vrmaBlobUrlRef = useRef<string | null>(null);
   const [, setVrmMeta] = useState<VrmMetaSummary | null>(null);
@@ -3737,6 +3742,7 @@ export function ViewerRuntime({
               onInteract={handleObjectInteraction}
               onMetaLoaded={setVrmMeta}
               onNativeWearablesDetected={handleNativeWearablesDetected}
+              onDualUvControllerChange={handleDualUvControllerChange}
               onVrmStateChange={handleVrmState}
               onVrmaStateChange={handleVrmaState}
             />
@@ -4539,9 +4545,9 @@ export function ViewerRuntime({
                     setInteractionNotice("🎨 已切换个人客户端世界风格滤镜（不影响他人画面）");
                     break;
                   case "adv.rig.slBento":
-                    showroomStore.setRuthMaxVariant("max");
+                    showroomStore.setRuthMaxVariant("ruth2v4");
                     setVrmUrl(null);
-                    setInteractionNotice("🧍 已切换为内置默认 Avatar：RuthAndRoth/Max (SL Bento)");
+                    setInteractionNotice("🧍 已切换为默认 Avatar：Ruth2 v4 (SL Bento / BoM)");
                     break;
                   case "adv.rig.maxine":
                     showroomStore.setRuthMaxVariant("maxine");
@@ -6558,6 +6564,8 @@ export function ViewerRuntime({
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
+            dualUvController={dualUvRuntime?.controller ?? null}
+            dualUvCapabilities={dualUvRuntime?.capabilities ?? null}
             onSaveSkin={(file, name) => { void handleCreateMakeHumanSkin(file, name); }}
             onExportMakeHumanSkin={(id) => { void handleExportMakeHumanSkin(id); }}
             onImportMakeHumanSkin={(file) => { void handleImportMakeHumanSkin(file); }}

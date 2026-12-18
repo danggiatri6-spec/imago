@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 export type UserRole = "creator" | "player";
 export type DevicePlatform = "desktop" | "mobile";
 export type AvatarRigType = "sl-bento" | "vrm" | "makehuman";
-export type RuthMaxVariant = "max" | "maxine" | "maxwell";
+export type RuthMaxVariant = "max" | "maxine" | "maxwell" | "ruth2v4";
 
 export type ShowroomBoothId =
   | "skin-shape-hall"
@@ -179,7 +179,7 @@ let state: ShowroomState = {
   platform: "desktop",
   permissions: resolveParcelPermissions("player"),
   activeRig: "sl-bento",
-  ruthMaxVariant: "max",
+  ruthMaxVariant: "ruth2v4",
   activeBooth: "skin-shape-hall",
   boothHistory: ["skin-shape-hall"],
   boothHistoryIndex: 0,

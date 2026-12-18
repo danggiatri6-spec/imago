@@ -66,24 +66,26 @@ export interface IAvatarDriver {
 
 /** SL Bento skeleton aliases */
 export const SL_BENTO_BONE_ALIASES: Record<CanonicalBoneId, string[]> = {
-  pelvis: ["mPelvis"],
-  spine: ["mTorso"],
-  chest: ["mChest"],
-  neck: ["mNeck"],
-  head: ["mHead"],
-  leftShoulder: ["mCollarLeft"],
-  leftUpperArm: ["mShoulderLeft"],
-  leftLowerArm: ["mElbowLeft"],
+  // Ruth2 v4 Collada exports use classic SL joint names (PELVIS/CHEST/HEAD,
+  // L_UPPER_ARM, etc.) alongside Bento mFace/mHand joints.
+  pelvis: ["mPelvis", "PELVIS"],
+  spine: ["mTorso", "BELLY"],
+  chest: ["mChest", "CHEST"],
+  neck: ["mNeck", "NECK"],
+  head: ["mHead", "HEAD"],
+  leftShoulder: ["mCollarLeft", "L_CLAVICLE"],
+  leftUpperArm: ["mShoulderLeft", "L_UPPER_ARM"],
+  leftLowerArm: ["mElbowLeft", "L_LOWER_ARM"],
   leftHand: ["mWristLeft"],
-  rightShoulder: ["mCollarRight"],
-  rightUpperArm: ["mShoulderRight"],
-  rightLowerArm: ["mElbowRight"],
+  rightShoulder: ["mCollarRight", "R_CLAVICLE"],
+  rightUpperArm: ["mShoulderRight", "R_UPPER_ARM"],
+  rightLowerArm: ["mElbowRight", "R_LOWER_ARM"],
   rightHand: ["mWristRight"],
-  leftUpperLeg: ["mHipLeft"],
-  leftLowerLeg: ["mKneeLeft"],
+  leftUpperLeg: ["mHipLeft", "L_UPPER_LEG"],
+  leftLowerLeg: ["mKneeLeft", "L_LOWER_LEG"],
   leftFoot: ["mAnkleLeft"],
-  rightUpperLeg: ["mHipRight"],
-  rightLowerLeg: ["mKneeRight"],
+  rightUpperLeg: ["mHipRight", "R_UPPER_LEG"],
+  rightLowerLeg: ["mKneeRight", "R_LOWER_LEG"],
   rightFoot: ["mAnkleRight"],
 };
 
@@ -122,7 +124,7 @@ export interface AvatarRigCapabilitySummary {
 export const AVATAR_RIG_CAPABILITIES: Record<AvatarRigType, AvatarRigCapabilitySummary> = {
   "sl-bento": {
     rigType: "sl-bento",
-    label: "SL Bento · RuthAndRoth/Max",
+    label: "SL Bento · Ruth2 v4 / Max variants",
     uvStandard: "sl-bom",
     supportsBomSkin: true,
     supportsVrma: false,
