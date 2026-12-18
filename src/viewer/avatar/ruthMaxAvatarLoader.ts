@@ -31,7 +31,7 @@ export const RUTH_MAX_URI_PREFIX = "ruth-max://";
 export const RUTH2_V4_GITHUB_REPO = "RuthAndRoth/Ruth2";
 export const RUTH2_V4_GITHUB_BRANCH = "master";
 export const RUTH2_V4_GITHUB_URL = "https://github.com/RuthAndRoth/Ruth2";
-export const RUTH2_V4_LICENSE = "AGPL-3.0-or-later (mesh) · CC-BY (SL UV)";
+export const RUTH2_V4_LICENSE = "AGPL-3.0-or-later (mesh) · CC-BY-3.0 (rig) · CC-BY (SL UV)";
 const RUTH2_V4_DAE_PATH = "Mesh/Ruth2_v4/DAE/Ruth2v4.dae";
 
 const REPO_TREE_API_URL = `https://api.github.com/repos/${RUTH_MAX_GITHUB_REPO}/git/trees/${RUTH_MAX_GITHUB_BRANCH}?recursive=1`;
