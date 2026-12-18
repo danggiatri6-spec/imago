@@ -265,16 +265,16 @@ export function AvatarPanel({
         </div>
       </div>
 
-      {/* 0. Built-in Default Avatar: GitHub RuthAndRoth/Max (SL Bento, CC-BY-4.0) */}
+      {/* 0. Built-in SL Bento avatar bases: Ruth2 v4 plus Max variants */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">默认内置 Avatar · GitHub RuthAndRoth/Max (SL Bento)</p>
+        <p className="avatar-panel-label">默认内置 Avatar · Ruth2 v4 / RuthAndRoth Max（SL Bento）</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {RUTH_MAX_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               className={
-                activeVrmUrl === preset.uri || (!activeVrmUrl && preset.id === "max")
+                activeVrmUrl === preset.uri || (!activeVrmUrl && preset.id === "ruth2v4")
                   ? "filter active"
                   : "filter"
               }
