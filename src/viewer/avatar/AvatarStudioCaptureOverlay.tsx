@@ -244,7 +244,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
                         const file = event.currentTarget.files?.[0];
                         event.currentTarget.value = "";
                         if (!file) return;
-                        if (file.type !== "image/png" && !file.name.toLowerCase().endsWith(".png")) {
+                        if (file.type !== "image/png" && !(file.type === "" && file.name.toLowerCase().endsWith(".png"))) {
                           props.onStatusNotice?.("局部叠加层只接受 PNG 文件，以保留透明通道。");
                           return;
                         }
