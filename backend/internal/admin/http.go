@@ -13,6 +13,7 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
 	"github.com/jackc/pgx/v5"
@@ -52,7 +53,9 @@ func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
 	var in struct { Email string `json:"email"`; Password string `json:"password"`; DisplayName string `json:"displayName"` }
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if _, err := mail.ParseAddress(email); err != nil || email == "" || len(email) > 254 || len(strings.TrimSpace(in.DisplayName)) < 2 || len(strings.TrimSpace(in.DisplayName)) > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
+	displayName := strings.TrimSpace(in.DisplayName)
+	displayNameLen := utf8.RuneCountInString(displayName)
+	if !validEmail(email) || displayNameLen < 2 || displayNameLen > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
 		fail(w, http.StatusBadRequest, "valid email, 2-80 character display name and 12-72 byte password are required"); return
 	}
 	hash, err := hashPassword(in.Password)
@@ -66,7 +69,7 @@ func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
 	var count int
 	if err = tx.QueryRow(r.Context(), "SELECT count(*) FROM imago_users WHERE account_role='admin'").Scan(&count); err != nil { fail(w, 500, "database unavailable"); return }
 	if count != 0 { fail(w, http.StatusConflict, "an Imago admin already exists; bootstrap is closed"); return }
-	_, err = tx.Exec(r.Context(), "INSERT INTO imago_users(id,email,password_hash,display_name,account_role,account_status) VALUES($1,$2,$3,$4,'admin','active')", id, email, hash, strings.TrimSpace(in.DisplayName))
+	_, err = tx.Exec(r.Context(), "INSERT INTO imago_users(id,email,password_hash,display_name,account_role,account_status) VALUES($1,$2,$3,$4,'admin','active')", id, email, hash, displayName)
 	if err != nil { fail(w, 500, "could not create admin"); return }
 	if err = tx.Commit(r.Context()); err != nil { fail(w, 500, "could not create admin"); return }
 	writeJSON(w, http.StatusCreated, map[string]string{"id": id, "email": email, "role": "admin", "message": "Admin created. Sign in through /api/auth/login."})
@@ -97,6 +100,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 	if in.Role != nil && !canAssignRole(*in.Role) { fail(w,400,"role must be creator or player; admin cannot be assigned here"); return }
 	if in.Status != nil && *in.Status != "active" && *in.Status != "suspended" { fail(w,400,"status must be active or suspended"); return }
 	id := r.PathValue("id")
+	if !isUUID(id) { fail(w,404,"user not found"); return }
 	tx, err := h.DB.Begin(r.Context())
 	if err != nil { fail(w,500,"database unavailable"); return }
 	defer tx.Rollback(r.Context())
@@ -105,6 +109,7 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err,pgx.ErrNoRows) { fail(w,404,"user not found") } else { fail(w,500,"could not load user") }
 		return
 	}
+	if !canModifyAccount(currentRole) { fail(w,403,"admin accounts cannot be modified here"); return }
 	if in.Role != nil {
 		if *in.Role == "creator" {
 			_, err = tx.Exec(r.Context(),"UPDATE imago_users SET account_role='creator',updated_at=now() WHERE id=$1",id)
@@ -136,7 +141,9 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) revokeSessions(w http.ResponseWriter, r *http.Request) {
 	if !requireAdmin(w,r) { return }
-	tag, err := h.DB.Exec(r.Context(),"UPDATE imago_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",r.PathValue("id"))
+	id := r.PathValue("id")
+	if !isUUID(id) { fail(w,404,"user not found"); return }
+	tag, err := h.DB.Exec(r.Context(),"UPDATE imago_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",id)
 	if err != nil { fail(w,500,"could not revoke sessions"); return }
 	writeJSON(w,200,map[string]int64{"revoked":tag.RowsAffected()})
 }
@@ -176,3 +183,26 @@ func newID() (string,error) {
 }
 
 func canAssignRole(role string) bool { return role == "creator" || role == "player" }
+func canModifyAccount(currentRole string) bool { return currentRole != "admin" }
+func validEmail(email string) bool {
+	if email == "" || len(email) > 254 { return false }
+	at := strings.LastIndexByte(email, '@')
+	if at < 1 || at == len(email)-1 { return false }
+	domain := email[at+1:]
+	if !strings.Contains(domain, ".") || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") || strings.Contains(domain, "..") { return false }
+	addr, err := mail.ParseAddress(email)
+	return err == nil && addr.Address == email
+}
+func isUUID(s string) bool {
+	if len(s) != 36 { return false }
+	for i := 0; i < 36; i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' { return false }
+		default:
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) { return false }
+		}
+	}
+	return true
+}

@@ -12,6 +12,7 @@ import (
 	"net/mail"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -50,8 +51,9 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	var in struct { Email string `json:"email"`; Password string `json:"password"`; Role string `json:"role"`; DisplayName string `json:"displayName"` }
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if _, err := mail.ParseAddress(email); err != nil || len(email) > 254 { writeError(w, 400, "invalid email"); return }
-	if len(strings.TrimSpace(in.DisplayName)) < 2 || len(strings.TrimSpace(in.DisplayName)) > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
+	if !validEmail(email) { writeError(w, 400, "invalid email"); return }
+	displayName := strings.TrimSpace(in.DisplayName)
+	if n := utf8.RuneCountInString(displayName); n < 2 || n > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
 	if len(in.Password) < 12 || len(in.Password) > 72 { writeError(w, 400, "password must be 12-72 bytes"); return }
 	role := strings.TrimSpace(in.Role)
 	if role == "" { role = "player" }
@@ -64,7 +66,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	tx, err := s.DB.Begin(r.Context())
 	if err != nil { writeError(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
-	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role,display_name) VALUES($1,$2,$3,$4,$5)`, userID, email, string(hash), role, strings.TrimSpace(in.DisplayName))
+	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role,display_name) VALUES($1,$2,$3,$4,$5)`, userID, email, string(hash), role, displayName)
 	if err != nil {
 		if isUniqueViolation(err) { writeError(w, 409, "email already registered") } else { writeError(w, 500, "could not create account") }
 		return
@@ -78,16 +80,27 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if err = s.insertSession(r.Context(), tx, userID, tokenHash); err != nil { writeError(w, 500, "could not create session"); return }
 	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create account"); return }
 	s.setCookie(w, raw)
-	writeJSON(w, 201, User{ID:userID, Email:email, DisplayName:strings.TrimSpace(in.DisplayName), AccountRole:role, EffectiveRole:role, AccountStatus:"active"})
+	writeJSON(w, 201, User{ID:userID, Email:email, DisplayName:displayName, AccountRole:role, EffectiveRole:role, AccountStatus:"active"})
 }
+
+var dummyPasswordHash = func() []byte {
+	h, err := bcrypt.GenerateFromPassword([]byte("imago-timing-equalization-only"), bcrypt.DefaultCost)
+	if err != nil { panic(err) }
+	return h
+}()
 
 func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	var in struct { Email string `json:"email"`; Password string `json:"password"` }
 	if !decode(w, r, &in) { return }
 	var id, hash string
 	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash FROM imago_users WHERE email=$1`, strings.ToLower(strings.TrimSpace(in.Email))).Scan(&id,&hash)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil) { writeError(w, 401, "invalid email or password"); return }
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Burn a comparable bcrypt comparison so account existence is not exposed by timing.
+		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(in.Password))
+		writeError(w, 401, "invalid email or password"); return
+	}
 	if err != nil { writeError(w, 500, "database unavailable"); return }
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil { writeError(w, 401, "invalid email or password"); return }
 	raw, tokenHash, err := newToken()
 	if err != nil { writeError(w, 500, "could not create session"); return }
 	tx, err := s.DB.Begin(r.Context())
@@ -182,6 +195,15 @@ func writeError(w http.ResponseWriter,status int,message string){writeJSON(w,sta
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+func validEmail(email string) bool {
+	if email == "" || len(email) > 254 { return false }
+	at := strings.LastIndexByte(email, '@')
+	if at < 1 || at == len(email)-1 { return false }
+	domain := email[at+1:]
+	if !strings.Contains(domain, ".") || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") || strings.Contains(domain, "..") { return false }
+	addr, err := mail.ParseAddress(email)
+	return err == nil && addr.Address == email
 }
 
 func (s *Service) cookieSameSite() http.SameSite {

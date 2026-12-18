@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
 	"github.com/jackc/pgx/v5"
@@ -56,7 +57,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var in struct { Name string `json:"name"` }
 	if !decode(w,r,&in) { return }
 	name:=strings.TrimSpace(in.Name)
-	if name=="" || len(name)>120 { fail(w,400,"project name must be 1-120 characters");return }
+	if n:=utf8.RuneCountInString(name); n<1 || n>120 { fail(w,400,"project name must be 1-120 characters");return }
 	id,err:=newUUID();if err!=nil{fail(w,500,"could not create project");return}
 	var p Project
 	err=h.DB.QueryRow(r.Context(),`INSERT INTO imago_projects(id,owner_user_id,name,status) VALUES($1,$2,$3,'draft') RETURNING id::text,owner_user_id::text,name,status,created_at,updated_at`,id,u.ID,name).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
@@ -84,8 +85,13 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	var in struct { Name *string `json:"name"`; Status *string `json:"status"` }
 	if !decode(w,r,&in){return}
 	name:=p.Name;status:=p.Status
-	if in.Name!=nil{name=strings.TrimSpace(*in.Name);if name==""||len(name)>120{fail(w,400,"project name must be 1-120 characters");return}}
-	if in.Status!=nil{status=*in.Status;if status!="draft"&&status!="published"&&!(u.EffectiveRole=="admin"&&status=="suspended"){fail(w,400,"invalid project status");return}}
+	if in.Name!=nil{name=strings.TrimSpace(*in.Name);if n:=utf8.RuneCountInString(name); n<1 || n>120 {fail(w,400,"project name must be 1-120 characters");return}}
+	if in.Status!=nil{
+		next:=*in.Status
+		if next!="draft"&&next!="published"&&!(u.EffectiveRole=="admin"&&next=="suspended"){fail(w,400,"invalid project status");return}
+		if !canTransitionStatus(u.EffectiveRole,p.Status,next){fail(w,409,"project status cannot be changed from "+p.Status);return}
+		status=next
+	}
 	err=h.DB.QueryRow(r.Context(),`UPDATE imago_projects SET name=$2,status=$3,updated_at=now() WHERE id=$1 RETURNING id::text,owner_user_id::text,name,status,created_at,updated_at`,p.ID,name,status).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
 	if err!=nil{fail(w,500,"could not update project");return}
 	respond(w,200,p)
@@ -105,13 +111,36 @@ func (h *Handler) archive(w http.ResponseWriter,r *http.Request) {
 
 func (h *Handler) find(r *http.Request)(Project,error){
 	var p Project
-	err:=h.DB.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE id=$1`,r.PathValue("id")).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
+	id:=r.PathValue("id")
+	if !isUUID(id){return p,pgx.ErrNoRows}
+	err:=h.DB.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,name,status,created_at,updated_at FROM imago_projects WHERE id=$1`,id).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
 	return p,err
 }
 
 func canWrite(role string)bool{return role=="admin"||role=="creator"}
 func canManage(role,owner,actor string)bool{return role=="admin"||(role=="creator"&&owner==actor&&owner!="")}
 func canRead(role,owner,actor,status string)bool{return role=="admin"||(status!="deletion_pending"&&(status=="published"||(role=="creator"&&owner==actor)))}
+// canTransitionStatus prevents creators from reviving a project an admin suspended
+// and prevents anyone from restoring a project that is already marked for deletion.
+func canTransitionStatus(role,current,next string)bool{
+	if current==next{return true}
+	if current=="deletion_pending"{return false}
+	if current=="suspended"&&role!="admin"{return false}
+	return true
+}
+func isUUID(s string)bool{
+	if len(s)!=36{return false}
+	for i:=0;i<36;i++{
+		c:=s[i]
+		switch i{
+		case 8,13,18,23:
+			if c!='-'{return false}
+		default:
+			if !((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')){return false}
+		}
+	}
+	return true
+}
 
 func decode(w http.ResponseWriter,r *http.Request,v any)bool{
 	r.Body=http.MaxBytesReader(w,r.Body,16<<10);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields()
