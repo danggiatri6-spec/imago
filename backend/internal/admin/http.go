@@ -54,7 +54,8 @@ func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	displayName := strings.TrimSpace(in.DisplayName)
-	if !validEmail(email) || n := utf8.RuneCountInString(displayName); n < 2 || n > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
+	displayNameLen := utf8.RuneCountInString(displayName)
+	if !validEmail(email) || displayNameLen < 2 || displayNameLen > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
 		fail(w, http.StatusBadRequest, "valid email, 2-80 character display name and 12-72 byte password are required"); return
 	}
 	hash, err := hashPassword(in.Password)
