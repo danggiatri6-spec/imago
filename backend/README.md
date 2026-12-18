@@ -21,6 +21,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0004_imago_account_status.sql`
 - `migrations/0005_imago_shapes.sql`
 - `migrations/0006_imago_skins.sql`
+- `migrations/0007_imago_spaces_occupancy.sql`
 
 ## Authentication API
 
@@ -78,6 +79,18 @@ Authenticated Admin-only endpoints:
 
 Suspending an account immediately blocks authenticated requests and revokes its sessions. Creator trial activation is one-time; toggling a role later does not restart an expired trial. All endpoints and tables belong exclusively to Imago.
 
+
+## Space occupancy billing (foundation)
+
+Billing is primarily based on a Space's actual occupancy, measured in SL Land Impact (`li_used`). Visitors, accounts and concurrent users are not billed. Migration `0007_imago_spaces_occupancy.sql` adds `imago_spaces` (slug, status, `li_used`, technical `li_capacity`) and `imago_space_usage_snapshots` (append-only occupancy history for each Space).
+
+`internal/billing` contains the pure occupancy billing calculation used by the API layer:
+- `billable_li` per billing period: `settlement` (last snapshot, default), `peak` (highest snapshot) or `average` (rounded mean).
+- `chargeable_li = max(0, billable_li - free_allowance_li)`.
+- `amount_micros = ceil(chargeable_li * unit_price_micros / unit_li)` when a unit price is configured; with `unit_price_micros = 0` (pricing not decided yet) the amount is 0 while occupancy and chargeable LI are still reported.
+- Currency, unit price, unit LI, free allowance, billing mode and period are configuration values and must not be hardcoded in the frontend. Payment provider integration and automatic renewal remain pending; until then `billing_mode=manual` lets an Admin activate/extend `paid_until`.
+
+The Space HTTP API and usage-snapshot writer are not wired yet; this migration and package are the billing foundation for the next API PR.
 
 ## Cloud Shape Assets
 
