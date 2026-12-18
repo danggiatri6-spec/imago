@@ -240,7 +240,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
                     <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>材质效果</strong>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
                       {EYESHADOW_MAKEUP_PRESETS.map((preset) => (
-                        <button key={preset.id} type="button" onClick={() => { props.dualUvController?.applyPreset(selectedDualUvZone, preset.id); setDualUvUiParams((current) => ({ ...current, ...preset.params })); }}
+                        <button key={preset.id} type="button" onClick={() => { props.dualUvController?.applyPreset(selectedDualUvZone, preset.id); setDualUvUiParams((current) => ({ ...current, roughness: preset.params.roughness, metalness: preset.params.metalness, pearlIntensity: preset.params.pearlIntensity, shimmerIntensity: preset.params.shimmerIntensity, shimmerScale: preset.params.shimmerScale, shimmerColor: String(preset.params.shimmerColor) })); }}
                           style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,.16)", background: "rgba(255,255,255,.06)", color: "#e2e8f0", fontSize: 10 }}>{preset.label}</button>
                       ))}
                     </div>
