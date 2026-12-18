@@ -20,12 +20,12 @@ type DualUvUiParams = {
   shimmerColor: string;
 };
 
-const createDefaultDualUvUiParams = (): DualUvUiParams => ({
+const createDefaultDualUvUiParams = (zone: DualUvZoneKey): DualUvUiParams => ({
   opacity: 1,
-  roughness: 0.34,
-  metalness: 0.08,
-  pearlIntensity: 0.35,
-  shimmerIntensity: 0.25,
+  roughness: zone === "head" ? 0.34 : 0.45,
+  metalness: 0,
+  pearlIntensity: 0,
+  shimmerIntensity: 0,
   shimmerScale: 260,
   shimmerColor: "#fff3de",
 });
@@ -87,11 +87,18 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [selectedDualUvZone, setSelectedDualUvZone] = useState<DualUvZoneKey>("head");
   const [dualUvUiParams, setDualUvUiParams] = useState<Record<DualUvZoneKey, DualUvUiParams>>({
-    head: createDefaultDualUvUiParams(),
-    chest: createDefaultDualUvUiParams(),
-    pelvis: createDefaultDualUvUiParams(),
+    head: createDefaultDualUvUiParams("head"),
+    chest: createDefaultDualUvUiParams("chest"),
+    pelvis: createDefaultDualUvUiParams("pelvis"),
   });
   const activeDualUvUiParams = dualUvUiParams[selectedDualUvZone];
+  useEffect(() => {
+    setDualUvUiParams({
+      head: createDefaultDualUvUiParams("head"),
+      chest: createDefaultDualUvUiParams("chest"),
+      pelvis: createDefaultDualUvUiParams("pelvis"),
+    });
+  }, [props.dualUvController]);
 
   const refreshTextures = async () => {
     const records = await listSkinTextures();
