@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -72,7 +73,7 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		if err != nil {
 			return fmt.Errorf("begin migration %s: %w", name, err)
 		}
-		if _, err = tx.Exec(ctx, string(sqlBytes)); err == nil {
+		if _, err = tx.Exec(ctx, string(sqlBytes), pgx.QueryExecModeSimpleProtocol); err == nil {
 			_, err = tx.Exec(ctx, "INSERT INTO imago_schema_migrations(version) VALUES ($1)", name)
 		}
 		if err != nil {
