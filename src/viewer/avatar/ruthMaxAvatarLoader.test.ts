@@ -65,6 +65,14 @@ describe("ruthMaxAvatarLoader", () => {
     expect(SL_BENTO_BONE_ALIASES.pelvis).toContain("PELVIS");
   });
 
+  it("labels the offline Ruth2 v4 fallback as a placeholder and keeps local overlays unsupported", () => {
+    const rig = buildBuiltinRuthMaxAvatar("ruth2v4");
+    expect(rig.source).toBe("builtin-bento");
+    expect(rig.sourceLabel).toContain("not the Ruth2 source mesh");
+    expect(rig.dualUvCapabilities.supported).toBe(false);
+    rig.dispose();
+  });
+
   it("builds a complete SL Bento bone hierarchy and drives procedural gestures", () => {
     const rig = buildBuiltinRuthMaxAvatar("maxine");
     expect(rig.bones.pelvis?.name).toBe("mPelvis");
