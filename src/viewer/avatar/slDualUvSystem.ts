@@ -156,7 +156,7 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
     const uvVarying = useUv1 ? "attribute vec2 aImagoUv1; varying vec2 vImagoUv1;" : "";
     const uvAssign = useUv1 ? "vImagoUv1 = aImagoUv1;" : "";
     const uvFrag = useUv1 ? "varying vec2 vImagoUv1;" : "";
-    const uvRead = useUv1 ? "vImagoUv1" : "vec2(-1.0)";
+    const uvRead = useUv1 ? "vImagoUv1" : "vImagoUv0";
 
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
@@ -164,9 +164,11 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
         uniform mat3 uMeshToAvatarNormal;
         varying vec3 vImagoBindPosition;
         varying vec3 vImagoBindNormal;
+        varying vec2 vImagoUv0;
         ${uvVarying}`)
       .replace("#include <begin_vertex>", `vImagoBindPosition = (uMeshToAvatarBind * vec4(position,1.0)).xyz;
         vImagoBindNormal = normalize(uMeshToAvatarNormal * normal);
+        vImagoUv0 = uv;
         ${uvAssign}
         #include <begin_vertex>`);
 
@@ -183,15 +185,14 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
         uniform float uShimmerIntensity; uniform float uShimmerScale;
         uniform vec3 uShimmerColor; uniform float uDebugZone;
         varying vec3 vImagoBindPosition; varying vec3 vImagoBindNormal;
+        varying vec2 vImagoUv0;
         ${uvFrag}
         float imagoHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
-        vec2 imagoUv = uUseExistingUv1 > 0.5 ? ${uvRead} :
-          vec2((vImagoBindPosition.x - (uZoneRect.x-uZoneRect.y))/(2.0*uZoneRect.y),
-               (vImagoBindPosition.y-uZoneRect.z)/uZoneRect.w);
-        float imagoFront = uUseExistingUv1 > 0.5 ? 1.0 :
-          smoothstep(uMinNormalZ-0.05,uMinNormalZ+0.05,normalize(vImagoBindNormal).z*uFrontSign) *
-          smoothstep(uMinZ-0.008,uMinZ+0.008,vImagoBindPosition.z*uFrontSign);
+        // Sample the exact SL UV island coordinates exported to Creator.
+        // UV1 is used only when the asset explicitly declares it as the local overlay channel.
+        vec2 imagoUv = ${uvRead};
+        float imagoFront = 1.0;
         float imagoMask = 0.0; float imagoShimmerMask = 0.0;
         vec3 imagoOverlayColor = vec3(1.0);
         bool imagoInside = imagoFront > 0.001 && all(greaterThanEqual(imagoUv,vec2(0.0))) && all(lessThanEqual(imagoUv,vec2(1.0)));
@@ -407,7 +408,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
         }
       };
       for (const source of zone.templateSources) {
-        const uv = source.geometry.getAttribute("uv") as THREE.BufferAttribute | undefined;
+        const uv = source.geometry.getAttribute(zone.useExistingUv1 ? "uv1" : "uv") as THREE.BufferAttribute | undefined;
         if (!uv) continue;
         const index = source.geometry.getIndex();
         const groups = source.geometry.groups.length
