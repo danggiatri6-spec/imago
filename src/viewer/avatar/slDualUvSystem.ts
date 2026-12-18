@@ -79,8 +79,16 @@ interface TextureSlotState {
   ownedObjectUrl: string | null;
 }
 
+interface ZoneTemplateSource {
+  geometry: THREE.BufferGeometry;
+  materialIndex: number;
+}
+
+export type DualUvTemplateMode = "outline" | "mask";
+
 interface ZoneRuntime {
   supported: boolean;
+  templateSources: ZoneTemplateSource[];
   useExistingUv1: boolean;
   bounds: ZoneBoundsConfig;
   materials: Set<THREE.MeshStandardMaterial>;
@@ -101,6 +109,7 @@ export interface SLDualUvController {
   setParams(zone: DualUvZoneKey, params: ZoneVisualParams): void;
   applyPreset(zone: DualUvZoneKey, presetId: string): void;
   updateBounds(zone: DualUvZoneKey, partial: Partial<ZoneBoundsConfig>): void;
+  exportUvTemplate(zone: DualUvZoneKey, mode?: DualUvTemplateMode, resolution?: number): Promise<Blob | null>;
   dispose(): void;
 }
 
@@ -223,7 +232,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
   const detectedSlots: DualUvCapabilities["detectedSlots"] = [];
   const zones = Object.fromEntries(ZONE_KEYS.map((key) => [key, {
     supported: false, useExistingUv1: false, bounds: { ...DEFAULT_ZONE_BOUNDS[key] },
-    materials: new Set<THREE.MeshStandardMaterial>(),
+    templateSources: [], materials: new Set<THREE.MeshStandardMaterial>(),
     overlaySlot: { requestSeq: 0, texture: null, ownedObjectUrl: null } as TextureSlotState,
     shimmerSlot: { requestSeq: 0, texture: null, ownedObjectUrl: null } as TextureSlotState,
   }])) as Record<DualUvZoneKey, ZoneRuntime>;
@@ -256,7 +265,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
     if (hasUv1 && !geometry.getAttribute("aImagoUv1")) geometry.setAttribute("aImagoUv1", geometry.getAttribute("uv1"));
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     let didClone = false;
-    const patchedForMesh = materials.map((material) => {
+    const patchedForMesh = materials.map((material, materialIndex) => {
       if (!(material instanceof THREE.MeshStandardMaterial)) return material;
       const zone = matchExactZone(material.name);
       detectedSlots.push({ mesh: mesh.name || "(unnamed)", material: material.name || "(unnamed)", assignedZone: zone });
@@ -264,6 +273,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       const state = zones[zone];
       state.supported = true;
       state.useExistingUv1 = state.useExistingUv1 || hasUv1;
+      if (geometry.getAttribute("uv")) state.templateSources.push({ geometry, materialIndex });
       const { rect, minZ } = computeZoneRect(avatarBox, state.bounds, frontSign);
       const meshToAvatarBind = rootInverse.clone().multiply(mesh.matrixWorld);
       // A material may be shared by multiple meshes with different bind transforms.
@@ -370,6 +380,47 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
         if (!u) continue;
         u.uZoneRect.value.copy(rect); u.uMinZ.value = minZ; u.uMinNormalZ.value = zone.bounds.minNormalZ;
       }
+    },
+    async exportUvTemplate(zoneKey, mode = "outline", resolution = 2048) {
+      const zone = zones[zoneKey];
+      if (disposed || !zone?.supported || zone.templateSources.length === 0 || typeof document === "undefined") return null;
+      const size = THREE.MathUtils.clamp(Math.round(resolution), 256, 4096);
+      const canvas = document.createElement("canvas");
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, size, size);
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      const drawTriangle = (uv: THREE.BufferAttribute, a: number, b: number, c: number) => {
+        const ax = uv.getX(a) * size, ay = (1 - uv.getY(a)) * size;
+        const bx = uv.getX(b) * size, by = (1 - uv.getY(b)) * size;
+        const cx = uv.getX(c) * size, cy = (1 - uv.getY(c)) * size;
+        if (![ax, ay, bx, by, cx, cy].every(Number.isFinite)) return;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx, cy); ctx.closePath();
+        if (mode === "mask") {
+          ctx.fillStyle = "#ffffff"; ctx.fill();
+        } else {
+          ctx.lineWidth = Math.max(1, size / 1024);
+          ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.stroke();
+          ctx.lineWidth = Math.max(0.7, size / 2048);
+          ctx.strokeStyle = "rgba(15,23,42,0.95)"; ctx.stroke();
+        }
+      };
+      for (const source of zone.templateSources) {
+        const uv = source.geometry.getAttribute("uv") as THREE.BufferAttribute | undefined;
+        if (!uv) continue;
+        const index = source.geometry.getIndex();
+        const groups = source.geometry.groups.length
+          ? source.geometry.groups.filter((group) => group.materialIndex === source.materialIndex)
+          : source.materialIndex === 0 ? [{ start: 0, count: index?.count ?? uv.count, materialIndex: 0 }] : [];
+        for (const group of groups) {
+          const end = Math.min(group.start + group.count, index?.count ?? uv.count);
+          for (let i = group.start; i + 2 < end; i += 3) {
+            drawTriangle(uv, index ? index.getX(i) : i, index ? index.getX(i + 1) : i + 1, index ? index.getX(i + 2) : i + 2);
+          }
+        }
+      }
+      return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     },
     dispose() {
       if (disposed) return;
