@@ -21,13 +21,18 @@ import {
 import { getOutfitTheme, type OutfitThemeId } from "./freeAvatarCatalogue";
 import { attachSLDualUvSystem, type DualUvCapabilities, type SLDualUvController } from "./slDualUvSystem";
 
-export type RuthMaxVariant = "max" | "maxine" | "maxwell";
+export type RuthMaxVariant = "max" | "maxine" | "maxwell" | "ruth2v4";
 
 export const RUTH_MAX_GITHUB_REPO = "RuthAndRoth/Max";
 export const RUTH_MAX_GITHUB_BRANCH = "master";
 export const RUTH_MAX_GITHUB_URL = "https://github.com/RuthAndRoth/Max";
 export const RUTH_MAX_LICENSE = "CC-BY-4.0 (RuthAndRoth Community / Linden Lab UV)";
 export const RUTH_MAX_URI_PREFIX = "ruth-max://";
+export const RUTH2_V4_GITHUB_REPO = "RuthAndRoth/Ruth2";
+export const RUTH2_V4_GITHUB_BRANCH = "master";
+export const RUTH2_V4_GITHUB_URL = "https://github.com/RuthAndRoth/Ruth2";
+export const RUTH2_V4_LICENSE = "AGPL-3.0-or-later (mesh) · CC-BY (SL UV)";
+const RUTH2_V4_DAE_PATH = "Mesh/Ruth2_v4/DAE/Ruth2v4.dae";
 
 const REPO_TREE_API_URL = `https://api.github.com/repos/${RUTH_MAX_GITHUB_REPO}/git/trees/${RUTH_MAX_GITHUB_BRANCH}?recursive=1`;
 const REPO_TREE_CACHE_KEY = "world_ruth_max_repo_tree_v1";
@@ -44,6 +49,15 @@ export interface RuthMaxPresetSpec {
 }
 
 export const RUTH_MAX_PRESETS: readonly RuthMaxPresetSpec[] = [
+  {
+    id: "ruth2v4",
+    uri: "ruth-max://ruth2v4",
+    name: "Ruth2 v4",
+    labelZh: "Ruth2 v4（女性 SLUV 素体 · Bento / BoM）",
+    description: "RuthAndRoth/Ruth2 官方 Ruth2 v4 身体网格，标准 SL UV，兼容 Bento 骨架与 Bakes on Mesh。",
+    license: RUTH2_V4_LICENSE,
+    repoUrl: RUTH2_V4_GITHUB_URL,
+  },
   {
     id: "max",
     uri: "ruth-max://max",
@@ -76,9 +90,11 @@ export const RUTH_MAX_PRESETS: readonly RuthMaxPresetSpec[] = [
 export function parseRuthMaxVariantFromUri(uri: string | null | undefined): RuthMaxVariant | null {
   if (!uri || !uri.startsWith(RUTH_MAX_URI_PREFIX)) return null;
   const tail = uri.slice(RUTH_MAX_URI_PREFIX.length).trim().toLowerCase();
+  if (tail === "ruth2v4") return "ruth2v4";
+  if (tail === "max") return "max";
   if (tail === "maxine") return "maxine";
   if (tail === "maxwell") return "maxwell";
-  return "max";
+  return null;
 }
 
 export interface RuthMaxRigInstance {
@@ -123,7 +139,7 @@ interface VariantProportions {
 }
 
 function getVariantProportions(variant: RuthMaxVariant): VariantProportions {
-  if (variant === "maxine") {
+  if (variant === "maxine" || variant === "ruth2v4") {
     return {
       height: 1.68,
       shoulderHalf: 0.185,
@@ -590,12 +606,14 @@ export async function loadRuthMaxAvatarFromRepo(
       ? import.meta.env.BASE_URL
       : "/";
   const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
-  const localCandidates = [
-    `${base}avatars/ruth-max/${variant}.glb`,
-    `${base}avatars/ruth-max/${variant}.dae`,
-    `${base}avatars/ruth-max/max.glb`,
-    `${base}avatars/ruth-max/max.dae`,
-  ];
+  const localCandidates = variant === "ruth2v4"
+    ? [`${base}avatars/ruth2v4/Ruth2v4.dae`, `${base}avatars/ruth-max/ruth2v4.dae`]
+    : [
+        `${base}avatars/ruth-max/${variant}.glb`,
+        `${base}avatars/ruth-max/${variant}.dae`,
+        `${base}avatars/ruth-max/max.glb`,
+        `${base}avatars/ruth-max/max.dae`,
+      ];
   for (const localUrl of localCandidates) {
     if (signal?.aborted) return null;
     const loaded = await tryLoadExternalAssetUrl(
@@ -606,6 +624,26 @@ export async function loadRuthMaxAvatarFromRepo(
       signal,
     );
     if (loaded) return loaded;
+  }
+
+  if (variant === "ruth2v4") {
+    const encodedPath = RUTH2_V4_DAE_PATH.split("/").map((part) => encodeURIComponent(part)).join("/");
+    const urls = [
+      `https://cdn.jsdelivr.net/gh/${RUTH2_V4_GITHUB_REPO}@${RUTH2_V4_GITHUB_BRANCH}/${encodedPath}`,
+      `https://raw.githubusercontent.com/${RUTH2_V4_GITHUB_REPO}/${RUTH2_V4_GITHUB_BRANCH}/${encodedPath}`,
+    ];
+    for (const url of urls) {
+      if (signal?.aborted) return null;
+      const loaded = await tryLoadExternalAssetUrl(
+        url,
+        variant,
+        "github-dae",
+        `GitHub ${RUTH2_V4_GITHUB_REPO} (Ruth2v4.dae · AGPL)`,
+        signal,
+      );
+      if (loaded) return loaded;
+    }
+    return null;
   }
 
   // Tier 2: Auto-discover latest mesh directly from GitHub RuthAndRoth/Max
@@ -653,7 +691,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     metalness: 0.03,
   });
   const topMat = new THREE.MeshStandardMaterial({
-    color: variant === "maxine" ? "#334e68" : variant === "maxwell" ? "#243b53" : "#1f3a4d",
+    color: variant === "maxine" || variant === "ruth2v4" ? "#334e68" : variant === "maxwell" ? "#243b53" : "#1f3a4d",
     roughness: 0.62,
     metalness: 0.08,
   });
@@ -663,7 +701,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     metalness: 0.06,
   });
   const hairMat = new THREE.MeshStandardMaterial({
-    color: variant === "maxine" ? "#3b261d" : "#26201c",
+    color: variant === "maxine" || variant === "ruth2v4" ? "#3b261d" : "#26201c",
     roughness: 0.48,
     metalness: 0.12,
   });
@@ -675,7 +713,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   });
   const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.2 });
   const irisMat = new THREE.MeshStandardMaterial({
-    color: variant === "maxine" ? "#2563eb" : "#0f766e",
+    color: variant === "maxine" || variant === "ruth2v4" ? "#2563eb" : "#0f766e",
     roughness: 0.15,
   });
 
@@ -966,7 +1004,9 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   return {
     root,
     source: "builtin-bento",
-    sourceLabel: `RuthAndRoth/Max (${variant} · Built-in SL Bento)`,
+    sourceLabel: variant === "ruth2v4"
+      ? "Ruth2 v4 unavailable · procedural Bento placeholder (not the Ruth2 source mesh)"
+      : `RuthAndRoth/Max (${variant} · Built-in SL Bento)`,
     variant,
     bones,
     slBones: Object.fromEntries(slBoneMap),
