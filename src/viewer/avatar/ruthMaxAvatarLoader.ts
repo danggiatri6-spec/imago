@@ -468,6 +468,27 @@ function normalizeLoadedRuthMaxScene(
   logRuthMaxAssetProbe(root, variant, source, sourceLabel);
   const frontSign: 1 | -1 = source === "github-dae" || sourceLabel.toLowerCase().includes(".dae") ? -1 : 1;
   const dualUv = attachSLDualUvSystem(root, { frontSign });
+  const materialReplacements = root.userData.slDualUvMaterialReplacements as Map<THREE.Material, THREE.Material[]> | undefined;
+  if (materialReplacements?.size) {
+    const liveMaterials = new Set<THREE.Material>();
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((material) => liveMaterials.add(material));
+    });
+    const remapStyleMaterials = (items: THREE.MeshStandardMaterial[]) => {
+      const mapped = items.flatMap((material) => [
+        ...(liveMaterials.has(material) ? [material] : []),
+        ...(materialReplacements.get(material) ?? []),
+      ]);
+      items.splice(0, items.length, ...Array.from(new Set(mapped)));
+    };
+    // Keep outfit/skin tinting pointed at the actual cloned per-mesh materials.
+    remapStyleMaterials(skinMaterials);
+    remapStyleMaterials(outfitMaterials);
+    remapStyleMaterials(accentMaterials);
+    delete root.userData.slDualUvMaterialReplacements;
+  }
 
   const { bones, restQuats } = mapSlBentoBones(rawScene);
   const slBoneMap = indexSlBentoBones(rawScene);
