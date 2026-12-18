@@ -171,7 +171,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
         <div style={{ ...panelStyle, marginTop: 14 }}>
           <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>SLUV 局部贴图 · Local Overlay</h3>
           <p style={{ margin: "0 0 12px", color: "#94a3b8", fontSize: 12 }}>
-            在 SLUV 身体原皮肤上叠加透明 PNG，不替换底层 Skin，不修改网格或骨骼。
+            在 SLUV 身体材质上叠加透明 PNG；底层 Skin 颜色/纹理保持不变，不替换 Skin，不修改网格或骨骼。
           </p>
           {!props.dualUvCapabilities ? (
             <p style={{ margin: 0, color: "#fbbf24", fontSize: 12 }}>正在等待 SL Bento / RuthMax 身体加载，局部贴图控制暂不可用。</p>
