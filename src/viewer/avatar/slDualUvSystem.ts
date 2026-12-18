@@ -40,9 +40,9 @@ export const EYESHADOW_MAKEUP_PRESETS: readonly MakeupPreset[] = [
 // mat_hands, mat_shorts and mat_stockings. These are material groups on the
 // single Ruth2v4 body mesh, not guessed mesh-name aliases.
 const EXACT_MATERIAL_SLOTS: Record<DualUvZoneKey, readonly string[]> = {
-  head: ["mat_head"],
-  chest: ["mat_tank"],
-  pelvis: ["mat_shorts"],
+  head: ["mat_head", "mat_head-material"],
+  chest: ["mat_tank", "mat_tank-material"],
+  pelvis: ["mat_shorts", "mat_shorts-material"],
 };
 
 export const DEFAULT_ZONE_BOUNDS: Record<DualUvZoneKey, ZoneBoundsConfig> = {
