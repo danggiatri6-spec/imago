@@ -230,6 +230,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
   const rootInverse = root.matrixWorld.clone().invert();
   const avatarBox = new THREE.Box3();
   const materialUseCount = new Map<THREE.Material, number>();
+  const materialReplacements = new Map<THREE.Material, THREE.Material[]>();
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
@@ -264,6 +265,9 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       // A material may be shared by multiple meshes with different bind transforms.
       // Give each mesh its own material/uniform set so one mesh cannot overwrite another's matrix.
       const meshMaterial = material.clone();
+      const replacements = materialReplacements.get(material) ?? [];
+      replacements.push(meshMaterial);
+      materialReplacements.set(material, replacements);
       materialUseCount.set(material, (materialUseCount.get(material) ?? 1) - 1);
       patchMaterial(meshMaterial, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, frontSign, meshToAvatarBind);
       state.materials.add(meshMaterial);
@@ -273,6 +277,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
     if (didClone) mesh.material = Array.isArray(mesh.material) ? patchedForMesh : patchedForMesh[0];
   });
 
+  root.userData.slDualUvMaterialReplacements = materialReplacements;
   // Dispose source materials only after every mesh reference has been replaced.
   for (const [material, remainingUses] of materialUseCount) {
     if (remainingUses === 0) material.dispose();
