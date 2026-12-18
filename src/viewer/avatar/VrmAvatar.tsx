@@ -846,7 +846,7 @@ function DefaultHumanoidAvatar({
 export function VrmAvatar({
   vrmUrl,
   useSlBuiltinAvatar = true,
-  ruthMaxVariant = "max",
+  ruthMaxVariant = "ruth2v4",
   vrmaUrl,
   vrmaPlaying = true,
   outfitTheme = "original",
@@ -986,7 +986,7 @@ export function VrmAvatar({
     ruthMaxRigRef.current = builtinRig;
     setRuthMaxRig(builtinRig);
     onMetaLoaded?.({
-      title: `RuthAndRoth/Max (${effectiveRuthMaxVariant})`,
+      title: effectiveRuthMaxVariant === "ruth2v4" ? "Ruth2 v4 (SL Bento / BoM)" : `RuthAndRoth/Max (${effectiveRuthMaxVariant})`,
       version: "unknown",
       authors: [RUTH_MAX_GITHUB_REPO],
     });
