@@ -4545,9 +4545,9 @@ export function ViewerRuntime({
                     setInteractionNotice("🎨 已切换个人客户端世界风格滤镜（不影响他人画面）");
                     break;
                   case "adv.rig.slBento":
-                    showroomStore.setRuthMaxVariant("max");
+                    showroomStore.setRuthMaxVariant("ruth2v4");
                     setVrmUrl(null);
-                    setInteractionNotice("🧍 已切换为内置默认 Avatar：RuthAndRoth/Max (SL Bento)");
+                    setInteractionNotice("🧍 已切换为默认 Avatar：Ruth2 v4 (SL Bento / BoM)");
                     break;
                   case "adv.rig.maxine":
                     showroomStore.setRuthMaxVariant("maxine");
