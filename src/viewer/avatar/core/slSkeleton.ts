@@ -37,7 +37,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "hip",
-      "avatar_mPelvis"
+      "avatar_mPelvis",
+      "PELVIS"
     ]
   },
   {
@@ -57,7 +58,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
       -0.084
     ],
     "aliases": [
-      "avatar_mSpine1"
+      "avatar_mSpine1",
+      "LOWER_BACK"
     ]
   },
   {
@@ -98,7 +100,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "abdomen",
-      "avatar_mTorso"
+      "avatar_mTorso",
+      "BELLY"
     ]
   },
   {
@@ -118,7 +121,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
       -0.205
     ],
     "aliases": [
-      "avatar_mSpine3"
+      "avatar_mSpine3",
+      "UPPER_BACK"
     ]
   },
   {
@@ -159,7 +163,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "chest",
-      "avatar_mChest"
+      "avatar_mChest",
+      "CHEST"
     ]
   },
   {
@@ -180,7 +185,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "neck",
-      "avatar_mNeck"
+      "avatar_mNeck",
+      "NECK"
     ]
   },
   {
@@ -201,7 +207,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "head",
-      "avatar_mHead"
+      "avatar_mHead",
+      "HEAD"
     ]
   },
   {
@@ -1203,7 +1210,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "lCollar",
-      "avatar_mCollarLeft"
+      "avatar_mCollarLeft",
+      "L_CLAVICLE"
     ]
   },
   {
@@ -1224,7 +1232,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "lShldr",
-      "avatar_mShoulderLeft"
+      "avatar_mShoulderLeft",
+      "L_UPPER_ARM"
     ]
   },
   {
@@ -1245,7 +1254,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "lForeArm",
-      "avatar_mElbowLeft"
+      "avatar_mElbowLeft",
+      "L_LOWER_ARM"
     ]
   },
   {
@@ -1587,7 +1597,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "rCollar",
-      "avatar_mCollarRight"
+      "avatar_mCollarRight",
+      "R_CLAVICLE"
     ]
   },
   {
@@ -1608,7 +1619,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "rShldr",
-      "avatar_mShoulderRight"
+      "avatar_mShoulderRight",
+      "R_UPPER_ARM"
     ]
   },
   {
@@ -1629,7 +1641,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "rForeArm",
-      "avatar_mElbowRight"
+      "avatar_mElbowRight",
+      "R_LOWER_ARM"
     ]
   },
   {
@@ -2191,7 +2204,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "rThigh",
-      "avatar_mHipRight"
+      "avatar_mHipRight",
+      "R_UPPER_LEG"
     ]
   },
   {
@@ -2212,7 +2226,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "rShin",
-      "avatar_mKneeRight"
+      "avatar_mKneeRight",
+      "R_LOWER_LEG"
     ]
   },
   {
@@ -2233,7 +2248,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "rFoot",
-      "avatar_mAnkleRight"
+      "avatar_mAnkleRight",
+      "R_FOOT"
     ]
   },
   {
@@ -2294,7 +2310,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "lThigh",
-      "avatar_mHipLeft"
+      "avatar_mHipLeft",
+      "L_UPPER_LEG"
     ]
   },
   {
@@ -2315,7 +2332,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "lShin",
-      "avatar_mKneeLeft"
+      "avatar_mKneeLeft",
+      "L_LOWER_LEG"
     ]
   },
   {
@@ -2336,7 +2354,8 @@ export const SL_SKELETON_BONES: readonly SlSkeletonBoneDef[] = [
     ],
     "aliases": [
       "lFoot",
-      "avatar_mAnkleLeft"
+      "avatar_mAnkleLeft",
+      "L_FOOT"
     ]
   },
   {
