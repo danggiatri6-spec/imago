@@ -9,7 +9,8 @@ export interface CloudSkinRecord {
 }
 
 function apiUrl(path: string): string {
-  const base = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\\/+$/, "");
+  let base = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim();
+  while (base.endsWith("/")) base = base.slice(0, -1);
   if (!base) throw new Error("Imago 云端 API 尚未配置，Skin 无法保存到账户。");
   return base + path;
 }
