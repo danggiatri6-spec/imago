@@ -245,13 +245,13 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
                       ))}
                     </div>
                     {([
-                      ["透明度", "opacity", 0, 1, 1, 0.01],
-                      ["粗糙度", "roughness", 0.04, 1, 0.34, 0.01],
-                      ["金属度", "metalness", 0, 0.45, 0.08, 0.01],
-                      ["珠光强度", "pearlIntensity", 0, 1, 0.35, 0.01],
-                      ["细闪强度", "shimmerIntensity", 0, 1.5, 0.25, 0.01],
-                      ["细闪密度", "shimmerScale", 40, 600, 260, 1],
-                    ] as Array<[string, "opacity" | "roughness" | "metalness" | "pearlIntensity" | "shimmerIntensity" | "shimmerScale", number, number, number, number]>).map(([label, key, min, max, value, step]) => (
+                      ["透明度", "opacity", 0, 1, 0.01],
+                      ["粗糙度", "roughness", 0.04, 1, 0.01],
+                      ["金属度", "metalness", 0, 0.45, 0.01],
+                      ["珠光强度", "pearlIntensity", 0, 1, 0.01],
+                      ["细闪强度", "shimmerIntensity", 0, 1.5, 0.01],
+                      ["细闪密度", "shimmerScale", 40, 600, 1],
+                    ] as Array<[string, "opacity" | "roughness" | "metalness" | "pearlIntensity" | "shimmerIntensity" | "shimmerScale", number, number, number]>).map(([label, key, min, max, step]) => (
                       <label key={key} style={{ display: "grid", gridTemplateColumns: "76px 1fr 42px", alignItems: "center", gap: 8, margin: "9px 0", fontSize: 11, color: "#cbd5e1" }}>
                         <span>{label}</span>
                         <input type="range" min={min} max={max} step={step} value={dualUvUiParams[key]}
