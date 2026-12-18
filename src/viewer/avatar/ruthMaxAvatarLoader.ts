@@ -468,7 +468,7 @@ function normalizeLoadedRuthMaxScene(
   logRuthMaxAssetProbe(root, variant, source, sourceLabel);
   const frontSign: 1 | -1 = source === "github-dae" || sourceLabel.toLowerCase().includes(".dae") ? -1 : 1;
   const dualUv = attachSLDualUvSystem(root, { frontSign });
-  const materialReplacements = root.userData.slDualUvMaterialReplacements as Map<THREE.Material, THREE.Material[]> | undefined;
+  const materialReplacements = root.userData.slDualUvMaterialReplacements as Map<THREE.Material, THREE.MeshStandardMaterial[]> | undefined;
   if (materialReplacements?.size) {
     const liveMaterials = new Set<THREE.Material>();
     root.traverse((obj) => {
