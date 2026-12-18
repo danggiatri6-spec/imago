@@ -40,18 +40,29 @@ describe("SL dual-UV bind-space isolation", () => {
     controller.dispose();
   });
 
-  it("maps the verified Ruth2 v4 head, tank and shorts body material groups", () => {
+  it("maps the verified Ruth2 v4 head, tank and shorts groups on one multi-material body mesh", () => {
     const root = new THREE.Group();
-    const head = makeZoneMesh("mat_head");
-    const chest = makeZoneMesh("mat_tank");
-    const pelvis = makeZoneMesh("mat_shorts");
-    root.add(head.mesh, chest.mesh, pelvis.mesh);
+    const geometry = new THREE.BoxGeometry(0.2, 1.7, 0.2);
+    geometry.clearGroups();
+    geometry.addGroup(0, 12, 0);
+    geometry.addGroup(12, 12, 1);
+    geometry.addGroup(24, 12, 2);
+    const materials = ["mat_head", "mat_tank", "mat_shorts"].map((name) => {
+      const material = new THREE.MeshStandardMaterial();
+      material.name = name;
+      return material;
+    });
+    const body = new THREE.Mesh(geometry, materials);
+    body.name = "Ruth2v4";
+    root.add(body);
 
     const controller = attachSLDualUvSystem(root);
     expect(controller.capabilities.zones.head).toBe(true);
     expect(controller.capabilities.zones.chest).toBe(true);
     expect(controller.capabilities.zones.pelvis).toBe(true);
     expect(controller.capabilities.detectedSlots.map((slot) => slot.assignedZone)).toEqual(["head", "chest", "pelvis"]);
+    expect(body.material).toHaveLength(3);
+    expect((body.material as THREE.MeshStandardMaterial[]).every((material) => Boolean(material.userData.slDualUvUniforms))).toBe(true);
     controller.dispose();
   });
 
