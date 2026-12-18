@@ -21,6 +21,7 @@ describe("SL dual-UV bind-space isolation", () => {
     const second = new THREE.Mesh(geometry, shared);
     first.position.set(0.1, 0.2, 0.3);
     second.position.set(1.1, 0.2, 0.3);
+    first.scale.set(2, 3, 4);
     root.add(first, second);
 
     const controller = attachSLDualUvSystem(root);
@@ -35,6 +36,7 @@ describe("SL dual-UV bind-space isolation", () => {
     expect(firstUniforms.uMeshToAvatarBind.value.elements[12]).toBeCloseTo(0.1);
     expect(secondUniforms.uMeshToAvatarBind.value.elements[12]).toBeCloseTo(1.1);
     expect(firstUniforms.uMeshToAvatarNormal.value.elements).toHaveLength(9);
+    expect(firstUniforms.uMeshToAvatarNormal.value.elements[0]).toBeCloseTo(0.5);
     controller.dispose();
   });
 
@@ -61,6 +63,17 @@ describe("SL dual-UV bind-space isolation", () => {
     const material = mesh.material as THREE.MeshStandardMaterial;
     expect(material.userData.slDualUvUniforms.uUseExistingUv1.value).toBe(1);
     expect(mesh.geometry.getAttribute("aImagoUv1")).toBe(mesh.geometry.getAttribute("uv1"));
+    controller.dispose();
+  });
+
+  it("uses the normalized DAE forward axis when projecting the front mask", () => {
+    const root = new THREE.Group();
+    const { mesh } = makeZoneMesh();
+    root.add(mesh);
+
+    const controller = attachSLDualUvSystem(root, { frontSign: -1 });
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    expect(material.userData.slDualUvUniforms.uFrontSign.value).toBe(-1);
     controller.dispose();
   });
 
