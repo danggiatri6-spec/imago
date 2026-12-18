@@ -164,6 +164,9 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
         uniform mat3 uMeshToAvatarNormal;
         varying vec3 vImagoBindPosition;
         varying vec3 vImagoBindNormal;
+        #ifndef USE_UV
+        attribute vec2 uv;
+        #endif
         varying vec2 vImagoUv0;
         ${uvVarying}`)
       .replace("#include <begin_vertex>", `vImagoBindPosition = (uMeshToAvatarBind * vec4(position,1.0)).xyz;
