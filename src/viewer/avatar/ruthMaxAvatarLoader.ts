@@ -627,7 +627,9 @@ export async function loadRuthMaxAvatarFromRepo(
       localUrl,
       variant,
       "local-asset",
-      `Local RuthAndRoth/Max (${localUrl.split("/").pop()})`,
+      variant === "ruth2v4"
+        ? `Local Ruth2 v4 (${localUrl.split("/").pop()})`
+        : `Local RuthAndRoth/Max (${localUrl.split("/").pop()})`,
       signal,
     );
     if (loaded) return loaded;
