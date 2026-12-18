@@ -8,6 +8,7 @@ import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
 import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
+import { EYESHADOW_MAKEUP_PRESETS, type DualUvCapabilities, type DualUvZoneKey, type SLDualUvController } from "./slDualUvSystem";
 
 export type AvatarStudioTabId = "style" | "outfit" | "accessory" | "expression";
 
@@ -47,6 +48,8 @@ export interface AvatarStudioCaptureOverlayProps {
   onSaveSkin?: (file: File, name: string) => void;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
+  dualUvController?: SLDualUvController | null;
+  dualUvCapabilities?: DualUvCapabilities | null;
 }
 
 const panelStyle: CSSProperties = {
@@ -62,6 +65,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [skinName, setSkinName] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [selectedDualUvZone, setSelectedDualUvZone] = useState<DualUvZoneKey>("head");
 
   const refreshTextures = async () => {
     const records = await listSkinTextures();
@@ -161,6 +165,120 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               <button type="button" onClick={createSkin} disabled={!skinName.trim()} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>保存为 .imskin</button>
             </> : <p style={{ color: "#94a3b8", fontSize: 13 }}>请先从左侧贴图库选择一张贴图。</p>}
           </div>
+        </div>
+
+        <div style={{ ...panelStyle, marginTop: 14 }}>
+          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>SLUV 局部贴图 · Local Overlay</h3>
+          <p style={{ margin: "0 0 12px", color: "#94a3b8", fontSize: 12 }}>
+            在 SLUV 身体原皮肤上叠加透明 PNG，不替换底层 Skin，不修改网格或骨骼。
+          </p>
+          {!props.dualUvCapabilities ? (
+            <p style={{ margin: 0, color: "#fbbf24", fontSize: 12 }}>正在等待 SL Bento / RuthMax 身体加载，局部贴图控制暂不可用。</p>
+          ) : !props.dualUvCapabilities.supported ? (
+            <p style={{ margin: 0, color: "#fbbf24", fontSize: 12 }}>
+              {props.dualUvCapabilities.reason ?? "当前身体没有检测到受支持的 SLUV 材质槽。"}
+            </p>
+          ) : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginBottom: 12 }}>
+                {([
+                  ["head", "头部 / 眉眼"],
+                  ["chest", "胸部 / 上身"],
+                  ["pelvis", "骨盆 / 下身"],
+                ] as Array<[DualUvZoneKey, string]>).map(([zone, label]) => {
+                  const supported = props.dualUvCapabilities?.zones[zone] ?? false;
+                  return (
+                    <button key={zone} type="button" disabled={!supported} onClick={() => setSelectedDualUvZone(zone)}
+                      aria-pressed={selectedDualUvZone === zone}
+                      style={{ padding: "9px 6px", borderRadius: 8, border: selectedDualUvZone === zone ? "1px solid #60a5fa" : "1px solid rgba(255,255,255,.14)", background: selectedDualUvZone === zone ? "rgba(37,99,235,.2)" : "rgba(255,255,255,.04)", color: supported ? "#f8fafc" : "#64748b", cursor: supported ? "pointer" : "not-allowed", fontSize: 12 }}>
+                      {label}<span style={{ display: "block", marginTop: 3, fontSize: 10 }}>{supported ? "已检测" : "未检测到槽位"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {props.dualUvCapabilities.zones[selectedDualUvZone] ? (
+                <div key={selectedDualUvZone} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12 }}>
+                  <div style={{ border: "1px solid rgba(255,255,255,.1)", borderRadius: 9, padding: 12 }}>
+                    <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>透明 PNG 叠加贴图</strong>
+                    <label style={{ display: "inline-flex", padding: "8px 11px", borderRadius: 7, background: "#2563eb", color: "white", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                      上传 PNG
+                      <input type="file" accept="image/png,.png" style={{ display: "none" }} onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (!file) return;
+                        if (file.type !== "image/png" && !file.name.toLowerCase().endsWith(".png")) {
+                          props.onStatusNotice?.("局部叠加层只接受 PNG 文件，以保留透明通道。");
+                          return;
+                        }
+                        props.dualUvController?.setTexture(selectedDualUvZone, "overlay", file);
+                        props.onStatusNotice?.("已载入局部 PNG；如果没有显示，请检查该身体区域的材质槽与 UV 投影。");
+                      }} />
+                    </label>
+                    <button type="button" onClick={() => props.dualUvController?.setTexture(selectedDualUvZone, "overlay", null)}
+                      style={{ marginLeft: 8, padding: "8px 10px", borderRadius: 7, border: "1px solid rgba(255,255,255,.18)", background: "transparent", color: "#e2e8f0", fontSize: 12 }}>清除叠加层</button>
+                    <p style={{ color: "#94a3b8", fontSize: 11, margin: "8px 0 0" }}>透明区域保留原皮肤；不透明区域显示 PNG 颜色。</p>
+                    <strong style={{ display: "block", fontSize: 12, margin: "14px 0 8px" }}>Shimmer Mask（可选）</strong>
+                    <label style={{ display: "inline-flex", padding: "7px 10px", borderRadius: 7, background: "#475569", color: "white", fontSize: 11, cursor: "pointer" }}>
+                      上传黑白 Mask
+                      <input type="file" accept="image/png,.png" style={{ display: "none" }} onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (!file) return;
+                        if (file.type !== "image/png" && !file.name.toLowerCase().endsWith(".png")) {
+                          props.onStatusNotice?.("Shimmer Mask 只接受 PNG 文件。");
+                          return;
+                        }
+                        props.dualUvController?.setTexture(selectedDualUvZone, "shimmer", file);
+                      }} />
+                    </label>
+                    <button type="button" onClick={() => props.dualUvController?.setTexture(selectedDualUvZone, "shimmer", null)}
+                      style={{ marginLeft: 8, padding: "7px 9px", borderRadius: 7, border: "1px solid rgba(255,255,255,.18)", background: "transparent", color: "#e2e8f0", fontSize: 11 }}>清除 Mask</button>
+                    <p style={{ color: "#94a3b8", fontSize: 10, margin: "7px 0 0" }}>Mask 灰度控制闪点强度；白色更明显，黑色不闪。</p>
+                  </div>
+                  <div style={{ border: "1px solid rgba(255,255,255,.1)", borderRadius: 9, padding: 12 }}>
+                    <strong style={{ display: "block", fontSize: 13, marginBottom: 8 }}>材质效果</strong>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                      {EYESHADOW_MAKEUP_PRESETS.map((preset) => (
+                        <button key={preset.id} type="button" onClick={() => props.dualUvController?.applyPreset(selectedDualUvZone, preset.id)}
+                          style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,.16)", background: "rgba(255,255,255,.06)", color: "#e2e8f0", fontSize: 10 }}>{preset.label}</button>
+                      ))}
+                    </div>
+                    {([
+                      ["透明度", "opacity", 0, 1, 1, 0.01],
+                      ["粗糙度", "roughness", 0.04, 1, 0.34, 0.01],
+                      ["金属度", "metalness", 0, 0.45, 0.08, 0.01],
+                      ["珠光强度", "pearlIntensity", 0, 1, 0.35, 0.01],
+                      ["细闪强度", "shimmerIntensity", 0, 1.5, 0.25, 0.01],
+                      ["细闪密度", "shimmerScale", 40, 600, 260, 1],
+                    ] as Array<[string, "opacity" | "roughness" | "metalness" | "pearlIntensity" | "shimmerIntensity" | "shimmerScale", number, number, number, number]>).map(([label, key, min, max, value, step]) => (
+                      <label key={key} style={{ display: "grid", gridTemplateColumns: "76px 1fr 42px", alignItems: "center", gap: 8, margin: "9px 0", fontSize: 11, color: "#cbd5e1" }}>
+                        <span>{label}</span>
+                        <input type="range" min={min} max={max} step={step} defaultValue={value}
+                          onChange={(event) => props.dualUvController?.setParams(selectedDualUvZone, { [key]: Number(event.currentTarget.value) })} />
+                        <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{value}</span>
+                      </label>
+                    ))}
+                    <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 10, fontSize: 11, color: "#cbd5e1" }}>
+                      Shimmer 颜色
+                      <input type="color" defaultValue="#fff3de" onChange={(event) => props.dualUvController?.setParams(selectedDualUvZone, { shimmerColor: event.currentTarget.value })} />
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, fontSize: 11, color: "#cbd5e1" }}>
+                      <input type="checkbox" onChange={(event) => props.dualUvController?.setParams(selectedDualUvZone, { debugZone: event.currentTarget.checked })} />
+                      显示 UV 投影调试色
+                    </label>
+                  </div>
+                </div>
+              ) : <p style={{ color: "#94a3b8", fontSize: 12 }}>当前素体未检测到此区域的精确材质槽，已禁用编辑，避免误贴到其他身体部位。</p>}
+              <details style={{ marginTop: 12, color: "#94a3b8", fontSize: 11 }}>
+                <summary style={{ cursor: "pointer" }}>检测到的 Mesh / Material 槽</summary>
+                <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
+                  {props.dualUvCapabilities.detectedSlots.map((slot, index) => (
+                    <li key={index}>{slot.mesh} → {slot.material}：{slot.assignedZone ?? "未映射"}</li>
+                  ))}
+                </ul>
+              </details>
+            </>
+          )}
         </div>
 
         <div style={{ ...panelStyle, marginTop: 14 }}>
