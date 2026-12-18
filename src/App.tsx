@@ -162,6 +162,7 @@ export default function App() {
     }
   }, []);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [selectedSpace, setSelectedSpace] = useState<WorldSummary | null>(null);
   const [worldDetail, setWorldDetail] = useState<WorldDetail | null>(null);
@@ -225,30 +226,39 @@ export default function App() {
   };
 
   const handleSignIn = async () => {
+    if (authSubmitting) return;
     setAuthError(null);
-    if (!apiEnabled) { setAuthError("线上账号服务尚未配置，当前不能登录。"); return; }
+    if (!apiEnabled) { setAuthError("账号服务尚未连接，请稍后再试。"); return; }
+    if (!authIdentifier.trim() || !authPassword) { setAuthError("请输入邮箱和密码。"); return; }
+    setAuthSubmitting(true);
     try {
       const user = await loginAccount(authIdentifier.trim(), authPassword);
       setSessionUser(user);
       setAuthPassword("");
+      setAuthIdentifier("");
       setAuthModalOpen(false);
       fetchMyAvatar().then((av) => setBoundVrmUrl(av?.vrmUrl ?? null)).catch(() => setBoundVrmUrl(null));
     } catch (error: unknown) { setAuthError(error instanceof Error ? error.message : "登录失败，请重试"); }
+    finally { setAuthSubmitting(false); }
   };
 
   const handleRegister = async () => {
+    if (authSubmitting) return;
     setAuthError(null);
-    if (!apiEnabled) { setAuthError("线上账号服务尚未配置，当前不能注册。"); return; }
+    if (!apiEnabled) { setAuthError("账号服务尚未连接，请稍后再试。"); return; }
     if (authPassword !== authConfirmPassword) { setAuthError("两次输入的密码不一致"); return; }
     if (authPassword.length < 12) { setAuthError("密码至少需要 12 个字符"); return; }
-    if (authUsername.trim().length < 2) { setAuthError("用户名至少需要 2 个字符"); return; }
+    if (new TextEncoder().encode(authPassword).length > 72) { setAuthError("密码不能超过 72 个字节"); return; }
+    if (authUsername.trim().length < 2 || authUsername.trim().length > 80) { setAuthError("昵称长度需要为 2–80 个字符"); return; }
     if (!authEmail.trim()) { setAuthError("请填写邮箱"); return; }
+    setAuthSubmitting(true);
     try {
       const user = await registerAccount({ email: authEmail.trim().toLowerCase(), password: authPassword, displayName: authUsername.trim(), role: authRole === "creator" ? "creator" : "player" });
       setSessionUser(user);
-      setAuthPassword(""); setAuthConfirmPassword("");
+      setAuthPassword(""); setAuthConfirmPassword(""); setAuthEmail(""); setAuthUsername("");
       setAuthModalOpen(false);
     } catch (error: unknown) { setAuthError(error instanceof Error ? error.message : "注册失败，请重试"); }
+    finally { setAuthSubmitting(false); }
   };
 
   const handleSignOut = async () => {
@@ -926,8 +936,10 @@ export default function App() {
                         setAuthUsername(e.target.value);
                         if (authError) setAuthError(null);
                       }}
-                      placeholder={t("用户名（即昵称，至少 2 个字，例如 Anna）")}
-                      aria-label={t("用户名")}
+                      placeholder={t("昵称（2–80 个字符）")}
+                      aria-label={t("昵称")}
+                      autoComplete="nickname"
+                      maxLength={80}
                     />
                   </div>
                   <input
@@ -937,6 +949,7 @@ export default function App() {
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder={t("邮箱")}
                     aria-label={t("邮箱")}
+                    autoComplete="email"
                   />
                 </>
               ) : (
@@ -945,8 +958,9 @@ export default function App() {
                   className="auth-input"
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
-                  placeholder="邮箱"
-                  aria-label={t("用户名或邮箱")}
+                  placeholder="注册邮箱"
+                  aria-label={t("邮箱")}
+                  autoComplete="email"
                 />
               )}
 
@@ -960,6 +974,7 @@ export default function App() {
                 }}
                 placeholder={t("密码（至少 12 位）")}
                 aria-label={t("密码")}
+                autoComplete={authMode === "login" ? "current-password" : "new-password"}
               />
 
               {authMode === "register" && (
@@ -974,6 +989,7 @@ export default function App() {
                     }}
                     placeholder={t("确认密码")}
                     aria-label={t("确认密码")}
+                    autoComplete="new-password"
                   />
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
@@ -1008,9 +1024,10 @@ export default function App() {
                 type="button"
                 className="primary"
                 style={{ flex: 1 }}
-                onClick={() => (authMode === "login" ? void handleSignIn() : handleRegister())}
+                disabled={authSubmitting}
+                onClick={() => (authMode === "login" ? void handleSignIn() : void handleRegister())}
               >
-                {t(authMode === "login" ? "立即登录" : "注册并登录")}
+                {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并登录") }
               </button>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
                 取消
