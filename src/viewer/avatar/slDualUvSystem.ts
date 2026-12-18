@@ -227,8 +227,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
   root.updateMatrixWorld(true);
   const rootInverse = root.matrixWorld.clone().invert();
   const avatarBox = new THREE.Box3();
-  const originalMaterials = new Set<THREE.Material>();
-  const remainingMaterials = new Set<THREE.Material>();
+  const materialUseCount = new Map<THREE.Material, number>();
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
@@ -239,7 +238,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       avatarBox.union(geometry.boundingBox.clone().applyMatrix4(meshToAvatar));
     }
     const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
-    mats.forEach((material) => remainingMaterials.add(material));
+    mats.forEach((material) => materialUseCount.set(material, (materialUseCount.get(material) ?? 0) + 1));
   });
 
   if (!options.isProceduralBody) root.traverse((obj) => {
@@ -263,8 +262,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       // A material may be shared by multiple meshes with different bind transforms.
       // Give each mesh its own material/uniform set so one mesh cannot overwrite another's matrix.
       const meshMaterial = material.clone();
-      originalMaterials.add(material);
-      remainingMaterials.delete(material);
+      materialUseCount.set(material, (materialUseCount.get(material) ?? 1) - 1);
       patchMaterial(meshMaterial, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, meshToAvatarBind);
       state.materials.add(meshMaterial);
       didClone = true;
@@ -273,9 +271,9 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
     if (didClone) mesh.material = Array.isArray(mesh.material) ? patchedForMesh : patchedForMesh[0];
   });
 
-  // Dispose replaced source materials only when no remaining mesh still references them.
-  for (const material of originalMaterials) {
-    if (!remainingMaterials.has(material)) material.dispose();
+  // Dispose source materials only after every mesh reference has been replaced.
+  for (const [material, remainingUses] of materialUseCount) {
+    if (remainingUses === 0) material.dispose();
   }
 
   const capabilities: DualUvCapabilities = {
