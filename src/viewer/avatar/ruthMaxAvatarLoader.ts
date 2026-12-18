@@ -937,6 +937,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   }
   const slBoneMap = indexSlBentoBones(root);
   attachMissingSlBentoBones(slBoneMap, scaleH);
+  logRuthMaxAssetProbe(root, variant, "builtin-bento", `Built-in procedural Bento (${variant})`);
   const dualUv = attachSLDualUvSystem(root, { isProceduralBody: true });
 
   return {
