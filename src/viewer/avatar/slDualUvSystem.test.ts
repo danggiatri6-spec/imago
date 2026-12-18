@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { attachSLDualUvSystem } from "./slDualUvSystem";
+
+function makeZoneMesh(materialName = "mat_head-material") {
+  const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+  const material = new THREE.MeshStandardMaterial({ color: "#ffffff" });
+  material.name = materialName;
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = "HeadMesh";
+  return { mesh, material };
+}
+
+describe("SL dual-UV bind-space isolation", () => {
+  it("uses an independent material/uniform set for meshes sharing one source material", () => {
+    const root = new THREE.Group();
+    const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+    const shared = new THREE.MeshStandardMaterial();
+    shared.name = "mat_head-material";
+    const first = new THREE.Mesh(geometry, shared);
+    const second = new THREE.Mesh(geometry, shared);
+    first.position.set(0.1, 0.2, 0.3);
+    second.position.set(1.1, 0.2, 0.3);
+    root.add(first, second);
+
+    const controller = attachSLDualUvSystem(root);
+    const firstMaterial = first.material as THREE.MeshStandardMaterial;
+    const secondMaterial = second.material as THREE.MeshStandardMaterial;
+    const firstUniforms = firstMaterial.userData.slDualUvUniforms;
+    const secondUniforms = secondMaterial.userData.slDualUvUniforms;
+
+    expect(firstMaterial).not.toBe(shared);
+    expect(secondMaterial).not.toBe(shared);
+    expect(firstMaterial).not.toBe(secondMaterial);
+    expect(firstUniforms.uMeshToAvatarBind.value.elements[12]).toBeCloseTo(0.1);
+    expect(secondUniforms.uMeshToAvatarBind.value.elements[12]).toBeCloseTo(1.1);
+    expect(firstUniforms.uMeshToAvatarNormal.value.elements).toHaveLength(9);
+    controller.dispose();
+  });
+
+  it("does not enable uv1 unless the mesh explicitly declares the local UV channel", () => {
+    const root = new THREE.Group();
+    const { mesh } = makeZoneMesh();
+    mesh.geometry.setAttribute("uv1", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1], 2));
+    root.add(mesh);
+
+    const controller = attachSLDualUvSystem(root);
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    expect(material.userData.slDualUvUniforms.uUseExistingUv1.value).toBe(0);
+    controller.dispose();
+  });
+
+  it("honors an explicit uv1 local-channel declaration", () => {
+    const root = new THREE.Group();
+    const { mesh } = makeZoneMesh();
+    mesh.geometry.setAttribute("uv1", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1], 2));
+    mesh.userData.slLocalUvChannel = "uv1";
+    root.add(mesh);
+
+    const controller = attachSLDualUvSystem(root);
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    expect(material.userData.slDualUvUniforms.uUseExistingUv1.value).toBe(1);
+    expect(mesh.geometry.getAttribute("aImagoUv1")).toBe(mesh.geometry.getAttribute("uv1"));
+    controller.dispose();
+  });
+
+  it("reports procedural Bento as unsupported and does not patch its materials", () => {
+    const root = new THREE.Group();
+    const { mesh, material } = makeZoneMesh();
+    root.add(mesh);
+
+    const controller = attachSLDualUvSystem(root, { isProceduralBody: true });
+    expect(controller.capabilities.supported).toBe(false);
+    expect(controller.capabilities.zones.head).toBe(false);
+    expect(mesh.material).toBe(material);
+    controller.dispose();
+  });
+});
