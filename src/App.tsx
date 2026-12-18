@@ -954,7 +954,7 @@ export default function App() {
                 </>
               ) : (
                 <input
-                  type="text"
+                  type="email"
                   className="auth-input"
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
