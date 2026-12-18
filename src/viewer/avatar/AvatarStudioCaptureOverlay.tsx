@@ -197,6 +197,11 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
                   );
                 })}
               </div>
+              {props.dualUvCapabilities.detectedSlots.some((slot) => slot.material === "3tank" || slot.material === "6shorts") && (
+                <p style={{ margin: "0 0 12px", color: "#fbbf24", fontSize: 11 }}>
+                  当前 Maxine 资源的 3tank / 6shorts 是服装材质，不是裸露身体皮肤；胸部与骨盆局部皮肤层因此保持禁用。
+                </p>
+              )}
               {props.dualUvCapabilities.zones[selectedDualUvZone] ? (
                 <div key={selectedDualUvZone} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 12 }}>
                   <div style={{ border: "1px solid rgba(255,255,255,.1)", borderRadius: 9, padding: 12 }}>
