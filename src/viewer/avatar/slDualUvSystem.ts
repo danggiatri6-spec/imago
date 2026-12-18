@@ -35,14 +35,14 @@ export const EYESHADOW_MAKEUP_PRESETS: readonly MakeupPreset[] = [
   { id: "glitter", label: "派对爆闪", params: { roughness: 0.22, metalness: 0.3, pearlIntensity: 0.48, shimmerIntensity: 0.95, shimmerScale: 210, shimmerColor: "#ffe0f7" } },
 ];
 
-// Verified against RuthAndRoth/Max Contrib/Ada Radius/MaxineV1Draft1.1.dae.
- // The DAE material names are "1head", "2neck", "3tank", "4sleeves",
- // "5gloves", "6shorts", "7legs", and "8feet". Only "1head" is a skin
- // surface suitable for facial makeup; tank/shorts are clothing, not body skin.
+// Verified against RuthAndRoth/Ruth2 Mesh/Ruth2_v4/DAE/Ruth2v4.dae.
+// Collada material ids/names are mat_head, mat_neck, mat_tank, mat_sleeves,
+// mat_hands, mat_shorts and mat_stockings. These are material groups on the
+// single Ruth2v4 body mesh, not guessed mesh-name aliases.
 const EXACT_MATERIAL_SLOTS: Record<DualUvZoneKey, readonly string[]> = {
-  head: ["1head"],
-  chest: [],
-  pelvis: [],
+  head: ["mat_head"],
+  chest: ["mat_tank"],
+  pelvis: ["mat_shorts"],
 };
 
 export const DEFAULT_ZONE_BOUNDS: Record<DualUvZoneKey, ZoneBoundsConfig> = {
