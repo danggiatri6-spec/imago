@@ -8,10 +8,12 @@ import {
 } from "./ruthMaxAvatarLoader";
 
 describe("ruthMaxAvatarLoader", () => {
-  it("parses ruth-max:// URIs into max / maxine / maxwell variants", () => {
+  it("parses ruth-max:// URIs into Ruth2 v4 / Max / Maxine / Maxwell variants", () => {
+    expect(parseRuthMaxVariantFromUri("ruth-max://ruth2v4")).toBe("ruth2v4");
     expect(parseRuthMaxVariantFromUri("ruth-max://max")).toBe("max");
     expect(parseRuthMaxVariantFromUri("ruth-max://maxine")).toBe("maxine");
     expect(parseRuthMaxVariantFromUri("ruth-max://maxwell")).toBe("maxwell");
+    expect(parseRuthMaxVariantFromUri("ruth-max://unknown")).toBeNull();
     expect(parseRuthMaxVariantFromUri("https://example.com/a.vrm")).toBeNull();
   });
 
