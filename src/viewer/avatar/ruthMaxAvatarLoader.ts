@@ -62,7 +62,7 @@ export const RUTH_MAX_PRESETS: readonly RuthMaxPresetSpec[] = [
     id: "max",
     uri: "ruth-max://max",
     name: "RuthAndRoth Max",
-    labelZh: "RuthAndRoth Max (内置默认 · SL Bento 开源素体)",
+    labelZh: "RuthAndRoth Max（备用中性 SL Bento 变体）",
     description: "GitHub RuthAndRoth/Max 标准中性 SL Bento 网格与 BOM UV 骨架",
     license: "CC-BY-4.0",
     repoUrl: RUTH_MAX_GITHUB_URL,
@@ -184,6 +184,8 @@ export function selectBestRuthMaxRepoPath(
   paths: readonly string[],
   variant: RuthMaxVariant,
 ): string | null {
+  // Ruth2 v4 lives in its own repository and is loaded by its dedicated URL path below.
+  if (variant === "ruth2v4") return null;
   const candidates = paths.filter((p) => {
     const lower = p.toLowerCase();
     if (!/\.(glb|gltf|dae)$/.test(lower)) return false;
