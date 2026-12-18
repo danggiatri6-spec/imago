@@ -28,6 +28,7 @@ describe("ruthMaxAvatarLoader", () => {
     ];
     expect(selectBestRuthMaxRepoPath(repoTree, "maxine")).toBe("Contrib/Ada Radius/Maxine_Draft1.1.dae");
     expect(selectBestRuthMaxRepoPath(repoTree, "maxwell")).toBe("Contrib/Ada Radius/Maxwell_Draft1.0.dae");
+    expect(selectBestRuthMaxRepoPath(repoTree, "ruth2v4")).toBeNull();
 
     const urls = buildRuthMaxCdnUrls("Contrib/Ada Radius/Maxine_Draft1.1.dae");
     expect(urls[0]).toContain("cdn.jsdelivr.net/gh/RuthAndRoth/Max@master/Contrib/Ada%20Radius/Maxine_Draft1.1.dae");
