@@ -16,6 +16,8 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
 	"github.com/danggiatri6-spec/imago/backend/internal/admin"
 	"github.com/danggiatri6-spec/imago/backend/internal/projects"
+	"github.com/danggiatri6-spec/imago/backend/internal/shapes"
+	"github.com/danggiatri6-spec/imago/backend/internal/skins"
 )
 
 func main() {
@@ -56,6 +58,10 @@ func main() {
 	authService.RegisterRoutes(mux)
 	projectHandler := &projects.Handler{DB: db}
 	projectHandler.RegisterRoutes(mux, authService.Require)
+	shapeHandler := shapes.NewHandler(db)
+	shapeHandler.RegisterRoutes(mux, authService.Require)
+	skinHandler := &skins.Handler{DB: db}
+	skinHandler.RegisterRoutes(mux, authService.Require)
 	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
 	adminHandler.RegisterRoutes(mux, authService.Require)
 

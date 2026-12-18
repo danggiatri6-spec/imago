@@ -8,6 +8,11 @@ import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
 import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
+import * as THREE from "three";
+import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { deleteShapeAsset, downloadShapeAsset, listShapeAssets, saveShapeAsset, validateShapeModelFile, type ShapeAsset, type ShapeModelStats } from "../../services/shapeCloudApi";
 
 export type AvatarStudioTabId = "style" | "outfit" | "accessory" | "expression";
 
@@ -44,7 +49,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onImportMakeHumanSkin?: (file: File) => void;
   savedCustomMakeHumanSkins?: CustomMakeHumanSkin[];
   onWearMakeHumanSkin?: (id: string) => void;
-  onSaveSkin?: (file: File, name: string) => void;
+  onSaveSkin?: (file: File, name: string) => void | Promise<void>;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
 }
@@ -62,6 +67,16 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [skinName, setSkinName] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [shapeFile, setShapeFile] = useState<File | null>(null);
+  const [shapeName, setShapeName] = useState("");
+  const [shapeStats, setShapeStats] = useState<ShapeModelStats | null>(null);
+  const [savedShapes, setSavedShapes] = useState<ShapeAsset[]>([]);
+  const [shapeBusy, setShapeBusy] = useState(false);
+  const [shapeError, setShapeError] = useState("");
+
+  const refreshShapes = async () => {
+    setSavedShapes(await listShapeAssets());
+  };
 
   const refreshTextures = async () => {
     const records = await listSkinTextures();
@@ -72,6 +87,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   useEffect(() => {
     if (!props.open) return;
     void refreshTextures().catch((error: unknown) => props.onStatusNotice?.(error instanceof Error ? error.message : "无法读取贴图库。"));
+    void refreshShapes().catch((error: unknown) => props.onStatusNotice?.(error instanceof Error ? error.message : "无法读取 Shape 库。"));
   }, [props.open]);
 
   useEffect(() => {
@@ -102,7 +118,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     }
   };
 
-  const createSkin = () => {
+  const createSkin = async () => {
     if (!selectedTexture) {
       props.onStatusNotice?.("请先从 Textures 贴图库选择一张贴图。");
       return;
@@ -114,11 +130,99 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     }
     const extension = selectedTexture.mimeType === "image/png" ? "png" : selectedTexture.mimeType === "image/jpeg" ? "jpg" : "webp";
     const file = new File([selectedTexture.blob], `skin-texture.${extension}`, { type: selectedTexture.mimeType });
-    props.onSaveSkin?.(file, name);
-    setSkinName("");
+    setBusy(true);
+    try {
+      if (!props.onSaveSkin) throw new Error("Skin 保存服务不可用。");
+      await props.onSaveSkin(file, name);
+      setSkinName("");
+    } catch (error) {
+      props.onStatusNotice?.(error instanceof Error ? `Skin 云端保存失败：${error.message}` : "Skin 云端保存失败，请重试。");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const skins = props.savedCustomMakeHumanSkins ?? [];
+
+  const inspectShapeFile = async (file?: File) => {
+    if (!file) return;
+    setShapeBusy(true);
+    setShapeError("");
+    try {
+      const format = validateShapeModelFile(file);
+      let root: THREE.Object3D;
+      if (format === "obj") {
+        root = new OBJLoader().parse(await file.text());
+      } else if (format === "dae") {
+        root = new ColladaLoader().parse(await file.text(), "").scene;
+      } else {
+        const buffer = await file.arrayBuffer();
+        const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+          new GLTFLoader().parse(buffer, "", resolve, reject);
+        });
+        root = gltf.scene;
+      }
+      root.updateMatrixWorld(true);
+      let meshCount = 0;
+      let vertexCount = 0;
+      let triangleCount = 0;
+      root.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry) return;
+        meshCount += 1;
+        const position = mesh.geometry.getAttribute("position");
+        if (position) vertexCount += position.count;
+        const index = mesh.geometry.getIndex();
+        triangleCount += index ? Math.floor(index.count / 3) : Math.floor((position?.count ?? 0) / 3);
+      });
+      if (meshCount < 1 || vertexCount < 1) throw new Error("文件中没有检测到有效的 3D 网格。");
+      setShapeFile(file);
+      setShapeName(file.name.replace(/\.[^.]+$/, "") || "My Shape");
+      setShapeStats({ meshCount, vertexCount, triangleCount });
+      props.onStatusNotice?.(`模型检查完成：${meshCount} 个网格，${vertexCount.toLocaleString()} 个顶点。`);
+    } catch (error) {
+      setShapeFile(null);
+      setShapeStats(null);
+      setShapeError(error instanceof Error ? error.message : "模型导入失败，请检查文件格式。");
+    } finally {
+      setShapeBusy(false);
+    }
+  };
+
+  const saveImportedShape = async () => {
+    if (!shapeFile || !shapeStats) return;
+    setShapeBusy(true);
+    try {
+      await saveShapeAsset(shapeFile, shapeName, shapeStats);
+      await refreshShapes();
+      setShapeFile(null);
+      setShapeStats(null);
+      setShapeName("");
+      props.onStatusNotice?.("Shape 已保存到 Imago 云端 My Shapes；不会自动替换或穿戴当前 Avatar。");
+    } catch (error) {
+      setShapeError(error instanceof Error ? error.message : "Shape 保存失败。");
+    } finally {
+      setShapeBusy(false);
+    }
+  };
+
+  const exportShape = async (shape: ShapeAsset) => {
+    try {
+      await downloadShapeAsset(shape);
+    } catch (error) {
+      props.onStatusNotice?.(error instanceof Error ? error.message : "云端 Shape 下载失败。");
+    }
+  };
+
+  const removeShape = async (id: string) => {
+    try {
+      await deleteShapeAsset(id);
+      await refreshShapes();
+      props.onStatusNotice?.("Shape 已从 Imago 云端删除。");
+    } catch (error) {
+      props.onStatusNotice?.(error instanceof Error ? error.message : "删除 Shape 失败。");
+    }
+  };
 
   return (
     <div className="avatar-studio-overlay" role="region" aria-label="外观" style={{ position: "fixed", inset: 0, zIndex: 42, pointerEvents: "none" }}>
@@ -158,7 +262,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               <div style={{ margin: "12px 0", padding: 10, borderRadius: 8, background: "rgba(16,185,129,.1)", color: "#a7f3d0", fontSize: 12 }}>
                 UV 检查：将写入 <strong>{MAKEHUMAN_UV_STANDARD}</strong>，与当前 MakeHuman Base Body 采用精确 UV 标准匹配。此检查确认标准声明一致，不会自动修复贴图接缝或重映射 UV。
               </div>
-              <button type="button" onClick={createSkin} disabled={!skinName.trim()} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>保存为 .imskin</button>
+              <button type="button" onClick={() => { void createSkin(); }} disabled={!skinName.trim() || busy} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>保存为 .imskin</button>
             </> : <p style={{ color: "#94a3b8", fontSize: 13 }}>请先从左侧贴图库选择一张贴图。</p>}
           </div>
         </div>
@@ -178,8 +282,33 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
           )}
         </div>
         <div style={{ ...panelStyle, marginTop: 14 }}>
-          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>Shape</h3>
-          <p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>Shape 编辑器将在下一阶段接入；本阶段不修改当前身体模型或体型参数。</p>
+          <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Shape · 导入模型并另存为 Shape</h3>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, background: "#2563eb", color: "white", cursor: shapeBusy ? "wait" : "pointer", fontSize: 13, fontWeight: 700 }}>
+            {shapeBusy ? "正在检查模型…" : "导入 OBJ / DAE / GLB"}
+            <input type="file" accept=".obj,.dae,.glb,model/obj,model/vnd.collada+xml,model/gltf-binary" disabled={shapeBusy} onChange={(event) => { void inspectShapeFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} style={{ display: "none" }} />
+          </label>
+          <p style={{ color: "#94a3b8", fontSize: 11, margin: "8px 0 12px" }}>支持 OBJ、DAE、GLB，单文件最大 100 MB。导入后会检查网格数据，再保存为独立 Shape 资产。</p>
+          {shapeError ? <p role="alert" style={{ color: "#fca5a5", fontSize: 12 }}>{shapeError}</p> : null}
+          {shapeFile && shapeStats ? <div style={{ marginTop: 10, padding: 12, borderRadius: 9, background: "rgba(37,99,235,.12)", border: "1px solid rgba(96,165,250,.25)" }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>{shapeFile.name}</div>
+            <div style={{ color: "#94a3b8", fontSize: 11, margin: "5px 0 10px" }}>{shapeFile.size < 1024 * 1024 ? `${(shapeFile.size / 1024).toFixed(1)} KB` : `${(shapeFile.size / 1024 / 1024).toFixed(2)} MB`} · {shapeStats.meshCount} 个网格 · {shapeStats.vertexCount.toLocaleString()} 顶点 · {shapeStats.triangleCount.toLocaleString()} 三角面</div>
+            <label style={{ display: "block", fontSize: 12, color: "#cbd5e1", marginBottom: 6 }}>Shape 名称</label>
+            <input value={shapeName} onChange={(event) => setShapeName(event.currentTarget.value)} maxLength={120} placeholder="输入 Shape 名称" style={{ boxSizing: "border-box", width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.18)", background: "#0f172a", color: "white" }} />
+            <button type="button" onClick={() => void saveImportedShape()} disabled={shapeBusy || !shapeName.trim()} style={{ width: "100%", marginTop: 10, padding: "10px 14px", border: 0, borderRadius: 8, background: shapeName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: shapeName.trim() ? "pointer" : "not-allowed" }}>另存为 Shape</button>
+          </div> : null}
+          <div style={{ marginTop: 14 }}>
+            <h4 style={{ margin: "0 0 8px", fontSize: 13 }}>My Shapes · 已保存的 Shape</h4>
+            {savedShapes.length === 0 ? <p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>还没有保存的 Shape。</p> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(210px,1fr))", gap: 8 }}>
+              {savedShapes.map((shape) => <div key={shape.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 9, borderRadius: 8, background: "rgba(255,255,255,.05)" }}>
+                <div style={{ minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{shape.name}</div><div style={{ color: "#94a3b8", fontSize: 10 }}>{shape.format.toUpperCase()} · {shape.meshCount} 网格 · {shape.vertexCount.toLocaleString()} 顶点</div></div>
+                <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
+                  <button type="button" onClick={() => exportShape(shape)} style={{ padding: "6px 9px", border: "1px solid rgba(255,255,255,.2)", borderRadius: 6, background: "transparent", color: "white", fontSize: 11 }}>导出</button>
+                  <button type="button" onClick={() => void removeShape(shape.id)} style={{ padding: "6px 9px", border: "1px solid rgba(248,113,113,.35)", borderRadius: 6, background: "transparent", color: "#fca5a5", fontSize: 11 }}>删除</button>
+                </div>
+              </div>)}
+            </div>}
+          </div>
+          <p style={{ color: "#94a3b8", fontSize: 11, margin: "12px 0 0" }}>Shape 文件保存在 Imago 云端账户资产库，可跨设备访问。OBJ / DAE 的外部材质与贴图依赖暂不打包；需要保留完整材质时建议使用自包含 GLB。</p>
         </div>
       </section>
     </div>

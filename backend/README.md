@@ -17,6 +17,10 @@ Required:
 Apply Imago migrations in order before using authentication:
 - `migrations/0001_imago_platform.sql`
 - `migrations/0002_imago_sessions.sql`
+- `migrations/0003_imago_user_display_names.sql`
+- `migrations/0004_imago_account_status.sql`
+- `migrations/0005_imago_shapes.sql`
+- `migrations/0006_imago_skins.sql`
 
 ## Authentication API
 
@@ -73,6 +77,36 @@ Authenticated Admin-only endpoints:
 - `POST /api/admin/users/{id}/sessions/revoke`: revoke all active sessions for that Imago user.
 
 Suspending an account immediately blocks authenticated requests and revokes its sessions. Creator trial activation is one-time; toggling a role later does not restart an expired trial. All endpoints and tables belong exclusively to Imago.
+
+
+## Cloud Shape Assets
+
+Shape assets are stored in Imago's own PostgreSQL metadata table and an S3-compatible object store (AWS S3 or Cloudflare R2). They are not stored in browser IndexedDB. The API requires a valid Imago session cookie and scopes list, download, and delete operations to the authenticated account.
+
+Configure all of the following before enabling Shape uploads:
+- `IMAGO_S3_ENDPOINT`: S3-compatible endpoint, e.g. the account R2 endpoint or AWS S3 endpoint.
+- `IMAGO_S3_BUCKET`: private bucket name.
+- `IMAGO_S3_REGION`: signing region; use `auto` for Cloudflare R2.
+- `IMAGO_S3_ACCESS_KEY_ID` and `IMAGO_S3_SECRET_ACCESS_KEY`: server-side credentials. Never expose these to the browser.
+
+Apply `0005_imago_shapes.sql` after the previous Imago migrations. The API exposes:
+- `GET /api/shapes`: list the signed-in user's Shapes.
+- `POST /api/shapes`: multipart upload (file, name, format, stats).
+- `GET /api/shapes/{id}/file`: download a Shape owned by the signed-in user.
+- `DELETE /api/shapes/{id}`: delete the user's Shape and cloud object.
+
+Uploads are limited to 100 MB. The object bucket must remain private; browser access is proxied through the authenticated Imago API. Cloud storage credentials and bucket provisioning are deployment requirements; the API returns 503 for upload/download when storage is not configured. Shape metadata is only inserted after a successful object upload, and a failed metadata insert triggers best-effort object cleanup.
+
+
+## Cloud MakeHuman Skins
+
+Imago MakeHuman Skin packages are persisted in the authenticated user's PostgreSQL account storage. The browser creates a validated `.imskin` package (including its texture and MakeHuman UV manifest) and uploads the complete package to the API. The API exposes:
+- `GET /api/skins`: list the signed-in user's saved Skins.
+- `POST /api/skins`: save or replace an account-owned `.imskin` package.
+- `GET /api/skins/{id}/file`: download the complete package.
+- `DELETE /api/skins/{id}`: delete an account-owned Skin.
+
+Apply `0006_imago_skins.sql` after the previous migrations. Packages are stored as PostgreSQL BYTEA (maximum 22 MiB); this does not require S3/R2 configuration. All operations are authenticated and scoped to the current Imago user. The viewer downloads saved packages during startup, validates the manifest/CRC/MakeHuman UV standard, and registers the extracted texture so Wear and export work after signing in on another device. Configure the frontend `VITE_API_BASE_URL` to the deployed Imago API origin before using cloud assets.
 
 ## Railway deployment
 
