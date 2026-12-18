@@ -385,7 +385,7 @@ function normalizeLoadedRuthMaxScene(
       const lname = `${mesh.name} ${mat?.name ?? ""}`.toLowerCase();
       const materialName = (mat?.name ?? "").toLowerCase().replace(/-material$/, "");
       const isRuth2BodyMaterial =
-        sourceLabel.includes("Ruth2v4") &&
+        sourceLabel.toLowerCase().includes("ruth2") &&
         /^mat_(head|neck|tank|sleeves|hands|shorts|stockings)$/.test(materialName);
       const isEyelash = /lash|brow/.test(lname);
       const isEye = /eye|iris/.test(lname) && !isEyelash;
