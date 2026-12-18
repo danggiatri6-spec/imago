@@ -21,7 +21,7 @@ import (
 )
 
 func main() {
-	addr := env("IMAGO_HTTP_ADDR", ":8080")
+	addr := env("IMAGO_HTTP_ADDR", ":"+env("PORT", "8080"))
 	dsn := os.Getenv("IMAGO_DATABASE_URL")
 	if dsn == "" { log.Fatal("IMAGO_DATABASE_URL is required") }
 

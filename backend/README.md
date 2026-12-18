@@ -55,6 +55,10 @@ Player write requests are rejected server-side. The project owner is always take
 Email verification, login/register rate limiting, password reset, CSRF/origin policy for cross-site deployments, payment webhook verification, asset upload authorization, and cleanup worker execution are not yet implemented. Do not expose this service as production-ready until these controls and deployment hardening are complete.
 
 
+### Frontend account configuration
+
+For the GitHub Pages build, add a repository Actions variable named `VITE_API_BASE_URL` with the public HTTPS base URL of the Imago API (for example, `https://api.example.com`, without a trailing path). The Pages workflow injects this value at build time. Do not put database credentials or other secrets in this variable. If it is unset, the UI deliberately refuses registration and login instead of creating misleading local-only accounts.
+
 ### Browser authentication deployment
 
 The web app and API should preferably share one origin through a reverse proxy. If they use different origins, set `IMAGO_ALLOWED_ORIGIN` to the exact web-app origin (scheme, host, and optional port; no wildcard) so credentialed CORS preflight is allowed. Keep `IMAGO_COOKIE_SAME_SITE=Lax` for same-site subdomains. Only use `None` when the web app and API are genuinely cross-site, and keep `IMAGO_COOKIE_SECURE=true` (HTTPS is mandatory). The frontend sends the Imago session cookie with `credentials: include`; it never stores the session token in localStorage.
@@ -103,3 +107,31 @@ Imago MakeHuman Skin packages are persisted in the authenticated user's PostgreS
 - `DELETE /api/skins/{id}`: delete an account-owned Skin.
 
 Apply `0006_imago_skins.sql` after the previous migrations. Packages are stored as PostgreSQL BYTEA (maximum 22 MiB); this does not require S3/R2 configuration. All operations are authenticated and scoped to the current Imago user. The viewer downloads saved packages during startup, validates the manifest/CRC/MakeHuman UV standard, and registers the extracted texture so Wear and export work after signing in on another device. Configure the frontend `VITE_API_BASE_URL` to the deployed Imago API origin before using cloud assets.
+
+## Railway deployment
+
+The repository includes `backend/Dockerfile`, a standalone migration binary, and a migration runner. Configure the Railway service in its dashboard as follows (do not add a `railway.toml`: Railway has deprecated Config as Code for new services):
+
+1. Create a Railway project and add a PostgreSQL service.
+2. Add a service from this GitHub repository. Keep the service root directory at `/`.
+3. In the API service build settings, select Dockerfile and set its path to `backend/Dockerfile`.
+4. Set the deploy settings:
+   - Pre-deploy command: `/app/imago-migrate`
+   - Start command: `/app/imago-api`
+   - Healthcheck path: `/readyz`
+   - Restart policy: `ON_FAILURE`
+5. Add these API service variables:
+   - `IMAGO_DATABASE_URL`: reference the PostgreSQL service's private connection URL (Railway commonly exposes it as `DATABASE_URL`; map that value to this variable).
+   - `IMAGO_COOKIE_SECURE=true`
+   - `IMAGO_COOKIE_SAME_SITE=None` for the current GitHub Pages origin plus a Railway API domain, because these are cross-site.
+   - `IMAGO_ALLOWED_ORIGIN=https://danggiatri6-spec.github.io` (the exact web origin; do not include the `/imago/` path).
+   - `IMAGO_ADMIN_BOOTSTRAP_TOKEN`: a long random one-time secret for first-admin bootstrap; remove it after bootstrap.
+6. Deploy. The pre-deploy command applies embedded SQL migrations in filename order and records each completed migration in `imago_schema_migrations`; a PostgreSQL advisory lock prevents concurrent migration runs.
+7. The API listens on Railway's assigned `PORT` (or `IMAGO_HTTP_ADDR` if explicitly set). The `/readyz` healthcheck verifies database connectivity.
+8. Copy the public API URL into the GitHub repository Actions variable `VITE_API_BASE_URL`, then redeploy the Pages workflow.
+
+Important browser limitation: a GitHub Pages site on `github.io` calling an API on `railway.app` uses a cross-site cookie. `SameSite=None; Secure` is required, but browsers that block third-party cookies may still reject the session cookie. For reliable production login, use a custom domain with the web app and API on the same registrable domain (for example, `app.example.com` and `api.example.com`) or change the authentication transport to a first-party token flow. Do not assume the default Pages/Railway hostnames guarantee persistent browser sessions.
+
+Use a dedicated Imago PostgreSQL database. Never point `IMAGO_DATABASE_URL` at an InRealm database. The API image runs as a non-root user. The migration command is idempotent and only applies files not already recorded in the Imago migration ledger.
+
+This deployment wiring does not by itself make the service production-ready. Email verification, rate limiting, password reset, CSRF/origin hardening, and operational monitoring remain outstanding as listed above.
