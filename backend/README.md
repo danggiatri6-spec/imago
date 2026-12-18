@@ -73,3 +73,23 @@ Authenticated Admin-only endpoints:
 - `POST /api/admin/users/{id}/sessions/revoke`: revoke all active sessions for that Imago user.
 
 Suspending an account immediately blocks authenticated requests and revokes its sessions. Creator trial activation is one-time; toggling a role later does not restart an expired trial. All endpoints and tables belong exclusively to Imago.
+
+## Railway deployment
+
+The repository includes a Dockerfile and `railway.toml` for deploying the independent Imago API from the repository root.
+
+1. Create a Railway project and add a PostgreSQL service.
+2. Add a service from this GitHub repository. Keep the service root at the repository root so Railway can read `railway.toml` and `backend/Dockerfile`.
+3. Add the following variables to the API service:
+   - `IMAGO_DATABASE_URL`: reference the PostgreSQL service's connection URL (Railway commonly exposes it as `DATABASE_URL`; map that value to this variable).
+   - `IMAGO_COOKIE_SECURE=true`
+   - `IMAGO_COOKIE_SAME_SITE=Lax` when the app and API are same-site.
+   - `IMAGO_ALLOWED_ORIGIN`: exact deployed Imago web origin when using a separate origin.
+   - `IMAGO_ADMIN_BOOTSTRAP_TOKEN`: a long random one-time secret for first-admin bootstrap; remove it after bootstrap.
+4. Deploy. Railway runs `/app/imago-migrate` as the pre-deploy command. It applies the embedded SQL migrations in filename order and records each completed migration in `imago_schema_migrations`; a PostgreSQL advisory lock prevents concurrent migration runs.
+5. The API listens on Railway's assigned `PORT` (or `IMAGO_HTTP_ADDR` if explicitly set). Railway checks `/readyz`, which verifies database connectivity.
+6. Copy the public API URL into the GitHub repository Actions variable `VITE_API_BASE_URL`, then redeploy the Pages workflow.
+
+Use a dedicated Imago PostgreSQL database. Never point `IMAGO_DATABASE_URL` at an InRealm database. The API image runs as a non-root user. The migration command is idempotent and only applies files not already recorded in the Imago migration ledger.
+
+This deployment wiring does not by itself make the service production-ready. Email verification, rate limiting, password reset, CSRF/origin hardening for genuinely cross-site deployments, and operational monitoring remain outstanding as listed above.
