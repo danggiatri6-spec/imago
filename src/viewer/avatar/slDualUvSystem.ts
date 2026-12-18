@@ -54,6 +54,8 @@ interface DualUvUniforms {
   uHasShimmerMap: { value: number };
   uUseExistingUv1: { value: number };
   uZoneRect: { value: THREE.Vector4 };
+  uObjectToAvatar: { value: THREE.Matrix4 };
+  uNormalToAvatar: { value: THREE.Matrix3 };
   uMinNormalZ: { value: number };
   uMinZ: { value: number };
   uOverlayOpacity: { value: number };
@@ -115,7 +117,7 @@ function computeZoneRect(box: THREE.Box3, cfg: ZoneBoundsConfig) {
   };
 }
 
-function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey, useUv1: boolean, rect: THREE.Vector4, minZ: number, minNormalZ: number): DualUvUniforms {
+function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey, useUv1: boolean, rect: THREE.Vector4, minZ: number, minNormalZ: number, objectToAvatar: THREE.Matrix4): DualUvUniforms {
   const existing = material.userData.slDualUvUniforms as DualUvUniforms | undefined;
   if (existing) return existing;
 
@@ -123,6 +125,8 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
     uLocalOverlayMap: { value: null }, uLocalShimmerMap: { value: null },
     uHasLocalOverlay: { value: 0 }, uHasShimmerMap: { value: 0 },
     uUseExistingUv1: { value: useUv1 ? 1 : 0 }, uZoneRect: { value: rect.clone() },
+    uObjectToAvatar: { value: objectToAvatar.clone() },
+    uNormalToAvatar: { value: new THREE.Matrix3().getNormalMatrix(objectToAvatar) },
     uMinNormalZ: { value: minNormalZ }, uMinZ: { value: minZ },
     uOverlayOpacity: { value: 1 }, uOverlayRoughness: { value: zone === "head" ? 0.34 : 0.45 },
     uOverlayMetalness: { value: 0 }, uPearlIntensity: { value: 0 },
@@ -145,8 +149,8 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
         varying vec3 vImagoBindPosition;
         varying vec3 vImagoBindNormal;
         ${uvVarying}`)
-      .replace("#include <begin_vertex>", `vImagoBindPosition = position;
-        vImagoBindNormal = normal;
+      .replace("#include <begin_vertex>", `vImagoBindPosition = (uObjectToAvatar * vec4(position,1.0)).xyz;
+        vImagoBindNormal = normalize(uNormalToAvatar * normal);
         ${uvAssign}
         #include <begin_vertex>`);
 
@@ -156,6 +160,7 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
         uniform sampler2D uLocalShimmerMap;
         uniform float uHasLocalOverlay; uniform float uHasShimmerMap;
         uniform float uUseExistingUv1; uniform vec4 uZoneRect;
+        uniform mat4 uObjectToAvatar; uniform mat3 uNormalToAvatar;
         uniform float uMinNormalZ; uniform float uMinZ;
         uniform float uOverlayOpacity; uniform float uOverlayRoughness;
         uniform float uOverlayMetalness; uniform float uPearlIntensity;
@@ -236,7 +241,9 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       state.supported = true;
       state.useExistingUv1 = state.useExistingUv1 || hasUv1;
       const { rect, minZ } = computeZoneRect(avatarBox, state.bounds);
-      patchMaterial(material, zone, hasUv1, rect, minZ, state.bounds.minNormalZ);
+      const rootInverse = root.matrixWorld.clone().invert();
+      const objectToAvatar = rootInverse.multiply(mesh.matrixWorld);
+      patchMaterial(material, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, objectToAvatar);
       state.materials.add(material);
     }
   });
