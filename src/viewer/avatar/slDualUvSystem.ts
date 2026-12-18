@@ -58,6 +58,7 @@ interface DualUvUniforms {
   uMeshToAvatarNormal: { value: THREE.Matrix3 };
   uMinNormalZ: { value: number };
   uMinZ: { value: number };
+  uFrontSign: { value: number };
   uOverlayOpacity: { value: number };
   uOverlayRoughness: { value: number };
   uOverlayMetalness: { value: number };
@@ -107,17 +108,17 @@ function matchExactZone(name: string): DualUvZoneKey | null {
   return null;
 }
 
-function computeZoneRect(box: THREE.Box3, cfg: ZoneBoundsConfig) {
+function computeZoneRect(box: THREE.Box3, cfg: ZoneBoundsConfig, frontSign = 1) {
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const height = Math.max(size.y, 0.001);
   return {
     rect: new THREE.Vector4(center.x, Math.max(cfg.halfWidth * height, 0.001), box.min.y + cfg.yMin * height, Math.max((cfg.yMax - cfg.yMin) * height, 0.001)),
-    minZ: center.z + cfg.minZOffset * height,
+    minZ: center.z * frontSign + cfg.minZOffset * height,
   };
 }
 
-function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey, useUv1: boolean, rect: THREE.Vector4, minZ: number, minNormalZ: number, meshToAvatarBind: THREE.Matrix4): DualUvUniforms {
+function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey, useUv1: boolean, rect: THREE.Vector4, minZ: number, minNormalZ: number, frontSign: number, meshToAvatarBind: THREE.Matrix4): DualUvUniforms {
   const existing = material.userData.slDualUvUniforms as DualUvUniforms | undefined;
   if (existing) return existing;
 
@@ -127,7 +128,7 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
     uUseExistingUv1: { value: useUv1 ? 1 : 0 }, uZoneRect: { value: rect.clone() },
     uMeshToAvatarBind: { value: meshToAvatarBind.clone() },
     uMeshToAvatarNormal: { value: new THREE.Matrix3().getNormalMatrix(meshToAvatarBind) },
-    uMinNormalZ: { value: minNormalZ }, uMinZ: { value: minZ },
+    uMinNormalZ: { value: minNormalZ }, uMinZ: { value: minZ }, uFrontSign: { value: frontSign },
     uOverlayOpacity: { value: 1 }, uOverlayRoughness: { value: zone === "head" ? 0.34 : 0.45 },
     uOverlayMetalness: { value: 0 }, uPearlIntensity: { value: 0 },
     uShimmerIntensity: { value: 0 }, uShimmerScale: { value: 260 },
@@ -163,7 +164,7 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
         uniform float uHasLocalOverlay; uniform float uHasShimmerMap;
         uniform float uUseExistingUv1; uniform vec4 uZoneRect;
         uniform mat4 uMeshToAvatarBind; uniform mat3 uMeshToAvatarNormal;
-        uniform float uMinNormalZ; uniform float uMinZ;
+        uniform float uMinNormalZ; uniform float uMinZ; uniform float uFrontSign;
         uniform float uOverlayOpacity; uniform float uOverlayRoughness;
         uniform float uOverlayMetalness; uniform float uPearlIntensity;
         uniform float uShimmerIntensity; uniform float uShimmerScale;
@@ -176,8 +177,8 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
           vec2((vImagoBindPosition.x - (uZoneRect.x-uZoneRect.y))/(2.0*uZoneRect.y),
                (vImagoBindPosition.y-uZoneRect.z)/uZoneRect.w);
         float imagoFront = uUseExistingUv1 > 0.5 ? 1.0 :
-          smoothstep(uMinNormalZ-0.05,uMinNormalZ+0.05,normalize(vImagoBindNormal).z) *
-          smoothstep(uMinZ-0.008,uMinZ+0.008,vImagoBindPosition.z);
+          smoothstep(uMinNormalZ-0.05,uMinNormalZ+0.05,normalize(vImagoBindNormal).z*uFrontSign) *
+          smoothstep(uMinZ-0.008,uMinZ+0.008,vImagoBindPosition.z*uFrontSign);
         float imagoMask = 0.0; float imagoShimmerMask = 0.0;
         vec3 imagoOverlayColor = vec3(1.0);
         bool imagoInside = imagoFront > 0.001 && all(greaterThanEqual(imagoUv,vec2(0.0))) && all(lessThanEqual(imagoUv,vec2(1.0)));
@@ -214,7 +215,7 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
   return uniforms;
 }
 
-export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProceduralBody?: boolean } = {}): SLDualUvController {
+export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProceduralBody?: boolean; frontSign?: 1 | -1 } = {}): SLDualUvController {
   const detectedSlots: DualUvCapabilities["detectedSlots"] = [];
   const zones = Object.fromEntries(ZONE_KEYS.map((key) => [key, {
     supported: false, useExistingUv1: false, bounds: { ...DEFAULT_ZONE_BOUNDS[key] },
@@ -223,6 +224,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
     shimmerSlot: { requestSeq: 0, texture: null, ownedObjectUrl: null } as TextureSlotState,
   }])) as Record<DualUvZoneKey, ZoneRuntime>;
   let disposed = false;
+  const frontSign = options.frontSign === -1 ? -1 : 1;
   const textureLoader = new THREE.TextureLoader();
   root.updateMatrixWorld(true);
   const rootInverse = root.matrixWorld.clone().invert();
@@ -257,13 +259,13 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       const state = zones[zone];
       state.supported = true;
       state.useExistingUv1 = state.useExistingUv1 || hasUv1;
-      const { rect, minZ } = computeZoneRect(avatarBox, state.bounds);
+      const { rect, minZ } = computeZoneRect(avatarBox, state.bounds, frontSign);
       const meshToAvatarBind = rootInverse.clone().multiply(mesh.matrixWorld);
       // A material may be shared by multiple meshes with different bind transforms.
       // Give each mesh its own material/uniform set so one mesh cannot overwrite another's matrix.
       const meshMaterial = material.clone();
       materialUseCount.set(material, (materialUseCount.get(material) ?? 1) - 1);
-      patchMaterial(meshMaterial, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, meshToAvatarBind);
+      patchMaterial(meshMaterial, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, frontSign, meshToAvatarBind);
       state.materials.add(meshMaterial);
       didClone = true;
       return meshMaterial;
@@ -353,7 +355,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       const zone = zones[zoneKey];
       if (disposed || !zone?.supported) return;
       Object.assign(zone.bounds, partial);
-      const { rect, minZ } = computeZoneRect(avatarBox, zone.bounds);
+      const { rect, minZ } = computeZoneRect(avatarBox, zone.bounds, frontSign);
       for (const material of zone.materials) {
         const u = material.userData.slDualUvUniforms as DualUvUniforms | undefined;
         if (!u) continue;
