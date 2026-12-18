@@ -225,7 +225,22 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
   let disposed = false;
   const textureLoader = new THREE.TextureLoader();
   root.updateMatrixWorld(true);
-  const avatarBox = new THREE.Box3().setFromObject(root);
+  const rootInverse = root.matrixWorld.clone().invert();
+  const avatarBox = new THREE.Box3();
+  const originalMaterials = new Set<THREE.Material>();
+  const remainingMaterials = new Set<THREE.Material>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    const geometry = mesh.geometry as THREE.BufferGeometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    if (geometry.boundingBox) {
+      const meshToAvatar = rootInverse.clone().multiply(mesh.matrixWorld);
+      avatarBox.union(geometry.boundingBox.clone().applyMatrix4(meshToAvatar));
+    }
+    const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+    mats.forEach((material) => remainingMaterials.add(material));
+  });
 
   if (!options.isProceduralBody) root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -234,21 +249,34 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
     const hasUv1 = mesh.userData.slLocalUvChannel === "uv1" && Boolean(geometry.getAttribute("uv1"));
     if (hasUv1 && !geometry.getAttribute("aImagoUv1")) geometry.setAttribute("aImagoUv1", geometry.getAttribute("uv1"));
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const material of materials) {
-      if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+    let didClone = false;
+    const patchedForMesh = materials.map((material) => {
+      if (!(material instanceof THREE.MeshStandardMaterial)) return material;
       const zone = matchExactZone(material.name);
       detectedSlots.push({ mesh: mesh.name || "(unnamed)", material: material.name || "(unnamed)", assignedZone: zone });
-      if (!zone) continue;
+      if (!zone) return material;
       const state = zones[zone];
       state.supported = true;
       state.useExistingUv1 = state.useExistingUv1 || hasUv1;
       const { rect, minZ } = computeZoneRect(avatarBox, state.bounds);
-      const rootInverse = root.matrixWorld.clone().invert();
-      const meshToAvatarBind = rootInverse.multiply(mesh.matrixWorld);
-      patchMaterial(material, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, meshToAvatarBind);
-      state.materials.add(material);
-    }
+      const meshToAvatarBind = rootInverse.clone().multiply(mesh.matrixWorld);
+      // A material may be shared by multiple meshes with different bind transforms.
+      // Give each mesh its own material/uniform set so one mesh cannot overwrite another's matrix.
+      const meshMaterial = material.clone();
+      originalMaterials.add(material);
+      remainingMaterials.delete(material);
+      patchMaterial(meshMaterial, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, meshToAvatarBind);
+      state.materials.add(meshMaterial);
+      didClone = true;
+      return meshMaterial;
+    });
+    if (didClone) mesh.material = Array.isArray(mesh.material) ? patchedForMesh : patchedForMesh[0];
   });
+
+  // Dispose replaced source materials only when no remaining mesh still references them.
+  for (const material of originalMaterials) {
+    if (!remainingMaterials.has(material)) material.dispose();
+  }
 
   const capabilities: DualUvCapabilities = {
     supported: !options.isProceduralBody && ZONE_KEYS.some((key) => zones[key].supported),
