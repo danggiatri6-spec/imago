@@ -49,7 +49,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onImportMakeHumanSkin?: (file: File) => void;
   savedCustomMakeHumanSkins?: CustomMakeHumanSkin[];
   onWearMakeHumanSkin?: (id: string) => void;
-  onSaveSkin?: (file: File, name: string) => void;
+  onSaveSkin?: (file: File, name: string) => void | Promise<void>;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
 }
@@ -118,7 +118,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     }
   };
 
-  const createSkin = () => {
+  const createSkin = async () => {
     if (!selectedTexture) {
       props.onStatusNotice?.("请先从 Textures 贴图库选择一张贴图。");
       return;
@@ -130,8 +130,16 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     }
     const extension = selectedTexture.mimeType === "image/png" ? "png" : selectedTexture.mimeType === "image/jpeg" ? "jpg" : "webp";
     const file = new File([selectedTexture.blob], `skin-texture.${extension}`, { type: selectedTexture.mimeType });
-    props.onSaveSkin?.(file, name);
-    setSkinName("");
+    setBusy(true);
+    try {
+      if (!props.onSaveSkin) throw new Error("Skin 保存服务不可用。");
+      await props.onSaveSkin(file, name);
+      setSkinName("");
+    } catch (error) {
+      props.onStatusNotice?.(error instanceof Error ? `Skin 云端保存失败：${error.message}` : "Skin 云端保存失败，请重试。");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const skins = props.savedCustomMakeHumanSkins ?? [];
@@ -254,7 +262,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               <div style={{ margin: "12px 0", padding: 10, borderRadius: 8, background: "rgba(16,185,129,.1)", color: "#a7f3d0", fontSize: 12 }}>
                 UV 检查：将写入 <strong>{MAKEHUMAN_UV_STANDARD}</strong>，与当前 MakeHuman Base Body 采用精确 UV 标准匹配。此检查确认标准声明一致，不会自动修复贴图接缝或重映射 UV。
               </div>
-              <button type="button" onClick={createSkin} disabled={!skinName.trim()} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>保存为 .imskin</button>
+              <button type="button" onClick={() => { void createSkin(); }} disabled={!skinName.trim() || busy} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>保存为 .imskin</button>
             </> : <p style={{ color: "#94a3b8", fontSize: 13 }}>请先从左侧贴图库选择一张贴图。</p>}
           </div>
         </div>
