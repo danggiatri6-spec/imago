@@ -42,6 +42,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("GET /api/admin/users", require(http.HandlerFunc(h.listUsers)))
 	mux.Handle("PATCH /api/admin/users/{id}", require(http.HandlerFunc(h.updateUser)))
 	mux.Handle("POST /api/admin/users/{id}/sessions/revoke", require(http.HandlerFunc(h.revokeSessions)))
+	mux.Handle("POST /api/admin/users/{id}/entitlement", require(http.HandlerFunc(h.grantEntitlement)))
 }
 
 func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
@@ -146,6 +147,64 @@ func (h *Handler) revokeSessions(w http.ResponseWriter, r *http.Request) {
 	tag, err := h.DB.Exec(r.Context(),"UPDATE imago_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",id)
 	if err != nil { fail(w,500,"could not revoke sessions"); return }
 	writeJSON(w,200,map[string]int64{"revoked":tag.RowsAffected()})
+}
+
+// grantEntitlement is the manual billing-mode fallback while payment providers
+// and prices are undecided: an Admin can extend trial or paid access for a Creator.
+func (h *Handler) grantEntitlement(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w, r) { return }
+	id := r.PathValue("id")
+	if !isUUID(id) { fail(w, 404, "user not found"); return }
+	var in struct {
+		Days *int   `json:"days"`
+		Mode string `json:"mode"`
+	}
+	if !decode(w, r, &in) { return }
+	days, mode, msg := validateEntitlementGrant(in.Days, in.Mode)
+	if msg != "" { fail(w, 400, msg); return }
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil { fail(w, 500, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	var role string
+	if err = tx.QueryRow(r.Context(), "SELECT account_role FROM imago_users WHERE id=$1 FOR UPDATE", id).Scan(&role); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { fail(w, 404, "user not found") } else { fail(w, 500, "could not load user") }
+		return
+	}
+	if role != "creator" { fail(w, 409, "creator account required"); return }
+	var trialEndsAt, paidUntil *time.Time
+	if mode == "trial" {
+		err = tx.QueryRow(r.Context(), `
+			INSERT INTO imago_creator_entitlements(user_id, trial_started_at, trial_ends_at)
+			VALUES($1, now(), now() + make_interval(days => $2))
+			ON CONFLICT(user_id) DO UPDATE SET
+				trial_ends_at = GREATEST(COALESCE(imago_creator_entitlements.trial_ends_at, now()), now()) + make_interval(days => $2),
+				trial_started_at = COALESCE(imago_creator_entitlements.trial_started_at, now()),
+				updated_at = now()
+			RETURNING trial_ends_at, paid_until
+		`, id, days).Scan(&trialEndsAt, &paidUntil)
+	} else {
+		err = tx.QueryRow(r.Context(), `
+			INSERT INTO imago_creator_entitlements(user_id, trial_started_at, trial_ends_at, paid_until)
+			VALUES($1, NULL, NULL, now() + make_interval(days => $2))
+			ON CONFLICT(user_id) DO UPDATE SET
+				paid_until = GREATEST(COALESCE(imago_creator_entitlements.paid_until, now()), now()) + make_interval(days => $2),
+				updated_at = now()
+			RETURNING trial_ends_at, paid_until
+		`, id, days).Scan(&trialEndsAt, &paidUntil)
+	}
+	if err != nil { fail(w, 500, "could not update entitlement"); return }
+	if err = tx.Commit(r.Context()); err != nil { fail(w, 500, "could not update entitlement"); return }
+	writeJSON(w, 200, map[string]any{
+		"userId": id, "mode": mode, "days": days, "trialEndsAt": trialEndsAt, "paidUntil": paidUntil, "billingMode": "manual",
+	})
+}
+
+func validateEntitlementGrant(days *int, mode string) (int, string, string) {
+	m := strings.ToLower(strings.TrimSpace(mode))
+	if m == "" { m = "paid" }
+	if m != "paid" && m != "trial" { return 0, "", "mode must be paid or trial" }
+	if days == nil || *days < 1 || *days > 3660 { return 0, "", "days must be between 1 and 3660" }
+	return *days, m, ""
 }
 
 func requireAdmin(w http.ResponseWriter, r *http.Request) bool {

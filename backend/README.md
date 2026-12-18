@@ -90,7 +90,26 @@ Billing is primarily based on a Space's actual occupancy, measured in SL Land Im
 - `amount_micros = ceil(chargeable_li * unit_price_micros / unit_li)` when a unit price is configured; with `unit_price_micros = 0` (pricing not decided yet) the amount is 0 while occupancy and chargeable LI are still reported.
 - Currency, unit price, unit LI, free allowance, billing mode and period are configuration values and must not be hardcoded in the frontend. Payment provider integration and automatic renewal remain pending; until then `billing_mode=manual` lets an Admin activate/extend `paid_until`.
 
-The Space HTTP API and usage-snapshot writer are not wired yet; this migration and package are the billing foundation for the next API PR.
+### Space API (occupancy + billing preview)
+
+Public (anonymous, published spaces only):
+- `GET /api/v1/public/spaces/{slug}`: returns id, slug, name, sellerName, `liUsed`, `liCapacity`, updatedAt. Drafts, suspended and deletion_pending spaces return 404.
+
+Authenticated Creator/Admin:
+- `GET /api/v1/spaces`: Admin lists all spaces; Creator lists owned, non-deleted spaces.
+- `POST /api/v1/spaces`: create a draft space (`name`, `slug`, optional `liCapacity`, default 5000 technical placeholder). Occupancy starts at 0.
+- `GET /api/v1/spaces/{id}`, `PATCH /api/v1/spaces/{id}`, `DELETE /api/v1/spaces/{id}`: owner/Admin only. Creators can set `draft`/`published`; only Admin can set `suspended` and restore a suspended space; `deletion_pending` is terminal. Publishing is rejected when `li_used > li_capacity`.
+- `POST /api/v1/spaces/{id}/usage` with `{"liUsed": 3420}`: updates `li_used` and appends an `imago_space_usage_snapshots` row atomically.
+- `GET /api/v1/spaces/{id}/billing-preview`: computes `billableLi`, `chargeableLi`, `amountMicros` from the latest snapshots (or current `liUsed` when no snapshot exists) using environment billing configuration:
+  - `IMAGO_BILLING_MODE`: `settlement` (default) / `peak` / `average`
+  - `IMAGO_BILLING_UNIT_PRICE_MICROS`: price per `IMAGO_BILLING_UNIT_LI` in micros; default `0` (pricing undecided → amount 0, `pricingConfigured=false`)
+  - `IMAGO_BILLING_UNIT_LI`: default `1000`
+  - `IMAGO_BILLING_FREE_ALLOWANCE_LI`: default `0`
+  - `IMAGO_BILLING_CURRENCY`: default `USD`
+  - Invalid billing configuration prevents API startup with a clear error.
+
+Admin manual billing fallback (`billing_mode=manual`):
+- `POST /api/admin/users/{id}/entitlement` with `{"days": 30, "mode": "paid"}` (or `"mode": "trial"`): extends `paid_until` or `trial_ends_at` from `max(current, now())` for a Creator account. Admin accounts are rejected by the existing user-management guard; non-Creator accounts return 409. This is the transition path until a payment provider and prices are decided.
 
 ## Cloud Shape Assets
 

@@ -70,3 +70,15 @@ func TestIsUUID(t *testing.T) {
 		if isUUID(bad) { t.Fatalf("invalid UUID %q accepted", bad) }
 	}
 }
+
+func TestValidateEntitlementGrant(t *testing.T) {
+	d30 := 30
+	days, mode, msg := validateEntitlementGrant(&d30, "")
+	if days != 30 || mode != "paid" || msg != "" { t.Fatalf("default grant = (%d,%q,%q)", days, mode, msg) }
+	days, mode, msg = validateEntitlementGrant(&d30, "TRIAL")
+	if days != 30 || mode != "trial" || msg != "" { t.Fatalf("trial grant = (%d,%q,%q)", days, mode, msg) }
+	zero, tooMany := 0, 3661
+	for _, tc := range []struct{ days *int; mode string }{{nil, "paid"}, {&zero, "paid"}, {&tooMany, "paid"}, {&d30, "forever"}} {
+		if _, _, msg := validateEntitlementGrant(tc.days, tc.mode); msg == "" { t.Fatalf("invalid grant accepted: %+v", tc) }
+	}
+}
