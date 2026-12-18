@@ -54,8 +54,8 @@ interface DualUvUniforms {
   uHasShimmerMap: { value: number };
   uUseExistingUv1: { value: number };
   uZoneRect: { value: THREE.Vector4 };
-  uObjectToAvatar: { value: THREE.Matrix4 };
-  uNormalToAvatar: { value: THREE.Matrix3 };
+  uMeshToAvatarBind: { value: THREE.Matrix4 };
+  uMeshToAvatarNormal: { value: THREE.Matrix3 };
   uMinNormalZ: { value: number };
   uMinZ: { value: number };
   uOverlayOpacity: { value: number };
@@ -117,7 +117,7 @@ function computeZoneRect(box: THREE.Box3, cfg: ZoneBoundsConfig) {
   };
 }
 
-function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey, useUv1: boolean, rect: THREE.Vector4, minZ: number, minNormalZ: number, objectToAvatar: THREE.Matrix4): DualUvUniforms {
+function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey, useUv1: boolean, rect: THREE.Vector4, minZ: number, minNormalZ: number, meshToAvatarBind: THREE.Matrix4): DualUvUniforms {
   const existing = material.userData.slDualUvUniforms as DualUvUniforms | undefined;
   if (existing) return existing;
 
@@ -125,8 +125,8 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
     uLocalOverlayMap: { value: null }, uLocalShimmerMap: { value: null },
     uHasLocalOverlay: { value: 0 }, uHasShimmerMap: { value: 0 },
     uUseExistingUv1: { value: useUv1 ? 1 : 0 }, uZoneRect: { value: rect.clone() },
-    uObjectToAvatar: { value: objectToAvatar.clone() },
-    uNormalToAvatar: { value: new THREE.Matrix3().getNormalMatrix(objectToAvatar) },
+    uMeshToAvatarBind: { value: meshToAvatarBind.clone() },
+    uMeshToAvatarNormal: { value: new THREE.Matrix3().getNormalMatrix(meshToAvatarBind) },
     uMinNormalZ: { value: minNormalZ }, uMinZ: { value: minZ },
     uOverlayOpacity: { value: 1 }, uOverlayRoughness: { value: zone === "head" ? 0.34 : 0.45 },
     uOverlayMetalness: { value: 0 }, uPearlIntensity: { value: 0 },
@@ -146,13 +146,13 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
 
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
-        uniform mat4 uObjectToAvatar;
-        uniform mat3 uNormalToAvatar;
+        uniform mat4 uMeshToAvatarBind;
+        uniform mat3 uMeshToAvatarNormal;
         varying vec3 vImagoBindPosition;
         varying vec3 vImagoBindNormal;
         ${uvVarying}`)
-      .replace("#include <begin_vertex>", `vImagoBindPosition = (uObjectToAvatar * vec4(position,1.0)).xyz;
-        vImagoBindNormal = normalize(uNormalToAvatar * normal);
+      .replace("#include <begin_vertex>", `vImagoBindPosition = (uMeshToAvatarBind * vec4(position,1.0)).xyz;
+        vImagoBindNormal = normalize(uMeshToAvatarNormal * normal);
         ${uvAssign}
         #include <begin_vertex>`);
 
@@ -162,7 +162,7 @@ function patchMaterial(material: THREE.MeshStandardMaterial, zone: DualUvZoneKey
         uniform sampler2D uLocalShimmerMap;
         uniform float uHasLocalOverlay; uniform float uHasShimmerMap;
         uniform float uUseExistingUv1; uniform vec4 uZoneRect;
-        uniform mat4 uObjectToAvatar; uniform mat3 uNormalToAvatar;
+        uniform mat4 uMeshToAvatarBind; uniform mat3 uMeshToAvatarNormal;
         uniform float uMinNormalZ; uniform float uMinZ;
         uniform float uOverlayOpacity; uniform float uOverlayRoughness;
         uniform float uOverlayMetalness; uniform float uPearlIntensity;
@@ -231,7 +231,7 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.material) return;
     const geometry = mesh.geometry as THREE.BufferGeometry;
-    const hasUv1 = Boolean(geometry.getAttribute("uv1"));
+    const hasUv1 = mesh.userData.slLocalUvChannel === "uv1" && Boolean(geometry.getAttribute("uv1"));
     if (hasUv1 && !geometry.getAttribute("aImagoUv1")) geometry.setAttribute("aImagoUv1", geometry.getAttribute("uv1"));
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const material of materials) {
@@ -244,8 +244,8 @@ export function attachSLDualUvSystem(root: THREE.Object3D, options: { isProcedur
       state.useExistingUv1 = state.useExistingUv1 || hasUv1;
       const { rect, minZ } = computeZoneRect(avatarBox, state.bounds);
       const rootInverse = root.matrixWorld.clone().invert();
-      const objectToAvatar = rootInverse.multiply(mesh.matrixWorld);
-      patchMaterial(material, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, objectToAvatar);
+      const meshToAvatarBind = rootInverse.multiply(mesh.matrixWorld);
+      patchMaterial(material, zone, hasUv1, rect, minZ, state.bounds.minNormalZ, meshToAvatarBind);
       state.materials.add(material);
     }
   });
