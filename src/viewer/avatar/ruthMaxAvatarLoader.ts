@@ -288,6 +288,45 @@ function mapSlBentoBones(root: THREE.Object3D): {
   return { bones, slBones: Object.fromEntries(slBoneMap), bentoBoneCount: slBoneMap.size, restQuats };
 }
 
+function logRuthMaxAssetProbe(
+  root: THREE.Object3D,
+  variant: RuthMaxVariant,
+  source: string,
+  sourceLabel: string,
+): void {
+  if (!import.meta.env?.DEV) return;
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const axis = (v: THREE.Vector3) => v.transformDirection(root.matrixWorld).toArray().map((n) => Number(n.toFixed(4)));
+  const meshes: Array<Record<string, unknown>> = [];
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const uv1 = mesh.geometry.getAttribute("uv1") as THREE.BufferAttribute | undefined;
+    let uv1Range: { min: [number, number]; max: [number, number] } | null = null;
+    if (uv1 && uv1.count > 0) {
+      const min = [Infinity, Infinity];
+      const max = [-Infinity, -Infinity];
+      for (let i = 0; i < uv1.count; i++) {
+        const u = uv1.getX(i), v = uv1.getY(i);
+        min[0] = Math.min(min[0], u); min[1] = Math.min(min[1], v);
+        max[0] = Math.max(max[0], u); max[1] = Math.max(max[1], v);
+      }
+      uv1Range = { min: min as [number, number], max: max as [number, number] };
+    }
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    meshes.push({ mesh: mesh.name || "(unnamed)", materials: mats.map((m) => m?.name || "(unnamed)"), hasUv1: Boolean(uv1), uv1Range });
+  });
+  console.info("[Imago][SLDualUV asset probe]", {
+    variant, source, sourceLabel,
+    bodyKind: source === "builtin-bento" ? "procedural-bento-unsupported" : "external-sl-uv-candidate",
+    avatarBounds: { min: box.min.toArray(), max: box.max.toArray(), size: size.toArray() },
+    avatarAxes: { localUpY: axis(new THREE.Vector3(0, 1, 0)), localForwardMinusZ: axis(new THREE.Vector3(0, 0, -1)), localForwardPlusZ: axis(new THREE.Vector3(0, 0, 1)) },
+    meshes,
+  });
+}
+
 function normalizeLoadedRuthMaxScene(
   rawScene: THREE.Object3D,
   variant: RuthMaxVariant,
@@ -424,6 +463,8 @@ function normalizeLoadedRuthMaxScene(
     }
   });
   root.add(wrapper);
+  root.updateMatrixWorld(true);
+  logRuthMaxAssetProbe(root, variant, source, sourceLabel);
   const dualUv = attachSLDualUvSystem(root);
 
   const { bones, restQuats } = mapSlBentoBones(rawScene);
