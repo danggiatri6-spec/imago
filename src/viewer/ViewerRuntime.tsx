@@ -641,14 +641,10 @@ export function ViewerRuntime({
     return () => { active = false; };
   }, []);
   const handleCreateMakeHumanSkin = async (file: File, name: string) => {
-    try {
-      const skin = await saveCustomMakeHumanSkin(file, name);
-      registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-      setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
-      setInteractionNotice(`已保存 Skin：${skin.name}。它现在出现在 My Skins 中；尚未自动穿戴。`);
-    } catch (error) {
-      setInteractionNotice(error instanceof Error ? `Skin 保存失败：${error.message}` : "Skin 保存失败，请重试。");
-    }
+    const skin = await saveCustomMakeHumanSkin(file, name);
+    registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
+    setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
+    setInteractionNotice(`已保存 Skin：${skin.name}。它已写入 Imago 云端账户；尚未自动穿戴。`);
   };
   const handleImportMakeHumanSkin = async (file: File) => {
     try {
@@ -6558,7 +6554,7 @@ export function ViewerRuntime({
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
-            onSaveSkin={(file, name) => { void handleCreateMakeHumanSkin(file, name); }}
+            onSaveSkin={(file, name) => handleCreateMakeHumanSkin(file, name)}
             onExportMakeHumanSkin={(id) => { void handleExportMakeHumanSkin(id); }}
             onImportMakeHumanSkin={(file) => { void handleImportMakeHumanSkin(file); }}
             savedCustomMakeHumanSkins={savedCustomMakeHumanSkins}
