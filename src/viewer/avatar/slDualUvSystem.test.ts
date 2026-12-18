@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { attachSLDualUvSystem } from "./slDualUvSystem";
 
-function makeZoneMesh(materialName = "1head") {
+function makeZoneMesh(materialName = "mat_head") {
   const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
   const material = new THREE.MeshStandardMaterial({ color: "#ffffff" });
   material.name = materialName;
@@ -16,7 +16,7 @@ describe("SL dual-UV bind-space isolation", () => {
     const root = new THREE.Group();
     const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
     const shared = new THREE.MeshStandardMaterial();
-    shared.name = "1head";
+    shared.name = "mat_head";
     const first = new THREE.Mesh(geometry, shared);
     const second = new THREE.Mesh(geometry, shared);
     first.position.set(0.1, 0.2, 0.3);
@@ -37,6 +37,21 @@ describe("SL dual-UV bind-space isolation", () => {
     expect(secondUniforms.uMeshToAvatarBind.value.elements[12]).toBeCloseTo(1.1);
     expect(firstUniforms.uMeshToAvatarNormal.value.elements).toHaveLength(9);
     expect(firstUniforms.uMeshToAvatarNormal.value.elements[0]).toBeCloseTo(0.5);
+    controller.dispose();
+  });
+
+  it("maps the verified Ruth2 v4 head, tank and shorts body material groups", () => {
+    const root = new THREE.Group();
+    const head = makeZoneMesh("mat_head");
+    const chest = makeZoneMesh("mat_tank");
+    const pelvis = makeZoneMesh("mat_shorts");
+    root.add(head.mesh, chest.mesh, pelvis.mesh);
+
+    const controller = attachSLDualUvSystem(root);
+    expect(controller.capabilities.zones.head).toBe(true);
+    expect(controller.capabilities.zones.chest).toBe(true);
+    expect(controller.capabilities.zones.pelvis).toBe(true);
+    expect(controller.capabilities.detectedSlots.map((slot) => slot.assignedZone)).toEqual(["head", "chest", "pelvis"]);
     controller.dispose();
   });
 
