@@ -986,9 +986,9 @@ export function VrmAvatar({
     ruthMaxRigRef.current = builtinRig;
     setRuthMaxRig(builtinRig);
     onMetaLoaded?.({
-      title: effectiveRuthMaxVariant === "ruth2v4" ? "Ruth2 v4 (SL Bento / BoM)" : `RuthAndRoth/Max (${effectiveRuthMaxVariant})`,
+      title: builtinRig.sourceLabel,
       version: "unknown",
-      authors: [RUTH_MAX_GITHUB_REPO],
+      authors: [effectiveRuthMaxVariant === "ruth2v4" ? "RuthAndRoth/Ruth2" : RUTH_MAX_GITHUB_REPO],
     });
     onStateChange?.("loaded");
 
