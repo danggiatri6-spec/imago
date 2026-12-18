@@ -76,20 +76,28 @@ Suspending an account immediately blocks authenticated requests and revokes its 
 
 ## Railway deployment
 
-The repository includes a Dockerfile and `railway.toml` for deploying the independent Imago API from the repository root.
+The repository includes `backend/Dockerfile`, a standalone migration binary, and a migration runner. Configure the Railway service in its dashboard as follows (do not add a `railway.toml`: Railway has deprecated Config as Code for new services):
 
 1. Create a Railway project and add a PostgreSQL service.
-2. Add a service from this GitHub repository. Keep the service root at the repository root so Railway can read `railway.toml` and `backend/Dockerfile`.
-3. Add the following variables to the API service:
-   - `IMAGO_DATABASE_URL`: reference the PostgreSQL service's connection URL (Railway commonly exposes it as `DATABASE_URL`; map that value to this variable).
+2. Add a service from this GitHub repository. Keep the service root directory at `/`.
+3. In the API service build settings, select Dockerfile and set its path to `backend/Dockerfile`.
+4. Set the deploy settings:
+   - Pre-deploy command: `/app/imago-migrate`
+   - Start command: `/app/imago-api`
+   - Healthcheck path: `/readyz`
+   - Restart policy: `ON_FAILURE`
+5. Add these API service variables:
+   - `IMAGO_DATABASE_URL`: reference the PostgreSQL service's private connection URL (Railway commonly exposes it as `DATABASE_URL`; map that value to this variable).
    - `IMAGO_COOKIE_SECURE=true`
-   - `IMAGO_COOKIE_SAME_SITE=Lax` when the app and API are same-site.
-   - `IMAGO_ALLOWED_ORIGIN`: exact deployed Imago web origin when using a separate origin.
+   - `IMAGO_COOKIE_SAME_SITE=None` for the current GitHub Pages origin plus a Railway API domain, because these are cross-site.
+   - `IMAGO_ALLOWED_ORIGIN=https://danggiatri6-spec.github.io` (the exact web origin; do not include the `/imago/` path).
    - `IMAGO_ADMIN_BOOTSTRAP_TOKEN`: a long random one-time secret for first-admin bootstrap; remove it after bootstrap.
-4. Deploy. Railway runs `/app/imago-migrate` as the pre-deploy command. It applies the embedded SQL migrations in filename order and records each completed migration in `imago_schema_migrations`; a PostgreSQL advisory lock prevents concurrent migration runs.
-5. The API listens on Railway's assigned `PORT` (or `IMAGO_HTTP_ADDR` if explicitly set). Railway checks `/readyz`, which verifies database connectivity.
-6. Copy the public API URL into the GitHub repository Actions variable `VITE_API_BASE_URL`, then redeploy the Pages workflow.
+6. Deploy. The pre-deploy command applies embedded SQL migrations in filename order and records each completed migration in `imago_schema_migrations`; a PostgreSQL advisory lock prevents concurrent migration runs.
+7. The API listens on Railway's assigned `PORT` (or `IMAGO_HTTP_ADDR` if explicitly set). The `/readyz` healthcheck verifies database connectivity.
+8. Copy the public API URL into the GitHub repository Actions variable `VITE_API_BASE_URL`, then redeploy the Pages workflow.
+
+Important browser limitation: a GitHub Pages site on `github.io` calling an API on `railway.app` uses a cross-site cookie. `SameSite=None; Secure` is required, but browsers that block third-party cookies may still reject the session cookie. For reliable production login, use a custom domain with the web app and API on the same registrable domain (for example, `app.example.com` and `api.example.com`) or change the authentication transport to a first-party token flow. Do not assume the default Pages/Railway hostnames guarantee persistent browser sessions.
 
 Use a dedicated Imago PostgreSQL database. Never point `IMAGO_DATABASE_URL` at an InRealm database. The API image runs as a non-root user. The migration command is idempotent and only applies files not already recorded in the Imago migration ledger.
 
-This deployment wiring does not by itself make the service production-ready. Email verification, rate limiting, password reset, CSRF/origin hardening for genuinely cross-site deployments, and operational monitoring remain outstanding as listed above.
+This deployment wiring does not by itself make the service production-ready. Email verification, rate limiting, password reset, CSRF/origin hardening, and operational monitoring remain outstanding as listed above.
