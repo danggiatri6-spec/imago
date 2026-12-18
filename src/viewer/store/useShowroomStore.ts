@@ -179,7 +179,7 @@ let state: ShowroomState = {
   platform: "desktop",
   permissions: resolveParcelPermissions("player"),
   activeRig: "sl-bento",
-  ruthMaxVariant: "max",
+  ruthMaxVariant: "ruth2v4",
   activeBooth: "skin-shape-hall",
   boothHistory: ["skin-shape-hall"],
   boothHistoryIndex: 0,
