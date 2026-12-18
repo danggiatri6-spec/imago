@@ -49,3 +49,24 @@ func TestBootstrapRejectsWrongSecretBeforeDatabaseAccess(t *testing.T) {
 	h.bootstrap(res, req)
 	if res.Code != 401 { t.Fatalf("expected unauthorized 401, got %d",res.Code) }
 }
+
+func TestAdminAccountsCannotBeModifiedThroughUserManagement(t *testing.T) {
+	if canModifyAccount("admin") { t.Fatal("admin accounts must not be demoted or suspended through user management") }
+	if !canModifyAccount("creator") || !canModifyAccount("player") { t.Fatal("creator and player accounts must remain manageable") }
+}
+
+func TestValidEmail(t *testing.T) {
+	for _, ok := range []string{"user@example.com","first.last+tag@sub.example.org"} {
+		if !validEmail(ok) { t.Fatalf("valid email %q rejected", ok) }
+	}
+	for _, bad := range []string{"", "user@example.com ", "User <user@example.com>", "not-an-email", "a@b", strings.Repeat("a", 250)+"@example.com"} {
+		if validEmail(bad) { t.Fatalf("invalid email %q accepted", bad) }
+	}
+}
+
+func TestIsUUID(t *testing.T) {
+	if !isUUID("2f7d6a1e-3c4b-4a5d-9e8f-0a1b2c3d4e5f") { t.Fatal("valid UUID rejected") }
+	for _, bad := range []string{"", "not-a-uuid", "2f7d6a1e-3c4b-4a5d-9e8f-0a1b2c3d4e5", "2f7d6a1e-3c4b-4a5d-9e8f-0a1b2c3d4e5g"} {
+		if isUUID(bad) { t.Fatalf("invalid UUID %q accepted", bad) }
+	}
+}

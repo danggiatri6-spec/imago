@@ -112,8 +112,22 @@ func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 }
 func (h *Handler) find(ctx context.Context,id,owner string)(Shape,error){
 	var s Shape
+	if !isUUID(id){return s,pgx.ErrNoRows}
 	err:=h.DB.QueryRow(ctx,`SELECT id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at,storage_key FROM imago_shapes WHERE id=$1 AND owner_user_id=$2`,id,owner).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.Format,&s.FileName,&s.ContentType,&s.Size,&s.MeshCount,&s.VertexCount,&s.TriangleCount,&s.CreatedAt,&s.UpdatedAt,&s.StorageKey)
 	return s,err
+}
+func isUUID(s string)bool{
+	if len(s)!=36{return false}
+	for i:=0;i<36;i++{
+		c:=s[i]
+		switch i{
+		case 8,13,18,23:
+			if c!='-'{return false}
+		default:
+			if !((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')){return false}
+		}
+	}
+	return true
 }
 func (h *Handler) objectRequest(ctx context.Context,method,key string,body []byte,contentType string)error{_,err:=h.objectRequestBytes(ctx,method,key,body,contentType);return err}
 func (h *Handler) objectRequestBytes(ctx context.Context,method,key string,body []byte,contentType string)([]byte,error){
