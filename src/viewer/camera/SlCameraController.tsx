@@ -15,6 +15,7 @@ import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "..
 import { VrmAvatar } from "../avatar/VrmAvatar";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
+import type { DualUvCapabilities, SLDualUvController } from "../avatar/slDualUvSystem";
 import type { VrmLiveFaceState } from "../avatar/expressionPackLibrary";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
 import {
@@ -94,6 +95,7 @@ export interface SlCameraControllerProps {
   onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
   onVrmStateChange?: (state: AssetLoadState, error?: string) => void;
   onVrmaStateChange?: (state: AssetLoadState, clipName?: string, error?: string) => void;
+  onDualUvControllerChange?: (controller: SLDualUvController | null, capabilities: DualUvCapabilities | null) => void;
   bodyShape?: { heightScale: number; widthScale: number };
   onSelfAvatarClick?: () => void;
   panoramaZoomRequest?: { factor: number; resetPos?: SceneVector3; nonce: number } | null;
@@ -208,6 +210,7 @@ export function SlCameraController({
   onNativeWearablesDetected,
   onVrmStateChange,
   onVrmaStateChange,
+  onDualUvControllerChange,
   bodyShape,
   onSelfAvatarClick,
   panoramaZoomRequest = null,
@@ -1274,6 +1277,7 @@ export function SlCameraController({
             onNativeWearablesDetected={onNativeWearablesDetected}
             onStateChange={onVrmStateChange}
             onVrmaStateChange={onVrmaStateChange}
+            onDualUvControllerChange={onDualUvControllerChange}
           />
         </group>
       </group>
