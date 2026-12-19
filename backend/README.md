@@ -23,6 +23,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0006_imago_skins.sql`
 - `migrations/0007_imago_spaces_occupancy.sql`
 - `migrations/0008_imago_skins_object_storage.sql`
+- `migrations/0009_imago_auth_rate_limits.sql`
 
 ## Authentication API
 
@@ -54,7 +55,7 @@ Player write requests are rejected server-side. The project owner is always take
 
 ## Current limitations
 
-Email verification, login/register rate limiting, password reset, CSRF/origin policy for cross-site deployments, payment webhook verification, per-account asset quotas/abuse controls, and cleanup worker execution are not yet implemented. Do not expose this service as production-ready until these controls and deployment hardening are complete.
+Email verification, password reset, payment webhook verification, per-account asset quotas/abuse controls, and cleanup worker execution are not yet implemented. Login/register attempts are throttled persistently per normalized email key (login: 10 per 15 minutes; registration: 3 per hour); raw email addresses are not stored in the limiter table. Mutation endpoints reject cross-site Fetch Metadata and require an exact configured Origin when the browser sends one. Set `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin; requests with an Origin header are rejected when this setting is empty. This is defense-in-depth, not a substitute for email verification or production security review. Do not expose this service as production-ready until these controls and deployment hardening are complete.
 
 
 ### Frontend account configuration
