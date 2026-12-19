@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-
 )
 
 // checkRateLimit stores only a one-way hash of the normalized account key.
@@ -19,7 +18,7 @@ func (s *Service) checkRateLimit(w http.ResponseWriter, r *http.Request, action,
 		VALUES ($1, $2, now(), 1)
 		ON CONFLICT (action, key_hash) DO UPDATE SET
 			attempts = CASE
-				WHEN imago_auth_rate_limits.window_started_at <= now() - ($3 * interval '1 second') THEN 1
+				WHEN imago_auth_rate_limits.window_started_at <= now() - make_interval(secs => $3::double precision) THEN 1
 				ELSE imago_auth_rate_limits.attempts + 1
 			END,
 			window_started_at = CASE
@@ -32,6 +31,8 @@ func (s *Service) checkRateLimit(w http.ResponseWriter, r *http.Request, action,
 		writeError(w, http.StatusServiceUnavailable, "authentication temporarily unavailable")
 		return false
 	}
+	// Prune expired keys so random-email attempts cannot grow the table forever.
+	_, _ = s.DB.Exec(r.Context(), `DELETE FROM imago_auth_rate_limits WHERE window_started_at < now() - interval '1 day'`)
 	if attempts > limit {
 		retry := int(time.Until(started.Add(window)).Seconds())
 		if retry < 1 { retry = 1 }
