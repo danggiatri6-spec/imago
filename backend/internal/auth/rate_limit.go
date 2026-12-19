@@ -24,7 +24,8 @@ func (s *Service) checkRateLimit(w http.ResponseWriter, r *http.Request, action,
 			window_started_at = CASE
 				WHEN imago_auth_rate_limits.window_started_at <= now() - make_interval(secs => $3::double precision) THEN now()
 				ELSE imago_auth_rate_limits.window_started_at
-			END
+			END,
+			updated_at = now()
 		RETURNING attempts, window_started_at
 	`, action, key[:], int64(window.Seconds())).Scan(&attempts, &started)
 	if err != nil {
