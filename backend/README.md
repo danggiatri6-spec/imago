@@ -54,7 +54,7 @@ Player write requests are rejected server-side. The project owner is always take
 
 ## Current limitations
 
-Email verification, login/register rate limiting, password reset, CSRF/origin policy for cross-site deployments, payment webhook verification, asset upload authorization, and cleanup worker execution are not yet implemented. Do not expose this service as production-ready until these controls and deployment hardening are complete.
+Email verification, login/register rate limiting, password reset, CSRF/origin policy for cross-site deployments, payment webhook verification, per-account asset quotas/abuse controls, and cleanup worker execution are not yet implemented. Do not expose this service as production-ready until these controls and deployment hardening are complete.
 
 
 ### Frontend account configuration
@@ -128,7 +128,7 @@ Apply `0005_imago_shapes.sql` after the previous Imago migrations. The API expos
 - `GET /api/shapes/{id}/file`: download a Shape owned by the signed-in user.
 - `DELETE /api/shapes/{id}`: delete the user's Shape and cloud object.
 
-Uploads are limited to 100 MB. The object bucket must remain private; browser access is proxied through the authenticated Imago API. Cloud storage credentials and bucket provisioning are deployment requirements; the API returns 503 for upload/download when storage is not configured. Shape metadata is only inserted after a successful object upload, and a failed metadata insert triggers best-effort object cleanup.
+Uploads are limited to 100 MB. Player accounts can list/download their own assets but cannot upload, replace, or delete; Creator and Admin roles can write assets. The object bucket must remain private; browser access is proxied through the authenticated Imago API. Cloud storage credentials and bucket provisioning are deployment requirements; the API returns 503 for upload/download when storage is not configured. Shape metadata is only inserted after a successful object upload, and a failed metadata insert triggers best-effort object cleanup.
 
 
 ## Cloud MakeHuman Skins
