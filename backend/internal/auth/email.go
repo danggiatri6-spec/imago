@@ -81,7 +81,7 @@ func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
 	err = tx.QueryRow(r.Context(), `SELECT user_id::text FROM imago_email_verification_tokens WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>now() FOR UPDATE`, sum[:]).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) { s.redirectVerification(w, r, false); return }
 	if err != nil { writeError(w, 500, "could not verify email"); return }
-	if _, err = tx.Exec(r.Context(), `UPDATE imago_email_verification_tokens SET consumed_at=now() WHERE token_hash=$1`, sum[:]); err != nil {
+	if _, err = tx.Exec(r.Context(), `UPDATE imago_email_verification_tokens SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL`, userID); err != nil {
 		writeError(w, 500, "could not verify email"); return
 	}
 	if _, err = tx.Exec(r.Context(), `UPDATE imago_users SET email_verified_at=COALESCE(email_verified_at,now()),updated_at=now() WHERE id=$1`, userID); err != nil {
