@@ -63,7 +63,7 @@ func main() {
 	projectHandler.RegisterRoutes(mux, authService.Require)
 	shapeHandler := shapes.NewHandler(db)
 	shapeHandler.RegisterRoutes(mux, authService.Require)
-	skinHandler := &skins.Handler{DB: db}
+	skinHandler := skins.NewHandler(db)
 	skinHandler.RegisterRoutes(mux, authService.Require)
 	spaceHandler, err := spaces.NewHandler(db)
 	if err != nil { log.Fatalf("billing configuration: %v", err) }
