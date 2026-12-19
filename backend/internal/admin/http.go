@@ -70,7 +70,7 @@ func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
 	var count int
 	if err = tx.QueryRow(r.Context(), "SELECT count(*) FROM imago_users WHERE account_role='admin'").Scan(&count); err != nil { fail(w, 500, "database unavailable"); return }
 	if count != 0 { fail(w, http.StatusConflict, "an Imago admin already exists; bootstrap is closed"); return }
-	_, err = tx.Exec(r.Context(), "INSERT INTO imago_users(id,email,password_hash,display_name,account_role,account_status) VALUES($1,$2,$3,$4,'admin','active')", id, email, hash, displayName)
+	_, err = tx.Exec(r.Context(), "INSERT INTO imago_users(id,email,password_hash,display_name,account_role,account_status,email_verified_at) VALUES($1,$2,$3,$4,'admin','active',now())", id, email, hash, displayName)
 	if err != nil { fail(w, 500, "could not create admin"); return }
 	if err = tx.Commit(r.Context()); err != nil { fail(w, 500, "could not create admin"); return }
 	writeJSON(w, http.StatusCreated, map[string]string{"id": id, "email": email, "role": "admin", "message": "Admin created. Sign in through /api/auth/login."})
