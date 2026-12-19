@@ -44,3 +44,13 @@ func TestCSRFMiddlewareRejectsCrossSiteWithoutOrigin(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden { t.Fatalf("expected forbidden, got %d", rec.Code) }
 }
+
+func TestCSRFMiddlewareRejectsMutationWithoutOriginMetadata(t *testing.T) {
+	h := csrfMiddleware("https://app.example.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodPost, "/api/resource", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden { t.Fatalf("expected forbidden, got %d", rec.Code) }
+}
