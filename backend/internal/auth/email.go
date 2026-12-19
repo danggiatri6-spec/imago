@@ -20,7 +20,13 @@ import (
 func (s *Service) mailConfigured() bool {
 	return strings.TrimSpace(s.ResendAPIKey) != "" &&
 		strings.TrimSpace(s.ResendFromEmail) != "" &&
-		strings.TrimSpace(s.PublicAPIURL) != ""
+		safeHTTPSBase(s.PublicAPIURL)
+}
+
+func safeHTTPSBase(raw string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	return err == nil && parsed.Scheme == "https" && parsed.Hostname() != "" &&
+		parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == ""
 }
 
 func (s *Service) sendVerificationEmail(ctx context.Context, email, token string) error {
@@ -124,7 +130,7 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) redirectVerification(w http.ResponseWriter, r *http.Request, success bool) {
-	if s.PublicWebURL == "" {
+	if !safeHTTPSBase(s.PublicWebURL) {
 		status := "failed"
 		if success { status = "verified" }
 		writeJSON(w, http.StatusOK, map[string]string{"status":status})
