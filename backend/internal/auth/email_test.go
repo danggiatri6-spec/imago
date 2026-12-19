@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -23,4 +24,17 @@ func TestVerificationRedirectUsesConfiguredWebOrigin(t *testing.T) {
 	if got := rec.Header().Get("Location"); got != "https://app.example.com/?email_verified=1" {
 		t.Fatalf("unexpected redirect target: %s", got)
 	}
+}
+
+func TestVerificationPromptDoesNotConsumeTokenOnGET(t *testing.T) {
+	s := &Service{}
+	rec := httptest.NewRecorder()
+	token := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	req := httptest.NewRequest("GET", "https://api.example.com/api/auth/verify-email?token="+token, nil)
+	s.verificationPrompt(rec, req)
+	if rec.Code != 200 { t.Fatalf("expected confirmation page, got %d", rec.Code) }
+	if !strings.Contains(rec.Body.String(), token) || !strings.Contains(rec.Body.String(), "method=\"post\"") {
+		t.Fatal("verification page must require explicit POST confirmation")
+	}
+	if rec.Header().Get("Referrer-Policy") != "no-referrer" { t.Fatal("verification page must suppress referrer") }
 }
