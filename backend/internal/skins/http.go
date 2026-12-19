@@ -56,6 +56,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context())
 	if !ok { skinError(w,http.StatusUnauthorized,"authentication required"); return }
+	if !auth.CanWriteAssets(u.EffectiveRole) { skinError(w,403,"Creator or Admin role required"); return }
 	r.Body = http.MaxBytesReader(w,r.Body,maxSkinPackageBytes+(1<<20))
 	if err := r.ParseMultipartForm(2<<20); err != nil { skinError(w,400,"invalid Skin upload or package exceeds 22 MB"); return }
 	if r.MultipartForm != nil { defer r.MultipartForm.RemoveAll() }
@@ -95,6 +96,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context())
 	if !ok { skinError(w,401,"authentication required"); return }
+	if !auth.CanWriteAssets(u.EffectiveRole) { skinError(w,403,"Creator or Admin role required"); return }
 	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID)
 	if err!=nil { skinError(w,500,"could not delete Skin"); return }
 	if tag.RowsAffected()==0 { skinError(w,404,"Skin not found"); return }
