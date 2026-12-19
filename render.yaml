@@ -36,8 +36,7 @@ services:
   - type: web
     name: imago-web
     runtime: static
-    plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm exec vite build
     staticPublishPath: ./dist
     autoDeploy: false
     envVars:
