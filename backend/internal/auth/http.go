@@ -48,7 +48,8 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/register", s.register)
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
-	mux.HandleFunc("GET /api/auth/verify-email", s.verifyEmail)
+	mux.HandleFunc("GET /api/auth/verify-email", s.verificationPrompt)
+	mux.HandleFunc("POST /api/auth/verify-email", s.verifyEmail)
 	mux.HandleFunc("POST /api/auth/resend-verification", s.resendVerification)
 	mux.Handle("GET /api/auth/me", s.Require(http.HandlerFunc(s.me)))
 }
