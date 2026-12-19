@@ -1,0 +1,119 @@
+package auth
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+func (s *Service) mailConfigured() bool {
+	return strings.TrimSpace(s.ResendAPIKey) != "" &&
+		strings.TrimSpace(s.ResendFromEmail) != "" &&
+		strings.TrimSpace(s.PublicAPIURL) != ""
+}
+
+func (s *Service) sendVerificationEmail(ctx context.Context, email, token string) error {
+	if !s.mailConfigured() { return errors.New("email delivery is not configured") }
+	verifyURL := strings.TrimRight(s.PublicAPIURL, "/") + "/api/auth/verify-email?token=" + url.QueryEscape(token)
+	payload := map[string]any{
+		"from": s.ResendFromEmail,
+		"to": []string{email},
+		"subject": "Verify your Imago account",
+		"text": "Verify your Imago account using this one-time link (valid for 24 hours): " + verifyURL,
+		"html": fmt.Sprintf("<p>Welcome to Imago.</p><p><a href=\"%s\">Verify your email address</a></p><p>This one-time link expires in 24 hours.</p>", verifyURL),
+	}
+	body, err := json.Marshal(payload)
+	if err != nil { return err }
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.resend.com/emails", bytes.NewReader(body))
+	if err != nil { return err }
+	req.Header.Set("Authorization", "Bearer "+s.ResendAPIKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := (&http.Client{Timeout: 12 * time.Second}).Do(req)
+	if err != nil { return err }
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		response, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return fmt.Errorf("email provider returned %s: %s", resp.Status, strings.TrimSpace(string(response)))
+	}
+	return nil
+}
+
+func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	token := strings.TrimSpace(r.URL.Query().Get("token"))
+	if len(token) != 64 { s.redirectVerification(w, r, false); return }
+	sum := sha256.Sum256([]byte(token))
+	tx, err := s.DB.Begin(r.Context())
+	if err != nil { writeError(w, 500, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	var userID string
+	err = tx.QueryRow(r.Context(), `SELECT user_id::text FROM imago_email_verification_tokens WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>now() FOR UPDATE`, sum[:]).Scan(&userID)
+	if errors.Is(err, pgx.ErrNoRows) { s.redirectVerification(w, r, false); return }
+	if err != nil { writeError(w, 500, "could not verify email"); return }
+	if _, err = tx.Exec(r.Context(), `UPDATE imago_email_verification_tokens SET consumed_at=now() WHERE token_hash=$1`, sum[:]); err != nil {
+		writeError(w, 500, "could not verify email"); return
+	}
+	if _, err = tx.Exec(r.Context(), `UPDATE imago_users SET email_verified_at=COALESCE(email_verified_at,now()),updated_at=now() WHERE id=$1`, userID); err != nil {
+		writeError(w, 500, "could not verify email"); return
+	}
+	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not verify email"); return }
+	s.redirectVerification(w, r, true)
+}
+
+func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
+	var in struct { Email string `json:"email"` }
+	if !decode(w, r, &in) { return }
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if !validEmail(email) { writeError(w, 400, "invalid email"); return }
+	if !s.checkRateLimit(w, r, "register", "resend:"+email, 3, time.Hour) { return }
+	if !s.mailConfigured() { writeError(w, 503, "email delivery is not configured"); return }
+	var userID string
+	var verifiedAt *time.Time
+	err := s.DB.QueryRow(r.Context(), `SELECT id::text,email_verified_at FROM imago_users WHERE email=$1`, email).Scan(&userID,&verifiedAt)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && verifiedAt != nil) {
+		writeJSON(w, http.StatusAccepted, map[string]string{"status":"verification_if_needed","message":"If the account needs verification, an email will be sent."})
+		return
+	}
+	if err != nil { writeError(w, 500, "database unavailable"); return }
+	raw, hash, err := newToken()
+	if err != nil { writeError(w, 500, "could not create verification token"); return }
+	tx, err := s.DB.Begin(r.Context())
+	if err != nil { writeError(w, 500, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	if _, err = tx.Exec(r.Context(), `UPDATE imago_email_verification_tokens SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL`, userID); err != nil {
+		writeError(w, 500, "could not refresh verification token"); return
+	}
+	if _, err = tx.Exec(r.Context(), `INSERT INTO imago_email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')`, hash, userID); err != nil {
+		writeError(w, 500, "could not create verification token"); return
+	}
+	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create verification token"); return }
+	if err = s.sendVerificationEmail(r.Context(), email, raw); err != nil {
+		writeError(w, http.StatusBadGateway, "email delivery failed; try again later")
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status":"verification_if_needed","message":"If the account needs verification, an email will be sent."})
+}
+
+func (s *Service) redirectVerification(w http.ResponseWriter, r *http.Request, success bool) {
+	if s.PublicWebURL == "" {
+		status := "failed"
+		if success { status = "verified" }
+		writeJSON(w, http.StatusOK, map[string]string{"status":status})
+		return
+	}
+	result := "0"
+	if success { result = "1" }
+	target := strings.TrimRight(s.PublicWebURL, "/") + "/?email_verified=" + result
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
