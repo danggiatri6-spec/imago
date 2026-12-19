@@ -1,0 +1,14 @@
+# The API image only copies backend/ sources. Keep the Render Docker build
+# context small by excluding the static frontend, large avatar assets and
+# local build output.
+.git
+.github
+node_modules
+dist
+dist-single-canvas
+public
+src
+docs
+e2e
+scripts
+public-html

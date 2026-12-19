@@ -8,10 +8,18 @@ import (
 // csrfMiddleware protects cookie-authenticated mutations using browser-generated
 // Fetch Metadata plus an exact Origin allow-list. It intentionally does not
 // infer client identity from proxy headers.
+//
+// A mutation whose Origin header is present must match IMAGO_ALLOWED_ORIGIN
+// exactly. This also covers hosts where the web app and the API are separate
+// sites rather than same-site siblings (for example two *.onrender.com services,
+// because onrender.com is a public suffix). Browsers cannot forge the Origin
+// header on cross-site requests, so an exact allow-list match remains a strong
+// CSRF control.
 func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && r.URL.Path == "/api/auth/verify-email" {
-			// This endpoint is protected by a one-time 256-bit email token, not a session cookie.
+		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap") {
+			// These endpoints are protected by one-time high-entropy tokens
+			// (email verification token / admin bootstrap token), not by a session cookie.
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -22,16 +30,20 @@ func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 			return
 		}
 
-		if strings.EqualFold(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")), "cross-site") {
-			http.Error(w, "cross-site request rejected", http.StatusForbidden)
-			return
-		}
-		if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+		allowedOrigin = strings.TrimSpace(allowedOrigin)
+		origin := strings.TrimSpace(r.Header.Get("Origin"))
+		fetchSite := strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))
+		if origin != "" {
 			if allowedOrigin == "" || origin != allowedOrigin {
 				http.Error(w, "origin not allowed", http.StatusForbidden)
 				return
 			}
-		} else if strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")) == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// No Origin header (for example older same-origin form submissions):
+		// require Fetch Metadata that is not cross-site.
+		if fetchSite == "" || strings.EqualFold(fetchSite, "cross-site") {
 			http.Error(w, "origin metadata required", http.StatusForbidden)
 			return
 		}

@@ -18,8 +18,13 @@ services:
         sync: false
       - key: IMAGO_COOKIE_SECURE
         value: "true"
+      # onrender.com is in the Public Suffix List, so imago-web.onrender.com and
+      # imago-api.onrender.com are different sites in browsers. SameSite=Lax would
+      # never be sent on the frontend's fetch() calls; None (with Secure=true) is
+      # required on free *.onrender.com until both services share a custom domain.
+      # Switch back to Lax once the app and API are served from one registrable domain.
       - key: IMAGO_COOKIE_SAME_SITE
-        value: Lax
+        value: None
       - key: IMAGO_ADMIN_BOOTSTRAP_TOKEN
         sync: false
       - key: RESEND_API_KEY
@@ -44,7 +49,7 @@ services:
   - type: web
     name: imago-web
     runtime: static
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm exec vite build
+    buildCommand: COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack enable && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install --frozen-lockfile && pnpm exec vite build
     staticPublishPath: ./dist
     autoDeploy: false
     envVars:
