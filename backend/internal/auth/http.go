@@ -27,6 +27,10 @@ type Service struct {
 	CookieSecure bool
 	CookieSameSite http.SameSite
 	SessionTTL time.Duration
+	ResendAPIKey string
+	ResendFromEmail string
+	PublicAPIURL string
+	PublicWebURL string
 }
 
 type User struct {
@@ -44,6 +48,8 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/register", s.register)
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
+	mux.HandleFunc("GET /api/auth/verify-email", s.verifyEmail)
+	mux.HandleFunc("POST /api/auth/resend-verification", s.resendVerification)
 	mux.Handle("GET /api/auth/me", s.Require(http.HandlerFunc(s.me)))
 }
 
@@ -53,6 +59,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if !validEmail(email) { writeError(w, 400, "invalid email"); return }
 	if !s.checkRateLimit(w, r, "register", email, 3, time.Hour) { return }
+	if !s.mailConfigured() { writeError(w, http.StatusServiceUnavailable, "email delivery is not configured"); return }
 	displayName := strings.TrimSpace(in.DisplayName)
 	if n := utf8.RuneCountInString(displayName); n < 2 || n > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
 	if len(in.Password) < 12 || len(in.Password) > 72 { writeError(w, 400, "password must be 12-72 bytes"); return }
@@ -76,12 +83,15 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		_, err = tx.Exec(r.Context(), `INSERT INTO imago_creator_entitlements(user_id,trial_started_at,trial_ends_at) VALUES($1,$2,$3)`, userID, now, now.Add(7*24*time.Hour))
 		if err != nil { writeError(w, 500, "could not start creator trial"); return }
 	}
-	raw, tokenHash, err := newToken()
-	if err != nil { writeError(w, 500, "could not create session"); return }
-	if err = s.insertSession(r.Context(), tx, userID, tokenHash); err != nil { writeError(w, 500, "could not create session"); return }
+	rawToken, tokenHash, err := newToken()
+	if err != nil { writeError(w, 500, "could not create verification token"); return }
+	if _, err = tx.Exec(r.Context(), `INSERT INTO imago_email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')`, tokenHash, userID); err != nil { writeError(w, 500, "could not create verification token"); return }
 	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create account"); return }
-	s.setCookie(w, raw)
-	writeJSON(w, 201, User{ID:userID, Email:email, DisplayName:displayName, AccountRole:role, EffectiveRole:role, AccountStatus:"active"})
+	if err = s.sendVerificationEmail(r.Context(), email, rawToken); err != nil {
+		writeError(w, http.StatusBadGateway, "account created; email delivery failed, request another verification email")
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status":"verification_required","message":"Check your email to verify your account before signing in."})
 }
 
 var dummyPasswordHash = func() []byte {
@@ -96,7 +106,8 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if !s.checkRateLimit(w, r, "login", email, 10, 15*time.Minute) { return }
 	var id, hash string
-	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash FROM imago_users WHERE email=$1`, email).Scan(&id,&hash)
+	var verifiedAt *time.Time
+	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash,email_verified_at FROM imago_users WHERE email=$1`, email).Scan(&id,&hash,&verifiedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Burn a comparable bcrypt comparison so account existence is not exposed by timing.
 		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(in.Password))
@@ -104,6 +115,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil { writeError(w, 500, "database unavailable"); return }
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil { writeError(w, 401, "invalid email or password"); return }
+	if verifiedAt == nil { writeError(w, http.StatusForbidden, "email verification required"); return }
 	raw, tokenHash, err := newToken()
 	if err != nil { writeError(w, 500, "could not create session"); return }
 	tx, err := s.DB.Begin(r.Context())
