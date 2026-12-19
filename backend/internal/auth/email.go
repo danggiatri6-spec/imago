@@ -112,8 +112,11 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeError(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
 	var lockedUserID string
-	if err = tx.QueryRow(r.Context(), `SELECT id::text FROM imago_users WHERE id=$1 FOR UPDATE`, userID).Scan(&lockedUserID); err != nil {
-		writeError(w, 500, "could not refresh verification token"); return
+	if err = tx.QueryRow(r.Context(), `SELECT id::text FROM imago_users WHERE id=$1 AND email_verified_at IS NULL FOR UPDATE`, userID).Scan(&lockedUserID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeJSON(w, http.StatusAccepted, map[string]string{"status":"verification_if_needed","message":"If the account needs verification, an email will be sent."})
+		} else { writeError(w, 500, "could not refresh verification token") }
+		return
 	}
 	if _, err = tx.Exec(r.Context(), `UPDATE imago_email_verification_tokens SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL`, userID); err != nil {
 		writeError(w, 500, "could not refresh verification token"); return
