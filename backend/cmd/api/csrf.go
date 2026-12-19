@@ -10,6 +10,11 @@ import (
 // infer client identity from proxy headers.
 func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/auth/verify-email" {
+			// This endpoint is protected by a one-time 256-bit email token, not a session cookie.
+			next.ServeHTTP(w, r)
+			return
+		}
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 		default:
