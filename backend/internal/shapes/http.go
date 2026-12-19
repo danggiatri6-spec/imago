@@ -71,6 +71,7 @@ func (h *Handler) list(w http.ResponseWriter,r *http.Request) {
 }
 func (h *Handler) upload(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{writeError(w,401,"authentication required");return}
+	if !auth.CanWriteAssets(u.EffectiveRole) { writeError(w,403,"Creator or Admin role required"); return }
 	if !h.configured(){writeError(w,503,"cloud object storage is not configured");return}
 	r.Body=http.MaxBytesReader(w,r.Body,maxShapeBytes+(1<<20))
 	if err:=r.ParseMultipartForm(8<<20);err!=nil{writeError(w,400,"invalid multipart upload or file exceeds 100 MB");return}
@@ -104,6 +105,7 @@ func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 }
 func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{writeError(w,401,"authentication required");return}
+	if !auth.CanWriteAssets(u.EffectiveRole) { writeError(w,403,"Creator or Admin role required"); return }
 	if !h.configured(){writeError(w,503,"cloud object storage is not configured");return}
 	s,err:=h.find(r.Context(),r.PathValue("id"),u.ID);if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Shape not found");return};if err!=nil{writeError(w,500,"could not load Shape");return}
 	if h.configured(){if err:=h.objectRequest(r.Context(),http.MethodDelete,s.StorageKey,nil,"");err!=nil{writeError(w,502,"cloud storage delete failed");return}}
