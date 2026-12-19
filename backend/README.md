@@ -168,4 +168,4 @@ Important browser limitation: a GitHub Pages site on `github.io` calling an API 
 
 Use a dedicated Imago PostgreSQL database. Never point `IMAGO_DATABASE_URL` at an InRealm database. The API image runs as a non-root user. The migration command is idempotent and only applies files not already recorded in the Imago migration ledger.
 
-This deployment wiring does not by itself make the service production-ready. Email verification, rate limiting, password reset, CSRF/origin hardening, and operational monitoring remain outstanding as listed above.
+This deployment wiring does not by itself make the service production-ready. Password reset, payment webhook verification, per-account asset quotas/abuse controls, cleanup worker execution, and operational monitoring remain outstanding. New registrations require Resend email verification; login/register throttling and CSRF/Origin defenses are implemented. The Render flow is documented in `DEPLOYMENT_RENDER.md`.
