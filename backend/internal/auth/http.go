@@ -52,6 +52,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if !validEmail(email) { writeError(w, 400, "invalid email"); return }
+	if !s.checkRateLimit(w, r, "register", email, 3, time.Hour) { return }
 	displayName := strings.TrimSpace(in.DisplayName)
 	if n := utf8.RuneCountInString(displayName); n < 2 || n > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
 	if len(in.Password) < 12 || len(in.Password) > 72 { writeError(w, 400, "password must be 12-72 bytes"); return }
@@ -92,8 +93,10 @@ var dummyPasswordHash = func() []byte {
 func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	var in struct { Email string `json:"email"`; Password string `json:"password"` }
 	if !decode(w, r, &in) { return }
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if !s.checkRateLimit(w, r, "login", email, 10, 15*time.Minute) { return }
 	var id, hash string
-	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash FROM imago_users WHERE email=$1`, strings.ToLower(strings.TrimSpace(in.Email))).Scan(&id,&hash)
+	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash FROM imago_users WHERE email=$1`, email).Scan(&id,&hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Burn a comparable bcrypt comparison so account existence is not exposed by timing.
 		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(in.Password))
