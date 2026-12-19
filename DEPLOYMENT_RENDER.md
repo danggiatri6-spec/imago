@@ -24,7 +24,7 @@ The API health check is `/healthz`. It checks process health only; verify databa
 
 ## Storage status
 
-The current S3-compatible/R2 integration is for Shape assets. Skin packages are still stored in PostgreSQL `BYTEA`; this Blueprint does not migrate Skin data to R2. Keep an eye on database storage limits and complete a separate Skin-to-object-storage migration before large-scale asset uploads.
+Both Shape files and new Skin packages use the private S3-compatible/R2 bucket. Migration `0008_imago_skins_object_storage.sql` adds object keys and package sizes while preserving existing Skin `BYTEA` rows for backward-compatible downloads. Existing packages are not copied automatically; use the documented legacy-read path and plan a separate one-off migration if existing database packages need to be moved to R2.
 
 ## Cookie and origin notes
 
