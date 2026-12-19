@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -48,10 +49,23 @@ func (s *Service) sendVerificationEmail(ctx context.Context, email, token string
 	return nil
 }
 
-func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
+func (s *Service) verificationPrompt(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	token := strings.TrimSpace(r.URL.Query().Get("token"))
+	if len(token) != 64 { http.Error(w, "Invalid or expired verification link.", http.StatusBadRequest); return }
+	if _, err := hex.DecodeString(token); err != nil { http.Error(w, "Invalid or expired verification link.", http.StatusBadRequest); return }
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verify Imago email</title><body><main><h1>Verify your Imago email</h1><p>Press the button below to confirm this email address.</p><form method="post" action="/api/auth/verify-email"><input type="hidden" name="token" value="%s"><button type="submit">Confirm email address</button></form></main></body></html>`, token)
+}
+
+func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	if err := r.ParseForm(); err != nil { http.Error(w, "Invalid verification request.", http.StatusBadRequest); return }
+	token := strings.TrimSpace(r.FormValue("token"))
 	if len(token) != 64 { s.redirectVerification(w, r, false); return }
 	sum := sha256.Sum256([]byte(token))
 	tx, err := s.DB.Begin(r.Context())
