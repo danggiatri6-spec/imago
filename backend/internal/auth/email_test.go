@@ -38,3 +38,16 @@ func TestVerificationPromptDoesNotConsumeTokenOnGET(t *testing.T) {
 	}
 	if rec.Header().Get("Referrer-Policy") != "no-referrer" { t.Fatal("verification page must suppress referrer") }
 }
+
+func TestMailConfigurationRequiresHTTPSPublicAPI(t *testing.T) {
+	s := &Service{ResendAPIKey:"key", ResendFromEmail:"Imago <no-reply@example.com>", PublicAPIURL:"http://api.example.com"}
+	if s.mailConfigured() { t.Fatal("verification links must use HTTPS") }
+	s.PublicAPIURL = "https://api.example.com"
+	if !s.mailConfigured() { t.Fatal("valid HTTPS API URL should be accepted") }
+}
+
+func TestSafeHTTPSBaseRejectsUnsafeURLForms(t *testing.T) {
+	for _, value := range []string{"", "http://api.example.com", "https://user:pass@api.example.com", "https://api.example.com/?next=https://evil.example", "https://api.example.com/#fragment"} {
+		if safeHTTPSBase(value) { t.Fatalf("unsafe URL accepted: %s", value) }
+	}
+}
