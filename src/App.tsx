@@ -162,6 +162,7 @@ export default function App() {
     }
   }, []);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [selectedSpace, setSelectedSpace] = useState<WorldSummary | null>(null);
@@ -228,6 +229,7 @@ export default function App() {
   const handleSignIn = async () => {
     if (authSubmitting) return;
     setAuthError(null);
+    setAuthNotice(null);
     if (!apiEnabled) { setAuthError("账号服务尚未连接，请稍后再试。"); return; }
     if (!authIdentifier.trim() || !authPassword) { setAuthError("请输入邮箱和密码。"); return; }
     setAuthSubmitting(true);
@@ -245,6 +247,7 @@ export default function App() {
   const handleRegister = async () => {
     if (authSubmitting) return;
     setAuthError(null);
+    setAuthNotice(null);
     if (!apiEnabled) { setAuthError("账号服务尚未连接，请稍后再试。"); return; }
     if (authPassword !== authConfirmPassword) { setAuthError("两次输入的密码不一致"); return; }
     if (authPassword.length < 12) { setAuthError("密码至少需要 12 个字符"); return; }
@@ -253,10 +256,15 @@ export default function App() {
     if (!authEmail.trim()) { setAuthError("请填写邮箱"); return; }
     setAuthSubmitting(true);
     try {
-      const user = await registerAccount({ email: authEmail.trim().toLowerCase(), password: authPassword, displayName: authUsername.trim(), role: authRole === "creator" ? "creator" : "player" });
-      setSessionUser(user);
+      const email = authEmail.trim().toLowerCase();
+      const result = await registerAccount({ email, password: authPassword, displayName: authUsername.trim(), role: authRole === "creator" ? "creator" : "player" });
       setAuthPassword(""); setAuthConfirmPassword(""); setAuthEmail(""); setAuthUsername("");
-      setAuthModalOpen(false);
+      // Registration only creates the account; sign-in is possible after the email link is confirmed.
+      setAuthIdentifier(email);
+      setAuthMode("login");
+      setAuthNotice(result.verificationRequired
+        ? `账号已创建，验证邮件已发送至 ${email}。请点击邮件中的验证链接完成验证，然后回到这里登录。`
+        : result.message);
     } catch (error: unknown) { setAuthError(error instanceof Error ? error.message : "注册失败，请重试"); }
     finally { setAuthSubmitting(false); }
   };
@@ -435,6 +443,7 @@ export default function App() {
               className="filter"
               onClick={() => {
                 setAuthError(null);
+                setAuthNotice(null);
                 setAuthMode("login");
                 setAuthModalOpen(true);
               }}
@@ -446,6 +455,7 @@ export default function App() {
               className="connect"
               onClick={() => {
                 setAuthError(null);
+                setAuthNotice(null);
                 setAuthMode("register");
                 setAuthModalOpen(true);
               }}
@@ -905,6 +915,7 @@ export default function App() {
                 style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
                 onClick={() => {
                   setAuthError(null);
+                  setAuthNotice(null);
                   setAuthMode("login");
                 }}
               >
@@ -916,6 +927,7 @@ export default function App() {
                 style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
                 onClick={() => {
                   setAuthError(null);
+                  setAuthNotice(null);
                   setAuthMode("register");
                 }}
               >
@@ -1018,6 +1030,11 @@ export default function App() {
                 {authError}
               </p>
             )}
+            {authNotice && (
+              <p role="status" style={{ color: "#86efac", fontSize: 12, margin: "10px 0 0" }}>
+                {authNotice}
+              </p>
+            )}
 
             <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
               <button
@@ -1027,7 +1044,7 @@ export default function App() {
                 disabled={authSubmitting}
                 onClick={() => (authMode === "login" ? void handleSignIn() : void handleRegister())}
               >
-                {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并登录") }
+                {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并发送验证邮件") }
               </button>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
                 取消

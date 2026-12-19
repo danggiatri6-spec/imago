@@ -1,8 +1,6 @@
-name: Deploy to GitHub Pages
+name: Legacy GitHub Pages (manual only)
 
 on:
-  push:
-    branches: [main, feature/imago-backend-platform-roles]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +24,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v5

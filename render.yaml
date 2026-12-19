@@ -1,0 +1,57 @@
+# Render Blueprint for Imago.
+# Create a separate Supabase project/database for Imago before first deployment.
+# Secrets marked sync:false are entered in the Render Dashboard; never commit credentials.
+
+services:
+  - type: web
+    name: imago-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: IMAGO_DATABASE_URL
+        sync: false
+      - key: IMAGO_ALLOWED_ORIGIN
+        sync: false
+      - key: IMAGO_COOKIE_SECURE
+        value: "true"
+      # onrender.com is in the Public Suffix List, so imago-web.onrender.com and
+      # imago-api.onrender.com are different sites in browsers. SameSite=Lax would
+      # never be sent on the frontend's fetch() calls; None (with Secure=true) is
+      # required on free *.onrender.com until both services share a custom domain.
+      # Switch back to Lax once the app and API are served from one registrable domain.
+      - key: IMAGO_COOKIE_SAME_SITE
+        value: None
+      - key: IMAGO_ADMIN_BOOTSTRAP_TOKEN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: IMAGO_API_PUBLIC_URL
+        sync: false
+      - key: IMAGO_WEB_URL
+        sync: false
+      - key: IMAGO_S3_ENDPOINT
+        sync: false
+      - key: IMAGO_S3_BUCKET
+        sync: false
+      - key: IMAGO_S3_REGION
+        value: auto
+      - key: IMAGO_S3_ACCESS_KEY_ID
+        sync: false
+      - key: IMAGO_S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: web
+    name: imago-web
+    runtime: static
+    buildCommand: COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack enable && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install --frozen-lockfile && pnpm exec vite build
+    staticPublishPath: ./dist
+    autoDeploy: false
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false

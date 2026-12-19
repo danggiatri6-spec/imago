@@ -57,13 +57,13 @@ func main() {
 	default: log.Fatal("IMAGO_COOKIE_SAME_SITE must be Lax, Strict, or None")
 	}
 	if sameSite == http.SameSiteNoneMode && !cookieSecure { log.Fatal("SameSite=None requires IMAGO_COOKIE_SECURE=true") }
-	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, CookieSameSite: sameSite, SessionTTL: 30*24*time.Hour}
+	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, CookieSameSite: sameSite, SessionTTL: 30*24*time.Hour, ResendAPIKey: os.Getenv("RESEND_API_KEY"), ResendFromEmail: os.Getenv("RESEND_FROM_EMAIL"), PublicAPIURL: os.Getenv("IMAGO_API_PUBLIC_URL"), PublicWebURL: os.Getenv("IMAGO_WEB_URL")}
 	authService.RegisterRoutes(mux)
 	projectHandler := &projects.Handler{DB: db}
 	projectHandler.RegisterRoutes(mux, authService.Require)
 	shapeHandler := shapes.NewHandler(db)
 	shapeHandler.RegisterRoutes(mux, authService.Require)
-	skinHandler := &skins.Handler{DB: db}
+	skinHandler := skins.NewHandler(db)
 	skinHandler.RegisterRoutes(mux, authService.Require)
 	spaceHandler, err := spaces.NewHandler(db)
 	if err != nil { log.Fatalf("billing configuration: %v", err) }
@@ -72,7 +72,9 @@ func main() {
 	adminHandler.RegisterRoutes(mux, authService.Require)
 
 	handler := http.Handler(mux)
-	if allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN")); allowedOrigin != "" {
+	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
+	handler = csrfMiddleware(allowedOrigin, handler)
+	if allowedOrigin != "" {
 		handler = corsMiddleware(allowedOrigin, handler)
 	}
 	server := &http.Server{

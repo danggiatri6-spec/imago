@@ -34,7 +34,7 @@ async function requestJson<T>(path: string, options: WorldApiRequestOptions & { 
   } finally { clearTimeout(timeoutId); options.signal?.removeEventListener("abort", onExternalAbort); }
 }
 interface BackendUser { id: string; email: string; displayName: string; accountRole: "admin" | "creator" | "player"; effectiveRole: "admin" | "creator" | "player"; }
-function toSessionUser(user: BackendUser): AuthSessionUser { return { id: user.id, email: user.email, displayName: user.displayName || user.email.split("@")[0] || "Imago user", role: user.effectiveRole === "admin" ? "admin" : user.effectiveRole === "creator" ? "creator" : "visitor" }; }
+function toSessionUser(user: BackendUser): AuthSessionUser { return { id: user.id, email: user.email, displayName: user.displayName || (user.email ?? "").split("@")[0] || "Imago user", role: user.effectiveRole === "admin" ? "admin" : user.effectiveRole === "creator" ? "creator" : "visitor" }; }
 async function authRequest<T>(path: string, body?: unknown, options: WorldApiRequestOptions = {}): Promise<T> {
   const origin = normalizeBaseUrl(options.baseUrl);
   if (!origin) throw new WorldApiError({ statusCode: 0, code: "API_NOT_CONFIGURED", message: "线上账号服务尚未配置，当前不能登录或注册。" });
@@ -47,7 +47,21 @@ async function authRequest<T>(path: string, body?: unknown, options: WorldApiReq
   }
   return await response.json() as T;
 }
-export async function registerAccount(input: { email: string; password: string; displayName: string; role: "player" | "creator" }, options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { return toSessionUser(await authRequest<BackendUser>("register", input, options)); }
+export interface RegisterAccountResult {
+  verificationRequired: boolean;
+  message: string;
+}
+// The Imago API creates the account and replies 202 {status:"verification_required"}
+// because new registrations must confirm their email address before they can sign in.
+// The account is NOT authenticated at this point, so the caller must not treat
+// the response as a signed-in session.
+export async function registerAccount(input: { email: string; password: string; displayName: string; role: "player" | "creator" }, options: WorldApiRequestOptions = {}): Promise<RegisterAccountResult> {
+  const payload = await authRequest<{ status?: string; message?: string }>("register", input, options);
+  if (payload && typeof payload === "object" && payload.status === "verification_required") {
+    return { verificationRequired: true, message: payload.message || "Check your email to verify your account before signing in." };
+  }
+  throw new WorldApiError({ statusCode: 0, code: "AUTH_UNEXPECTED_RESPONSE", message: "服务器返回了无法识别的注册响应，请稍后重试。" });
+}
 export async function loginAccount(email: string, password: string, options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { await authRequest<{ status: string }>("login", { email, password }, options); return fetchCurrentUser(options); }
 export async function logoutAccount(options: WorldApiRequestOptions = {}): Promise<void> { await authRequest<{ status: string }>("logout", {}, options); }
 export async function fetchCurrentUser(options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { return toSessionUser(await authRequest<BackendUser>("me", undefined, options)); }

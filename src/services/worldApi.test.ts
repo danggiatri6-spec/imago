@@ -14,14 +14,18 @@ describe("worldApi service", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404, headers: new Headers({ "x-request-id": "req_404" }), json: async () => ({ statusCode: 404, code: "WORLD_NOT_FOUND", message: "World not found", requestId: "req_404" }) });
     await expect(fetchWorldDetail("missing", { baseUrl: "http://localhost:3001", fetchImpl: fetchMock as unknown as typeof fetch })).rejects.toMatchObject({ name: "WorldApiError", statusCode: 404, code: "WORLD_NOT_FOUND", requestId: "req_404" } satisfies Partial<WorldApiError>);
   });
-  it("registers against the backend auth route and maps the effective server role", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => ({ id: "u1", email: "a@example.com", displayName: "Anna", accountRole: "creator", effectiveRole: "creator" }) });
-    const user = await registerAccount({ email: "a@example.com", password: "correct horse battery staple", displayName: "Anna", role: "creator" }, { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
-    expect(user).toMatchObject({ id: "u1", displayName: "Anna", role: "creator" });
+  it("registers against the backend auth route and reports that email verification is required", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 202, json: async () => ({ status: "verification_required", message: "Check your email to verify your account before signing in." }) });
+    const result = await registerAccount({ email: "a@example.com", password: "correct horse battery staple", displayName: "Anna", role: "creator" }, { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(result).toEqual({ verificationRequired: true, message: "Check your email to verify your account before signing in." });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.example.com/api/auth/register"); expect(init.credentials).toBe("include");
     expect(JSON.parse(String(init.body))).toMatchObject({ role: "creator", displayName: "Anna" });
     expect(init.headers).not.toHaveProperty("Authorization");
+  });
+  it("does not treat an unexpected registration response as a signed-in session", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "ok" }) });
+    await expect(registerAccount({ email: "a@example.com", password: "correct horse battery staple", displayName: "Anna", role: "player" }, { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch })).rejects.toMatchObject({ code: "AUTH_UNEXPECTED_RESPONSE" });
   });
   it("logs in with a cookie then loads the authenticated profile", async () => {
     const fetchMock = vi.fn()

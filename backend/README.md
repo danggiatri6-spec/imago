@@ -22,6 +22,8 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0005_imago_shapes.sql`
 - `migrations/0006_imago_skins.sql`
 - `migrations/0007_imago_spaces_occupancy.sql`
+- `migrations/0008_imago_skins_object_storage.sql`
+- `migrations/0009_imago_auth_rate_limits.sql` and `migrations/0010_imago_email_verification.sql`
 
 ## Authentication API
 
@@ -53,7 +55,7 @@ Player write requests are rejected server-side. The project owner is always take
 
 ## Current limitations
 
-Email verification, login/register rate limiting, password reset, CSRF/origin policy for cross-site deployments, payment webhook verification, asset upload authorization, and cleanup worker execution are not yet implemented. Do not expose this service as production-ready until these controls and deployment hardening are complete.
+Password reset, payment webhook verification, per-account asset quotas/abuse controls, and cleanup worker execution are not yet implemented. Email verification is enforced for new registrations through Resend; migration 0010 marks existing accounts as verified to preserve access. Login/register attempts are throttled persistently per normalized email key (login: 10 per 15 minutes; registration: 3 per hour); raw email addresses are not stored in the limiter table. Mutation endpoints reject cross-site Fetch Metadata and require an exact configured Origin when the browser sends one. Set `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin; requests with an Origin header are rejected when this setting is empty. This is defense-in-depth, not a substitute for password reset, abuse controls, or a production security review. Do not expose this service as production-ready until these controls and deployment hardening are complete.
 
 
 ### Frontend account configuration
@@ -127,18 +129,18 @@ Apply `0005_imago_shapes.sql` after the previous Imago migrations. The API expos
 - `GET /api/shapes/{id}/file`: download a Shape owned by the signed-in user.
 - `DELETE /api/shapes/{id}`: delete the user's Shape and cloud object.
 
-Uploads are limited to 100 MB. The object bucket must remain private; browser access is proxied through the authenticated Imago API. Cloud storage credentials and bucket provisioning are deployment requirements; the API returns 503 for upload/download when storage is not configured. Shape metadata is only inserted after a successful object upload, and a failed metadata insert triggers best-effort object cleanup.
+Uploads are limited to 100 MB. Player accounts can list/download their own assets but cannot upload, replace, or delete; Creator and Admin roles can write assets. The object bucket must remain private; browser access is proxied through the authenticated Imago API. Cloud storage credentials and bucket provisioning are deployment requirements; the API returns 503 for upload/download when storage is not configured. Shape metadata is only inserted after a successful object upload, and a failed metadata insert triggers best-effort object cleanup.
 
 
 ## Cloud MakeHuman Skins
 
-Imago MakeHuman Skin packages are persisted in the authenticated user's PostgreSQL account storage. The browser creates a validated `.imskin` package (including its texture and MakeHuman UV manifest) and uploads the complete package to the API. The API exposes:
+Imago MakeHuman Skin packages are stored in the authenticated user's private R2/S3 object storage, with account-scoped metadata in PostgreSQL. The browser creates a validated `.imskin` package (including its texture and MakeHuman UV manifest) and uploads the complete package to the API. The API exposes:
 - `GET /api/skins`: list the signed-in user's saved Skins.
 - `POST /api/skins`: save or replace an account-owned `.imskin` package.
 - `GET /api/skins/{id}/file`: download the complete package.
 - `DELETE /api/skins/{id}`: delete an account-owned Skin.
 
-Apply `0006_imago_skins.sql` after the previous migrations. Packages are stored as PostgreSQL BYTEA (maximum 22 MiB); this does not require S3/R2 configuration. All operations are authenticated and scoped to the current Imago user. The viewer downloads saved packages during startup, validates the manifest/CRC/MakeHuman UV standard, and registers the extracted texture so Wear and export work after signing in on another device. Configure the frontend `VITE_API_BASE_URL` to the deployed Imago API origin before using cloud assets.
+Apply `0006_imago_skins.sql` and then `0008_imago_skins_object_storage.sql`. New packages (maximum 22 MiB) are stored in the configured private S3-compatible bucket; legacy BYTEA packages remain readable until separately migrated. Configure the same `IMAGO_S3_*` variables used by Shape storage. All operations are authenticated and scoped to the current Imago user. Player accounts may list/download assets but cannot upload, replace, or delete them; Creator and Admin may write assets. The viewer downloads saved packages during startup, validates the manifest/CRC/MakeHuman UV standard, and registers the extracted texture so Wear and export work after signing in on another device. Configure the frontend `VITE_API_BASE_URL` to the deployed Imago API origin before using cloud assets.
 
 ## Railway deployment
 
@@ -166,4 +168,4 @@ Important browser limitation: a GitHub Pages site on `github.io` calling an API 
 
 Use a dedicated Imago PostgreSQL database. Never point `IMAGO_DATABASE_URL` at an InRealm database. The API image runs as a non-root user. The migration command is idempotent and only applies files not already recorded in the Imago migration ledger.
 
-This deployment wiring does not by itself make the service production-ready. Email verification, rate limiting, password reset, CSRF/origin hardening, and operational monitoring remain outstanding as listed above.
+This deployment wiring does not by itself make the service production-ready. Password reset, payment webhook verification, per-account asset quotas/abuse controls, cleanup worker execution, and operational monitoring remain outstanding. New registrations require Resend email verification; login/register throttling and CSRF/Origin defenses are implemented. The Render flow is documented in `DEPLOYMENT_RENDER.md`.
