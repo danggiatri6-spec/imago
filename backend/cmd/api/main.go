@@ -72,7 +72,9 @@ func main() {
 	adminHandler.RegisterRoutes(mux, authService.Require)
 
 	handler := http.Handler(mux)
-	if allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN")); allowedOrigin != "" {
+	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
+	handler = csrfMiddleware(allowedOrigin, handler)
+	if allowedOrigin != "" {
 		handler = corsMiddleware(allowedOrigin, handler)
 	}
 	server := &http.Server{
