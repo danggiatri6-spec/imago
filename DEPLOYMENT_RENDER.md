@@ -22,6 +22,10 @@ The API health check is `/healthz`. It checks process health only; verify databa
 6. Create the first Imago Admin using `POST /api/admin/bootstrap` with `X-Imago-Bootstrap-Token`. After successful bootstrap, remove `IMAGO_ADMIN_BOOTSTRAP_TOKEN` from Render and redeploy the API.
 7. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
 
+## Storage status
+
+The current S3-compatible/R2 integration is for Shape assets. Skin packages are still stored in PostgreSQL `BYTEA`; this Blueprint does not migrate Skin data to R2. Keep an eye on database storage limits and complete a separate Skin-to-object-storage migration before large-scale asset uploads.
+
 ## Cookie and origin notes
 
 The Render web and API hostnames are different origins, so credentialed CORS is required. They are normally sibling subdomains of `onrender.com` and therefore same-site in modern browsers; keep `IMAGO_COOKIE_SAME_SITE=Lax` and `IMAGO_COOKIE_SECURE=true`. The frontend must send requests with credentials. Test actual login/session persistence in target browsers before relying on it. If the browser blocks cookies or deployment domains differ in site context, move both behind a shared custom domain/reverse proxy when the domain is available; do not weaken cookie security to work around a deployment issue.
