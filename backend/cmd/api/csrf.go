@@ -26,6 +26,9 @@ func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 				http.Error(w, "origin not allowed", http.StatusForbidden)
 				return
 			}
+		} else if strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")) == "" {
+			http.Error(w, "origin metadata required", http.StatusForbidden)
+			return
 		}
 		next.ServeHTTP(w, r)
 	})
