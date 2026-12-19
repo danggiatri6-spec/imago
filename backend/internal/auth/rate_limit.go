@@ -3,9 +3,9 @@ package auth
 import (
 	"crypto/sha256"
 	"net/http"
+	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 )
 
 // checkRateLimit stores only a one-way hash of the normalized account key.
@@ -35,11 +35,10 @@ func (s *Service) checkRateLimit(w http.ResponseWriter, r *http.Request, action,
 	if attempts > limit {
 		retry := int(time.Until(started.Add(window)).Seconds())
 		if retry < 1 { retry = 1 }
-		w.Header().Set("Retry-After", itoa(retry))
+		w.Header().Set("Retry-After", strconv.Itoa(retry))
 		writeError(w, http.StatusTooManyRequests, "too many attempts; try again later")
 		return false
 	}
 	return true
 }
 
-var _ = pgx.ErrNoRows
