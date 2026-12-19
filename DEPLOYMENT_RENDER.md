@@ -16,11 +16,12 @@ The API health check is `/healthz`. It checks process health only; verify databa
 
 1. Create a dedicated Supabase project for Imago. Copy its PostgreSQL connection string into Render's `IMAGO_DATABASE_URL`. Prefer the Supabase connection option compatible with Render's outbound network (use the session pooler if direct IPv6 connectivity is unavailable).
 2. Create a Cloudflare R2 bucket for Imago assets. Create an R2 access key scoped to that bucket and enter the endpoint, bucket, access key ID and secret in the Render API service variables. Do not put secrets in GitHub or frontend variables.
-3. Before enabling the API for users, back up the Imago database and apply all embedded migrations (including `0009_imago_auth_rate_limits.sql`) to the dedicated Imago database. The free Render service may not provide an interactive shell, so the free-tier path is to run the migration from a trusted local machine with Go 1.23: set `IMAGO_DATABASE_URL` in your local environment, then run `cd backend && go run ./cmd/migrate`. Alternatively, use a platform one-off job if available. Never point this command at InRealm.
+3. Before enabling the API for users, back up the Imago database and apply all embedded migrations (including `0009_imago_auth_rate_limits.sql` and `0010_imago_email_verification.sql`) to the dedicated Imago database. The free Render service may not provide an interactive shell, so the free-tier path is to run the migration from a trusted local machine with Go 1.23: set `IMAGO_DATABASE_URL` in your local environment, then run `cd backend && go run ./cmd/migrate`. Alternatively, use a platform one-off job if available. Never point this command at InRealm.
 4. Deploy `imago-web`. Set `VITE_API_BASE_URL` to the exact HTTPS URL shown for the deployed API, with no trailing slash, then trigger a new static-site deploy because Vite embeds this value at build time.
 5. Set API `IMAGO_ALLOWED_ORIGIN` to the exact HTTPS origin shown for the deployed static site (scheme + host only, no path), then redeploy the API.
-6. Create the first Imago Admin using `POST /api/admin/bootstrap` with `X-Imago-Bootstrap-Token`. After successful bootstrap, remove `IMAGO_ADMIN_BOOTSTRAP_TOKEN` from Render and redeploy the API.
-7. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
+6. Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (a sender verified in Resend), `IMAGO_API_PUBLIC_URL`, and `IMAGO_WEB_URL` on the API service. New registrations require email verification; existing accounts are backfilled as verified. Test delivery to an address permitted by your Resend account.
+7. Create the first Imago Admin using `POST /api/admin/bootstrap` with `X-Imago-Bootstrap-Token`. After successful bootstrap, remove `IMAGO_ADMIN_BOOTSTRAP_TOKEN` from Render and redeploy the API.
+8. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
 
 ## Storage status
 
