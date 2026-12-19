@@ -8,12 +8,17 @@ import {
 } from "../store/useShowroomStore";
 import { AVATAR_RIG_CAPABILITIES } from "../avatar/core/avatarDriver";
 import {
-  isMenuItemEnabled,
   SL_TOP_MENU_TREE,
   type PieActionId,
   type SlActionId,
   type SlMenuItemNode,
 } from "./slMenuSchema";
+import {
+  disabledReasonText,
+  evaluateMenuItem,
+  isTopMenuVisible,
+  type MenuContext,
+} from "./menuLogic";
 import { SlPieMenu } from "./SlPieMenu";
 import { SlDialogModal } from "./SlDialogModal";
 
@@ -155,48 +160,61 @@ export function SlDesktopShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onDispatchMenuAction]);
 
-  const renderMenuList = (items: readonly SlMenuItemNode[]) => (
-    <div className="sl-dropdown-panel" role="menu">
-      {items.map((item) => {
-        const enabled = isMenuItemEnabled(item, role) && !item.disabled;
-        const hasChildren = Boolean(item.children && item.children.length > 0);
-        return (
-          <Fragment key={item.id}>
-            <div className="sl-dropdown-item-wrap">
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!enabled}
-                aria-disabled={!enabled}
-                className={enabled ? "sl-menu-row" : "sl-menu-row disabled"}
-                onClick={() => {
-                  if (!enabled || hasChildren || !item.actionId) return;
-                  setOpenTopMenu(null);
-                  onDispatchMenuAction(item.actionId);
-                }}
-              >
-                <span className="sl-menu-row-label">
-                  {t(item.label)}
-                  {!enabled && (
-                    <span className="sl-lock-badge" title={t("Creator Only")}>
-                      🔒
-                    </span>
-                  )}
-                </span>
-                <span className="sl-menu-row-right">
-                  {hasChildren ? "▶" : item.shortcut ?? ""}
-                </span>
-              </button>
-              {hasChildren && enabled && item.children && (
-                <div className="sl-submenu-flyout">{renderMenuList(item.children)}</div>
-              )}
-            </div>
-            {item.dividerAfter && <div className="sl-menu-divider" />}
-          </Fragment>
-        );
-      })}
-    </div>
-  );
+  const menuContext: MenuContext = {
+    role,
+    allowCreate: permissions.allowCreateObjects,
+    creatorModeActive,
+    inExperience: false,
+  };
+
+  const renderMenuList = (items: readonly SlMenuItemNode[]) => {
+    const visibleItems = items.filter((item) => evaluateMenuItem(item, menuContext).visible);
+    return (
+      <div className="sl-dropdown-panel" role="menu">
+        {visibleItems.map((item) => {
+          const state = evaluateMenuItem(item, menuContext);
+          const enabled = state.enabled;
+          const hasChildren = Boolean(item.children && item.children.length > 0);
+          const reasonText = t(disabledReasonText(state.reason));
+          return (
+            <Fragment key={item.id}>
+              <div className="sl-dropdown-item-wrap">
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!enabled}
+                  aria-disabled={!enabled}
+                  title={enabled ? undefined : reasonText}
+                  className={enabled ? "sl-menu-row" : "sl-menu-row disabled"}
+                  onClick={() => {
+                    if (!enabled || hasChildren || !item.actionId) return;
+                    setOpenTopMenu(null);
+                    onDispatchMenuAction(item.actionId);
+                  }}
+                >
+                  <span className="sl-menu-row-label">
+                    {t(item.label)}
+                    {!enabled && (
+                      <span className="sl-lock-badge" title={reasonText} aria-label={reasonText}>
+                        {state.reason === "requires_experience" ? "◷" : "🔒"}
+                      </span>
+                    )}
+                  </span>
+                  <span className="sl-menu-row-right">
+                    {hasChildren ? "▶" : item.shortcut ?? ""}
+                  </span>
+                </button>
+                {hasChildren && enabled && item.children && (
+                  <div className="sl-submenu-flyout">{renderMenuList(item.children)}</div>
+                )}
+              </div>
+              {item.dividerAfter && <div className="sl-menu-divider" />}
+            </Fragment>
+          );
+        })}
+      </div>
+    );
+  };
 
   const rigInfo = AVATAR_RIG_CAPABILITIES[activeRig];
   const fpsColor = fps >= 45 ? "#4ade80" : fps >= 25 ? "#facc15" : "#f87171";
@@ -225,10 +243,12 @@ export function SlDesktopShell({
             <span className="fs-brand-mark" title={t("Imago Viewer (Firestorm UI)")}>
               🔥 Imago
             </span>
-            {SL_TOP_MENU_TREE.map((top) => (
+            {SL_TOP_MENU_TREE.filter((top) => isTopMenuVisible(top.id, menuContext)).map((top) => (
               <div key={top.id} className="sl-top-menu-slot">
                 <button
                   type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={openTopMenu === top.id}
                   className={openTopMenu === top.id ? "sl-top-menu-btn active" : "sl-top-menu-btn"}
                   onClick={() => {
                     setTopBarCtxMenu(null);
