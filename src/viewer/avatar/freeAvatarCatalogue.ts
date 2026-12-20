@@ -59,36 +59,27 @@ export interface VrmNativeWearableMesh {
 }
 
 export function getDefaultVrmAvatarUrl(): string {
-  return "ruth-max://max";
+  return "ruth-max://maxine";
 }
 
 /**
- * Default SL Bento open-source RuthAndRoth avatar presets.
- * All VRM and MakeHuman sample avatars have been removed.
+ * Default avatar presets: only Base Female Avatar and Base Male Avatar.
  */
 export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
   {
-    id: "ruth-max-semi",
-    name: "RuthAndRoth Max",
-    labelZh: "RuthAndRoth Max (默认 · 半写实 SL Bento 开源素体)",
+    id: "base-female-avatar",
+    name: "Base Female Avatar",
+    labelZh: "基础女性身体素体",
     vrmVersion: "1.0",
-    license: "CC-BY-4.0 (RuthAndRoth)",
-    url: "ruth-max://max",
-  },
-  {
-    id: "ruth-maxine",
-    name: "RuthAndRoth Maxine (Female)",
-    labelZh: "RuthAndRoth Maxine (女性 · 半写实 SL Bento)",
-    vrmVersion: "1.0",
-    license: "CC-BY-4.0 (RuthAndRoth)",
+    license: "CC-BY-4.0",
     url: "ruth-max://maxine",
   },
   {
-    id: "ruth-maxwell",
-    name: "RuthAndRoth Maxwell (Male)",
-    labelZh: "RuthAndRoth Maxwell (男性 · 半写实 SL Bento)",
+    id: "base-male-avatar",
+    name: "Base Male Avatar",
+    labelZh: "基础男性身体素体",
     vrmVersion: "1.0",
-    license: "CC-BY-4.0 (RuthAndRoth)",
+    license: "CC-BY-4.0",
     url: "ruth-max://maxwell",
   },
 ];

@@ -52,6 +52,14 @@ import {
   type RuthMaxRigInstance,
   type RuthMaxVariant,
 } from "./ruthMaxAvatarLoader";
+import {
+  SL_SHAPE_EVENT,
+  SL_SKIN_EVENT,
+  loadSavedSlShape,
+  loadSavedSlSkin,
+  type SlShapeParams,
+  type SlSkinSlots,
+} from "./SlShapeAndSkinEditor";
 import { extractVrmMeta } from "./vrmUtils";
 import {
   applyAvatarRenderStyleToScene,
@@ -1010,6 +1018,73 @@ export function VrmAvatar({
       }
     };
   }, [resolvedExternalVrmUrl, useSlBuiltinAvatar, effectiveRuthMaxVariant, onMetaLoaded, onStateChange]);
+
+  // Apply live SL Shape sliders & BOM Head/Upper/Lower Skin textures to active Base Avatar rig
+  useEffect(() => {
+    const rig = ruthMaxRig;
+    if (!rig) return;
+
+    const scaleFrom = (v: number, min: number, max: number) => min + (Math.max(0, Math.min(100, v)) / 100) * (max - min);
+    const applyShape = (shape: SlShapeParams) => {
+      const hScale = scaleFrom(shape.height, 0.85, 1.18);
+      const thick = scaleFrom(shape.bodyThickness, 0.84, 1.24);
+      const shoulder = scaleFrom(shape.shoulderWidth, 0.85, 1.22);
+      const hip = scaleFrom(shape.hipWidth, 0.85, 1.22);
+      const head = scaleFrom(shape.headSize, 0.85, 1.22);
+      const waist = scaleFrom(shape.waist, 0.82, 1.25);
+      const torsoLen = scaleFrom(shape.torsoLength, 0.88, 1.16);
+      const armLen = scaleFrom(shape.armLength, 0.88, 1.16);
+      const legLen = scaleFrom(shape.legLength, 0.86, 1.18);
+
+      rig.root.scale.set(thick, hScale, thick);
+      if (rig.bones.head) rig.bones.head.scale.setScalar(head);
+      if (rig.bones.chest) rig.bones.chest.scale.set(shoulder, torsoLen, thick);
+      if (rig.bones.pelvis) rig.bones.pelvis.scale.set(hip, 1, waist);
+      if (rig.bones.leftUpperArm) rig.bones.leftUpperArm.scale.set(1, armLen, 1);
+      if (rig.bones.rightUpperArm) rig.bones.rightUpperArm.scale.set(1, armLen, 1);
+      if (rig.bones.leftUpperLeg) rig.bones.leftUpperLeg.scale.set(1, legLen, 1);
+      if (rig.bones.rightUpperLeg) rig.bones.rightUpperLeg.scale.set(1, legLen, 1);
+    };
+
+    const texLoader = new THREE.TextureLoader();
+    const applySkin = (slots: SlSkinSlots) => {
+      const assign = (dataUrl: string | null, match: RegExp) => {
+        if (!dataUrl) return;
+        const tex = texLoader.load(dataUrl);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.flipY = false;
+        rig.root.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((mat) => {
+            const std = mat as THREE.MeshStandardMaterial;
+            const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
+            if (match.test(lname) && std) {
+              std.map = tex;
+              std.color.set("#ffffff");
+              std.needsUpdate = true;
+            }
+          });
+        });
+      };
+      assign(slots.headDataUrl, /head|face|neck/);
+      assign(slots.upperDataUrl, /upper|torso|chest|arm|hand|body/);
+      assign(slots.lowerDataUrl, /lower|pelvis|hip|leg|foot|feet/);
+    };
+
+    applyShape(loadSavedSlShape());
+    applySkin(loadSavedSlSkin());
+
+    const onShape = (e: Event) => applyShape((e as CustomEvent<SlShapeParams>).detail);
+    const onSkin = (e: Event) => applySkin((e as CustomEvent<SlSkinSlots>).detail);
+    window.addEventListener(SL_SHAPE_EVENT, onShape);
+    window.addEventListener(SL_SKIN_EVENT, onSkin);
+    return () => {
+      window.removeEventListener(SL_SHAPE_EVENT, onShape);
+      window.removeEventListener(SL_SKIN_EVENT, onSkin);
+    };
+  }, [ruthMaxRig]);
 
   // Apply outfit theme, BOM skin tone, render style & accessories to active RuthAndRoth/Max rig
   useEffect(() => {

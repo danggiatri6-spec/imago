@@ -9,7 +9,7 @@ import {
   type OutfitThemeId,
 } from "../avatar/freeAvatarCatalogue";
 import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
-import { MAKEHUMAN_URI_PREFIX, getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
+import { getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
 
@@ -274,51 +274,16 @@ export function clearDeletedFavoriteIds(): void {
 }
 
 export function createDefaultFavorites(): FavoriteItem[] {
-  const skinBodies: FavoriteBodyItem[] = MAKEHUMAN_CATALOGUE.filter(
-    (mh) => mh.category === "skins",
-  ).map((mh) => ({
-    id: `fav-skin-${mh.id}`,
-    category: "body" as const,
-    kind: "skin" as const,
-    name: mh.name,
-    subtitle: `MakeHuman 皮肤贴图 (skins/) · ${mh.license}`,
-    vrmUrl: "makehuman://mh-base-body",
-    makehumanId: mh.id,
-    bodyFolder: "skins" as const,
-    thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
-    gender: mh.gender,
-  }));
-
   const bodies: FavoriteBodyItem[] = [
-    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category === "bodies").map((mh) => ({
-      id: `fav-body-${mh.id}`,
-      category: "body" as const,
-      kind: "body" as const,
-      name: mh.name,
-      subtitle: `MakeHuman 身体素体 (bodies/) · ${mh.license}`,
-      vrmUrl: `${MAKEHUMAN_URI_PREFIX}${mh.id}`,
-      makehumanId: mh.id,
-      bodyFolder: "makehuman" as const,
-    })),
     ...FREE_VRM_AVATARS.map((vrm) => ({
       id: `fav-body-${vrm.id}`,
       category: "body" as const,
       kind: "body" as const,
       name: vrm.name,
-      subtitle: `${vrm.labelZh} · ${vrm.license}`,
+      subtitle: vrm.labelZh,
       vrmUrl: vrm.url,
-      bodyFolder: vrm.url.startsWith("ruth-max://") ? ("secondlife" as const) : ("vrm" as const),
+      bodyFolder: "secondlife" as const,
     })),
-    {
-      id: "fav-body-default-humanoid",
-      category: "body",
-      kind: "body",
-      name: "WORLD 基础素体",
-      subtitle: "内置轻量人偶素体 · 移动端秒开",
-      vrmUrl: null,
-      bodyFolder: "secondlife",
-    },
-    ...skinBodies,
   ];
 
   const mhCategoryLabel: Record<MakeHumanAssetCategory, string> = {
@@ -518,7 +483,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "个人客厅 Room · 试衣间",
     locationX: -4,
     locationZ: 4,
-    vrmUrl: FREE_VRM_AVATARS[2].url,
+    vrmUrl: FREE_VRM_AVATARS[1].url,
     tags: ["服装", "穿搭", "设计师", "换装", "yuki", "浅仓雪"],
   },
   {
@@ -542,7 +507,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "高山峡谷观景台",
     locationX: -15,
     locationZ: -20,
-    vrmUrl: FREE_VRM_AVATARS[2].url,
+    vrmUrl: FREE_VRM_AVATARS[1].url,
     tags: ["摄影", "拍照", "运镜", "海斗", "kaito"],
   },
 ];

@@ -693,7 +693,11 @@ export function ViewerRuntime({
       const saved = raw ? (JSON.parse(raw) as FavoriteItem[]) : [];
       const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
       const taken = takenRaw ? (JSON.parse(takenRaw) as FavoriteObjectItem[]) : [];
-      const merged = [...(Array.isArray(saved) ? saved : []), ...(Array.isArray(taken) ? taken : []), ...defaults];
+      const merged = [
+        ...(Array.isArray(saved) ? saved.filter((item) => item.category !== "body") : []),
+        ...(Array.isArray(taken) ? taken : []),
+        ...defaults,
+      ];
       return merged.filter((item) => !deletedSet.has(item.id));
     } catch {
       return defaults;
@@ -1763,8 +1767,12 @@ export function ViewerRuntime({
       }
       showroomStore.setRuthMaxVariant(maxVariant);
       setVrmError(null);
-      setVrmUrl(null);
-      setInteractionNotice(`🧍 已切换至内置默认 Avatar：RuthAndRoth/Max (${maxVariant})`);
+      setVrmUrl(url);
+      setInteractionNotice(
+        maxVariant === "maxwell"
+          ? "🧍 已切换至 Base Male Avatar"
+          : "🧍 已切换至 Base Female Avatar",
+      );
       return;
     }
     if (blobUrlRef.current) {

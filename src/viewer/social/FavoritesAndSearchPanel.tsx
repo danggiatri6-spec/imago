@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { useEffect, useState } from "react";
+import { SlShapeEditorPanel, SlSkinEditorPanel } from "../avatar/SlShapeAndSkinEditor";
 import {
   getWearableSpec,
   type AvatarAccessoryId,
@@ -110,7 +111,8 @@ export function FavoritesAndSearchPanel({
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
-  const [skinGenderFilter, setSkinGenderFilter] = useState<"all" | "female" | "male" | "other">("all");
+  const [bodySubTab, setBodySubTab] = useState<"avatars" | "shape" | "skin">("avatars");
+  const skinGenderFilter: "all" | "female" | "male" | "other" = "all";
   const [clothingFolder, setClothingFolder] = useState<"all" | "hair" | "clothes" | "footwear" | "accessories">("all");
 
   useEffect(() => {
@@ -259,61 +261,36 @@ export function FavoritesAndSearchPanel({
             placeholder={`筛选${FAVORITE_CATEGORY_META.find((c) => c.id === favCategory)?.label ?? ""}收藏...`}
           />
 
-          {/* BODY TAB FOLDERS: secondlife · skins */}
+          {/* BODY TAB SUB-VIEWS: Base Avatars · Shape · Skin */}
           {favCategory === "body" && (
             <div style={{ marginBottom: 8 }}>
-              <div className="avatar-chip-row" style={{ marginBottom: bodyFolder === "skins" ? 6 : 0 }}>
+              <div className="avatar-chip-row">
                 {(
                   [
-                    { id: "all", label: "全部" },
-                    { id: "secondlife", label: "📁 secondlife" },
-                    { id: "skins", label: "📁 皮肤贴图" },
+                    { id: "avatars", label: `Base Avatars (${favorites.filter((f) => f.category === "body").length})` },
+                    { id: "shape", label: "Shape 滑轨" },
+                    { id: "skin", label: "Skin 贴图" },
                   ] as const
-                ).map((folder) => {
-                  const count =
-                    folder.id === "all"
-                      ? favorites.filter((f) => f.category === "body").length
-                      : favorites.filter(
-                          (f): f is FavoriteBodyItem =>
-                            f.category === "body" && getBodyFolder(f) === folder.id,
-                        ).length;
-                  return (
-                    <button
-                      key={folder.id}
-                      type="button"
-                      className={bodyFolder === folder.id ? "filter active" : "filter"}
-                      style={{ fontSize: 11 }}
-                      onClick={() => setBodyFolder(folder.id)}
-                    >
-                      {folder.label} ({count})
-                    </button>
-                  );
-                })}
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={bodySubTab === tab.id ? "filter active" : "filter"}
+                    style={{ fontSize: 11 }}
+                    onClick={() => {
+                      setBodySubTab(tab.id);
+                      if (tab.id === "avatars") setBodyFolder("all");
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-              {bodyFolder === "skins" && (
-                <div className="avatar-chip-row">
-                  {(
-                    [
-                      { id: "all", label: "全部皮肤" },
-                      { id: "female", label: "👩 女" },
-                      { id: "male", label: "👨 男" },
-                      { id: "other", label: "👽 特殊" },
-                    ] as const
-                  ).map((g) => (
-                    <button
-                      key={g.id}
-                      type="button"
-                      className={skinGenderFilter === g.id ? "filter active" : "filter"}
-                      style={{ fontSize: 11 }}
-                      onClick={() => setSkinGenderFilter(g.id)}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           )}
+
+          {favCategory === "body" && bodySubTab === "shape" && <SlShapeEditorPanel />}
+          {favCategory === "body" && bodySubTab === "skin" && <SlSkinEditorPanel />}
 
           {/* CLOTHING TAB FOLDERS + Currently Worn Bar */}
           {favCategory === "clothing" && (
@@ -452,7 +429,7 @@ export function FavoritesAndSearchPanel({
           )}
 
           {/* Favorites Item List */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: favCategory === "body" && bodySubTab !== "avatars" ? "none" : "flex", flexDirection: "column", gap: 6 }}>
             {filteredFavorites.map((item) => {
               if (item.category === "body") {
                 const isSkinItem = item.kind === "skin";
@@ -466,26 +443,9 @@ export function FavoritesAndSearchPanel({
                     style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                      {isSkinItem && item.thumbUrl && (
-                        <img
-                          src={item.thumbUrl}
-                          alt=""
-                          loading="lazy"
-                          width={36}
-                          height={36}
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 6,
-                            objectFit: "cover",
-                            border: "1px solid rgba(255,255,255,0.28)",
-                            flexShrink: 0,
-                          }}
-                        />
-                      )}
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
-                        <div className="muted" style={{ fontSize: 11 }}>{item.subtitle}</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>{item.name}</div>
+                        <div className="muted" style={{ fontSize: 11, color: "#475569" }}>{item.subtitle}</div>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
@@ -495,16 +455,7 @@ export function FavoritesAndSearchPanel({
                         style={{ fontSize: 11 }}
                         onClick={() => onApplyBody(item)}
                       >
-                        {isActive ? "使用中" : isSkinItem ? "换肤" : "切换"}
-                      </button>
-                      <button
-                        type="button"
-                        className="filter"
-                        style={{ fontSize: 11 }}
-                        onClick={() => onRemoveFavorite(item.id)}
-                        title="移出收藏夹"
-                      >
-                        ×
+                        {isActive ? "使用中" : "切换"}
                       </button>
                     </div>
                   </div>
