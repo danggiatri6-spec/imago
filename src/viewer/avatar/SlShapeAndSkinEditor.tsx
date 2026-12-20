@@ -176,16 +176,110 @@ export const DEFAULT_SL_SHAPE: SlShapeParams = {
   footSize: 50,
 };
 
+export interface SkinPbrZoneMaps {
+  albedoUrl: string | null;
+  normalUrl: string | null;
+  roughnessUrl: string | null;
+  metallicUrl: string | null;
+  aoUrl: string | null;
+}
+
+export interface SlSkinParams {
+  // Skin Color
+  pigment: number;
+  ruddiness: number;
+  rainbowColor: number;
+  // Face Detail
+  facialDefinition: number;
+  freckles: number;
+  rosyComplexion: number;
+  lipPinkness: number;
+  // Makeup
+  lipstick: number;
+  lipstickColor: number;
+  lipgloss: number;
+  blush: number;
+  blushColor: number;
+  blushOpacity: number;
+  innerShadow: number;
+  innerShadowColor: number;
+  innerShadowOpacity: number;
+  outerShadow: number;
+  outerShadowColor: number;
+  outerShadowOpacity: number;
+  eyeliner: number;
+  eyelinerColor: number;
+  nailPolish: number;
+  nailPolishColor: number;
+  // Body Detail & PBR scalars
+  bodyDefinition: number;
+  bodyHair: number;
+  skinRoughness: number;
+  skinMetallic: number;
+}
+
+export const DEFAULT_SL_SKIN_PARAMS: SlSkinParams = {
+  pigment: 0,
+  ruddiness: 0,
+  rainbowColor: 0,
+  facialDefinition: 0,
+  freckles: 0,
+  rosyComplexion: 0,
+  lipPinkness: 100,
+  lipstick: 56,
+  lipstickColor: 1,
+  lipgloss: 26,
+  blush: 0,
+  blushColor: 50,
+  blushOpacity: 50,
+  innerShadow: 0,
+  innerShadowColor: 0,
+  innerShadowOpacity: 62,
+  outerShadow: 0,
+  outerShadowColor: 0,
+  outerShadowOpacity: 50,
+  eyeliner: 0,
+  eyelinerColor: 0,
+  nailPolish: 0,
+  nailPolishColor: 0,
+  bodyDefinition: 0,
+  bodyHair: 0,
+  skinRoughness: 52,
+  skinMetallic: 2,
+};
+
 export interface SlSkinSlots {
+  // Legacy top-level Albedo fields (kept for full backward compatibility)
   headDataUrl: string | null;
   upperDataUrl: string | null;
   lowerDataUrl: string | null;
+  // Full PBR per-zone maps & SL/OpenSim Editing Skin parameters
+  pbr?: {
+    head: SkinPbrZoneMaps;
+    upper: SkinPbrZoneMaps;
+    lower: SkinPbrZoneMaps;
+  };
+  params?: Partial<SlSkinParams>;
 }
+
+const EMPTY_PBR_ZONE: SkinPbrZoneMaps = {
+  albedoUrl: null,
+  normalUrl: null,
+  roughnessUrl: null,
+  metallicUrl: null,
+  aoUrl: null,
+};
 
 export const DEFAULT_SL_SKIN: SlSkinSlots = {
   headDataUrl: null,
   upperDataUrl: null,
   lowerDataUrl: null,
+  pbr: {
+    head: { ...EMPTY_PBR_ZONE },
+    upper: { ...EMPTY_PBR_ZONE },
+    lower: { ...EMPTY_PBR_ZONE },
+  },
+  params: { ...DEFAULT_SL_SKIN_PARAMS },
 };
 
 export const SL_SHAPE_STORAGE_KEY = "inrealm_sl_shape_v1";
@@ -643,18 +737,114 @@ export function SlShapeEditorPanel() {
   );
 }
 
-const SKIN_SLOTS: Array<{ key: keyof SlSkinSlots; label: string; desc: string }> = [
-  { key: "headDataUrl", label: "Head · 头部皮肤贴图", desc: "面部 / 妆容 / 眉眼贴图 (PNG/JPG/WebP)" },
-  { key: "upperDataUrl", label: "Upper · 上身皮肤贴图", desc: "颈部 / 胸背 / 手臂贴图 (PNG/JPG/WebP)" },
-  { key: "lowerDataUrl", label: "Lower · 下身皮肤贴图", desc: "腰臀 / 腿部 / 足部贴图 (PNG/JPG/WebP)" },
+type SkinZoneId = "head" | "upper" | "lower";
+type SkinTabId = "color" | "face" | "makeup" | "body" | "pbr";
+type SkinPbrChannel = keyof SkinPbrZoneMaps;
+
+const SKIN_ZONES: Array<{ id: SkinZoneId; label: string; legacyKey: "headDataUrl" | "upperDataUrl" | "lowerDataUrl" }> = [
+  { id: "head", label: "Head Tattoo", legacyKey: "headDataUrl" },
+  { id: "upper", label: "Upper Tattoo", legacyKey: "upperDataUrl" },
+  { id: "lower", label: "Lower Tattoo", legacyKey: "lowerDataUrl" },
 ];
+
+const SKIN_PBR_CHANNELS: Array<{ key: SkinPbrChannel; label: string; hint: string }> = [
+  { key: "albedoUrl", label: "Albedo / Base Color", hint: "漫反射肤色贴图" },
+  { key: "normalUrl", label: "Normal Map", hint: "毛孔 / 肌肤法线贴图" },
+  { key: "roughnessUrl", label: "Roughness Map", hint: "光泽 / 哑光粗糙度" },
+  { key: "metallicUrl", label: "Metallic Map", hint: "高光 / 珠光金属度" },
+  { key: "aoUrl", label: "AO Map", hint: "环境遮蔽阴影贴图" },
+];
+
+const SKIN_PARAM_TABS: Array<{
+  id: Exclude<SkinTabId, "pbr">;
+  label: string;
+  sliders: Array<{ key: keyof SlSkinParams; label: string; minLabel: string; maxLabel: string }>;
+}> = [
+  {
+    id: "color",
+    label: "Skin Color",
+    sliders: [
+      { key: "pigment", label: "Pigment · 肤色深浅", minLabel: "Light", maxLabel: "Dark" },
+      { key: "ruddiness", label: "Ruddiness · 红润度", minLabel: "Pale", maxLabel: "Ruddy" },
+      { key: "rainbowColor", label: "Rainbow Color · 异色偏", minLabel: "None", maxLabel: "Wild" },
+    ],
+  },
+  {
+    id: "face",
+    label: "Face Detail",
+    sliders: [
+      { key: "facialDefinition", label: "Facial Definition · 面部立体度", minLabel: "Less", maxLabel: "More" },
+      { key: "freckles", label: "Freckles · 雀斑", minLabel: "Less", maxLabel: "More" },
+      { key: "rosyComplexion", label: "Rosy Complexion · 气色红润", minLabel: "Less Rosy", maxLabel: "More Rosy" },
+      { key: "lipPinkness", label: "Lip Pinkness · 唇色粉润", minLabel: "Darker", maxLabel: "Pinker" },
+    ],
+  },
+  {
+    id: "makeup",
+    label: "Makeup",
+    sliders: [
+      { key: "lipstick", label: "Lipstick · 口红", minLabel: "No Lipstick", maxLabel: "More Lipstick" },
+      { key: "lipstickColor", label: "Lipstick Color · 口红色调", minLabel: "Pink", maxLabel: "Black" },
+      { key: "lipgloss", label: "Lipgloss · 唇彩光泽", minLabel: "No Lipgloss", maxLabel: "Glossy" },
+      { key: "blush", label: "Blush · 腮红", minLabel: "No Blush", maxLabel: "More Blush" },
+      { key: "blushColor", label: "Blush Color · 腮红色调", minLabel: "Pink", maxLabel: "Orange" },
+      { key: "blushOpacity", label: "Blush Opacity · 腮红浓度", minLabel: "Clear", maxLabel: "Opaque" },
+      { key: "innerShadow", label: "Inner Shadow · 内眼影", minLabel: "No Eyeshadow", maxLabel: "More Eyeshadow" },
+      { key: "innerShadowColor", label: "Inner Shadow Color", minLabel: "Light", maxLabel: "Dark" },
+      { key: "innerShadowOpacity", label: "Inner Shadow Opacity", minLabel: "Clear", maxLabel: "Opaque" },
+      { key: "outerShadow", label: "Outer Shadow · 外眼影", minLabel: "No Eyeshadow", maxLabel: "More Eyeshadow" },
+      { key: "outerShadowColor", label: "Outer Shadow Color", minLabel: "Light", maxLabel: "Dark" },
+      { key: "outerShadowOpacity", label: "Outer Shadow Opacity", minLabel: "Clear", maxLabel: "Opaque" },
+      { key: "eyeliner", label: "Eyeliner · 眼线", minLabel: "No Eyeliner", maxLabel: "Full Eyeliner" },
+      { key: "eyelinerColor", label: "Eyeliner Color · 眼线颜色", minLabel: "Dark Green", maxLabel: "Black" },
+      { key: "nailPolish", label: "Nail Polish · 指甲油", minLabel: "No Polish", maxLabel: "Painted Nails" },
+      { key: "nailPolishColor", label: "Nail Polish Color", minLabel: "Pink", maxLabel: "Black" },
+    ],
+  },
+  {
+    id: "body",
+    label: "Body Detail",
+    sliders: [
+      { key: "bodyDefinition", label: "Body Definition · 肌肉线条", minLabel: "Less", maxLabel: "More" },
+      { key: "bodyHair", label: "Body Hair · 体毛", minLabel: "Less", maxLabel: "More" },
+      { key: "skinRoughness", label: "PBR Roughness · 皮肤粗糙度", minLabel: "Glossy", maxLabel: "Matte" },
+      { key: "skinMetallic", label: "PBR Metallic · 珠光/金属度", minLabel: "Skin", maxLabel: "Metallic" },
+    ],
+  },
+];
+
+function ensurePbr(skin: SlSkinSlots): NonNullable<SlSkinSlots["pbr"]> {
+  return {
+    head: {
+      ...EMPTY_PBR_ZONE,
+      ...(skin.pbr?.head ?? {}),
+      albedoUrl: skin.pbr?.head?.albedoUrl ?? skin.headDataUrl ?? null,
+    },
+    upper: {
+      ...EMPTY_PBR_ZONE,
+      ...(skin.pbr?.upper ?? {}),
+      albedoUrl: skin.pbr?.upper?.albedoUrl ?? skin.upperDataUrl ?? null,
+    },
+    lower: {
+      ...EMPTY_PBR_ZONE,
+      ...(skin.pbr?.lower ?? {}),
+      albedoUrl: skin.pbr?.lower?.albedoUrl ?? skin.lowerDataUrl ?? null,
+    },
+  };
+}
 
 export function SlSkinEditorPanel() {
   const [skin, setSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
-  const [skinName, setSkinName] = useState("My Avatar Skin");
+  const [baselineSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
+  const [skinName, setSkinName] = useState("Default Skin");
+  const [activeZone, setActiveZone] = useState<SkinZoneId>("head");
+  const [activeTab, setActiveTab] = useState<SkinTabId>("color");
   const [notice, setNotice] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement | null>(null);
   const slotInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const pbr = ensurePbr(skin);
+  const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS, ...(skin.params ?? {}) };
 
   const commitSkin = (next: SlSkinSlots) => {
     setSkin(next);
@@ -667,12 +857,29 @@ export function SlSkinEditorPanel() {
     }
   };
 
-  const handleSlotUpload = (key: keyof SlSkinSlots, file: File) => {
+  const updateParam = (key: keyof SlSkinParams, val: number) => {
+    commitSkin({ ...skin, params: { ...params, [key]: val } });
+  };
+
+  const updatePbrMap = (zone: SkinZoneId, channel: SkinPbrChannel, dataUrl: string | null) => {
+    const nextPbr = ensurePbr(skin);
+    nextPbr[zone] = { ...nextPbr[zone], [channel]: dataUrl };
+    const next: SlSkinSlots = {
+      ...skin,
+      pbr: nextPbr,
+      headDataUrl: nextPbr.head.albedoUrl,
+      upperDataUrl: nextPbr.upper.albedoUrl,
+      lowerDataUrl: nextPbr.lower.albedoUrl,
+    };
+    commitSkin(next);
+  };
+
+  const handleSlotUpload = (zone: SkinZoneId, channel: SkinPbrChannel, file: File) => {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        commitSkin({ ...skin, [key]: reader.result });
-        setNotice(`已更新贴图槽位：${file.name}`);
+        updatePbrMap(zone, channel, reader.result);
+        setNotice(`已更新 ${zone.toUpperCase()} · ${channel.replace("Url", "")}：${file.name}`);
       }
     };
     reader.readAsDataURL(file);
@@ -681,11 +888,11 @@ export function SlSkinEditorPanel() {
   const handleSaveSkin = () => {
     const safeName = skinName.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, "-") || "avatar-skin";
     downloadJsonFile(`${safeName}.skin.json`, {
-      format: "inrealm-sl-skin",
-      version: 1,
-      name: skinName.trim() || "My Avatar Skin",
+      format: "inrealm-sl-skin-pbr",
+      version: 2,
+      name: skinName.trim() || "Default Skin",
       savedAt: new Date().toISOString(),
-      slots: skin,
+      slots: { ...skin, pbr, params },
     });
     setNotice(`已另存为 ${safeName}.skin.json`);
   };
@@ -694,7 +901,10 @@ export function SlSkinEditorPanel() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as { name?: string; slots?: Partial<SlSkinSlots> };
-      const nextSlots = { ...DEFAULT_SL_SKIN, ...(parsed.slots ?? parsed) };
+      const nextSlots: SlSkinSlots = {
+        ...DEFAULT_SL_SKIN,
+        ...(parsed.slots ?? parsed),
+      };
       commitSkin(nextSlots);
       if (parsed.name) setSkinName(parsed.name);
       setNotice(`已导入 Skin：${file.name}`);
@@ -703,114 +913,248 @@ export function SlSkinEditorPanel() {
     }
   };
 
+  const activeParamTab = SKIN_PARAM_TABS.find((t) => t.id === activeTab);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>Skin 皮肤贴图（Head / Upper / Lower）</div>
-        <div style={{ display: "flex", gap: 6 }}>
-          <input
-            type="text"
-            className="avatar-url-input"
-            value={skinName}
-            onChange={(e) => setSkinName(e.target.value)}
-            placeholder="Skin 名称"
-            style={{ flex: 1, minWidth: 0, fontSize: 12 }}
-          />
-          <button type="button" className="filter active" style={{ fontSize: 11, whiteSpace: "nowrap" }} onClick={handleSaveSkin}>
-            另存为 Skin
-          </button>
+      {/* Header matching SL / OpenSim Editing Skin */}
+      <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <strong style={{ fontSize: 13, color: "#0f172a" }}>Editing Skin (PBR)</strong>
+          <span style={{ fontSize: 10, color: "#0f766e", fontWeight: 700 }}>3-Zone PBR</span>
         </div>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => importRef.current?.click()}>
-            导入 .skin.json
-          </button>
-          <button
-            type="button"
-            className="filter"
-            style={{ fontSize: 11 }}
-            onClick={() => {
-              commitSkin({ ...DEFAULT_SL_SKIN });
-              setNotice("已恢复默认皮肤贴图");
-            }}
-          >
-            恢复默认
-          </button>
-          <input
-            ref={importRef}
-            type="file"
-            accept=".json,.skin.json"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void handleImportSkin(f);
-              e.target.value = "";
-            }}
-          />
+
+        <input
+          type="text"
+          className="avatar-url-input"
+          value={skinName}
+          onChange={(e) => setSkinName(e.target.value)}
+          placeholder="Skin 名称"
+          style={{ width: "100%", fontSize: 12 }}
+        />
+
+        {/* Classic 3 Zone Squares: Head Tattoo / Upper Tattoo / Lower Tattoo */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+          {SKIN_ZONES.map((z) => {
+            const thumb = pbr[z.id].albedoUrl;
+            const selected = activeZone === z.id;
+            return (
+              <button
+                key={z.id}
+                type="button"
+                onClick={() => {
+                  setActiveZone(z.id);
+                  setActiveTab("pbr");
+                }}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: 6,
+                  borderRadius: 8,
+                  border: selected ? "2px solid #0f766e" : "1px solid rgba(15, 23, 42, 0.16)",
+                  background: selected ? "rgba(15, 118, 110, 0.08)" : "#ffffff",
+                  cursor: "pointer",
+                }}
+              >
+                <div
+                  style={{
+                    width: "100%",
+                    aspectRatio: "1 / 1",
+                    borderRadius: 6,
+                    background: thumb ? `url(${thumb}) center/cover no-repeat` : "#d8b49a",
+                    border: "1px solid rgba(15,23,42,0.12)",
+                  }}
+                />
+                <span style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>{z.label}</span>
+              </button>
+            );
+          })}
         </div>
-        {notice && <div style={{ fontSize: 11, color: "#0f766e", fontWeight: 600 }}>{notice}</div>}
       </div>
 
-      {SKIN_SLOTS.map((slot) => {
-        const currentUrl = skin[slot.key];
-        return (
-          <div key={slot.key} className="avatar-panel-meta" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 8,
-                border: "1px solid rgba(15, 23, 42, 0.16)",
-                background: currentUrl ? `url(${currentUrl}) center/cover no-repeat` : "#e2e8f0",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 10,
-                color: "#475569",
-                flexShrink: 0,
-              }}
-            >
-              {currentUrl ? "" : "默认"}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: "#0f172a" }}>{slot.label}</div>
-              <div style={{ fontSize: 11, color: "#475569" }}>{slot.desc}</div>
-            </div>
-            <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-              <button
-                type="button"
-                className="filter"
-                style={{ fontSize: 11 }}
-                onClick={() => slotInputRefs.current[slot.key]?.click()}
-              >
-                上传
-              </button>
-              {currentUrl && (
+      {/* 5 Tabs: Skin Color / Face Detail / Makeup / Body Detail / PBR Maps */}
+      <div
+        style={{
+          display: "flex",
+          gap: 4,
+          overflowX: "auto",
+          whiteSpace: "nowrap",
+          scrollbarWidth: "none",
+          paddingBottom: 2,
+        }}
+      >
+        {[
+          { id: "color" as const, label: "Skin Color" },
+          { id: "face" as const, label: "Face Detail" },
+          { id: "makeup" as const, label: "Makeup" },
+          { id: "body" as const, label: "Body Detail" },
+          { id: "pbr" as const, label: "PBR Maps" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={activeTab === tab.id ? "filter active" : "filter"}
+            style={{ fontSize: 11, padding: "4px 8px", flexShrink: 0 }}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      {activeTab === "pbr" ? (
+        <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a" }}>
+            {activeZone.toUpperCase()} · PBR 5 通道贴图
+          </div>
+          {SKIN_PBR_CHANNELS.map((ch) => {
+            const url = pbr[activeZone][ch.key];
+            const refKey = `${activeZone}-${ch.key}`;
+            return (
+              <div key={ch.key} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 6,
+                    border: "1px solid rgba(15, 23, 42, 0.16)",
+                    background: url ? `url(${url}) center/cover no-repeat` : "#e2e8f0",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 9,
+                    color: "#64748b",
+                    flexShrink: 0,
+                  }}
+                >
+                  {url ? "" : "—"}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "#0f172a" }}>{ch.label}</div>
+                  <div style={{ fontSize: 10, color: "#475569" }}>{ch.hint}</div>
+                </div>
                 <button
                   type="button"
                   className="filter"
-                  style={{ fontSize: 11 }}
-                  onClick={() => commitSkin({ ...skin, [slot.key]: null })}
+                  style={{ fontSize: 10, padding: "3px 8px" }}
+                  onClick={() => slotInputRefs.current[refKey]?.click()}
                 >
-                  清除
+                  上传
                 </button>
-              )}
-              <input
-                ref={(el) => {
-                  slotInputRefs.current[slot.key] = el;
-                }}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleSlotUpload(slot.key, f);
-                  e.target.value = "";
-                }}
-              />
+                {url && (
+                  <button
+                    type="button"
+                    className="filter"
+                    style={{ fontSize: 10, padding: "3px 6px" }}
+                    onClick={() => updatePbrMap(activeZone, ch.key, null)}
+                  >
+                    ×
+                  </button>
+                )}
+                <input
+                  ref={(el) => {
+                    slotInputRefs.current[refKey] = el;
+                  }}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleSlotUpload(activeZone, ch.key, f);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        activeParamTab && (
+          <div
+            className="avatar-panel-meta"
+            style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 340, overflowY: "auto" }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid rgba(15,23,42,0.1)", paddingBottom: 4 }}>
+              {activeParamTab.label} ({activeParamTab.sliders.length})
             </div>
+            {activeParamTab.sliders.map((s) => {
+              const val = Number(params[s.key] ?? 0);
+              return (
+                <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#0f172a", fontWeight: 600 }}>
+                    <span>{s.label}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={val}
+                      onChange={(e) => updateParam(s.key, Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                      style={{
+                        width: 44,
+                        fontSize: 11,
+                        textAlign: "right",
+                        padding: "1px 4px",
+                        borderRadius: 4,
+                        border: "1px solid rgba(15,23,42,0.2)",
+                        background: "#ffffff",
+                        color: "#0f172a",
+                      }}
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={val}
+                    onChange={(e) => updateParam(s.key, Number(e.target.value))}
+                    style={{ width: "100%", accentColor: "#0f766e" }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#64748b" }}>
+                    <span>{s.minLabel}</span>
+                    <span>{s.maxLabel}</span>
+                  </div>
+                </label>
+              );
+            })}
           </div>
-        );
-      })}
+        )
+      )}
+
+      {/* Bottom 3 Action Buttons matching SL / OpenSim: Save As / Undo Changes / Import */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+        <button type="button" className="filter active" style={{ fontSize: 11 }} onClick={handleSaveSkin}>
+          Save As
+        </button>
+        <button
+          type="button"
+          className="filter"
+          style={{ fontSize: 11 }}
+          onClick={() => {
+            commitSkin({ ...baselineSkin });
+            setNotice("已撤销本次 Skin 改动");
+          }}
+        >
+          Undo Changes
+        </button>
+        <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => importRef.current?.click()}>
+          Import
+        </button>
+        <input
+          ref={importRef}
+          type="file"
+          accept=".json,.skin.json"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleImportSkin(f);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {notice && <div style={{ fontSize: 11, color: "#0f766e", fontWeight: 600 }}>{notice}</div>}
     </div>
   );
 }
