@@ -38,10 +38,23 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
   const role = useShowroomSelector((s) => s.role);
   const usePieMenu = useShowroomSelector((s) => s.usePieMenu);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [inAppearanceSubmenu, setInAppearanceSubmenu] = useState(false);
 
   if (!pieMenu.open) return null;
 
-  const sectors = getPieSectors(pieMenu.targetType);
+  const APPEARANCE_SUB_SECTORS: Array<{ id: string; label: string; creatorOnly?: boolean; action: PieActionId }> = [
+    { id: "tex-refresh", label: "Tex Refresh", action: "appearance" },
+    { id: "reset", label: "Reset >", action: "appearance" },
+    { id: "edit-shape", label: "Edit Shape", action: "appearance" },
+    { id: "hover-height", label: "Hover Height", action: "appearance" },
+    { id: "edit-outfit", label: "Edit Outfit", action: "appearance" },
+  ];
+
+  const baseSectors = getPieSectors(pieMenu.targetType);
+  const sectors =
+    inAppearanceSubmenu && pieMenu.targetType === "self"
+      ? APPEARANCE_SUB_SECTORS.map((s) => ({ id: s.id as PieActionId, label: s.label, creatorOnly: s.creatorOnly, mappedAction: s.action }))
+      : baseSectors.map((s) => ({ ...s, mappedAction: s.id }));
   const safeX =
     typeof window !== "undefined"
       ? Math.max(130, Math.min(window.innerWidth - 130, pieMenu.x))
@@ -51,10 +64,16 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
       ? Math.max(150, Math.min(window.innerHeight - 150, pieMenu.y))
       : pieMenu.y;
 
-  const trigger = (actionId: PieActionId, locked: boolean) => {
+  const trigger = (rawId: PieActionId, locked: boolean, mappedAction?: PieActionId) => {
     if (locked) return;
+    if (pieMenu.targetType === "self" && !inAppearanceSubmenu && /appearance|outfit|shape/i.test(String(rawId))) {
+      setInAppearanceSubmenu(true);
+      setHoveredIdx(null);
+      return;
+    }
+    setInAppearanceSubmenu(false);
     showroomStore.closePieMenu();
-    onAction(actionId, {
+    onAction(mappedAction ?? rawId, {
       targetId: pieMenu.targetId,
       targetName: pieMenu.targetName,
       worldPoint: pieMenu.worldPoint,
@@ -87,7 +106,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
                 type="button"
                 disabled={locked}
                 className={locked ? "sl-menu-row disabled" : "sl-menu-row"}
-                onClick={() => trigger(sec.id, locked)}
+                onClick={() => trigger(sec.id, locked, sec.mappedAction)}
               >
                 <span>{t(sec.label)}</span>
                 {locked && <span className="sl-lock-badge">🔒</span>}
@@ -127,7 +146,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
                 style={{ cursor: locked ? "not-allowed" : "pointer" }}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                onClick={() => trigger(sec.id, locked)}
+                onClick={() => trigger(sec.id, locked, sec.mappedAction)}
               >
                 <path
                   d={buildSectorPath(idx, sectors.length)}
@@ -163,7 +182,14 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             stroke="rgba(56, 189, 248, 0.55)"
             strokeWidth={1.2}
             style={{ cursor: "pointer" }}
-            onClick={() => showroomStore.closePieMenu()}
+            onClick={() => {
+              if (inAppearanceSubmenu) {
+                setInAppearanceSubmenu(false);
+                setHoveredIdx(null);
+              } else {
+                showroomStore.closePieMenu();
+              }
+            }}
           />
           <text
             x={CENTER}
@@ -184,7 +210,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             fill="#94a3b8"
             fontSize="8.5"
           >
-            {t("Close")}
+            {inAppearanceSubmenu ? "← BACK" : t("Close")}
           </text>
         </svg>
       </div>
