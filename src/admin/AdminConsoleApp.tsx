@@ -51,8 +51,11 @@ export function AdminConsoleApp() {
 
   // Auth form state
   const hasAnyAdmin = accounts.some((a) => isAdminRole(a.role));
-  const [authMode, setAuthMode] = useState<"login" | "init-admin">(hasAnyAdmin ? "login" : "init-admin");
+  const [authMode, setAuthMode] = useState<"login" | "init-admin" | "reset-password">(hasAnyAdmin ? "login" : "init-admin");
   const [identifier, setIdentifier] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
@@ -427,13 +430,95 @@ export function AdminConsoleApp() {
                 style={{ flex: 1, fontSize: 12 }}
                 onClick={() => {
                   setAuthError(null);
+                  setResetNotice(null);
                   setAuthMode("init-admin");
                 }}
               >
                 创建管理员账号
               </button>
+              <button
+                type="button"
+                className={authMode === "reset-password" ? "primary" : "filter"}
+                style={{ flex: 1, fontSize: 12 }}
+                onClick={() => {
+                  setAuthError(null);
+                  setResetNotice(null);
+                  setAuthMode("reset-password");
+                }}
+              >
+                邮箱重置密码
+              </button>
             </div>
 
+            {authMode === "reset-password" ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 12, color: "#475569", lineHeight: 1.5 }}>
+                  输入管理员 / 超级管理员绑定的注册邮箱，系统将发送一次性密码重置链接（需在 Resend 验证发件域名 <code>inrealm.cc</code> 后可向任意外部邮箱发送）。
+                </p>
+                <input
+                  type="email"
+                  value={resetEmail}
+                  onChange={(e) => {
+                    setResetEmail(e.target.value);
+                    setAuthError(null);
+                    setResetNotice(null);
+                  }}
+                  placeholder="管理员绑定邮箱（例如 651213597@qq.com）"
+                  aria-label="重置密码邮箱"
+                  style={{
+                    minHeight: 42,
+                    padding: "8px 12px",
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    background: "#ffffff",
+                    color: "#0f172a",
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={resetLoading}
+                  className="primary"
+                  style={{ minHeight: 42 }}
+                  onClick={async () => {
+                    const email = resetEmail.trim();
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                      setAuthError("请输入有效的邮箱地址");
+                      return;
+                    }
+                    setAuthError(null);
+                    setResetLoading(true);
+                    try {
+                      const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+                      if (!apiBase) {
+                        setResetNotice("当前为本地模式：请在环境变量配置 VITE_API_BASE_URL 及 Resend 已验证发件域名后发送重置邮件。");
+                        return;
+                      }
+                      const res = await fetch(`${apiBase}/api/auth/password-reset/request`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email }),
+                      });
+                      if (res.ok) {
+                        setResetNotice(`已向 ${email} 提交密码重置请求，请查收邮件（如未收到请检查垃圾箱或确认 Resend 发件域名已验证）。`);
+                      } else {
+                        setResetNotice(`重置接口暂未启用（HTTP ${res.status}）。请确认后端已部署 /api/auth/password-reset/request 且 Resend 已验证 inrealm.cc 发件域名。`);
+                      }
+                    } catch {
+                      setResetNotice("无法连接重置密码接口，请检查网络或 api.inrealm.cc 状态。");
+                    } finally {
+                      setResetLoading(false);
+                    }
+                  }}
+                >
+                  {resetLoading ? "发送中…" : "发送重置密码邮件"}
+                </button>
+                {resetNotice && (
+                  <div style={{ fontSize: 12, color: "#0369a1", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8, padding: "8px 10px", lineHeight: 1.5 }}>
+                    {resetNotice}
+                  </div>
+                )}
+              </div>
+            ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <input
                 type="text"
@@ -500,6 +585,7 @@ export function AdminConsoleApp() {
                 />
               )}
             </div>
+            )}
 
             {authError && (
               <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "10px 0 0" }}>
@@ -507,14 +593,16 @@ export function AdminConsoleApp() {
               </p>
             )}
 
-            <button
-              type="button"
-              className="primary"
-              style={{ width: "100%", marginTop: 14 }}
-              onClick={authMode === "login" ? handleAdminLogin : handleInitAdmin}
-            >
-              {authMode === "login" ? "进入系统管理后台" : "初始化并进入管理后台"}
-            </button>
+            {authMode !== "reset-password" && (
+              <button
+                type="button"
+                className="primary"
+                style={{ width: "100%", marginTop: 14 }}
+                onClick={authMode === "login" ? handleAdminLogin : handleInitAdmin}
+              >
+                {authMode === "login" ? "进入系统管理后台" : "初始化并进入管理后台"}
+              </button>
+            )}
           </section>
         ) : (
           <>
