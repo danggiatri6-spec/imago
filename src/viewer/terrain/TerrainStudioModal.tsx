@@ -3,6 +3,15 @@ import type { TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import {
+  detectWaterfallsFromStream,
+  loadSceneWaterSystem,
+  sampleHeightAtWorld,
+  saveSceneWaterSystem,
+  type LakeWaterBody,
+  type SceneWaterSystemState,
+  type StreamSplineWater,
+} from "./waterSystemSpec";
+import {
   applyRegionBatchOp,
   applySplineStroke,
   applyStudioBrush,
@@ -108,6 +117,7 @@ export function TerrainStudioModal({
   const [pitch3D, setPitch3D] = useState(0.62);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [renderTick, setRenderTick] = useState(0);
+  const [waterSystem, setWaterSystem] = useState<SceneWaterSystemState>(() => loadSceneWaterSystem(simId));
 
   const baselineRef = useRef<Float32Array>(buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, 42));
   const heightsRef = useRef<Float32Array>(new Float32Array(baselineRef.current));
@@ -315,7 +325,59 @@ export function TerrainStudioModal({
     ctx.strokeStyle = "rgba(124, 108, 255, 0.7)";
     ctx.lineWidth = 2;
     ctx.strokeRect(left, top, mapSize, mapSize);
-  }, [open, viewMode, renderTick, zoom, pan, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, regionSelection, regionShape, splinePoints, splineMode]);
+
+    // Draw independent Lakes, Streams & Auto-detected Waterfalls
+    const worldToPx = (wx: number, wz: number) => ({
+      x: left + ((wx + terrainSize / 2) / terrainSize) * mapSize,
+      y: top + ((wz + terrainSize / 2) / terrainSize) * mapSize,
+    });
+    for (const lake of waterSystem.lakes) {
+      const c = worldToPx(lake.centerX, lake.centerZ);
+      const rxPx = (lake.radiusX / terrainSize) * mapSize;
+      const rzPx = (lake.radiusZ / terrainSize) * mapSize;
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 189, 248, 0.42)";
+      ctx.strokeStyle = "#7dd3fc";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, Math.max(4, rxPx), Math.max(4, rzPx), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const stream of waterSystem.streams) {
+      if (stream.points.length < 2) continue;
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = Math.max(2, (stream.widthMeters / terrainSize) * mapSize);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      stream.points.forEach((pt, idx) => {
+        const p = worldToPx(pt.x, pt.z);
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const wf of waterSystem.waterfalls) {
+      const p = worldToPx((wf.topX + wf.bottomX) / 2, (wf.topZ + wf.bottomZ) / 2);
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#0ea5e9";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 6);
+      ctx.lineTo(p.x + 6, p.y);
+      ctx.lineTo(p.x, p.y + 6);
+      ctx.lineTo(p.x - 6, p.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }, [open, viewMode, renderTick, zoom, pan, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, regionSelection, regionShape, splinePoints, splineMode, waterSystem]);
 
   // Render lightweight 3D God-View Projection Preview
   useEffect(() => {
@@ -409,7 +471,25 @@ export function TerrainStudioModal({
     } else if (toolMode === "stamp") {
       pushSnapshot();
       applyTerrainStamp(heightsRef.current, GRID_RES, terrainSize, world.x, world.z, stampKind, stampDiameter, stampAmplitude, stampRotation);
-      setStatusNotice(`已盖印「${STAMP_LABELS.find((s) => s.id === stampKind)?.label ?? stampKind}」`);
+      if (stampKind === "lake") {
+        const localLevel = sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, world.x, world.z) + Math.abs(stampAmplitude) * 0.55;
+        const lake: LakeWaterBody = {
+          id: `lake-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+          name: `湖泊 #${waterSystem.lakes.length + 1}`,
+          centerX: world.x,
+          centerZ: world.z,
+          radiusX: stampDiameter / 2,
+          radiusZ: stampDiameter / 2,
+          waterLevelY: Number(localLevel.toFixed(2)),
+          shallowColor: "#38bdf8",
+          deepColor: "#0c4a6e",
+          opacity: 0.85,
+        };
+        setWaterSystem((prev) => ({ ...prev, lakes: [...prev.lakes, lake] }));
+        setStatusNotice(`已盖印湖泊并自动创建独立湖面（水位 ${lake.waterLevelY}m）`);
+      } else {
+        setStatusNotice(`已盖印「${STAMP_LABELS.find((s) => s.id === stampKind)?.label ?? stampKind}」`);
+      }
       setRenderTick((t) => t + 1);
     } else if (toolMode === "region") {
       regionStartRef.current = world;
@@ -466,6 +546,7 @@ export function TerrainStudioModal({
           detail: { simId, resolution: GRID_RES, seaLevel, heights: heightsRef.current },
         }),
       );
+      saveSceneWaterSystem(simId, waterSystem);
     } catch {
       // ignore quota error
     }
@@ -912,7 +993,44 @@ export function TerrainStudioModal({
                   onClick={() => {
                     pushSnapshot();
                     applySplineStroke(heightsRef.current, GRID_RES, terrainSize, splinePoints, splineWidth, splineMode);
-                    setStatusNotice(`已生成${splineMode === "road" ? "道路" : "河道"}`);
+                    if (splineMode === "river") {
+                      const enrichedPts = splinePoints.map((pt) => ({
+                        x: pt.x,
+                        y: sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, pt.x, pt.z),
+                        z: pt.z,
+                      }));
+                      const stream: StreamSplineWater = {
+                        id: `stream-${Date.now().toString(36)}`,
+                        name: `溪流 #${waterSystem.streams.length + 1}`,
+                        points: enrichedPts,
+                        widthMeters: splineWidth,
+                        flowSpeed: 1.0,
+                        reverseFlow:
+                          enrichedPts.length >= 2 && enrichedPts[0].y < enrichedPts[enrichedPts.length - 1].y,
+                        shallowColor: "#38bdf8",
+                        foamColor: "#f0f9ff",
+                      };
+                      const foundFalls = detectWaterfallsFromStream(
+                        stream,
+                        heightsRef.current,
+                        GRID_RES,
+                        terrainSize,
+                        waterSystem.waterfallSlopeThresholdDeg,
+                        waterSystem.waterfallMinDropMeters,
+                      );
+                      setWaterSystem((prev) => ({
+                        ...prev,
+                        streams: [...prev.streams, stream],
+                        waterfalls: [...prev.waterfalls, ...foundFalls],
+                      }));
+                      setStatusNotice(
+                        foundFalls.length > 0
+                          ? `已生成溪流，并自动检测到 ${foundFalls.length} 处悬崖瀑布`
+                          : "已生成溪流（当前河道无陡峭悬崖落差）",
+                      );
+                    } else {
+                      setStatusNotice("已生成道路并压平路基");
+                    }
                     setSplinePoints([]);
                     setRenderTick((t) => t + 1);
                   }}
@@ -943,6 +1061,76 @@ export function TerrainStudioModal({
           <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
 
           <TerrainPbrLayerPanel simId={simId} />
+
+          <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <strong style={{ fontSize: 13 }}>独立水体管理（湖 / 溪流 / 瀑布）</strong>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>
+              湖泊 {waterSystem.lakes.length} · 溪流 {waterSystem.streams.length} · 瀑布 {waterSystem.waterfalls.length}
+            </div>
+            <label style={{ fontSize: 11 }}>
+              瀑布自动检测坡度阈值：{waterSystem.waterfallSlopeThresholdDeg}°
+              <input
+                type="range"
+                min={25}
+                max={75}
+                value={waterSystem.waterfallSlopeThresholdDeg}
+                onChange={(e) =>
+                  setWaterSystem((prev) => ({ ...prev, waterfallSlopeThresholdDeg: Number(e.target.value) }))
+                }
+                style={{ width: "100%" }}
+              />
+            </label>
+            <label style={{ fontSize: 11 }}>
+              瀑布最小落差：{waterSystem.waterfallMinDropMeters.toFixed(1)}m
+              <input
+                type="range"
+                min={0.5}
+                max={10}
+                step={0.5}
+                value={waterSystem.waterfallMinDropMeters}
+                onChange={(e) =>
+                  setWaterSystem((prev) => ({ ...prev, waterfallMinDropMeters: Number(e.target.value) }))
+                }
+                style={{ width: "100%" }}
+              />
+            </label>
+            {waterSystem.waterfalls.map((wf) => (
+              <div
+                key={wf.id}
+                style={{
+                  padding: "6px 8px",
+                  borderRadius: 8,
+                  background: "rgba(19,22,41,0.85)",
+                  border: "1px solid rgba(56,189,248,0.28)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11 }}>
+                  <strong>{wf.name}</strong>
+                  <button
+                    type="button"
+                    className="filter"
+                    style={{ fontSize: 10, padding: "2px 6px" }}
+                    onClick={() =>
+                      setWaterSystem((prev) => ({
+                        ...prev,
+                        waterfalls: prev.waterfalls.filter((item) => item.id !== wf.id),
+                      }))
+                    }
+                  >
+                    删除
+                  </button>
+                </div>
+                <div style={{ fontSize: 10, color: "#94a3b8" }}>
+                  落差 {wf.dropHeightMeters}m · 坡度 {wf.slopeDeg}° · 宽 {wf.widthMeters}m
+                </div>
+              </div>
+            ))}
+          </div>
         </aside>
       </div>
     </div>
