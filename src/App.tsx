@@ -37,6 +37,7 @@ import {
   type CustomSimRecord,
 } from "./services/customSimsStore";
 import { CreateSceneModal } from "./components/CreateSceneModal";
+import { TerrainStudioModal } from "./viewer/terrain/TerrainStudioModal";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
 import { InRealmLogo } from "./components/InRealmLogo";
 import { SlSellersSection } from "./features/sellers/SlSellersSection";
@@ -114,6 +115,7 @@ export default function App() {
   });
   const [createSceneOpen, setCreateSceneOpen] = useState(false);
   const [myScenesOnly, setMyScenesOnly] = useState(false);
+  const [editingTerrainSim, setEditingTerrainSim] = useState<CustomSimRecord | null>(null);
   const [creators, setCreators] = useState<CreatorPublicSummary[]>(apiEnabled ? [] : DEMO_CREATORS);
   const [selectedCreator, setSelectedCreator] = useState<CreatorPublicSummary | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(false);
@@ -820,6 +822,14 @@ export default function App() {
                     )}
                     <button
                       type="button"
+                      className="filter"
+                      style={{ padding: "4px 10px", fontSize: 11 }}
+                      onClick={() => setEditingTerrainSim(matchedSim)}
+                    >
+                      编辑土地
+                    </button>
+                    <button
+                      type="button"
                       className={isDraft ? "primary" : "filter"}
                       style={{ padding: "4px 10px", fontSize: 11 }}
                       onClick={() => {
@@ -1431,6 +1441,17 @@ export default function App() {
         currentUserName={sessionUser?.displayName ?? "Creator"}
         isAdmin={isAdminRoleString(sessionUser?.role ?? null)}
       />
+      {editingTerrainSim && (
+        <TerrainStudioModal
+          open
+          onClose={() => setEditingTerrainSim(null)}
+          simId={editingTerrainSim.id}
+          simTitle={editingTerrainSim.title}
+          terrainSize={editingTerrainSim.sizeMeters}
+          initialPreset={editingTerrainSim.terrainPreset}
+          initialOceanEnabled={editingTerrainSim.oceanEnabled ?? true}
+        />
+      )}
     </main>
   );
 }

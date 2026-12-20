@@ -15,6 +15,7 @@ import {
   type CustomSimSizeMeters,
 } from "../services/customSimsStore";
 import { CreateSceneModal } from "../components/CreateSceneModal";
+import { TerrainStudioModal } from "../viewer/terrain/TerrainStudioModal";
 import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
@@ -60,6 +61,7 @@ export function AdminConsoleApp() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editingTerrainSim, setEditingTerrainSim] = useState<CustomSimRecord | null>(null);
   const [defaultTrialDays, setDefaultTrialDaysState] = useState<number>(() => getDefaultTrialDays());
   const [cleanupLogs, setCleanupLogs] = useState(() => loadCleanupAuditLogs());
 
@@ -944,6 +946,24 @@ export function AdminConsoleApp() {
                                 minHeight: 40,
                                 padding: "0 12px",
                                 borderRadius: 8,
+                                border: "1px solid #c7d2fe",
+                                background: "#eef2ff",
+                                color: "#3730a3",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                                flexShrink: 0,
+                                fontSize: 12,
+                              }}
+                              onClick={() => setEditingTerrainSim(sim)}
+                            >
+                              编辑土地
+                            </button>
+                            <button
+                              type="button"
+                              style={{
+                                minHeight: 40,
+                                padding: "0 12px",
+                                borderRadius: 8,
                                 border:
                                   resolveEffectivePublishStatus(sim) === "published"
                                     ? "1px solid #cbd5e1"
@@ -1249,6 +1269,18 @@ export function AdminConsoleApp() {
           label: `${a.displayName} (${a.role})`,
         }))}
       />
+      {editingTerrainSim && (
+        <TerrainStudioModal
+          open
+          onClose={() => setEditingTerrainSim(null)}
+          simId={editingTerrainSim.id}
+          simTitle={editingTerrainSim.title}
+          terrainSize={editingTerrainSim.sizeMeters}
+          initialPreset={editingTerrainSim.terrainPreset}
+          initialOceanEnabled={editingTerrainSim.oceanEnabled ?? true}
+          onSave={() => setNotice(`已保存「${editingTerrainSim.title}」的 Terrain Studio 地形数据`)}
+        />
+      )}
     </div>
   );
 }

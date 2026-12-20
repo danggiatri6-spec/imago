@@ -1,0 +1,945 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { TerrainPreset } from "./terrainEngine";
+import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
+import {
+  applyRegionBatchOp,
+  applySplineStroke,
+  applyStudioBrush,
+  applyTerrainStamp,
+  buildPresetHeightfield,
+  computeSlopeDeg,
+  exportHeightfieldToPngDataUrl,
+  importGrayscaleImageToHeightfield,
+  type BrushFalloff,
+  type TerrainStampKind,
+} from "./terrainStudioOps";
+
+export type StudioToolCategory = "brush" | "stamp" | "region" | "spline";
+export type StudioViewMode = "2d" | "3d" | "split";
+
+export interface TerrainStudioModalProps {
+  open: boolean;
+  onClose: () => void;
+  simId: string;
+  simTitle: string;
+  terrainSize: number;
+  initialPreset?: TerrainPreset;
+  initialOceanEnabled?: boolean;
+  onSave?: (heights: Float32Array, resolution: number, seaLevel: number) => void;
+}
+
+const STUDIO_STORAGE_PREFIX = "inrealm_terrain_studio_v1_";
+const MAX_HISTORY_STEPS = 30;
+const GRID_RES = 129; // Crisp macro working resolution for 256/512/1024m
+
+const STAMP_LABELS: Array<{ id: TerrainStampKind; label: string; icon: string }> = [
+  { id: "mountain", label: "主峰", icon: "⛰" },
+  { id: "hill", label: "丘陵", icon: "🌄" },
+  { id: "plateau", label: "平顶建地", icon: "🏗" },
+  { id: "lake", label: "湖泊凹坑", icon: "💧" },
+  { id: "bay", label: "海湾港口", icon: "🌊" },
+  { id: "valley", label: "峡谷", icon: "🏞" },
+];
+
+const BRUSH_TOOLS: Array<{ id: "raise" | "lower" | "flatten" | "smooth" | "roughen" | "revert"; label: string }> = [
+  { id: "raise", label: "抬高" },
+  { id: "lower", label: "降低" },
+  { id: "flatten", label: "推平" },
+  { id: "smooth", label: "平滑" },
+  { id: "roughen", label: "噪点" },
+  { id: "revert", label: "还原" },
+];
+
+function heightColorRgb(h: number, seaLevel: number, slopeDeg: number, slopeThresholdDeg: number): [number, number, number] {
+  if (h < seaLevel - 4) return [12, 54, 98];
+  if (h < seaLevel - 0.5) return [24, 108, 152];
+  if (h < seaLevel + 0.6) return [104, 184, 206];
+  if (h < seaLevel + 1.8) return [218, 202, 148]; // sandy beach
+  if (slopeDeg >= slopeThresholdDeg) return [116, 118, 126]; // auto rock cliff
+  if (h < seaLevel + 9) return [82, 148, 78]; // lush grass
+  if (h < seaLevel + 18) return [102, 126, 86]; // highland
+  if (h < seaLevel + 28) return [136, 132, 128]; // alpine rock
+  return [234, 240, 246]; // snow peak
+}
+
+export function TerrainStudioModal({
+  open,
+  onClose,
+  simId,
+  simTitle,
+  terrainSize,
+  initialPreset = "island",
+  initialOceanEnabled = true,
+  onSave,
+}: TerrainStudioModalProps) {
+  const maxBrushRadius = useMemo(() => Math.max(48, Math.round(terrainSize / 4)), [terrainSize]);
+
+  const [viewMode, setViewMode] = useState<StudioViewMode>("split");
+  const [preset, setPreset] = useState<TerrainPreset>(initialPreset);
+  const [seed, setSeed] = useState(42);
+  const [oceanPreview, setOceanPreview] = useState(initialOceanEnabled);
+  const [seaLevel, setSeaLevel] = useState(0);
+  const [slopeThresholdDeg, setSlopeThresholdDeg] = useState(35);
+
+  const [toolMode, setToolMode] = useState<StudioToolCategory>("brush");
+  const [brushTool, setBrushTool] = useState<"raise" | "lower" | "flatten" | "smooth" | "roughen" | "revert">("raise");
+  const [falloff, setFalloff] = useState<BrushFalloff>("gaussian");
+  const [brushRadius, setBrushRadius] = useState(() => Math.min(48, Math.max(12, Math.round(terrainSize / 16))));
+  const [brushStrength, setBrushStrength] = useState(0.55);
+  const [targetHeight, setTargetHeight] = useState(3.5);
+
+  const [stampKind, setStampKind] = useState<TerrainStampKind>("plateau");
+  const [stampDiameter, setStampDiameter] = useState(() => Math.min(180, Math.round(terrainSize / 4)));
+  const [stampAmplitude, setStampAmplitude] = useState(12);
+  const [stampRotation, setStampRotation] = useState(0);
+
+  const [regionShape, setRegionShape] = useState<"rect" | "circle">("rect");
+  const [regionFeather, setRegionFeather] = useState(12);
+  const [regionSelection, setRegionSelection] = useState<{ x0: number; z0: number; x1: number; z1: number } | null>(null);
+
+  const [splineMode, setSplineMode] = useState<"road" | "river">("road");
+  const [splineWidth, setSplineWidth] = useState(12);
+  const [splinePoints, setSplinePoints] = useState<Array<{ x: number; z: number }>>([]);
+
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [yaw3D, setYaw3D] = useState(0.7);
+  const [pitch3D, setPitch3D] = useState(0.62);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [renderTick, setRenderTick] = useState(0);
+
+  const baselineRef = useRef<Float32Array>(buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, 42));
+  const heightsRef = useRef<Float32Array>(new Float32Array(baselineRef.current));
+  const historyRef = useRef<Float32Array[]>([]);
+  const redoRef = useRef<Float32Array[]>([]);
+  const [historyMeta, setHistoryMeta] = useState({ undo: 0, redo: 0 });
+
+  const canvas2DRef = useRef<HTMLCanvasElement | null>(null);
+  const canvas3DRef = useRef<HTMLCanvasElement | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+  const draggingRef = useRef<boolean>(false);
+  const panningRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
+  const orbit3DRef = useRef<{ startX: number; startY: number; baseYaw: number; basePitch: number } | null>(null);
+  const regionStartRef = useRef<{ x: number; z: number } | null>(null);
+
+  const pushSnapshot = useCallback(() => {
+    historyRef.current.push(new Float32Array(heightsRef.current));
+    if (historyRef.current.length > MAX_HISTORY_STEPS) historyRef.current.shift();
+    redoRef.current = [];
+    setHistoryMeta({ undo: historyRef.current.length, redo: 0 });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    const prev = historyRef.current.pop();
+    if (!prev) return;
+    redoRef.current.push(new Float32Array(heightsRef.current));
+    heightsRef.current = prev;
+    setHistoryMeta({ undo: historyRef.current.length, redo: redoRef.current.length });
+    setRenderTick((t) => t + 1);
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    const next = redoRef.current.pop();
+    if (!next) return;
+    historyRef.current.push(new Float32Array(heightsRef.current));
+    heightsRef.current = next;
+    setHistoryMeta({ undo: historyRef.current.length, redo: redoRef.current.length });
+    setRenderTick((t) => t + 1);
+  }, []);
+
+  // Load persisted studio heightfield if present
+  useEffect(() => {
+    if (!open) return;
+    const base = buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, seed);
+    baselineRef.current = base;
+    try {
+      const raw = window.localStorage.getItem(`${STUDIO_STORAGE_PREFIX}${simId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { heights?: number[]; seaLevel?: number };
+        if (Array.isArray(parsed.heights) && parsed.heights.length === GRID_RES * GRID_RES) {
+          heightsRef.current = Float32Array.from(parsed.heights);
+          if (typeof parsed.seaLevel === "number") setSeaLevel(parsed.seaLevel);
+          setStatusNotice("已载入上次保存的大地形数据");
+          setRenderTick((t) => t + 1);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    heightsRef.current = new Float32Array(base);
+    historyRef.current = [];
+    redoRef.current = [];
+    setHistoryMeta({ undo: 0, redo: 0 });
+    setRenderTick((t) => t + 1);
+  }, [open, simId, terrainSize, initialPreset, seed]);
+
+  // Keyboard shortcuts: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y / [ / ] / Esc
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        handleRedo();
+      } else if (e.key === "[") {
+        setBrushRadius((r) => Math.max(4, Math.round(r * 0.8)));
+      } else if (e.key === "]") {
+        setBrushRadius((r) => Math.min(maxBrushRadius, Math.round(r * 1.25)));
+      } else if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, handleUndo, handleRedo, maxBrushRadius, onClose]);
+
+  // Render 2D Macro Top-Down Contour Map
+  useEffect(() => {
+    if (!open || viewMode === "3d") return;
+    const canvas = canvas2DRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(0, 0, w, h);
+
+    const mapSize = Math.min(w, h) * 0.88 * zoom;
+    const left = (w - mapSize) / 2 + pan.x;
+    const top = (h - mapSize) / 2 + pan.y;
+
+    const off = document.createElement("canvas");
+    off.width = GRID_RES;
+    off.height = GRID_RES;
+    const octx = off.getContext("2d");
+    if (octx) {
+      const img = octx.createImageData(GRID_RES, GRID_RES);
+      const heights = heightsRef.current;
+      for (let iz = 0; iz < GRID_RES; iz++) {
+        for (let ix = 0; ix < GRID_RES; ix++) {
+          const idx = iz * GRID_RES + ix;
+          const elev = heights[idx];
+          const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
+          let [r, g, b] = heightColorRgb(elev, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
+          // subtle contour lines every 4m
+          if (Math.abs(((elev - seaLevel) % 4 + 4) % 4) < 0.22) {
+            r = Math.max(0, r - 28);
+            g = Math.max(0, g - 28);
+            b = Math.max(0, b - 28);
+          }
+          img.data[idx * 4] = r;
+          img.data[idx * 4 + 1] = g;
+          img.data[idx * 4 + 2] = b;
+          img.data[idx * 4 + 3] = 255;
+        }
+      }
+      octx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(off, left, top, mapSize, mapSize);
+    }
+
+    // 64m grid overlay
+    const stepCount = Math.max(2, Math.round(terrainSize / 64));
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= stepCount; i++) {
+      const pos = i / stepCount;
+      ctx.beginPath();
+      ctx.moveTo(left + pos * mapSize, top);
+      ctx.lineTo(left + pos * mapSize, top + mapSize);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(left, top + pos * mapSize);
+      ctx.lineTo(left + mapSize, top + pos * mapSize);
+      ctx.stroke();
+    }
+
+    // Draw Region Selection overlay
+    if (regionSelection) {
+      const toPx = (wx: number, wz: number) => ({
+        x: left + ((wx + terrainSize / 2) / terrainSize) * mapSize,
+        y: top + ((wz + terrainSize / 2) / terrainSize) * mapSize,
+      });
+      const p0 = toPx(regionSelection.x0, regionSelection.z0);
+      const p1 = toPx(regionSelection.x1, regionSelection.z1);
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
+      ctx.lineWidth = 2;
+      if (regionShape === "circle") {
+        const cx = (p0.x + p1.x) / 2;
+        const cy = (p0.y + p1.y) / 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, Math.abs(p1.x - p0.x) / 2, Math.abs(p1.y - p0.y) / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillRect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
+        ctx.strokeRect(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
+      }
+      ctx.restore();
+    }
+
+    // Draw Spline preview
+    if (splinePoints.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = splineMode === "river" ? "#38bdf8" : "#fbbf24";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      splinePoints.forEach((pt, i) => {
+        const px = left + ((pt.x + terrainSize / 2) / terrainSize) * mapSize;
+        const py = top + ((pt.z + terrainSize / 2) / terrainSize) * mapSize;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      splinePoints.forEach((pt) => {
+        const px = left + ((pt.x + terrainSize / 2) / terrainSize) * mapSize;
+        const py = top + ((pt.z + terrainSize / 2) / terrainSize) * mapSize;
+        ctx.beginPath();
+        ctx.arc(px, py, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    ctx.strokeStyle = "rgba(124, 108, 255, 0.7)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(left, top, mapSize, mapSize);
+  }, [open, viewMode, renderTick, zoom, pan, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, regionSelection, regionShape, splinePoints, splineMode]);
+
+  // Render lightweight 3D God-View Projection Preview
+  useEffect(() => {
+    if (!open || viewMode === "2d") return;
+    const canvas = canvas3DRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = "#0b1120";
+    ctx.fillRect(0, 0, w, h);
+
+    const step = 4; // 32x32 fast wireframe-shaded grid
+    const heights = heightsRef.current;
+    const cosY = Math.cos(yaw3D);
+    const sinY = Math.sin(yaw3D);
+    const cosP = Math.cos(pitch3D);
+    const sinP = Math.sin(pitch3D);
+    const scale = Math.min(w, h) * 0.62;
+    const hScale = 1 / Math.max(8, terrainSize * 0.14);
+
+    const project = (ix: number, iz: number, elev: number) => {
+      const nx = ix / (GRID_RES - 1) - 0.5;
+      const nz = iz / (GRID_RES - 1) - 0.5;
+      const ny = elev * hScale;
+      const rx = nx * cosY - nz * sinY;
+      const rz = nx * sinY + nz * cosY;
+      const py = ny * cosP - rz * sinP;
+      const pz = ny * sinP + rz * cosP + 1.85;
+      const persp = scale / Math.max(0.4, pz);
+      return { x: w / 2 + rx * persp, y: h / 2 - py * persp };
+    };
+
+    for (let iz = 0; iz < GRID_RES - step; iz += step) {
+      for (let ix = 0; ix < GRID_RES - step; ix += step) {
+        const e00 = heights[iz * GRID_RES + ix];
+        const e10 = heights[iz * GRID_RES + ix + step];
+        const e11 = heights[(iz + step) * GRID_RES + ix + step];
+        const e01 = heights[(iz + step) * GRID_RES + ix];
+        const avg = (e00 + e10 + e11 + e01) / 4;
+        const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
+        const [r, g, b] = heightColorRgb(avg, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
+        const p0 = project(ix, iz, oceanPreview ? Math.max(e00, seaLevel) : e00);
+        const p1 = project(ix + step, iz, oceanPreview ? Math.max(e10, seaLevel) : e10);
+        const p2 = project(ix + step, iz + step, oceanPreview ? Math.max(e11, seaLevel) : e11);
+        const p3 = project(ix, iz + step, oceanPreview ? Math.max(e01, seaLevel) : e01);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.lineTo(p3.x, p3.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }, [open, viewMode, renderTick, yaw3D, pitch3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize]);
+
+  if (!open) return null;
+
+  const clientToWorld2D = (clientX: number, clientY: number): { x: number; z: number } | null => {
+    const canvas = canvas2DRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const cx = ((clientX - rect.left) / rect.width) * canvas.width;
+    const cy = ((clientY - rect.top) / rect.height) * canvas.height;
+    const mapSize = Math.min(canvas.width, canvas.height) * 0.88 * zoom;
+    const left = (canvas.width - mapSize) / 2 + pan.x;
+    const top = (canvas.height - mapSize) / 2 + pan.y;
+    const u = (cx - left) / mapSize;
+    const v = (cy - top) / mapSize;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+    return { x: (u - 0.5) * terrainSize, z: (v - 0.5) * terrainSize };
+  };
+
+  const handle2DPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2 || e.button === 1) {
+      panningRef.current = { startX: e.clientX, startY: e.clientY, baseX: pan.x, baseY: pan.y };
+      return;
+    }
+    const world = clientToWorld2D(e.clientX, e.clientY);
+    if (!world) return;
+
+    if (toolMode === "brush") {
+      pushSnapshot();
+      draggingRef.current = true;
+      applyStudioBrush(heightsRef.current, baselineRef.current, GRID_RES, terrainSize, world.x, world.z, brushRadius, brushStrength, brushTool, falloff, targetHeight);
+      setRenderTick((t) => t + 1);
+    } else if (toolMode === "stamp") {
+      pushSnapshot();
+      applyTerrainStamp(heightsRef.current, GRID_RES, terrainSize, world.x, world.z, stampKind, stampDiameter, stampAmplitude, stampRotation);
+      setStatusNotice(`已盖印「${STAMP_LABELS.find((s) => s.id === stampKind)?.label ?? stampKind}」`);
+      setRenderTick((t) => t + 1);
+    } else if (toolMode === "region") {
+      regionStartRef.current = world;
+      setRegionSelection({ x0: world.x, z0: world.z, x1: world.x, z1: world.z });
+    } else if (toolMode === "spline") {
+      setSplinePoints((prev) => [...prev, world]);
+    }
+  };
+
+  const handle2DPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (panningRef.current) {
+      setPan({
+        x: panningRef.current.baseX + (e.clientX - panningRef.current.startX),
+        y: panningRef.current.baseY + (e.clientY - panningRef.current.startY),
+      });
+      return;
+    }
+    const world = clientToWorld2D(e.clientX, e.clientY);
+    if (!world) return;
+    if (draggingRef.current && toolMode === "brush") {
+      applyStudioBrush(heightsRef.current, baselineRef.current, GRID_RES, terrainSize, world.x, world.z, brushRadius, brushStrength, brushTool, falloff, targetHeight);
+      setRenderTick((t) => t + 1);
+    } else if (regionStartRef.current && toolMode === "region") {
+      setRegionSelection({
+        x0: regionStartRef.current.x,
+        z0: regionStartRef.current.z,
+        x1: world.x,
+        z1: world.z,
+      });
+    }
+  };
+
+  const handle2DPointerUp = () => {
+    draggingRef.current = false;
+    panningRef.current = null;
+    regionStartRef.current = null;
+  };
+
+  const handleSaveAndClose = () => {
+    try {
+      window.localStorage.setItem(
+        `${STUDIO_STORAGE_PREFIX}${simId}`,
+        JSON.stringify({
+          simId,
+          terrainSize,
+          resolution: GRID_RES,
+          seaLevel,
+          heights: Array.from(heightsRef.current),
+          savedAtIso: new Date().toISOString(),
+        }),
+      );
+      window.dispatchEvent(
+        new CustomEvent("inrealm:terrain-studio-save", {
+          detail: { simId, resolution: GRID_RES, seaLevel, heights: heightsRef.current },
+        }),
+      );
+    } catch {
+      // ignore quota error
+    }
+    onSave?.(new Float32Array(heightsRef.current), GRID_RES, seaLevel);
+    onClose();
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      pushSnapshot();
+      if (file.name.toLowerCase().endsWith(".raw")) {
+        const buf = await file.arrayBuffer();
+        heightsRef.current = decodeSlRawHeightmap(buf, GRID_RES);
+      } else {
+        heightsRef.current = await importGrayscaleImageToHeightfield(file, GRID_RES, 48, seaLevel - 8);
+      }
+      setStatusNotice(`已导入高度图：${file.name}`);
+      setRenderTick((t) => t + 1);
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "导入高度图失败");
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Terrain Studio 大面积土地编辑工作台"
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1400,
+        display: "flex",
+        flexDirection: "column",
+        background: "#090a14",
+        color: "#f8fafc",
+      }}
+    >
+      {/* Top Bar (48px) */}
+      <header
+        style={{
+          height: 50,
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          padding: "0 16px",
+          background: "#131629",
+          borderBottom: "1px solid rgba(148, 163, 184, 0.2)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <strong style={{ fontSize: 14, color: "#38bdf8" }}>Terrain Studio</strong>
+          <span style={{ fontSize: 13, color: "#e2e8f0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {simTitle} · {terrainSize}×{terrainSize}㎡
+          </span>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          {(
+            [
+              { id: "2d", label: "2D 宏观" },
+              { id: "3d", label: "3D 上帝视角" },
+              { id: "split", label: "分屏联动" },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={viewMode === m.id ? "filter active" : "filter"}
+              style={{ fontSize: 11, padding: "5px 10px" }}
+              onClick={() => setViewMode(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={oceanPreview ? "filter active" : "filter"}
+            style={{ fontSize: 11, padding: "5px 10px" }}
+            onClick={() => setOceanPreview((v) => !v)}
+          >
+            {oceanPreview ? "海平面：开" : "海平面：关"}
+          </button>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <button type="button" className="filter" style={{ fontSize: 11 }} disabled={historyMeta.undo === 0} onClick={handleUndo}>
+            撤销 ({historyMeta.undo})
+          </button>
+          <button type="button" className="filter" style={{ fontSize: 11 }} disabled={historyMeta.redo === 0} onClick={handleRedo}>
+            重做 ({historyMeta.redo})
+          </button>
+          <button type="button" className="filter" style={{ fontSize: 11 }} onClick={onClose}>
+            放弃改动
+          </button>
+          <button type="button" className="primary" style={{ fontSize: 12, padding: "6px 14px" }} onClick={handleSaveAndClose}>
+            保存并退出
+          </button>
+        </div>
+      </header>
+
+      {/* Main 3-column Workspace */}
+      <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
+        {/* Left Toolbar (240px) */}
+        <aside
+          style={{
+            width: 240,
+            flexShrink: 0,
+            overflowY: "auto",
+            padding: 12,
+            background: "#101324",
+            borderRight: "1px solid rgba(148, 163, 184, 0.16)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 14,
+          }}
+        >
+          <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>1. 宏观生成与高度图</div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <select
+                className="filter"
+                value={preset}
+                onChange={(e) => setPreset(e.target.value as TerrainPreset)}
+                style={{ flex: 1, fontSize: 11 }}
+              >
+                <option value="island">海岛</option>
+                <option value="flat-sandbox">平坦沙盒</option>
+                <option value="coastal-bay">海岸港湾</option>
+                <option value="alpine-valley">山林峡谷</option>
+              </select>
+              <button
+                type="button"
+                className="filter"
+                style={{ fontSize: 11 }}
+                onClick={() => {
+                  pushSnapshot();
+                  const nextSeed = seed + 17;
+                  setSeed(nextSeed);
+                  const next = buildPresetHeightfield(GRID_RES, terrainSize, preset, nextSeed);
+                  baselineRef.current = new Float32Array(next);
+                  heightsRef.current = next;
+                  setStatusNotice(`已按「${preset}」重新生成地形`);
+                  setRenderTick((t) => t + 1);
+                }}
+              >
+                重生成
+              </button>
+            </div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => importInputRef.current?.click()}>
+                导入 PNG/.raw
+              </button>
+              <button
+                type="button"
+                className="filter"
+                style={{ flex: 1, fontSize: 11 }}
+                onClick={() => {
+                  const url = exportHeightfieldToPngDataUrl(heightsRef.current, GRID_RES);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${simTitle}-heightmap.png`;
+                  a.click();
+                  setStatusNotice("已导出灰度 PNG 高度图");
+                }}
+              >
+                导出 PNG
+              </button>
+              <button
+                type="button"
+                className="filter"
+                style={{ fontSize: 11 }}
+                onClick={() => {
+                  const raw = encodeSlRawHeightmap(heightsRef.current, GRID_RES);
+                  const blob = new Blob([raw], { type: "application/octet-stream" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${simTitle}.raw`;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  setStatusNotice("已导出 SL .raw 高度图");
+                }}
+              >
+                .raw
+              </button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".raw,.png,.jpg,.jpeg,.webp"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+          </section>
+
+          <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>2. 区域与一键图章</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              {STAMP_LABELS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={toolMode === "stamp" && stampKind === s.id ? "filter active" : "filter"}
+                  style={{ fontSize: 11, padding: "6px 6px" }}
+                  onClick={() => {
+                    setToolMode("stamp");
+                    setStampKind(s.id);
+                  }}
+                >
+                  {s.icon} {s.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={toolMode === "region" ? "filter active" : "filter"}
+              style={{ fontSize: 11 }}
+              onClick={() => setToolMode("region")}
+            >
+              ▢ 框选区域批量整形
+            </button>
+            <button
+              type="button"
+              className={toolMode === "spline" ? "filter active" : "filter"}
+              style={{ fontSize: 11 }}
+              onClick={() => {
+                setToolMode("spline");
+                setSplinePoints([]);
+              }}
+            >
+              〰 道路 / 河流曲线
+            </button>
+          </section>
+
+          <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>3. 精细雕刻笔刷</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              {BRUSH_TOOLS.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={toolMode === "brush" && brushTool === b.id ? "filter active" : "filter"}
+                  style={{ fontSize: 11 }}
+                  onClick={() => {
+                    setToolMode("brush");
+                    setBrushTool(b.id);
+                  }}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {statusNotice && (
+            <div style={{ fontSize: 11, color: "#38bdf8", padding: "8px 10px", borderRadius: 8, background: "rgba(56,189,248,0.12)" }}>
+              {statusNotice}
+            </div>
+          )}
+        </aside>
+
+        {/* Center Viewport(s) */}
+        <main style={{ flex: 1, display: "flex", minWidth: 0, gap: 2, background: "#06080f" }}>
+          {(viewMode === "2d" || viewMode === "split") && (
+            <div style={{ flex: 1, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <canvas
+                ref={canvas2DRef}
+                width={760}
+                height={760}
+                onContextMenu={(e) => e.preventDefault()}
+                onWheel={(e) => {
+                  setZoom((z) => Math.max(0.6, Math.min(5, z * (e.deltaY < 0 ? 1.12 : 0.89))));
+                }}
+                onPointerDown={handle2DPointerDown}
+                onPointerMove={handle2DPointerMove}
+                onPointerUp={handle2DPointerUp}
+                onPointerLeave={handle2DPointerUp}
+                style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "crosshair" }}
+              />
+              <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 11, color: "#94a3b8", background: "rgba(9,10,20,0.78)", padding: "4px 8px", borderRadius: 6 }}>
+                2D 俯视等高线 · 滚轮缩放 ({Math.round(zoom * 100)}%) · 右键拖拽平移
+              </span>
+            </div>
+          )}
+          {(viewMode === "3d" || viewMode === "split") && (
+            <div style={{ flex: 1, position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <canvas
+                ref={canvas3DRef}
+                width={760}
+                height={760}
+                onPointerDown={(e) => {
+                  orbit3DRef.current = { startX: e.clientX, startY: e.clientY, baseYaw: yaw3D, basePitch: pitch3D };
+                }}
+                onPointerMove={(e) => {
+                  if (!orbit3DRef.current) return;
+                  setYaw3D(orbit3DRef.current.baseYaw + (e.clientX - orbit3DRef.current.startX) * 0.008);
+                  setPitch3D(Math.max(0.25, Math.min(1.25, orbit3DRef.current.basePitch + (e.clientY - orbit3DRef.current.startY) * 0.006)));
+                }}
+                onPointerUp={() => { orbit3DRef.current = null; }}
+                onPointerLeave={() => { orbit3DRef.current = null; }}
+                style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "grab" }}
+              />
+              <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 11, color: "#94a3b8", background: "rgba(9,10,20,0.78)", padding: "4px 8px", borderRadius: 6 }}>
+                3D 上帝视角 · 拖拽自由旋转
+              </span>
+            </div>
+          )}
+        </main>
+
+        {/* Right Inspector Panel (280px) */}
+        <aside
+          style={{
+            width: 280,
+            flexShrink: 0,
+            overflowY: "auto",
+            padding: 14,
+            background: "#101324",
+            borderLeft: "1px solid rgba(148, 163, 184, 0.16)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 14,
+          }}
+        >
+          {toolMode === "brush" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong style={{ fontSize: 13 }}>笔刷参数（[ / ] 缩放）</strong>
+              <label style={{ fontSize: 12 }}>
+                半径：{brushRadius}m（最大 {maxBrushRadius}m）
+                <input type="range" min={4} max={maxBrushRadius} value={brushRadius} onChange={(e) => setBrushRadius(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                强度：{Math.round(brushStrength * 100)}%
+                <input type="range" min={0.05} max={1} step={0.05} value={brushStrength} onChange={(e) => setBrushStrength(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                目标高度：{targetHeight.toFixed(1)}m
+                <input type="range" min={-12} max={32} step={0.5} value={targetHeight} onChange={(e) => setTargetHeight(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <div style={{ display: "flex", gap: 6 }}>
+                {(["gaussian", "plateau", "sharp"] as BrushFalloff[]).map((f) => (
+                  <button key={f} type="button" className={falloff === f ? "filter active" : "filter"} style={{ flex: 1, fontSize: 11 }} onClick={() => setFalloff(f)}>
+                    {f === "gaussian" ? "高斯" : f === "plateau" ? "平顶" : "尖峰"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {toolMode === "stamp" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong style={{ fontSize: 13 }}>一键地形图章</strong>
+              <label style={{ fontSize: 12 }}>
+                直径：{stampDiameter}m
+                <input type="range" min={20} max={Math.min(400, terrainSize)} value={stampDiameter} onChange={(e) => setStampDiameter(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                高度幅度：{stampAmplitude}m
+                <input type="range" min={2} max={36} value={stampAmplitude} onChange={(e) => setStampAmplitude(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                旋转角度：{stampRotation}°
+                <input type="range" min={0} max={360} value={stampRotation} onChange={(e) => setStampRotation(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <p style={{ fontSize: 11, color: "#94a3b8", margin: 0 }}>在左侧 2D 俯视图上单击即可盖印成型，自动羽化融合。</p>
+            </div>
+          )}
+
+          {toolMode === "region" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong style={{ fontSize: 13 }}>区域框选批量整形</strong>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" className={regionShape === "rect" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setRegionShape("rect")}>矩形</button>
+                <button type="button" className={regionShape === "circle" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setRegionShape("circle")}>圆形</button>
+              </div>
+              <label style={{ fontSize: 12 }}>
+                边缘羽化：{regionFeather}m
+                <input type="range" min={2} max={48} value={regionFeather} onChange={(e) => setRegionFeather(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 12 }}>
+                推平目标高度：{targetHeight.toFixed(1)}m
+                <input type="range" min={-12} max={32} step={0.5} value={targetHeight} onChange={(e) => setTargetHeight(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                {(["flatten", "dig-lake", "smooth", "revert"] as const).map((op) => (
+                  <button
+                    key={op}
+                    type="button"
+                    className="filter active"
+                    disabled={!regionSelection}
+                    style={{ fontSize: 11 }}
+                    onClick={() => {
+                      if (!regionSelection) return;
+                      pushSnapshot();
+                      applyRegionBatchOp(
+                        heightsRef.current,
+                        baselineRef.current,
+                        GRID_RES,
+                        terrainSize,
+                        regionSelection.x0,
+                        regionSelection.z0,
+                        regionSelection.x1,
+                        regionSelection.z1,
+                        regionShape,
+                        op,
+                        targetHeight,
+                        regionFeather,
+                      );
+                      setStatusNotice(`已执行区域批量：${op}`);
+                      setRenderTick((t) => t + 1);
+                    }}
+                  >
+                    {op === "flatten" ? "一键推平" : op === "dig-lake" ? "下挖成湖" : op === "smooth" ? "平滑" : "还原预设"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {toolMode === "spline" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong style={{ fontSize: 13 }}>道路 / 河流曲线工具</strong>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" className={splineMode === "road" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("road")}>道路压平</button>
+                <button type="button" className={splineMode === "river" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("river")}>河道下挖</button>
+              </div>
+              <label style={{ fontSize: 12 }}>
+                宽度：{splineWidth}m
+                <input type="range" min={4} max={48} value={splineWidth} onChange={(e) => setSplineWidth(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <div style={{ fontSize: 11, color: "#94a3b8" }}>已在 2D 图上点选 {splinePoints.length} 个控制点</div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button
+                  type="button"
+                  className="primary"
+                  style={{ flex: 1, fontSize: 11 }}
+                  disabled={splinePoints.length < 2}
+                  onClick={() => {
+                    pushSnapshot();
+                    applySplineStroke(heightsRef.current, GRID_RES, terrainSize, splinePoints, splineWidth, splineMode);
+                    setStatusNotice(`已生成${splineMode === "road" ? "道路" : "河道"}`);
+                    setSplinePoints([]);
+                    setRenderTick((t) => t + 1);
+                  }}
+                >
+                  生成曲线
+                </button>
+                <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => setSplinePoints([])}>
+                  清空
+                </button>
+              </div>
+            </div>
+          )}
+
+          <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <strong style={{ fontSize: 13 }}>自动材质与海平面</strong>
+            <label style={{ fontSize: 12 }}>
+              坡度阈值（岩石自动铺装）：{slopeThresholdDeg}°
+              <input type="range" min={15} max={65} value={slopeThresholdDeg} onChange={(e) => setSlopeThresholdDeg(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label style={{ fontSize: 12 }}>
+              海平面基准：{seaLevel.toFixed(1)}m
+              <input type="range" min={-8} max={12} step={0.5} value={seaLevel} onChange={(e) => setSeaLevel(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
