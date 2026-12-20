@@ -1,0 +1,65 @@
+# Imago single-server deployment: Postgres + Go API + Caddy.
+#
+# One origin (https://$IMAGO_DOMAIN):
+#   Caddy (80/443) -> serves ./dist and reverse-proxies /api/*, /healthz and /readyz to the api container.
+#
+# Usage (from the repository root):
+#   cp deploy/server/imago.env.example deploy/server/imago.env   # then edit it
+#   docker compose -f deploy/server/docker-compose.yml --env-file deploy/server/imago.env up -d --build
+#   docker compose -f deploy/server/docker-compose.yml --env-file deploy/server/imago.env run --rm --entrypoint /app/imago-migrate api
+#
+# See deploy/server/README.md for the full walkthrough.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: imago
+      POSTGRES_USER: imago
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/server/imago.env}
+    volumes:
+      - imago_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imago -d imago"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: ../..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./imago.env
+    environment:
+      IMAGO_HTTP_ADDR: ":8080"
+      IMAGO_DATABASE_URL: postgres://imago:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/server/imago.env}@postgres:5432/imago?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    env_file:
+      - ./imago.env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../dist:/srv/imago/dist:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  imago_pgdata:
+  caddy_data:
+  caddy_config:

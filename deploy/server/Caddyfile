@@ -1,0 +1,24 @@
+# Caddy terminates HTTPS for $IMAGO_DOMAIN, serves the built frontend from
+# ./dist and proxies the API paths to the api container so the browser sees a
+# single origin (session cookie stays SameSite=Lax, no CORS needed).
+{$IMAGO_DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+
+	handle /readyz {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv/imago/dist
+		try_files {path} /index.html
+		file_server
+	}
+}
