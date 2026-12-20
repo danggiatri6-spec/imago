@@ -951,8 +951,19 @@ export function SlSkinEditorPanel() {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
-        updatePbrMap(zone, channel, reader.result);
-        setNotice(`已更新 ${zone.toUpperCase()} · ${channel.replace("Url", "")}：${file.name}`);
+        const dataUrl = reader.result;
+        updatePbrMap(zone, channel, dataUrl);
+        window.dispatchEvent(
+          new CustomEvent("inrealm:texture-uploaded", {
+            detail: {
+              id: `fav-tex-skin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+              name: file.name.replace(/\.[^.]+$/, ""),
+              subtitle: `皮肤贴图 (${zone.toUpperCase()} · ${channel.replace("Url", "")})`,
+              thumbUrl: dataUrl,
+            },
+          }),
+        );
+        setNotice(`已更新 ${zone.toUpperCase()} · ${channel.replace("Url", "")} 并加入贴图文件夹：${file.name}`);
       }
     };
     reader.readAsDataURL(file);

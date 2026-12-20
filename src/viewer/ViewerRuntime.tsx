@@ -707,6 +707,27 @@ export function ViewerRuntime({
   });
 
   useEffect(() => {
+    const onSkinTextureUploaded = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; name: string; subtitle: string; thumbUrl: string }>).detail;
+      if (!detail?.thumbUrl) return;
+      setFavorites((prev) => [
+        {
+          id: detail.id,
+          category: "texture",
+          kind: "skin",
+          name: detail.name,
+          subtitle: detail.subtitle,
+          swatchHex: "#d8b49a",
+          thumbUrl: detail.thumbUrl,
+        },
+        ...prev,
+      ]);
+    };
+    window.addEventListener("inrealm:texture-uploaded", onSkinTextureUploaded);
+    return () => window.removeEventListener("inrealm:texture-uploaded", onSkinTextureUploaded);
+  }, []);
+
+  useEffect(() => {
     if (!isApiConfigured()) return;
     let cancelled = false;
     void fetchDeletedInventoryIds()

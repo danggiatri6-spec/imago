@@ -112,16 +112,20 @@ export function FavoritesAndSearchPanel({
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
   const [bodySubTab, setBodySubTab] = useState<"avatars" | "shape" | "skin">("avatars");
+  const [appearanceModal, setAppearanceModal] = useState<"shape" | "skin" | null>(null);
   const [previewTexture, setPreviewTexture] = useState<FavoriteTextureItem | null>(null);
 
   useEffect(() => {
-    if (!previewTexture) return;
+    if (!previewTexture && !appearanceModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreviewTexture(null);
+      if (e.key === "Escape") {
+        setPreviewTexture(null);
+        setAppearanceModal(null);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewTexture]);
+  }, [previewTexture, appearanceModal]);
   const skinGenderFilter: "all" | "female" | "male" | "other" = "all";
   const [clothingFolder, setClothingFolder] = useState<"all" | "hair" | "clothes" | "footwear" | "accessories">("all");
 
@@ -271,36 +275,40 @@ export function FavoritesAndSearchPanel({
             placeholder={`筛选${FAVORITE_CATEGORY_META.find((c) => c.id === favCategory)?.label ?? ""}收藏...`}
           />
 
-          {/* BODY TAB SUB-VIEWS: Base Avatars · Shape · Skin */}
+          {/* BODY TAB QUICK ACTIONS: Base Avatars · Edit Shape · Edit Skin */}
           {favCategory === "body" && (
             <div style={{ marginBottom: 8 }}>
               <div className="avatar-chip-row">
-                {(
-                  [
-                    { id: "avatars", label: `Base Avatars (${favorites.filter((f) => f.category === "body").length})` },
-                    { id: "shape", label: "Shape 滑轨" },
-                    { id: "skin", label: "Skin 贴图" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className={bodySubTab === tab.id ? "filter active" : "filter"}
-                    style={{ fontSize: 11 }}
-                    onClick={() => {
-                      setBodySubTab(tab.id);
-                      if (tab.id === "avatars") setBodyFolder("all");
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  className={bodySubTab === "avatars" ? "filter active" : "filter"}
+                  style={{ fontSize: 11 }}
+                  onClick={() => {
+                    setBodySubTab("avatars");
+                    setBodyFolder("all");
+                  }}
+                >
+                  Base Avatars ({favorites.filter((f) => f.category === "body").length})
+                </button>
+                <button
+                  type="button"
+                  className="filter"
+                  style={{ fontSize: 11 }}
+                  onClick={() => setAppearanceModal("shape")}
+                >
+                  Edit Shape
+                </button>
+                <button
+                  type="button"
+                  className="filter"
+                  style={{ fontSize: 11 }}
+                  onClick={() => setAppearanceModal("skin")}
+                >
+                  Edit Skin
+                </button>
               </div>
             </div>
           )}
-
-          {favCategory === "body" && bodySubTab === "shape" && <SlShapeEditorPanel />}
-          {favCategory === "body" && bodySubTab === "skin" && <SlSkinEditorPanel />}
 
           {/* CLOTHING TAB FOLDERS + Currently Worn Bar */}
           {favCategory === "clothing" && (
@@ -921,6 +929,54 @@ export function FavoritesAndSearchPanel({
             </p>
           )}
         </>
+      )}
+
+      {appearanceModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={appearanceModal === "shape" ? "Editing Shape" : "Editing Skin"}
+          onClick={() => setAppearanceModal(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1450,
+            background: "rgba(9, 10, 20, 0.52)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 420, maxHeight: "90vh", overflowY: "auto", position: "relative" }}
+          >
+            <button
+              type="button"
+              onClick={() => setAppearanceModal(null)}
+              aria-label="关闭编辑窗口"
+              style={{
+                position: "absolute",
+                top: 8,
+                right: 8,
+                zIndex: 10,
+                width: 26,
+                height: 26,
+                borderRadius: 999,
+                border: "1px solid rgba(148,163,184,0.35)",
+                background: "#1e293b",
+                color: "#f8fafc",
+                cursor: "pointer",
+                fontSize: 14,
+                lineHeight: 1,
+              }}
+            >
+              ×
+            </button>
+            {appearanceModal === "shape" ? <SlShapeEditorPanel /> : <SlSkinEditorPanel />}
+          </div>
+        </div>
       )}
 
       {previewTexture && (
