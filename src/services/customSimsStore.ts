@@ -101,6 +101,20 @@ export function isAdminRoleString(role: string | null | undefined): boolean {
   return r === "admin" || r === "super_admin" || r === "superadmin";
 }
 
+/**
+ * Land ownership grants full Creator permissions on one's own parcel/sim,
+ * even if the user's global platform role is "player" / "member".
+ */
+export function canManageScene(
+  sim: Pick<CustomSimRecord, "createdByUserId">,
+  viewerUserId: string | null,
+  viewerRole: string | null,
+): boolean {
+  if (isAdminRoleString(viewerRole)) return true;
+  if (viewerUserId && viewerUserId === sim.createdByUserId) return true;
+  return false;
+}
+
 export function resolveEffectivePublishStatus(
   sim: Pick<CustomSimRecord, "publishStatus" | "scheduledPublishAtIso">,
   nowMs = Date.now(),

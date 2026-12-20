@@ -25,6 +25,7 @@ import {
 import { hydrateVaultFromIndexedDb } from "./services/localVaultSync";
 import type { CreatorPublicSummary, ScenePrimitiveSpec, WorldDetail, WorldSummary } from "./types";
 import {
+  canManageScene,
   customSimToWorldDetail,
   customSimToWorldSummary,
   getTrialRemainingDays,
@@ -424,8 +425,12 @@ export default function App() {
     },
     [visibleCustomSims, spaces, myScenesOnly, sessionUser],
   );
+  const ownsAnyLand = useMemo(
+    () => Boolean(sessionUser?.id && customSims.some((s) => s.createdByUserId === sessionUser.id)),
+    [customSims, sessionUser],
+  );
   const isCreatorOrAdmin = Boolean(
-    sessionUser && (sessionUser.role === "creator" || isAdminRoleString(sessionUser.role)),
+    sessionUser && (sessionUser.role === "creator" || isAdminRoleString(sessionUser.role) || ownsAnyLand),
   );
   const handleGoHome = useCallback(() => {
     setEnteredPreview(false);
@@ -804,9 +809,11 @@ export default function App() {
               {(() => {
                 const matchedSim = customSims.find((s) => s.id === space.id);
                 if (!matchedSim) return null;
-                const canManage =
-                  isAdminRoleString(sessionUser?.role ?? null) ||
-                  (sessionUser?.id && sessionUser.id === matchedSim.createdByUserId);
+                const canManage = canManageScene(
+                  matchedSim,
+                  sessionUser?.id ?? null,
+                  sessionUser?.role ?? null,
+                );
                 if (!canManage) return null;
                 const isDraft = resolveEffectivePublishStatus(matchedSim) === "draft";
                 const trialDaysLeft = getTrialRemainingDays(matchedSim);
@@ -951,7 +958,13 @@ export default function App() {
               }
               initialTerrainPreset={activeCustomSim?.terrainPreset}
               scenePreset={activeCustomSim?.scenePreset}
-              initialCreatorMode={enterCreatorMode}
+              initialCreatorMode={
+                enterCreatorMode ||
+                Boolean(
+                  activeCustomSim &&
+                    canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
+                )
+              }
               onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
               onSelectObject={setSelectedObject}
             />
