@@ -376,6 +376,65 @@ function formatHeightMeters(heightParam: number): string {
   return `${meters.toFixed(2)} m / ${feet}'${inches}"`;
 }
 
+export interface SlAppearanceRigMetrics {
+  rootScale: [number, number, number];
+  hoverOffsetY: number;
+  headScale: [number, number, number];
+  neckScale: [number, number, number];
+  chestScale: [number, number, number];
+  pelvisScale: [number, number, number];
+  armScaleY: number;
+  legScaleY: number;
+  handScale: number;
+  footScale: number;
+}
+
+/**
+ * Computes Second Life / OpenSim `avatar_lad`-style skeleton & volume multipliers
+ * from normalized 0..100 Editing Shape parameters.
+ */
+export function computeSlAppearanceRigMetrics(shape: SlShapeParams): SlAppearanceRigMetrics {
+  const norm = (v: number | undefined) => Math.max(0, Math.min(100, v ?? 50)) / 100;
+  const range = (v: number | undefined, min: number, max: number) => min + norm(v) * (max - min);
+
+  const isMale = shape.sex === "male";
+  const sexHeightBias = isMale ? 1.03 : 0.98;
+  const sexShoulderBias = isMale ? 1.08 : 0.95;
+  const sexHipBias = isMale ? 0.93 : 1.07;
+
+  const hScale = range(shape.height, 0.85, 1.18) * sexHeightBias;
+  const fatFactor = norm(shape.bodyFat) * 0.14;
+  const muscleFactor = (norm(shape.torsoMuscles) - 0.5) * 0.12;
+  const legMuscleFactor = (norm(shape.legMuscles) - 0.5) * 0.12;
+  const thick = range(shape.bodyThickness, 0.84, 1.22) + fatFactor;
+
+  const headUniform = range(shape.headSize, 0.85, 1.22);
+  const headStretch = range(shape.headStretch, 0.9, 1.12);
+  const headLength = range(shape.headLength, 0.9, 1.12);
+
+  const shoulder = range(shape.shoulderWidth, 0.85, 1.22) * sexShoulderBias + muscleFactor;
+  const chestDepth = thick + norm(shape.breastSize) * (isMale ? 0.04 : 0.16) + norm(shape.bellySize) * 0.08;
+  const torsoLen = range(shape.torsoLength, 0.88, 1.16);
+
+  const hipWidth = range(shape.hipWidth, 0.85, 1.22) * sexHipBias + norm(shape.saddleBags) * 0.08;
+  const hipDepth = range(shape.waist, 0.82, 1.22) + norm(shape.buttSize) * 0.12 + norm(shape.loveHandles) * 0.08;
+
+  const hoverOffsetY = (norm(shape.hover) - 0.5) * 1.0; // -0.5m .. +0.5m
+
+  return {
+    rootScale: [thick, hScale, thick],
+    hoverOffsetY,
+    headScale: [headUniform * (2 - headStretch), headUniform * headStretch, headUniform * headLength],
+    neckScale: [range(shape.neckThickness, 0.85, 1.22), range(shape.neckLength, 0.85, 1.2), range(shape.neckThickness, 0.85, 1.22)],
+    chestScale: [shoulder, torsoLen, chestDepth],
+    pelvisScale: [hipWidth, range(shape.hipLength, 0.88, 1.16), hipDepth],
+    armScaleY: range(shape.armLength, 0.88, 1.16),
+    legScaleY: range(shape.legLength, 0.86, 1.18) + legMuscleFactor * 0.2,
+    handScale: range(shape.handSize, 0.82, 1.22),
+    footScale: range(shape.footSize, 0.82, 1.24),
+  };
+}
+
 export function SlShapeEditorPanel() {
   const [shape, setShape] = useState<SlShapeParams>(() => loadSavedSlShape());
   const [baselineShape] = useState<SlShapeParams>(() => loadSavedSlShape());

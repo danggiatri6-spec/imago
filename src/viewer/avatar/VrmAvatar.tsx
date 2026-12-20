@@ -55,6 +55,7 @@ import {
 import {
   SL_SHAPE_EVENT,
   SL_SKIN_EVENT,
+  computeSlAppearanceRigMetrics,
   loadSavedSlShape,
   loadSavedSlSkin,
   type SlShapeParams,
@@ -1024,26 +1025,22 @@ export function VrmAvatar({
     const rig = ruthMaxRig;
     if (!rig) return;
 
-    const scaleFrom = (v: number, min: number, max: number) => min + (Math.max(0, Math.min(100, v)) / 100) * (max - min);
     const applyShape = (shape: SlShapeParams) => {
-      const hScale = scaleFrom(shape.height, 0.85, 1.18);
-      const thick = scaleFrom(shape.bodyThickness, 0.84, 1.24);
-      const shoulder = scaleFrom(shape.shoulderWidth, 0.85, 1.22);
-      const hip = scaleFrom(shape.hipWidth, 0.85, 1.22);
-      const head = scaleFrom(shape.headSize, 0.85, 1.22);
-      const waist = scaleFrom(shape.waist, 0.82, 1.25);
-      const torsoLen = scaleFrom(shape.torsoLength, 0.88, 1.16);
-      const armLen = scaleFrom(shape.armLength, 0.88, 1.16);
-      const legLen = scaleFrom(shape.legLength, 0.86, 1.18);
-
-      rig.root.scale.set(thick, hScale, thick);
-      if (rig.bones.head) rig.bones.head.scale.setScalar(head);
-      if (rig.bones.chest) rig.bones.chest.scale.set(shoulder, torsoLen, thick);
-      if (rig.bones.pelvis) rig.bones.pelvis.scale.set(hip, 1, waist);
-      if (rig.bones.leftUpperArm) rig.bones.leftUpperArm.scale.set(1, armLen, 1);
-      if (rig.bones.rightUpperArm) rig.bones.rightUpperArm.scale.set(1, armLen, 1);
-      if (rig.bones.leftUpperLeg) rig.bones.leftUpperLeg.scale.set(1, legLen, 1);
-      if (rig.bones.rightUpperLeg) rig.bones.rightUpperLeg.scale.set(1, legLen, 1);
+      const m = computeSlAppearanceRigMetrics(shape);
+      rig.root.scale.set(m.rootScale[0], m.rootScale[1], m.rootScale[2]);
+      rig.root.position.y = m.hoverOffsetY;
+      if (rig.bones.head) rig.bones.head.scale.set(m.headScale[0], m.headScale[1], m.headScale[2]);
+      if (rig.bones.neck) rig.bones.neck.scale.set(m.neckScale[0], m.neckScale[1], m.neckScale[2]);
+      if (rig.bones.chest) rig.bones.chest.scale.set(m.chestScale[0], m.chestScale[1], m.chestScale[2]);
+      if (rig.bones.pelvis) rig.bones.pelvis.scale.set(m.pelvisScale[0], m.pelvisScale[1], m.pelvisScale[2]);
+      if (rig.bones.leftUpperArm) rig.bones.leftUpperArm.scale.set(1, m.armScaleY, 1);
+      if (rig.bones.rightUpperArm) rig.bones.rightUpperArm.scale.set(1, m.armScaleY, 1);
+      if (rig.bones.leftUpperLeg) rig.bones.leftUpperLeg.scale.set(1, m.legScaleY, 1);
+      if (rig.bones.rightUpperLeg) rig.bones.rightUpperLeg.scale.set(1, m.legScaleY, 1);
+      if (rig.bones.leftHand) rig.bones.leftHand.scale.setScalar(m.handScale);
+      if (rig.bones.rightHand) rig.bones.rightHand.scale.setScalar(m.handScale);
+      if (rig.bones.leftFoot) rig.bones.leftFoot.scale.setScalar(m.footScale);
+      if (rig.bones.rightFoot) rig.bones.rightFoot.scale.setScalar(m.footScale);
     };
 
     const texLoader = new THREE.TextureLoader();
