@@ -31,6 +31,8 @@ import {
   type CustomSimRecord,
 } from "./services/customSimsStore";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
+import { InRealmLogo } from "./components/InRealmLogo";
+import { SlSellersSection } from "./features/sellers/SlSellersSection";
 import { loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
@@ -139,6 +141,15 @@ export default function App() {
     };
   }, []);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!authModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAuthModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [authModalOpen]);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authIdentifier, setAuthIdentifier] = useState("");
   const [authEmail, setAuthEmail] = useState("");
@@ -479,13 +490,14 @@ export default function App() {
   return (
     <main className="shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="WORLD home">
-          WORLD<span>.</span>
+        <a className="brand" href="/" aria-label="InRealm home">
+          <InRealmLogo size={28} tone="dark" />
         </a>
         <nav aria-label={language === "zh-CN" ? "主导航" : "Main navigation"}>
-          <a href="#discover">{t("Discover")}</a>
-          <a href="#creators">{t("Creators")}</a>
-          <a href="#about">{t("About")}</a>
+          <a href="#discover">{language === "zh-CN" ? "探索世界" : "Discover"}</a>
+          <a href="#sellers">{language === "zh-CN" ? "Second Life 卖家展厅" : "SL Sellers"}</a>
+          <a href="#creators">{language === "zh-CN" ? "创作者" : "Creators"}</a>
+          <a href="#about">{language === "zh-CN" ? "关于" : "About"}</a>
           {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>管理后台</button>}
           <button
             type="button"
@@ -554,6 +566,55 @@ export default function App() {
           </div>
         )}
       </header>
+
+      <section className="ir-hero" aria-labelledby="ir-hero-title">
+        <div className="ir-hero-pill">
+          <span className="ir-hero-dot" aria-hidden="true" />
+          Second Life 卖家 3D 品牌展厅开放入驻 · 网页 4 秒直达试穿与实景看货
+        </div>
+        <h1 id="ir-hero-title" className="ir-hero-title">
+          打开网页，直接走进 Second Life 卖家的 3D 品牌展厅
+        </h1>
+        <p className="ir-hero-subtitle">
+          免下载客户端，手机 / 电脑浏览器 360° 逛花草树木、房子建筑、皮肤与服饰；原生兼容 Roth/Ruth 骨骼与零脚本门窗、微风、四季换色交互。
+        </p>
+        <div className="ir-hero-actions">
+          <button
+            type="button"
+            className="primary ir-hero-cta"
+            onClick={() => {
+              const target =
+                allSpaces.find((w) => w.id === "demo-anna-island") ??
+                allSpaces[0] ??
+                DEMO_WORLDS[0];
+              if (target) {
+                setSelectedSpace(target);
+                setEnterCreatorMode(false);
+                setEnteredPreview(true);
+              }
+            }}
+          >
+            立即逛 3D 展厅 · 免安装 →
+          </button>
+          <a className="filter ir-hero-secondary" href="#sellers">
+            查看 Second Life 卖家展厅
+          </a>
+        </div>
+        <div className="ir-hero-metrics" aria-label="平台概览数据">
+          <div className="ir-metric-card">
+            <span className="ir-metric-value">1,280+</span>
+            <span className="ir-metric-label">活跃探索者</span>
+          </div>
+          <div className="ir-metric-card">
+            <span className="ir-metric-value">{Math.max(allSpaces.length, DEMO_WORLDS.length)}</span>
+            <span className="ir-metric-label">可直达 3D 世界</span>
+          </div>
+          <div className="ir-metric-card">
+            <span className="ir-metric-value">4s</span>
+            <span className="ir-metric-label">平均进入耗时</span>
+          </div>
+        </div>
+      </section>
 
       {showAdminPanel && sessionUser?.role === "admin" && (
         <section className="discover" aria-labelledby="admin-panel-title">
@@ -727,14 +788,14 @@ export default function App() {
               gap: 6,
               padding: "6px 12px",
               borderRadius: 999,
-              border: "1px solid rgba(15, 23, 42, 0.14)",
-              background: "rgba(255, 255, 255, 0.88)",
-              color: "#0f172a",
+              border: "1px solid rgba(148, 163, 184, 0.25)",
+              background: "rgba(20, 21, 24, 0.90)",
+              color: "#f8fafc",
               fontSize: 13,
               fontWeight: 600,
               cursor: "pointer",
               backdropFilter: "blur(8px)",
-              boxShadow: "0 4px 16px rgba(15, 23, 42, 0.12)",
+              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.35)",
             }}
           >
             <span aria-hidden="true">⌂</span>
@@ -872,6 +933,31 @@ export default function App() {
           </div>
         </section>
       )}
+
+      <SlSellersSection
+        onEnterShowroom={(worldId) => {
+          const target =
+            allSpaces.find((w) => w.id === worldId) ??
+            DEMO_WORLDS.find((w) => w.id === worldId) ??
+            DEMO_WORLDS[0];
+          if (target) {
+            setSelectedSpace(target);
+            setEnterCreatorMode(false);
+            setEnteredPreview(true);
+          }
+        }}
+        onTryCreatorSandbox={(worldId) => {
+          const target =
+            allSpaces.find((w) => w.id === worldId) ??
+            DEMO_WORLDS.find((w) => w.id === worldId) ??
+            DEMO_WORLDS[0];
+          if (target) {
+            setSelectedSpace(target);
+            setEnterCreatorMode(true);
+            setEnteredPreview(true);
+          }
+        }}
+      />
 
       <section className="creator-section" id="creators">
         <div className="section-heading">

@@ -1,5 +1,6 @@
 import { getCurrentAppLanguage, saveAppLanguage, setCurrentAppLanguage, t, type AppLanguage } from "../../i18n";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { InRealmLogo } from "../../components/InRealmLogo";
 import {
   SHOWROOM_BOOTHS,
   showroomStore,
@@ -8,6 +9,7 @@ import {
 } from "../store/useShowroomStore";
 import { AVATAR_RIG_CAPABILITIES } from "../avatar/core/avatarDriver";
 import {
+  getMenuLabel,
   isMenuItemEnabled,
   SL_TOP_MENU_TREE,
   type PieActionId,
@@ -98,6 +100,25 @@ export function SlDesktopShell({
   const [chatDraft, setChatDraft] = useState("");
   const [navSearchDraft, setNavSearchDraft] = useState("");
   const [clockText, setClockText] = useState<string>(formatClock);
+  const [menuMode, setMenuMode] = useState<"compact" | "classic">(() => {
+    try {
+      const saved = window.localStorage.getItem("inrealm.menuMode");
+      return saved === "classic" ? "classic" : "compact";
+    } catch {
+      return "compact";
+    }
+  });
+  const [creatorMenusExpanded, setCreatorMenusExpanded] = useState(false);
+  const navSearchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const toggleMenuMode = (next: "compact" | "classic") => {
+    setMenuMode(next);
+    try {
+      window.localStorage.setItem("inrealm.menuMode", next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockText(formatClock()), 30_000);
@@ -142,6 +163,13 @@ export function SlDesktopShell({
       } else if (e.ctrlKey && e.shiftKey && e.key === "1") {
         e.preventDefault();
         showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
+      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        if (navSearchInputRef.current) {
+          navSearchInputRef.current.focus();
+        } else {
+          onDispatchMenuAction("comm.friends");
+        }
       } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "p") {
         e.preventDefault();
         showroomStore.setQuickPrefsOpen(!showroomStore.getState().quickPrefsOpen);
@@ -222,10 +250,13 @@ export function SlDesktopShell({
           }}
         >
           <div className="sl-menubar-left">
-            <span className="fs-brand-mark" title={t("Imago Viewer (Firestorm UI)")}>
-              🔥 Imago
+            <span className="fs-brand-mark" title="InRealm Viewer" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <InRealmLogo size={18} showWordmark={false} />
+              <span>InRealm</span>
             </span>
-            {SL_TOP_MENU_TREE.map((top) => (
+            {SL_TOP_MENU_TREE.filter((top) =>
+              menuMode === "classic" || creatorMenusExpanded || (top.id !== "build" && top.id !== "content"),
+            ).map((top) => (
               <div key={top.id} className="sl-top-menu-slot">
                 <button
                   type="button"
@@ -238,13 +269,23 @@ export function SlDesktopShell({
                     if (openTopMenu) setOpenTopMenu(top.id);
                   }}
                 >
-                  {t(top.label)}
+                  {getMenuLabel(top, uiLanguage)}
                 </button>
                 {openTopMenu === top.id && top.children && (
                   <div className="sl-top-dropdown-anchor">{renderMenuList(top.children)}</div>
                 )}
               </div>
             ))}
+            {menuMode === "compact" && (
+              <button
+                type="button"
+                className={creatorMenusExpanded ? "sl-top-menu-btn active" : "sl-top-menu-btn"}
+                onClick={() => setCreatorMenusExpanded((v) => !v)}
+                style={{ color: "#c4b5fd" }}
+              >
+                {creatorMenusExpanded ? "✦ 收起创作" : "✦ 创作 ▸"}
+              </button>
+            )}
           </div>
 
           {/* Right Status Bar: Parcel Permission Flags, FPS Color Indicator, Clock, Creator Mode, Role */}
@@ -279,7 +320,7 @@ export function SlDesktopShell({
                 title={t("Click to toggle Firestorm Statistics Bar (Ctrl+Shift+1)")}
               >
                 <span className="fs-fps-dot" style={{ backgroundColor: fpsColor }} />
-                <span>{fps} FPS</span>
+                <span>{fps <= 0 ? "— FPS" : `${fps} FPS`}</span>
               </button>
             )}
 
@@ -429,11 +470,12 @@ export function SlDesktopShell({
                 }}
               >
                 <input
+                  ref={navSearchInputRef}
                   type="search"
                   value={navSearchDraft}
                   onChange={(e) => setNavSearchDraft(e.target.value)}
-                  placeholder={t("Search Imago...")}
-                  aria-label={t("Search Imago")}
+                  placeholder="Search InRealm..."
+                  aria-label="Search InRealm"
                 />
               </form>
             )}
@@ -694,6 +736,30 @@ export function SlDesktopShell({
             </button>
           </div>
           <div className="sl-floater-body">
+            <div className="sl-slider-row" style={{ marginBottom: 6 }}>
+              <div>
+                <span>菜单模式</span>
+                <span>{menuMode === "compact" ? "精简" : "经典"}</span>
+              </div>
+              <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                <button
+                  type="button"
+                  className={menuMode === "compact" ? "filter active" : "filter"}
+                  style={{ flex: 1, fontSize: 11 }}
+                  onClick={() => toggleMenuMode("compact")}
+                >
+                  精简（创作折叠）
+                </button>
+                <button
+                  type="button"
+                  className={menuMode === "classic" ? "filter active" : "filter"}
+                  style={{ flex: 1, fontSize: 11 }}
+                  onClick={() => toggleMenuMode("classic")}
+                >
+                  Firestorm 经典
+                </button>
+              </div>
+            </div>
             <div className="sl-kv">
               <span>{t("Parcel Owner")}</span>
               <strong>{t("Imago Showroom Creator")}</strong>
@@ -738,6 +804,30 @@ export function SlDesktopShell({
             </button>
           </div>
           <div className="sl-floater-body">
+            <div className="sl-slider-row" style={{ marginBottom: 6 }}>
+              <div>
+                <span>菜单模式</span>
+                <span>{menuMode === "compact" ? "精简" : "经典"}</span>
+              </div>
+              <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                <button
+                  type="button"
+                  className={menuMode === "compact" ? "filter active" : "filter"}
+                  style={{ flex: 1, fontSize: 11 }}
+                  onClick={() => toggleMenuMode("compact")}
+                >
+                  精简（创作折叠）
+                </button>
+                <button
+                  type="button"
+                  className={menuMode === "classic" ? "filter active" : "filter"}
+                  style={{ flex: 1, fontSize: 11 }}
+                  onClick={() => toggleMenuMode("classic")}
+                >
+                  Firestorm 经典
+                </button>
+              </div>
+            </div>
             <div className="sl-slider-row">
               <div>
                 <span>{t("Draw Distance")}</span>

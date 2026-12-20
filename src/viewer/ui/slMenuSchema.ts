@@ -60,12 +60,25 @@ export type SlActionId =
 export interface SlMenuItemNode {
   id: string;
   label: string;
+  labelZh?: string;
   shortcut?: string;
   actionId?: SlActionId;
   creatorOnly?: boolean;
   disabled?: boolean;
   dividerAfter?: boolean;
   children?: SlMenuItemNode[];
+}
+
+export function getMenuLabel(item: Pick<SlMenuItemNode, "label" | "labelZh">, uiLanguage?: string): string {
+  const isZh = (uiLanguage ?? "").toLowerCase().startsWith("zh");
+  if (isZh && item.labelZh) return item.labelZh;
+  if (isZh) {
+    // Strip leading ASCII words when label is mixed like "Avatar 化身"
+    const zhMatch = item.label.match(/[\u4e00-\u9fa5].*$/);
+    if (zhMatch) return zhMatch[0].trim();
+  }
+  const enMatch = item.label.replace(/[\u4e00-\u9fa5]+/g, "").replace(/\s+/g, " ").trim();
+  return enMatch || item.label;
 }
 
 export function isMenuItemEnabled(item: SlMenuItemNode, role: UserRole): boolean {

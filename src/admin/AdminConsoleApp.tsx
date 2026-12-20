@@ -27,6 +27,7 @@ import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
 import { AdminBillingPanel } from "./AdminBillingPanel";
+import { InRealmLogo } from "../components/InRealmLogo";
 
 type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
 
@@ -47,6 +48,22 @@ export function AdminConsoleApp() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [deleteTargetSim, setDeleteTargetSim] = useState<CustomSimRecord | null>(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!deleteTargetSim) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDeleteTargetSim(null);
+        setDeleteConfirmText("");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [deleteTargetSim]);
 
   // Create Sim / Skybox form state
   const [simKind, setSimKind] = useState<"sim" | "skybox">("sim");
@@ -175,13 +192,13 @@ export function AdminConsoleApp() {
     <div
       style={{
         minHeight: "100vh",
-        background: "linear-gradient(160deg, #070b14 0%, #0f172a 55%, #090d16 100%)",
-        color: "#e2e8f0",
+        background: "#f7f8fa",
+        color: "#0f172a",
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-        padding: "24px 16px 48px",
+        padding: "20px 16px 48px",
       }}
     >
-      <div style={{ maxWidth: 960, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1020, margin: "0 auto" }}>
         <header
           style={{
             display: "flex",
@@ -190,45 +207,159 @@ export function AdminConsoleApp() {
             flexWrap: "wrap",
             gap: 12,
             paddingBottom: 16,
-            marginBottom: 24,
-            borderBottom: "1px solid rgba(148, 163, 184, 0.2)",
+            marginBottom: 20,
+            borderBottom: "1px solid #e2e8f0",
           }}
         >
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: "0.14em", color: "#38bdf8", fontWeight: 700 }}>
-              IMAGO · ISOLATED ADMIN CONSOLE
-            </div>
-            <h1 style={{ margin: "4px 0 0", fontSize: 22, color: "#f8fafc" }}>
-              🛡️ Imago 系统管理后台
-            </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {adminUser && (
+              <button
+                type="button"
+                aria-label="切换导航菜单"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                style={{
+                  minHeight: 40,
+                  minWidth: 40,
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  background: "#ffffff",
+                  color: "#0f172a",
+                  cursor: "pointer",
+                  fontSize: 16,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                ☰
+              </button>
+            )}
+            <InRealmLogo size={28} tone="light" subtitle="ADMIN CONSOLE" />
           </div>
           {adminUser && (
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span
                 style={{
                   fontSize: 12,
-                  padding: "5px 10px",
+                  padding: "6px 12px",
                   borderRadius: 999,
-                  background: "rgba(56, 189, 248, 0.16)",
-                  border: "1px solid rgba(56, 189, 248, 0.4)",
-                  color: "#7dd3fc",
+                  background: "#eef2ff",
+                  border: "1px solid #c7d2fe",
+                  color: "#3730a3",
+                  fontWeight: 600,
                 }}
               >
-                {isSuperAdminRole(adminUser.role) ? "👑 超级管理员" : "🛡️ 管理员"} · {adminUser.displayName} ({adminUser.handle})
+                {isSuperAdminRole(adminUser.role) ? "超级管理员" : "管理员"} · {adminUser.displayName}
               </span>
               <button
                 type="button"
-                className="filter"
+                style={{
+                  minHeight: 40,
+                  padding: "0 14px",
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  background: "#ffffff",
+                  color: "#334155",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
                 onClick={() => {
                   logoutLocalAccount();
                   setAdminUser(null);
                 }}
               >
-                退出管理后台
+                退出管理台
               </button>
             </div>
           )}
         </header>
+
+        {adminUser && (
+          <section
+            aria-label="平台概览指标"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+              gap: 12,
+              marginBottom: 20,
+            }}
+          >
+            {[
+              { label: "已部署 Sim / Skybox", value: customSims.length, dot: "#4f46e5" },
+              { label: "注册账号总数", value: accounts.length, dot: "#10b981" },
+              { label: "管理员账号", value: accounts.filter((a) => isAdminRole(a.role)).length, dot: "#f59e0b" },
+              { label: "创作者账号", value: accounts.filter((a) => a.role === "creator").length, dot: "#64748b" },
+            ].map((kpi) => (
+              <div
+                key={kpi.label}
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 12,
+                  padding: "14px 16px",
+                  boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "#64748b", fontWeight: 500 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 999, background: kpi.dot }} />
+                  <span>{kpi.label}</span>
+                </div>
+                <div style={{ marginTop: 6, fontSize: 26, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>
+                  {kpi.value}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {adminUser && mobileMenuOpen && (
+          <nav
+            aria-label="管理台快速导航"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 8,
+              padding: 12,
+              marginBottom: 16,
+              borderRadius: 12,
+              background: "#ffffff",
+              border: "1px solid #e2e8f0",
+            }}
+          >
+            {(
+              [
+                { id: "sims", label: "Sim / Skybox" },
+                { id: "billing", label: "计费" },
+                { id: "pipeline", label: "资产管线" },
+                { id: "accounts", label: "账号权限" },
+                { id: "backup", label: "备份恢复" },
+              ] as Array<{ id: AdminTab; label: string }>
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                style={{
+                  minHeight: 40,
+                  padding: "0 14px",
+                  borderRadius: 8,
+                  border: activeTab === item.id ? "1px solid #4f46e5" : "1px solid #e2e8f0",
+                  background: activeTab === item.id ? "#4f46e5" : "#ffffff",
+                  color: activeTab === item.id ? "#ffffff" : "#334155",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        )}
 
         {notice && (
           <div
@@ -254,11 +385,12 @@ export function AdminConsoleApp() {
               margin: "36px auto 0",
               padding: 24,
               borderRadius: 16,
-              background: "rgba(15, 23, 42, 0.85)",
-              border: "1px solid rgba(148, 163, 184, 0.25)",
+              background: "#ffffff",
+              border: "1px solid #e2e8f0",
+              boxShadow: "0 4px 16px rgba(15, 23, 42, 0.06)",
             }}
           >
-            <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>
+            <h2 style={{ margin: "0 0 6px", fontSize: 18, color: "#0f172a" }}>
               {authMode === "login" ? "系统管理员登录" : "初始化系统管理员"}
             </h2>
             <p style={{ margin: "0 0 16px", fontSize: 12, color: "#94a3b8", lineHeight: 1.5 }}>
@@ -299,17 +431,49 @@ export function AdminConsoleApp() {
                 placeholder="管理员用户名（例如 Admin）"
                 aria-label="管理员用户名"
               />
-              <input
-                type="password"
-                className="auth-input"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && authMode === "login") handleAdminLogin();
-                }}
-                placeholder="密码（至少 6 位）"
-                aria-label="管理员密码"
-              />
+              <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && authMode === "login") handleAdminLogin();
+                    }}
+                    placeholder="密码（至少 6 位）"
+                    aria-label="管理员密码"
+                    style={{
+                      flex: 1,
+                      minHeight: 42,
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      border: "1px solid #cbd5e1",
+                      background: "#ffffff",
+                      color: "#0f172a",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    style={{
+                      minHeight: 42,
+                      padding: "0 12px",
+                      borderRadius: 8,
+                      border: "1px solid #cbd5e1",
+                      background: "#f8fafc",
+                      color: "#334155",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {showPassword ? "隐藏" : "显示"}
+                  </button>
+                </div>
+                <span style={{ fontSize: 11, color: password.length >= 6 ? "#059669" : "#64748b" }}>
+                  {password.length >= 6 ? "密码长度已符合要求（≥ 6 位）" : `当前 ${password.length} 位，至少需要 6 位`}
+                </span>
+              </div>
               {authMode === "init-admin" && (
                 <input
                   type="password"
@@ -676,11 +840,21 @@ export function AdminConsoleApp() {
                             </button>
                             <button
                               type="button"
-                              className="filter"
-                              style={{ color: "#fca5a5", flexShrink: 0, fontSize: 12 }}
+                              style={{
+                                minHeight: 40,
+                                padding: "0 12px",
+                                borderRadius: 8,
+                                border: "1px solid #fecaca",
+                                background: "#fef2f2",
+                                color: "#dc2626",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                                flexShrink: 0,
+                                fontSize: 12,
+                              }}
                               onClick={() => {
-                                setCustomSims(deleteCustomSim(sim.id));
-                                setNotice(`🗑️ 已删除「${sim.title}」`);
+                                setDeleteTargetSim(sim);
+                                setDeleteConfirmText("");
                               }}
                             >
                               删除
@@ -826,6 +1000,104 @@ export function AdminConsoleApp() {
           </>
         )}
       </div>
+
+      {deleteTargetSim && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-sim-modal-title"
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+            zIndex: 1000,
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 440,
+              background: "#ffffff",
+              color: "#0f172a",
+              borderRadius: 14,
+              border: "1px solid #e2e8f0",
+              padding: 22,
+              boxShadow: "0 20px 50px rgba(15, 23, 42, 0.22)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+            }}
+          >
+            <h3 id="delete-sim-modal-title" style={{ margin: 0, fontSize: 17, color: "#dc2626" }}>
+              确认永久删除 Sim / Skybox？
+            </h3>
+            <p style={{ margin: 0, fontSize: 13, color: "#475569", lineHeight: 1.55 }}>
+              此操作不可撤销。请输入目标名称 <strong>{deleteTargetSim.title}</strong> 以确认删除。
+            </p>
+            <input
+              type="text"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder={`输入 ${deleteTargetSim.title}`}
+              autoFocus
+              style={{
+                minHeight: 42,
+                padding: "8px 12px",
+                borderRadius: 8,
+                border: "1px solid #cbd5e1",
+                color: "#0f172a",
+              }}
+            />
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteTargetSim(null);
+                  setDeleteConfirmText("");
+                }}
+                style={{
+                  minHeight: 40,
+                  padding: "0 14px",
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  background: "#ffffff",
+                  color: "#334155",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={deleteConfirmText.trim() !== deleteTargetSim.title.trim()}
+                onClick={() => {
+                  setCustomSims(deleteCustomSim(deleteTargetSim.id));
+                  setNotice(`已删除「${deleteTargetSim.title}」`);
+                  setDeleteTargetSim(null);
+                  setDeleteConfirmText("");
+                }}
+                style={{
+                  minHeight: 40,
+                  padding: "0 16px",
+                  borderRadius: 8,
+                  border: "none",
+                  background: deleteConfirmText.trim() === deleteTargetSim.title.trim() ? "#dc2626" : "#fecaca",
+                  color: "#ffffff",
+                  fontWeight: 600,
+                  cursor: deleteConfirmText.trim() === deleteTargetSim.title.trim() ? "pointer" : "not-allowed",
+                }}
+              >
+                确认永久删除
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
