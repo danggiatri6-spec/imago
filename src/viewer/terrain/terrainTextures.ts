@@ -15,6 +15,10 @@ export interface TerrainTextureLayer {
   name: string;
   preset: TerrainTexturePresetId;
   customUrl: string | null;
+  normalUrl?: string | null;
+  roughnessUrl?: string | null;
+  aoUrl?: string | null;
+  metallicUrl?: string | null;
   tileScale: number;
 }
 

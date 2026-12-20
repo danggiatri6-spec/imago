@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
+import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import {
   applyRegionBatchOp,
   applySplineStroke,
@@ -938,6 +939,10 @@ export function TerrainStudioModal({
               <input type="range" min={-8} max={12} step={0.5} value={seaLevel} onChange={(e) => setSeaLevel(Number(e.target.value))} style={{ width: "100%" }} />
             </label>
           </div>
+
+          <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
+
+          <TerrainPbrLayerPanel simId={simId} />
         </aside>
       </div>
     </div>
