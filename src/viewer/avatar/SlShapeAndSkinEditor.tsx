@@ -738,7 +738,7 @@ export function SlShapeEditorPanel() {
 }
 
 type SkinZoneId = "head" | "upper" | "lower";
-type SkinTabId = "color" | "face" | "makeup" | "body" | "pbr";
+type SkinTabId = "color" | "face" | "makeup" | "pbr";
 type SkinPbrChannel = keyof SkinPbrZoneMaps;
 
 const SKIN_ZONES: Array<{ id: SkinZoneId; label: string; legacyKey: "headDataUrl" | "upperDataUrl" | "lowerDataUrl" }> = [
@@ -799,16 +799,6 @@ const SKIN_PARAM_TABS: Array<{
       { key: "eyelinerColor", label: "Eyeliner Color · 眼线颜色", minLabel: "Dark Green", maxLabel: "Black" },
       { key: "nailPolish", label: "Nail Polish · 指甲油", minLabel: "No Polish", maxLabel: "Painted Nails" },
       { key: "nailPolishColor", label: "Nail Polish Color", minLabel: "Pink", maxLabel: "Black" },
-    ],
-  },
-  {
-    id: "body",
-    label: "Body Detail",
-    sliders: [
-      { key: "bodyDefinition", label: "Body Definition · 肌肉线条", minLabel: "Less", maxLabel: "More" },
-      { key: "bodyHair", label: "Body Hair · 体毛", minLabel: "Less", maxLabel: "More" },
-      { key: "skinRoughness", label: "PBR Roughness · 皮肤粗糙度", minLabel: "Glossy", maxLabel: "Matte" },
-      { key: "skinMetallic", label: "PBR Metallic · 珠光/金属度", minLabel: "Skin", maxLabel: "Metallic" },
     ],
   },
 ];
@@ -989,7 +979,6 @@ export function SlSkinEditorPanel() {
           { id: "color" as const, label: "Skin Color" },
           { id: "face" as const, label: "Face Detail" },
           { id: "makeup" as const, label: "Makeup" },
-          { id: "body" as const, label: "Body Detail" },
           { id: "pbr" as const, label: "PBR Maps" },
         ].map((tab) => (
           <button
@@ -1009,6 +998,30 @@ export function SlSkinEditorPanel() {
         <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 7 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a" }}>
             {activeZone.toUpperCase()} · PBR 5 通道贴图
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, paddingBottom: 4, borderBottom: "1px solid rgba(15,23,42,0.08)" }}>
+            <label style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>
+              Roughness：{params.skinRoughness}
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={params.skinRoughness}
+                onChange={(e) => updateParam("skinRoughness", Number(e.target.value))}
+                style={{ width: "100%", accentColor: "#0f766e" }}
+              />
+            </label>
+            <label style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>
+              Metallic：{params.skinMetallic}
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={params.skinMetallic}
+                onChange={(e) => updateParam("skinMetallic", Number(e.target.value))}
+                style={{ width: "100%", accentColor: "#0f766e" }}
+              />
+            </label>
           </div>
           {SKIN_PBR_CHANNELS.map((ch) => {
             const url = pbr[activeZone][ch.key];
