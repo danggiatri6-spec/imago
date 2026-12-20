@@ -1,6 +1,5 @@
-import { MAKEHUMAN_SKINS } from "./makehumanSkins.generated";
-import { MAKEHUMAN_WEARABLES } from "./makehumanWearables.generated";
-
+// MakeHuman asset-pack manifests (skins/wearables/poses) were removed together with
+// the bundled public/avatars/makehuman libraries; hand-written catalogue entries remain.
 export const MAKEHUMAN_UV_STANDARD = "makehuman-base-uv-v1";
 
 export type MakeHumanAssetCategory = "bodies" | "skins" | "clothes" | "hair" | "eyes";
@@ -20,16 +19,7 @@ export interface MakeHumanAssetEntry {
   license: string;
 }
 
-const SKIN_ENTRIES: readonly MakeHumanAssetEntry[] = MAKEHUMAN_SKINS.map((skin) => ({
-  id: skin.id,
-  name: skin.name,
-  category: "skins" as const,
-  diffusePath: `skins/${skin.slug}/diffuse.webp`,
-  uvStandard: MAKEHUMAN_UV_STANDARD,
-  thumbPath: `skins/${skin.slug}/thumb.webp`,
-  gender: skin.gender,
-  license: "CC0-1.0",
-}));
+const SKIN_ENTRIES: readonly MakeHumanAssetEntry[] = [];
 
 function mhBase(): string {
   const raw =
@@ -118,6 +108,4 @@ export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
     license: "CC0-1.0",
   },
   ...SKIN_ENTRIES,
-  // Clothes, Hair & Eyes (222 MakeHuman asset-pack wearables)
-  ...MAKEHUMAN_WEARABLES,
 ];
