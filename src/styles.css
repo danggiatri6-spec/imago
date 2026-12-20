@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap');
 
 :root {
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif;
   color: #f8fafc;
   background: #090a14;
   font-synthesis: none;
@@ -3402,11 +3402,64 @@ textarea:focus-visible,
 }
 
 @media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
   .ir-hero-metrics {
     grid-template-columns: 1fr;
   }
+  .topbar {
+    gap: 8px;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 60px;
+    padding: 10px 0;
+  }
   .topbar nav {
+    order: 3;
+    width: 100%;
     gap: 14px;
     font-size: 12px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .topbar nav::-webkit-scrollbar {
+    display: none;
+  }
+  .filters,
+  .sl-seller-filters {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .filters::-webkit-scrollbar,
+  .sl-seller-filters::-webkit-scrollbar {
+    display: none;
+  }
+  .sl-seller-actions {
+    flex-direction: column;
+  }
+  .sl-seller-actions > button {
+    width: 100%;
+    min-width: 0;
+  }
+  .space-card h3,
+  .sl-seller-brand,
+  .filter,
+  .primary,
+  .connect {
+    overflow-wrap: anywhere;
+  }
+  .ir-hero-actions > a,
+  .ir-hero-actions > button {
+    width: 100%;
+    justify-content: center;
   }
 }
