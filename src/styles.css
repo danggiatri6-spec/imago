@@ -2,19 +2,19 @@
 
 :root {
   font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  color: #eef3ee;
-  background: #080c0a;
+  color: #16241f;
+  background: #f4f7f6;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --accent: #b8f36b;
-  --accent-bright: #d2ff96;
-  --glass-bg: rgba(11, 16, 20, 0.76);
-  --glass-bg-strong: rgba(11, 16, 20, 0.9);
-  --glass-border: rgba(255, 255, 255, 0.13);
-  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
-  --ui-input-bg: #f8fafc;
+  --accent: #0f766e;
+  --accent-bright: #14b8a6;
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-bg-strong: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(15, 23, 42, 0.12);
+  --glass-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  --ui-input-bg: #ffffff;
   --ui-input-fg: #0f172a;
-  --ui-input-border: rgba(255, 255, 255, 0.28);
+  --ui-input-border: rgba(15, 23, 42, 0.18);
 }
 
 * { box-sizing: border-box; }
@@ -22,7 +22,11 @@ html { scroll-behavior: smooth; }
 body {
   margin: 0;
   min-width: 320px;
-  background: radial-gradient(circle at 20% 0%, rgba(184, 243, 107, 0.06), transparent 42%), #080c0a;
+  color: #16241f;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(20, 184, 166, 0.10), transparent 44%),
+    radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.10), transparent 40%),
+    #f4f7f6;
 }
 button, input, select, a { font: inherit; }
 a { color: inherit; text-decoration: none; }
@@ -35,42 +39,42 @@ button { color: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.09);
 }
-.brand { font-size: 21px; font-weight: 700; letter-spacing: -1.2px; }
+.brand { font-size: 21px; font-weight: 700; letter-spacing: -1.2px; color: #0f172a; }
 .brand span { color: var(--accent); }
-.topbar nav { display: flex; gap: 32px; color: #9ea8a1; font-size: 13px; }
+.topbar nav { display: flex; gap: 32px; color: #475569; font-size: 13px; }
 .topbar nav a { transition: color 150ms ease; }
 .topbar nav a:hover { color: var(--accent); }
 
 /* Unified Pill Buttons & Inputs */
 .connect,
 .filter {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.85);
   padding: 7px 13px;
   border-radius: 999px;
   font-size: 12px;
   letter-spacing: 0.01em;
   cursor: pointer;
-  color: #dbe4dd;
+  color: #1e293b;
   transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
 }
 .connect:hover,
 .filter:hover {
-  border-color: rgba(184, 243, 107, 0.65);
-  background: rgba(184, 243, 107, 0.1);
-  color: #f4fce8;
+  border-color: rgba(15, 118, 110, 0.45);
+  background: rgba(20, 184, 166, 0.08);
+  color: #0f766e;
 }
 .filter.active {
   border-color: var(--accent);
-  background: rgba(184, 243, 107, 0.18);
+  background: rgba(15, 118, 110, 0.12);
   color: var(--accent);
   font-weight: 600;
 }
 select.filter {
-  background: rgba(13, 19, 24, 0.88);
-  color: #eef3ee;
+  background: #ffffff;
+  color: #0f172a;
   padding-right: 10px;
 }
 
@@ -79,15 +83,15 @@ select.filter {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  background: linear-gradient(135deg, #c6fa7e 0%, #9ee84b 100%);
-  color: #0d1509;
+  background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+  color: #ffffff;
   border: none;
   border-radius: 999px;
   padding: 10px 18px;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(184, 243, 107, 0.24);
+  box-shadow: 0 6px 20px rgba(15, 118, 110, 0.22);
   transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
 }
 .primary:hover {

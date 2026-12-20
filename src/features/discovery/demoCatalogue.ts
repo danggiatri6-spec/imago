@@ -42,7 +42,7 @@ function makeWorldThumb(
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${bgTop}"/>
         <stop offset="68%" stop-color="${bgBottom}"/>
-        <stop offset="100%" stop-color="#0b3b52"/>
+        <stop offset="100%" stop-color="#bae6fd"/>
       </linearGradient>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="${accent}"/>
@@ -50,10 +50,10 @@ function makeWorldThumb(
       </linearGradient>
     </defs>
     <rect width="640" height="400" fill="url(#sky)"/>
-    <ellipse cx="145" cy="88" rx="88" ry="18" fill="#ffffff" fill-opacity="0.09"/>
-    <ellipse cx="420" cy="72" rx="115" ry="20" fill="#ffffff" fill-opacity="0.08"/>
-    <path d="M0 262 Q160 246 320 262 T640 262 L640 400 L0 400 Z" fill="#062f47" fill-opacity="0.86"/>
-    <path d="M0 292 Q190 276 360 294 T640 290 L640 400 L0 400 Z" fill="#0e5b78" fill-opacity="0.65"/>
+    <ellipse cx="145" cy="88" rx="88" ry="18" fill="#ffffff" fill-opacity="0.45"/>
+    <ellipse cx="420" cy="72" rx="115" ry="20" fill="#ffffff" fill-opacity="0.38"/>
+    <path d="M0 262 Q160 246 320 262 T640 262 L640 400 L0 400 Z" fill="#0284c7" fill-opacity="0.72"/>
+    <path d="M0 292 Q190 276 360 294 T640 290 L640 400 L0 400 Z" fill="#38bdf8" fill-opacity="0.52"/>
     <g stroke="#ffffff" stroke-opacity="0.14" stroke-width="1">
       <line x1="0" y1="316" x2="640" y2="316"/>
       <line x1="0" y1="350" x2="640" y2="350"/>
@@ -148,7 +148,7 @@ export const DEMO_WORLDS: WorldDetail[] = [
     id: "demo-sandbox-1024",
     creatorId: "demo-sandbox-creator",
     title: "Sandbox · 1024×1024㎡ 自由沙盒",
-    thumbnailUrl: makeWorldThumb("#0f172a", "#064e3b", "#34d399", "#22c55e", "beacon"),
+    thumbnailUrl: makeWorldThumb("#bae6fd", "#d1fae5", "#10b981", "#0ea5e9", "beacon"),
     category: "Island",
     status: "published",
     visibility: "public",
@@ -172,7 +172,7 @@ export const DEMO_WORLDS: WorldDetail[] = [
     id: "demo-anna-island",
     creatorId: "demo-anna-estates",
     title: "Anna · 512×512㎡ 独立地块",
-    thumbnailUrl: makeWorldThumb("#0b2942", "#1f6b8a", "#38bdf8", "#86efac", "anna-island"),
+    thumbnailUrl: makeWorldThumb("#7dd3fc", "#e0f2fe", "#0284c7", "#34d399", "anna-island"),
     category: "Island",
     status: "published",
     visibility: "public",
@@ -201,7 +201,7 @@ export const DEMO_WORLDS: WorldDetail[] = [
     id: "demo-creator-plaza",
     creatorId: "demo-studio-north",
     title: "Creator Plaza",
-    thumbnailUrl: makeWorldThumb("#0b1614", "#18332c", "#b8f36b", "#34d399", "beacon"),
+    thumbnailUrl: makeWorldThumb("#ccfbf1", "#e0f2fe", "#0f766e", "#22c55e", "beacon"),
     category: "Community",
     status: "draft",
     visibility: "public",
@@ -222,7 +222,7 @@ export const DEMO_WORLDS: WorldDetail[] = [
     id: "demo-digital-atelier",
     creatorId: "demo-forma-lab",
     title: "Digital Atelier",
-    thumbnailUrl: makeWorldThumb("#101720", "#1f2b38", "#facc15", "#b8f36b", "spire"),
+    thumbnailUrl: makeWorldThumb("#fef3c7", "#e0f2fe", "#f59e0b", "#0ea5e9", "spire"),
     category: "Showcase",
     status: "draft",
     visibility: "public",
@@ -273,7 +273,7 @@ export const DEMO_WORLDS: WorldDetail[] = [
     id: "demo-world-gallery",
     creatorId: "demo-mira-works",
     title: "World Gallery",
-    thumbnailUrl: makeWorldThumb("#130e1c", "#26183b", "#c084fc", "#38bdf8", "gallery"),
+    thumbnailUrl: makeWorldThumb("#ede9fe", "#e0f2fe", "#7c3aed", "#38bdf8", "gallery"),
     category: "Discovery",
     status: "draft",
     visibility: "public",

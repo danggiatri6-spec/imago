@@ -4553,10 +4553,6 @@ export function ViewerRuntime({
                     showroomStore.setActiveRig("vrm");
                     setInteractionNotice("🧍 Avatar 驱动已切换：VRM 0.x / 1.0（已完整保留）");
                     break;
-                  case "adv.rig.makehuman":
-                    showroomStore.setActiveRig("makehuman");
-                    setInteractionNotice("🧍 Avatar 驱动已切换：MakeHuman（多骨架适配通道已就绪）");
-                    break;
                   case "adv.stats":
                     showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
                     break;

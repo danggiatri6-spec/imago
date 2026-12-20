@@ -58,69 +58,30 @@ export interface VrmNativeWearableMesh {
   category: "clothing" | "accessory";
 }
 
-function resolveVrmPublicBase(): string {
-  const rawBase =
-    typeof import.meta !== "undefined" && import.meta.env?.BASE_URL
-      ? import.meta.env.BASE_URL
-      : "/";
-  return rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
-}
-
 export function getDefaultVrmAvatarUrl(): string {
-  return `${resolveVrmPublicBase()}avatars/vrm/Seed-san.vrm`;
+  return "ruth-max://max";
 }
 
 /**
- * Verified free, open-license official VRM sample avatars (bundled locally + jsDelivr fallback).
+ * Default SL Bento open-source RuthAndRoth avatar presets.
+ * All VRM and MakeHuman sample avatars have been removed.
  */
 export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
   {
-    id: "seed-san",
-    name: "Seed-san",
-    labelZh: "Seed-san (默认 · 官方免费 VRM 1.0)",
+    id: "ruth-max-semi",
+    name: "RuthAndRoth Max",
+    labelZh: "RuthAndRoth Max (默认 · 半写实 SL Bento 开源素体)",
     vrmVersion: "1.0",
-    license: "VRM Public License / CC0",
-    url: `${resolveVrmPublicBase()}avatars/vrm/Seed-san.vrm`,
+    license: "CC-BY-4.0 (RuthAndRoth)",
+    url: "ruth-max://max",
   },
   {
-    id: "avatar-sample-c",
-    name: "VRoid Sample C (Male)",
-    labelZh: "VRoid Sample C (男性 · 官方经典 CC0 VRM)",
-    vrmVersion: "0.x",
-    license: "CC0 / VRoid Hub Sample",
-    url: `${resolveVrmPublicBase()}avatars/vrm/AvatarSample_C.vrm`,
-  },
-  {
-    id: "sendagaya-shibu",
-    name: "Sendagaya Shibu (Male)",
-    labelZh: "Sendagaya Shibu (男性 · 都市青年 VRM)",
-    vrmVersion: "0.x",
-    license: "VRoid Sample Free License",
-    url: `${resolveVrmPublicBase()}avatars/vrm/Sendagaya_Shibu.vrm`,
-  },
-  {
-    id: "darkness-shibu",
-    name: "Darkness Shibu (Male)",
-    labelZh: "Darkness Shibu (男性 · 暗夜风 VRM)",
-    vrmVersion: "0.x",
-    license: "VRoid Sample Free License",
-    url: `${resolveVrmPublicBase()}avatars/vrm/Darkness_Shibu.vrm`,
-  },
-  {
-    id: "vroid-masc-base",
-    name: "VRoid Male Base (Male)",
-    labelZh: "VRoid 男性基础体 (男性 · CC0 VRM)",
-    vrmVersion: "0.x",
-    license: "CC0 / VRoid Sample",
-    url: `${resolveVrmPublicBase()}avatars/vrm/masc_vroid.vrm`,
-  },
-  {
-    id: "orion-scifi",
-    name: "Orion (Semi-Realistic Male)",
-    labelZh: "Orion (男性 · 半写实科幻 CC0 VRM)",
-    vrmVersion: "0.x",
-    license: "CC0 1.0 (ToxSam / Open Source Avatars)",
-    url: `${resolveVrmPublicBase()}avatars/vrm/Avatar_Orion.vrm`,
+    id: "ruth-maxine",
+    name: "RuthAndRoth Maxine (Female)",
+    labelZh: "RuthAndRoth Maxine (女性 · 半写实 SL Bento)",
+    vrmVersion: "1.0",
+    license: "CC-BY-4.0 (RuthAndRoth)",
+    url: "ruth-max://maxine",
   },
   {
     id: "ruth-maxwell",
@@ -129,62 +90,6 @@ export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
     vrmVersion: "1.0",
     license: "CC-BY-4.0 (RuthAndRoth)",
     url: "ruth-max://maxwell",
-  },
-  {
-    id: "victoria-rubin",
-    name: "Victoria Rubin",
-    labelZh: "Victoria Rubin (女性 · 半写实欧美 VRoid)",
-    vrmVersion: "0.x",
-    license: "VRoid Sample Free License",
-    url: `${resolveVrmPublicBase()}avatars/vrm/Victoria_Rubin.vrm`,
-  },
-  {
-    id: "avatar-sample-a",
-    name: "VRoid Sample A",
-    labelZh: "VRoid Sample A (女性 · 官方经典 CC0 VRM)",
-    vrmVersion: "0.x",
-    license: "CC0 / VRoid Hub Sample",
-    url: `${resolveVrmPublicBase()}avatars/vrm/AvatarSample_A.vrm`,
-  },
-  {
-    id: "avatar-sample-b",
-    name: "VRoid Sample B",
-    labelZh: "VRoid Sample B (女性 · 官方经典 CC0 VRM)",
-    vrmVersion: "0.x",
-    license: "CC0 / VRoid Hub Sample",
-    url: `${resolveVrmPublicBase()}avatars/vrm/AvatarSample_B.vrm`,
-  },
-  {
-    id: "alicia-solid",
-    name: "Alicia Solid",
-    labelZh: "Alicia 爱丽丝 (女性 · 二次元少女 VRM 0.x)",
-    vrmVersion: "0.x",
-    license: "Niconi Solid Free License",
-    url: `${resolveVrmPublicBase()}avatars/vrm/AliciaSolid.vrm`,
-  },
-  {
-    id: "ruth-max-semi",
-    name: "RuthAndRoth Max",
-    labelZh: "RuthAndRoth Max (半写实 SL Bento 开源素体)",
-    vrmVersion: "1.0",
-    license: "CC-BY-4.0 (RuthAndRoth)",
-    url: "ruth-max://max",
-  },
-  {
-    id: "vroid-fem-base",
-    name: "VRoid Female Base",
-    labelZh: "VRoid 女性基础体 (在线 CC0)",
-    vrmVersion: "0.x",
-    license: "CC0 / VRoid Sample",
-    url: "https://cdn.jsdelivr.net/gh/madjin/vrm-samples@master/vroid/fem_vroid.vrm",
-  },
-  {
-    id: "pixiv-vrm1",
-    name: "Pixiv Sample",
-    labelZh: "Pixiv 官方示例 (VRM 1.0)",
-    vrmVersion: "1.0",
-    license: "MIT / Pixiv Sample",
-    url: "https://cdn.jsdelivr.net/gh/pixiv/three-vrm@dev/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm",
   },
 ];
 

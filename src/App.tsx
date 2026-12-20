@@ -74,6 +74,25 @@ function getInitials(name: string): string {
   );
 }
 
+function slugifySpaceName(title: string, fallbackId: string): string {
+  const normalized = title
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^\p{L}\p{N}-]+/gu, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return normalized || fallbackId;
+}
+
+function readSpaceSlugFromLocation(): string | null {
+  if (typeof window === "undefined") return null;
+  const rawPath = decodeURIComponent(window.location.pathname || "/");
+  const match = rawPath.match(/^\/s\/([^/]+)\/?$/i);
+  if (!match) return null;
+  return match[1]?.trim().toLowerCase() || null;
+}
+
 export default function App() {
   const [language, setLanguage] = useState<AppLanguage>(() => { const saved = loadAppLanguage(); setCurrentAppLanguage(saved); return saved; });
   const t = useCallback((value: string) => translate(language, value), [language]);
@@ -368,6 +387,76 @@ export default function App() {
     () => [...customSims.map(customSimToWorldSummary), ...spaces],
     [customSims, spaces],
   );
+  const handleGoHome = useCallback(() => {
+    setEnteredPreview(false);
+    setSelectedSpace(null);
+    setPreviewExpanded(false);
+    if (typeof window !== "undefined" && window.location.pathname !== "/") {
+      window.history.pushState({}, "", "/");
+    }
+  }, []);
+
+  const initialRouteResolvedRef = useRef(false);
+  useEffect(() => {
+    if (initialRouteResolvedRef.current) return;
+    const targetSlug = readSpaceSlugFromLocation();
+    if (!targetSlug) {
+      initialRouteResolvedRef.current = true;
+      return;
+    }
+    const candidates = [...allSpaces, ...DEMO_WORLDS];
+    const matched = candidates.find(
+      (space) =>
+        slugifySpaceName(space.title, space.id).toLowerCase() === targetSlug ||
+        space.id.toLowerCase() === targetSlug,
+    );
+    if (matched) {
+      initialRouteResolvedRef.current = true;
+      setSelectedSpace(matched);
+      setEnteredPreview(true);
+    }
+  }, [allSpaces]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (selectedSpace) {
+      const slug = slugifySpaceName(selectedSpace.title, selectedSpace.id);
+      const nextPath = `/s/${encodeURIComponent(slug)}`;
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({ spaceId: selectedSpace.id }, "", nextPath);
+      }
+      document.title = `${selectedSpace.title} — InRealm`;
+    } else {
+      document.title = "InRealm — 3D Virtual World & Showroom Viewer";
+      if (window.location.pathname !== "/" && initialRouteResolvedRef.current) {
+        window.history.replaceState({}, "", "/");
+      }
+    }
+  }, [selectedSpace]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      const slug = readSpaceSlugFromLocation();
+      if (!slug) {
+        setEnteredPreview(false);
+        setSelectedSpace(null);
+        return;
+      }
+      const candidates = [...allSpaces, ...DEMO_WORLDS];
+      const matched = candidates.find(
+        (space) =>
+          slugifySpaceName(space.title, space.id).toLowerCase() === slug ||
+          space.id.toLowerCase() === slug,
+      );
+      if (matched) {
+        setSelectedSpace(matched);
+        setEnteredPreview(true);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [allSpaces]);
   const filteredSpaces = useMemo(
     () => filterWorlds(allSpaces, query, category),
     [allSpaces, query, category],
@@ -469,7 +558,7 @@ export default function App() {
       {showAdminPanel && sessionUser?.role === "admin" && (
         <section className="discover" aria-labelledby="admin-panel-title">
           <div className="section-heading">
-            <div><p className="eyebrow">IMAGO PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
+            <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
             <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>刷新</button>
           </div>
           {adminError && <div className="api-notice" role="alert">{adminError}</div>}
@@ -624,8 +713,35 @@ export default function App() {
           aria-modal="true"
           aria-label={`${selectedSpace.title} interactive viewer`}
         >
+          <button
+            type="button"
+            onClick={handleGoHome}
+            aria-label="返回 InRealm 首页"
+            style={{
+              position: "fixed",
+              top: 12,
+              left: 12,
+              zIndex: 1200,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "6px 12px",
+              borderRadius: 999,
+              border: "1px solid rgba(15, 23, 42, 0.14)",
+              background: "rgba(255, 255, 255, 0.88)",
+              color: "#0f172a",
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: "pointer",
+              backdropFilter: "blur(8px)",
+              boxShadow: "0 4px 16px rgba(15, 23, 42, 0.12)",
+            }}
+          >
+            <span aria-hidden="true">⌂</span>
+            <span>Home</span>
+          </button>
           <div className="immersive-canvas">
-            <ImmersiveFallbackBoundary onBack={() => setEnteredPreview(false)}>
+            <ImmersiveFallbackBoundary onBack={handleGoHome}>
             <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>正在加载 3D 引擎…</div>}>
             <ViewerRuntime
               key={selectedSpace.id}

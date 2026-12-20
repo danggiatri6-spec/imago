@@ -259,15 +259,13 @@ export function FavoritesAndSearchPanel({
             placeholder={`筛选${FAVORITE_CATEGORY_META.find((c) => c.id === favCategory)?.label ?? ""}收藏...`}
           />
 
-          {/* BODY TAB FOLDERS: makehuman · vrm · secondlife · skins */}
+          {/* BODY TAB FOLDERS: secondlife · skins */}
           {favCategory === "body" && (
             <div style={{ marginBottom: 8 }}>
               <div className="avatar-chip-row" style={{ marginBottom: bodyFolder === "skins" ? 6 : 0 }}>
                 {(
                   [
                     { id: "all", label: "全部" },
-                    { id: "makehuman", label: "📁 makehuman" },
-                    { id: "vrm", label: "📁 vrm" },
                     { id: "secondlife", label: "📁 secondlife" },
                     { id: "skins", label: "📁 皮肤贴图" },
                   ] as const
