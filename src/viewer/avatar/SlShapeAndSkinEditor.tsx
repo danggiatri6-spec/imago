@@ -1,6 +1,18 @@
 import { useRef, useState } from "react";
 
+export type ShapeTabId =
+  | "body"
+  | "head"
+  | "eyes"
+  | "ears"
+  | "nose"
+  | "mouth"
+  | "chin"
+  | "torso"
+  | "legs";
+
 export interface SlShapeParams {
+  // Core mapped fields (consumed live by VrmAvatar.tsx)
   height: number;
   headSize: number;
   shoulderWidth: number;
@@ -10,6 +22,77 @@ export interface SlShapeParams {
   armLength: number;
   legLength: number;
   bodyThickness: number;
+
+  // Extended Second Life / OpenSim Editing Shape parameters (0..100)
+  sex?: "female" | "male";
+  bodyFat: number;
+  hover: number;
+  headStretch: number;
+  headShape: number;
+  eggHead: number;
+  headLength: number;
+  faceShear: number;
+  foreheadAngle: number;
+  browSize: number;
+  upperCheeks: number;
+  lowerCheeks: number;
+  cheekbones: number;
+  eyeSize: number;
+  eyeOpening: number;
+  eyeSpacing: number;
+  outerEyeCorner: number;
+  innerEyeCorner: number;
+  eyeDepth: number;
+  upperEyelidFold: number;
+  eyeBags: number;
+  eyelashLength: number;
+  bigEars: number;
+  earsOut: number;
+  attachedEarlobes: number;
+  pointyEars: number;
+  noseSize: number;
+  noseWidth: number;
+  nostrilWidth: number;
+  nostrilDivision: number;
+  noseThickness: number;
+  upperBridge: number;
+  lowerBridge: number;
+  bridgeWidth: number;
+  noseTipAngle: number;
+  noseTipShape: number;
+  crookedNose: number;
+  lipWidth: number;
+  lipFullness: number;
+  lipThickness: number;
+  lipRatio: number;
+  mouthPosition: number;
+  mouthCorner: number;
+  shiftMouth: number;
+  lipCleftDepth: number;
+  lipCleft: number;
+  chinAngle: number;
+  jawShape: number;
+  chinDepth: number;
+  jawJut: number;
+  jawline: number;
+  chinNeck: number;
+  doubleChin: number;
+  chinCleft: number;
+  torsoMuscles: number;
+  neckThickness: number;
+  neckLength: number;
+  breastSize: number;
+  breastBuoyancy: number;
+  breastCleavage: number;
+  handSize: number;
+  loveHandles: number;
+  bellySize: number;
+  legMuscles: number;
+  hipLength: number;
+  buttSize: number;
+  saddleBags: number;
+  kneeAngle: number;
+  footSize: number;
 }
 
 export const DEFAULT_SL_SHAPE: SlShapeParams = {
@@ -21,7 +104,76 @@ export const DEFAULT_SL_SHAPE: SlShapeParams = {
   hipWidth: 50,
   armLength: 50,
   legLength: 50,
-  bodyThickness: 50,
+  bodyThickness: 32,
+  sex: "female",
+  bodyFat: 0,
+  hover: 50,
+  headStretch: 50,
+  headShape: 50,
+  eggHead: 50,
+  headLength: 50,
+  faceShear: 50,
+  foreheadAngle: 50,
+  browSize: 50,
+  upperCheeks: 50,
+  lowerCheeks: 50,
+  cheekbones: 50,
+  eyeSize: 50,
+  eyeOpening: 50,
+  eyeSpacing: 50,
+  outerEyeCorner: 50,
+  innerEyeCorner: 50,
+  eyeDepth: 50,
+  upperEyelidFold: 50,
+  eyeBags: 0,
+  eyelashLength: 50,
+  bigEars: 30,
+  earsOut: 20,
+  attachedEarlobes: 50,
+  pointyEars: 0,
+  noseSize: 50,
+  noseWidth: 50,
+  nostrilWidth: 50,
+  nostrilDivision: 50,
+  noseThickness: 50,
+  upperBridge: 50,
+  lowerBridge: 50,
+  bridgeWidth: 50,
+  noseTipAngle: 50,
+  noseTipShape: 50,
+  crookedNose: 50,
+  lipWidth: 50,
+  lipFullness: 50,
+  lipThickness: 50,
+  lipRatio: 50,
+  mouthPosition: 50,
+  mouthCorner: 50,
+  shiftMouth: 50,
+  lipCleftDepth: 50,
+  lipCleft: 50,
+  chinAngle: 50,
+  jawShape: 50,
+  chinDepth: 50,
+  jawJut: 50,
+  jawline: 50,
+  chinNeck: 50,
+  doubleChin: 0,
+  chinCleft: 0,
+  torsoMuscles: 45,
+  neckThickness: 45,
+  neckLength: 50,
+  breastSize: 45,
+  breastBuoyancy: 50,
+  breastCleavage: 35,
+  handSize: 50,
+  loveHandles: 0,
+  bellySize: 0,
+  legMuscles: 45,
+  hipLength: 50,
+  buttSize: 45,
+  saddleBags: 0,
+  kneeAngle: 50,
+  footSize: 50,
 };
 
 export interface SlSkinSlots {
@@ -41,21 +193,145 @@ export const SL_SKIN_STORAGE_KEY = "inrealm_sl_skin_v1";
 export const SL_SHAPE_EVENT = "inrealm:shape-change";
 export const SL_SKIN_EVENT = "inrealm:skin-change";
 
-const SHAPE_SLIDERS: Array<{
-  key: keyof SlShapeParams;
+interface ShapeSliderSpec {
+  key: Exclude<keyof SlShapeParams, "sex">;
   label: string;
   minLabel: string;
   maxLabel: string;
-}> = [
-  { key: "height", label: "Height · 身高", minLabel: "矮", maxLabel: "高" },
-  { key: "bodyThickness", label: "Body Thickness · 体型", minLabel: "纤细", maxLabel: "丰满" },
-  { key: "headSize", label: "Head Size · 头大小", minLabel: "小", maxLabel: "大" },
-  { key: "shoulderWidth", label: "Shoulders · 肩宽", minLabel: "窄", maxLabel: "宽" },
-  { key: "torsoLength", label: "Torso Length · 躯干", minLabel: "短", maxLabel: "长" },
-  { key: "waist", label: "Waist · 腰围", minLabel: "细", maxLabel: "宽" },
-  { key: "hipWidth", label: "Hip Width · 臀宽", minLabel: "窄", maxLabel: "宽" },
-  { key: "armLength", label: "Arm Length · 臂长", minLabel: "短", maxLabel: "长" },
-  { key: "legLength", label: "Leg Length · 腿长", minLabel: "短", maxLabel: "长" },
+}
+
+const SHAPE_TABS: Array<{ id: ShapeTabId; label: string; sliders: ShapeSliderSpec[] }> = [
+  {
+    id: "body",
+    label: "Body",
+    sliders: [
+      { key: "height", label: "Height · 身高", minLabel: "Short", maxLabel: "Tall" },
+      { key: "bodyThickness", label: "Body Thickness · 体型", minLabel: "Body Thin", maxLabel: "Body Thick" },
+      { key: "bodyFat", label: "Body Fat · 体脂", minLabel: "Less Body Fat", maxLabel: "More Body Fat" },
+      { key: "hover", label: "Hover · 悬停高度", minLabel: "Lower", maxLabel: "Higher" },
+    ],
+  },
+  {
+    id: "head",
+    label: "Head",
+    sliders: [
+      { key: "headSize", label: "Head Size · 头大小", minLabel: "Small Head", maxLabel: "Big Head" },
+      { key: "headStretch", label: "Head Stretch · 头宽窄", minLabel: "Squash", maxLabel: "Stretch" },
+      { key: "headShape", label: "Head Shape · 头型", minLabel: "Square", maxLabel: "Round" },
+      { key: "eggHead", label: "Egg Head · 头顶弧度", minLabel: "Chin Heavy", maxLabel: "Forehead Heavy" },
+      { key: "headLength", label: "Head Length · 头长度", minLabel: "Short", maxLabel: "Long" },
+      { key: "faceShear", label: "Face Shear · 面部斜度", minLabel: "Shear Left", maxLabel: "Shear Right" },
+      { key: "foreheadAngle", label: "Forehead Angle · 额头倾角", minLabel: "Sloped", maxLabel: "Vertical" },
+      { key: "browSize", label: "Brow Size · 眉骨", minLabel: "Small", maxLabel: "Large" },
+      { key: "upperCheeks", label: "Upper Cheeks · 上脸颊", minLabel: "Sunken", maxLabel: "Puffy" },
+      { key: "lowerCheeks", label: "Lower Cheeks · 下脸颊", minLabel: "Sunken", maxLabel: "Chubby" },
+      { key: "cheekbones", label: "Cheekbones · 颧骨", minLabel: "Low", maxLabel: "High" },
+    ],
+  },
+  {
+    id: "eyes",
+    label: "Eyes",
+    sliders: [
+      { key: "eyeSize", label: "Eye Size · 眼大小", minLabel: "Small", maxLabel: "Large" },
+      { key: "eyeOpening", label: "Eye Opening · 睁眼度", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "eyeSpacing", label: "Eye Spacing · 眼距", minLabel: "Close Set", maxLabel: "Wide Set" },
+      { key: "outerEyeCorner", label: "Outer Eye Corner · 外眼角", minLabel: "Down", maxLabel: "Up" },
+      { key: "innerEyeCorner", label: "Inner Eye Corner · 内眼角", minLabel: "Down", maxLabel: "Up" },
+      { key: "eyeDepth", label: "Eye Depth · 眼窝深度", minLabel: "Deep", maxLabel: "Bulge" },
+      { key: "upperEyelidFold", label: "Upper Eyelid Fold · 双眼皮", minLabel: "Low", maxLabel: "High" },
+      { key: "eyeBags", label: "Eye Bags · 眼袋", minLabel: "Smooth", maxLabel: "Baggy" },
+      { key: "eyelashLength", label: "Eyelash Length · 睫毛长度", minLabel: "Short", maxLabel: "Long" },
+    ],
+  },
+  {
+    id: "ears",
+    label: "Ears",
+    sliders: [
+      { key: "bigEars", label: "Big Ears · 耳朵大小", minLabel: "Small", maxLabel: "Large" },
+      { key: "earsOut", label: "Ears Out · 耳朵外扩", minLabel: "Flat", maxLabel: "Sticking Out" },
+      { key: "attachedEarlobes", label: "Attached Earlobes · 耳垂", minLabel: "Unattached", maxLabel: "Attached" },
+      { key: "pointyEars", label: "Pointy Ears · 精灵耳", minLabel: "Rounded", maxLabel: "Pointy" },
+    ],
+  },
+  {
+    id: "nose",
+    label: "Nose",
+    sliders: [
+      { key: "noseSize", label: "Nose Size · 鼻子大小", minLabel: "Small", maxLabel: "Big" },
+      { key: "noseWidth", label: "Nose Width · 鼻宽", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "nostrilWidth", label: "Nostril Width · 鼻翼宽", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "nostrilDivision", label: "Nostril Division · 鼻孔间距", minLabel: "Low", maxLabel: "High" },
+      { key: "noseThickness", label: "Nose Thickness · 鼻梁厚度", minLabel: "Thin", maxLabel: "Bulbous" },
+      { key: "upperBridge", label: "Upper Bridge · 上鼻梁", minLabel: "Low", maxLabel: "High" },
+      { key: "lowerBridge", label: "Lower Bridge · 下鼻梁", minLabel: "Low", maxLabel: "High" },
+      { key: "bridgeWidth", label: "Bridge Width · 鼻梁宽", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "noseTipAngle", label: "Nose Tip Angle · 鼻尖角度", minLabel: "Downturned", maxLabel: "Upturned" },
+      { key: "noseTipShape", label: "Nose Tip Shape · 鼻尖形状", minLabel: "Pointy", maxLabel: "Bulbous" },
+      { key: "crookedNose", label: "Crooked Nose · 鼻偏移", minLabel: "Left", maxLabel: "Right" },
+    ],
+  },
+  {
+    id: "mouth",
+    label: "Mouth",
+    sliders: [
+      { key: "lipWidth", label: "Lip Width · 嘴宽", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "lipFullness", label: "Lip Fullness · 唇部饱满度", minLabel: "Flat", maxLabel: "Full" },
+      { key: "lipThickness", label: "Lip Thickness · 唇厚", minLabel: "Thin", maxLabel: "Thick" },
+      { key: "lipRatio", label: "Lip Ratio · 上下唇比例", minLabel: "More Upper", maxLabel: "More Lower" },
+      { key: "mouthPosition", label: "Mouth Position · 嘴部高低", minLabel: "Low", maxLabel: "High" },
+      { key: "mouthCorner", label: "Mouth Corner · 嘴角", minLabel: "Frown", maxLabel: "Smile" },
+      { key: "shiftMouth", label: "Shift Mouth · 嘴偏移", minLabel: "Left", maxLabel: "Right" },
+      { key: "lipCleftDepth", label: "Lip Cleft Depth · 人中深度", minLabel: "Shallow", maxLabel: "Deep" },
+      { key: "lipCleft", label: "Lip Cleft · 人中宽度", minLabel: "Narrow", maxLabel: "Wide" },
+    ],
+  },
+  {
+    id: "chin",
+    label: "Chin",
+    sliders: [
+      { key: "chinAngle", label: "Chin Angle · 下巴角度", minLabel: "Weak", maxLabel: "Strong" },
+      { key: "jawShape", label: "Jaw Shape · 下颌形状", minLabel: "Pointy", maxLabel: "Square" },
+      { key: "chinDepth", label: "Chin Depth · 下巴长度", minLabel: "Shallow", maxLabel: "Deep" },
+      { key: "jawJut", label: "Jaw Jut · 下颌前后", minLabel: "Receded", maxLabel: "Jutting" },
+      { key: "jawline", label: "Jawline · 下颌宽度", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "chinNeck", label: "Chin-Neck · 下巴脖子", minLabel: "Tight", maxLabel: "Soft" },
+      { key: "doubleChin", label: "Double Chin · 双下巴", minLabel: "None", maxLabel: "Full" },
+      { key: "chinCleft", label: "Chin Cleft · 下巴沟", minLabel: "None", maxLabel: "Deep" },
+    ],
+  },
+  {
+    id: "torso",
+    label: "Torso",
+    sliders: [
+      { key: "torsoMuscles", label: "Torso Muscles · 躯干肌肉", minLabel: "Soft", maxLabel: "Muscular" },
+      { key: "neckThickness", label: "Neck Thickness · 颈粗细", minLabel: "Thin", maxLabel: "Thick" },
+      { key: "neckLength", label: "Neck Length · 颈长度", minLabel: "Short", maxLabel: "Long" },
+      { key: "shoulderWidth", label: "Shoulders · 肩宽", minLabel: "Narrow", maxLabel: "Broad" },
+      { key: "breastSize", label: "Breast Size · 胸围", minLabel: "Small", maxLabel: "Large" },
+      { key: "breastBuoyancy", label: "Breast Buoyancy · 胸挺度", minLabel: "Low", maxLabel: "High" },
+      { key: "breastCleavage", label: "Breast Cleavage · 胸距", minLabel: "Wide", maxLabel: "Close" },
+      { key: "armLength", label: "Arm Length · 臂长", minLabel: "Short", maxLabel: "Long" },
+      { key: "handSize", label: "Hand Size · 手大小", minLabel: "Small", maxLabel: "Large" },
+      { key: "torsoLength", label: "Torso Length · 躯干长", minLabel: "Short", maxLabel: "Long" },
+      { key: "waist", label: "Waist · 腰围", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "loveHandles", label: "Love Handles · 腰侧赘肉", minLabel: "None", maxLabel: "Full" },
+      { key: "bellySize", label: "Belly Size · 腹部", minLabel: "Flat", maxLabel: "Round" },
+    ],
+  },
+  {
+    id: "legs",
+    label: "Legs",
+    sliders: [
+      { key: "legMuscles", label: "Leg Muscles · 腿部肌肉", minLabel: "Soft", maxLabel: "Muscular" },
+      { key: "legLength", label: "Leg Length · 腿长", minLabel: "Short", maxLabel: "Long" },
+      { key: "hipWidth", label: "Hip Width · 臀宽", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "hipLength", label: "Hip Length · 胯长", minLabel: "Short", maxLabel: "Long" },
+      { key: "buttSize", label: "Butt Size · 臀部饱满", minLabel: "Flat", maxLabel: "Curvy" },
+      { key: "saddleBags", label: "Saddle Bags · 大腿外侧", minLabel: "Slim", maxLabel: "Full" },
+      { key: "kneeAngle", label: "Knee Angle · 膝盖角度", minLabel: "Knock Kneed", maxLabel: "Bow Legged" },
+      { key: "footSize", label: "Foot Size · 脚大小", minLabel: "Small", maxLabel: "Large" },
+    ],
+  },
 ];
 
 export function loadSavedSlShape(): SlShapeParams {
@@ -92,9 +368,19 @@ function downloadJsonFile(filename: string, payload: unknown): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function formatHeightMeters(heightParam: number): string {
+  const meters = 1.45 + (Math.max(0, Math.min(100, heightParam)) / 100) * 0.72;
+  const totalInches = meters * 39.3701;
+  const feet = Math.floor(totalInches / 12);
+  const inches = Math.round(totalInches % 12);
+  return `${meters.toFixed(2)} m / ${feet}'${inches}"`;
+}
+
 export function SlShapeEditorPanel() {
   const [shape, setShape] = useState<SlShapeParams>(() => loadSavedSlShape());
-  const [shapeName, setShapeName] = useState("My Avatar Shape");
+  const [baselineShape] = useState<SlShapeParams>(() => loadSavedSlShape());
+  const [shapeName, setShapeName] = useState("Default Shape");
+  const [activeTab, setActiveTab] = useState<ShapeTabId>("body");
   const [notice, setNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -112,8 +398,8 @@ export function SlShapeEditorPanel() {
     const safeName = shapeName.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, "-") || "avatar-shape";
     downloadJsonFile(`${safeName}.shape.json`, {
       format: "inrealm-sl-shape",
-      version: 1,
-      name: shapeName.trim() || "My Avatar Shape",
+      version: 2,
+      name: shapeName.trim() || "Default Shape",
       savedAt: new Date().toISOString(),
       params: shape,
     });
@@ -133,76 +419,167 @@ export function SlShapeEditorPanel() {
     }
   };
 
+  const currentTabSpec = SHAPE_TABS.find((t) => t.id === activeTab) ?? SHAPE_TABS[0];
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {/* Header matching SL / OpenSim Editing Shape */}
       <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>Shape 形态滑轨</div>
-        <div style={{ display: "flex", gap: 6 }}>
-          <input
-            type="text"
-            className="avatar-url-input"
-            value={shapeName}
-            onChange={(e) => setShapeName(e.target.value)}
-            placeholder="Shape 名称"
-            style={{ flex: 1, minWidth: 0, fontSize: 12 }}
-          />
-          <button type="button" className="filter active" style={{ fontSize: 11, whiteSpace: "nowrap" }} onClick={handleSaveShape}>
-            另存为 Shape
-          </button>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+          <strong style={{ fontSize: 13, color: "#0f172a" }}>Editing Shape</strong>
+          <div style={{ display: "flex", gap: 4 }}>
+            <button
+              type="button"
+              className={shape.sex === "male" ? "filter active" : "filter"}
+              style={{ fontSize: 11, padding: "2px 8px" }}
+              onClick={() => commitShape({ ...shape, sex: "male" })}
+              title="Male"
+            >
+              ♂
+            </button>
+            <button
+              type="button"
+              className={shape.sex !== "male" ? "filter active" : "filter"}
+              style={{ fontSize: 11, padding: "2px 8px" }}
+              onClick={() => commitShape({ ...shape, sex: "female" })}
+              title="Female"
+            >
+              ♀
+            </button>
+          </div>
         </div>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => fileInputRef.current?.click()}>
-            导入 .shape.json
-          </button>
-          <button
-            type="button"
-            className="filter"
-            style={{ fontSize: 11 }}
-            onClick={() => {
-              commitShape({ ...DEFAULT_SL_SHAPE });
-              setNotice("已重置为默认 Shape");
-            }}
-          >
-            重置默认
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,.shape.json"
-            style={{ display: "none" }}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void handleImportShape(f);
-              e.target.value = "";
-            }}
-          />
+
+        <input
+          type="text"
+          className="avatar-url-input"
+          value={shapeName}
+          onChange={(e) => setShapeName(e.target.value)}
+          placeholder="Shape 名称"
+          style={{ width: "100%", fontSize: 12 }}
+        />
+
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#475569" }}>
+          <span>共 {SHAPE_TABS.reduce((acc, t) => acc + t.sliders.length, 0)} 项 SL/OpenSim 参数</span>
+          <strong style={{ color: "#0f172a" }}>Height: {formatHeightMeters(shape.height)}</strong>
         </div>
-        {notice && <div style={{ fontSize: 11, color: "#0f766e", fontWeight: 600 }}>{notice}</div>}
       </div>
 
-      <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {SHAPE_SLIDERS.map((s) => (
-          <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#0f172a", fontWeight: 600 }}>
-              <span>{s.label}</span>
-              <span style={{ color: "#0f766e", fontVariantNumeric: "tabular-nums" }}>{shape[s.key]}</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ fontSize: 10, color: "#64748b", width: 24 }}>{s.minLabel}</span>
+      {/* 9 SL / OpenSim Category Tabs */}
+      <div
+        style={{
+          display: "flex",
+          gap: 4,
+          overflowX: "auto",
+          whiteSpace: "nowrap",
+          scrollbarWidth: "none",
+          paddingBottom: 2,
+        }}
+      >
+        {SHAPE_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={activeTab === tab.id ? "filter active" : "filter"}
+            style={{ fontSize: 11, padding: "4px 9px", flexShrink: 0 }}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Active Category Sliders */}
+      <div
+        className="avatar-panel-meta"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+          maxHeight: 360,
+          overflowY: "auto",
+        }}
+      >
+        <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid rgba(15,23,42,0.1)", paddingBottom: 4 }}>
+          {currentTabSpec.label} ({currentTabSpec.sliders.length})
+        </div>
+
+        {currentTabSpec.sliders.map((s) => {
+          const val = Number(shape[s.key] ?? 50);
+          return (
+            <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#0f172a", fontWeight: 600 }}>
+                <span>{s.label}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={val}
+                  onChange={(e) => {
+                    const n = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                    commitShape({ ...shape, [s.key]: n });
+                  }}
+                  style={{
+                    width: 44,
+                    fontSize: 11,
+                    textAlign: "right",
+                    padding: "1px 4px",
+                    borderRadius: 4,
+                    border: "1px solid rgba(15,23,42,0.2)",
+                    background: "#ffffff",
+                    color: "#0f172a",
+                  }}
+                />
+              </div>
               <input
                 type="range"
                 min={0}
                 max={100}
                 step={1}
-                value={shape[s.key]}
+                value={val}
                 onChange={(e) => commitShape({ ...shape, [s.key]: Number(e.target.value) })}
-                style={{ flex: 1, accentColor: "#0f766e" }}
+                style={{ width: "100%", accentColor: "#0f766e" }}
               />
-              <span style={{ fontSize: 10, color: "#64748b", width: 24, textAlign: "right" }}>{s.maxLabel}</span>
-            </div>
-          </label>
-        ))}
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#64748b" }}>
+                <span>{s.minLabel}</span>
+                <span>{s.maxLabel}</span>
+              </div>
+            </label>
+          );
+        })}
       </div>
+
+      {/* Bottom 3 Action Buttons matching SL / OpenSim: Save As / Undo Changes / Import */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+        <button type="button" className="filter active" style={{ fontSize: 11 }} onClick={handleSaveShape}>
+          Save As
+        </button>
+        <button
+          type="button"
+          className="filter"
+          style={{ fontSize: 11 }}
+          onClick={() => {
+            commitShape({ ...baselineShape });
+            setNotice("已撤销本次 Shape 改动");
+          }}
+        >
+          Undo Changes
+        </button>
+        <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => fileInputRef.current?.click()}>
+          Import
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,.shape.json"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void handleImportShape(f);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {notice && <div style={{ fontSize: 11, color: "#0f766e", fontWeight: 600 }}>{notice}</div>}
     </div>
   );
 }
