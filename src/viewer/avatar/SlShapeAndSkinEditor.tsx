@@ -575,16 +575,35 @@ export function SlShapeEditorPanel() {
   const currentTabSpec = SHAPE_TABS.find((t) => t.id === activeTab) ?? SHAPE_TABS[0];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {/* Header matching SL / OpenSim Editing Shape */}
-      <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 8,
+        padding: 10,
+        borderRadius: 10,
+        background: "#262624",
+        color: "#f1f5f9",
+        border: "1px solid #4a4a45",
+        boxShadow: "0 10px 28px rgba(0, 0, 0, 0.45)",
+      }}
+    >
+      {/* Header matching OpenSim / Firestorm Editing Shape */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-          <strong style={{ fontSize: 13, color: "#0f172a" }}>Editing Shape</strong>
+          <strong style={{ fontSize: 14, color: "#ffffff", letterSpacing: "0.01em" }}>Editing Shape</strong>
           <div style={{ display: "flex", gap: 4 }}>
             <button
               type="button"
-              className={shape.sex === "male" ? "filter active" : "filter"}
-              style={{ fontSize: 11, padding: "2px 8px" }}
+              style={{
+                fontSize: 12,
+                padding: "2px 9px",
+                borderRadius: 5,
+                border: shape.sex === "male" ? "1px solid #8ea1e1" : "1px solid #52524c",
+                background: shape.sex === "male" ? "#5d69a8" : "#363632",
+                color: "#ffffff",
+                cursor: "pointer",
+              }}
               onClick={() => commitShape({ ...shape, sex: "male" })}
               title="Male"
             >
@@ -592,8 +611,15 @@ export function SlShapeEditorPanel() {
             </button>
             <button
               type="button"
-              className={shape.sex !== "male" ? "filter active" : "filter"}
-              style={{ fontSize: 11, padding: "2px 8px" }}
+              style={{
+                fontSize: 12,
+                padding: "2px 9px",
+                borderRadius: 5,
+                border: shape.sex !== "male" ? "1px solid #8ea1e1" : "1px solid #52524c",
+                background: shape.sex !== "male" ? "#5d69a8" : "#363632",
+                color: "#ffffff",
+                cursor: "pointer",
+              }}
               onClick={() => commitShape({ ...shape, sex: "female" })}
               title="Female"
             >
@@ -604,36 +630,55 @@ export function SlShapeEditorPanel() {
 
         <input
           type="text"
-          className="avatar-url-input"
           value={shapeName}
           onChange={(e) => setShapeName(e.target.value)}
           placeholder="Shape 名称"
-          style={{ width: "100%", fontSize: 12 }}
+          style={{
+            width: "100%",
+            fontSize: 12,
+            padding: "5px 8px",
+            borderRadius: 4,
+            border: "1px solid #5a5a54",
+            background: "#dcdcd6",
+            color: "#111110",
+            fontWeight: 600,
+          }}
         />
 
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#475569" }}>
-          <span>共 {SHAPE_TABS.reduce((acc, t) => acc + t.sliders.length, 0)} 项 SL/OpenSim 参数</span>
-          <strong style={{ color: "#0f172a" }}>Height: {formatHeightMeters(shape.height)}</strong>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#cbd5e1" }}>
+          <span>共 {SHAPE_TABS.reduce((acc, t) => acc + t.sliders.length, 0)} 项 OpenSim 参数</span>
+          <strong style={{ color: "#ffffff" }}>Height: {formatHeightMeters(shape.height)}</strong>
         </div>
       </div>
 
-      {/* 9 SL / OpenSim Category Tabs */}
+      {/* 9 OpenSim / Firestorm Category Tabs */}
       <div
         style={{
           display: "flex",
-          gap: 4,
+          gap: 3,
           overflowX: "auto",
           whiteSpace: "nowrap",
           scrollbarWidth: "none",
           paddingBottom: 2,
+          borderBottom: "1px solid #4a4a45",
         }}
       >
         {SHAPE_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
-            className={activeTab === tab.id ? "filter active" : "filter"}
-            style={{ fontSize: 11, padding: "4px 9px", flexShrink: 0 }}
+            style={{
+              fontSize: 11,
+              padding: "4px 9px",
+              flexShrink: 0,
+              borderRadius: "5px 5px 0 0",
+              border: activeTab === tab.id ? "1px solid #8ea1e1" : "1px solid #4a4a45",
+              borderBottom: "none",
+              background: activeTab === tab.id ? "#5d69a8" : "#3a3a35",
+              color: "#ffffff",
+              fontWeight: activeTab === tab.id ? 700 : 500,
+              cursor: "pointer",
+            }}
             onClick={() => setActiveTab(tab.id)}
           >
             {tab.label}
@@ -643,24 +688,27 @@ export function SlShapeEditorPanel() {
 
       {/* Active Category Sliders */}
       <div
-        className="avatar-panel-meta"
         style={{
           display: "flex",
           flexDirection: "column",
           gap: 10,
           maxHeight: 360,
           overflowY: "auto",
+          padding: 8,
+          borderRadius: 6,
+          background: "#1e1e1c",
+          border: "1px solid #3f3f3a",
         }}
       >
-        <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid rgba(15,23,42,0.1)", paddingBottom: 4 }}>
-          {currentTabSpec.label} ({currentTabSpec.sliders.length})
+        <div style={{ fontSize: 11, fontWeight: 700, color: "#e5d5c5", background: "#3c3733", padding: "4px 8px", borderRadius: 4 }}>
+          ▾ {currentTabSpec.label} ({currentTabSpec.sliders.length})
         </div>
 
         {currentTabSpec.sliders.map((s) => {
           const val = Number(shape[s.key] ?? 50);
           return (
-            <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#0f172a", fontWeight: 600 }}>
+            <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 4, paddingBottom: 6, borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#e2e8f0", fontWeight: 600 }}>
                 <span>{s.label}</span>
                 <input
                   type="number"
@@ -672,14 +720,15 @@ export function SlShapeEditorPanel() {
                     commitShape({ ...shape, [s.key]: n });
                   }}
                   style={{
-                    width: 44,
+                    width: 46,
                     fontSize: 11,
                     textAlign: "right",
-                    padding: "1px 4px",
-                    borderRadius: 4,
-                    border: "1px solid rgba(15,23,42,0.2)",
-                    background: "#ffffff",
-                    color: "#0f172a",
+                    padding: "2px 5px",
+                    borderRadius: 3,
+                    border: "1px solid #5a5a54",
+                    background: "#dcdcd6",
+                    color: "#111110",
+                    fontWeight: 700,
                   }}
                 />
               </div>
@@ -690,9 +739,9 @@ export function SlShapeEditorPanel() {
                 step={1}
                 value={val}
                 onChange={(e) => commitShape({ ...shape, [s.key]: Number(e.target.value) })}
-                style={{ width: "100%", accentColor: "#0f766e" }}
+                style={{ width: "100%", accentColor: "#7888d1" }}
               />
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#64748b" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#94a3b8" }}>
                 <span>{s.minLabel}</span>
                 <span>{s.maxLabel}</span>
               </div>
@@ -701,15 +750,36 @@ export function SlShapeEditorPanel() {
         })}
       </div>
 
-      {/* Bottom 3 Action Buttons matching SL / OpenSim: Save As / Undo Changes / Import */}
+      {/* Bottom 3 Action Buttons matching OpenSim / Firestorm: Save As / Undo Changes / Import */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-        <button type="button" className="filter active" style={{ fontSize: 11 }} onClick={handleSaveShape}>
+        <button
+          type="button"
+          style={{
+            fontSize: 11,
+            padding: "6px 8px",
+            borderRadius: 999,
+            border: "1px solid #52524c",
+            background: "#383834",
+            color: "#ffffff",
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+          onClick={handleSaveShape}
+        >
           Save As
         </button>
         <button
           type="button"
-          className="filter"
-          style={{ fontSize: 11 }}
+          style={{
+            fontSize: 11,
+            padding: "6px 8px",
+            borderRadius: 999,
+            border: "1px solid #52524c",
+            background: "#383834",
+            color: "#ffffff",
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
           onClick={() => {
             commitShape({ ...baselineShape });
             setNotice("已撤销本次 Shape 改动");
@@ -717,7 +787,20 @@ export function SlShapeEditorPanel() {
         >
           Undo Changes
         </button>
-        <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => fileInputRef.current?.click()}>
+        <button
+          type="button"
+          style={{
+            fontSize: 11,
+            padding: "6px 8px",
+            borderRadius: 999,
+            border: "1px solid #8ea1e1",
+            background: "#5d69a8",
+            color: "#ffffff",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+          onClick={() => fileInputRef.current?.click()}
+        >
           Import
         </button>
         <input
@@ -732,7 +815,7 @@ export function SlShapeEditorPanel() {
           }}
         />
       </div>
-      {notice && <div style={{ fontSize: 11, color: "#0f766e", fontWeight: 600 }}>{notice}</div>}
+      {notice && <div style={{ fontSize: 11, color: "#93c5fd", fontWeight: 600 }}>{notice}</div>}
     </div>
   );
 }
