@@ -694,7 +694,9 @@ export function ViewerRuntime({
       const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
       const taken = takenRaw ? (JSON.parse(takenRaw) as FavoriteObjectItem[]) : [];
       const merged = [
-        ...(Array.isArray(saved) ? saved.filter((item) => item.category !== "body") : []),
+        ...(Array.isArray(saved)
+          ? saved.filter((item) => item.category !== "body" && item.category !== "clothing")
+          : []),
         ...(Array.isArray(taken) ? taken : []),
         ...defaults,
       ];

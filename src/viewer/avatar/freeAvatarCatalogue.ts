@@ -87,69 +87,15 @@ export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
 export const OUTFIT_THEMES: OutfitThemePreset[] = [
   {
     id: "original",
-    label: "原版服装",
+    label: "默认外观",
     primaryColor: "#1b2a22",
-    accentColor: "#8de0a8",
+    accentColor: "#38bdf8",
     vrmTintHex: null,
-  },
-  {
-    id: "ocean-sailor",
-    label: "海风水手蓝",
-    primaryColor: "#1e4b8f",
-    accentColor: "#7ce0ff",
-    vrmTintHex: "#8ecbff",
-  },
-  {
-    id: "sakura-academy",
-    label: "樱花学院粉",
-    primaryColor: "#d96b96",
-    accentColor: "#ffd1e3",
-    vrmTintHex: "#ffb8d2",
-  },
-  {
-    id: "cyber-midnight",
-    label: "暗夜赛博黑",
-    primaryColor: "#171828",
-    accentColor: "#a855f7",
-    vrmTintHex: "#7c83b8",
-  },
-  {
-    id: "forest-elf",
-    label: "森林精灵绿",
-    primaryColor: "#1f593c",
-    accentColor: "#b8f36b",
-    vrmTintHex: "#9be3b4",
-  },
-  {
-    id: "sunset-kimono",
-    label: "绯红和风",
-    primaryColor: "#9f2a3b",
-    accentColor: "#fbbf24",
-    vrmTintHex: "#ffae9c",
   },
 ];
 
-export const AVATAR_ACCESSORIES: AvatarAccessorySpec[] = [
-  // Hair & Footwear
-  { id: "hair-bob", label: "利落短发", slot: "clothing", bone: "head" },
-  { id: "hair-long", label: "垂顺长发", slot: "clothing", bone: "head" },
-  { id: "sneakers", label: "运动板鞋", slot: "clothing", bone: "feet" },
-  { id: "boots", label: "机能短靴", slot: "clothing", bone: "feet" },
-  // Modular 3D Clothing Garments
-  { id: "cape-cloak", label: "星夜披风", slot: "clothing", bone: "upperChest" },
-  { id: "pleated-skirt", label: "学院百褶裙", slot: "clothing", bone: "hips" },
-  { id: "cyber-backpack", label: "赛博小背包", slot: "clothing", bone: "upperChest" },
-  // Head & Back Accessories
-  { id: "cat-ears", label: "猫耳头饰", slot: "accessory", bone: "head" },
-  { id: "angel-halo", label: "天使光环", slot: "accessory", bone: "head" },
-  { id: "witch-hat", label: "魔法尖帽", slot: "accessory", bone: "head" },
-  { id: "academy-ribbon", label: "学院领结", slot: "accessory", bone: "upperChest" },
-  { id: "fairy-wings", label: "精灵光翼", slot: "accessory", bone: "upperChest" },
-  // Handheld Props
-  { id: "glow-wand", label: "魔法星杖", slot: "prop", bone: "rightHand" },
-  { id: "parasol", label: "和风纸伞", slot: "prop", bone: "rightHand" },
-  { id: "lantern", label: "星海提灯", slot: "prop", bone: "leftHand" },
-];
+// All non-OpenSim procedural clothing, accessories and props have been removed.
+export const AVATAR_ACCESSORIES: AvatarAccessorySpec[] = [];
 
 export function getOutfitTheme(id: OutfitThemeId): OutfitThemePreset {
   return OUTFIT_THEMES.find((t) => t.id === id) ?? OUTFIT_THEMES[0];
