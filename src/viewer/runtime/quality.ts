@@ -11,6 +11,7 @@ export interface ViewerQualitySettings {
   maxPointLights: number;
   anisotropy: number;
   lodDistanceScale: number;
+  drawDistance: number;
   reducedMotion: boolean;
 }
 
@@ -28,6 +29,7 @@ export const QUALITY_PRESETS: Record<QualityPreset, Omit<ViewerQualitySettings, 
     maxPointLights: 1,
     anisotropy: 1,
     lodDistanceScale: 0.65,
+    drawDistance: 64,
   },
   medium: {
     preset: "medium",
@@ -39,6 +41,7 @@ export const QUALITY_PRESETS: Record<QualityPreset, Omit<ViewerQualitySettings, 
     maxPointLights: 2,
     anisotropy: 4,
     lodDistanceScale: 1,
+    drawDistance: 128,
   },
   high: {
     preset: "high",
@@ -50,6 +53,7 @@ export const QUALITY_PRESETS: Record<QualityPreset, Omit<ViewerQualitySettings, 
     maxPointLights: 4,
     anisotropy: 8,
     lodDistanceScale: 1.35,
+    drawDistance: 256,
   },
 };
 

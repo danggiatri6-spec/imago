@@ -2,12 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import {
   createCustomSim,
   deleteCustomSim,
+  getDefaultTrialDays,
+  loadCleanupAuditLogs,
   loadCustomSims,
+  purgeExpiredTrialScenes,
+  resolveEffectivePublishStatus,
+  setDefaultTrialDays,
   updateCustomSimOcean,
+  updateCustomSimPublishStatus,
   type CustomSimRecord,
   type CustomSimScenePreset,
   type CustomSimSizeMeters,
 } from "../services/customSimsStore";
+import { CreateSceneModal } from "../components/CreateSceneModal";
 import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
@@ -52,6 +59,9 @@ export function AdminConsoleApp() {
   const [deleteTargetSim, setDeleteTargetSim] = useState<CustomSimRecord | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [defaultTrialDays, setDefaultTrialDaysState] = useState<number>(() => getDefaultTrialDays());
+  const [cleanupLogs, setCleanupLogs] = useState(() => loadCleanupAuditLogs());
 
   useEffect(() => {
     if (!deleteTargetSim) return;
@@ -528,7 +538,97 @@ export function AdminConsoleApp() {
             </nav>
 
             {activeTab === "sims" && (
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 360px) 1fr", gap: 20 }}>
+              <>
+                <section
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #e2e8f0",
+                    borderRadius: 14,
+                    padding: "16px 18px",
+                    marginBottom: 16,
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>免费试用期策略（未付费 Creator）</div>
+                    <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
+                      管理员与付费 Creator 场景永不清理；已累计清理 {cleanupLogs.length} 个到期试用场景。
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    {[7, 14, 30].map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          setDefaultTrialDaysState(setDefaultTrialDays(d));
+                          setNotice(`已设置默认免费试用期为 ${d} 天`);
+                        }}
+                        style={{
+                          minHeight: 36,
+                          padding: "0 12px",
+                          borderRadius: 8,
+                          border: defaultTrialDays === d ? "1px solid #4f46e5" : "1px solid #cbd5e1",
+                          background: defaultTrialDays === d ? "#4f46e5" : "#ffffff",
+                          color: defaultTrialDays === d ? "#ffffff" : "#334155",
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {d} 天
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = purgeExpiredTrialScenes();
+                        setCustomSims(res.remaining);
+                        setCleanupLogs(loadCleanupAuditLogs());
+                        setNotice(
+                          res.cleaned.length > 0
+                            ? `已清理 ${res.cleaned.length} 个到期试用场景`
+                            : "当前无到期未付费试用场景",
+                        );
+                      }}
+                      style={{
+                        minHeight: 36,
+                        padding: "0 12px",
+                        borderRadius: 8,
+                        border: "1px solid #cbd5e1",
+                        background: "#f8fafc",
+                        color: "#334155",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      立即扫描清理
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCreateModalOpen(true)}
+                      style={{
+                        minHeight: 36,
+                        padding: "0 14px",
+                        borderRadius: 8,
+                        border: "none",
+                        background: "#4f46e5",
+                        color: "#ffffff",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      + 创建新场景
+                    </button>
+                  </div>
+                </section>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(280px, 360px) 1fr", gap: 20 }}>
                 <section
                   style={{
                     padding: 18,
@@ -844,6 +944,41 @@ export function AdminConsoleApp() {
                                 minHeight: 40,
                                 padding: "0 12px",
                                 borderRadius: 8,
+                                border:
+                                  resolveEffectivePublishStatus(sim) === "published"
+                                    ? "1px solid #cbd5e1"
+                                    : "1px solid #10b981",
+                                background:
+                                  resolveEffectivePublishStatus(sim) === "published"
+                                    ? "#f8fafc"
+                                    : "#ecfdf5",
+                                color:
+                                  resolveEffectivePublishStatus(sim) === "published"
+                                    ? "#334155"
+                                    : "#047857",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                                flexShrink: 0,
+                                fontSize: 12,
+                              }}
+                              onClick={() => {
+                                const isPub = resolveEffectivePublishStatus(sim) === "published";
+                                setCustomSims(updateCustomSimPublishStatus(sim.id, isPub ? "draft" : "published"));
+                                setNotice(
+                                  isPub
+                                    ? `已将「${sim.title}」下架回草稿`
+                                    : `已将「${sim.title}」发布上线`,
+                                );
+                              }}
+                            >
+                              {resolveEffectivePublishStatus(sim) === "published" ? "下架回草稿" : "发布上线"}
+                            </button>
+                            <button
+                              type="button"
+                              style={{
+                                minHeight: 40,
+                                padding: "0 12px",
+                                borderRadius: 8,
                                 border: "1px solid #fecaca",
                                 background: "#fef2f2",
                                 color: "#dc2626",
@@ -866,6 +1001,7 @@ export function AdminConsoleApp() {
                   )}
                 </section>
               </div>
+              </>
             )}
 
             {activeTab === "billing" && (
@@ -1098,6 +1234,21 @@ export function AdminConsoleApp() {
           </div>
         </div>
       )}
+      <CreateSceneModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        onCreated={(record) => {
+          setCustomSims(loadCustomSims());
+          setNotice(`已创建场景「${record.title}」（/s/${record.slug ?? record.id}）`);
+        }}
+        currentUserId={adminUser?.userId ?? "system-admin"}
+        currentUserName={adminUser?.displayName ?? "Admin"}
+        isAdmin
+        ownerOptions={accounts.map((a) => ({
+          id: a.userId,
+          label: `${a.displayName} (${a.role})`,
+        }))}
+      />
     </div>
   );
 }

@@ -27,9 +27,16 @@ import type { CreatorPublicSummary, ScenePrimitiveSpec, WorldDetail, WorldSummar
 import {
   customSimToWorldDetail,
   customSimToWorldSummary,
+  getTrialRemainingDays,
+  isAdminRoleString,
+  isSceneVisibleToUser,
   loadCustomSims,
+  purgeExpiredTrialScenes,
+  resolveEffectivePublishStatus,
+  updateCustomSimPublishStatus,
   type CustomSimRecord,
 } from "./services/customSimsStore";
+import { CreateSceneModal } from "./components/CreateSceneModal";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
 import { InRealmLogo } from "./components/InRealmLogo";
 import { SlSellersSection } from "./features/sellers/SlSellersSection";
@@ -101,7 +108,12 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [spaces, setSpaces] = useState<WorldSummary[]>(apiEnabled ? [] : DEMO_WORLDS);
-  const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => loadCustomSims());
+  const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => {
+    purgeExpiredTrialScenes();
+    return loadCustomSims();
+  });
+  const [createSceneOpen, setCreateSceneOpen] = useState(false);
+  const [myScenesOnly, setMyScenesOnly] = useState(false);
   const [creators, setCreators] = useState<CreatorPublicSummary[]>(apiEnabled ? [] : DEMO_CREATORS);
   const [selectedCreator, setSelectedCreator] = useState<CreatorPublicSummary | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(false);
@@ -394,9 +406,24 @@ export default function App() {
     catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "Session 撤销失败"); }
   };
 
+  const visibleCustomSims = useMemo(
+    () =>
+      customSims.filter((sim) =>
+        isSceneVisibleToUser(sim, sessionUser?.id ?? null, sessionUser?.role ?? null),
+      ),
+    [customSims, sessionUser],
+  );
   const allSpaces = useMemo(
-    () => [...customSims.map(customSimToWorldSummary), ...spaces],
-    [customSims, spaces],
+    () => {
+      const customSummaries = visibleCustomSims
+        .filter((sim) => (!myScenesOnly || sim.createdByUserId === sessionUser?.id))
+        .map(customSimToWorldSummary);
+      return myScenesOnly ? customSummaries : [...customSummaries, ...spaces];
+    },
+    [visibleCustomSims, spaces, myScenesOnly, sessionUser],
+  );
+  const isCreatorOrAdmin = Boolean(
+    sessionUser && (sessionUser.role === "creator" || isAdminRoleString(sessionUser.role)),
   );
   const handleGoHome = useCallback(() => {
     setEnteredPreview(false);
@@ -688,6 +715,26 @@ export default function App() {
                 {item}
               </button>
             ))}
+            {isCreatorOrAdmin && (
+              <>
+                <button
+                  type="button"
+                  className={myScenesOnly ? "filter active" : "filter"}
+                  onClick={() => setMyScenesOnly((v) => !v)}
+                  aria-pressed={myScenesOnly}
+                >
+                  我的场景
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  style={{ padding: "7px 14px", fontSize: 12 }}
+                  onClick={() => setCreateSceneOpen(true)}
+                >
+                  + 创建新场景
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -741,9 +788,51 @@ export default function App() {
                   <h3>{space.title}</h3>
                   <p>{t(space.category ?? "Community")}</p>
                 </div>
-                <span className="coming">{space.id.startsWith("sim-") ? "SIM" : space.isDemo ? "demo" : space.status}</span>
+                <span className="coming">
+                  {(() => {
+                    const matchedSim = customSims.find((s) => s.id === space.id);
+                    if (matchedSim && resolveEffectivePublishStatus(matchedSim) === "draft") {
+                      return "草稿 · 仅自己可见";
+                    }
+                    return space.isDemo ? "官方世界" : "社区空间";
+                  })()}
+                </span>
               </div>
               <p className="card-description">{space.description}</p>
+              {(() => {
+                const matchedSim = customSims.find((s) => s.id === space.id);
+                if (!matchedSim) return null;
+                const canManage =
+                  isAdminRoleString(sessionUser?.role ?? null) ||
+                  (sessionUser?.id && sessionUser.id === matchedSim.createdByUserId);
+                if (!canManage) return null;
+                const isDraft = resolveEffectivePublishStatus(matchedSim) === "draft";
+                const trialDaysLeft = getTrialRemainingDays(matchedSim);
+                return (
+                  <div
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginTop: 8, flexWrap: "wrap" }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {trialDaysLeft !== null && (
+                      <span style={{ fontSize: 11, color: trialDaysLeft <= 3 ? "#fca5a5" : "#fbbf24" }}>
+                        试用剩余 {Math.max(0, trialDaysLeft)} 天
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className={isDraft ? "primary" : "filter"}
+                      style={{ padding: "4px 10px", fontSize: 11 }}
+                      onClick={() => {
+                        setCustomSims(
+                          updateCustomSimPublishStatus(matchedSim.id, isDraft ? "published" : "draft"),
+                        );
+                      }}
+                    >
+                      {isDraft ? "发布上线" : "下架回草稿"}
+                    </button>
+                  </div>
+                );
+              })()}
             </button>
           ))}
           {apiState !== "loading" && filteredSpaces.length === 0 && (
@@ -765,7 +854,33 @@ export default function App() {
         )}
       </section>
 
-      {enteredPreview && selectedSpace && (
+      {enteredPreview && selectedSpace && activeCustomSim && !isSceneVisibleToUser(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null) ? (
+        <section
+          className="immersive-preview"
+          role="dialog"
+          aria-modal="true"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 14,
+            padding: 32,
+            background: "#090a14",
+            color: "#f8fafc",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ fontSize: 40 }} aria-hidden="true">🚧</div>
+          <h2 style={{ margin: 0, fontSize: 22 }}>该场景正在布展中，暂未对外发布</h2>
+          <p style={{ margin: 0, fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
+            当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。
+          </p>
+          <button type="button" className="primary" onClick={handleGoHome}>
+            返回大厅
+          </button>
+        </section>
+      ) : enteredPreview && selectedSpace && (
         <section
           ref={immersiveDialogRef}
           tabIndex={-1}
@@ -1303,6 +1418,19 @@ export default function App() {
         </div>
       )}
 
+      <CreateSceneModal
+        open={createSceneOpen}
+        onClose={() => setCreateSceneOpen(false)}
+        onCreated={(record) => {
+          setCustomSims(loadCustomSims());
+          setSelectedSpace(customSimToWorldSummary(record));
+          setEnterCreatorMode(true);
+          setEnteredPreview(true);
+        }}
+        currentUserId={sessionUser?.id ?? "creator-local"}
+        currentUserName={sessionUser?.displayName ?? "Creator"}
+        isAdmin={isAdminRoleString(sessionUser?.role ?? null)}
+      />
     </main>
   );
 }
