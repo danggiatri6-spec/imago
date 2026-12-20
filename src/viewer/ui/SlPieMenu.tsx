@@ -43,11 +43,11 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
   if (!pieMenu.open) return null;
 
   const APPEARANCE_SUB_SECTORS: Array<{ id: string; label: string; creatorOnly?: boolean; action: PieActionId }> = [
-    { id: "tex-refresh", label: "Tex Refresh", action: "appearance" },
-    { id: "reset", label: "Reset >", action: "appearance" },
+    { id: "edit-clothing", label: "Edit Clothing", action: "appearance" },
+    { id: "edit-attachments", label: "Edit Attachments", action: "appearance" },
     { id: "edit-shape", label: "Edit Shape", action: "appearance" },
+    { id: "edit-skin", label: "Edit Skin", action: "appearance" },
     { id: "hover-height", label: "Hover Height", action: "appearance" },
-    { id: "edit-outfit", label: "Edit Outfit", action: "appearance" },
   ];
 
   const baseSectors = getPieSectors(pieMenu.targetType);
