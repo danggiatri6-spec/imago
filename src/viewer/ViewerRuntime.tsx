@@ -3052,6 +3052,22 @@ export function ViewerRuntime({
           },
         });
       }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("application/x-inrealm-favorite-id")) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }
+      }}
+      onDrop={(e) => {
+        const favId = e.dataTransfer.getData("application/x-inrealm-favorite-id");
+        if (!favId) return;
+        e.preventDefault();
+        const found = favorites.find((f) => f.id === favId && f.category === "object");
+        if (found && found.category === "object") {
+          handleRezObject(found);
+          setInteractionNotice(`已拖入放置物品：${found.name}`);
+        }
+      }}
     >
       {autoExited ? (
         <div

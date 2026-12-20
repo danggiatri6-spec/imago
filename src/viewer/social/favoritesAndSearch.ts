@@ -232,7 +232,7 @@ export interface DirectoryPlace {
 export const FAVORITE_CATEGORY_META: Array<{ id: FavoriteCategory; label: string }> = [
   { id: "body", label: "身体" },
   { id: "clothing", label: "服饰" },
-  { id: "object", label: "物体" },
+  { id: "object", label: "物品" },
   { id: "landmark", label: "地标" },
   { id: "texture", label: "贴图" },
 ];

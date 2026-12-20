@@ -538,7 +538,13 @@ export function FavoritesAndSearchPanel({
                   <div
                     key={item.id}
                     className="avatar-panel-meta"
-                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
+                    draggable
+                    title="拖拽到 3D 场景中直接放置"
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("application/x-inrealm-favorite-id", item.id);
+                      e.dataTransfer.effectAllowed = "copy";
+                    }}
+                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, cursor: "grab" }}
                   >
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
@@ -699,7 +705,7 @@ export function FavoritesAndSearchPanel({
             <div className="avatar-panel-section" style={{ marginTop: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <p className="avatar-panel-label" style={{ margin: 0 }}>
-                  场景已摆放物体 ({placedObjects.length})
+                  场景已摆放物品 ({placedObjects.length})
                 </p>
                 <button
                   type="button"
@@ -718,7 +724,7 @@ export function FavoritesAndSearchPanel({
                     className="filter active"
                     style={{ fontSize: 11 }}
                     onClick={() => onRemovePlacedObject(obj.instanceId)}
-                    title="点击收回该物体"
+                    title="点击收回该物品"
                   >
                     {obj.name} ×
                   </button>
