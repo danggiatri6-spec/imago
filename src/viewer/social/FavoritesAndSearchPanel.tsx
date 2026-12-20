@@ -112,6 +112,16 @@ export function FavoritesAndSearchPanel({
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
   const [bodySubTab, setBodySubTab] = useState<"avatars" | "shape" | "skin">("avatars");
+  const [previewTexture, setPreviewTexture] = useState<FavoriteTextureItem | null>(null);
+
+  useEffect(() => {
+    if (!previewTexture) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewTexture(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewTexture]);
   const skinGenderFilter: "all" | "female" | "male" | "other" = "all";
   const [clothingFolder, setClothingFolder] = useState<"all" | "hair" | "clothes" | "footwear" | "accessories">("all");
 
@@ -602,14 +612,28 @@ export function FavoritesAndSearchPanel({
                   className="avatar-panel-meta"
                   style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, cursor: "pointer", flex: 1 }}
+                    role="button"
+                    tabIndex={0}
+                    title="点击预览贴图"
+                    onClick={() => setPreviewTexture(texItem)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setPreviewTexture(texItem);
+                      }
+                    }}
+                  >
                     <span
                       style={{
-                        width: 18,
-                        height: 18,
-                        borderRadius: 4,
-                        background: texItem.swatchHex,
-                        border: "1px solid rgba(255,255,255,0.28)",
+                        width: 24,
+                        height: 24,
+                        borderRadius: 5,
+                        background: texItem.thumbUrl
+                          ? `url(${texItem.thumbUrl}) center/cover no-repeat`
+                          : texItem.swatchHex,
+                        border: "1px solid rgba(15, 23, 42, 0.2)",
                         flexShrink: 0,
                       }}
                     />
@@ -619,6 +643,14 @@ export function FavoritesAndSearchPanel({
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="filter"
+                      style={{ fontSize: 11 }}
+                      onClick={() => setPreviewTexture(texItem)}
+                    >
+                      预览
+                    </button>
                     <button
                       type="button"
                       className="filter"
@@ -883,6 +915,109 @@ export function FavoritesAndSearchPanel({
             </p>
           )}
         </>
+      )}
+
+      {previewTexture && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`预览贴图：${previewTexture.name}`}
+          onClick={() => setPreviewTexture(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1500,
+            background: "rgba(9, 10, 20, 0.78)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              borderRadius: 16,
+              background: "#131629",
+              color: "#f8fafc",
+              border: "1px solid rgba(148, 163, 184, 0.25)",
+              padding: 18,
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700 }}>{previewTexture.name}</div>
+                <div style={{ fontSize: 12, color: "#94a3b8" }}>{previewTexture.subtitle}</div>
+              </div>
+              <button
+                type="button"
+                className="filter"
+                style={{ fontSize: 12 }}
+                onClick={() => setPreviewTexture(null)}
+              >
+                ×
+              </button>
+            </div>
+            <div
+              style={{
+                width: "100%",
+                aspectRatio: "1 / 1",
+                borderRadius: 12,
+                border: "1px solid rgba(148, 163, 184, 0.25)",
+                background: previewTexture.thumbUrl
+                  ? `url(${previewTexture.thumbUrl}) center/cover no-repeat`
+                  : previewTexture.swatchHex,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+              }}
+            >
+              {previewTexture.thumbUrl && (
+                <img
+                  src={previewTexture.thumbUrl}
+                  alt={previewTexture.name}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+              )}
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11, color: "#cbd5e1" }}>
+              <span>色值 / 标识：{previewTexture.swatchHex}</span>
+              <div style={{ display: "flex", gap: 6 }}>
+                {previewTexture.presetId && (
+                  <button
+                    type="button"
+                    className="primary"
+                    style={{ fontSize: 12, padding: "6px 12px" }}
+                    onClick={() => {
+                      if (previewTexture.presetId) {
+                        onApplyTexture(1, previewTexture.presetId, previewTexture.name);
+                      }
+                      setPreviewTexture(null);
+                    }}
+                  >
+                    应用贴图
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="filter"
+                  style={{ fontSize: 12 }}
+                  onClick={() => setPreviewTexture(null)}
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </aside>
   );
