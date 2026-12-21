@@ -83,6 +83,7 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
     showroomStore.closePieMenu();
     setSubmenuPath([]);
     onAction(item.id, {
+      targetType: pieMenu.targetType,
       targetId: pieMenu.targetId,
       targetName: pieMenu.targetName,
       worldPoint: pieMenu.worldPoint,
