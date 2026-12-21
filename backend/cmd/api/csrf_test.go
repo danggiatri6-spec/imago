@@ -109,3 +109,36 @@ func TestCSRFMiddlewareAllowsTokenProtectedEndpointsWithoutOrigin(t *testing.T) 
 		}
 	}
 }
+func TestCSRFMiddlewareProtectsCookieAuthenticatedPreviewAndGuestPurchase(t *testing.T) {
+	h := csrfMiddleware("https://app.example.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	for _, path := range []string{"/api/v1/inrealm/preview-sessions", "/api/v1/inrealm/guest-purchase"} {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.AddCookie(&http.Cookie{Name: "imago_session", Value: "session-token"})
+		req.Header.Set("Origin", "https://evil.example")
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s: cookie-authenticated cross-site request must be blocked, got %d", path, rec.Code)
+		}
+	}
+}
+
+func TestCSRFMiddlewareAllowsSignedSLViewerRequestWithoutCookie(t *testing.T) {
+	called := false
+	h := csrfMiddleware("https://app.example.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/inrealm/preview-sessions", nil)
+	req.Header.Set("X-InRealm-SL-Avatar-UUID", "11111111-1111-4111-8111-111111111111")
+	req.Header.Set("X-InRealm-SL-Signature", "signature")
+	req.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent || !called {
+		t.Fatalf("signed non-cookie Viewer request should reach HMAC verification, got %d", rec.Code)
+	}
+}
