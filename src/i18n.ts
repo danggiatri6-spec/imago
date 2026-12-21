@@ -1109,7 +1109,6 @@ const translations: Record<string, string> = {
   "Three-step cel shading with comic ink outlines": "三阶赛璐珞明暗 + 漫画墨线描边",
   "Social": "社交",
   "Messages": "消息",
-  "Me": "我的",
   "PLAY · Enter 3D World": "PLAY 进入 3D 世界",
   "Message": "发消息给",
 };
