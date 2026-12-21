@@ -88,7 +88,7 @@ export async function createObjectCloudInventoryItem(objectId: string, item: Obj
 export async function updateObjectCloudInventoryItem(id: string, item: ObjectInventoryItem, options: InventoryApiOptions = {}): Promise<ObjectInventoryItem> {
   const record = await request<CloudInventoryRecord>(`/api/inventory/${encodeURIComponent(id)}`, {
     method: "PATCH",
-    body: JSON.stringify(toPayload(item)),
+    body: JSON.stringify({\n      name: item.name,\n      content: item.kind === "script" ? item.source ?? "" : item.body ?? "",\n      allowCopy: item.permissions?.copy ?? true,\n      allowModify: item.permissions?.modify ?? true,\n      allowTransfer: item.permissions?.transfer ?? false,\n    }),
   }, options);
   return toLocalItem(record);
 }
