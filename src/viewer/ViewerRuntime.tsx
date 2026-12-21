@@ -466,8 +466,6 @@ export function ViewerRuntime({
       try {
         const asset = parseEepAsset(raw);
         setRegionSharedEnvironment(asset);
-        const now = new Date();
-        const minute = now.getHours() * 60 + now.getMinutes();
         setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, minute) }));
       } catch {
         // Older Region settings without an Imago EEP asset are ignored.
@@ -1483,6 +1481,7 @@ export function ViewerRuntime({
 
   useEffect(() => {
     let lastParcelId: string | null | undefined;
+    let lastMinute = -1;
     const applyCurrentSharedEnvironment = () => {
       const position = avatarPosRef.current;
       const parcel = parcels.find((item) =>
@@ -1490,8 +1489,11 @@ export function ViewerRuntime({
         position.z >= item.minZ && position.z <= item.maxZ
       );
       const parcelId = parcel?.id ?? null;
-      if (parcelId === lastParcelId) return;
+      const now = new Date();
+      const minute = now.getHours() * 60 + now.getMinutes();
+      if (parcelId === lastParcelId && minute === lastMinute) return;
       lastParcelId = parcelId;
+      lastMinute = minute;
       const raw = parcel?.environment;
       try {
         const asset = raw ? parseEepAsset(raw) : regionSharedEnvironment;
