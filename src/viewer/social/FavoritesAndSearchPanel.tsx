@@ -67,13 +67,13 @@ export interface FavoritesAndSearchPanelProps {
 }
 
 const SPACE_TIER_LABELS: Record<"chatroom" | "room" | "town" | "residential" | "private-land" | "anna" | "sandbox", string> = {
-  chatroom: "私有 Chatroom",
-  room: "Room 房间",
-  town: "Town 城镇",
-  residential: "Residential 住宅区",
-  "private-land": "Private Land 私人岛屿",
-  anna: "Anna 独立地块 (512×512㎡)",
-  sandbox: "Sandbox 沙盒 (1024×1024㎡)",
+  chatroom: "Private Chatroom",
+  room: "Room",
+  town: "Town",
+  residential: "Residential Area",
+  "private-land": "Private Land",
+  anna: "Anna Private Parcel (512×512㎡)",
+  sandbox: "Sandbox (1024×1024㎡)",
 };
 
 export function FavoritesAndSearchPanel({
@@ -222,7 +222,7 @@ export function FavoritesAndSearchPanel({
   return (
     <aside className="avatar-panel" aria-label={t("Favorites and People/Places Search")}>
       <div className="avatar-panel-header">
-        <strong>{activeTab === "favorites" ? "库存 / 收藏夹 (Inventory)" : "搜索 (人物 · 地点)"}</strong>
+        <strong>{activeTab === "favorites" ? t("Inventory & Favorites") : t("Search (People · Places)")}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close panel")}>
           ×
         </button>
@@ -260,7 +260,7 @@ export function FavoritesAndSearchPanel({
                   aria-pressed={favCategory === cat.id}
                   onClick={() => setFavCategory(cat.id)}
                 >
-                  {cat.label} ({count})
+                  {t(cat.label)} ({count})
                 </button>
               );
             })}
@@ -272,7 +272,7 @@ export function FavoritesAndSearchPanel({
             style={{ width: "100%", padding: "6px 8px", fontSize: 12, marginBottom: 8 }}
             value={favFilter}
             onChange={(e) => setFavFilter(e.target.value)}
-            placeholder={`筛选${FAVORITE_CATEGORY_META.find((c) => c.id === favCategory)?.label ?? ""}收藏...`}
+            placeholder={`${t("Filter")} ${t(FAVORITE_CATEGORY_META.find((c) => c.id === favCategory)?.label ?? "")} ${t("favorites...")}`}
           />
 
           {/* BODY TAB QUICK ACTIONS: Base Avatars · Edit Shape · Edit Skin */}
@@ -316,7 +316,7 @@ export function FavoritesAndSearchPanel({
               <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
                 {(
                   [
-                    { id: "all", label: "全部" },
+                    { id: "all", label: "All" },
                     { id: "clothes", label: "📁 衣服" },
                     { id: "hair", label: "📁 头发" },
                     { id: "footwear", label: "📁 鞋袜" },
@@ -338,7 +338,7 @@ export function FavoritesAndSearchPanel({
                       style={{ fontSize: 11 }}
                       onClick={() => setClothingFolder(cf.id)}
                     >
-                      {cf.label} ({count})
+                      {t(cf.label)} ({count})
                     </button>
                   );
                 })}
@@ -365,7 +365,7 @@ export function FavoritesAndSearchPanel({
                     style={{ fontSize: 11 }}
                     onClick={onToggleBaseOutfit}
                   >
-                    基础外衣 {baseOutfitEquipped ? "×" : "(已卸下)"}
+                    基础外衣 {baseOutfitEquipped ? "×" : "(Unequipped)"}
                   </button>
                 )}
                 {activeOutfitTheme !== "original" && (
@@ -387,7 +387,7 @@ export function FavoritesAndSearchPanel({
                       className="filter active"
                       style={{ fontSize: 11 }}
                       onClick={() => onToggleAccessory(accId)}
-                      title="点击卸下"
+                      title={t("Click to unequip")}
                     >
                       {spec?.label ?? accId} ×
                     </button>
@@ -398,7 +398,7 @@ export function FavoritesAndSearchPanel({
               {hasCustomVrm && nativeWearables.length > 0 && (
                 <div style={{ marginTop: 6 }}>
                   <p className="avatar-panel-label" style={{ marginBottom: 4 }}>
-                    {t("VRM 自带服饰部件 (点击卸下/穿回)")}
+                    {t("VRM Wearable Parts (click to unequip/equip)")}
                   </p>
                   <div className="avatar-chip-row">
                     {nativeWearables.map((mesh) => {
@@ -430,7 +430,7 @@ export function FavoritesAndSearchPanel({
                 style={{ flex: 1, padding: "5px 8px", fontSize: 12 }}
                 value={newLandmarkName}
                 onChange={(e) => setNewLandmarkName(e.target.value)}
-                placeholder="输入新地标名（默认当前坐标）"
+                placeholder="Enter a landmark name (defaults to current coordinates)"
               />
               <button
                 type="button"
@@ -473,7 +473,7 @@ export function FavoritesAndSearchPanel({
                         style={{ fontSize: 11 }}
                         onClick={() => onApplyBody(item)}
                       >
-                        {isActive ? "使用中" : "切换"}
+                        {isActive ? "In Use" : "Switch"}
                       </button>
                     </div>
                   </div>
@@ -525,14 +525,14 @@ export function FavoritesAndSearchPanel({
                         style={{ fontSize: 11 }}
                         onClick={() => onApplyClothing(item)}
                       >
-                        {worn ? "卸下" : "穿戴"}
+                        {worn ? "Unequip" : "Wear"}
                       </button>
                       <button
                         type="button"
                         className="filter"
                         style={{ fontSize: 11 }}
                         onClick={() => onRemoveFavorite(item.id)}
-                        title="移出收藏夹"
+                        title={t("Remove from Favorites")}
                       >
                         ×
                       </button>
@@ -547,7 +547,7 @@ export function FavoritesAndSearchPanel({
                     key={item.id}
                     className="avatar-panel-meta"
                     draggable
-                    title="拖拽到 3D 场景中直接放置"
+                    title={t("Drag into the 3D scene to place")}
                     onDragStart={(e) => {
                       e.dataTransfer.setData("application/x-inrealm-favorite-id", item.id);
                       e.dataTransfer.effectAllowed = "copy";
@@ -572,7 +572,7 @@ export function FavoritesAndSearchPanel({
                         className="filter"
                         style={{ fontSize: 11 }}
                         onClick={() => onRemoveFavorite(item.id)}
-                        title="移出收藏夹"
+                        title="Remove from Favorites"
                       >
                         ×
                       </button>
@@ -591,7 +591,7 @@ export function FavoritesAndSearchPanel({
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
                       <div className="muted" style={{ fontSize: 11 }}>
-                        {SPACE_TIER_LABELS[item.spaceTier]} · ({item.x.toFixed(0)}, {item.z.toFixed(0)})
+                        {t(SPACE_TIER_LABELS[item.spaceTier])} · ({item.x.toFixed(0)}, {item.z.toFixed(0)})
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
@@ -610,7 +610,7 @@ export function FavoritesAndSearchPanel({
                         className="filter"
                         style={{ fontSize: 11 }}
                         onClick={() => onRemoveFavorite(item.id)}
-                        title="移出收藏夹"
+                        title="Remove from Favorites"
                       >
                         ×
                       </button>
@@ -630,7 +630,7 @@ export function FavoritesAndSearchPanel({
                     style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, cursor: "pointer", flex: 1 }}
                     role="button"
                     tabIndex={0}
-                    title="点击预览贴图"
+                    title="Click to preview texture"
                     onClick={() => setPreviewTexture(texItem)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -679,7 +679,7 @@ export function FavoritesAndSearchPanel({
                       className="filter"
                       style={{ fontSize: 11 }}
                       onClick={() => onRemoveFavorite(texItem.id)}
-                      title="永久删除"
+                      title="Delete Permanently"
                     >
                       ×
                     </button>
@@ -703,7 +703,7 @@ export function FavoritesAndSearchPanel({
                 style={{ width: "100%", fontSize: 12, padding: "7px 10px" }}
                 onClick={onOpenCreatorMenu}
               >
-                {t("✨ 打开创造者菜单（导入 .glb 模型）")}
+                {t("✨ Open Creator Menu (Import .glb)")}
               </button>
             </div>
           )}
@@ -732,7 +732,7 @@ export function FavoritesAndSearchPanel({
                     className="filter active"
                     style={{ fontSize: 11 }}
                     onClick={() => onRemovePlacedObject(obj.instanceId)}
-                    title="点击收回该物品"
+                    title="Click to remove this object"
                   >
                     {obj.name} ×
                   </button>
@@ -800,11 +800,11 @@ export function FavoritesAndSearchPanel({
                                 : "#cbd5e1",
                         }}
                       >
-                        ● {person.status === "online" ? "在线" : person.status === "in-room" ? "房间中" : "挂机"}
+                        ● {person.status === "online" ? "Online" : person.status === "in-room" ? "In Room" : "Away"}
                       </span>
                     </div>
                     <div className="muted" style={{ fontSize: 11, margin: "2px 0 6px" }}>
-                      {person.role} · 位于 {person.locationName}
+                      {person.role} · {t("at")} {person.locationName}
                     </div>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
@@ -815,7 +815,7 @@ export function FavoritesAndSearchPanel({
                           onTeleportToLandmark(
                             person.locationX,
                             person.locationZ,
-                            `${person.name} 所在地 (${person.locationName})`,
+                            `${person.name} ${t("location")} (${person.locationName})`,
                           )
                         }
                       >
@@ -864,9 +864,9 @@ export function FavoritesAndSearchPanel({
                 <div style={{ display: "flex", gap: 4, marginBottom: 6, flexWrap: "wrap" }}>
                   {(
                     [
-                      { id: "romantic", label: "💘 浪漫热力" },
-                      { id: "friendship", label: "🤝 友谊热力" },
-                      { id: "local", label: "🏙️ 同城热力" },
+                      { id: "romantic", label: "💘 Romance Heat" },
+                      { id: "friendship", label: "🤝 Friendship Heat" },
+                      { id: "local", label: "🏙️ Local Heat" },
                     ] as const
                   ).map((hk) => (
                     <button
@@ -893,7 +893,7 @@ export function FavoritesAndSearchPanel({
                         </span>
                       </div>
                       <div className="muted" style={{ fontSize: 11, margin: "2px 0 6px" }}>
-                        {SPACE_TIER_LABELS[place.spaceTier]} · {place.subtitle}
+                        {t(SPACE_TIER_LABELS[place.spaceTier])} · {place.subtitle}
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
                         <button
@@ -913,7 +913,7 @@ export function FavoritesAndSearchPanel({
                           disabled={alreadySaved}
                           onClick={() => onSavePlaceAsLandmark(place)}
                         >
-                          {alreadySaved ? "已收藏地标" : "★ 收藏地标"}
+                          {alreadySaved ? "Landmark Saved" : "★ Save Landmark"}
                         </button>
                       </div>
                     </div>
@@ -925,7 +925,7 @@ export function FavoritesAndSearchPanel({
 
           {matchedPeople.length === 0 && matchedPlaces.length === 0 && (
             <p className="muted" style={{ fontSize: 12 }}>
-              未找到与 “{searchQuery}” 匹配的人物或地点。
+              {t("No people or places found for")} “{searchQuery}”.
             </p>
           )}
         </>
@@ -955,7 +955,7 @@ export function FavoritesAndSearchPanel({
             <button
               type="button"
               onClick={() => setAppearanceModal(null)}
-              aria-label="关闭编辑窗口"
+              aria-label="Close Appearance Editor"
               style={{
                 position: "absolute",
                 top: 8,
@@ -983,7 +983,7 @@ export function FavoritesAndSearchPanel({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`预览贴图：${previewTexture.name}`}
+          aria-label={`${t("Texture Preview: ")}${previewTexture.name}`}
           onClick={() => setPreviewTexture(null)}
           style={{
             position: "fixed",
@@ -1051,7 +1051,7 @@ export function FavoritesAndSearchPanel({
               )}
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11, color: "#cbd5e1" }}>
-              <span>色值 / 标识：{previewTexture.swatchHex}</span>
+              <span>{t("Color / Identifier:")} {previewTexture.swatchHex}</span>
               <div style={{ display: "flex", gap: 6 }}>
                 {previewTexture.presetId && (
                   <button
