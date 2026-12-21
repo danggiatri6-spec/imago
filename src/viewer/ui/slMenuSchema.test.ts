@@ -41,7 +41,7 @@ describe("Firestorm-compatible fixed eight-sector menus", () => {
   it("keeps avatar More free of repeated top-level actions and nests Derender / Display / Reset", () => {
     const top = new Set(getPieSectors("avatar_other").map((item) => item.id));
     const more = getPieMoreSectors("avatar_other");
-    expect(more.some((item) => top.has(item.id))).toBe(false);
+    expect(more.some((item) => item.id !== "more" && top.has(item.id))).toBe(false);
     expect(more.map((item) => item.id)).toContain("derenderMenu");
     expect(more.map((item) => item.id)).toContain("more");
     expect(getPieSubmenuSectors("avatar_other", ["more", "display"])).toHaveLength(8);
