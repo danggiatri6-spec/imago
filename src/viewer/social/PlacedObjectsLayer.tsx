@@ -561,6 +561,15 @@ function ObjectMeshBody({
           configureRepeat(clonedNorm);
           (std as THREE.MeshStandardMaterial).normalMap = clonedNorm;
         }
+        if (!legacy && effectiveLayer.customOrmDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customOrmDataUrl, THREE.NoColorSpace);
+          allocatedTextures.push(t);
+          configureRepeat(t);
+          const pbrMaterial = std as THREE.MeshStandardMaterial;
+          pbrMaterial.aoMap = t;
+          pbrMaterial.roughnessMap = t;
+          pbrMaterial.metalnessMap = t;
+        }
         if (effectiveLayer.customEmissiveDataUrl) {
           const t = getOrLoadCachedCustomTexture(effectiveLayer.customEmissiveDataUrl, THREE.SRGBColorSpace);
           allocatedTextures.push(t);
@@ -574,7 +583,7 @@ function ObjectMeshBody({
     };
 
     const hasLinkparts = Boolean(item.linkpartMaterials && Object.keys(item.linkpartMaterials).length > 0);
-    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customEmissiveDataUrl);
+    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customOrmDataUrl || layers.customEmissiveDataUrl);
     const hasFaceOverrides = Object.keys(item.selectedFaceMaterials ?? {}).length > 0;
     const isCustomRepeat = (layers.repeatU ?? layers.repeat) !== 1 || (layers.repeatV ?? layers.repeat) !== 1;
     if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || hasFaceOverrides || isCustomRepeat || item.mappingType === "planar" || item.materialSystem === "legacy")) {
