@@ -69,6 +69,8 @@ const GESTURES: Array<{ id: AvatarGesturePreset; label: string }> = [
   { id: "bow", label: "鞠躬 Bow" },
   { id: "cheer", label: "欢呼 Cheer" },
   { id: "dance", label: "热舞 Dance" },
+  { id: "crouch", label: "蹲伏 Crouch" },
+  { id: "hover", label: "悬停 Hover" },
   { id: "shy", label: "害羞 Shy" },
   { id: "laugh", label: "大笑 Laugh" },
   { id: "shock", label: "震惊 Shock" },
