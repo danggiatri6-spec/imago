@@ -1739,6 +1739,7 @@ export function ObjectEditPanel({
                 </div>
               </div>
               <div style={{ color: "#9ca3af", fontSize: 10, marginBottom: 8 }}>这里显示已转入账户、尚未放入任何物体的脚本和 Notecard。选择物品可将其放入当前选中的物体。</div>
+              {inventoryCloudNotice && <div role="status" style={{ color: inventoryCloudNotice.includes("失败") ? "#fca5a5" : "#86efac", fontSize: 10, marginBottom: 8, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
               {accountInventoryLoading ? <div role="status" style={{ padding: 16, color: "#cbd5e1" }}>正在读取账户库存…</div> : accountInventoryItems.length === 0 ? <div style={{ padding: 16, color: "#9ca3af", textAlign: "center" }}>账户库存为空。</div> : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   {accountInventoryItems.map((entry) => (
