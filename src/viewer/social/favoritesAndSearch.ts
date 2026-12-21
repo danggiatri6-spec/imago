@@ -540,7 +540,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     handle: "@yuki_tailor",
     role: "Layered Clothing Designer",
     status: "in-room",
-    locationName: "个人客厅 Room · 试衣间",
+    locationName: "Personal Lounge Room · Fitting Room",
     locationX: -4,
     locationZ: 4,
     vrmUrl: FREE_VRM_AVATARS[1].url,
