@@ -385,8 +385,8 @@ export function ObjectEditPanel({
         },
       },
     };
-    const document = { asset: { version: "2.0", generator: "Imago Material Asset" }, materials: [gltfMaterial], textures, images };
-    const blob = new Blob([JSON.stringify(document, null, 2)], { type: "model/gltf+json" });
+    const gltfDocument = { asset: { version: "2.0", generator: "Imago Material Asset" }, materials: [gltfMaterial], textures, images };
+    const blob = new Blob([JSON.stringify(gltfDocument, null, 2)], { type: "model/gltf+json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
