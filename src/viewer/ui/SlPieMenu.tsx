@@ -11,7 +11,7 @@ import {
 
 export interface SlPieMenuProps {
   landOwnerModeActive?: boolean;
-  onAction: (action: PieActionId, context: { targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean }) => void;
+  onAction: (action: PieActionId, context: { targetType: string; targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean }) => void;
 }
 
 const OUTER_R = 112;
