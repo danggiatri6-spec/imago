@@ -321,7 +321,7 @@ export function SpaceAndSafetyPanel({
             style={{ fontSize: 11, padding: "2px 8px" }}
             onClick={onCopyInviteLink}
           >
-            复制邀请链接
+            {t("Copy Invite Link")}
           </button>
         </div>
         <div className="avatar-chip-row">
@@ -365,7 +365,7 @@ export function SpaceAndSafetyPanel({
             </button>
           ))}
           <button type="button" className="primary" style={{ fontSize: 11, padding: "4px 9px" }} onClick={onFocusMirrorView}>
-            前往照镜子
+            {t("Go to Mirror")}
           </button>
         </div>
       </div>
