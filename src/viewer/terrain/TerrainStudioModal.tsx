@@ -35,7 +35,7 @@ export interface TerrainStudioModalProps {
   terrainSize: number;
   initialPreset?: TerrainPreset;
   initialOceanEnabled?: boolean;
-  onSave?: (heights: Float32Array, resolution: number, seaLevel: number) => void;
+  onSave?: (heights: Float32Array, resolution: number, seaLevel: number, metadata?: { preset: TerrainPreset; seed: number; islandCount: number; mountainRangeCount: number }) => void;
 }
 
 const STUDIO_STORAGE_PREFIX = "inrealm_terrain_studio_v1_";
@@ -168,10 +168,14 @@ export function TerrainStudioModal({
     try {
       const raw = window.localStorage.getItem(`${STUDIO_STORAGE_PREFIX}${simId}`);
       if (raw) {
-        const parsed = JSON.parse(raw) as { heights?: number[]; seaLevel?: number };
+        const parsed = JSON.parse(raw) as { heights?: number[]; seaLevel?: number; preset?: TerrainPreset; seed?: number; islandCount?: number; mountainRangeCount?: number };
         if (Array.isArray(parsed.heights) && parsed.heights.length === GRID_RES * GRID_RES) {
           heightsRef.current = Float32Array.from(parsed.heights);
           if (typeof parsed.seaLevel === "number") setSeaLevel(parsed.seaLevel);
+          if (parsed.preset) setPreset(parsed.preset);
+          if (typeof parsed.seed === "number") setSeed(parsed.seed);
+          if (typeof parsed.islandCount === "number") setIslandCount(parsed.islandCount);
+          if (typeof parsed.mountainRangeCount === "number") setMountainRangeCount(parsed.mountainRangeCount);
           setStatusNotice("已载入上次保存的大地形数据");
           setRenderTick((t) => t + 1);
           return;
@@ -539,20 +543,24 @@ export function TerrainStudioModal({
           terrainSize,
           resolution: GRID_RES,
           seaLevel,
+          preset,
+          seed,
+          islandCount,
+          mountainRangeCount,
           heights: Array.from(heightsRef.current),
           savedAtIso: new Date().toISOString(),
         }),
       );
       window.dispatchEvent(
         new CustomEvent("inrealm:terrain-studio-save", {
-          detail: { simId, resolution: GRID_RES, seaLevel, heights: heightsRef.current },
+          detail: { simId, resolution: GRID_RES, seaLevel, preset, seed, islandCount, mountainRangeCount, heights: heightsRef.current },
         }),
       );
       saveSceneWaterSystem(simId, waterSystem);
     } catch {
       // ignore quota error
     }
-    onSave?.(new Float32Array(heightsRef.current), GRID_RES, seaLevel);
+    onSave?.(new Float32Array(heightsRef.current), GRID_RES, seaLevel, { preset, seed, islandCount, mountainRangeCount });
     onClose();
   };
 
