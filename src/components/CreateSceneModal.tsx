@@ -169,7 +169,7 @@ export function CreateSceneModal({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div>
             <h2 id="create-scene-modal-title" style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>
-              + 创建新场景
+              {t("+ Create New Scene")}
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
               {t("Shareable link preview:")}<code style={{ color: "#38bdf8" }}>/s/{slugPreview}</code>
@@ -223,7 +223,7 @@ export function CreateSceneModal({
                   if (scenePreset.startsWith("skybox-")) setScenePreset("default");
                 }}
               >
-                地面 Sim
+                {t("Ground Sim")}
               </button>
               <button
                 type="button"
@@ -235,7 +235,7 @@ export function CreateSceneModal({
                   if (!scenePreset.startsWith("skybox-")) setScenePreset("skybox-golden");
                 }}
               >
-                空中 Skybox
+                {t("Skybox")}
               </button>
             </div>
           </div>
@@ -249,7 +249,7 @@ export function CreateSceneModal({
                 style={{ flex: 1 }}
                 onClick={() => setOceanEnabled(true)}
               >
-                开启海洋
+                {t("Enable Ocean")}
               </button>
               <button
                 type="button"
@@ -257,7 +257,7 @@ export function CreateSceneModal({
                 style={{ flex: 1 }}
                 onClick={() => setOceanEnabled(false)}
               >
-                关闭海洋
+                {t("Disable Ocean")}
               </button>
             </div>
           </div>
@@ -342,7 +342,7 @@ export function CreateSceneModal({
                 style={{ flex: 1 }}
                 onClick={() => setPublishStatus("draft")}
               >
-                先存为草稿
+                {t("Save as Draft")}
               </button>
               <button
                 type="button"
@@ -350,7 +350,7 @@ export function CreateSceneModal({
                 style={{ flex: 1 }}
                 onClick={() => setPublishStatus("published")}
               >
-                立即发布
+                {t("Publish Now")}
               </button>
             </div>
           </div>
@@ -405,10 +405,10 @@ export function CreateSceneModal({
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 4 }}>
           <button type="button" className="filter" onClick={onClose}>
-            取消
+            {t("Cancel")}
           </button>
           <button type="submit" className="primary">
-            确认创建并生成页面
+            {t("Create Scene & Generate Page")}
           </button>
         </div>
       </form>
