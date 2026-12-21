@@ -105,7 +105,15 @@ export async function createImSkinPackage(
       throw new Error(`Unsupported or missing ${zone} Skin texture format.`);
     }
     if (file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("Each Skin texture must be between 1 byte and 20 MB.");
-    const { width, height } = details;
+    let { width, height } = details;
+    try {
+      const bitmap = await createImageBitmap(file);
+      width = bitmap.width;
+      height = bitmap.height;
+      bitmap.close();
+    } catch {
+      // Keep supplied dimensions for test fixtures and browsers without createImageBitmap.
+    }
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 256 || height < 256 || width > 8192 || height > 8192) {
       throw new Error(`${zone} Skin texture dimensions are outside the supported range.`);
     }
