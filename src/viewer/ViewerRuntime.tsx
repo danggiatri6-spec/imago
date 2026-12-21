@@ -2357,8 +2357,9 @@ export function ViewerRuntime({
   const handleGizmoDragDuplicate = useCallback(() => {
     if (!selectedObjectId) return;
     const source = placedObjectsRef.current.find((o) => o.instanceId === selectedObjectId);
-    if (!source || source.locked || source.perms?.copy === false) {
-      setInteractionNotice("⛔ 此物体不可复制");
+    const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
+    if (!source || source.locked || (!canModifyObjects && !source.anyoneCopy) || (source.perms?.copy === false && !source.anyoneCopy)) {
+      setInteractionNotice("⛔ 此物体不可复制：需要创建/修改权限或开放「任何人可复制」");
       return;
     }
     const copy = {
@@ -2376,8 +2377,9 @@ export function ViewerRuntime({
     if (ids.length === 0) return;
     const newIds: string[] = [];
     commitPlacedObjects((prev) => {
+      const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
       const copies = prev
-        .filter((o) => ids.includes(o.instanceId))
+        .filter((o) => ids.includes(o.instanceId) && !o.locked && (canModifyObjects || o.anyoneCopy) && (o.perms?.copy !== false || o.anyoneCopy))
         .map((o, idx) => {
           const newId = `obj-copy-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 5)}`;
           newIds.push(newId);
@@ -3786,8 +3788,12 @@ export function ViewerRuntime({
                 }
               }}
               onUpdateObject={(id, patch) => {
-                if (!showroomStore.getState().permissions.allowModifyObjects) {
-                  setInteractionNotice("🔒 访客模式不可移动或修改展品物体");
+                const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
+                const target = placedObjectsRef.current.find((obj) => obj.instanceId === id);
+                const transformKeys = new Set(["x", "y", "z", "elevationOffset", "rotationX", "rotationY", "rotationZ", "scale", "scaleX", "scaleY", "scaleZ"]);
+                const isTransformOnlyPatch = Object.keys(patch).length > 0 && Object.keys(patch).every((key) => transformKeys.has(key));
+                if (!canModifyObjects && !(isTransformOnlyPatch && target?.anyoneMove && !target.locked)) {
+                  setInteractionNotice("🔒 当前账户不可修改此物体；只有开放「任何人可移动」的物体允许访客移动");
                   return;
                 }
                 const safePatch = { ...patch };
