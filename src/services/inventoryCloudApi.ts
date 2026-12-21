@@ -128,3 +128,54 @@ export async function transferObjectCloudInventoryItem(id: string, recipientEmai
   if (result.mode !== "copy" && result.mode !== "move") throw new Error("云端返回了未知的物品转移模式。");
   return { item: toLocalItem(result.item), mode: result.mode };
 }
+
+
+export interface InventoryFolderRecord {
+  id: string;
+  parentId?: string;
+  folderKey: string;
+  name: string;
+  isSystem: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UnifiedInventoryRecord {
+  id: string;
+  folderId?: string;
+  assetType: "object-script" | "object-notecard" | "inrealm-decor";
+  name: string;
+  content?: string;
+  assetId?: string;
+  assetUrl?: string;
+  thumbnailUrl?: string;
+  category?: string;
+  allowCopy: boolean;
+  allowModify: boolean;
+  allowTransfer: boolean;
+  isTrashed: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listInventoryFolders(options: InventoryApiOptions = {}): Promise<InventoryFolderRecord[]> {
+  const payload = await request<{ folders?: InventoryFolderRecord[] }>("/api/inventory/folders", {}, options);
+  return Array.isArray(payload.folders) ? payload.folders : [];
+}
+
+export async function createInventoryFolder(
+  name: string,
+  parentId?: string,
+  options: InventoryApiOptions = {},
+): Promise<InventoryFolderRecord> {
+  return request<InventoryFolderRecord>("/api/inventory/folders", {
+    method: "POST",
+    body: JSON.stringify({ name, ...(parentId ? { parentId } : {}) }),
+  }, options);
+}
+
+export async function listUnifiedInventory(options: InventoryApiOptions = {}): Promise<UnifiedInventoryRecord[]> {
+  const payload = await request<{ items?: UnifiedInventoryRecord[] }>("/api/inventory/unified", {}, options);
+  return Array.isArray(payload.items) ? payload.items : [];
+}
