@@ -966,7 +966,15 @@ export function PonlaiIslandSceneLayer({
   reducedMotion = false,
 }: PonlaiIslandSceneLayerProps) {
   const { gl } = useThree();
-  const pipelineProfile = useMemo(() => detectRenderPipelineProfile(), []);
+  const pipelineProfile = useMemo(() => {
+    const context = gl.getContext();
+    const debugInfo = context.getExtension("WEBGL_debug_renderer_info");
+    const rendererName = debugInfo
+      ? String(context.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? "")
+      : "";
+    const isSoftwareRenderer = /swiftshader|llvmpipe|software|microsoft basic render/i.test(rendererName);
+    return detectRenderPipelineProfile({ isSoftwareRenderer });
+  }, [gl]);
   const budget = pipelineProfile.budget;
   const [externalPack, setExternalPack] = useState<LoadedSimAssetPackRuntime | null>(null);
 
