@@ -4,12 +4,10 @@ import type { SlPrimShape } from "./slXmlObjectImport";
 import {
   AVATAR_ACCESSORIES,
   type AvatarAccessoryId,
-  FREE_VRM_AVATARS,
   OUTFIT_THEMES,
   type OutfitThemeId,
 } from "../avatar/freeAvatarCatalogue";
-import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
-import { getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
+import { RUTH_MAX_PRESETS } from "../avatar/ruthMaxAvatarLoader";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
 
@@ -50,7 +48,7 @@ export interface FavoriteClothingItem {
   accessoryId?: AvatarAccessoryId;
   themeId?: OutfitThemeId;
   makehumanId?: string;
-  makehumanCategory?: MakeHumanAssetCategory;
+  makehumanCategory?: string;
   thumbUrl?: string;
 }
 
@@ -295,37 +293,19 @@ export function clearDeletedFavoriteIds(): void {
 
 export function createDefaultFavorites(): FavoriteItem[] {
   const bodies: FavoriteBodyItem[] = [
-    ...FREE_VRM_AVATARS.map((vrm) => ({
-      id: `fav-body-${vrm.id}`,
+    ...RUTH_MAX_PRESETS.map((avatar) => ({
+      id: `fav-body-${avatar.id}`,
       category: "body" as const,
       kind: "body" as const,
-      name: vrm.name,
-      subtitle: vrm.labelZh,
-      vrmUrl: vrm.url,
+      name: avatar.name,
+      subtitle: avatar.labelZh,
+      vrmUrl: avatar.uri,
       bodyFolder: "secondlife" as const,
     })),
   ];
 
-  const mhCategoryLabel: Record<MakeHumanAssetCategory, string> = {
-    bodies: "MakeHuman 身体素体 (bodies/)",
-    skins: "MakeHuman 皮肤材质 (skins/)",
-    clothes: "MakeHuman 服装 (clothes/)",
-    hair: "MakeHuman 发型 (hair/)",
-    eyes: "MakeHuman 眼眉五官 (eyes/)",
-  };
-
-  // Include ALL MakeHuman CC0 items first, followed by modular 3D clothing, accessories, props, and color themes
+  // SL Bento-compatible wardrobe items; MakeHuman-only meshes are not offered in the SL Avatar catalogue.
   const clothing: FavoriteClothingItem[] = [
-    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies" && mh.category !== "skins").map((mh) => ({
-      id: `fav-mh-${mh.id}`,
-      category: "clothing" as const,
-      name: mh.name,
-      subtitle: `${mhCategoryLabel[mh.category]} · ${mh.license}`,
-      kind: "makehuman" as const,
-      makehumanId: mh.id,
-      makehumanCategory: mh.category,
-      thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
-    })),
     ...AVATAR_ACCESSORIES.map((acc) => ({
       id: `fav-cloth-${acc.id}`,
       category: "clothing" as const,
@@ -474,13 +454,13 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     id: "person-seed-san",
     name: "Seed-san",
     handle: "@seedsan",
-    role: "VRM 官方引导员",
+    role: "SL Bento 官方引导员",
     status: "online",
     locationName: "海湾主广场 (公开城镇)",
     locationX: 1.5,
     locationZ: 6.5,
-    vrmUrl: FREE_VRM_AVATARS[0].url,
-    tags: ["vrm", "官方", "引导", "二次元", "seed"],
+    vrmUrl: "ruth-max://max",
+    tags: ["SL Bento", "官方", "引导", "seed"],
   },
   {
     id: "person-alicia",
@@ -491,7 +471,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "西湾白沙滩",
     locationX: -20,
     locationZ: 9,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
+    vrmUrl: "ruth-max://maxine",
     tags: ["歌姬", "live", "二次元", "少女", "alicia", "爱丽丝"],
   },
   {
