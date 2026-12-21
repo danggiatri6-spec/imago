@@ -38,7 +38,15 @@ export type AvatarGesturePreset =
   | "sit"
   | "jump-charge"
   | "jump"
-  | "fly";
+  | "fly"
+  | "fly-slow"
+  | "hover-up"
+  | "hover-down"
+  | "land"
+  | "soft-land"
+  | "turn-left"
+  | "turn-right"
+  | "talk";
 
 export interface VrmMetaSummary {
   title: string;
