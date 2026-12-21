@@ -994,6 +994,7 @@ export function applySlBentoPoseFrame(
   reducedMotion: boolean,
   smoothAlpha: number,
   liveFace?: VrmLiveFaceState | null,
+  standVariant = 0,
 ): void {
   const alpha = Math.max(0.05, Math.min(1, smoothAlpha));
   const isBuiltinDownArms = rig.source === "builtin-bento";
