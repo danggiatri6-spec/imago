@@ -167,6 +167,7 @@ export interface PlacedLinkPart {
   name: string;
   objectKind: PlaceableObjectKind;
   slPrimShape?: SlPrimShape;
+  slPrimParams?: SlPrimParams;
   accentHex: string;
   localX: number;
   localY: number;
@@ -788,6 +789,7 @@ export function linkObjectsIntoRoot(
       name: string;
       objectKind: PlaceableObjectKind;
       slPrimShape?: SlPrimShape;
+      slPrimParams?: SlPrimParams;
       accentHex: string;
       glow?: number;
       glbUrl?: string;
@@ -807,6 +809,7 @@ export function linkObjectsIntoRoot(
       name: child.name,
       objectKind: child.objectKind,
       slPrimShape: child.slPrimShape,
+      slPrimParams: child.slPrimParams,
       accentHex: child.accentHex,
       localX: Number(pos.x.toFixed(4)),
       localY: Number(pos.y.toFixed(4)),
