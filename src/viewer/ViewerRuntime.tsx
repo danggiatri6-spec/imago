@@ -1503,6 +1503,10 @@ export function ViewerRuntime({
           result = await bootstrapSpaceParcels(worldId, activeTerrainSize, seedParcels);
         }
         if (!active) return;
+        if (result.regionSizeM > 0 && result.regionSizeM !== activeTerrainSize) {
+          setInteractionNotice(`云端地块尺寸为 ${result.regionSizeM}m，当前场景尺寸为 ${activeTerrainSize}m；为避免地块坐标错位，已暂停云端地块编辑。`);
+          return;
+        }
         if (result.parcels.length > 0) {
           setParcels(result.parcels);
           setSelectedParcelId((current) => result.parcels.some((parcel) => parcel.id === current) ? current : result.parcels[0].id);
