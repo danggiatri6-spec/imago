@@ -6,7 +6,10 @@ export type MovementAction =
   | "turnLeft"
   | "turnRight"
   | "sprint"
-  | "interact";
+  | "interact"
+  | "flyUp"
+  | "flyDown"
+  | "toggleFly";
 
 const CODE_TO_ACTION: Record<string, MovementAction> = {
   KeyW: "forward",
@@ -20,6 +23,9 @@ const CODE_TO_ACTION: Record<string, MovementAction> = {
   ShiftLeft: "sprint",
   ShiftRight: "sprint",
   KeyE: "interact",
+  Space: "flyUp",
+  KeyC: "flyDown",
+  KeyF: "toggleFly",
 };
 
 const NON_TEXT_INPUT_TYPES = new Set([
