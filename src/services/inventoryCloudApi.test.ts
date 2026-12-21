@@ -101,12 +101,16 @@ describe("unified inventory API", () => {
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ items: [
         { id: "s1", folderId: "f2", assetType: "object-script", name: "door", allowCopy: true, allowModify: true, allowTransfer: false, isTrashed: false, createdAt: "2026-12-21T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" },
         { id: "d1", folderId: "f3", assetType: "inrealm-decor", name: "lamp", assetUrl: "https://assets.example/lamp.glb", allowCopy: true, allowModify: false, allowTransfer: false, isTrashed: false, createdAt: "2026-12-21T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" },
+        { id: "shape-1", folderId: "f4", assetType: "shape", name: "Avatar Shape", format: "glb", fileName: "avatar.glb", size: 2048, allowCopy: true, allowModify: true, allowTransfer: false, isTrashed: false, createdAt: "2026-12-21T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" },
+        { id: "mh-custom-skin-123456", folderId: "f5", assetType: "skin", name: "Summer Skin", category: "image/png", size: 4096, allowCopy: true, allowModify: true, allowTransfer: false, isTrashed: false, createdAt: "2026-12-21T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" },
       ] }) });
     const options = { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch };
     const folders = await listInventoryFolders(options);
     const items = await listUnifiedInventory(options);
     expect(folders[0]).toMatchObject({ id: "f1", name: "Objects" });
-    expect(items.map((item) => item.assetType)).toEqual(["object-script", "inrealm-decor"]);
+    expect(items.map((item) => item.assetType)).toEqual(["object-script", "inrealm-decor", "shape", "skin"]);
+    expect(items[2]).toMatchObject({ format: "glb", fileName: "avatar.glb", size: 2048 });
+    expect(items[3]).toMatchObject({ id: "mh-custom-skin-123456", category: "image/png" });
     expect(items[1].assetUrl).toBe("https://assets.example/lamp.glb");
     expect((fetchMock.mock.calls[0]?.[0])).toBe("https://api.example.test/api/inventory/folders");
     expect((fetchMock.mock.calls[1]?.[0])).toBe("https://api.example.test/api/inventory/unified");
