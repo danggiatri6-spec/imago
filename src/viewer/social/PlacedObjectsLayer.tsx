@@ -1117,7 +1117,12 @@ export function PlacedObjectsLayer({
               rotation={[item.rotationX ?? 0, item.rotationY, item.rotationZ ?? 0]}
               scale={[sx, sy, sz]}
               name={`Placed_${item.instanceId}`}
-              userData={{ walkable: item.walkable !== false }}
+              userData={{
+                walkable: item.walkable !== false,
+                isPhysical: Boolean(item.isPhysical),
+                isTemporary: Boolean(item.isTemporary),
+                clickAction: item.clickAction ?? "touch",
+              }}
               onPointerDown={(e) => beginObjectPointerDown(e, item)}
               onClick={(e) => {
                 e.stopPropagation();
@@ -1265,13 +1270,27 @@ export function PlacedObjectsLayer({
               onUpdateObject(selectedObj.instanceId, { linkedParts: updatedParts });
               return;
             }
-            const cx = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.x));
-            const cz = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.z));
-            const gy = Math.max(-0.5, sampleGroundHeight(cx, cz));
-            const cy = Math.max(gy, Math.min(4096, pos.y));
             const nextSx = Number(Math.max(0.1, Math.min(20, scl.x)).toFixed(2));
             const nextSy = Number(Math.max(0.1, Math.min(20, scl.y)).toFixed(2));
             const nextSz = Number(Math.max(0.1, Math.min(20, scl.z)).toFixed(2));
+            const oldSx = selectedObj.scaleX ?? selectedObj.scale ?? 1;
+            const oldSy = selectedObj.scaleY ?? selectedObj.scale ?? 1;
+            const oldSz = selectedObj.scaleZ ?? selectedObj.scale ?? 1;
+            const anchorOffset = selectedObj.stretchBothSides
+              ? new THREE.Vector3()
+              : new THREE.Vector3((nextSx - oldSx) * 0.5, (nextSy - oldSy) * 0.5, (nextSz - oldSz) * 0.5)
+                  .applyQuaternion(selectedGroup.quaternion);
+            const cx = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.x + anchorOffset.x));
+            const cz = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.z + anchorOffset.z));
+            const gy = Math.max(-0.5, sampleGroundHeight(cx, cz));
+            const cy = Math.max(gy, Math.min(4096, pos.y + anchorOffset.y));
+            const materialLayers = selectedObj.stretchTextures
+              ? selectedObj.materialLayers
+              : {
+                  ...selectedObj.materialLayers,
+                  repeatU: Math.max(0.1, Math.min(32, (selectedObj.materialLayers?.repeatU ?? selectedObj.materialLayers?.repeat ?? 1) * nextSx / Math.max(0.01, oldSx))),
+                  repeatV: Math.max(0.1, Math.min(32, (selectedObj.materialLayers?.repeatV ?? selectedObj.materialLayers?.repeat ?? 1) * nextSz / Math.max(0.01, oldSz))),
+                };
             onUpdateObject(selectedObj.instanceId, {
               x: Number(cx.toFixed(2)),
               y: Number(cy.toFixed(2)),
@@ -1284,6 +1303,7 @@ export function PlacedObjectsLayer({
               scaleY: nextSy,
               scaleZ: nextSz,
               scale: Number(((nextSx + nextSy + nextSz) / 3).toFixed(2)),
+              ...(materialLayers ? { materialLayers } : {}),
             });
           }}
         />
