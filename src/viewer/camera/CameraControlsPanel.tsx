@@ -122,7 +122,7 @@ export function CameraControlsPanel({
                 className={followPreset === presetId ? "filter active" : "filter"}
                 onClick={() => onChangeFollowPreset(presetId)}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
