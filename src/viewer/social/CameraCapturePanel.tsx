@@ -707,6 +707,80 @@ export function CameraCapturePanel({
     }
   }, [getAvatarCoords, getWebglCanvas, isMobileLayout, onShutterFlash, onStatusNotice, renderSnapshotBlob, spaceTier]);
 
+  const exportDepthMap = useCallback(async () => {
+    if (!onCaptureDepthMap) {
+      onStatusNotice("当前场景尚未提供深度渲染接口");
+      return;
+    }
+    setDepthBusy(true);
+    try {
+      const depth = await onCaptureDepthMap();
+      const blob = await makeDepthPng(depth);
+      downloadPhototoolBlob(blob, `imago-depth-${Date.now()}.png`);
+      onStatusNotice("已导出深度通道 PNG");
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "深度图导出失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [onCaptureDepthMap, onStatusNotice]);
+
+  const lockCenterFocus = useCallback(async () => {
+    if (!onCaptureDepthMap) return;
+    setDepthBusy(true);
+    try {
+      const depth = await onCaptureDepthMap();
+      const center = depth.data[Math.floor(depth.height / 2) * depth.width + Math.floor(depth.width / 2)] ?? 128;
+      setFocusDistance(center / 255);
+      setFocusLocked(true);
+      setDepthOfFieldEnabled(true);
+      onStatusNotice("已锁定画面中心焦点");
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "焦点锁定失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [onCaptureDepthMap, onStatusNotice]);
+
+  const exportPanorama = useCallback(async () => {
+    if (!onCapturePanorama) {
+      onStatusNotice("当前场景尚未提供全景渲染接口");
+      return;
+    }
+    setDepthBusy(true);
+    try {
+      const blob = await onCapturePanorama(panoramaFaceSize);
+      downloadPhototoolBlob(blob, `imago-panorama-360-${Date.now()}.jpg`);
+      onStatusNotice("已导出 360° 等距柱状全景图");
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "全景图导出失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [onCapturePanorama, onStatusNotice, panoramaFaceSize]);
+
+  const exportHighResolution = useCallback(async () => {
+    if (!onCaptureHighResolution) {
+      onStatusNotice("当前场景尚未提供高分辨率重渲染接口");
+      return;
+    }
+    const canvas = getWebglCanvas();
+    if (!canvas) return;
+    const aspect = (canvas.width || 16) / Math.max(1, canvas.height || 9);
+    const width = snapshotResolution === "4k" ? 3840 : 2560;
+    const height = Math.max(1, Math.round(width / aspect));
+    setDepthBusy(true);
+    try {
+      const blob = await onCaptureHighResolution(width, height);
+      downloadPhototoolBlob(blob, `imago-snapshot-${width}x${height}-${Date.now()}.png`);
+      onStatusNotice(`已导出 ${width}×${height} 高清快照`);
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "高清快照导出失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [getWebglCanvas, onCaptureHighResolution, onStatusNotice, snapshotResolution]);
+
   const stopRecording = useCallback(() => {
     if (recIntervalRef.current) {
       window.clearInterval(recIntervalRef.current);
@@ -1415,6 +1489,53 @@ export function CameraCapturePanel({
           {broadcastConfig.active ? `🔴 ${formatDuration(liveElapsedSec)}` : "📡"}
         </button>
       </div>
+
+      {mode === "photo" && !isMobileLayout && (
+        <div className="avatar-panel-section" style={{ display: "grid", gap: 8 }}>
+          <p className="avatar-panel-label">📷 Phototools / Snapshot</p>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 11 }}>
+            <input type="checkbox" checked={depthOfFieldEnabled} onChange={(event) => setDepthOfFieldEnabled(event.target.checked)} disabled={!onCaptureDepthMap} />
+            DoF 景深（基于场景深度通道）
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "74px 1fr auto", gap: 6, alignItems: "center", fontSize: 11 }}>
+            焦点距离
+            <input type="range" min={0} max={1} step={0.01} value={focusDistance} onChange={(event) => { setFocusDistance(Number(event.target.value)); setFocusLocked(false); }} disabled={!onCaptureDepthMap} />
+            <span>{focusDistance.toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "74px 1fr auto", gap: 6, alignItems: "center", fontSize: 11 }}>
+            景深模糊
+            <input type="range" min={0} max={28} step={1} value={blurAmount} onChange={(event) => setBlurAmount(Number(event.target.value))} />
+            <span>{blurAmount}px</span>
+          </label>
+          <div className="avatar-chip-row">
+            <button type="button" className="filter" onClick={() => void lockCenterFocus()} disabled={!onCaptureDepthMap || depthBusy}>⌖ {focusLocked ? "焦点已锁定" : "锁定中心焦点"}</button>
+            <button type="button" className="filter" onClick={() => void exportDepthMap()} disabled={!onCaptureDepthMap || depthBusy}>导出 Depth 图</button>
+          </div>
+          <div className="avatar-chip-row" style={{ alignItems: "center" }}>
+            <label style={{ fontSize: 11 }}>快照尺寸</label>
+            <select value={snapshotResolution} onChange={(event) => setSnapshotResolution(event.target.value as "native" | "2k" | "4k")} style={{ flex: 1, minWidth: 0 }}>
+              <option value="native">当前窗口</option>
+              <option value="2k">2K 宽边 2560px</option>
+              <option value="4k">4K 宽边 3840px</option>
+            </select>
+            <button type="button" className="filter active" onClick={() => void exportHighResolution()} disabled={snapshotResolution === "native" || !onCaptureHighResolution || depthBusy}>高清导出</button>
+          </div>
+          <div className="avatar-chip-row" style={{ alignItems: "center" }}>
+            <label style={{ fontSize: 11 }}>全景立方体面</label>
+            <select value={panoramaFaceSize} onChange={(event) => setPanoramaFaceSize(Number(event.target.value))}>
+              <option value={512}>512</option>
+              <option value={1024}>1024</option>
+              <option value={2048}>2048</option>
+            </select>
+            <button type="button" className="filter" onClick={() => void exportPanorama()} disabled={!onCapturePanorama || depthBusy}>360° 全景</button>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 10, color: "#94a3b8" }}>
+            <input type="checkbox" checked disabled readOnly />
+            隐藏 UI / HUD（截图直接取 3D 渲染画布，不包含面板与 HUD）
+          </label>
+          {depthBusy && <span role="status" style={{ fontSize: 10, color: "#67e8f9" }}>正在渲染 / 编码…</span>}
+        </div>
+      )}
 
       {/* Quick Camera Angle Controls (main viewport can be dragged/zoomed without closing this menu) */}
       {onChangeCameraAngle && (
