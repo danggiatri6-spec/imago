@@ -354,6 +354,41 @@ function ObjectMeshBody({
     [layers.normalScale],
   );
 
+  const faceMaterialProps = useMemo(() => {
+    const created: THREE.Texture[] = [];
+    const props = Array.from({ length: 6 }, (_, faceIndex) => {
+      const face = item.selectedFaceMaterials?.[faceIndex];
+      if (!face) return {};
+      const repeatU = Math.max(0.1, Math.min(32, face.repeatU ?? face.repeat ?? layers.repeatU ?? layers.repeat ?? 1));
+      const repeatV = Math.max(0.1, Math.min(32, face.repeatV ?? face.repeat ?? layers.repeatV ?? layers.repeat ?? 1));
+      const rotation = THREE.MathUtils.degToRad(face.uvRotationDeg ?? layers.uvRotationDeg);
+      const configure = (url: string | undefined, colorSpace: THREE.ColorSpace) => {
+        if (!url) return null;
+        const texture = getOrLoadCachedCustomTexture(url, colorSpace);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(repeatU, repeatV);
+        texture.rotation = rotation;
+        texture.center.set(0.5, 0.5);
+        created.push(texture);
+        return texture;
+      };
+      return {
+        ...(face.customBaseDataUrl ? { map: configure(face.customBaseDataUrl, THREE.SRGBColorSpace), color: "#ffffff" } : {}),
+        ...(face.customNormalDataUrl ? { normalMap: configure(face.customNormalDataUrl, THREE.NoColorSpace) } : {}),
+        ...(face.customEmissiveDataUrl ? { emissiveMap: configure(face.customEmissiveDataUrl, THREE.SRGBColorSpace) } : {}),
+        ...(face.emissiveColor ? { emissive: face.emissiveColor } : {}),
+        ...(face.normalScale !== undefined ? { normalScale: new THREE.Vector2(face.normalScale, face.normalScale) } : {}),
+        ...(face.aoIntensity !== undefined ? { aoMapIntensity: face.aoIntensity } : {}),
+      };
+    });
+    return { props, textures: created };
+  }, [item.selectedFaceMaterials, layers.repeat, layers.repeatU, layers.repeatV, layers.uvRotationDeg]);
+
+  useEffect(() => () => {
+    faceMaterialProps.textures.forEach((texture) => texture.dispose());
+  }, [faceMaterialProps]);
+
   const matProps = {
     color: pbrTex ? (customImgs.base ? item.accentHex : "#ffffff") : item.accentHex,
     map: pbrTex?.baseColorMap ?? null,
@@ -673,6 +708,7 @@ function ObjectMeshBody({
               <meshStandardMaterial
                 key={faceIndex}
                 {...matProps}
+                {...faceMaterialProps.props[faceIndex]}
                 roughness={faceLayer?.roughness ?? layers.roughness}
                 metalness={faceLayer?.metalness ?? layers.metalness}
                 opacity={faceOpacity}
