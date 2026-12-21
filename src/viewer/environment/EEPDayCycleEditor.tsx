@@ -49,9 +49,10 @@ export interface EEPDayCycleEditorProps {
   env: EnvironmentSettings;
   onUpdateEnv: (patch: Partial<EnvironmentSettings>) => void;
   scopeKey: string;
+  onSaveSharedEnvironment?: (scope: "region" | "parcel", asset: EepEnvironmentAsset) => Promise<void>;
 }
 
-export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey }: EEPDayCycleEditorProps) {
+export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvironment }: EEPDayCycleEditorProps) {
   const [frames, setFrames] = useState<EnvironmentKeyframe[]>(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem(CYCLE_KEY) || "null");
@@ -65,6 +66,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey }: EEPDayCycleEdi
   const [selectedAsset, setSelectedAsset] = useState("");
   const [scope, setScope] = useState<Scope>("personal");
   const [message, setMessage] = useState("");
+  const [publishing, setPublishing] = useState(false);
   const [selectedFrameId, setSelectedFrameId] = useState<string | null>(null);
 
   const selectedFrame = useMemo(() => frames.find((frame) => frame.id === selectedFrameId) ?? null, [frames, selectedFrameId]);
@@ -136,6 +138,27 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey }: EEPDayCycleEdi
     setFrames(asset.dayCycle);
     onUpdateEnv({ ...asset.sky, ...asset.water });
     setMessage(`已应用：${asset.name}`);
+  };
+
+  const publishSharedEnvironment = async () => {
+    if (scope === "personal") {
+      setMessage("个人环境无需发布；请选择 Region 或 Parcel 层级。");
+      return;
+    }
+    if (!onSaveSharedEnvironment) {
+      setMessage("当前 Space 尚未连接共享环境服务。");
+      return;
+    }
+    setPublishing(true);
+    try {
+      const asset = createEepAsset(assetName, env, frames);
+      await onSaveSharedEnvironment(scope, asset);
+      setMessage(scope === "region" ? "已保存 Region 共享环境。" : "已保存当前所在 Parcel 环境覆盖。");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "共享环境保存失败");
+    } finally {
+      setPublishing(false);
+    }
   };
 
   const applyAtCurrentTime = () => {
@@ -214,7 +237,10 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey }: EEPDayCycleEdi
           <option value="region">Region 共享环境</option>
           <option value="parcel">Parcel 地块覆盖</option>
         </select>
-        <span style={{ fontSize: 10, color: "#fbbf24" }}>当前层级选择仅用于本机编辑工作区（{scopeKey}）；Region / Parcel 跨用户同步尚需服务端环境权限与持久化接口，尚未宣称为共享生效。</span>
+        <span style={{ fontSize: 10, color: "#94a3b8" }}>目标：{scopeKey} · Region 由 Estate Owner / Manager 管理；Parcel 由地块权限控制。</span>
+        <button type="button" style={buttonStyle} onClick={() => void publishSharedEnvironment()} disabled={scope === "personal" || !onSaveSharedEnvironment || publishing}>
+          {publishing ? "正在同步…" : scope === "region" ? "发布为 Region 共享环境" : "发布到当前 Parcel"}
+        </button>
       </div>
       {message && <div role="status" style={{ fontSize: 10, color: "#a5f3fc" }}>{message}</div>}
     </section>
