@@ -423,6 +423,9 @@ export function ObjectEditPanel({
       };
       const baseColor = pbr.baseColorFactor ?? [1, 1, 1, 1];
       const toHex = (rgb: number[]) => "#" + rgb.slice(0, 3).map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+      const uvTransform = pbr.baseColorTexture?.extensions?.KHR_texture_transform ?? {};
+      const uvScale = uvTransform.scale ?? [1, 1];
+      const uvOffset = uvTransform.offset ?? [0, 0];
       const importedLayers = extras?.layers ?? {
         ...DEFAULT_OBJECT_MATERIAL_LAYERS,
         opacity: baseColor[3] ?? 1,
@@ -433,6 +436,12 @@ export function ObjectEditPanel({
         customOrmDataUrl: resolveTexture(pbr.metallicRoughnessTexture),
         customNormalDataUrl: resolveTexture(material.normalTexture),
         customEmissiveDataUrl: resolveTexture(material.emissiveTexture),
+        repeatU: uvScale[0],
+        repeatV: uvScale[1],
+        uvOffsetU: uvOffset[0],
+        uvOffsetV: uvOffset[1],
+        uvRotationDeg: ((uvTransform.rotation ?? 0) * 180) / Math.PI,
+        mappingType: extras?.mappingType ?? "default",
       };
       if (selectFaceMode && Number.isInteger(item.selectedFaceIndex)) {
         updateMatLayer({ ...importedLayers, ...(extras?.mappingType ? { mappingType: extras.mappingType as "default" | "planar" } : {}) });
@@ -443,7 +452,7 @@ export function ObjectEditPanel({
       } else {
         onUpdate({
           materialSystem: "pbr",
-          materialLayers: { ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...importedLayers },
+          materialLayers: { ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...importedLayers, ...(extras?.mappingType ? { mappingType: extras.mappingType as "default" | "planar" } : {}) },
           ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
         });
       }
