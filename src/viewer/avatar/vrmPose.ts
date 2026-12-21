@@ -26,6 +26,7 @@ export function computeProceduralPose(
   gesture: AvatarGesturePreset,
   elapsedSec: number,
   reducedMotion = false,
+  standVariant = 0,
 ): HumanoidPoseMap {
   const motionScale = reducedMotion ? 0.25 : 1;
   const breath = Math.sin(elapsedSec * 1.9) * 0.025 * motionScale;
@@ -344,8 +345,9 @@ export function applyVrmProceduralFrame(
   expression: AvatarExpressionPreset,
   elapsedSec: number,
   reducedMotion = false,
+  standVariant = 0,
 ): void {
-  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
+  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion, standVariant);
   const isVrm1 = vrm.meta?.metaVersion === "1";
   const humanoid = vrm.humanoid;
   if (humanoid) {
