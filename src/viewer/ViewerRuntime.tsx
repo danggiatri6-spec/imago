@@ -1835,8 +1835,8 @@ export function ViewerRuntime({
       magFilter: THREE.LinearFilter,
     });
     const cubeCamera = new THREE.CubeCamera(near, far, cubeTarget);
-    cubeCamera.position.copy(sourceCamera.position);
-    cubeCamera.quaternion.copy(sourceCamera.quaternion);
+    sourceCamera.getWorldPosition(cubeCamera.position);
+    sourceCamera.getWorldQuaternion(cubeCamera.quaternion);
     cubeCamera.updateMatrixWorld(true);
     const faces = Array.from({ length: 6 }, () => new Uint8Array(size * size * 4));
     try {
