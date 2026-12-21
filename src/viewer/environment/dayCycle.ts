@@ -88,7 +88,7 @@ export function interpolateDayCycle(framesInput: EnvironmentKeyframe[], minuteIn
         if (delta > 180) delta -= 360;
         if (delta < -180) delta += 360;
       }
-      result[key] = key === "sunAzimuth" || key === "moonAzimuth" ? wrapMinute(a + delta * t) * 360 / 1440 : a + delta * t;
+      result[key] = key === "sunAzimuth" || key === "moonAzimuth" ? ((a + delta * t) % 360 + 360) % 360 : a + delta * t;
     } else {
       result[key] = t < 0.5 ? (a ?? b) : (b ?? a);
     }
