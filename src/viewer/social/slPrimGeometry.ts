@@ -122,10 +122,11 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
       }
       const t = yn;
       const twist = twistB + (twistE - twistB) * t;
-      const taper = Math.max(0.02, 1 + (t - 0.5) * 2 * (taperX + taperY) * 0.5);
+      const taperScaleX = Math.max(0.02, 1 + (t - 0.5) * 2 * taperX);
+      const taperScaleY = Math.max(0.02, 1 + (t - 0.5) * 2 * taperY);
       const radialScale = Math.max(0.02, 1 + radiusOffset * (t - 0.5) * 2);
-      const sx = x * taper * radialScale;
-      const sz = z * taper * radialScale;
+      const sx = x * taperScaleX * radialScale;
+      const sz = z * taperScaleY * radialScale;
       const c = Math.cos(twist), s = Math.sin(twist);
       x = sx * c - sz * s + shearX * (t - 0.5) + skew * (t - 0.5);
       z = sx * s + sz * c + shearY * (t - 0.5);
