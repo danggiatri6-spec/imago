@@ -101,6 +101,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     children: [
       { id: "av-profile", label: "个人资料 Profile", actionId: "me.profile" },
       { id: "av-shape", label: "外观 Appearance…", actionId: "me.appearance.shape" },
+      { id: "av-movement", label: "移动控制 Movement Controls…", actionId: "me.movement.controls" },
       { id: "av-camera", label: "相机控制 Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
       { id: "av-prefs", label: "偏好设置 Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },
     ],
