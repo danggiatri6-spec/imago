@@ -12,7 +12,7 @@ import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryD
 
 export type ObjectEditInteractionMode = "sl" | "mobile-topdown";
 export type SlGizmoMode = "translate" | "rotate" | "scale";
-export type SlGizmoSpace = "world" | "local";
+export type SlGizmoSpace = "world" | "local" | "reference";
 
 const sharedCustomTextureLoader = new THREE.TextureLoader();
 const customBaseTextureCache = new Map<string, THREE.Texture>();
@@ -1133,7 +1133,7 @@ export function PlacedObjectsLayer({
         <TransformControls
           object={selectedGroup}
           mode={slGizmoMode}
-          space={slGizmoSpace}
+          space={slGizmoSpace === "reference" ? "local" : slGizmoSpace}
           translationSnap={slGridSnap}
           rotationSnap={slGridSnap ? Math.PI / 12 : null}
           scaleSnap={slGridSnap ? 0.1 : null}
