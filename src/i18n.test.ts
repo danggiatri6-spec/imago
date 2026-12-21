@@ -49,7 +49,7 @@ describe("interface language", () => {
     expect(translate("zh-CN", "Terrain preview generated:")).toBe("预览已生成：");
     expect(translate("zh-CN", "Raise Entire Terrain")).toBe("整体抬高");
     expect(translate("zh-CN", "Explore Communities")).toBe("探索兴趣社群");
-    expect(translate("zh-CN", "Inventory & Favorites")).toBe("库存 / 收藏夹 (Inventory)");
+    expect(translate("zh-CN", "Inventory & Favorites")).toBe("随身物品 & 收藏");
     expect(translate("zh-CN", "Bayfront Main Plaza (Public Town)")).toBe("海湾主广场 (公开城镇)");
   });
 });
