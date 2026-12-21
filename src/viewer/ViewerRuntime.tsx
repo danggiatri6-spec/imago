@@ -1481,6 +1481,35 @@ export function ViewerRuntime({
   const [cloudParcelsReady, setCloudParcelsReady] = useState(false);
   const parcelSaveQueuesRef = useRef(new Map<string, Promise<void>>());
 
+  useEffect(() => {
+    let lastParcelId: string | null | undefined;
+    const applyCurrentSharedEnvironment = () => {
+      const position = avatarPosRef.current;
+      const parcel = parcels.find((item) =>
+        position.x >= item.minX && position.x <= item.maxX &&
+        position.z >= item.minZ && position.z <= item.maxZ
+      );
+      const parcelId = parcel?.id ?? null;
+      if (parcelId === lastParcelId) return;
+      lastParcelId = parcelId;
+      const raw = parcel?.environment;
+      try {
+        const asset = raw ? parseEepAsset(raw) : regionSharedEnvironment;
+        if (!asset) return;
+        const now = new Date();
+        const minute = now.getHours() * 60 + now.getMinutes();
+        setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, minute) }));
+      } catch {
+        // Invalid/legacy Parcel metadata must not interrupt the local environment.
+      }
+    };
+    applyCurrentSharedEnvironment();
+    const timer = window.setInterval(applyCurrentSharedEnvironment, 750);
+    return () => window.clearInterval(timer);
+  }, [parcels, regionSharedEnvironment]);
+
+
+
   const initialHeights = useMemo(
     () =>
       generateTerrainHeightfield(
@@ -1672,6 +1701,32 @@ export function ViewerRuntime({
       return updated;
     });
   }, []);
+
+  const handleSaveSharedEnvironment = useCallback(async (
+    scope: "region" | "parcel",
+    asset: EepEnvironmentAsset,
+  ) => {
+    if (!isCloudSpaceId(worldId)) {
+      throw new Error("共享 EEP 环境需要已部署的云端 Space。");
+    }
+    const serialized = asset as unknown as Record<string, unknown>;
+    if (scope === "region") {
+      await updateRegionSettings(worldId, { environment: serialized });
+      setRegionSharedEnvironment(asset);
+      setInteractionNotice("已将 EEP 环境保存到云端 Region；进入该 Space 的访客会读取此环境。");
+      return;
+    }
+    if (!cloudParcelsReady) throw new Error("云端 Parcel 尚未载入，暂时不能发布地块环境。");
+    const position = avatarPosRef.current;
+    const parcel = parcels.find((item) =>
+      position.x >= item.minX && position.x <= item.maxX &&
+      position.z >= item.minZ && position.z <= item.maxZ
+    );
+    if (!parcel) throw new Error("当前角色不在任何 Parcel 边界内，无法发布地块环境。");
+    await updateSpaceParcel(worldId, parcel.id, { environment: serialized });
+    setParcels((prev) => prev.map((item) => item.id === parcel.id ? { ...item, environment: serialized } : item));
+    setInteractionNotice(`已将 EEP 环境保存到 Parcel「${parcel.name}」。`);
+  }, [worldId, cloudParcelsReady, parcels]);
 
   const captureDepthMap = useCallback(async (): Promise<{ width: number; height: number; data: Uint8Array }> => {
     const renderer = rendererRef.current;
@@ -5836,6 +5891,7 @@ export function ViewerRuntime({
             onApplyCustomPreset={handleApplyCustomEnvPreset}
             onDeleteCustomPreset={handleDeleteCustomEnvPreset}
             scopeKey={worldId}
+            onSaveSharedEnvironment={handleSaveSharedEnvironment}
           />
 
           <CameraControlsPanel
