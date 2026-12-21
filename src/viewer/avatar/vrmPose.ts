@@ -117,6 +117,39 @@ export function computeProceduralPose(
     };
   }
 
+  if (gesture === "crouch") {
+    return {
+      spine: { x: 0.18 + breath, y: 0, z: 0 },
+      chest: { x: 0.08, y: 0, z: 0 },
+      head: { x: -0.08, y: 0, z: 0 },
+      leftUpperArm: { x: -0.18, y: 0, z: 0.92 },
+      rightUpperArm: { x: -0.18, y: 0, z: -0.92 },
+      leftLowerArm: { x: -0.38, y: 0, z: 0 },
+      rightLowerArm: { x: -0.38, y: 0, z: 0 },
+      leftUpperLeg: { x: -0.72, y: 0.04, z: 0 },
+      rightUpperLeg: { x: -0.72, y: -0.04, z: 0 },
+      leftLowerLeg: { x: 1.28, y: 0, z: 0 },
+      rightLowerLeg: { x: 1.28, y: 0, z: 0 },
+    };
+  }
+
+  if (gesture === "hover") {
+    const drift = Math.sin(elapsedSec * 2.2) * 0.035 * motionScale;
+    return {
+      spine: { x: -0.04 + breath, y: 0, z: drift },
+      chest: { x: -0.02, y: 0, z: -drift * 0.5 },
+      head: { x: -0.04, y: 0, z: 0 },
+      leftUpperArm: { x: 0.08, y: 0, z: 0.86 },
+      rightUpperArm: { x: 0.08, y: 0, z: -0.86 },
+      leftLowerArm: { x: -0.12, y: 0, z: 0 },
+      rightLowerArm: { x: -0.12, y: 0, z: 0 },
+      leftUpperLeg: { x: 0.08 + drift, y: 0, z: 0 },
+      rightUpperLeg: { x: 0.08 - drift, y: 0, z: 0 },
+      leftLowerLeg: { x: 0.16, y: 0, z: 0 },
+      rightLowerLeg: { x: 0.16, y: 0, z: 0 },
+    };
+  }
+
   if (gesture === "sit") {
     return {
       spine: { x: 0.03 + breath, y: 0, z: 0 },
