@@ -74,7 +74,7 @@ export function getMenuLabel(item: Pick<SlMenuItemNode, "label" | "labelZh">, ui
   const isZh = (uiLanguage ?? "").toLowerCase().startsWith("zh");
   if (isZh && item.labelZh) return item.labelZh;
   if (isZh) {
-    // Strip leading ASCII words when label is mixed like "Avatar 化身"
+    // Strip leading ASCII words when label is mixed like "Avatar"
     const zhMatch = item.label.match(/[\u4e00-\u9fa5].*$/);
     if (zhMatch) return zhMatch[0].trim();
   }
@@ -98,63 +98,63 @@ export function isMenuItemEnabled(item: SlMenuItemNode, role: UserRole): boolean
 export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
   {
     id: "avatar",
-    label: "Avatar 化身",
+    label: "Avatar",
     children: [
-      { id: "av-profile", label: "个人资料 Profile", actionId: "me.profile" },
-      { id: "av-shape", label: "外观 Appearance…", actionId: "me.appearance.shape" },
-      { id: "av-movement", label: "移动控制 Movement Controls…", actionId: "me.movement.controls" },
-      { id: "av-camera", label: "相机控制 Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
-      { id: "av-prefs", label: "偏好设置 Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },
+      { id: "av-profile", label: "Profile", actionId: "me.profile" },
+      { id: "av-shape", label: "Appearance…", actionId: "me.appearance.shape" },
+      { id: "av-movement", label: "Movement Controls…", actionId: "me.movement.controls" },
+      { id: "av-camera", label: "Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
+      { id: "av-prefs", label: "Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },
     ],
   },
   {
     id: "comm",
-    label: "Comm 通讯",
+    label: "Communication",
     children: [
-      { id: "comm-chat", label: "附近聊天 Nearby Chat…", shortcut: "Ctrl+H", actionId: "comm.nearbyChat" },
-      { id: "comm-conv", label: "即时消息 Instant Messages…", actionId: "comm.conversations" },
-      { id: "comm-people", label: "好友 Friends…", actionId: "comm.friends" },
-      { id: "comm-voice", label: "语音 / 静音 Voice", actionId: "comm.voice" },
+      { id: "comm-chat", label: "Nearby Chat…", shortcut: "Ctrl+H", actionId: "comm.nearbyChat" },
+      { id: "comm-conv", label: "Instant Messages…", actionId: "comm.conversations" },
+      { id: "comm-people", label: "Friends…", actionId: "comm.friends" },
+      { id: "comm-voice", label: "Voice / Mute", actionId: "comm.voice" },
     ],
   },
   {
     id: "world",
-    label: "World 世界",
+    label: "World",
     children: [
-      { id: "world-landmark", label: "地标 Places…", actionId: "world.landmark" },
-      { id: "world-map", label: "世界地图 World Map…", actionId: "world.map" },
-      { id: "world-minimap", label: "小地图开关 Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
-      { id: "world-about", label: "当前空间信息 Space Info", actionId: "world.aboutLand" },
-      { id: "world-home", label: "传送回家 Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
+      { id: "world-landmark", label: "Places…", actionId: "world.landmark" },
+      { id: "world-map", label: "World Map…", actionId: "world.map" },
+      { id: "world-minimap", label: "Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
+      { id: "world-about", label: "Space Info", actionId: "world.aboutLand" },
+      { id: "world-home", label: "Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
     ],
   },
   {
     id: "build",
-    label: "Build 建造",
+    label: "Build",
     children: [
-      { id: "build-open", label: "建造 / 编辑 Build / Edit", shortcut: "Ctrl+B", actionId: "build.open", creatorOnly: true },
-      { id: "tool-focus", label: "选择工具 Select Tool / Focus", shortcut: "Ctrl+1", actionId: "build.tool.focus", creatorOnly: true },
-      { id: "tool-move", label: "移动 Move Tool", shortcut: "Ctrl+2", actionId: "build.tool.move", creatorOnly: true },
-      { id: "tool-rot", label: "旋转 Edit Tool", shortcut: "Ctrl+3", actionId: "build.tool.rotate", creatorOnly: true },
-      { id: "tool-create", label: "创建 Create Tool", shortcut: "Ctrl+4", actionId: "build.tool.create", creatorOnly: true },
-      { id: "build-upload", label: "上传模型 Upload Model…", actionId: "build.upload.glb", creatorOnly: true },
-      { id: "build-land-impact", label: "Land Impact / 容量检查", actionId: "build.options.landImpact" },
+      { id: "build-open", label: "Build / Edit", shortcut: "Ctrl+B", actionId: "build.open", creatorOnly: true },
+      { id: "tool-focus", label: "Select Tool / Focus", shortcut: "Ctrl+1", actionId: "build.tool.focus", creatorOnly: true },
+      { id: "tool-move", label: "Move Tool", shortcut: "Ctrl+2", actionId: "build.tool.move", creatorOnly: true },
+      { id: "tool-rot", label: "Rotate Tool", shortcut: "Ctrl+3", actionId: "build.tool.rotate", creatorOnly: true },
+      { id: "tool-create", label: "Create Tool", shortcut: "Ctrl+4", actionId: "build.tool.create", creatorOnly: true },
+      { id: "build-upload", label: "Upload Model…", actionId: "build.upload.glb", creatorOnly: true },
+      { id: "build-land-impact", label: "Land Impact / Capacity Check", actionId: "build.options.landImpact" },
     ],
   },
   {
     id: "content",
-    label: "Content 内容",
+    label: "Content",
     children: [
-      { id: "content-inventory", label: "物品栏 My Inventory", shortcut: "Ctrl+I", actionId: "content.inventory" },
-      { id: "content-snapshot", label: "快照 Snapshots…", shortcut: "Ctrl+Shift+S", actionId: "adv.snapshot" },
+      { id: "content-inventory", label: "My Inventory", shortcut: "Ctrl+I", actionId: "content.inventory" },
+      { id: "content-snapshot", label: "Snapshots…", shortcut: "Ctrl+Shift+S", actionId: "adv.snapshot" },
     ],
   },
   {
     id: "help",
-    label: "Help 帮助",
+    label: "Help",
     children: [
-      { id: "help-shortcuts", label: "操作与快捷键 Controls & Shortcuts", actionId: "help.shortcuts" },
-      { id: "help-about", label: "关于 Imago About Imago", actionId: "help.aboutImago" },
+      { id: "help-shortcuts", label: "Controls & Shortcuts", actionId: "help.shortcuts" },
+      { id: "help-about", label: "About Imago", actionId: "help.aboutImago" },
     ],
   },
 ] as const;
