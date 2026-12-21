@@ -175,7 +175,7 @@ func (h *Handler) addBan(w http.ResponseWriter, r *http.Request) {
 	if err = tx.QueryRow(r.Context(), `SELECT owner_user_id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID).Scan(&ownerID); err != nil { fail(w, 404, "space not found"); return }
 	if in.UserID == ownerID { fail(w, 400, "the Space owner cannot be assigned as a manager or banned"); return }
 	var exists bool
-	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1)`, in.UserID).Scan(&exists); err != nil || !exists { fail(w, 404, "account to ban not found"); return }
+	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status='active')`, in.UserID).Scan(&exists); err != nil || !exists { fail(w, 404, "account to ban not found"); return }
 	var count int
 	if err = tx.QueryRow(r.Context(), `SELECT count(*) FROM imago_estate_bans WHERE space_id=$1`, spaceID).Scan(&count); err != nil { fail(w, 500, "could not count estate bans"); return }
 	var already bool
