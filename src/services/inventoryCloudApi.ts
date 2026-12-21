@@ -29,10 +29,13 @@ function apiUrl(path: string, baseUrl?: string): string {
 
 async function request<T>(path: string, init: RequestInit = {}, options: InventoryApiOptions = {}): Promise<T> {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const headers = new Headers(init.headers);
+  if (!headers.has("Accept")) headers.set("Accept", "application/json");
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetchImpl(apiUrl(path, options.baseUrl), {
     ...init,
     credentials: "include",
-    headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
+    headers,
   });
   if (!response.ok) {
     let message = "Imago 云端物体库存请求失败。";
