@@ -1263,6 +1263,14 @@ export default function App() {
               </button>
             </div>
 
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (authMode === "login") void handleSignIn();
+                else void handleRegister();
+              }}
+              style={{ display: "flex", flexDirection: "column", gap: 10 }}
+            >
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {authMode === "register" ? (
                 <>
@@ -1309,9 +1317,6 @@ export default function App() {
                 className="auth-input"
                 value={authPassword}
                 onChange={(e) => setAuthPassword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && authMode === "login") void handleSignIn();
-                }}
                 placeholder={t("密码（至少 12 位）")}
                 aria-label={t("密码")}
                 autoComplete={authMode === "login" ? "current-password" : "new-password"}
@@ -1324,9 +1329,6 @@ export default function App() {
                     className="auth-input"
                     value={authConfirmPassword}
                     onChange={(e) => setAuthConfirmPassword(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleRegister();
-                    }}
                     placeholder={t("确认密码")}
                     aria-label={t("确认密码")}
                     autoComplete="new-password"
@@ -1366,11 +1368,10 @@ export default function App() {
 
             <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
               <button
-                type="button"
+                type="submit"
                 className="primary"
                 style={{ flex: 1 }}
                 disabled={authSubmitting}
-                onClick={() => (authMode === "login" ? void handleSignIn() : void handleRegister())}
               >
                 {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并发送验证邮件") }
               </button>
@@ -1378,6 +1379,7 @@ export default function App() {
                 取消
               </button>
             </div>
+            </form>
 
             <div
               style={{
