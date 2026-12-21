@@ -24,6 +24,16 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0007_imago_spaces_occupancy.sql`
 - `migrations/0008_imago_skins_object_storage.sql`
 - `migrations/0009_imago_auth_rate_limits.sql` and `migrations/0010_imago_email_verification.sql`
+- `migrations/0011_imago_cleanup_queue_hardening.sql`
+- `migrations/0012_imago_inventory.sql`
+- `migrations/0013_imago_inventory_script_language.sql`
+- `migrations/0014_imago_inventory_object_binding.sql`
+
+For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
+
+    IMAGO_DATABASE_URL="postgres://..." /app/imago-migrate
+
+The migration runner records applied filenames in `imago_schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and skips migrations already applied.
 
 ## Authentication API
 
