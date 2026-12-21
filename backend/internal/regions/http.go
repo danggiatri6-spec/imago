@@ -45,6 +45,7 @@ type Settings struct {
 	TerrainHeightRanges json.RawMessage `json:"terrainHeightRanges"`
 	CovenantText string `json:"covenantText"`
 	CovenantURL string `json:"covenantUrl"`
+	Environment json.RawMessage `json:"environment"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	Managers []Manager `json:"managers"`
 	Bans []Ban `json:"bans"`
