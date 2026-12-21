@@ -170,12 +170,71 @@ function LinkPartNode({
 }
 
 function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
-  const geometry = useMemo(
+  const fallbackGeometry = useMemo(
     () => buildParametricPrimGeometry(item.slPrimShape ?? "box", item.slPrimParams),
     [item.slPrimShape, item.slPrimParams],
   );
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return <primitive object={geometry} attach="geometry" />;
+  const [sculptGeometry, setSculptGeometry] = useState<THREE.BufferGeometry | null>(null);
+
+  useEffect(() => {
+    const dataUrl = item.slPrimParams?.sculptMapDataUrl;
+    if (item.slPrimShape !== "sculpt" || !dataUrl) {
+      setSculptGeometry(null);
+      return;
+    }
+    let alive = true;
+    const image = new Image();
+    image.onload = () => {
+      if (!alive) return;
+      const canvas = document.createElement("canvas");
+      const width = Math.max(2, Math.min(64, image.naturalWidth));
+      const height = Math.max(2, Math.min(64, image.naturalHeight));
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return;
+      context.drawImage(image, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height).data;
+      const positions: number[] = [];
+      const indices: number[] = [];
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const offset = (y * width + x) * 4;
+          positions.push(
+            (pixels[offset]! / 255 - 0.5),
+            (pixels[offset + 1]! / 255 - 0.5),
+            (pixels[offset + 2]! / 255 - 0.5),
+          );
+          if (x < width - 1 && y < height - 1) {
+            const a = y * width + x;
+            const b = a + 1;
+            const c = a + width;
+            const d = c + 1;
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      if (alive) setSculptGeometry(geometry);
+      else geometry.dispose();
+    };
+    image.onerror = () => {
+      if (alive) setSculptGeometry(null);
+    };
+    image.src = dataUrl;
+    return () => {
+      alive = false;
+    };
+  }, [item.slPrimShape, item.slPrimParams?.sculptMapDataUrl]);
+
+  useEffect(() => () => fallbackGeometry.dispose(), [fallbackGeometry]);
+  useEffect(() => () => sculptGeometry?.dispose(), [sculptGeometry]);
+  return <primitive object={sculptGeometry ?? fallbackGeometry} attach="geometry" />;
 }
 
 function SlXmlMeshGeometry({ data }: { data: SlMeshGeometryData }) {
