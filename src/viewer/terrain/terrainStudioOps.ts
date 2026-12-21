@@ -1,5 +1,6 @@
 import {
   generateTerrainHeightfield,
+  generateArchipelagoHeightfield,
   type TerrainPreset,
 } from "./terrainEngine";
 
@@ -330,7 +331,12 @@ export function buildPresetHeightfield(
   terrainSize: number,
   preset: TerrainPreset,
   seed: number,
+  islandCount = 8,
+  mountainRangeCount = 3,
 ): Float32Array {
+  if (preset === "archipelago") {
+    return generateArchipelagoHeightfield(resolution, terrainSize, seed, islandCount, mountainRangeCount);
+  }
   return generateTerrainHeightfield(resolution, terrainSize, preset, seed);
 }
 
