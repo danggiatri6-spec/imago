@@ -514,8 +514,8 @@ export function FavoritesAndSearchPanel({
                         />
                       )}
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
-                        <div className="muted" style={{ fontSize: 11 }}>{item.subtitle}</div>
+                        <div style={{ fontSize: 12, fontWeight: 600 }}>{t(item.name)}</div>
+                        <div className="muted" style={{ fontSize: 11 }}>{t(item.subtitle)}</div>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
@@ -555,8 +555,8 @@ export function FavoritesAndSearchPanel({
                     style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, cursor: "grab" }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
-                      <div className="muted" style={{ fontSize: 11 }}>{item.subtitle}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600 }}>{t(item.name)}</div>
+                      <div className="muted" style={{ fontSize: 11 }}>{t(item.subtitle)}</div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                       <button
@@ -589,7 +589,7 @@ export function FavoritesAndSearchPanel({
                     style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600 }}>{t(item.name)}</div>
                       <div className="muted" style={{ fontSize: 11 }}>
                         {t(SPACE_TIER_LABELS[item.spaceTier])} · ({item.x.toFixed(0)}, {item.z.toFixed(0)})
                       </div>
