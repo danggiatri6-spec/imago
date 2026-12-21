@@ -695,7 +695,7 @@ export function SocialChatVoicePanel({
           ))
         ) : localMessages.length === 0 ? (
           <p className="muted" style={{ fontSize: 11, textAlign: "center", margin: "18px 0" }}>
-            暂无消息，输入文字即可发送至世界气泡～
+            {t("No messages yet. Type a message to send it to the world chat bubble.")}
           </p>
         ) : (
           localMessages.map((msg) => (
