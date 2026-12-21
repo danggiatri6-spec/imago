@@ -178,7 +178,7 @@ export function SpaceSceneLayer({
           rotation={[0, 0.35, 0]}
           onClick={(e) => {
             e.stopPropagation();
-            onSitSeat?.({ id: "chatroom-sofa", label: "客厅沙发", x: -2.1, y: baseY + 0.16, z: 0.15, yaw: 0.35 });
+            onSitSeat?.({ id: "chatroom-sofa", label: "Living Room Sofa", x: -2.1, y: baseY + 0.16, z: 0.15, yaw: 0.35 });
           }}
           onPointerOver={(e) => {
             e.stopPropagation();
@@ -271,7 +271,7 @@ export function SpaceSceneLayer({
             rotation={[0, Math.PI, 0]}
             onClick={(e) => {
               e.stopPropagation();
-              onSitSeat?.({ id: "chatroom-chair", label: "书桌椅", x: 2.05, y: baseY + 0.16, z: 0.12, yaw: Math.PI });
+              onSitSeat?.({ id: "chatroom-chair", label: "Desk Chair", x: 2.05, y: baseY + 0.16, z: 0.12, yaw: Math.PI });
             }}
             onPointerOver={(e) => {
               e.stopPropagation();
@@ -313,7 +313,7 @@ export function SpaceSceneLayer({
               <meshStandardMaterial color="#d97706" metalness={0.7} roughness={0.3} />
             </mesh>
             <InteractiveLamp
-              label="书桌台灯"
+              label="Desk Lamp"
               position={[0, 0.38, 0]}
               bulbRadius={0.055}
               haloScaleMultiplier={0.7}
@@ -453,7 +453,7 @@ export function SpaceSceneLayer({
           </mesh>
           {/* Interactive Warm Desk Lamp */}
           <InteractiveLamp
-            label="房间台灯"
+            label="Room Lamp"
             autoNightOn={isNight}
             position={[0.9, 1.08, -0.15]}
             bulbRadius={0.14}
@@ -733,7 +733,7 @@ export function SpaceSceneLayer({
                 e.stopPropagation();
                 onSitSeat?.({
                   id: "shelter-bench",
-                  label: "避雨小屋长椅",
+                  label: "Rain Shelter Bench",
                   x: 7.5,
                   y: centerY + 0.26,
                   z: 2.2,
@@ -768,7 +768,7 @@ export function SpaceSceneLayer({
               <meshStandardMaterial color="#334155" metalness={0.6} roughness={0.4} />
             </mesh>
             <InteractiveLamp
-              label="小屋暖光吊灯"
+              label="Cabin Warm Pendant Light"
               autoNightOn={isNight}
               position={[0, 2.68, 0]}
               bulbRadius={0.18}
@@ -795,7 +795,7 @@ export function SpaceSceneLayer({
                 <meshStandardMaterial color="#78350f" roughness={0.85} />
               </mesh>
               <InteractiveLamp
-                label="栈桥左灯"
+                label="Pier Left Lamp"
                 autoNightOn={isNight}
                 position={[-2.05, 1.12, pz]}
                 bulbRadius={0.12}
@@ -807,7 +807,7 @@ export function SpaceSceneLayer({
                 onLevelChange={(_, msg) => onLightNotice?.(`💡 ${msg}`)}
               />
               <InteractiveLamp
-                label="栈桥右灯"
+                label="Pier Right Lamp"
                 autoNightOn={isNight}
                 position={[2.05, 1.12, pz]}
                 bulbRadius={0.12}
