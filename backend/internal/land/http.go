@@ -127,7 +127,7 @@ func (h *Handler) bootstrap(w http.ResponseWriter,r *http.Request) {
 	spaceID,ok:=h.authorizeManage(w,r,u);if !ok{return}
 	var in struct { RegionSizeM int `json:"regionSizeM"`; Parcels []Parcel `json:"parcels"` }
 	if !decode(w,r,&in){return}
-	if !validRegionSize(in.RegionSizeM) || !validateParcelSet(in.RegionSizeM,in.Parcels) { fail(w,400,"parcel geometry must cover the region exactly on a 4m grid without overlaps"); return }
+	if !validRegionSize(in.RegionSizeM) || !validateParcelSet(in.RegionSizeM,in.Parcels) { fail(w,400,"parcel bounds must be inside the region, aligned to the 4m grid, and non-overlapping"); return }
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
 	var locked string
 	if err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID).Scan(&locked);err!=nil{fail(w,404,"space not found");return}
