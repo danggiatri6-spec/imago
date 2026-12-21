@@ -1381,6 +1381,7 @@ export function SlCameraController({
             y: e.nativeEvent.clientY,
             targetType: attachmentNode ? "attachment_self" : "self",
             targetId: attachmentNode ? `self-attachment:${attachmentId}` : "self",
+            isSitting: activeGesture === "sit",
             targetName: attachmentNode
               ? `My Attachment · ${attachmentNode.name.replace(/^WorldAccessory_/, "")}`
               : avatarDisplayName || "My Avatar",
