@@ -108,7 +108,18 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	if rows.Err()!=nil { fail(w,500,"could not read parcels"); return }
 	rows.Close()
-	for i := range out.Parcels { out.Parcels[i].AccessList = []AccessEntry{} }
+	for i := range out.Parcels {
+        parcel := &out.Parcels[i]
+        parcel.AccessList = []AccessEntry{}
+        effectiveParcelOwner := parcel.OwnerUserID
+        if effectiveParcelOwner == "" {
+            effectiveParcelOwner = owner
+        }
+        if !canManageParcel(u, owner, effectiveParcelOwner, manager) {
+            // Public parcel discovery must not reveal account IDs or private allow/ban lists.
+            parcel.OwnerUserID = ""
+        }
+    }
 	accessRows,err:=h.DB.Query(r.Context(),`SELECT a.parcel_id::text,a.user_id::text,COALESCE(u.display_name,''),a.access_type,a.reason,a.created_at FROM imago_land_access_entries a JOIN imago_land_parcels p ON p.id=a.parcel_id JOIN imago_users u ON u.id=a.user_id WHERE p.space_id=$1 ORDER BY a.created_at`,spaceID)
 	if err!=nil { fail(w,500,"could not list parcel access entries"); return }
 	defer accessRows.Close()
@@ -117,7 +128,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	for accessRows.Next() {
 		var parcelID string;var entry AccessEntry
 		if err:=accessRows.Scan(&parcelID,&entry.UserID,&entry.DisplayName,&entry.AccessType,&entry.Reason,&entry.CreatedAt);err!=nil { fail(w,500,"could not read parcel access entries"); return }
-		if i,ok:=index[parcelID];ok { out.Parcels[i].AccessList=append(out.Parcels[i].AccessList,entry) }
+		if i,ok:=index[parcelID];ok {
+            parcel := &out.Parcels[i]
+            effectiveParcelOwner := parcel.OwnerUserID
+            if effectiveParcelOwner == "" {
+                effectiveParcelOwner = owner
+            }
+            if canManageParcel(u, owner, effectiveParcelOwner, manager) {
+                parcel.AccessList = append(parcel.AccessList, entry)
+            }
+        }
 	}
 	if accessRows.Err()!=nil { fail(w,500,"could not read parcel access entries"); return }
 	respond(w,200,out)
