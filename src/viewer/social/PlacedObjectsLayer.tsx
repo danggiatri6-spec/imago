@@ -588,7 +588,7 @@ function ObjectMeshBody({
           configureRepeat(t);
           std.map = t;
           std.color.set("#ffffff");
-        } else if (std.map) {
+        } else if (std.map && !legacy) {
           const clonedMap = std.map.clone();
           allocatedTextures.push(clonedMap);
           configureRepeat(clonedMap);
@@ -845,13 +845,16 @@ function ObjectMeshBody({
             const faceOpacity = faceLayer?.opacity ?? layers.opacity;
             return (
               {item.materialSystem === "legacy" ? (
-                <meshPhongMaterial key={faceIndex} color={item.accentHex} map={pbrTex?.baseColorMap ?? null}
+                <meshPhongMaterial key={faceIndex}
+                  color={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ? "#ffffff" : item.accentHex}
+                  map={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ?? pbrTex?.baseColorMap ?? null}
+                  emissiveMap={(faceMaterialProps.props[faceIndex] as { emissiveMap?: THREE.Texture }).emissiveMap ?? null}
                   opacity={faceOpacity} transparent={faceOpacity < 0.99}
                   specular={faceLayer?.legacySpecularColor ?? layers.legacySpecularColor ?? "#777777"}
                   shininess={faceLayer?.legacyShininess ?? layers.legacyShininess ?? 30}
                   emissive={faceLayer?.emissiveColor ?? layers.emissiveColor}
                   emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity}
-                  {...faceMaterialProps.props[faceIndex]} side={THREE.DoubleSide} />
+                  side={THREE.DoubleSide} />
               ) : (
                 <meshStandardMaterial key={faceIndex} {...matProps} {...faceMaterialProps.props[faceIndex]}
                   roughness={faceLayer?.roughness ?? layers.roughness} metalness={faceLayer?.metalness ?? layers.metalness}
