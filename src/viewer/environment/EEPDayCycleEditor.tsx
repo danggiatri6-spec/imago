@@ -9,6 +9,7 @@ import {
   type EepEnvironmentAsset,
   type EnvironmentKeyframe,
 } from "./dayCycle";
+import { exportEepLlsdXml, importEepLlsdXml } from "./eepLlsd";
 
 const LIBRARY_KEY = "imago.eep.library.v1";
 const CYCLE_KEY = "imago.eep.daycycle.v1";
@@ -120,7 +121,8 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
     const errors: string[] = [];
     for (const file of Array.from(files)) {
       try {
-        imported.push(parseEepAsset(JSON.parse(await file.text())));
+        const text = await file.text();
+        imported.push(file.name.toLowerCase().endsWith(".xml") ? importEepLlsdXml(text) : parseEepAsset(JSON.parse(text)));
       } catch (error) {
         errors.push(`${file.name}: ${error instanceof Error ? error.message : "格式错误"}`);
       }
@@ -271,7 +273,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
           <button type="button" style={buttonStyle} onClick={() => downloadJson(`${assetName || "environment"}.eep.json`, createEepAsset(assetName, env, frames))}>导出 EEP</button>
           <label style={{ ...buttonStyle, display: "inline-flex", alignItems: "center", gap: 4 }}>
             批量导入
-            <input type="file" accept=".json,.eep,.eep.json,application/json" multiple onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ""; }} style={{ display: "none" }} />
+            <input type="file" accept=".json,.eep,.eep.json,.xml,application/json,application/xml,text/xml" multiple onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ""; }} style={{ display: "none" }} />
           </label>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6 }}>
@@ -281,7 +283,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
           </select>
           <button type="button" style={buttonStyle} disabled={!library.some((asset) => asset.name === selectedAsset)} onClick={() => { const asset = library.find((item) => item.name === selectedAsset); if (asset) applyAsset(asset); }}>应用</button>
         </div>
-        <div style={{ fontSize: 10, color: "#94a3b8" }}>Sky 参数、Water 参数与 Day Cycle 分开存储在 EEP 资产结构中；当前导入格式为 Imago .eep.json。</div>
+        <div style={{ fontSize: 10, color: "#94a3b8" }}>Sky 参数、Water 参数与 Day Cycle 分开存储在 EEP 资产结构中；支持 Imago .eep.json 与 LLSD XML 结构交换文件；LLSD XML 不等同于 Firestorm 打包的原生 EEP 二进制资产。</div>
       </div>
       <div style={{ borderTop: "1px solid rgba(148,163,184,.2)", paddingTop: 8, display: "grid", gap: 6 }}>
         <strong>环境覆盖层级</strong>
