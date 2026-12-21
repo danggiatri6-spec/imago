@@ -228,9 +228,42 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
             <span>{Number(selectedFrame.settings.starDensity ?? env.starDensity).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            星星密度
+            <input type="range" min={0} max={1} step={0.01} value={Number(selectedFrame.settings.starDensity ?? env.starDensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { starDensity: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.starDensity ?? env.starDensity).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            月亮高度
+            <input type="range" min={-20} max={90} step={1} value={Number(selectedFrame.settings.moonElevation ?? env.moonElevation)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonElevation: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.moonElevation ?? env.moonElevation).toFixed(0)}°</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            月亮强度
+            <input type="range" min={0} max={2} step={0.05} value={Number(selectedFrame.settings.moonIntensity ?? env.moonIntensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonIntensity: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.moonIntensity ?? env.moonIntensity).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
             海浪高度
             <input type="range" min={0} max={2} step={0.02} value={Number(selectedFrame.settings.waveHeight ?? env.waveHeight)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { waveHeight: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.waveHeight ?? env.waveHeight).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            海浪速度
+            <input type="range" min={0} max={3} step={0.05} value={Number(selectedFrame.settings.waveSpeed ?? env.waveSpeed)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { waveSpeed: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.waveSpeed ?? env.waveSpeed).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            水面高度
+            <input type="range" min={-10} max={10} step={0.05} value={Number(selectedFrame.settings.waterLevelY ?? env.waterLevelY)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { waterLevelY: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.waterLevelY ?? env.waterLevelY).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 11 }}>
+            <span><input type="checkbox" checked={Boolean(selectedFrame.settings.sunEnabled ?? env.sunEnabled)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunEnabled: event.target.checked } })} /> 启用太阳</span>
+            <span><input type="checkbox" checked={Boolean(selectedFrame.settings.moonEnabled ?? env.moonEnabled)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonEnabled: event.target.checked } })} /> 启用月亮</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr", gap: 6, alignItems: "center", fontSize: 11 }}>
+            太阳颜色
+            <input type="color" value={String(selectedFrame.settings.sunColor ?? env.sunColor)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunColor: event.target.value } })} />
           </label>
           <button type="button" style={buttonStyle} onClick={() => updateFrame(selectedFrame.id, { settings: { ...env } })}>用当前环境覆盖此关键帧</button>
         </div>
