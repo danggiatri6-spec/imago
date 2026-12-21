@@ -253,7 +253,7 @@ export function SlDesktopShell({
   return (
     <div className="sl-desktop-shell">
       {movementControlsOpen && <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 1200 }}>
-        <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label="关闭移动控制" style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>✕ 关闭</button>
+        <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label={t("Close movement controls")} style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>✕ {t("Close")}</button>
         <DesktopRightJoystick mobileInputRef={mobileInputRef} />
       </div>}
       {/* ================= FIRESTORM TOP STACK (Row 1 + Row 2 Nav + Row 3 Favorites + Creator Mode) ================= */}
@@ -303,7 +303,7 @@ export function SlDesktopShell({
                 onClick={() => setCreatorMenusExpanded((v) => !v)}
                 style={{ color: "#c4b5fd" }}
               >
-                {creatorMenusExpanded ? "✦ 收起创作" : "✦ 创作 ▸"}
+                {creatorMenusExpanded ? `✦ ${t("Collapse creator menus")}` : `✦ ${t("Show creator menus")} ▸`}
               </button>
             )}
           </div>
@@ -361,7 +361,7 @@ export function SlDesktopShell({
               style={{ maxWidth: 94, padding: "3px 5px", background: "#17212b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 5 }}
             >
               <option value="en">English</option>
-              <option value="zh-CN">简体中文</option>
+              <option value="zh-CN">{t("Simplified Chinese")}</option>
             </select>
 
             {(role === "creator" || landOwnerModeAvailable) && (
@@ -775,8 +775,8 @@ export function SlDesktopShell({
           <div className="sl-floater-body">
             <div className="sl-slider-row" style={{ marginBottom: 6 }}>
               <div>
-                <span>菜单模式</span>
-                <span>{menuMode === "compact" ? "精简" : "经典"}</span>
+                <span>{t("Menu mode")}</span>
+                <span>{menuMode === "compact" ? t("Compact") : t("Classic")}</span>
               </div>
               <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
                 <button
