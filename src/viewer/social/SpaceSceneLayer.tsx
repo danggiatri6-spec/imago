@@ -631,7 +631,7 @@ export function SpaceSceneLayer({
                 <meshStandardMaterial color="#334155" metalness={0.5} roughness={0.4} />
               </mesh>
               <InteractiveLamp
-                label={`广场路灯 #${idx + 1}`}
+                label={`${t("Plaza Lamp #")} ${idx + 1}`}
                 autoNightOn={isNight}
                 position={[0, 3.7, 0]}
                 bulbRadius={0.26}
