@@ -5093,6 +5093,13 @@ export function ViewerRuntime({
                     }
                     break;
                   case "edit":
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 访客模式禁止编辑物体");
+                      return;
+                    }
+                    if (ctx.targetId) setSelectedObjectId(ctx.targetId);
+                    setBuildFloaterOpen(true);
+                    break;
                   case "build":
                     if (!perms.allowCreateObjects) {
                       setInteractionNotice("🔒 访客模式禁止建造或编辑物体");
@@ -5188,6 +5195,19 @@ export function ViewerRuntime({
                     setInteractionNotice(`已打开「${target.name}」的 PBR 材质编辑页。`);
                     break;
                   }
+                  case "open": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("无法打开物体内容：找不到这个场景物体。");
+                      break;
+                    }
+                    setSelectedObjectId(target.instanceId);
+                    setBuildFloaterOpen(true);
+                    setInventoryRequest((value) => value + 1);
+                    setInteractionNotice(`已打开「${target.name}」的内容物品树。`);
+                    break;
+                  }
                   case "scriptInfo":
                   case "gestures":
                   case "textures":
@@ -5206,7 +5226,6 @@ export function ViewerRuntime({
                   case "report":
                   case "freeze":
                   case "eject":
-                  case "open":
                   case "wear":
                   case "attachHud":
                   case "attachMenu":
