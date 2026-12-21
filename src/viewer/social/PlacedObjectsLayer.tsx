@@ -835,7 +835,7 @@ function ObjectMeshBody({
           ) : (
             <ParametricPrimMesh item={item} />
           )}
-          {(item.slPrimShape ?? "box") === "box" && Object.entries(item.mediaFaces ?? {}).map(([faceKey, media]) => (
+          {!item.slMeshData && (item.slPrimShape ?? "box") === "box" && Object.entries(item.mediaFaces ?? {}).map(([faceKey, media]) => (
             <MediaFace key={faceKey} faceIndex={Number(faceKey)} url={media.url} />
           ))}
           {Array.from({ length: 6 }, (_, faceIndex) => {
