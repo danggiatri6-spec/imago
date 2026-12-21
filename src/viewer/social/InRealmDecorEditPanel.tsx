@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { t } from "../../i18n";
 import {
   copyParcelDecorInstance,
   groupSiblingInstances,
@@ -49,7 +50,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
   if (!selected) {
     return (
       <div style={{ padding: 12, background: "#11161f", color: "#94a3b8", borderRadius: 8, fontSize: 12 }}>
-        请先在场景或 InRealm Inventory 中选中一个 0-LI 装饰物品进行移动或复制。
+        {t("Select a 0-LI decor item in the scene or InRealm Inventory before moving or copying it.")}
       </div>
     );
   }
@@ -67,7 +68,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
         instances.map((item) => (item.id === selected.id ? { ...item, ...updated } : item)),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "移动保存失败");
+      setError(err instanceof Error ? err.message : "Move could not be saved");
     } finally {
       setBusy(false);
     }
@@ -82,7 +83,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
       onInstancesChanged([...instances, copied]);
       onSelectInstance(copied.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "复制失败");
+      setError(err instanceof Error ? err.message : "Copy failed");
     } finally {
       setBusy(false);
     }
@@ -98,7 +99,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
       const nextSibling = remaining.find((item) => item.ownedItemId === selected.ownedItemId);
       onSelectInstance(nextSibling?.id ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "收回失败");
+      setError(err instanceof Error ? err.message : "Return failed");
     } finally {
       setBusy(false);
     }
@@ -113,7 +114,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
       onInstancesChanged(remaining);
       onSelectInstance(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "批量收回失败");
+      setError(err instanceof Error ? err.message : "Bulk return failed");
     } finally {
       setBusy(false);
     }
@@ -122,7 +123,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
   return (
     <div style={{ padding: 12, background: "#11161f", color: "#e5e7eb", borderRadius: 8, display: "grid", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontWeight: 600 }}>编辑 / 移动（0 LI）</span>
+        <span style={{ fontWeight: 600 }}>{t("Edit / Move (0 LI)")}</span>
         <span style={{ fontSize: 11, color: "#38bdf8" }}>
           {selected.allowCopy ? "Copyable" : "No-Copy"}
         </span>
@@ -130,7 +131,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
 
       {/* 同类商品下拉式菜单 */}
       <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
-        同类商品副本（共 {siblingOptions.length} 个）
+        {t("Copies of this item")} ({siblingOptions.length})
         <select
           value={selected.id}
           onChange={(e) => onSelectInstance(e.target.value)}
@@ -201,7 +202,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
             fontWeight: 600,
           }}
         >
-          {selected.allowCopy ? "Copy（复制副本）" : "No-Copy"}
+          {selected.allowCopy ? "Copy (Duplicate)" : "No-Copy"}
         </button>
         <button
           type="button"
@@ -235,7 +236,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
             fontSize: 12,
           }}
         >
-          一键收回全部 {siblingOptions.length} 个同类副本
+          {t("Return All")} {siblingOptions.length} {t("copies of this item")}
         </button>
       )}
 
