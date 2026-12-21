@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { createObjectCloudInventoryItem, deleteObjectCloudInventoryItem, listObjectCloudInventory, updateObjectCloudInventoryItem } from "../../services/inventoryCloudApi";
+import { createObjectCloudInventoryItem, deleteObjectCloudInventoryItem, listObjectCloudInventory, transferObjectCloudInventoryItem, updateObjectCloudInventoryItem } from "../../services/inventoryCloudApi";
 import { useEffect, useRef, useState } from "react";
 import {
   CREATOR_LIGHT_CATALOG,
@@ -209,6 +209,8 @@ export function ObjectEditPanel({
   const [inventoryCloudNotice, setInventoryCloudNotice] = useState("");
   const [batchCopyPermission, setBatchCopyPermission] = useState(true);
   const [batchModifyPermission, setBatchModifyPermission] = useState(true);
+  const [batchTransferPermission, setBatchTransferPermission] = useState(false);
+  const [inventoryRecipientEmail, setInventoryRecipientEmail] = useState("");
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
 
   // Live numeric drafts for Position / Size / Rotation
@@ -537,6 +539,33 @@ export function ObjectEditPanel({
       setInventoryCloudNotice(`云端同步完成：${synced.length} 项。`);
     } catch (error) {
       setInventoryCloudNotice(`云端同步失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setInventoryCloudSyncing(false);
+    }
+  };
+  const transferSelectedInventoryItem = async () => {
+    if (!selectedInventoryItem || !inventoryRecipientEmail.trim() || inventoryCloudSyncing) return;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedInventoryItem.id)) {
+      setInventoryCloudNotice("请先同步物体内容到云端，再执行跨账户转移。");
+      return;
+    }
+    if (selectedInventoryItem.permissions?.transfer !== true) {
+      setInventoryCloudNotice("该物品尚未启用「允许转移」；请先保存权限并同步到云端。");
+      return;
+    }
+    setInventoryCloudSyncing(true);
+    setInventoryCloudNotice("");
+    try {
+      const saved = await updateObjectCloudInventoryItem(selectedInventoryItem.id, selectedInventoryItem);
+      const result = await transferObjectCloudInventoryItem(saved.id, inventoryRecipientEmail.trim());
+      if (result.mode === "move") {
+        updateInventory(inventoryItems.filter((entry) => entry.id !== selectedInventoryItem.id));
+        setSelectedInventoryId(null);
+      }
+      setInventoryCloudNotice(result.mode === "copy" ? "转移成功：已向接收账户复制物品，原件保留。" : "转移成功：物品已移交，当前物体中的原件已移除。");
+      setInventoryRecipientEmail("");
+    } catch (error) {
+      setInventoryCloudNotice(`转移失败：${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setInventoryCloudSyncing(false);
     }
@@ -1741,10 +1770,15 @@ export function ObjectEditPanel({
                       <textarea aria-label="Notecard 内容" disabled={!canModifyObjectInventory || !canEditSelectedInventory} value={selectedInventoryItem.body ?? ""} onChange={(e) => updateSelectedInventory({ body: e.target.value })} placeholder="在此编辑 Notecard…" style={{ ...SL_DARK_INPUT_STYLE, minHeight: 190, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
                     )}
                     <div style={{ borderTop: "1px solid #3f4754", paddingTop: 5, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <div style={{ color: "#fbbf24", fontWeight: 700 }}>跨账户转移</div>
+                      <input type="email" aria-label="接收账户邮箱" placeholder="接收方 Imago 账号邮箱" value={inventoryRecipientEmail} onChange={(e) => setInventoryRecipientEmail(e.target.value)} style={SL_DARK_INPUT_STYLE} />
+                      <button type="button" style={SL_BTN_STYLE} disabled={!selectedInventoryItem.permissions?.transfer || !inventoryRecipientEmail.trim() || inventoryCloudSyncing} onClick={() => void transferSelectedInventoryItem()}>向此账户转移物品</button>
+                    </div>
+                    <div style={{ borderTop: "1px solid #3f4754", paddingTop: 5, display: "flex", flexDirection: "column", gap: 4 }}>
                       <div style={{ color: "#fbbf24", fontWeight: 700 }}>单项权限</div>
                       {(["copy", "modify", "transfer"] as const).map((permission) => (
                         <label key={permission} style={{ display: "flex", alignItems: "center", gap: 5, color: "#d1d5db" }}>
-                          <input type="checkbox" checked={selectedInventoryItem.permissions?.[permission] !== false} disabled={!canModifyObjectInventory || permission === "transfer"} title={permission === "transfer" ? "跨账户转移接口尚未接入；当前只保留已保存的权限值" : undefined} onChange={(e) => updateSelectedInventory({ permissions: { copy: selectedInventoryItem.permissions?.copy !== false, modify: selectedInventoryItem.permissions?.modify !== false, transfer: selectedInventoryItem.permissions?.transfer === true, [permission]: e.target.checked } }, true)} />
+                          <input type="checkbox" checked={selectedInventoryItem.permissions?.[permission] !== false} disabled={!canModifyObjectInventory} onChange={(e) => updateSelectedInventory({ permissions: { copy: selectedInventoryItem.permissions?.copy !== false, modify: selectedInventoryItem.permissions?.modify !== false, transfer: selectedInventoryItem.permissions?.transfer === true, [permission]: e.target.checked } }, true)} />
                           {permission === "copy" ? "允许复制" : permission === "modify" ? "允许修改" : "允许转移（服务端待接入）"}
                         </label>
                       ))}
@@ -1758,7 +1792,7 @@ export function ObjectEditPanel({
               <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
                 <label><input type="checkbox" checked={batchCopyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchCopyPermission(e.target.checked)} /> 复制</label>
                 <label><input type="checkbox" checked={batchModifyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchModifyPermission(e.target.checked)} /> 修改</label>
-                <label title="跨账户转移接口尚未接入"><input type="checkbox" defaultChecked disabled /> 转移（服务端待接入）</label>
+                <label title="保存后点击云端同步，权限才会写入服务端"><input type="checkbox" checked={batchTransferPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchTransferPermission(e.target.checked)} /> 转移</label>
               </div>
               <button type="button" style={SL_BTN_STYLE} disabled={!inventoryItems.length} onClick={applyBatchInventoryPermissions}>应用批量权限</button>
             </div>
