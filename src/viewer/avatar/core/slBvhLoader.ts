@@ -226,11 +226,6 @@ export const SL_GESTURE_BVH_FILES: Partial<Record<AvatarGesturePreset, string>> 
   "fly-slow": "avatar_fly.bvh",
   "hover-up": "avatar_hover.bvh",
   "hover-down": "avatar_hover.bvh",
-  land: "avatar_jump.bvh",
-  "soft-land": "avatar_jump.bvh",
-  "turn-left": "avatar_stand.bvh",
-  "turn-right": "avatar_stand.bvh",
-  talk: "avatar_stand.bvh",
   jump: "avatar_jump.bvh",
   "jump-charge": "avatar_prejump.bvh",
   sit: "avatar_sit.bvh",
@@ -285,7 +280,7 @@ export function preloadSlBvhClip(gesture: AvatarGesturePreset): Promise<ParsedSl
 }
 
 export function preloadCoreSlAnimations(): void {
-  const core: AvatarGesturePreset[] = ["idle", "walk", "run", "fly", "jump", "sit", "wave", "dance"];
+  const core: AvatarGesturePreset[] = ["idle", "walk", "run", "fly", "jump", "sit"];
   for (const g of core) {
     void preloadSlBvhClip(g);
   }
