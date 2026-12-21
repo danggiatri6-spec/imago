@@ -2,7 +2,7 @@ name: Viewer CI
 
 on:
   push:
-    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools]
+    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools, security/p0-admin-auth-api-contract]
   pull_request:
     branches: [main, feat/firestorm-pie-menu-parity]
 
