@@ -30,6 +30,31 @@ type SlEditTab = "general" | "object" | "features" | "texture" | "content";
 type SlPrimaryTool = "focus" | "move" | "edit" | "create" | "land";
 type SlMaterialSystem = "pbr" | "legacy";
 
+function defaultScriptSource(language: ObjectScriptLanguage): string {
+  if (language === "lua") return `function on_start()
+  print("Hello, world!")
+end
+`;
+  if (language === "mono-csharp") return `using System;
+
+public class ObjectScript
+{
+    public void OnStart()
+    {
+        Console.WriteLine("Hello, world!");
+    }
+}
+`;
+  return `default
+{
+    state_entry()
+    {
+        llOwnerSay("Hello, world!");
+    }
+}
+`;
+}
+
 export interface ObjectEditPanelProps {
   open?: boolean;
   uploadRequest?: number;
@@ -492,7 +517,7 @@ export function ObjectEditPanel({
     const index = inventoryItems.filter((entry) => entry.kind === kind).length + 1;
     const id = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const entry: ObjectInventoryItem = kind === "script"
-      ? { id, kind, name: `New Script ${index}.lsl`, language: "lsl", source: "// New LSL script\\ndefault {\\n    state_entry() {\\n        llOwnerSay(\\"Hello, world!\\");\\n    }\\n}\\n", running: false, permissions: { copy: true, modify: true, transfer: false }, updatedAt: Date.now() }
+      ? { id, kind, name: `New Script ${index}.lsl`, language: "lsl", source: defaultScriptSource("lsl"), running: false, permissions: { copy: true, modify: true, transfer: false }, updatedAt: Date.now() }
       : { id, kind, name: `New Notecard ${index}`, body: "", permissions: { copy: true, modify: true, transfer: false }, updatedAt: Date.now() };
     updateInventory([...inventoryItems, entry]);
     setSelectedInventoryId(id);
@@ -1604,14 +1629,19 @@ export function ObjectEditPanel({
                     <input aria-label="物品名称" style={SL_INPUT_STYLE} value={selectedInventoryItem.name} onChange={(e) => updateSelectedInventory({ name: e.target.value })} />
                     {selectedInventoryItem.kind === "script" ? (
                       <>
-                        <select aria-label="脚本语言" style={SL_INPUT_STYLE} value={selectedInventoryItem.language ?? "lsl"} onChange={(e) => updateSelectedInventory({ language: e.target.value as ObjectScriptLanguage })}>
+                        <select aria-label="脚本语言" style={SL_INPUT_STYLE} value={selectedInventoryItem.language ?? "lsl"} onChange={(e) => {
+                          const language = e.target.value as ObjectScriptLanguage;
+                          const currentSource = selectedInventoryItem.source ?? "";
+                          const knownTemplates = (["lsl", "lua", "mono-csharp"] as ObjectScriptLanguage[]).map(defaultScriptSource);
+                          updateSelectedInventory({ language, source: !currentSource.trim() || knownTemplates.includes(currentSource) ? defaultScriptSource(language) : currentSource });
+                        }}>
                           <option value="lsl">LSL</option><option value="lua">Lua</option><option value="mono-csharp">Mono / C#</option>
                         </select>
                         <textarea aria-label="脚本源代码" spellCheck={false} value={selectedInventoryItem.source ?? ""} onChange={(e) => updateSelectedInventory({ source: e.target.value })} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
                           <button type="button" style={SL_BTN_STYLE} disabled>▶ 运行</button>
                           <button type="button" style={SL_BTN_STYLE} disabled>■ 停止</button>
-                          <button type="button" style={SL_BTN_STYLE} onClick={() => updateSelectedInventory({ running: false })}>↻ 重置</button>
+                          <button type="button" style={SL_BTN_STYLE} onClick={() => updateSelectedInventory({ source: defaultScriptSource(selectedInventoryItem.language ?? "lsl"), running: false })}>↻ 恢复模板</button>
                           <button type="button" style={SL_BTN_STYLE} onClick={downloadSelectedScript}>IDE 导出</button>
                         </div>
                         <div style={{ color: "#fbbf24", fontSize: 9, lineHeight: 1.4 }}>脚本内容会保存到物体。当前版本尚未接入 LSL / Lua / Mono 执行引擎，因此运行与停止暂不可用；IDE 导出可下载对应源文件。</div>
