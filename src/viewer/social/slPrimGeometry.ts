@@ -386,7 +386,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
         const triPoints = triangle.map((index) => flattened[index]!);
         const transformed = triPoints.map((point) => transformVertex({
           x: point.x,
-          y: 0.5 - boundary,
+          y: boundary - 0.5,
           z: point.y,
           u: point.x + 0.5,
           v: point.y + 0.5,
