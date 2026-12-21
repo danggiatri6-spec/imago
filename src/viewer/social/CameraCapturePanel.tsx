@@ -1025,9 +1025,7 @@ export function CameraCapturePanel({
   const handleOneClickShare = useCallback(
     async (item: CapturedMediaItem) => {
       const shareUrl = `${window.location.origin}${window.location.pathname}#/worlds/demo-creator-plaza?space=${spaceTier}`;
-      const shareText = `我在 WORLD「${item.spaceLabel}」坐标 ${item.coordsLabel} 拍摄了${
-        item.kind === "photo" ? "一张照片" : item.kind === "live" ? "一张 Live 实况图" : "一段 3D Video"
-      }，快来一起逛逛！ ${shareUrl}`;
+      const shareText = `${t("I captured")} ${item.kind === "photo" ? t("a photo") : item.kind === "live" ? t("a Live photo") : t("a 3D video")} ${t("in WORLD")} “${t(item.spaceLabel)}” ${t("at coordinates")} ${item.coordsLabel}. ${t("Come explore!")} ${shareUrl}`;
 
       try {
         const file = new File([item.blob], `${item.id}.${item.extension}`, { type: item.mimeType });
