@@ -42,7 +42,7 @@ function formatTime(minute: number) {
 
 function currentMinute() {
   const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
+  return now.getUTCHours() * 60 + now.getUTCMinutes();
 }
 
 export interface EEPDayCycleEditorProps {
