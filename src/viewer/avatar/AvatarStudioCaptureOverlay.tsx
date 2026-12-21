@@ -9,6 +9,7 @@ import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
 import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
 import { SL_INTERNAL_ANIMATIONS } from "./core/slInternalAnimations";
+import { SL_ANIMATION_STATE_CATALOG } from "./core/slAnimationStateCatalog";
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
@@ -250,6 +251,30 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
             ))}
           </div>
         </div>
+
+        <details style={{ ...panelStyle, marginBottom: 14 }}>
+          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>
+            完整 SL 动画状态目录 · Full SL Animation Catalog
+            <span style={{ marginLeft: 8, color: "#94a3b8", fontSize: 11, fontWeight: 400 }}>
+              {SL_ANIMATION_STATE_CATALOG.length} states · {SL_ANIMATION_STATE_CATALOG.filter((entry) => entry.userPlayable).length} user-playable · {SL_INTERNAL_ANIMATIONS.length} local BVH clips
+            </span>
+          </summary>
+          <p style={{ color: "#94a3b8", fontSize: 11, margin: "9px 0" }}>
+            目录从 Second Life Viewer 的 llanimationstates.cpp 生成。只有带有本地 BVH 资源且已接入播放映射的动作可以点击；其余条目目前仅提供官方名称和 UUID，不会伪装成可播放动作。
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 6, maxHeight: 420, overflowY: "auto" }}>
+            {SL_ANIMATION_STATE_CATALOG.filter((entry) => entry.userPlayable).map((entry) => {
+              const playable = SL_INTERNAL_ANIMATIONS.find((animation) => animation.uuid === entry.uuid);
+              return (
+                <button key={entry.uuid} type="button" disabled={!playable} onClick={() => playable && props.onChangeGesture(playable.gesture)} style={{ textAlign: "left", padding: "7px 9px", borderRadius: 7, border: "1px solid rgba(255,255,255,.12)", background: playable ? "rgba(37,99,235,.12)" : "rgba(255,255,255,.025)", color: playable ? "#e2e8f0" : "#64748b", cursor: playable ? "pointer" : "not-allowed", opacity: playable ? 1 : .72 }}>
+                  <span style={{ display: "block", fontSize: 11, fontWeight: 650 }}>{entry.name}</span>
+                  <span style={{ display: "block", marginTop: 3, fontSize: 9, color: "#94a3b8" }}>{entry.uuid}</span>
+                  <span style={{ display: "block", marginTop: 3, fontSize: 9, color: playable ? "#86efac" : "#fbbf24" }}>{playable ? "本地可播放 · Bundled" : "待补 BVH 资源 · Catalog only"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </details>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 14 }}>
           <div style={panelStyle}>
