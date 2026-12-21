@@ -24,6 +24,7 @@ type Item struct {
     ID string `json:"id"`
     OwnerUserID string `json:"ownerUserId"`
     ItemType string `json:"itemType"`
+    ScriptLanguage string `json:"scriptLanguage"`
     Name string `json:"name"`
     Content string `json:"content"`
     AllowCopy bool `json:"allowCopy"`
@@ -51,25 +52,26 @@ func inventoryUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
     u, ok := auth.UserFromContext(r.Context())
     if !ok { inventoryError(w,401,"authentication required"); return }
-    rows, err := h.DB.Query(r.Context(), `SELECT id::text,owner_user_id::text,item_type,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE owner_user_id=$1 ORDER BY updated_at DESC LIMIT 1000`,u.ID)
+    rows, err := h.DB.Query(r.Context(), `SELECT id::text,owner_user_id::text,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE owner_user_id=$1 ORDER BY updated_at DESC LIMIT 1000`,u.ID)
     if err != nil { inventoryError(w,500,"could not list inventory"); return }
     defer rows.Close()
     items:=make([]Item,0)
-    for rows.Next() { var item Item; if err:=rows.Scan(&item.ID,&item.OwnerUserID,&item.ItemType,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt);err!=nil{inventoryError(w,500,"could not read inventory");return};items=append(items,item) }
+    for rows.Next() { var item Item; if err:=rows.Scan(&item.ID,&item.OwnerUserID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt);err!=nil{inventoryError(w,500,"could not read inventory");return};items=append(items,item) }
     if rows.Err()!=nil { inventoryError(w,500,"could not read inventory");return }
     inventoryJSON(w,200,map[string]any{"items":items})
 }
 
 func (h *Handler) create(w http.ResponseWriter,r *http.Request) {
     u,ok:=inventoryUser(w,r);if !ok{return}
-    var in struct { ItemType string `json:"itemType"`; Name string `json:"name"`; Content string `json:"content"`; AllowCopy *bool `json:"allowCopy"`; AllowModify *bool `json:"allowModify"`; AllowTransfer *bool `json:"allowTransfer"` }
+    var in struct { ItemType string `json:"itemType"`; ScriptLanguage string `json:"scriptLanguage"`; Name string `json:"name"`; Content string `json:"content"`; AllowCopy *bool `json:"allowCopy"`; AllowModify *bool `json:"allowModify"`; AllowTransfer *bool `json:"allowTransfer"` }
     if !inventoryDecode(w,r,&in){return}
-    if !validType(in.ItemType)||!validName(in.Name)||len(in.Content)>maxContentBytes { inventoryError(w,400,"invalid inventory item type, name, or content size");return }
+    if !validType(in.ItemType)||!validScriptLanguage(in.ItemType,in.ScriptLanguage)||!validName(in.Name)||len(in.Content)>maxContentBytes { inventoryError(w,400,"invalid inventory item type, name, or content size");return }
     copyAllowed,modifyAllowed,transferAllowed:=true,true,false
     if in.AllowCopy!=nil {copyAllowed=*in.AllowCopy};if in.AllowModify!=nil{modifyAllowed=*in.AllowModify};if in.AllowTransfer!=nil{transferAllowed=*in.AllowTransfer}
     id,err:=newUUID();if err!=nil{inventoryError(w,500,"could not allocate inventory item");return}
     var item Item
-    err=h.DB.QueryRow(r.Context(),`INSERT INTO imago_inventory_items(id,owner_user_id,item_type,name,content,allow_copy,allow_modify,allow_transfer) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id::text,owner_user_id::text,item_type,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,id,u.ID,in.ItemType,strings.TrimSpace(in.Name),in.Content,copyAllowed,modifyAllowed,transferAllowed).Scan(&item.ID,&item.OwnerUserID,&item.ItemType,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
+    language:=in.ScriptLanguage;if language==""{language="lsl"}
+    err=h.DB.QueryRow(r.Context(),`INSERT INTO imago_inventory_items(id,owner_user_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id::text,owner_user_id::text,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,id,u.ID,in.ItemType,language,strings.TrimSpace(in.Name),in.Content,copyAllowed,modifyAllowed,transferAllowed).Scan(&item.ID,&item.OwnerUserID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
     if err!=nil{inventoryError(w,500,"could not create inventory item");return}
     inventoryJSON(w,201,item)
 }
@@ -122,7 +124,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     newID,err:=newUUID();if err!=nil{inventoryError(w,500,"could not allocate recipient item");return}
     var result Item
     if item.AllowCopy {
-        err=tx.QueryRow(r.Context(),`INSERT INTO imago_inventory_items(id,owner_user_id,item_type,name,content,allow_copy,allow_modify,allow_transfer) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id::text,owner_user_id::text,item_type,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,newID,recipientID,item.ItemType,item.Name,item.Content,item.AllowCopy,item.AllowModify,item.AllowTransfer).Scan(&result.ID,&result.OwnerUserID,&result.ItemType,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
+        err=tx.QueryRow(r.Context(),`INSERT INTO imago_inventory_items(id,owner_user_id,item_type,name,content,allow_copy,allow_modify,allow_transfer) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id::text,owner_user_id::text,item_type,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,newID,recipientID,item.ItemType,item.Name,item.Content,item.AllowCopy,item.AllowModify,item.AllowTransfer).Scan(&result.ID,&result.OwnerUserID,&result.ItemType,&result.ScriptLanguage,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
     } else {
         err=tx.QueryRow(r.Context(),`UPDATE imago_inventory_items SET owner_user_id=$2,updated_at=now() WHERE id=$1 RETURNING id::text,owner_user_id::text,item_type,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,id,recipientID).Scan(&result.ID,&result.OwnerUserID,&result.ItemType,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
     }
@@ -133,6 +135,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
 
 func transferMode(copyAllowed bool) string { if copyAllowed{return "copy"};return "move" }
 func validType(v string)bool{return v=="script"||v=="notecard"}
+func validScriptLanguage(itemType,language string)bool{if itemType!="script"{return language==""||language=="lsl"};return language==""||language=="lsl"||language=="lua"||language=="mono-csharp"}
 func validName(v string)bool{n:=utf8.RuneCountInString(strings.TrimSpace(v));return n>=1&&n<=120}
 func isUUID(s string)bool{if len(s)!=36{return false};for i,c:=range s{if i==8||i==13||i==18||i==23{if c!='-'{return false}}else if !((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')){return false}};return true}
 func newUUID()(string,error){var b [16]byte;if _,err:=rand.Read(b[:]);err!=nil{return "",err};b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;h:=hex.EncodeToString(b[:]);return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil}
