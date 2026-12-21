@@ -887,6 +887,13 @@ export function VrmAvatar({
   const [makehumanWearablesGroup, setMakehumanWearablesGroup] = useState<THREE.Group | null>(null);
   const slBuiltinGroupRef = useRef<THREE.Group | null>(null);
   const smoothedRuthMaxFaceRef = useRef<VrmLiveFaceState>(createEmptyVrmLiveFaceState());
+  const slGestureClockRef = useRef({ gesture, startedAt: 0 });
+  const getSlGestureElapsed = (now: number) => {
+    if (slGestureClockRef.current.gesture !== gesture) {
+      slGestureClockRef.current = { gesture, startedAt: now };
+    }
+    return Math.max(0, now - slGestureClockRef.current.startedAt);
+  };
 
   const activeMakehumanSkinId =
     [...equippedMakehumanIds].reverse().find((id) => getMakeHumanEntryById(id)?.category === "skins") ?? null;
@@ -1174,7 +1181,7 @@ export function VrmAvatar({
     const rig = ruthMaxRigRef.current;
     if (!rig || !slBuiltinGroupRef.current) return;
     const clampedDelta = Math.min(delta, 0.05);
-    const t = state.clock.elapsedTime;
+    const t = getSlGestureElapsed(state.clock.elapsedTime);
     if (liveFaceStateRef) {
       const spd = liveFaceStateRef.current.activeWeight > 0.5 ? 14 : 6.5;
       lerpVrmFaceState(smoothedRuthMaxFaceRef.current, liveFaceStateRef.current, Math.min(1, clampedDelta * spd));
@@ -1574,7 +1581,7 @@ export function VrmAvatar({
         applyMakeHumanSlAnimationFrame(
           makehumanRigRef.current,
           gesture,
-          state.clock.elapsedTime,
+          getSlGestureElapsed(state.clock.elapsedTime),
           reducedMotion,
           Math.min(1, delta * 14),
         );
@@ -1625,7 +1632,7 @@ export function VrmAvatar({
         locomotionMixerRef.current?.stopAllAction();
         activeLocomotionVrmaRef.current = null;
       }
-      applyVrmProceduralFrame(vrm, gesture, expression, state.clock.elapsedTime, reducedMotion);
+      applyVrmProceduralFrame(vrm, gesture, expression, state.clock.elapsedTime, reducedMotion, clampedDelta);
     }
 
     if (gesture === "fly" && activeLocomotionVrmaRef.current !== "fly") {

@@ -36,8 +36,11 @@ import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
 import { AdminBillingPanel } from "./AdminBillingPanel";
 import { InRealmLogo } from "../components/InRealmLogo";
+import { t } from "../i18n";
+import { OpenSimOarImportPanel } from "../components/OpenSimOarImportPanel";
+import { deleteStoredOpenSimOar, downloadStoredOpenSimOar, listStoredOpenSimOars, saveOpenSimOarForSim, type StoredOpenSimOarSummary } from "../services/openSimOarStore";
 
-type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
+type AdminTab = "sims" | "billing" | "pipeline" | "oar" | "accounts" | "backup";
 
 export function AdminConsoleApp() {
   const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(() => {
@@ -48,6 +51,8 @@ export function AdminConsoleApp() {
   const [accounts, setAccounts] = useState<RegisteredAccountRecord[]>(() => loadRegisteredAccounts());
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => loadCustomSims());
   const [activeTab, setActiveTab] = useState<AdminTab>("sims");
+  const [oarTargetSimId, setOarTargetSimId] = useState<string>(() => loadCustomSims()[0]?.id ?? "");
+  const [storedOarArchives, setStoredOarArchives] = useState<StoredOpenSimOarSummary[]>([]);
 
   // Auth form state
   const hasAnyAdmin = accounts.some((a) => isAdminRole(a.role));
@@ -93,6 +98,19 @@ export function AdminConsoleApp() {
   const [simOwnerUserId, setSimOwnerUserId] = useState<string>("");
   const [notice, setNotice] = useState<string | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
+
+  const refreshOarArchives = async () => {
+    try {
+      setStoredOarArchives(await listStoredOpenSimOars());
+    } catch (error) {
+      setNotice(`❌ 无法读取本机 OAR 档案库：${error instanceof Error ? error.message : "未知错误"}`);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab !== "oar") return;
+    void refreshOarArchives();
+  }, [activeTab]);
 
   const refreshAll = () => {
     setAccounts(loadRegisteredAccounts());
@@ -284,7 +302,7 @@ export function AdminConsoleApp() {
                   setAdminUser(null);
                 }}
               >
-                退出管理台
+                {t("退出管理台")}
               </button>
             </div>
           )}
@@ -330,7 +348,7 @@ export function AdminConsoleApp() {
 
         {adminUser && mobileMenuOpen && (
           <nav
-            aria-label="管理台快速导航"
+            aria-label={t("管理台快速导航")}
             style={{
               display: "flex",
               flexWrap: "wrap",
@@ -345,10 +363,11 @@ export function AdminConsoleApp() {
             {(
               [
                 { id: "sims", label: "Sim / Skybox" },
-                { id: "billing", label: "计费" },
-                { id: "pipeline", label: "资产管线" },
-                { id: "accounts", label: "账号权限" },
-                { id: "backup", label: "备份恢复" },
+                { id: "billing", label: t("计费") },
+                { id: "pipeline", label: t("资产管线") },
+                { id: "oar", label: "OpenSim OAR 导入 / Import" },
+                { id: "accounts", label: t("账号权限") },
+                { id: "backup", label: t("备份恢复") },
               ] as Array<{ id: AdminTab; label: string }>
             ).map((item) => (
               <button
@@ -406,7 +425,7 @@ export function AdminConsoleApp() {
             }}
           >
             <h2 style={{ margin: "0 0 6px", fontSize: 18, color: "#0f172a" }}>
-              {authMode === "login" ? "系统管理员登录" : "初始化系统管理员"}
+              {authMode === "login" ? t("系统管理员登录") : t("初始化系统管理员")}
             </h2>
             <p style={{ margin: "0 0 16px", fontSize: 12, color: "#94a3b8", lineHeight: 1.5 }}>
               此管理页与玩家入口完全物理隔离，仅允许具备 <strong>admin</strong> 权限的系统管理员登录操作 Sim 与账号权限。
@@ -422,7 +441,7 @@ export function AdminConsoleApp() {
                   setAuthMode("login");
                 }}
               >
-                管理员登录
+                {t("管理员登录")}
               </button>
               <button
                 type="button"
@@ -434,7 +453,7 @@ export function AdminConsoleApp() {
                   setAuthMode("init-admin");
                 }}
               >
-                创建管理员账号
+                {t("创建管理员账号")}
               </button>
               <button
                 type="button"
@@ -446,7 +465,7 @@ export function AdminConsoleApp() {
                   setAuthMode("reset-password");
                 }}
               >
-                邮箱重置密码
+                {t("邮箱重置密码")}
               </button>
             </div>
 
@@ -612,6 +631,7 @@ export function AdminConsoleApp() {
                   { id: "sims", label: `🗺️ Sim / Skybox 管理 (${customSims.length})` },
                   { id: "billing", label: "💰 空间与流量计费" },
                   { id: "pipeline", label: "🚀 渲染管线与高模资产 (GLB/KTX2)" },
+                  { id: "oar", label: "🗺️ OpenSim OAR 导入 / Import" },
                   { id: "accounts", label: `👥 账号与权限 (${accounts.length})` },
                   { id: "backup", label: "💾 备份与跨文件同步" },
                 ] as const
@@ -644,7 +664,7 @@ export function AdminConsoleApp() {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>免费试用期策略（未付费 Creator）</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{t("免费试用期策略（未付费 Creator）")}</div>
                     <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
                       管理员与付费 Creator 场景永不清理；已累计清理 {cleanupLogs.length} 个到期试用场景。
                     </div>
@@ -697,7 +717,7 @@ export function AdminConsoleApp() {
                         cursor: "pointer",
                       }}
                     >
-                      立即扫描清理
+                      {t("立即扫描清理")}
                     </button>
                     <button
                       type="button"
@@ -714,7 +734,7 @@ export function AdminConsoleApp() {
                         cursor: "pointer",
                       }}
                     >
-                      + 创建新场景
+                      + {t("创建新场景")}
                     </button>
                   </div>
                 </section>
@@ -736,7 +756,7 @@ export function AdminConsoleApp() {
                   </p>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>创建类型</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("创建类型")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                         <button
                           type="button"
@@ -791,7 +811,7 @@ export function AdminConsoleApp() {
                     />
                     <div>
                       <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>
-                        归属部署用户（用于月度空间与流量计费）
+                        {t("归属部署用户（用于月度空间与流量计费）")}
                       </div>
                       <select
                         className="auth-input"
@@ -808,7 +828,7 @@ export function AdminConsoleApp() {
                       </select>
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>海洋开关 (Ocean)</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("海洋开关 (Ocean)")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                         <button
                           type="button"
@@ -830,7 +850,7 @@ export function AdminConsoleApp() {
                     </div>
                     {simKind === "skybox" && (
                       <div>
-                        <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>Skybox 高度锚点 (m)</div>
+                        <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("Skybox 高度锚点 (m)")}</div>
                         <div style={{ display: "flex", gap: 6 }}>
                           {([300, 500, 1000] as const).map((h) => (
                             <button
@@ -847,7 +867,7 @@ export function AdminConsoleApp() {
                       </div>
                     )}
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>区域尺寸</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("区域尺寸")}</div>
                       <div style={{ display: "flex", gap: 6 }}>
                         {([256, 512, 1024] as const).map((sz) => (
                           <button
@@ -863,7 +883,7 @@ export function AdminConsoleApp() {
                       </div>
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>初始地形</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("初始地形")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                         {(
                           [
@@ -886,7 +906,7 @@ export function AdminConsoleApp() {
                       </div>
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>场景渲染模板</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("场景渲染模板")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
                         <button
                           type="button"
@@ -1127,6 +1147,81 @@ export function AdminConsoleApp() {
               />
             )}
 
+            {activeTab === "oar" && (
+              <section style={{ padding: 18, borderRadius: 14, background: "rgba(15, 23, 42, 0.82)", border: "1px solid rgba(148, 163, 184, 0.22)", display: "flex", flexDirection: "column", gap: 12 }}>
+                <div>
+                  <h2 style={{ margin: "0 0 6px", fontSize: 16, color: "#f8fafc" }}>{"OpenSim OAR 区域归档导入 / Region Archive Import"}</h2>
+                  <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: "#94a3b8" }}>
+                    {"管理员可检查 OAR 归档并暂存到所选 Sim 的本机档案库 / Inspect and stage an OAR for the selected Sim in this browser。不会上传服务器或覆盖线上区域 / No cloud upload or live-region replacement。"}
+                  </p>
+                </div>
+                <label style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 520, color: "#cbd5e1", fontSize: 12 }}>
+                  {"目标 Sim / Target region"}
+                  <select value={oarTargetSimId} onChange={(event) => setOarTargetSimId(event.target.value)} disabled={customSims.length === 0}
+                    style={{ minHeight: 40, borderRadius: 8, padding: "8px 10px", background: "#0f172a", color: "#f8fafc", border: "1px solid #475569" }}>
+                    {customSims.length === 0 && <option value="">暂无可选 Sim</option>}
+                    {customSims.map((sim) => <option key={sim.id} value={sim.id}>{sim.title} · {sim.id}</option>)}
+                  </select>
+                </label>
+                {customSims.length > 0 && oarTargetSimId ? (
+                  <OpenSimOarImportPanel
+                    mode="admin"
+                    targetLabel={customSims.find((sim) => sim.id === oarTargetSimId)?.title ?? oarTargetSimId}
+                    onImport={async (archive, file) => {
+                      if (storedOarArchives.some((item) => item.simId === oarTargetSimId) &&
+                          !window.confirm("该 Sim 已有暂存的 OAR 归档。继续将替换原归档，是否继续？")) {
+                        throw new Error("已取消：保留现有 OAR 归档。");
+                      }
+                      const saved = await saveOpenSimOarForSim(oarTargetSimId, file, {
+                        regionName: archive.regionName,
+                        objectXmlCount: archive.objectXmlFiles.length,
+                        terrainFileCount: archive.terrainFiles.length,
+                        assetFileCount: archive.assetFiles.length,
+                      });
+                      await refreshOarArchives();
+                      setNotice(`📦 已将 ${saved.fileName} 暂存到 ${saved.simId} 的本机 OAR 档案库。此归档尚未部署到云端区域。`);
+                    }}
+                  />
+                ) : (
+                  <p style={{ color: "#fbbf24", fontSize: 12 }}>{"请先创建至少一个 Sim / Create a Sim before choosing an OAR import target。"}</p>
+                )}
+                {oarTargetSimId && (
+                  <div style={{ borderTop: "1px solid rgba(148,163,184,.22)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <h3 style={{ margin: 0, fontSize: 13, color: "#e2e8f0" }}>已暂存 OAR 归档 / Staged OAR archive</h3>
+                    {storedOarArchives.filter((item) => item.simId === oarTargetSimId).length === 0 ? (
+                      <p style={{ margin: 0, color: "#94a3b8", fontSize: 11 }}>当前 Sim 尚无本机暂存归档 / No staged archive for this Sim.</p>
+                    ) : storedOarArchives.filter((item) => item.simId === oarTargetSimId).map((item) => (
+                      <div key={item.simId} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 10, borderRadius: 9, background: "rgba(30,41,59,.72)" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ color: "#f8fafc", fontSize: 12, fontWeight: 700, overflowWrap: "anywhere" }}>{item.fileName}</div>
+                          <div style={{ color: "#94a3b8", fontSize: 10, marginTop: 3 }}>
+                            {item.regionName || "Region name unavailable"} · {item.objectXmlCount} objects · {item.terrainFileCount} terrain files · {item.assetFileCount} assets
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button type="button" className="filter" style={{ fontSize: 11 }} onClick={async () => {
+                            const stored = await downloadStoredOpenSimOar(item.simId);
+                            if (!stored) return;
+                            const url = URL.createObjectURL(stored.blob);
+                            const link = document.createElement("a");
+                            link.href = url;
+                            link.download = stored.fileName;
+                            link.click();
+                            URL.revokeObjectURL(url);
+                          }}>下载 / Download</button>
+                          <button type="button" className="filter" style={{ fontSize: 11 }} onClick={async () => {
+                            if (!window.confirm("删除本机暂存的 OAR 归档？此操作不会影响线上 Sim。")) return;
+                            await deleteStoredOpenSimOar(item.simId);
+                            await refreshOarArchives();
+                          }}>删除 / Delete</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
             {activeTab === "accounts" && (
               <section
                 style={{
@@ -1136,7 +1231,7 @@ export function AdminConsoleApp() {
                   border: "1px solid rgba(148, 163, 184, 0.22)",
                 }}
               >
-                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>账号与角色权限管理</h2>
+                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>{t("账号与角色权限管理")}</h2>
                 {accounts.length === 0 ? (
                   <p style={{ fontSize: 13, color: "#94a3b8" }}>当前本地暂无已注册账号。</p>
                 ) : (
@@ -1211,7 +1306,7 @@ export function AdminConsoleApp() {
                   border: "1px solid rgba(148, 163, 184, 0.22)",
                 }}
               >
-                <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>全站数据备份与跨文件同步</h2>
+                <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("全站数据备份与跨文件同步")}</h2>
                 <p style={{ margin: "0 0 14px", fontSize: 12, color: "#94a3b8", lineHeight: 1.6 }}>
                   同域名部署下（例如 <code>/admin.html</code> 与 <code>/index.html</code>），管理后台创建的 Sim 会自动实时同步到玩家大厅。
                   如果是在本地打开两个独立单文件 HTML（<code>world-admin-console.html</code> 与 <code>world-viewer-live-debug.html</code>），请在此导出 <code>.worldbackup.json</code> 并在玩家端登录弹窗中一键恢复。

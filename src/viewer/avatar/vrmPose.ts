@@ -28,7 +28,8 @@ export function computeProceduralPose(
   reducedMotion = false,
 ): HumanoidPoseMap {
   const motionScale = reducedMotion ? 0.25 : 1;
-  const breath = Math.sin(elapsedSec * 1.9) * 0.025 * motionScale;
+  // Slightly irregular breathing avoids the mechanical metronome feel of a fixed sine wave.
+  const breath = (Math.sin(elapsedSec * 1.82) * 0.019 + Math.sin(elapsedSec * 0.91 + 0.7) * 0.006) * motionScale;
 
   if (gesture === "walk" || gesture === "run") {
     const freq = gesture === "run" ? 9.5 : 6.2;
@@ -114,6 +115,39 @@ export function computeProceduralPose(
       rightUpperLeg: { x: 0.18 - hover, y: 0, z: 0 },
       leftLowerLeg: { x: 0.14, y: 0, z: 0 },
       rightLowerLeg: { x: 0.42, y: 0, z: 0 },
+    };
+  }
+
+  if (gesture === "crouch") {
+    return {
+      spine: { x: 0.18 + breath, y: 0, z: 0 },
+      chest: { x: 0.08, y: 0, z: 0 },
+      head: { x: -0.08, y: 0, z: 0 },
+      leftUpperArm: { x: -0.18, y: 0, z: 0.92 },
+      rightUpperArm: { x: -0.18, y: 0, z: -0.92 },
+      leftLowerArm: { x: -0.38, y: 0, z: 0 },
+      rightLowerArm: { x: -0.38, y: 0, z: 0 },
+      leftUpperLeg: { x: -0.72, y: 0.04, z: 0 },
+      rightUpperLeg: { x: -0.72, y: -0.04, z: 0 },
+      leftLowerLeg: { x: 1.28, y: 0, z: 0 },
+      rightLowerLeg: { x: 1.28, y: 0, z: 0 },
+    };
+  }
+
+  if (gesture === "hover") {
+    const drift = Math.sin(elapsedSec * 2.2) * 0.035 * motionScale;
+    return {
+      spine: { x: -0.04 + breath, y: 0, z: drift },
+      chest: { x: -0.02, y: 0, z: -drift * 0.5 },
+      head: { x: -0.04, y: 0, z: 0 },
+      leftUpperArm: { x: 0.08, y: 0, z: 0.86 },
+      rightUpperArm: { x: 0.08, y: 0, z: -0.86 },
+      leftLowerArm: { x: -0.12, y: 0, z: 0 },
+      rightLowerArm: { x: -0.12, y: 0, z: 0 },
+      leftUpperLeg: { x: 0.08 + drift, y: 0, z: 0 },
+      rightUpperLeg: { x: 0.08 - drift, y: 0, z: 0 },
+      leftLowerLeg: { x: 0.16, y: 0, z: 0 },
+      rightLowerLeg: { x: 0.16, y: 0, z: 0 },
     };
   }
 
@@ -250,33 +284,77 @@ export function computeProceduralPose(
     };
   }
 
-  // Default relaxed idle A-pose
+  // Default relaxed idle with slow weight shifts, tiny shoulder settling and head-roll micro-motion.
+  const weightShift = Math.sin(elapsedSec * 0.37 + 0.8) * 0.018 * motionScale;
+  const idleSway = Math.sin(elapsedSec * 0.53) * 0.012 * motionScale;
   return {
-    spine: { x: breath, y: 0, z: 0 },
-    chest: { x: breath * 0.8, y: 0, z: 0 },
-    head: { x: -breath * 0.5, y: Math.sin(elapsedSec * 0.6) * 0.06 * motionScale, z: 0 },
-    leftUpperArm: { x: 0, y: 0, z: 1.18 + breath * 0.5 },
-    rightUpperArm: { x: 0, y: 0, z: -1.18 - breath * 0.5 },
+    spine: { x: breath, y: idleSway, z: weightShift },
+    chest: { x: breath * 0.8, y: -idleSway * 0.55, z: weightShift * 0.45 },
+    head: { x: -breath * 0.5, y: Math.sin(elapsedSec * 0.6) * 0.06 * motionScale, z: Math.sin(elapsedSec * 0.29 + 1.4) * 0.018 * motionScale },
+    leftUpperArm: { x: Math.sin(elapsedSec * 0.43) * 0.012 * motionScale, y: 0, z: 1.18 + breath * 0.5 + weightShift * 0.25 },
+    rightUpperArm: { x: Math.sin(elapsedSec * 0.43 + 1.2) * 0.012 * motionScale, y: 0, z: -1.18 - breath * 0.5 - weightShift * 0.25 },
     leftLowerArm: { x: -0.08, y: 0, z: 0 },
     rightLowerArm: { x: -0.08, y: 0, z: 0 },
-    leftUpperLeg: { x: 0, y: 0, z: 0 },
-    rightUpperLeg: { x: 0, y: 0, z: 0 },
+    leftUpperLeg: { x: weightShift * 0.3, y: 0, z: 0 },
+    rightUpperLeg: { x: -weightShift * 0.3, y: 0, z: 0 },
     leftLowerLeg: { x: 0, y: 0, z: 0 },
     rightLowerLeg: { x: 0, y: 0, z: 0 },
   };
 }
 
 /**
- * Computes a natural eye-blink weight in [0, 1] every ~4 seconds.
+ * Deterministic pseudo-random blink schedule. Irregular intervals and occasional
+ * short double blinks feel less synthetic while remaining reproducible per avatar.
  */
 export function computeAutoBlinkWeight(elapsedSec: number): number {
-  const cycle = elapsedSec % 4.2;
-  if (cycle > 3.95 && cycle < 4.12) {
-    const t = (cycle - 3.95) / 0.17;
-    return Math.sin(t * Math.PI);
-  }
-  return 0;
+  const interval = 4.7;
+  const cycleIndex = Math.floor(elapsedSec / interval);
+  const local = elapsedSec - cycleIndex * interval;
+  const random01 = (seed: number) => {
+    const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+    return value - Math.floor(value);
+  };
+  const start = 1.1 + random01(cycleIndex + 1) * 2.7;
+  const duration = 0.105 + random01(cycleIndex + 19) * 0.055;
+  const primary = blinkEnvelope(local, start, duration);
+  const doubleBlink = random01(cycleIndex + 7) > 0.78
+    ? blinkEnvelope(local, start + duration + 0.095, duration * 0.82)
+    : 0;
+  return Math.max(primary, doubleBlink);
 }
+
+function blinkEnvelope(time: number, start: number, duration: number): number {
+  const t = (time - start) / duration;
+  if (t <= 0 || t >= 1) return 0;
+  return Math.sin(t * Math.PI);
+}
+
+/**
+ * Small, quick gaze jumps that settle back to center between saccades.
+ * Returned values are radians (pitch, yaw) for normalized eye bones.
+ */
+export function computeEyeSaccadeOffset(elapsedSec: number, reducedMotion = false): { pitch: number; yaw: number } {
+  if (reducedMotion) return { pitch: 0, yaw: 0 };
+  const interval = 3.35;
+  const index = Math.floor(elapsedSec / interval);
+  const local = elapsedSec - index * interval;
+  const random01 = (seed: number) => {
+    const value = Math.sin(seed * 91.7 + 17.3) * 24634.6345;
+    return value - Math.floor(value);
+  };
+  const start = 0.45 + random01(index + 3) * 2.2;
+  const duration = 0.11 + random01(index + 11) * 0.07;
+  const t = (local - start) / duration;
+  if (t <= 0 || t >= 1) return { pitch: 0, yaw: 0 };
+  const envelope = Math.sin(t * Math.PI);
+  const direction = random01(index + 23) > 0.5 ? 1 : -1;
+  return {
+    pitch: (random01(index + 31) - 0.5) * 0.055 * envelope,
+    yaw: direction * (0.035 + random01(index + 41) * 0.07) * envelope,
+  };
+}
+
+const smoothedExpressionWeights = new WeakMap<VRM, Partial<Record<AvatarExpressionPreset, number>>>();
 
 /**
  * Applies procedural pose, expression preset, and auto-blink directly to a VRM instance.
@@ -287,6 +365,7 @@ export function applyVrmProceduralFrame(
   expression: AvatarExpressionPreset,
   elapsedSec: number,
   reducedMotion = false,
+  deltaSec = 1 / 60,
 ): void {
   const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
   const isVrm1 = vrm.meta?.metaVersion === "1";
@@ -307,11 +386,26 @@ export function applyVrmProceduralFrame(
     }
   }
 
+  const saccade = computeEyeSaccadeOffset(elapsedSec, reducedMotion);
+  for (const eyeName of ["leftEye", "rightEye"] as const) {
+    const eye = humanoid?.getNormalizedBoneNode(eyeName);
+    if (eye) {
+      eye.rotation.x = saccade.pitch;
+      eye.rotation.y = saccade.yaw;
+    }
+  }
+
   const exprManager = vrm.expressionManager;
   if (exprManager) {
+    const current = smoothedExpressionWeights.get(vrm) ?? {};
+    const alpha = 1 - Math.exp(-Math.max(0, deltaSec) * 11.5);
     for (const preset of EXPRESSION_PRESETS) {
-      exprManager.setValue(preset as VRMExpressionPresetName, preset === expression ? 1 : 0);
+      const target = preset === expression ? 1 : 0;
+      const next = (current[preset] ?? (preset === "neutral" ? 1 : 0)) + (target - (current[preset] ?? (preset === "neutral" ? 1 : 0))) * alpha;
+      current[preset] = next;
+      exprManager.setValue(preset as VRMExpressionPresetName, next);
     }
+    smoothedExpressionWeights.set(vrm, current);
     const blinkWeight = reducedMotion ? 0 : computeAutoBlinkWeight(elapsedSec);
     exprManager.setValue("blink" as VRMExpressionPresetName, blinkWeight);
   }

@@ -10,6 +10,7 @@ import {
   preloadSlBvhClip,
   sampleSlBvhQuaternions,
 } from "./core/slBvhLoader";
+import { isSlGestureLooped } from "./core/slInternalAnimations";
 import { computeProceduralPose } from "./vrmPose";
 import type { VrmLiveFaceState } from "./expressionPackLibrary";
 import {
@@ -999,13 +1000,13 @@ export function applySlBentoPoseFrame(
   const isBuiltinDownArms = rig.source === "builtin-bento";
   const isZUpCollada = rig.source === "local-asset" || rig.source === "github-dae";
 
-  if (isZUpCollada) {
+  if (isZUpCollada || isBuiltinDownArms) {
     preloadCoreSlAnimations();
     const bvhClip = getCachedSlBvhClip(gesture);
     if (!bvhClip) {
       void preloadSlBvhClip(gesture);
     } else {
-      const bvhQuats = sampleSlBvhQuaternions(bvhClip, reducedMotion ? elapsedSec * 0.25 : elapsedSec, "sl-zup");
+      const bvhQuats = sampleSlBvhQuaternions(bvhClip, reducedMotion ? elapsedSec * 0.25 : elapsedSec, "sl-zup", isSlGestureLooped(gesture));
       const faceW = liveFace?.activeWeight ?? 0;
       for (const [id, q] of Object.entries(bvhQuats) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
         if (id === "pelvis") continue;
