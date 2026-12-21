@@ -142,5 +142,13 @@ describe("unified inventory move API", () => {
     expect(url).toBe("https://api.example.test/api/inventory/unified/inrealm-decor/decor-id");
     expect(init.method).toBe("PATCH");
     expect(JSON.parse(String(init.body))).toEqual({ folderId: "trash-folder" });
+
+    await moveUnifiedInventoryItem("skin", "mh-custom-skin-123456", "skins-folder", {
+      baseUrl: "https://api.example.test",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    const [skinUrl, skinInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(skinUrl).toBe("https://api.example.test/api/inventory/unified/skin/mh-custom-skin-123456");
+    expect(skinInit.method).toBe("PATCH");
   });
 });
