@@ -206,7 +206,6 @@ export function ObjectEditPanel({
   const [selectedInventoryId, setSelectedInventoryId] = useState<string | null>(null);
   const [batchCopyPermission, setBatchCopyPermission] = useState(true);
   const [batchModifyPermission, setBatchModifyPermission] = useState(true);
-  const [batchTransferPermission, setBatchTransferPermission] = useState(true);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
 
   // Live numeric drafts for Position / Size / Rotation
@@ -1712,7 +1711,7 @@ export function ObjectEditPanel({
               <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
                 <label><input type="checkbox" checked={batchCopyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchCopyPermission(e.target.checked)} /> 复制</label>
                 <label><input type="checkbox" checked={batchModifyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchModifyPermission(e.target.checked)} /> 修改</label>
-                <label title="跨账户转移接口尚未接入"><input type="checkbox" checked={batchTransferPermission} disabled /> 转移（服务端待接入）</label>
+                <label title="跨账户转移接口尚未接入"><input type="checkbox" defaultChecked disabled /> 转移（服务端待接入）</label>
               </div>
               <button type="button" style={SL_BTN_STYLE} disabled={!inventoryItems.length} onClick={applyBatchInventoryPermissions}>应用批量权限</button>
             </div>
