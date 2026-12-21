@@ -10,7 +10,7 @@ import {
 describe("SL default avatar motion", () => {
   it("rotates through four stand slots without repeating the current slot", () => {
     expect(chooseNextStandIndex(0, () => 0)).toBe(1);
-    expect(chooseNextStandIndex(3, () => 0.99)).toBe(3);
+    expect(chooseNextStandIndex(3, () => 0.99)).toBe(2);
     expect(chooseNextStandIndex(2, () => 0.1)).not.toBe(2);
   });
 
@@ -38,7 +38,7 @@ describe("SL default avatar motion", () => {
       airborne: true, verticalVelocity: 1, verticalDisplacement: 0.1,
       horizontalSpeed: 0, previousPhase: "grounded",
     })).toBe("takeoff");
-    expect(flightPhaseToDefaultMotion("ascending")).toBe("hover-up");
+    expect(resolveSlFlightPhase({\n      airborne: true, verticalVelocity: 0, verticalDisplacement: 3,\n      horizontalSpeed: 0, previousPhase: "ascending",\n    })).toBe("hover");\n    expect(flightPhaseToDefaultMotion("ascending")).toBe("hover-up");
     expect(flightPhaseToDefaultMotion("hover")).toBe("fly-slow");
     expect(flightPhaseToDefaultMotion("descending")).toBe("hover-down");
     expect(flightPhaseToDefaultMotion("landing")).toBe("soft-land");
