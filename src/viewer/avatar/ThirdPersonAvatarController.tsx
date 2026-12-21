@@ -21,7 +21,7 @@ import {
 } from "../physics/bounds";
 import type { AvatarAccessoryId, OutfitThemeId } from "./freeAvatarCatalogue";
 import { VrmAvatar } from "./VrmAvatar";
-import { flightPhaseToDefaultMotion, resolveSlFlightPhase } from "./core/slDefaultMotion";
+import { chooseNextStandIndex, flightPhaseToDefaultMotion, resolveSlFlightPhase } from "./core/slDefaultMotion";
 
 export interface ThirdPersonAvatarControllerProps {
   active: boolean;
@@ -103,7 +103,7 @@ export function ThirdPersonAvatarController({
   const flightPhaseRef = useRef<import("./core/slDefaultMotion").SlFlightPhase>("grounded");
   const verticalVelocityRef = useRef(0);
   const landingUntilRef = useRef(0);
-  const [flightGesture, setFlightGesture] = useState<AvatarGesturePreset | null>(null);
+  const [flightGesture, setFlightGesture] = useState<AvatarGesturePreset | null>(null);\n  const [standVariant, setStandVariant] = useState(0);\n  const nextStandAtRef = useRef(0);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
 
   const forwardVec = useRef(new THREE.Vector3());
