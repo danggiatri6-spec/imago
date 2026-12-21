@@ -726,6 +726,16 @@ const translations: Record<string, string> = {
   "✨ Create": "✨ 创造",
   "My Scenes": "我的场景",
   "Create New Scene": "创建新场景",
+  "Log out": "退出登录",
+  "Sign in": "登录",
+  "Sign up": "注册",
+  "Create account": "注册新账号",
+  "Admin Console": "管理后台",
+  "Admin": "管理员",
+  "Explorer": "探索者",
+  "✨ Create": "✨ 创造",
+  "My Scenes": "我的场景",
+  "Create New Scene": "创建新场景"
 };
 
 const bilingualChineseOverrides: Record<string, string> = {

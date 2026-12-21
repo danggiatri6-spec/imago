@@ -631,7 +631,7 @@ export default function App() {
               {sessionUser.displayName} · {sessionUser.role === "admin" ? t("Admin") : sessionUser.role === "creator" ? t("Creators") : t("Explorer")}
             </span>
             <button type="button" className="connect" onClick={handleSignOut}>
-              退出登录
+              {t("Log out")}
             </button>
           </div>
         ) : (

@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { getPieMoreSectors, getPieSectors, getPieSubmenuSectors, isPieSectorLocked, type PieTargetType } from "./slMenuSchema";
+import { getMenuLabel, getPieMoreSectors, getPieSectors, getPieSubmenuSectors, isPieSectorLocked, type PieTargetType } from "./slMenuSchema";
 
 const TARGETS: PieTargetType[] = ["self", "attachment_self", "avatar_other", "attachment_other", "object", "terrain", "mute_particle"];
 
 describe("Firestorm-compatible fixed eight-sector menus", () => {
+  it("renders top-level menu labels in Chinese-English bilingual mode", () => {
+    expect(getMenuLabel({ label: "Avatar 化身" }, "bi")).toBe("化身 / Avatar");
+    expect(getMenuLabel({ label: "个人资料 Profile" }, "bi")).toBe("个人资料 / Profile");
+    expect(getMenuLabel({ label: "Avatar 化身" }, "zh-CN")).toBe("化身");
+    expect(getMenuLabel({ label: "Avatar 化身" }, "en")).toBe("Avatar");
+  });
+
   it("keeps exactly eight 45-degree positions for every target menu", () => {
     for (const target of TARGETS) {
       expect(getPieSectors(target)).toHaveLength(8);
