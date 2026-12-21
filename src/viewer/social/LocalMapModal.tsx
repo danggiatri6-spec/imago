@@ -236,7 +236,7 @@ export function LocalMapModal({
               setZoom((z) => (z < 2 ? 3 : z));
             }}
           >
-            定位到我
+            {t("Locate Me")}
           </button>
           <button
             type="button"
@@ -247,7 +247,7 @@ export function LocalMapModal({
               setZoom(1);
             }}
           >
-            全景
+            {t("Overview")}
           </button>
         </div>
 
