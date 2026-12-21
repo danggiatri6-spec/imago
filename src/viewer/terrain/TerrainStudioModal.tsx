@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { t } from "../../i18n";
 import * as THREE from "three";
 import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
@@ -44,21 +45,21 @@ const MAX_HISTORY_STEPS = 30;
 const GRID_RES = 512; // 512×512 procedural generation and preview heightfield
 
 const STAMP_LABELS: Array<{ id: TerrainStampKind; label: string; icon: string }> = [
-  { id: "mountain", label: "主峰", icon: "⛰" },
-  { id: "hill", label: "丘陵", icon: "🌄" },
-  { id: "plateau", label: "平顶建地", icon: "🏗" },
-  { id: "lake", label: "湖泊凹坑", icon: "💧" },
-  { id: "bay", label: "海湾港口", icon: "🌊" },
-  { id: "valley", label: "峡谷", icon: "🏞" },
+  { id: "mountain", label: "Main Peak", icon: "⛰" },
+  { id: "hill", label: "Hills", icon: "🌄" },
+  { id: "plateau", label: "Flat Building Plateau", icon: "🏗" },
+  { id: "lake", label: "Lake Basin", icon: "💧" },
+  { id: "bay", label: "Bay Harbor", icon: "🌊" },
+  { id: "valley", label: "Canyon", icon: "🏞" },
 ];
 
 const BRUSH_TOOLS: Array<{ id: "raise" | "lower" | "flatten" | "smooth" | "roughen" | "revert"; label: string }> = [
-  { id: "raise", label: "抬高" },
-  { id: "lower", label: "降低" },
-  { id: "flatten", label: "推平" },
-  { id: "smooth", label: "平滑" },
-  { id: "roughen", label: "噪点" },
-  { id: "revert", label: "还原" },
+  { id: "raise", label: "Raise" },
+  { id: "lower", label: "Lower" },
+  { id: "flatten", label: "Flatten" },
+  { id: "smooth", label: "Smooth" },
+  { id: "roughen", label: "Roughen" },
+  { id: "revert", label: "Reset" },
 ];
 
 function heightColorRgb(h: number, seaLevel: number, slopeDeg: number, slopeThresholdDeg: number): [number, number, number] {
@@ -187,7 +188,7 @@ export function TerrainStudioModal({
           if (typeof parsed.seed === "number") setSeed(parsed.seed);
           if (typeof parsed.islandCount === "number") setIslandCount(parsed.islandCount);
           if (typeof parsed.mountainRangeCount === "number") setMountainRangeCount(parsed.mountainRangeCount);
-          setStatusNotice("已载入上次保存的大地形数据");
+          setStatusNotice("Loaded the previously saved terrain data");
           setRenderTick((t) => t + 1);
           return;
         }
@@ -406,7 +407,7 @@ export function TerrainStudioModal({
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     } catch {
-      setStatusNotice("当前浏览器无法初始化 WebGL，无法显示真实 3D 地形预览。");
+      setStatusNotice("This browser could not initialize WebGL, so the real 3D terrain preview is unavailable.");
       return;
     }
 
@@ -611,7 +612,7 @@ export function TerrainStudioModal({
         const localLevel = sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, world.x, world.z) + Math.abs(stampAmplitude) * 0.55;
         const lake: LakeWaterBody = {
           id: `lake-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-          name: `湖泊 #${waterSystem.lakes.length + 1}`,
+          name: `Lakes #${waterSystem.lakes.length + 1}`,
           centerX: world.x,
           centerZ: world.z,
           radiusX: stampDiameter / 2,
@@ -622,9 +623,9 @@ export function TerrainStudioModal({
           opacity: 0.85,
         };
         setWaterSystem((prev) => ({ ...prev, lakes: [...prev.lakes, lake] }));
-        setStatusNotice(`已盖印湖泊并自动创建独立湖面（水位 ${lake.waterLevelY}m）`);
+        setStatusNotice(`已盖印Lakes并自动创建独立湖面（水位 ${lake.waterLevelY}m）`);
       } else {
-        setStatusNotice(`已盖印「${STAMP_LABELS.find((s) => s.id === stampKind)?.label ?? stampKind}」`);
+        setStatusNotice(`${t("Stamped")} ${t(STAMP_LABELS.find((s) => s.id === stampKind)?.label ?? stampKind)}`);
       }
       setRenderTick((t) => t + 1);
     } else if (toolMode === "region") {
@@ -670,7 +671,7 @@ export function TerrainStudioModal({
     pushSnapshot();
     heightsRef.current = offsetTerrainHeightfield(heightsRef.current, delta);
     setRenderTick((tick) => tick + 1);
-    setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
+    setStatusNotice(`The entire terrain was ${direction > 0 ? "Raise" : "Lower"} ${amount.toFixed(1)} m; sea level is unchanged. This action can be undone.`);
   };
   const handleSaveAndClose = () => {
     try {
@@ -711,10 +712,10 @@ export function TerrainStudioModal({
       } else {
         heightsRef.current = await importGrayscaleImageToHeightfield(file, GRID_RES, 48, seaLevel - 8);
       }
-      setStatusNotice(`已导入高度图：${file.name}`);
+      setStatusNotice(`Heightmap imported: ${file.name}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
-      setStatusNotice(err instanceof Error ? err.message : "导入高度图失败");
+      setStatusNotice(err instanceof Error ? err.message : "Heightmap import failed");
     }
   };
 
@@ -722,7 +723,7 @@ export function TerrainStudioModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Terrain Studio 大面积土地编辑工作台"
+      aria-label={t("Terrain Studio Large-Area Land Editing Workspace")}
       style={{
         position: "fixed",
         inset: 0,
@@ -757,9 +758,9 @@ export function TerrainStudioModal({
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {(
             [
-              { id: "2d", label: "上帝视角 · 俯视" },
-              { id: "3d", label: "3D 地貌效果" },
-              { id: "split", label: "双屏联动" },
+              { id: "2d", label: "Top-Down View" },
+              { id: "3d", label: "3D Terrain Preview" },
+              { id: "split", label: "Split View" },
             ] as const
           ).map((m) => (
             <button
@@ -769,7 +770,7 @@ export function TerrainStudioModal({
               style={{ fontSize: 11, padding: "5px 10px" }}
               onClick={() => setViewMode(m.id)}
             >
-              {m.label}
+              {t(m.label)}
             </button>
           ))}
           <button
@@ -778,22 +779,22 @@ export function TerrainStudioModal({
             style={{ fontSize: 11, padding: "5px 10px" }}
             onClick={() => setOceanPreview((v) => !v)}
           >
-            {oceanPreview ? "海平面：开" : "海平面：关"}
+            {oceanPreview ? "Ocean: On" : "Ocean: Off"}
           </button>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <button type="button" className="filter" style={{ fontSize: 11 }} disabled={historyMeta.undo === 0} onClick={handleUndo}>
-            撤销 ({historyMeta.undo})
+            Undo ({historyMeta.undo})
           </button>
           <button type="button" className="filter" style={{ fontSize: 11 }} disabled={historyMeta.redo === 0} onClick={handleRedo}>
-            重做 ({historyMeta.redo})
+            Redo ({historyMeta.redo})
           </button>
           <button type="button" className="filter" style={{ fontSize: 11 }} onClick={onClose}>
-            放弃改动
+            Discard Changes
           </button>
           <button type="button" className="primary" style={{ fontSize: 12, padding: "6px 14px" }} onClick={handleSaveAndClose}>
-            应用地形并保存
+            Apply Terrain & Save
           </button>
         </div>
       </header>
@@ -815,7 +816,7 @@ export function TerrainStudioModal({
           }}
         >
           <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>1. 宏观生成与高度图</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>1. Terrain Generation & Heightmap</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", gap: 6 }}>
                 <select
@@ -824,11 +825,11 @@ export function TerrainStudioModal({
                   onChange={(e) => setPreset(e.target.value as TerrainPreset)}
                   style={{ flex: 1, fontSize: 11 }}
                 >
-                  <option value="archipelago">群岛 Archipelago</option>
-                  <option value="island">单体海岛</option>
-                  <option value="flat-sandbox">平坦沙盒</option>
-                  <option value="coastal-bay">海岸港湾</option>
-                  <option value="alpine-valley">山林峡谷</option>
+                  <option value="archipelago">Archipelago</option>
+                  <option value="island">Single Island</option>
+                  <option value="flat-sandbox">Flat Sandbox</option>
+                  <option value="coastal-bay">Coastal Bay</option>
+                  <option value="alpine-valley">山林Canyon</option>
                 </select>
                 <button
                   type="button"
@@ -839,35 +840,35 @@ export function TerrainStudioModal({
                     const next = buildPresetHeightfield(GRID_RES, terrainSize, preset, seed, islandCount, mountainRangeCount);
                     baselineRef.current = new Float32Array(next);
                     heightsRef.current = next;
-                    setStatusNotice(`预览已生成：${preset} · Seed ${seed} · ${islandCount}岛 / ${mountainRangeCount}山脉 · ${GRID_RES}²`);
+                    setStatusNotice(`Terrain preview generated: ${preset} · Seed ${seed} · ${islandCount}islands / ${mountainRangeCount}mountain ranges · ${GRID_RES}²`);
                     setRenderTick((t) => t + 1);
                   }}
                 >
-                  生成预览
+                  Generate Preview
                 </button>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
-                  世界种子
+                  World Seed
                   <input className="filter" type="number" value={seed} onChange={(e) => setSeed(Math.max(0, Math.floor(Number(e.target.value) || 0)))} style={{ width: "100%", marginTop: 4 }} />
                 </label>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
-                  分辨率
+                  Resolution
                   <input className="filter" value="512 × 512" readOnly style={{ width: "100%", marginTop: 4 }} />
                 </label>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
-                  海岛数量：{islandCount}
+                  海islands数量：{islandCount}
                   <input type="range" min={1} max={20} value={islandCount} onChange={(e) => setIslandCount(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
-                  山脉数量：{mountainRangeCount}
+                  mountain ranges数量：{mountainRangeCount}
                   <input type="range" min={0} max={8} value={mountainRangeCount} onChange={(e) => setMountainRangeCount(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
               </div>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => importInputRef.current?.click()}>
-                导入 PNG/.raw
+                Import PNG/.raw
               </button>
               <button
                 type="button"
@@ -879,10 +880,10 @@ export function TerrainStudioModal({
                   a.href = url;
                   a.download = `${simTitle}-heightmap.png`;
                   a.click();
-                  setStatusNotice("已导出灰度 PNG 高度图");
+                  setStatusNotice("Grayscale PNG heightmap exported");
                 }}
               >
-                导出 PNG
+                Export PNG
               </button>
               <button
                 type="button"
@@ -897,7 +898,7 @@ export function TerrainStudioModal({
                   a.download = `${simTitle}.raw`;
                   a.click();
                   setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  setStatusNotice("已导出 SL .raw 高度图");
+                  setStatusNotice("SL .raw heightmap exported");
                 }}
               >
                 .raw
@@ -917,26 +918,26 @@ export function TerrainStudioModal({
           </section>
 
           <section style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 8, border: "1px solid rgba(56,189,248,0.28)", background: "rgba(56,189,248,0.06)" }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#7dd3fc", letterSpacing: "0.04em" }}>2. 整体地形高度</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#7dd3fc", letterSpacing: "0.04em" }}>2. Global Terrain Elevation</div>
             <label style={{ display: "flex", flexDirection: "column", gap: 4, color: "#cbd5e1", fontSize: 11 }}>
-              每次调整：{globalElevationStep.toFixed(1)} m
+              Step per adjustment: {globalElevationStep.toFixed(1)} m
               <input type="range" min={0.1} max={20} step={0.1} value={globalElevationStep} onChange={(e) => setGlobalElevationStep(Number(e.target.value))} style={{ width: "100%" }} />
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => handleGlobalElevation(1)}>
-                整体抬高 +{globalElevationStep.toFixed(1)} m
+                整体Raise +{globalElevationStep.toFixed(1)} m
               </button>
               <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => handleGlobalElevation(-1)}>
-                整体降低 −{globalElevationStep.toFixed(1)} m
+                整体Lower −{globalElevationStep.toFixed(1)} m
               </button>
             </div>
             <span style={{ color: "#94a3b8", fontSize: 10, lineHeight: 1.5 }}>
-              对所有高度采样点统一加减，不改变海岛轮廓、山脉和地貌起伏；海平面保持不变。支持撤销 / 重做。
+              对所有高度采样点统一加减，不改变海islands轮廓、mountain ranges和地貌起伏；海平面保持不变。支持Undo / Redo。
             </span>
           </section>
 
           <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>3. 区域与一键图章</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>3. Regions & Terrain Stamps</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               {STAMP_LABELS.map((s) => (
                 <button
@@ -949,7 +950,7 @@ export function TerrainStudioModal({
                     setStampKind(s.id);
                   }}
                 >
-                  {s.icon} {s.label}
+                  {s.icon} {t(s.label)}
                 </button>
               ))}
             </div>
@@ -959,7 +960,7 @@ export function TerrainStudioModal({
               style={{ fontSize: 11 }}
               onClick={() => setToolMode("region")}
             >
-              ▢ 框选区域批量整形
+              ▢ Select Region for Batch Shaping
             </button>
             <button
               type="button"
@@ -970,12 +971,12 @@ export function TerrainStudioModal({
                 setSplinePoints([]);
               }}
             >
-              〰 道路 / 河流曲线
+              〰 Road / River Spline
             </button>
           </section>
 
           <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>4. 精细雕刻笔刷</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>4. Fine Sculpting Brush</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               {BRUSH_TOOLS.map((b) => (
                 <button
@@ -988,7 +989,7 @@ export function TerrainStudioModal({
                     setBrushTool(b.id);
                   }}
                 >
-                  {b.label}
+                  {t(b.label)}
                 </button>
               ))}
             </div>
@@ -1020,7 +1021,7 @@ export function TerrainStudioModal({
                 style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "crosshair" }}
               />
               <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 11, color: "#94a3b8", background: "rgba(9,10,20,0.78)", padding: "4px 8px", borderRadius: 6 }}>
-                上帝视角 · 正上方俯视 · 滚轮缩放 ({Math.round(zoom * 100)}%) · 右键拖拽平移
+                Top-down view · scroll to zoom ({Math.round(zoom * 100)}%) · right-drag to pan
               </span>
             </div>
           )}
@@ -1046,7 +1047,7 @@ export function TerrainStudioModal({
                 style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "grab" }}
               />
               <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 11, color: "#94a3b8", background: "rgba(9,10,20,0.78)", padding: "4px 8px", borderRadius: 6 }}>
-                3D 地貌效果 · 拖拽旋转 · 滚轮缩放
+                3D Terrain Preview · 拖拽旋转 · 滚轮缩放
               </span>
             </div>
           )}
@@ -1068,23 +1069,23 @@ export function TerrainStudioModal({
         >
           {toolMode === "brush" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong style={{ fontSize: 13 }}>笔刷参数（[ / ] 缩放）</strong>
+              <strong style={{ fontSize: 13 }}>Brush Settings ([ / ] to resize)</strong>
               <label style={{ fontSize: 12 }}>
-                半径：{brushRadius}m（最大 {maxBrushRadius}m）
+                Radius: {brushRadius}m (max  {maxBrushRadius}m）
                 <input type="range" min={4} max={maxBrushRadius} value={brushRadius} onChange={(e) => setBrushRadius(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <label style={{ fontSize: 12 }}>
-                强度：{Math.round(brushStrength * 100)}%
+                Strength: {Math.round(brushStrength * 100)}%
                 <input type="range" min={0.05} max={1} step={0.05} value={brushStrength} onChange={(e) => setBrushStrength(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <label style={{ fontSize: 12 }}>
-                目标高度：{targetHeight.toFixed(1)}m
+                Target Height: {targetHeight.toFixed(1)}m
                 <input type="range" min={-12} max={32} step={0.5} value={targetHeight} onChange={(e) => setTargetHeight(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <div style={{ display: "flex", gap: 6 }}>
                 {(["gaussian", "plateau", "sharp"] as BrushFalloff[]).map((f) => (
                   <button key={f} type="button" className={falloff === f ? "filter active" : "filter"} style={{ flex: 1, fontSize: 11 }} onClick={() => setFalloff(f)}>
-                    {f === "gaussian" ? "高斯" : f === "plateau" ? "平顶" : "尖峰"}
+                    {f === "gaussian" ? "Gaussian" : f === "plateau" ? "Plateau" : "Sharp Peak"}
                   </button>
                 ))}
               </div>
@@ -1093,36 +1094,36 @@ export function TerrainStudioModal({
 
           {toolMode === "stamp" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong style={{ fontSize: 13 }}>一键地形图章</strong>
+              <strong style={{ fontSize: 13 }}>Terrain Stamp</strong>
               <label style={{ fontSize: 12 }}>
-                直径：{stampDiameter}m
+                Diameter: {stampDiameter}m
                 <input type="range" min={20} max={Math.min(400, terrainSize)} value={stampDiameter} onChange={(e) => setStampDiameter(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <label style={{ fontSize: 12 }}>
-                高度幅度：{stampAmplitude}m
+                Height Amplitude: {stampAmplitude}m
                 <input type="range" min={2} max={36} value={stampAmplitude} onChange={(e) => setStampAmplitude(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <label style={{ fontSize: 12 }}>
-                旋转角度：{stampRotation}°
+                Rotation: {stampRotation}°
                 <input type="range" min={0} max={360} value={stampRotation} onChange={(e) => setStampRotation(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
-              <p style={{ fontSize: 11, color: "#94a3b8", margin: 0 }}>在左侧 2D 俯视图上单击即可盖印成型，自动羽化融合。</p>
+              <p style={{ fontSize: 11, color: "#94a3b8", margin: 0 }}>Click in the left 2D top-down view to stamp the shape; edges are feathered automatically.</p>
             </div>
           )}
 
           {toolMode === "region" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong style={{ fontSize: 13 }}>区域框选批量整形</strong>
+              <strong style={{ fontSize: 13 }}>Batch Shape Selected Region</strong>
               <div style={{ display: "flex", gap: 6 }}>
-                <button type="button" className={regionShape === "rect" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setRegionShape("rect")}>矩形</button>
-                <button type="button" className={regionShape === "circle" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setRegionShape("circle")}>圆形</button>
+                <button type="button" className={regionShape === "rect" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setRegionShape("rect")}>Rectangle</button>
+                <button type="button" className={regionShape === "circle" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setRegionShape("circle")}>Circle</button>
               </div>
               <label style={{ fontSize: 12 }}>
-                边缘羽化：{regionFeather}m
+                Edge Feather: {regionFeather}m
                 <input type="range" min={2} max={48} value={regionFeather} onChange={(e) => setRegionFeather(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <label style={{ fontSize: 12 }}>
-                推平目标高度：{targetHeight.toFixed(1)}m
+                FlattenTarget Height: {targetHeight.toFixed(1)}m
                 <input type="range" min={-12} max={32} step={0.5} value={targetHeight} onChange={(e) => setTargetHeight(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
@@ -1150,11 +1151,11 @@ export function TerrainStudioModal({
                         targetHeight,
                         regionFeather,
                       );
-                      setStatusNotice(`已执行区域批量：${op}`);
+                      setStatusNotice(`Applied region operation: ${op}`);
                       setRenderTick((t) => t + 1);
                     }}
                   >
-                    {op === "flatten" ? "一键推平" : op === "dig-lake" ? "下挖成湖" : op === "smooth" ? "平滑" : "还原预设"}
+                    {op === "flatten" ? "一键Flatten" : op === "dig-lake" ? "Carve Lake" : op === "smooth" ? "Smooth" : "Reset预设"}
                   </button>
                 ))}
               </div>
@@ -1163,16 +1164,16 @@ export function TerrainStudioModal({
 
           {toolMode === "spline" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong style={{ fontSize: 13 }}>道路 / 河流曲线工具</strong>
+              <strong style={{ fontSize: 13 }}>Road / River Spline工具</strong>
               <div style={{ display: "flex", gap: 6 }}>
-                <button type="button" className={splineMode === "road" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("road")}>道路压平</button>
-                <button type="button" className={splineMode === "river" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("river")}>河道下挖</button>
+                <button type="button" className={splineMode === "road" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("road")}>Flatten Road</button>
+                <button type="button" className={splineMode === "river" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("river")}>Carve River Channel</button>
               </div>
               <label style={{ fontSize: 12 }}>
-                宽度：{splineWidth}m
+                Width: {splineWidth}m
                 <input type="range" min={4} max={48} value={splineWidth} onChange={(e) => setSplineWidth(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
-              <div style={{ fontSize: 11, color: "#94a3b8" }}>已在 2D 图上点选 {splinePoints.length} 个控制点</div>
+              <div style={{ fontSize: 11, color: "#94a3b8" }}>Selected {splinePoints.length} control points on the 2D map</div>
               <div style={{ display: "flex", gap: 6 }}>
                 <button
                   type="button"
@@ -1190,7 +1191,7 @@ export function TerrainStudioModal({
                       }));
                       const stream: StreamSplineWater = {
                         id: `stream-${Date.now().toString(36)}`,
-                        name: `溪流 #${waterSystem.streams.length + 1}`,
+                        name: `Creek #${waterSystem.streams.length + 1}`,
                         points: enrichedPts,
                         widthMeters: splineWidth,
                         flowSpeed: 1.0,
@@ -1214,20 +1215,20 @@ export function TerrainStudioModal({
                       }));
                       setStatusNotice(
                         foundFalls.length > 0
-                          ? `已生成溪流，并自动检测到 ${foundFalls.length} 处悬崖瀑布`
-                          : "已生成溪流（当前河道无陡峭悬崖落差）",
+                          ? `Creek generated; automatically detected  ${foundFalls.length}  cliff waterfalls`
+                          : "Creek generated (no steep waterfall drops detected along this channel)",
                       );
                     } else {
-                      setStatusNotice("已生成道路并压平路基");
+                      setStatusNotice("Road generated and roadbed flattened");
                     }
                     setSplinePoints([]);
                     setRenderTick((t) => t + 1);
                   }}
                 >
-                  生成曲线
+                  Generate Spline
                 </button>
                 <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => setSplinePoints([])}>
-                  清空
+                  Clear
                 </button>
               </div>
             </div>
@@ -1236,13 +1237,13 @@ export function TerrainStudioModal({
           <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <strong style={{ fontSize: 13 }}>自动材质与海平面</strong>
+            <strong style={{ fontSize: 13 }}>Automatic Materials & Sea Level</strong>
             <label style={{ fontSize: 12 }}>
-              坡度阈值（岩石自动铺装）：{slopeThresholdDeg}°
+              Slope Threshold (automatic rock coverage): {slopeThresholdDeg}°
               <input type="range" min={15} max={65} value={slopeThresholdDeg} onChange={(e) => setSlopeThresholdDeg(Number(e.target.value))} style={{ width: "100%" }} />
             </label>
             <label style={{ fontSize: 12 }}>
-              海平面基准：{seaLevel.toFixed(1)}m
+              Sea Level: {seaLevel.toFixed(1)}m
               <input type="range" min={-8} max={12} step={0.5} value={seaLevel} onChange={(e) => setSeaLevel(Number(e.target.value))} style={{ width: "100%" }} />
             </label>
           </div>
@@ -1254,12 +1255,12 @@ export function TerrainStudioModal({
           <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <strong style={{ fontSize: 13 }}>独立水体管理（湖 / 溪流 / 瀑布）</strong>
+            <strong style={{ fontSize: 13 }}>Independent Water Management (Lakes / Streams / Waterfalls)</strong>
             <div style={{ fontSize: 11, color: "#94a3b8" }}>
-              湖泊 {waterSystem.lakes.length} · 溪流 {waterSystem.streams.length} · 瀑布 {waterSystem.waterfalls.length}
+              Lakes {waterSystem.lakes.length} · Streams {waterSystem.streams.length} · Waterfalls {waterSystem.waterfalls.length}
             </div>
             <label style={{ fontSize: 11 }}>
-              瀑布自动检测坡度阈值：{waterSystem.waterfallSlopeThresholdDeg}°
+              Waterfalls自动检测Slope阈值：{waterSystem.waterfallSlopeThresholdDeg}°
               <input
                 type="range"
                 min={25}
@@ -1272,7 +1273,7 @@ export function TerrainStudioModal({
               />
             </label>
             <label style={{ fontSize: 11 }}>
-              瀑布最小落差：{waterSystem.waterfallMinDropMeters.toFixed(1)}m
+              Waterfalls最小Drop：{waterSystem.waterfallMinDropMeters.toFixed(1)}m
               <input
                 type="range"
                 min={0.5}
@@ -1311,11 +1312,11 @@ export function TerrainStudioModal({
                       }))
                     }
                   >
-                    删除
+                    Delete
                   </button>
                 </div>
                 <div style={{ fontSize: 10, color: "#94a3b8" }}>
-                  落差 {wf.dropHeightMeters}m · 坡度 {wf.slopeDeg}° · 宽 {wf.widthMeters}m
+                  Drop {wf.dropHeightMeters}m · Slope {wf.slopeDeg}° · Width {wf.widthMeters}m
                 </div>
               </div>
             ))}
