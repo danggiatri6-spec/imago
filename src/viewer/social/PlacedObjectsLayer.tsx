@@ -208,6 +208,14 @@ export function createPlanarMappedGeometry(
 }
 
 function MediaFace({ url, faceIndex }: { url: string; faceIndex: number }) {
+  let safeUrl: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return null;
+    safeUrl = parsed.href;
+  } catch {
+    return null;
+  }
   const transforms: Array<{ position: [number, number, number]; rotation: [number, number, number] }> = [
     { position: [0.501, 0, 0], rotation: [0, Math.PI / 2, 0] },
     { position: [-0.501, 0, 0], rotation: [0, -Math.PI / 2, 0] },
@@ -219,7 +227,7 @@ function MediaFace({ url, faceIndex }: { url: string; faceIndex: number }) {
   const transform = transforms[faceIndex] ?? transforms[4]!;
   return <Html position={transform.position} rotation={transform.rotation} transform occlude distanceFactor={1.4}
     style={{ width: "512px", height: "320px", pointerEvents: "auto", overflow: "hidden", background: "#111" }}>
-    <iframe src={url} title="Object media surface" sandbox="allow-scripts allow-forms allow-pointer-lock"
+    <iframe src={safeUrl} title="Object media surface" sandbox="allow-scripts allow-forms allow-pointer-lock"
       referrerPolicy="no-referrer" allow="autoplay; fullscreen"
       style={{ width: "100%", height: "100%", border: 0, background: "#111" }} />
   </Html>;
