@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { t } from "../../i18n";
 import {
   addEstateBan,
   addEstateManager,
@@ -103,13 +104,13 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
       terrainLayers = JSON.parse(terrainLayersText);
       terrainHeightRanges = JSON.parse(heightRangesText);
     } catch {
-      setNotice("地形贴图层或高度阈值 JSON 格式错误。");
+      setNotice(t("Terrain texture layers or elevation-threshold JSON is invalid."));
       return;
     }
     if (!Array.isArray(terrainLayers) || terrainLayers.length !== 4 ||
         terrainLayers.some((layer) => !layer || typeof layer !== "object" || Array.isArray(layer)) ||
         !terrainHeightRanges || typeof terrainHeightRanges !== "object" || Array.isArray(terrainHeightRanges)) {
-      setNotice("必须提供恰好 4 个地形贴图层对象，以及一个高度阈值 JSON 对象。");
+      setNotice(t("Provide exactly four terrain texture-layer objects and one elevation-threshold JSON object."));
       return;
     }
     setSaving(true);
@@ -125,7 +126,7 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
         covenantUrl: settings.covenantUrl,
       });
       applySettingsResponse(response);
-      setNotice("区域设置已保存到服务器。");
+      setNotice(t("Region settings saved to the server."));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     } finally {
@@ -138,7 +139,7 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
     try {
       applySettingsResponse(await addEstateManager(spaceId, managerUserId.trim()));
       setManagerUserId("");
-      setNotice("领地管理员已添加。");
+      setNotice(t("Estate manager added."));
     } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
   };
 
@@ -148,13 +149,13 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
       applySettingsResponse(await addEstateBan(spaceId, banUserId.trim(), banReason));
       setBanUserId("");
       setBanReason("");
-      setNotice("账户已加入领地封禁列表。");
+      setNotice(t("Account added to the estate ban list."));
     } catch (error) { setNotice(error instanceof Error ? error.message : String(error)); }
   };
 
   const queueRestart = async () => {
     if (!spaceId) return;
-    if (!window.confirm("确定提交区域重启请求？当前后端只能排队，尚未连接实际区域运行时。")) return;
+    if (!window.confirm(t("Submit a region restart request? The backend can only queue it right now and is not connected to the live region runtime."))) return;
     try {
       const response = await requestRegionRestart(spaceId);
       setRestartJob(response.job);
@@ -167,32 +168,32 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Region and Estate 管理" style={{ position: "fixed", inset: 0, zIndex: 180, background: "rgba(0,0,0,0.76)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+    <div role="dialog" aria-modal="true" aria-label="Region & Estate Management" style={{ position: "fixed", inset: 0, zIndex: 180, background: "rgba(0,0,0,0.76)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
       <section style={{ width: "min(760px, 96vw)", maxHeight: "92vh", overflowY: "auto", background: "#171c24", border: "1px solid #596579", borderRadius: 8, padding: 14, color: "#e5e7eb", boxShadow: "0 20px 60px rgba(0,0,0,.65)" }}>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
           <div>
-            <strong style={{ color: "#fbbf24", fontSize: 15 }}>Region & Estate 管理</strong>
-            <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 3 }}>服务端持久化配置 · 需要 Creator 所有权或 Admin 权限</div>
+            <strong style={{ color: "#fbbf24", fontSize: 15 }}>{t("Region & Estate Management")}</strong>
+            <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 3 }}>{t("Server-persisted settings · Requires Creator ownership or Admin permission")}</div>
           </div>
-          <button type="button" style={panelButton} onClick={onClose}>关闭</button>
+          <button type="button" style={panelButton} onClick={onClose}>{t("Close")}</button>
         </header>
 
         <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 11, marginBottom: 10 }}>
           选择已部署的 Space / Region
           <select value={spaceId} onChange={(event) => setSpaceId(event.target.value)} style={{ background: "#252b35", color: "#f8fafc", border: "1px solid #4b5563", borderRadius: 4, padding: 7 }}>
-            {spaces.length === 0 && <option value="">没有可管理的 Space</option>}
+            {spaces.length === 0 && <option value="">{t("No manageable Spaces")}</option>}
             {spaces.map((space) => <option key={space.id} value={space.id}>{space.name} · {space.slug} · {space.status}</option>)}
           </select>
         </label>
 
-        {loadingSpaces || loadingSettings ? <div role="status" style={{ padding: 14, color: "#94a3b8" }}>正在读取服务器配置…</div> : !settings ? <div style={{ padding: 14, color: "#fca5a5" }}>没有可用的区域配置。请先创建 Space，或检查账户权限。</div> : (
+        {loadingSpaces || loadingSettings ? <div role="status" style={{ padding: 14, color: "#94a3b8" }}>{t("Loading server configuration…")}</div> : !settings ? <div style={{ padding: 14, color: "#fca5a5" }}>{t("No region configuration is available. Create a Space first or check account permissions.")}</div> : (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 12 }}>
               {([
-                ["disableFlying", "禁止飞行"],
-                ["disableScripts", "禁止脚本"],
-                ["disablePhysics", "禁止物理"],
-                ["allowDamage", "允许伤害"],
+                ["disableFlying", "Disable Flying"],
+                ["disableScripts", "Disable Scripts"],
+                ["disablePhysics", "Disable Physics"],
+                ["allowDamage", "Allow Damage"],
               ] as const).map(([key, label]) => (
                 <label key={key} style={{ display: "flex", alignItems: "center", gap: 7, background: "#222936", padding: 8, borderRadius: 5, fontSize: 12 }}>
                   <input type="checkbox" checked={settings[key]} onChange={() => toggleFlag(key)} />
@@ -224,26 +225,26 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-              <button type="button" style={panelButton} disabled={saving} onClick={() => void save()}>{saving ? "保存中…" : "保存 Region 设置"}</button>
+              <button type="button" style={panelButton} disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save Region Settings"}</button>
             </div>
 
             <div style={{ borderTop: "1px solid #374151", marginTop: 12, paddingTop: 10 }}>
-              <strong style={{ fontSize: 12 }}>Estate Managers（最多 20） · {settings.managers.length}/20</strong>
+              <strong style={{ fontSize: 12 }}>{t("Estate Managers (up to 20)")} · {settings.managers.length}/20</strong>
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                <input value={managerUserId} onChange={(event) => setManagerUserId(event.target.value)} placeholder="用户 UUID" style={{ flex: 1, minWidth: 0, background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7, fontSize: 11 }} />
-                <button type="button" style={panelButton} onClick={() => void addManager()}>添加管理员</button>
+                <input value={managerUserId} onChange={(event) => setManagerUserId(event.target.value)} placeholder="User UUID" style={{ flex: 1, minWidth: 0, background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7, fontSize: 11 }} />
+                <button type="button" style={panelButton} onClick={() => void addManager()}>{t("Add Manager")}</button>
               </div>
-              {settings.managers.map((manager) => <div key={manager.userId} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, padding: "5px 2px", borderBottom: "1px solid #29313d" }}><span>{manager.displayName} · {manager.userId}</span><button type="button" style={panelButton} onClick={() => void removeEstateManager(spaceId, manager.userId).then(() => fetchRegionSettings(spaceId)).then(applySettingsResponse).catch((error: unknown) => setNotice(error instanceof Error ? error.message : String(error)))}>移除</button></div>)}
+              {settings.managers.map((manager) => <div key={manager.userId} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, padding: "5px 2px", borderBottom: "1px solid #29313d" }}><span>{manager.displayName} · {manager.userId}</span><button type="button" style={panelButton} onClick={() => void removeEstateManager(spaceId, manager.userId).then(() => fetchRegionSettings(spaceId)).then(applySettingsResponse).catch((error: unknown) => setNotice(error instanceof Error ? error.message : String(error)))}>{t("Remove")}</button></div>)}
             </div>
 
             <div style={{ borderTop: "1px solid #374151", marginTop: 12, paddingTop: 10 }}>
-              <strong style={{ fontSize: 12 }}>Estate Ban List（最多 500） · {settings.bans.length}/500</strong>
+              <strong style={{ fontSize: 12 }}>{t("Estate Ban List (up to 500)")} · {settings.bans.length}/500</strong>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 6, marginTop: 6 }}>
-                <input value={banUserId} onChange={(event) => setBanUserId(event.target.value)} placeholder="被封禁用户 UUID" style={{ minWidth: 0, background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7, fontSize: 11 }} />
-                <input value={banReason} onChange={(event) => setBanReason(event.target.value)} placeholder="封禁原因（可选）" style={{ minWidth: 0, background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7, fontSize: 11 }} />
-                <button type="button" style={panelButton} onClick={() => void addBan()}>封禁</button>
+                <input value={banUserId} onChange={(event) => setBanUserId(event.target.value)} placeholder="Banned User UUID" style={{ minWidth: 0, background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7, fontSize: 11 }} />
+                <input value={banReason} onChange={(event) => setBanReason(event.target.value)} placeholder="Ban reason (optional)" style={{ minWidth: 0, background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7, fontSize: 11 }} />
+                <button type="button" style={panelButton} onClick={() => void addBan()}>{t("Ban")}</button>
               </div>
-              {settings.bans.map((ban) => <div key={ban.userId} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, padding: "5px 2px", borderBottom: "1px solid #29313d" }}><span>{ban.displayName} · {ban.userId} · {ban.reason}</span><button type="button" style={panelButton} onClick={() => void removeEstateBan(spaceId, ban.userId).then(() => fetchRegionSettings(spaceId)).then(applySettingsResponse).catch((error: unknown) => setNotice(error instanceof Error ? error.message : String(error)))}>解除</button></div>)}
+              {settings.bans.map((ban) => <div key={ban.userId} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, padding: "5px 2px", borderBottom: "1px solid #29313d" }}><span>{ban.displayName} · {ban.userId} · {ban.reason}</span><button type="button" style={panelButton} onClick={() => void removeEstateBan(spaceId, ban.userId).then(() => fetchRegionSettings(spaceId)).then(applySettingsResponse).catch((error: unknown) => setNotice(error instanceof Error ? error.message : String(error)))}>{t("Unban")}</button></div>)}
             </div>
 
             <div style={{ borderTop: "1px solid #374151", marginTop: 12, paddingTop: 10 }}>
@@ -254,13 +255,13 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
             </div>
 
             <div style={{ borderTop: "1px solid #374151", marginTop: 12, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <div style={{ fontSize: 10, color: "#94a3b8" }}>区域重启状态：{restartJob?.status ?? "无待处理任务"}</div>
-              <button type="button" style={panelButton} onClick={() => void queueRestart()}>提交区域重启请求</button>
+              <div style={{ fontSize: 10, color: "#94a3b8" }}>区域重启状态：{restartJob?.status ?? "No pending jobs"}</div>
+              <button type="button" style={panelButton} onClick={() => void queueRestart()}>{t("Queue Region Restart")}</button>
             </div>
           </>
         )}
-        {notice && <div role="status" style={{ marginTop: 10, padding: 8, background: "#252b35", color: notice.includes("失败") || notice.includes("错误") ? "#fca5a5" : "#86efac", borderRadius: 4, fontSize: 11, overflowWrap: "anywhere" }}>{notice}</div>}
-        <p style={{ fontSize: 9, color: "#fbbf24", marginTop: 10 }}>注意：这些设置已持久化到服务端，但禁飞、禁脚本、禁物理、伤害和封禁规则尚未接入实际模拟器运行时。重启目前仅排队，尚无执行 Worker。</p>
+        {notice && <div role="status" style={{ marginTop: 10, padding: 8, background: "#252b35", color: notice.toLowerCase().includes("fail") || notice.toLowerCase().includes("error") || notice.toLowerCase().includes("invalid") || notice.includes("失败") || notice.includes("错误") ? "#fca5a5" : "#86efac", borderRadius: 4, fontSize: 11, overflowWrap: "anywhere" }}>{notice}</div>}
+        <p style={{ fontSize: 9, color: "#fbbf24", marginTop: 10 }}>{t("Note: These settings are persisted on the server, but flying, scripts, physics, damage, and ban rules are not yet connected to the simulator runtime. Restart requests are queued only; no execution worker is available.")}</p>
       </section>
     </div>
   );
