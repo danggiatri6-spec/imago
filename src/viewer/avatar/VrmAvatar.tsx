@@ -482,7 +482,7 @@ function DefaultHumanoidAvatar({
   }, [accessories, theme.primaryColor, theme.accentColor]);
 
   useFrame((state, delta) => {
-    const t = getSlGestureElapsed(state.clock.elapsedTime);
+    const t = state.clock.elapsedTime;
     if (liveFaceStateRef) {
       const spd = liveFaceStateRef.current.activeWeight > 0.5 ? 14 : 6.5;
       lerpVrmFaceState(smoothedFallbackFaceRef.current, liveFaceStateRef.current, Math.min(1, delta * spd));
@@ -1181,7 +1181,7 @@ export function VrmAvatar({
     const rig = ruthMaxRigRef.current;
     if (!rig || !slBuiltinGroupRef.current) return;
     const clampedDelta = Math.min(delta, 0.05);
-    const t = state.clock.elapsedTime;
+    const t = getSlGestureElapsed(state.clock.elapsedTime);
     if (liveFaceStateRef) {
       const spd = liveFaceStateRef.current.activeWeight > 0.5 ? 14 : 6.5;
       lerpVrmFaceState(smoothedRuthMaxFaceRef.current, liveFaceStateRef.current, Math.min(1, clampedDelta * spd));
