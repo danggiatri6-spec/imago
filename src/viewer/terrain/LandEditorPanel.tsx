@@ -25,6 +25,7 @@ export interface LandEditorPanelProps {
   onGeneratePreset: (preset: TerrainPreset, randomizeSeed?: boolean) => void;
   onExportHeightmap: () => void;
   onExportRawHeightmap: () => void;
+  onExportOpenSimHeightmap: () => void;
   onImportRawHeightmap: (file: File) => void;
   layers: TerrainTextureLayer[];
   elevationRanges: TerrainElevationRanges;
@@ -79,6 +80,7 @@ export function LandEditorPanel({
   onGeneratePreset,
   onExportHeightmap,
   onExportRawHeightmap,
+  onExportOpenSimHeightmap,
   onImportRawHeightmap,
   layers,
   elevationRanges,
@@ -261,12 +263,15 @@ export function LandEditorPanel({
             </div>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportRawHeightmap}>
-                导出 RAW 地形...
+                导出 SL RAW
+              </button>
+              <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportOpenSimHeightmap}>
+                导出 OpenSim R32
               </button>
               <input
                 ref={rawInputRef}
                 type="file"
-                accept=".raw,application/octet-stream"
+                accept=".raw,.r32,.f32,.png,.bmp,image/png,image/bmp,application/octet-stream"
                 style={{ display: "none" }}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -275,11 +280,11 @@ export function LandEditorPanel({
                 }}
               />
               <button type="button" className="filter" style={{ flex: 1 }} onClick={() => rawInputRef.current?.click()}>
-                上传 RAW 地形...
+                导入地形文件...
               </button>
             </div>
             <p className="muted" style={{ fontSize: 10, margin: "6px 0 0" }}>
-              SL RAW：256×256、16-bit little-endian。导入会替换当前地形高度。
+              支持 SL RAW（256×256、16-bit）、OpenSim .r32/.f32（little-endian float32）及灰度 PNG/BMP。导入会替换当前地形高度。
             </p>
           </div>
         </>
