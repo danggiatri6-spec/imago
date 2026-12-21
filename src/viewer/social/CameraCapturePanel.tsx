@@ -742,6 +742,23 @@ export function CameraCapturePanel({
     }
   }, [onCaptureDepthMap, onStatusNotice]);
 
+  useEffect(() => {
+    const onPhototoolsShortcut = (event: KeyboardEvent) => {
+      if (!event.altKey || !event.shiftKey || event.code !== "KeyX") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.isContentEditable || target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT") return;
+      event.preventDefault();
+      if (depthOfFieldEnabled) {
+        setDepthOfFieldEnabled(false);
+        setFocusLocked(false);
+      } else {
+        void lockCenterFocus();
+      }
+    };
+    window.addEventListener("keydown", onPhototoolsShortcut);
+    return () => window.removeEventListener("keydown", onPhototoolsShortcut);
+  }, [depthOfFieldEnabled, lockCenterFocus]);
+
   const exportPanorama = useCallback(async () => {
     if (!onCapturePanorama) {
       onStatusNotice("当前场景尚未提供全景渲染接口");
@@ -1513,7 +1530,7 @@ export function CameraCapturePanel({
           <p className="avatar-panel-label">📷 Phototools / Snapshot</p>
           <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 11 }}>
             <input type="checkbox" checked={depthOfFieldEnabled} onChange={(event) => setDepthOfFieldEnabled(event.target.checked)} disabled={!onCaptureDepthMap} />
-            DoF 景深（基于场景深度通道）
+            DoF 景深（Alt+Shift+X）
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "74px 1fr auto", gap: 6, alignItems: "center", fontSize: 11 }}>
             焦点距离
