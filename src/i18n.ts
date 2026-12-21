@@ -2895,6 +2895,19 @@ const translations: Record<string, string> = {
   "Descending…": "下降中...",
   "Flying · hold to descend": "飞行中 · 长按下降",
   "Drag to move · hold to fly": "拖动移动 · 长按飞翔",
+  "Dim": "微光",
+  "Bright": "明亮",
+  "Intense": "强光",
+  "Lamp": "灯具",
+  "Living Room Sofa": "客厅沙发",
+  "Desk Chair": "书桌椅",
+  "Desk Lamp": "书桌台灯",
+  "Room Lamp": "房间台灯",
+  "Plaza Lamp #": "广场路灯 #",
+  "Rain Shelter Bench": "避雨小屋长椅",
+  "Cabin Warm Pendant Light": "小屋暖光吊灯",
+  "Pier Left Lamp": "栈桥左灯",
+  "Pier Right Lamp": "栈桥右灯",
 };
 
 export function loadAppLanguage(): AppLanguage {
