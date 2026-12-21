@@ -1,8 +1,14 @@
 package inrealmpreview
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http/httptest"
+	"strings"
+	"strconv"
 	"testing"
+	"time"
 )
 
 func TestParseAllowedInRealmSceneRef(t *testing.T) {
@@ -66,3 +72,47 @@ func TestPreviewClientIPUsesRemotePeerAndNormalizesAddresses(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewViewerSubjectDoesNotTrustBodyAvatarUUID(t *testing.T) {
+	request := httptest.NewRequest("POST", "/api/v1/inrealm/preview-sessions", nil)
+	request.RemoteAddr = "192.0.2.55:1234"
+	first, ok := previewViewerSubject(request, "space-1", "", false)
+	if !ok { t.Fatal("expected anonymous subject") }
+	second, ok := previewViewerSubject(request, "space-1", "", false)
+	if !ok || first != second { t.Fatalf("anonymous subject must be stable: %q vs %q", first, second) }
+	if strings.HasPrefix(first, "sl:") { t.Fatalf("unverified caller must not get an SL subject: %q", first) }
+	otherScene, ok := previewViewerSubject(request, "space-2", "", false)
+	if !ok || otherScene == first { t.Fatal("cooldown subject must be scoped to scene") }
+}
+
+func TestVerifiedSLViewerIdentity(t *testing.T) {
+	body := `{"sceneRef":"gallery","avatarUuid":"11111111-1111-4111-8111-111111111111"}`
+	ts := time.Now().Unix()
+	avatar := "11111111-1111-4111-8111-111111111111"
+	username := "tester.resident"
+	bodySum := sha256.Sum256([]byte(body))
+	// Build the signature with the same canonical fields as the Viewer bridge.
+	tsStr := strconv.FormatInt(ts, 10)
+	payload := "POST|/api/v1/inrealm/preview-sessions|" + hex.EncodeToString(bodySum[:]) + "|" + avatar + "|" + username + "|" + tsStr
+	mac := hmac.New(sha256.New, []byte("test-secret"))
+	_, _ = mac.Write([]byte(payload))
+	r := httptest.NewRequest("POST", "/api/v1/inrealm/preview-sessions", strings.NewReader(body))
+	r.Header.Set("X-InRealm-SL-Avatar-UUID", avatar)
+	r.Header.Set("X-InRealm-SL-Username", username)
+	r.Header.Set("X-InRealm-SL-Timestamp", tsStr)
+	r.Header.Set("X-InRealm-SL-Signature", hex.EncodeToString(mac.Sum(nil)))
+	got, hasHeaders, verified := verifiedSLViewerIdentity(r, "test-secret")
+	if !hasHeaders || !verified || got != avatar { t.Fatalf("valid signature rejected: %q %v %v", got, hasHeaders, verified) }
+	// The body must remain readable by the subsequent JSON decoder.
+	buf := make([]byte, len(body))
+	if _, err := r.Body.Read(buf); err != nil || string(buf) != body { t.Fatalf("request body was not restored: %q %v", string(buf), err) }
+
+	r = httptest.NewRequest("POST", "/api/v1/inrealm/preview-sessions", strings.NewReader(body+" "))
+	r.Header.Set("X-InRealm-SL-Avatar-UUID", avatar)
+	r.Header.Set("X-InRealm-SL-Username", username)
+	r.Header.Set("X-InRealm-SL-Timestamp", tsStr)
+	r.Header.Set("X-InRealm-SL-Signature", hex.EncodeToString(mac.Sum(nil)))
+	_, hasHeaders, verified = verifiedSLViewerIdentity(r, "test-secret")
+	if !hasHeaders || verified { t.Fatal("tampered body must invalidate SL signature") }
+}
+
