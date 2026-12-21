@@ -525,7 +525,7 @@ export default function App() {
 
   return (
     <main className="shell">
-      <header className="topbar">
+      <header className="topbar" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
         <a className="brand" href="/" aria-label="InRealm home">
           <InRealmLogo size={28} tone="dark" />
         </a>
@@ -603,10 +603,10 @@ export default function App() {
         )}
       </header>
 
-      <section className="ir-hero" aria-labelledby="ir-hero-title">
+      <section className="ir-hero" aria-labelledby="ir-hero-title" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
         <div className="ir-hero-pill">
           <span className="ir-hero-dot" aria-hidden="true" />
-          Second Life 卖家 3D 品牌展厅开放入驻 · 网页 4 秒直达试穿与实景看货
+          Second Life 卖家 3D 品牌展厅 · 网页直达试穿与实景看货
         </div>
         <h1 id="ir-hero-title" className="ir-hero-title">
           打开网页，直接走进 Second Life 卖家的 3D 品牌展厅
@@ -618,11 +618,12 @@ export default function App() {
           <button
             type="button"
             className="primary ir-hero-cta"
+            disabled={apiEnabled && allSpaces.length === 0}
             onClick={() => {
               const target =
                 allSpaces.find((w) => w.id === "demo-anna-island") ??
                 allSpaces[0] ??
-                DEMO_WORLDS[0];
+                (!apiEnabled ? DEMO_WORLDS[0] : undefined);
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(false);
@@ -638,22 +639,22 @@ export default function App() {
         </div>
         <div className="ir-hero-metrics" aria-label="平台概览数据">
           <div className="ir-metric-card">
-            <span className="ir-metric-value">1,280+</span>
-            <span className="ir-metric-label">活跃探索者</span>
+            <span className="ir-metric-value">待接入</span>
+            <span className="ir-metric-label">活跃探索者数据</span>
           </div>
           <div className="ir-metric-card">
-            <span className="ir-metric-value">{Math.max(allSpaces.length, DEMO_WORLDS.length)}</span>
-            <span className="ir-metric-label">可直达 3D 世界</span>
+            <span className="ir-metric-value">{apiEnabled ? allSpaces.length : DEMO_WORLDS.length}</span>
+            <span className="ir-metric-label">目录中的 3D 世界</span>
           </div>
           <div className="ir-metric-card">
-            <span className="ir-metric-value">4s</span>
-            <span className="ir-metric-label">平均进入耗时</span>
+            <span className="ir-metric-value">待实测</span>
+            <span className="ir-metric-label">首屏加载耗时</span>
           </div>
         </div>
       </section>
 
       {showAdminPanel && sessionUser?.role === "admin" && (
-        <section className="discover" aria-labelledby="admin-panel-title">
+        <section className="discover" aria-labelledby="admin-panel-title" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
           <div className="section-heading">
             <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
             <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>刷新</button>
@@ -685,7 +686,7 @@ export default function App() {
         </section>
       )}
 
-      <section className="discover" id="discover" aria-busy={apiState === "loading"}>
+      <section className="discover" id="discover" aria-busy={apiState === "loading"} inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">{t("THE UNIVERSE")}</p>
@@ -1074,7 +1075,7 @@ export default function App() {
         </section>
       )}
 
-      <section className="creator-section" id="sellers" aria-labelledby="seller-directory-title">
+      <section className="creator-section" id="sellers" aria-labelledby="seller-directory-title" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">SELLER SHOWROOMS</p>
@@ -1084,7 +1085,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="creator-section" id="creators">
+      <section className="creator-section" id="creators" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">{t("THE PEOPLE BEHIND THE WORLDS")}</p>
@@ -1116,7 +1117,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="creator-cta" id="creator-studio">
+      <section className="creator-cta" id="creator-studio" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
         <div>
           <p className="eyebrow">{t("MAKE SOMETHING THAT LASTS")}</p>
           <h2>{t("Your world starts here.")}</h2>
@@ -1150,7 +1151,7 @@ export default function App() {
         </div>
       </section>
 
-      <footer id="about">
+      <footer id="about" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
         <span className="brand">
           WORLD<span>.</span>
         </span>
