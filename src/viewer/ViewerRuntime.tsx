@@ -1481,6 +1481,13 @@ export function ViewerRuntime({
   useEffect(() => {
     let active = true;
     setCloudParcelsReady(false);
+    const fallbackParcels = initialSpaceTier === "sandbox"
+      ? createSandboxParcel()
+      : initialSpaceTier === "anna"
+        ? createAnnaParcel()
+        : createDefaultParcels();
+    setParcels(fallbackParcels);
+    setSelectedParcelId(fallbackParcels[0]?.id ?? null);
     if (!isCloudSpaceId(worldId)) return () => { active = false; };
     void (async () => {
       try {
