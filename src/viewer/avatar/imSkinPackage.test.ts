@@ -5,7 +5,7 @@ describe("ImSkin package", () => {
   it("round-trips the manifest and original texture bytes", async () => {
     const source = new File([new Uint8Array([7, 11, 19, 23])], "skin.png", { type: "image/png" });
     const archive = await createImSkinPackage(source, {
-      id: "mh-custom-skin-test",
+      id: "sl-custom-skin-test",
       name: "Test Skin",
       width: 1024,
       height: 1024,
@@ -13,7 +13,7 @@ describe("ImSkin package", () => {
     });
     const imported = await readImSkinPackage(new File([archive], "test.imskin"));
     expect(imported.manifest.name).toBe("Test Skin");
-    expect(imported.manifest.bodyCompatibility.uvStandard).toBe("makehuman-base-uv-v1");
+    expect(imported.manifest.bodyCompatibility).toMatchObject({ standard: "secondlife", uvStandard: "sl-avatar-uv-v1", zones: ["head", "upper", "lower"] });
     expect(imported.texture.type).toBe("image/png");
     expect(Array.from(new Uint8Array(await imported.texture.arrayBuffer()))).toEqual([7, 11, 19, 23]);
   });
