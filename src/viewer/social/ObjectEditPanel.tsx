@@ -184,11 +184,15 @@ export function ObjectEditPanel({
 }: ObjectEditPanelProps) {
   const [slTab, setSlTab] = useState<SlEditTab>("object");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const lastOpenedUploadRequestRef = useRef(0);
   useEffect(() => {
     if (uploadRequest > 0 || inventoryRequest > 0) setSlTab("content");
   }, [uploadRequest, inventoryRequest]);
   useEffect(() => {
-    if (uploadRequest > 0 && slTab === "content") uploadInputRef.current?.click();
+    if (uploadRequest > 0 && uploadRequest !== lastOpenedUploadRequestRef.current && slTab === "content") {
+      lastOpenedUploadRequestRef.current = uploadRequest;
+      uploadInputRef.current?.click();
+    }
   }, [uploadRequest, slTab]);
   const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
   const [editLinkedMode, setEditLinkedMode] = useState(false);
