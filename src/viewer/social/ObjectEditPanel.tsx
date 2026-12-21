@@ -553,7 +553,8 @@ export function ObjectEditPanel({
   const applyBatchInventoryPermissions = () => {
     if (!canModifyObjectInventory) return;
     updateInventory(applyObjectInventoryPermissions(inventoryItems, {
-      copy: batchCopyPermission, modify: batchModifyPermission, transfer: batchTransferPermission,
+      copy: batchCopyPermission,
+      modify: batchModifyPermission,
     }));
   };
 
@@ -1697,8 +1698,8 @@ export function ObjectEditPanel({
                       <div style={{ color: "#fbbf24", fontWeight: 700 }}>单项权限</div>
                       {(["copy", "modify", "transfer"] as const).map((permission) => (
                         <label key={permission} style={{ display: "flex", alignItems: "center", gap: 5, color: "#d1d5db" }}>
-                          <input type="checkbox" checked={selectedInventoryItem.permissions?.[permission] !== false} disabled={!canModifyObjectInventory} onChange={(e) => updateSelectedInventory({ permissions: { copy: selectedInventoryItem.permissions?.copy !== false, modify: selectedInventoryItem.permissions?.modify !== false, transfer: selectedInventoryItem.permissions?.transfer === true, [permission]: e.target.checked } }, true)} />
-                          {permission === "copy" ? "允许复制" : permission === "modify" ? "允许修改" : "允许转移"}
+                          <input type="checkbox" checked={selectedInventoryItem.permissions?.[permission] !== false} disabled={!canModifyObjectInventory || permission === "transfer"} title={permission === "transfer" ? "跨账户转移接口尚未接入；当前只保留已保存的权限值" : undefined} onChange={(e) => updateSelectedInventory({ permissions: { copy: selectedInventoryItem.permissions?.copy !== false, modify: selectedInventoryItem.permissions?.modify !== false, transfer: selectedInventoryItem.permissions?.transfer === true, [permission]: e.target.checked } }, true)} />
+                          {permission === "copy" ? "允许复制" : permission === "modify" ? "允许修改" : "允许转移（服务端待接入）"}
                         </label>
                       ))}
                     </div>
@@ -1711,7 +1712,7 @@ export function ObjectEditPanel({
               <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
                 <label><input type="checkbox" checked={batchCopyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchCopyPermission(e.target.checked)} /> 复制</label>
                 <label><input type="checkbox" checked={batchModifyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchModifyPermission(e.target.checked)} /> 修改</label>
-                <label><input type="checkbox" checked={batchTransferPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchTransferPermission(e.target.checked)} /> 转移</label>
+                <label title="跨账户转移接口尚未接入"><input type="checkbox" checked={batchTransferPermission} disabled /> 转移（服务端待接入）</label>
               </div>
               <button type="button" style={SL_BTN_STYLE} disabled={!inventoryItems.length} onClick={applyBatchInventoryPermissions}>应用批量权限</button>
             </div>
