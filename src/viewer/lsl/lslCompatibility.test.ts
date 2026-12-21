@@ -37,7 +37,7 @@ function createCompatHost() {
 }
 
 describe("Second Life Wiki Free LSL Scripts Compatibility", () => {
-  it("runs SL Wiki Dialog Menu script (llListen + llDialog + llListenRemove + llSetTimerEvent)", () => {
+  it("runs SL Wiki Dialog Menu script (llListen + llDialog + llListenRemove + llSetTimerEvent)", async () => {
     const { host, said, dialogs } = createCompatHost();
     const slWikiDialogScript = `
       integer gChannel = -9999;
@@ -81,10 +81,13 @@ describe("Second Life Wiki Free LSL Scripts Compatibility", () => {
     expect(dialogs[0].buttons).toEqual(["Yes", "No", "Cancel"]);
 
     host.dispatchListen(-9999, "Visitor", "visitor-uuid", "Yes");
+    // The runtime queues listen events to prevent re-entrant script execution.
+    await Promise.resolve();
     expect(said.at(-1)?.msg).toBe("User clicked Yes.");
 
     // Listener was removed by llListenRemove, so subsequent messages are ignored
     host.dispatchListen(-9999, "Visitor", "visitor-uuid", "No");
+    await Promise.resolve();
     expect(said).toHaveLength(1);
     host.dispose();
   });
