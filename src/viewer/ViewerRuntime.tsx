@@ -170,7 +170,7 @@ import {
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
-import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
+import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1698,7 +1698,7 @@ export function ViewerRuntime({
       } else if (extension === "png" || extension === "bmp") {
         imported = await decodeImageHeightmap(file, TERRAIN_RESOLUTION);
       } else if (extension === "ter") {
-        throw new Error("Terragen .ter 尚未接入；请先使用 .r32/.f32、SL RAW、PNG 或 BMP。");
+        imported = decodeTerragenHeightmap(await file.arrayBuffer(), TERRAIN_RESOLUTION);
       } else {
         throw new Error("不支持的地形文件格式。");
       }
