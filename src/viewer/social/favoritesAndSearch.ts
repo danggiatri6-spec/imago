@@ -77,6 +77,26 @@ export const CREATOR_LIGHT_CATALOG: Array<{
   { kind: "neon-strip", label: "霓虹灯带", icon: "🌈", defaultColor: "#22d3ee", defaultIntensity: 3.5, defaultDistance: 12 },
 ];
 
+export interface SlPrimParams {
+  holeSize?: number;
+  hollow?: number;
+  hollowShape?: "circle" | "square" | "triangle";
+  revolutions?: number;
+  sculptType?: "plane" | "sphere" | "cylinder" | "torus";
+  pathCutBegin?: number;
+  pathCutEnd?: number;
+  sliceBegin?: number;
+  sliceEnd?: number;
+  twistBegin?: number;
+  twistEnd?: number;
+  taperX?: number;
+  taperY?: number;
+  shearX?: number;
+  shearY?: number;
+  skew?: number;
+  radiusOffset?: number;
+}
+
 export interface SlMeshGeometryData {
   positions: number[];
   normals?: number[];
