@@ -1048,6 +1048,18 @@ export function ViewerRuntime({
     });
   }
   useEffect(() => {
+    for (const object of lslPlacedObjectsRef.current) {
+      for (const entry of object.inventoryItems ?? []) {
+        if (entry.kind !== "script" || entry.language !== "lsl" || !entry.running) continue;
+        try {
+          lslHostRef.current?.registerScript(`${object.instanceId}:${entry.id}`, object.instanceId, entry.source ?? "");
+        } catch (error) {
+          console.warn("Could not restore LSL script", entry.name, error);
+        }
+      }
+    }
+  }, []);
+  useEffect(() => {
     return () => {
       lslHostRef.current?.dispose();
     };
@@ -5435,9 +5447,8 @@ export function ViewerRuntime({
             onResetInventoryScript={(objectId, entry) => {
               try {
                 const scriptId = `${objectId}:${entry.id}`;
-                const existing = lslHostRef.current?.getScript(scriptId);
-                if (existing) existing.reset();
-                else lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
+                lslHostRef.current?.unregisterScript(scriptId);
+                lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
                 setInteractionNotice(`↻ 已重置 LSL 脚本：${entry.name}`);
                 return true;
               } catch (error) {
