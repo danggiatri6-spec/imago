@@ -73,7 +73,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, authenticated func(http.Han
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context())
 	if !ok { skinError(w, http.StatusUnauthorized, "authentication required"); return }
-	rows, err := h.DB.Query(r.Context(), `SELECT id, owner_user_id::text, name, mime_type, package_size, created_at, updated_at FROM imago_skins WHERE owner_user_id=$1 ORDER BY created_at DESC LIMIT 500`, u.ID)
+	rows, err := h.DB.Query(r.Context(), `SELECT id, owner_user_id::text, name, mime_type, package_size, created_at, updated_at FROM imago_skins WHERE owner_user_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`, u.ID)
 	if err != nil { skinError(w, 500, "could not list Skins"); return }
 	defer rows.Close()
 	items := make([]Skin, 0)
@@ -108,7 +108,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	if err!=nil || len(data)<1 || len(data)>maxSkinPackageBytes { skinError(w,400,"could not read Skin package or package exceeds 22 MB"); return }
 	if err := validatePackage(data,id,name,mimeType); err != nil { skinError(w,400,err.Error()); return }
 	var oldKey string
-	_ = h.DB.QueryRow(r.Context(), `SELECT COALESCE(storage_key,'') FROM imago_skins WHERE id=$1 AND owner_user_id=$2`, id, u.ID).Scan(&oldKey)
+	_ = h.DB.QueryRow(r.Context(), `SELECT COALESCE(storage_key,'') FROM imago_skins WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`, id, u.ID).Scan(&oldKey)
 	storageID, err := newStorageID()
 	if err != nil { skinError(w,500,"could not allocate Skin storage key"); return }
 	key := "imago/skins/" + u.ID + "/" + storageID + ".imskin"
@@ -134,7 +134,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 	if !ok { skinError(w,401,"authentication required"); return }
 	var data []byte
 	var storageKey string
-	err:=h.DB.QueryRow(r.Context(),`SELECT COALESCE(storage_key,''),package_bytes FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID).Scan(&storageKey,&data)
+	err:=h.DB.QueryRow(r.Context(),`SELECT COALESCE(storage_key,''),package_bytes FROM imago_skins WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`,r.PathValue("id"),u.ID).Scan(&storageKey,&data)
 	if errors.Is(err,pgx.ErrNoRows) { skinError(w,404,"Skin not found"); return }
 	if err!=nil { skinError(w,500,"could not load Skin package"); return }
 	if storageKey != "" {
@@ -157,13 +157,10 @@ func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 	err:=h.DB.QueryRow(r.Context(),`SELECT COALESCE(storage_key,'') FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID).Scan(&storageKey)
 	if errors.Is(err,pgx.ErrNoRows) { skinError(w,404,"Skin not found"); return }
 	if err!=nil { skinError(w,500,"could not load Skin"); return }
-	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID)
+	tag,err:=h.DB.Exec(r.Context(),`UPDATE imago_skins SET deleted_at=now(), folder_id=(SELECT id FROM imago_inventory_folders WHERE owner_user_id=$2 AND folder_key='trash'), updated_at=now() WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`,r.PathValue("id"),u.ID)
 	if err!=nil { skinError(w,500,"could not delete Skin"); return }
 	if tag.RowsAffected()==0 { skinError(w,404,"Skin not found"); return }
-	if storageKey != "" {
-		if !h.configured() { skinError(w,503,"cloud object storage is not configured"); return }
-		if err := h.objectRequest(r.Context(), http.MethodDelete, storageKey, nil, ""); err != nil { skinError(w,502,"cloud storage delete failed"); return }
-	}
+	
 	w.WriteHeader(http.StatusNoContent)
 }
 
