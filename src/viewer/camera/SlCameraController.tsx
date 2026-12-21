@@ -118,8 +118,9 @@ function createEmptyInput(): InputFlags {
   };
 }
 
-const WALK_SPEED = 2.1;
-const SPRINT_MULTIPLIER = 1.75;
+const WALK_SPEED = 3.2;
+const SPRINT_SPEED = 5.13;
+const SPRINT_MULTIPLIER = SPRINT_SPEED / WALK_SPEED;
 const TURN_SPEED = 2.0;
 
 /**
@@ -279,6 +280,9 @@ export function SlCameraController({
     followPitchRef.current = followPreset === "free" ? 0.14 : 0;
   }, [followPreset]);
   const captureActiveRef = useRef(captureActive);
+  const persistentRunRef = useRef(false);
+  const moveLockRef = useRef(false);
+  const keyboardSitRef = useRef(false);
   captureActiveRef.current = captureActive;
   isSculptingRef.current = isSculpting;
   onChangeCameraModeRef.current = onChangeCameraMode;
@@ -353,6 +357,41 @@ export function SlCameraController({
       if (shouldIgnoreKeyboardEvent(event.target, event.code)) return;
 
       const mode = cameraModeRef.current;
+
+      // SL-compatible movement state shortcuts. Keep these ahead of plain key mappings.
+      if (event.code === "KeyR" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        persistentRunRef.current = !persistentRunRef.current;
+        inputRef.current.sprint = persistentRunRef.current;
+        return;
+      }
+      if (event.code === "Home" && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        const nextFly = !(mobileInputRef?.current.flying ?? desktopFlyingRef.current);
+        desktopFlyingRef.current = nextFly;
+        if (mobileInputRef?.current) mobileInputRef.current.flying = nextFly;
+        return;
+      }
+      if (event.code === "KeyS" && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        keyboardSitRef.current = !keyboardSitRef.current;
+        if (!keyboardSitRef.current) onStandUpRef.current?.();
+        return;
+      }
+      if (event.code === "KeyS" && event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        keyboardSitRef.current = true;
+        return;
+      }
+      if (event.code === "KeyP" && event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        moveLockRef.current = !moveLockRef.current;
+        inputRef.current.forward = false;
+        inputRef.current.backward = false;
+        inputRef.current.left = false;
+        inputRef.current.right = false;
+        return;
+      }
 
       if (event.code === "KeyM" && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
@@ -775,7 +814,7 @@ export function SlCameraController({
         }
       }
 
-      const autoSprint = false;
+      const autoSprint = persistentRunRef.current;
 
       sceneColliderTimerRef.current += dt;
       if (walkableMeshesRef.current.length === 0 || sceneCollidersRef.current.length === 0 || sceneColliderTimerRef.current >= 0.45) {
@@ -786,7 +825,7 @@ export function SlCameraController({
         walkableMeshesRef.current = collectWalkableMeshes(scene);
       }
       isMoving = moveVec.current.lengthSq() > 0;
-      if (isMoving) {
+      if (isMoving && !moveLockRef.current && !keyboardSitRef.current) {
         moveVec.current.normalize();
         const isSprinting = input.sprint || forwardDoubleTapRef.current.isSprinting() || Boolean(mobileInputRef?.current.sprint) || autoSprint;
         const rawCurGroundY = sampleGroundHeight ? sampleGroundHeight(posRef.current.x, posRef.current.z) : 0;
@@ -1191,7 +1230,7 @@ export function SlCameraController({
   });
 
   const activeGesture: AvatarGesturePreset =
-    locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
+    keyboardSitRef.current ? "sit" : locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
 
   return (
     <>
