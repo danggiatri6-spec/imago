@@ -517,6 +517,69 @@ func (h *Handler) listParcelInstances(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, map[string]any{"parcelUuid": parcelUUID, "instances": instances})
 }
 
+
+var errParcelBuildDenied = errors.New("parcel build permission denied")
+
+// lockParcelBuildAccess serializes rez/copy operations on the parcel row, making
+// the per-parcel instance cap race-safe while enforcing the persisted land rules.
+func lockParcelBuildAccess(ctx context.Context, tx pgx.Tx, parcelUUID string, actor actorIdentity) error {
+	var rawFlags []byte
+	var regionOwner, parcelOwner, status string
+	var estateManager, hasAllowEntries, isAllowed, isBanned bool
+	err := tx.QueryRow(ctx, `
+		SELECT p.flags,
+		       s.owner_user_id::text,
+		       COALESCE(p.owner_user_id::text, s.owner_user_id::text),
+		       s.status,
+		       EXISTS(SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$2::uuid),
+		       EXISTS(SELECT 1 FROM imago_land_access_entries a WHERE a.parcel_id=p.id AND a.access_type='allow'),
+		       EXISTS(SELECT 1 FROM imago_land_access_entries a WHERE a.parcel_id=p.id AND a.user_id=$2::uuid AND a.access_type='allow'),
+		       EXISTS(SELECT 1 FROM imago_land_access_entries a WHERE a.parcel_id=p.id AND a.user_id=$2::uuid AND a.access_type='ban')
+		FROM imago_land_parcels p
+		JOIN imago_spaces s ON s.id=p.space_id
+		WHERE p.id=$1
+		FOR UPDATE OF p
+	`, parcelUUID, nullableUUIDParam(actor.UserID)).Scan(
+		&rawFlags, &regionOwner, &parcelOwner, &status,
+		&estateManager, &hasAllowEntries, &isAllowed, &isBanned,
+	)
+	if err != nil {
+		return err
+	}
+	if status == "deletion_pending" {
+		return errParcelBuildDenied
+	}
+	var flags struct {
+		AllowBuild *bool `json:"allowBuild"`
+	}
+	if err := json.Unmarshal(rawFlags, &flags); err != nil {
+		return errors.New("invalid parcel flags")
+	}
+	allowBuild := flags.AllowBuild == nil || *flags.AllowBuild
+	if !canBuildOnParcel(actor, regionOwner, parcelOwner, estateManager, allowBuild, hasAllowEntries, isAllowed, isBanned) {
+		return errParcelBuildDenied
+	}
+	return nil
+}
+
+func canBuildOnParcel(actor actorIdentity, regionOwner, parcelOwner string, estateManager, allowBuild, hasAllowEntries, isAllowed, isBanned bool) bool {
+	privileged := actor.Role == "admin" ||
+		(actor.UserID != "" && (actor.UserID == regionOwner || actor.UserID == parcelOwner)) ||
+		estateManager
+	if privileged {
+		return true
+	}
+	if !allowBuild || isBanned {
+		return false
+	}
+	// An unregistered SL identity cannot be matched to Imago's account-based
+	// allow/ban list. Fail closed when an allow-list is configured.
+	if hasAllowEntries && (actor.UserID == "" || !isAllowed) {
+		return false
+	}
+	return true
+}
+
 func (h *Handler) rezInstance(w http.ResponseWriter, r *http.Request) {
 	actor, ok := h.resolveActor(r)
 	if !ok { fail(w, 401, "Imago session or X-InRealm-SL-Avatar-UUID is required"); return }
@@ -541,6 +604,12 @@ func (h *Handler) rezInstance(w http.ResponseWriter, r *http.Request) {
 	tx, err := h.DB.Begin(r.Context())
 	if err != nil { fail(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
+
+	if err := lockParcelBuildAccess(r.Context(), tx, parcelUUID, actor); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { fail(w, 404, "parcel not found"); return }
+		if errors.Is(err, errParcelBuildDenied) { fail(w, 403, "parcel does not allow this avatar to build"); return }
+		fail(w, 500, "could not verify parcel build permission"); return
+	}
 
 	var item OwnedItem
 	err = tx.QueryRow(r.Context(), `
@@ -637,6 +706,12 @@ func (h *Handler) copyInstance(w http.ResponseWriter, r *http.Request) {
 	tx, err := h.DB.Begin(r.Context())
 	if err != nil { fail(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
+
+	if err := lockParcelBuildAccess(r.Context(), tx, parcelUUID, actor); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { fail(w, 404, "parcel not found"); return }
+		if errors.Is(err, errParcelBuildDenied) { fail(w, 403, "parcel does not allow this avatar to build"); return }
+		fail(w, 500, "could not verify parcel build permission"); return
+	}
 
 	var src ParcelInstance
 	err = tx.QueryRow(r.Context(), `
