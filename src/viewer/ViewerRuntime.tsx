@@ -5546,8 +5546,8 @@ export function ViewerRuntime({
             onUpdateParcel={handleUpdateParcel}
             onSubdivideSelectedParcel={handleSubdivideSelectedParcel}
             onJoinSelectedParcel={handleJoinSelectedParcel}
-            onAddParcelAccess={handleAddParcelAccess}
-            onRemoveParcelAccess={handleRemoveParcelAccess}
+            onAddParcelAccess={cloudParcelsReady ? handleAddParcelAccess : undefined}
+            onRemoveParcelAccess={cloudParcelsReady ? handleRemoveParcelAccess : undefined}
             multiWater={multiWater}
             onUpdateMultiWater={setMultiWater}
           />
