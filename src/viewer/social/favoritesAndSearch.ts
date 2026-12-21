@@ -105,6 +105,19 @@ export interface SlPrimParams {
   sculptMapDataUrl?: string;
 }
 
+export type ObjectScriptLanguage = "lsl" | "lua" | "mono-csharp";
+export interface ObjectInventoryItem {
+  id: string;
+  kind: "script" | "notecard";
+  name: string;
+  source?: string;
+  body?: string;
+  language?: ObjectScriptLanguage;
+  running?: boolean;
+  permissions?: { copy: boolean; modify: boolean; transfer: boolean };
+  updatedAt?: number;
+}
+
 export interface PlacedWorldObject {
   instanceId: string;
   favoriteId: string;
@@ -164,6 +177,8 @@ export interface PlacedWorldObject {
   materialLayers?: ObjectMaterialLayers;
   linkpartMaterials?: Record<string, Partial<ObjectMaterialLayers>>;
   linkedParts?: PlacedLinkPart[];
+  /** Persistent scripts and notecards contained by this object. */
+  inventoryItems?: ObjectInventoryItem[];
 }
 
 
