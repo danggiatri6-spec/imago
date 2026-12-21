@@ -1425,7 +1425,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <strong>📌 Bookmark Current Location</strong>
-                    <small>将 {placeTitle} Save as a quick landmark</small>
+                    <small>Save {placeTitle} as a quick landmark</small>
                   </button>
                 </div>
                 {favorites.length > 0 && (
@@ -1473,7 +1473,7 @@ export function MobileTouchOverlay({
                       onClick={() => setLandmarkSubView("my-room")}
                     >
                       <strong>🛋️ 我的房间</strong>
-                      <small>安全设置与传送</small>
+                      <small>{t("Safety settings and teleport")}</small>
                     </button>
                     <button
                       type="button"
@@ -1481,7 +1481,7 @@ export function MobileTouchOverlay({
                       onClick={() => setLandmarkSubView("my-land")}
                     >
                       <strong>🏝️ 我的土地 ({ownedParcels.length})</strong>
-                      <small>根据名下已拥有土地进行权限设置与传送</small>
+                      <small>{t("Manage access and teleport to land you own")}</small>
                     </button>
                     <button
                       type="button"
@@ -1489,7 +1489,7 @@ export function MobileTouchOverlay({
                       onClick={() => setLandmarkSubView("favorites")}
                     >
                       <strong>★ 收藏地点 ({landmarkFavs.length})</strong>
-                      <small>查看并一键传送至已收藏的地标地点</small>
+                      <small>{t("View and teleport to saved landmarks")}</small>
                     </button>
                   </div>
                 );
@@ -1504,7 +1504,7 @@ export function MobileTouchOverlay({
                         className="vrc-mob-mini-btn"
                         onClick={() => setLandmarkSubView("menu")}
                       >
-                        ← Back地标
+                        {t("← Back to Landmarks")}
                       </button>
                       <strong style={{ fontSize: 13 }}>🛋️ 我的房间</strong>
                     </div>
@@ -1528,9 +1528,9 @@ export function MobileTouchOverlay({
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
                             {(
                               [
-                                { id: "private", label: "🔒 仅自己" },
-                                { id: "allowlist", label: "👥 指定人可访问" },
-                                { id: "public", label: "🌐 公开" },
+                                { id: "private", label: "🔒 Only Me" },
+                                { id: "allowlist", label: "👥 Invited Visitors" },
+                                { id: "public", label: "🌐 Public" },
                               ] as Array<{ id: ChatroomVisibility; label: string }>
                             ).map((opt) => (
                               <button
@@ -1590,7 +1590,7 @@ export function MobileTouchOverlay({
                                   type="text"
                                   value={customChatroomVisitor}
                                   onChange={(e) => setCustomChatroomVisitor(e.target.value)}
-                                  placeholder="输入允许访问的昵称"
+                                  placeholder="Enter an allowed visitor's name"
                                   style={{
                                     flex: 1,
                                     padding: "5px 8px",
@@ -1630,7 +1630,7 @@ export function MobileTouchOverlay({
                           style={safeModeEnabled ? { background: "#b45309", color: "#fff" } : undefined}
                           onClick={() => onToggleSafeMode?.(!safeModeEnabled)}
                         >
-                          {safeModeEnabled ? "🛡️ Safety Mode: On" : "🛡️ 安全模式：关"}
+                          {safeModeEnabled ? t("🛡️ Safety Mode: On") : t("🛡️ Safety Mode: Off")}
                         </button>
                         <button
                           type="button"
@@ -1638,7 +1638,7 @@ export function MobileTouchOverlay({
                           style={personalSpaceBubble ? { background: "#0369a1", color: "#fff" } : undefined}
                           onClick={() => onTogglePersonalSpaceBubble?.(!personalSpaceBubble)}
                         >
-                          {personalSpaceBubble ? "🫧 防贴脸气泡：开" : "🫧 防贴脸气泡：关"}
+                          {personalSpaceBubble ? t("🫧 Personal Space Bubble: On") : t("🫧 Personal Space Bubble: Off")}
                         </button>
                         <button
                           type="button"
@@ -1671,7 +1671,7 @@ export function MobileTouchOverlay({
                           }}
                         >
                           <strong>🚀 传送到我的房间</strong>
-                          <small>进入私有空间（沙发 · 书桌椅 · 台灯 · 防传送）</small>
+                          <small>{t("Enter your private space (sofa · desk chair · lamp · teleport protection)")}</small>
                         </button>
                       </div>
                     </div>
@@ -1764,10 +1764,10 @@ export function MobileTouchOverlay({
                             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
                               {(
                                 [
-                                  { key: "allowBuild", label: "允许建造" },
-                                  { key: "allowFly", label: "允许飞行" },
-                                  { key: "safeZone", label: "安全区" },
-                                  { key: "publicEntry", label: "公开进入" },
+                                  { key: "allowBuild", label: "Allow Building" },
+                                  { key: "allowFly", label: "Allow Flying" },
+                                  { key: "safeZone", label: "Safe Zone" },
+                                  { key: "publicEntry", label: "Public Entry" },
                                 ] as const
                               ).map((flagItem) => {
                                 const enabled = parcel.flags[flagItem.key];
@@ -1876,7 +1876,7 @@ export function MobileTouchOverlay({
                   }}
                 >
                   <strong>🛋️ 家具摆放与移动</strong>
-                  <small>90° 顶视装修，单指拖拽家具与装饰物</small>
+                  <small>{t("90° top-down editing; drag furniture and decor with one finger")}</small>
                 </button>
                 <button
                   type="button"
@@ -1887,15 +1887,15 @@ export function MobileTouchOverlay({
                   }}
                 >
                   <strong>🧱 地面 / 墙壁与地块装饰</strong>
-                  <small>切换地貌贴图、水体与空间边界</small>
+                  <small>{t("Switch terrain textures, water, and space boundaries")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("env")}>
                   <strong>🌤️ 灯光、季节与天光背景</strong>
-                  <small>调整日夜、星月、天气与氛围预设</small>
+                  <small>{t("Adjust day/night, sun and moon, weather, and ambience presets")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("space")}>
                   <strong>🔐 私人世界访问权限</strong>
-                  <small>管理好友拜访、安全盾与房间成员</small>
+                  <small>{t("Manage friend visits, safety shield, and room members")}</small>
                 </button>
                 {onOpenCreatorMenu && (
                   <button
@@ -1907,7 +1907,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <strong>✨ 创造者菜单（导入 GLB）</strong>
-                    <small>导入本地或在线 .glb 模型并摆放到当前世界</small>
+                    <small>{t("Import local or online .glb models and place them in the current world")}</small>
                   </button>
                 )}
               </div>
@@ -1917,9 +1917,9 @@ export function MobileTouchOverlay({
               <div className="vrc-mob-mm-grid">
                 {(
                   [
-                    { id: "realistic", title: "📷 写实皮肤", desc: "标准 PBR 质感与真实光影" },
-                    { id: "semi-realistic", title: "✨ 半写实风格", desc: "柔和次表面散射与温润肤色" },
-                    { id: "comic", title: "🗯️ 漫画卡通风", desc: "三阶赛璐珞色阶 + 漫画描边" },
+                    { id: "realistic", title: "📷 写实皮肤", desc: "Standard PBR materials and realistic lighting" },
+                    { id: "semi-realistic", title: "✨ 半写实风格", desc: "Soft subsurface scattering and warm skin tones" },
+                    { id: "comic", title: "🗯️ 漫画卡通风", desc: "Three-step cel shading with comic outlines" },
                   ] as const
                 ).map((item) => (
                   <button
@@ -1938,7 +1938,7 @@ export function MobileTouchOverlay({
                   onClick={() => setMenuState((prev) => openActionRadial({ ...prev, actionSubmenu: "expressions" }))}
                 >
                   <strong>💃 表情、舞蹈与姿态</strong>
-                  <small>招手、舞蹈、坐下/躺下与动作轮盘</small>
+                  <small>{t("Wave, dance, sit, lie down, and use the action wheel")}</small>
                 </button>
               </div>
             )}
@@ -1955,11 +1955,11 @@ export function MobileTouchOverlay({
                   }}
                 >
                   <strong>🪞 打开个人试衣镜</strong>
-                  <small>实时预览当前穿搭、发型与渲染画风</small>
+                  <small>{t("Preview your outfit, hairstyle, and render style in real time")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("capture")}>
                   <strong>📷 穿搭拍照留念</strong>
-                  <small>多滤镜自拍、景深与实况输出</small>
+                  <small>{t("Selfies with filters, depth of field, and live output")}</small>
                 </button>
               </div>
             )}
@@ -1968,11 +1968,11 @@ export function MobileTouchOverlay({
               <div className="vrc-mob-mm-grid">
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("chat")}>
                   <strong>💬 好友聊天 · 语音 · 表情包</strong>
-                  <small>同地块面对面聊天与按住做表情</small>
+                  <small>{t("Chat face-to-face on the same parcel and press-and-hold for expressions")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("space")}>
                   <strong>👥 在线好友 & 房间用户</strong>
-                  <small>查看当前世界成员、静音屏蔽与安全盾</small>
+                  <small>{t("View world members, mute or block users, and manage safety shield")}</small>
                 </button>
                 {onEnterPureChat && (
                   <button
@@ -1984,7 +1984,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <strong>🔋 省电纯聊天模式</strong>
-                    <small>暂停 3D 渲染，专注好友文字与语音</small>
+                    <small>{t("Pause 3D rendering and focus on text and voice with friends")}</small>
                   </button>
                 )}
               </div>
@@ -1994,11 +1994,11 @@ export function MobileTouchOverlay({
               <div className="vrc-mob-mm-grid">
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("search")}>
                   <strong>🏛️ 探索兴趣社群</strong>
-                  <small>查找创作者社群、聚会空间与群组房间</small>
+                  <small>{t("Find creator communities, hangout spaces, and group rooms")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("space")}>
                   <strong>🛡️ 社群房间权限管理</strong>
-                  <small>设置成员准入、语音规则与安全等级</small>
+                  <small>{t("Configure member access, voice rules, and safety levels")}</small>
                 </button>
               </div>
             )}
@@ -2007,11 +2007,11 @@ export function MobileTouchOverlay({
               <div className="vrc-mob-mm-grid">
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("search")}>
                   <strong>🛍️ 创作者资产市场</strong>
-                  <small>浏览角色服装、家居摆件与世界模板</small>
+                  <small>{t("Browse avatar clothing, home decor, and world templates")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("favorites")}>
                   <strong>★ 心愿单与已收藏资产</strong>
-                  <small>查看收藏夹中的家具与创作者商品</small>
+                  <small>{t("View saved furniture and creator products")}</small>
                 </button>
               </div>
             )}
@@ -2020,7 +2020,7 @@ export function MobileTouchOverlay({
               <div className="vrc-mob-mm-grid">
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("favorites")}>
                   <strong>🎒 个人仓库 & 随身物品</strong>
-                  <small>管理已拥有的家具、道具与地标书签</small>
+                  <small>{t("Manage owned furniture, props, and landmark bookmarks")}</small>
                 </button>
                 <button
                   type="button"
@@ -2031,7 +2031,7 @@ export function MobileTouchOverlay({
                   }}
                 >
                   <strong>🛋️ 一键摆放入当前世界</strong>
-                  <small>切换顶视装修模式直接放置仓库物品</small>
+                  <small>{t("Switch to top-down edit mode to place inventory items")}</small>
                 </button>
               </div>
             )}
@@ -2040,11 +2040,11 @@ export function MobileTouchOverlay({
               <div className="vrc-mob-mm-grid">
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("search")}>
                   <strong>📅 正在进行的社区活动</strong>
-                  <small>音乐演出、创作者聚会与主题派对入口</small>
+                  <small>{t("Music shows, creator meetups, and themed parties")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("capture")}>
                   <strong>📺 活动拍摄与直播</strong>
-                  <small>多机位记录现场活动并分享</small>
+                  <small>{t("Record and share live events from multiple cameras")}</small>
                 </button>
               </div>
             )}
@@ -2052,7 +2052,7 @@ export function MobileTouchOverlay({
             {menuState.mainTab === "account" && (
               <div className="vrc-mob-qm-section">
                 <label className="vrc-mob-toggle-row">
-                  <span>悬浮随手摇杆（Floating Thumbstick）</span>
+                  <span>{t("Floating thumbstick")}</span>
                   <input
                     type="checkbox"
                     checked={controlsCfg.floatingThumbstick}
@@ -2072,7 +2072,7 @@ export function MobileTouchOverlay({
                   />
                 </label>
                 <label className="vrc-mob-toggle-row">
-                  <span>交互方式：{controlsCfg.interactionMode === "direct-touch" ? "直触 Direct Touch" : "准星 Reticle Aim"}</span>
+                  <span>交互方式：{controlsCfg.interactionMode === "direct-touch" ? "Direct Touch" : "Reticle Aim"}</span>
                   <input
                     type="checkbox"
                     checked={controlsCfg.interactionMode === "direct-touch"}
@@ -2106,7 +2106,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <strong>👁️ 视角切换</strong>
-                    <small>后视、侧视、正视、自由视角与第一人称</small>
+                    <small>{t("Rear, side, front, free, and first-person views")}</small>
                   </button>
                   {onReturnToLobby && (
                     <button
@@ -2118,7 +2118,7 @@ export function MobileTouchOverlay({
                       }}
                     >
                       <strong>🏠 返回 2D 竖屏大厅</strong>
-                      <small>切换至账户主页与世界大厅</small>
+                      <small>{t("Return to your account home and world lobby")}</small>
                     </button>
                   )}
                 </div>
@@ -2129,7 +2129,7 @@ export function MobileTouchOverlay({
           <div
             className="vrc-mob-mm-tabs"
             role="tablist"
-            aria-label="InRealm Main Menu Tabs"
+            aria-label={t("InRealm Main Menu Tabs")}
             style={{ overflowX: "auto", display: "flex", gap: 4 }}
           >
             {MAIN_MENU_TABS.map((tab) => (
