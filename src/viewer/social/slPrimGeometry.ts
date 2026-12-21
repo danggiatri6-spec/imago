@@ -77,7 +77,10 @@ function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry
     case "hemi-pyramid": return new THREE.ConeGeometry(0.5, shape === "pyramid" ? 1 : 0.5, 4, 1);
     case "tetrahedron": return new THREE.TetrahedronGeometry(0.62, 0);
     case "torus":
-    case "ring": return new THREE.TorusGeometry(0.34, shape === "ring" ? 0.12 : 0.16, 12, radial);
+    case "ring": {
+      const arc = Math.PI * 2 * clamp(p.revolutions ?? 1, 0.1, 4);
+      return new THREE.TorusGeometry(0.34, shape === "ring" ? 0.12 : 0.16, 12, radial, arc);
+    }
     case "tree": return new THREE.ConeGeometry(0.48, 1, 7, 4);
     case "grass": return new THREE.ConeGeometry(0.32, 1, 3, 3);
     case "sculpt": return new THREE.SphereGeometry(0.5, radial, 24);
@@ -103,7 +106,6 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
   const radiusOffset = clamp(p.radiusOffset ?? 0, -1, 1);
 
   const hollowRatio = clamp(p.hollow ?? 0, 0, 95) / 100;
-  const holeSize = clamp(Math.max(p.holeSize ?? 0, hollowRatio), 0, 0.95);
   const keep: number[] = [];
   const keepUvs: number[] = [];
 
@@ -128,7 +130,6 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
       const c = Math.cos(twist), s = Math.sin(twist);
       x = sx * c - sz * s + shearX * (t - 0.5) + skew * (t - 0.5);
       z = sx * s + sz * c + shearY * (t - 0.5);
-      if (holeSize > 0 && Math.hypot(x, z) < holeSize * 0.5 && (shape === "box" || shape === "sphere" || shape === "prism" || shape === "pyramid")) {
         tri.length = 0;
         break;
       }
