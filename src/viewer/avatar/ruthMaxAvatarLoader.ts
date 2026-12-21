@@ -1021,7 +1021,8 @@ export function applySlBentoPoseFrame(
               ? { spine: [0, 0, 0.035], chest: [0.018, 0, 0], rightUpperArm: [-0.025, 0, 0] }
               : standVariant % 4 === 3
                 ? { spine: [0, -0.03, 0], head: [0, 0, 0.03], leftUpperLeg: [-0.025, 0, 0], rightUpperLeg: [0.025, 0, 0] }
-                : {};
+                : {}
+          : {};
       for (const [id, q] of Object.entries(bvhQuats) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
         if (id === "pelvis") continue;
         const bone = rig.bones[id];
