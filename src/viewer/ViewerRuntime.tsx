@@ -5394,6 +5394,7 @@ export function ViewerRuntime({
             onClose={() => {
               setLandPanelOpen(false);
               setLandEditMode(false);
+              setLandSelectMode(false);
             }}
             editMode={landEditMode && showroomPerms.allowTerraform}
             landSelectMode={landSelectMode}
@@ -5414,6 +5415,7 @@ export function ViewerRuntime({
             }}
             tool={terraformTool}
             onChangeTool={(nextTool) => {
+              setLandSelectMode(false);
               setTerraformTool(nextTool);
               setLandEditMode(true);
               setAltZoomTarget(manifest.cameraTarget);
