@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { useState } from "react";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
-import { getPieSectors, type PieActionId } from "./slMenuSchema";
+import { getPieSectors, PIE_MORE_SECTORS, type PieActionId } from "./slMenuSchema";
 
 export interface SlPieMenuProps {
   onAction: (action: PieActionId, context: { targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number } }) => void;
@@ -38,7 +38,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
   const role = useShowroomSelector((s) => s.role);
   const usePieMenu = useShowroomSelector((s) => s.usePieMenu);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const [inAppearanceSubmenu, setInAppearanceSubmenu] = useState(false);
+  const [submenu, setSubmenu] = useState<"appearance" | "more" | null>(null);
 
   if (!pieMenu.open) return null;
 
@@ -51,9 +51,10 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
   ];
 
   const baseSectors = getPieSectors(pieMenu.targetType);
-  const sectors =
-    inAppearanceSubmenu && pieMenu.targetType === "self"
-      ? APPEARANCE_SUB_SECTORS.map((s) => ({ id: s.id as PieActionId, label: s.label, creatorOnly: s.creatorOnly, mappedAction: s.action }))
+  const sectors = submenu === "appearance"
+    ? APPEARANCE_SUB_SECTORS.map((s) => ({ id: s.id as PieActionId, label: s.label, creatorOnly: s.creatorOnly, mappedAction: s.action }))
+    : submenu === "more"
+      ? PIE_MORE_SECTORS.map((s) => ({ ...s, mappedAction: s.id }))
       : baseSectors.map((s) => ({ ...s, mappedAction: s.id }));
   const safeX =
     typeof window !== "undefined"
@@ -66,12 +67,17 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
 
   const trigger = (rawId: PieActionId, locked: boolean, mappedAction?: PieActionId) => {
     if (locked) return;
-    if (pieMenu.targetType === "self" && !inAppearanceSubmenu && /appearance|outfit|shape/i.test(String(rawId))) {
-      setInAppearanceSubmenu(true);
+    if (rawId === "more") {
+      setSubmenu("more");
       setHoveredIdx(null);
       return;
     }
-    setInAppearanceSubmenu(false);
+    if (pieMenu.targetType === "self" && !submenu && /appearance|outfit|shape/i.test(String(rawId))) {
+      setSubmenu("appearance");
+      setHoveredIdx(null);
+      return;
+    }
+    setSubmenu(null);
     showroomStore.closePieMenu();
     onAction(mappedAction ?? rawId, {
       targetId: pieMenu.targetId,
@@ -96,7 +102,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
           onClick={(e) => e.stopPropagation()}
         >
           <div className="sl-context-list-title">
-            {pieMenu.targetName ?? (pieMenu.targetType === "self" ? t("My Avatar") : t("Terrain / Parcel"))}
+            {pieMenu.targetName ?? (pieMenu.targetType === "self" ? t("My Avatar") : pieMenu.targetType === "avatar_other" ? t("Avatar") : pieMenu.targetType === "attachment_self" ? t("My Attachment") : pieMenu.targetType === "object" ? t("Object") : t("Terrain / Parcel"))}
           </div>
           {sectors.map((sec) => {
             const locked = Boolean(sec.creatorOnly && role !== "creator");
@@ -183,8 +189,8 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             strokeWidth={1.2}
             style={{ cursor: "pointer" }}
             onClick={() => {
-              if (inAppearanceSubmenu) {
-                setInAppearanceSubmenu(false);
+              if (submenu) {
+                setSubmenu(null);
                 setHoveredIdx(null);
               } else {
                 showroomStore.closePieMenu();
@@ -200,7 +206,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             fontSize="9"
             fontWeight={700}
           >
-            {pieMenu.targetType === "object" ? t("OBJECT") : pieMenu.targetType === "self" ? t("AVATAR") : t("LAND")}
+            {submenu === "more" ? t("MORE") : submenu === "appearance" ? t("APPEARANCE") : pieMenu.targetType === "object" ? t("OBJECT") : pieMenu.targetType === "self" || pieMenu.targetType === "attachment_self" ? t("AVATAR") : pieMenu.targetType === "avatar_other" ? t("OTHER AVATAR") : t("LAND")}
           </text>
           <text
             x={CENTER}
@@ -210,7 +216,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             fill="#94a3b8"
             fontSize="8.5"
           >
-            {inAppearanceSubmenu ? "← BACK" : t("Close")}
+            {submenu ? "← BACK" : t("Close")}
           </text>
         </svg>
       </div>
