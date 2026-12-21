@@ -6,6 +6,8 @@ import {
   type GlbSubMeshInfo,
   type PlacedLinkPart,
   type PlacedWorldObject,
+  type ObjectInventoryItem,
+  type ObjectScriptLanguage,
   type SlPrimParams,
 } from "./favoritesAndSearch";
 import {
@@ -186,9 +188,12 @@ export function ObjectEditPanel({
   const [faceMaterialClipboard, setFaceMaterialClipboard] = useState<Partial<ObjectMaterialLayers> | null>(null);
   const [mediaUrlDraft, setMediaUrlDraft] = useState("");
 
-  // Content tab local state
+  // Inventory selection/filter are transient; inventory contents themselves live on the object.
   const [contentFilter, setContentFilter] = useState("");
-  const [contentItems, setContentItems] = useState<Array<{ id: string; kind: "script" | "notecard"; name: string }>>([]);
+  const [selectedInventoryId, setSelectedInventoryId] = useState<string | null>(null);
+  const [batchCopyPermission, setBatchCopyPermission] = useState(true);
+  const [batchModifyPermission, setBatchModifyPermission] = useState(true);
+  const [batchTransferPermission, setBatchTransferPermission] = useState(true);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
 
   // Live numeric drafts for Position / Size / Rotation
@@ -475,9 +480,47 @@ export function ObjectEditPanel({
     }
   };
 
-  const filteredContents = contentItems.filter((c) =>
-    c.name.toLowerCase().includes(contentFilter.trim().toLowerCase()),
+  const inventoryItems = item?.inventoryItems ?? [];
+  const selectedInventoryItem = inventoryItems.find((entry) => entry.id === selectedInventoryId) ?? null;
+  const filteredContents = inventoryItems.filter((entry) =>
+    entry.name.toLowerCase().includes(contentFilter.trim().toLowerCase()) ||
+    entry.kind.includes(contentFilter.trim().toLowerCase()),
   );
+  const updateInventory = (next: ObjectInventoryItem[]) => onUpdate({ inventoryItems: next });
+  const addInventoryItem = (kind: "script" | "notecard") => {
+    if (!item) return;
+    const index = inventoryItems.filter((entry) => entry.kind === kind).length + 1;
+    const id = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const entry: ObjectInventoryItem = kind === "script"
+      ? { id, kind, name: `New Script ${index}.lsl`, language: "lsl", source: "// New LSL script\\ndefault {\\n    state_entry() {\\n        llOwnerSay(\\"Hello, world!\\");\\n    }\\n}\\n", running: false, permissions: { copy: true, modify: true, transfer: false }, updatedAt: Date.now() }
+      : { id, kind, name: `New Notecard ${index}`, body: "", permissions: { copy: true, modify: true, transfer: false }, updatedAt: Date.now() };
+    updateInventory([...inventoryItems, entry]);
+    setSelectedInventoryId(id);
+  };
+  const updateSelectedInventory = (patch: Partial<ObjectInventoryItem>) => {
+    if (!selectedInventoryItem) return;
+    updateInventory(inventoryItems.map((entry) => entry.id === selectedInventoryItem.id ? { ...entry, ...patch, updatedAt: Date.now() } : entry));
+  };
+  const downloadSelectedScript = () => {
+    if (!selectedInventoryItem || selectedInventoryItem.kind !== "script") return;
+    const extension = selectedInventoryItem.language === "lua" ? "lua" : selectedInventoryItem.language === "mono-csharp" ? "cs" : "lsl";
+    const blob = new Blob([selectedInventoryItem.source ?? ""], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = selectedInventoryItem.name.replace(/[^a-z0-9._-]/gi, "_").replace(/\\.[^.]+$/, "") + `.${extension}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const applyBatchInventoryPermissions = () => {
+    updateInventory(inventoryItems.map((entry) => ({
+      ...entry,
+      permissions: { copy: batchCopyPermission, modify: batchModifyPermission, transfer: batchTransferPermission },
+      updatedAt: Date.now(),
+    })));
+  };
 
   return (
     <>
