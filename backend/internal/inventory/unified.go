@@ -26,6 +26,7 @@ type UnifiedItem struct {
 
 func (h *Handler) RegisterUnifiedItemRoutes(mux *http.ServeMux, authenticated func(http.Handler) http.Handler) {
     mux.Handle("GET /api/inventory/unified", authenticated(http.HandlerFunc(h.listUnifiedItems)))
+    mux.Handle("PATCH /api/inventory/unified/{assetType}/{id}", authenticated(http.HandlerFunc(h.moveUnifiedItem)))
 }
 
 func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
@@ -92,4 +93,37 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     if err := decorRows.Err(); err != nil { inventoryError(w, 500, "could not read InRealm inventory"); return }
     if err := tx.Commit(r.Context()); err != nil { inventoryError(w, 500, "could not save inventory migration"); return }
     inventoryJSON(w, 200, map[string]any{"items": items})
+}
+
+func (h *Handler) moveUnifiedItem(w http.ResponseWriter, r *http.Request) {
+    u, ok := auth.UserFromContext(r.Context())
+    if !ok { inventoryError(w, http.StatusUnauthorized, "authentication required"); return }
+    assetType, id := r.PathValue("assetType"), r.PathValue("id")
+    if !isUUID(id) { inventoryError(w, 404, "inventory item not found"); return }
+    var in struct { FolderID string `json:"folderId"` }
+    if !inventoryDecode(w, r, &in) { return }
+    if !isUUID(in.FolderID) { inventoryError(w, 400, "valid folderId is required"); return }
+    var folderKey string
+    if err := h.DB.QueryRow(r.Context(), "SELECT folder_key FROM imago_inventory_folders WHERE id=$1 AND owner_user_id=$2", in.FolderID, u.ID).Scan(&folderKey); err != nil {
+        inventoryError(w, 404, "inventory folder not found"); return
+    }
+    trashed := folderKey == "trash"
+    var tag interface{ RowsAffected() int64 }
+    var err error
+    switch assetType {
+    case "object-script", "object-notecard":
+        itemType := strings.TrimPrefix(assetType, "object-")
+        tag, err = h.DB.Exec(r.Context(), `UPDATE imago_inventory_items
+            SET folder_id=$3, deleted_at=CASE WHEN $4 THEN COALESCE(deleted_at,now()) ELSE NULL END, updated_at=now()
+            WHERE id=$1 AND owner_user_id=$2 AND item_type=$5`, id, u.ID, in.FolderID, trashed, itemType)
+    case "inrealm-decor":
+        tag, err = h.DB.Exec(r.Context(), `UPDATE imago_inrealm_owned_items
+            SET folder_id=$3, deleted_at=CASE WHEN $4 THEN COALESCE(deleted_at,now()) ELSE NULL END
+            WHERE id=$1 AND owner_user_id=$2`, id, u.ID, in.FolderID, trashed)
+    default:
+        inventoryError(w, 400, "unsupported inventory asset type"); return
+    }
+    if err != nil { inventoryError(w, 500, "could not move inventory item"); return }
+    if tag.RowsAffected() == 0 { inventoryError(w, 404, "inventory item not found"); return }
+    w.WriteHeader(http.StatusNoContent)
 }
