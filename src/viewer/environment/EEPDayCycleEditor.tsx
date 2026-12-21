@@ -200,57 +200,57 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
             <button type="button" style={buttonStyle} onClick={() => setFrames((prev) => prev.filter((frame) => frame.id !== selectedFrame.id))} disabled={frames.length <= 2}>{t("Delete")}</button>
           </div>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            时间
+            {t("Time")}
             <input type="range" min={0} max={1439} value={selectedFrame.minute} onChange={(event) => updateFrame(selectedFrame.id, { minute: Number(event.target.value) })} style={fieldStyle} />
             <span>{formatTime(selectedFrame.minute)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            太阳高度
+            {t("Sun Elevation")}
             <input type="range" min={-12} max={85} value={Number(selectedFrame.settings.sunElevation ?? env.sunElevation)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunElevation: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.sunElevation ?? env.sunElevation).toFixed(0)}°</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            太阳强度
+            {t("Sun Intensity")}
             <input type="range" min={0} max={4} step={0.05} value={Number(selectedFrame.settings.sunIntensity ?? env.sunIntensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunIntensity: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.sunIntensity ?? env.sunIntensity).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            环境光
+            {t("Ambient Light")}
             <input type="range" min={0} max={2} step={0.05} value={Number(selectedFrame.settings.ambientIntensity ?? env.ambientIntensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { ambientIntensity: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.ambientIntensity ?? env.ambientIntensity).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            云层密度
+            {t("Cloud Density")}
             <input type="range" min={0} max={1} step={0.01} value={Number(selectedFrame.settings.cloudDensity ?? env.cloudDensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { cloudDensity: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.cloudDensity ?? env.cloudDensity).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            星星密度
+            {t("Star Density")}
             <input type="range" min={0} max={1} step={0.01} value={Number(selectedFrame.settings.starDensity ?? env.starDensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { starDensity: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.starDensity ?? env.starDensity).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            月亮高度
+            {t("Moon Elevation")}
             <input type="range" min={-20} max={90} step={1} value={Number(selectedFrame.settings.moonElevation ?? env.moonElevation)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonElevation: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.moonElevation ?? env.moonElevation).toFixed(0)}°</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            月亮强度
+            {t("Moon Intensity")}
             <input type="range" min={0} max={2} step={0.05} value={Number(selectedFrame.settings.moonIntensity ?? env.moonIntensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonIntensity: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.moonIntensity ?? env.moonIntensity).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            海浪高度
+            {t("Wave Height")}
             <input type="range" min={0} max={2} step={0.02} value={Number(selectedFrame.settings.waveHeight ?? env.waveHeight)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { waveHeight: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.waveHeight ?? env.waveHeight).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            海浪速度
+            {t("Wave Speed")}
             <input type="range" min={0} max={3} step={0.05} value={Number(selectedFrame.settings.waveSpeed ?? env.waveSpeed)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { waveSpeed: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.waveSpeed ?? env.waveSpeed).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            水面高度
+            {t("Water Level")}
             <input type="range" min={-10} max={10} step={0.05} value={Number(selectedFrame.settings.waterLevelY ?? env.waterLevelY)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { waterLevelY: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.waterLevelY ?? env.waterLevelY).toFixed(2)}</span>
           </label>
@@ -259,7 +259,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
             <span><input type="checkbox" checked={Boolean(selectedFrame.settings.moonEnabled ?? env.moonEnabled)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonEnabled: event.target.checked } })} /> {t("Enable Moon")}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr", gap: 6, alignItems: "center", fontSize: 11 }}>
-            太阳颜色
+            {t("Sun Color")}
             <input type="color" value={String(selectedFrame.settings.sunColor ?? env.sunColor)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunColor: event.target.value } })} />
           </label>
           <button type="button" style={buttonStyle} onClick={() => updateFrame(selectedFrame.id, { settings: { ...env } })}>{t("Apply Current Environment to This Keyframe")}</button>
@@ -273,7 +273,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
           <button type="button" style={buttonStyle} onClick={() => downloadJson(`${assetName || "environment"}.eep.json`, createEepAsset(assetName, env, frames))}>{t("Export EEP")}</button>
           <button type="button" style={buttonStyle} onClick={() => { const blob = new Blob([exportEepLlsdXml(createEepAsset(assetName, env, frames))], { type: "application/xml" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${assetName || "environment"}.llsd.xml`; link.click(); URL.revokeObjectURL(url); }}>{t("Export LLSD XML")}</button>
           <label style={{ ...buttonStyle, display: "inline-flex", alignItems: "center", gap: 4 }}>
-            批量导入
+            {t("Batch Import")}
             <input type="file" accept=".json,.eep,.eep.json,.xml,application/json,application/xml,text/xml" multiple onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ""; }} style={{ display: "none" }} />
           </label>
         </div>
