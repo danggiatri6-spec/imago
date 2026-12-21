@@ -785,7 +785,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("compact")}
                 >
-                  精简（创作折叠）
+                  {t("Compact (creator menus collapsed)")}
                 </button>
                 <button
                   type="button"
@@ -793,7 +793,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("classic")}
                 >
-                  Firestorm 经典
+                  {t("Firestorm classic")}
                 </button>
               </div>
             </div>
@@ -843,8 +843,8 @@ export function SlDesktopShell({
           <div className="sl-floater-body">
             <div className="sl-slider-row" style={{ marginBottom: 6 }}>
               <div>
-                <span>菜单模式</span>
-                <span>{menuMode === "compact" ? "精简" : "经典"}</span>
+                <span>{t("Menu mode")}</span>
+                <span>{menuMode === "compact" ? t("Compact") : t("Classic")}</span>
               </div>
               <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
                 <button
@@ -853,7 +853,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("compact")}
                 >
-                  精简（创作折叠）
+                  {t("Compact (creator menus collapsed)")}
                 </button>
                 <button
                   type="button"
@@ -861,7 +861,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("classic")}
                 >
-                  Firestorm 经典
+                  {t("Firestorm classic")}
                 </button>
               </div>
             </div>
