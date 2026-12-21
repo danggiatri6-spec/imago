@@ -58,6 +58,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if !decode(w,r,&in) { return }
 	name:=strings.TrimSpace(in.Name)
 	if n:=utf8.RuneCountInString(name); n<1 || n>120 { fail(w,400,"project name must be 1-120 characters");return }
+	var projectCount int
+	if err:=h.DB.QueryRow(r.Context(),`SELECT count(*) FROM imago_projects WHERE owner_user_id=$1 AND status <> 'deletion_pending'`,u.ID).Scan(&projectCount); err!=nil { fail(w,500,"could not check project quota");return }
+	if projectCount>=100 { fail(w,409,"project quota (100) reached");return }
 	id,err:=newUUID();if err!=nil{fail(w,500,"could not create project");return}
 	var p Project
 	err=h.DB.QueryRow(r.Context(),`INSERT INTO imago_projects(id,owner_user_id,name,status) VALUES($1,$2,$3,'draft') RETURNING id::text,owner_user_id::text,name,status,created_at,updated_at`,id,u.ID,name).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)

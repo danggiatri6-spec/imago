@@ -71,6 +71,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("POST /api/v1/spaces/{id}/region/bans", require(http.HandlerFunc(h.addBan)))
 	mux.Handle("DELETE /api/v1/spaces/{id}/region/bans/{userId}", require(http.HandlerFunc(h.removeBan)))
 	mux.Handle("POST /api/v1/spaces/{id}/region/restart", require(http.HandlerFunc(h.restart)))
+	mux.Handle("DELETE /api/v1/spaces/{id}/region/restart", require(http.HandlerFunc(h.cancelRestart)))
 }
 
 func (h *Handler) getEnvironment(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +165,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) addManager(w http.ResponseWriter, r *http.Request) {
 	u, ok := currentUser(w, r); if !ok { return }
-	spaceID, ok := h.authorizeSpace(w, r, u); if !ok { return }
+	spaceID, ok := h.authorizeSpaceOwnerOrAdmin(w, r, u); if !ok { return }
 	var in struct { UserID string `json:"userId"` }
 	if !decode(w, r, &in) { return }
 	if !isUUID(in.UserID) || in.UserID == u.ID { fail(w, 400, "valid non-owner userId is required"); return }
@@ -189,7 +190,7 @@ func (h *Handler) addManager(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) removeManager(w http.ResponseWriter, r *http.Request) {
 	u, ok := currentUser(w, r); if !ok { return }
-	spaceID, ok := h.authorizeSpace(w, r, u); if !ok { return }
+	spaceID, ok := h.authorizeSpaceOwnerOrAdmin(w, r, u); if !ok { return }
 	userID := r.PathValue("userId"); if !isUUID(userID) { fail(w, 404, "estate manager not found"); return }
 	if _, err := h.DB.Exec(r.Context(), `DELETE FROM imago_estate_managers WHERE space_id=$1 AND user_id=$2`, spaceID, userID); err != nil { fail(w, 500, "could not remove estate manager"); return }
 	w.WriteHeader(http.StatusNoContent)
@@ -216,6 +217,8 @@ func (h *Handler) addBan(w http.ResponseWriter, r *http.Request) {
 	if !already && count >= maxEstateBans { fail(w, 409, "estate ban limit is 500"); return }
 	_, err = tx.Exec(r.Context(), `INSERT INTO imago_estate_bans(space_id,banned_user_id,banned_by,reason) VALUES($1,$2,$3,$4) ON CONFLICT(space_id,banned_user_id) DO UPDATE SET reason=EXCLUDED.reason`, spaceID, in.UserID, u.ID, in.Reason)
 	if err != nil { fail(w, 500, "could not add estate ban"); return }
+	// Revoke any estate manager privileges when banning an account from this Space.
+	if _, err = tx.Exec(r.Context(), `DELETE FROM imago_estate_managers WHERE space_id=$1 AND user_id=$2`, spaceID, in.UserID); err != nil { fail(w, 500, "could not revoke banned user's manager access"); return }
 	if err = tx.Commit(r.Context()); err != nil { fail(w, 500, "could not save estate ban"); return }
 	out, err := h.readSettings(r, spaceID); if err != nil { fail(w, 500, "ban added but settings could not be reloaded"); return }
 	respond(w, 200, out)
@@ -232,6 +235,8 @@ func (h *Handler) removeBan(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) restart(w http.ResponseWriter, r *http.Request) {
 	u, ok := currentUser(w, r); if !ok { return }
 	spaceID, ok := h.authorizeSpace(w, r, u); if !ok { return }
+	// Expire stale pending jobs older than 5 minutes so an offline worker cannot deadlock the region.
+	_, _ = h.DB.Exec(r.Context(), `UPDATE imago_region_restart_jobs SET status='failed' WHERE space_id=$1 AND status='pending' AND requested_at < now() - interval '5 minutes'`, spaceID)
 	id, err := newUUID(); if err != nil { fail(w, 500, "could not create restart request"); return }
 	var job RestartJob
 	err = h.DB.QueryRow(r.Context(), `
@@ -245,6 +250,30 @@ func (h *Handler) restart(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil { fail(w, 500, "could not queue region restart"); return }
 	respond(w, http.StatusAccepted, map[string]any{"job": job, "message": "restart queued; a region worker must execute this request"})
+}
+
+func (h *Handler) cancelRestart(w http.ResponseWriter, r *http.Request) {
+	u, ok := currentUser(w, r); if !ok { return }
+	spaceID, ok := h.authorizeSpace(w, r, u); if !ok { return }
+	if _, err := h.DB.Exec(r.Context(), `UPDATE imago_region_restart_jobs SET status='failed' WHERE space_id=$1 AND status='pending'`, spaceID); err != nil {
+		fail(w, 500, "could not cancel pending restart"); return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) authorizeSpaceOwnerOrAdmin(w http.ResponseWriter, r *http.Request, u auth.User) (string, bool) {
+	id := r.PathValue("id")
+	if !isUUID(id) { fail(w, 404, "space not found"); return "", false }
+	var owner, status string
+	err := h.DB.QueryRow(r.Context(), `SELECT owner_user_id::text, status FROM imago_spaces WHERE id=$1`, id).Scan(&owner, &status)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && status == "deletion_pending") {
+		fail(w, 404, "space not found"); return "", false
+	}
+	if err != nil { fail(w, 500, "could not authorize space"); return "", false }
+	if u.EffectiveRole != "admin" && owner != u.ID {
+		fail(w, 403, "only the Space owner or platform admin can manage Estate Managers"); return "", false
+	}
+	return id, true
 }
 
 func (h *Handler) authorizeSpace(w http.ResponseWriter, r *http.Request, u auth.User) (string, bool) {

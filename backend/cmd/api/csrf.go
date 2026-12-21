@@ -17,7 +17,14 @@ import (
 // CSRF control.
 func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap") {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/inrealm/") && strings.TrimSpace(r.Header.Get("X-InRealm-SL-Avatar-UUID")) != "" {
+			if _, err := r.Cookie("imago_session"); err != nil {
+				// Non-cookie InRealm SL Viewer requests authenticated via SL Avatar UUID (+ HMAC).
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap" || r.URL.Path == "/api/v1/inrealm/preview-sessions" || r.URL.Path == "/api/v1/inrealm/guest-purchase") {
 			// These endpoints are protected by one-time high-entropy tokens
 			// (email verification token / admin bootstrap token), not by a session cookie.
 			next.ServeHTTP(w, r)

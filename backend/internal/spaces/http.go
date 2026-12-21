@@ -324,6 +324,10 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.LiCapacity != nil {
+		if u.EffectiveRole != "admin" {
+			fail(w, http.StatusForbidden, "only platform admins may change space liCapacity")
+			return
+		}
 		capacity = *in.LiCapacity
 		if !validCapacity(capacity) {
 			fail(w, http.StatusBadRequest, "liCapacity must be between 1 and 5000000")
@@ -389,6 +393,10 @@ func (h *Handler) archive(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) recordUsage(w http.ResponseWriter, r *http.Request) {
 	u, ok := requireProducer(w, r)
 	if !ok {
+		return
+	}
+	if u.EffectiveRole != "admin" {
+		fail(w, http.StatusForbidden, "only platform admins or server-side asset accounting may record space usage")
 		return
 	}
 	var in struct {

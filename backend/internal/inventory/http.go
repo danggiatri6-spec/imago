@@ -87,6 +87,9 @@ func (h *Handler) create(w http.ResponseWriter,r *http.Request) {
     var in struct { ItemType string `json:"itemType"`; ObjectID string `json:"objectId"`; ScriptLanguage string `json:"scriptLanguage"`; Name string `json:"name"`; Content string `json:"content"`; AllowCopy *bool `json:"allowCopy"`; AllowModify *bool `json:"allowModify"`; AllowTransfer *bool `json:"allowTransfer"` }
     if !inventoryDecode(w,r,&in){return}
     if !validType(in.ItemType)||!validScriptLanguage(in.ItemType,in.ScriptLanguage)||!validName(in.Name)||!validObjectID(in.ObjectID)||len(in.Content)>maxContentBytes { inventoryError(w,400,"invalid inventory item type, name, or content size");return }
+    var itemCount int
+    if err:=h.DB.QueryRow(r.Context(),`SELECT count(*) FROM imago_inventory_items WHERE owner_user_id=$1`,u.ID).Scan(&itemCount); err!=nil { inventoryError(w,500,"could not check inventory quota");return }
+    if itemCount>=5000 { inventoryError(w,409,"inventory item quota (5000) reached");return }
     copyAllowed,modifyAllowed,transferAllowed:=true,true,false
     if in.AllowCopy!=nil {copyAllowed=*in.AllowCopy};if in.AllowModify!=nil{modifyAllowed=*in.AllowModify};if in.AllowTransfer!=nil{transferAllowed=*in.AllowTransfer}
     id,err:=newUUID();if err!=nil{inventoryError(w,500,"could not allocate inventory item");return}
@@ -120,9 +123,10 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
     u,ok:=inventoryUser(w,r);if !ok{return}
     id:=r.PathValue("id");if !isUUID(id){inventoryError(w,404,"inventory item not found");return}
-    tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 AND allow_modify=TRUE`,id,u.ID)
+    // Owners must always be able to delete items from their own inventory (even no-modify items).
+    tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2`,id,u.ID)
     if err!=nil{inventoryError(w,500,"could not delete inventory item");return}
-    if tag.RowsAffected()==0{inventoryError(w,404,"inventory item not found or modification is not allowed");return}
+    if tag.RowsAffected()==0{inventoryError(w,404,"inventory item not found");return}
     w.WriteHeader(http.StatusNoContent)
 }
 
@@ -140,7 +144,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     if !item.AllowTransfer{inventoryError(w,403,"item does not allow transfer");return}
     var recipientID string
     err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_users WHERE lower(email)=$1 AND account_status='active'`,recipientEmail).Scan(&recipientID)
-    if errors.Is(err,pgx.ErrNoRows){inventoryError(w,404,"recipient account not found");return};if err!=nil{inventoryError(w,500,"could not find recipient account");return}
+    if errors.Is(err,pgx.ErrNoRows){inventoryError(w,400,"transfer could not be completed");return};if err!=nil{inventoryError(w,500,"could not process transfer");return}
     if recipientID==u.ID{inventoryError(w,400,"cannot transfer an item to the same account");return}
     newID,err:=newUUID();if err!=nil{inventoryError(w,500,"could not allocate recipient item");return}
     var result Item
@@ -151,6 +155,8 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     }
     if err!=nil{inventoryError(w,500,"could not transfer inventory item");return}
     if err=tx.Commit(r.Context());err!=nil{inventoryError(w,500,"could not complete transfer");return}
+    // Do not expose recipient's internal account UUID to the sender.
+    result.OwnerUserID = ""
     inventoryJSON(w,200,map[string]any{"item":result,"mode":transferMode(item.AllowCopy)})
 }
 

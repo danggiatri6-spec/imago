@@ -12,6 +12,7 @@ import {
   type RegionSettings,
   type RegionSettingsResponse,
 } from "../../services/regionEstateApi";
+import { InRealmPreviewAnchorPanel } from "./InRealmPreviewAnchorPanel";
 
 const panelButton: CSSProperties = {
   border: "1px solid rgba(148,163,184,0.35)",
@@ -243,6 +244,13 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
                 <button type="button" style={panelButton} onClick={() => void addBan()}>封禁</button>
               </div>
               {settings.bans.map((ban) => <div key={ban.userId} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, padding: "5px 2px", borderBottom: "1px solid #29313d" }}><span>{ban.displayName} · {ban.userId} · {ban.reason}</span><button type="button" style={panelButton} onClick={() => void removeEstateBan(spaceId, ban.userId).then(() => fetchRegionSettings(spaceId)).then(applySettingsResponse).catch((error: unknown) => setNotice(error instanceof Error ? error.message : String(error)))}>解除</button></div>)}
+            </div>
+
+            <div style={{ borderTop: "1px solid #374151", marginTop: 12, paddingTop: 10 }}>
+              <InRealmPreviewAnchorPanel
+                spaceId={spaceId}
+                spaceSlug={spaces.find((s) => s.id === spaceId)?.slug ?? spaceId}
+              />
             </div>
 
             <div style={{ borderTop: "1px solid #374151", marginTop: 12, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>

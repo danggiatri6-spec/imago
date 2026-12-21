@@ -109,38 +109,38 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	if rows.Err()!=nil { fail(w,500,"could not read parcels"); return }
 	rows.Close()
+	canManageList := make([]bool, len(out.Parcels))
+	anyManageable := false
 	for i := range out.Parcels {
-        parcel := &out.Parcels[i]
-        parcel.AccessList = []AccessEntry{}
-        effectiveParcelOwner := parcel.OwnerUserID
-        if effectiveParcelOwner == "" {
-            effectiveParcelOwner = owner
-        }
-        if !canManageParcel(u, owner, effectiveParcelOwner, manager) {
-            // Public parcel discovery must not reveal account IDs or private allow/ban lists.
-            parcel.OwnerUserID = ""
-        }
-    }
-	accessRows,err:=h.DB.Query(r.Context(),`SELECT a.parcel_id::text,a.user_id::text,COALESCE(u.display_name,''),a.access_type,a.reason,a.created_at FROM imago_land_access_entries a JOIN imago_land_parcels p ON p.id=a.parcel_id JOIN imago_users u ON u.id=a.user_id WHERE p.space_id=$1 ORDER BY a.created_at`,spaceID)
-	if err!=nil { fail(w,500,"could not list parcel access entries"); return }
-	defer accessRows.Close()
-	index:=make(map[string]int,len(out.Parcels))
-	for i,p:=range out.Parcels { index[p.ID]=i }
-	for accessRows.Next() {
-		var parcelID string;var entry AccessEntry
-		if err:=accessRows.Scan(&parcelID,&entry.UserID,&entry.DisplayName,&entry.AccessType,&entry.Reason,&entry.CreatedAt);err!=nil { fail(w,500,"could not read parcel access entries"); return }
-		if i,ok:=index[parcelID];ok {
-            parcel := &out.Parcels[i]
-            effectiveParcelOwner := parcel.OwnerUserID
-            if effectiveParcelOwner == "" {
-                effectiveParcelOwner = owner
-            }
-            if canManageParcel(u, owner, effectiveParcelOwner, manager) {
-                parcel.AccessList = append(parcel.AccessList, entry)
-            }
-        }
+		parcel := &out.Parcels[i]
+		parcel.AccessList = []AccessEntry{}
+		effectiveParcelOwner := parcel.OwnerUserID
+		if effectiveParcelOwner == "" {
+			effectiveParcelOwner = owner
+		}
+		canManageList[i] = canManageParcel(u, owner, effectiveParcelOwner, manager)
+		if canManageList[i] {
+			anyManageable = true
+		} else {
+			// Public parcel discovery must not reveal account IDs or private allow/ban lists.
+			parcel.OwnerUserID = ""
+		}
 	}
-	if accessRows.Err()!=nil { fail(w,500,"could not read parcel access entries"); return }
+	if anyManageable {
+		accessRows,err:=h.DB.Query(r.Context(),`SELECT a.parcel_id::text,a.user_id::text,COALESCE(u.display_name,''),a.access_type,a.reason,a.created_at FROM imago_land_access_entries a JOIN imago_land_parcels p ON p.id=a.parcel_id JOIN imago_users u ON u.id=a.user_id WHERE p.space_id=$1 ORDER BY a.created_at`,spaceID)
+		if err!=nil { fail(w,500,"could not list parcel access entries"); return }
+		defer accessRows.Close()
+		index:=make(map[string]int,len(out.Parcels))
+		for i,p:=range out.Parcels { index[p.ID]=i }
+		for accessRows.Next() {
+			var parcelID string;var entry AccessEntry
+			if err:=accessRows.Scan(&parcelID,&entry.UserID,&entry.DisplayName,&entry.AccessType,&entry.Reason,&entry.CreatedAt);err!=nil { fail(w,500,"could not read parcel access entries"); return }
+			if i,ok:=index[parcelID];ok && canManageList[i] {
+				out.Parcels[i].AccessList = append(out.Parcels[i].AccessList, entry)
+			}
+		}
+		if accessRows.Err()!=nil { fail(w,500,"could not read parcel access entries"); return }
+	}
 	respond(w,200,out)
 }
 
@@ -150,7 +150,15 @@ func (h *Handler) bootstrap(w http.ResponseWriter,r *http.Request) {
 	var in struct { RegionSizeM int `json:"regionSizeM"`; Parcels []Parcel `json:"parcels"` }
 	if !decode(w,r,&in){return}
 	if !validRegionSize(in.RegionSizeM) || !validateParcelSet(in.RegionSizeM,in.Parcels) { fail(w,400,"parcel bounds must be inside the region, aligned to the 4m grid, and non-overlapping"); return }
-	for _, parcel := range in.Parcels { if len(parcel.Environment) > 0 && !validParcelEnvironment(parcel.Environment) { fail(w,400,"parcel environment must be a JSON object no larger than 64 KiB"); return } }
+	for _, parcel := range in.Parcels {
+		if len(parcel.Environment) > 0 && !validParcelEnvironment(parcel.Environment) { fail(w,400,"parcel environment must be a JSON object no larger than 64 KiB"); return }
+		if parcel.OwnerUserID != "" {
+			if !isUUID(parcel.OwnerUserID) { fail(w,400,"ownerUserId must be a valid account UUID or empty"); return }
+			var active bool
+			if err := h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status='active')`, parcel.OwnerUserID).Scan(&active); err != nil { fail(w,500,"could not validate Parcel user"); return }
+			if !active { fail(w,404,"active Parcel user not found"); return }
+		}
+	}
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
 	var locked string
 	if err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID).Scan(&locked);err!=nil{fail(w,404,"space not found");return}

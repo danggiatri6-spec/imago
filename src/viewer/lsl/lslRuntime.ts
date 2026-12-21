@@ -45,6 +45,10 @@ class JumpSignal {
 }
 
 const MAX_EXEC_STEPS = 100_000;
+const MAX_CALL_DEPTH = 64;
+const MAX_LISTENERS_PER_SCRIPT = 65;
+const MAX_EVENT_QUEUE_PER_SCRIPT = 64;
+const MAX_LISTEN_DISPATCH_PER_TICK = 64;
 
 export interface DetectedAgentContext {
   key: string;
@@ -66,6 +70,7 @@ export class LslScriptInstance {
   public activeAnimations: Set<string> = new Set();
   public detectedStack: DetectedAgentContext[] = [];
   private steps = 0;
+  private callDepth = 0;
 
   constructor(
     public readonly scriptId: string,
@@ -455,6 +460,9 @@ export class LslScriptInstance {
   }
 
   private callUserFunction(name: string, args: LslValue[]): LslValue {
+    if (this.callDepth >= MAX_CALL_DEPTH) {
+      throw new Error(`LSL call depth limit (${MAX_CALL_DEPTH}) exceeded in ${this.scriptId}`);
+    }
     const fn = this.ast.functions[name];
     const scope = new Map<string, LslValue>();
     fn.params.forEach((p, idx) => {
@@ -463,6 +471,7 @@ export class LslScriptInstance {
         idx < args.length ? cloneLslValue(args[idx]) : defaultValueForType(p.type),
       );
     });
+    this.callDepth += 1;
     try {
       this.execBlock(fn.body, [scope]);
     } catch (err) {
@@ -470,6 +479,8 @@ export class LslScriptInstance {
         return err.value !== undefined ? cloneLslValue(err.value) : defaultValueForType(fn.returnType);
       }
       throw err;
+    } finally {
+      this.callDepth -= 1;
     }
     return defaultValueForType(fn.returnType);
   }
@@ -1086,6 +1097,38 @@ export class LslScriptInstance {
   }
 }
 
+function isBlockedLslHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "::1" ||
+    host === "0.0.0.0" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return true;
+    }
+  }
+  if (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
+    return true;
+  }
+  return false;
+}
+
 async function defaultBrowserFetch(
   url: string,
   method: string,
@@ -1093,9 +1136,20 @@ async function defaultBrowserFetch(
   body: string,
 ): Promise<{ status: number; body: string }> {
   try {
-    const res = await fetch(url, {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") {
+      return { status: 403, body: "LSL llHTTPRequest only allows https:// URLs" };
+    }
+    if (typeof window !== "undefined" && parsed.origin === window.location.origin) {
+      return { status: 403, body: "LSL llHTTPRequest cannot target same-origin APIs" };
+    }
+    if (isBlockedLslHost(parsed.hostname)) {
+      return { status: 403, body: "LSL llHTTPRequest blocked private or loopback host" };
+    }
+    const res = await fetch(parsed.toString(), {
       method,
       headers,
+      credentials: "omit",
       body: method === "GET" || method === "HEAD" ? undefined : body,
     });
     const text = await res.text();
@@ -1194,6 +1248,14 @@ export class LslHostManager {
   private scripts = new Map<string, LslScriptInstance>();
   private listeners = new Map<number, LslListenerRecord>();
   private timers = new Map<string, ReturnType<typeof setInterval>>();
+  private listenQueue: Array<{
+    scriptId: string;
+    channel: number;
+    senderName: string;
+    senderId: string;
+    message: string;
+  }> = [];
+  private listenFlushScheduled = false;
   private nextListenHandle = 1;
 
   constructor(public readonly callbacks: LslHostCallbacks) {}
@@ -1227,6 +1289,13 @@ export class LslHostManager {
     idFilter: string,
     messageFilter: string,
   ): number {
+    let activeForScript = 0;
+    for (const rec of this.listeners.values()) {
+      if (rec.scriptId === scriptId) activeForScript += 1;
+    }
+    if (activeForScript >= MAX_LISTENERS_PER_SCRIPT) {
+      return 0;
+    }
     const handle = this.nextListenHandle++;
     this.listeners.set(handle, {
       handle,
@@ -1302,7 +1371,43 @@ export class LslHostManager {
       if (rec.messageFilter && rec.messageFilter !== message) continue;
       const inst = this.scripts.get(rec.scriptId);
       if (!inst || inst.objectId === senderId) continue;
-      inst.dispatchEvent("listen", [channel, senderName, senderId, message]);
+      let queuedForScript = 0;
+      for (const item of this.listenQueue) {
+        if (item.scriptId === rec.scriptId) queuedForScript += 1;
+      }
+      if (queuedForScript >= MAX_EVENT_QUEUE_PER_SCRIPT) continue;
+      this.listenQueue.push({
+        scriptId: rec.scriptId,
+        channel,
+        senderName,
+        senderId,
+        message,
+      });
+    }
+    if (!this.listenFlushScheduled && this.listenQueue.length > 0) {
+      this.listenFlushScheduled = true;
+      queueMicrotask(() => this.flushListenQueue());
+    }
+  }
+
+  private flushListenQueue(): void {
+    this.listenFlushScheduled = false;
+    let processed = 0;
+    while (this.listenQueue.length > 0 && processed < MAX_LISTEN_DISPATCH_PER_TICK) {
+      const next = this.listenQueue.shift()!;
+      const inst = this.scripts.get(next.scriptId);
+      if (!inst) continue;
+      processed += 1;
+      inst.dispatchEvent("listen", [
+        next.channel,
+        next.senderName,
+        next.senderId,
+        next.message,
+      ]);
+    }
+    if (this.listenQueue.length > 0 && !this.listenFlushScheduled) {
+      this.listenFlushScheduled = true;
+      setTimeout(() => this.flushListenQueue(), 0);
     }
   }
 
