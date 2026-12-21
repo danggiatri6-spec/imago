@@ -40,3 +40,18 @@ func TestUUIDValidation(t *testing.T) {
 		t.Fatal("UUID validation did not match expected values")
 	}
 }
+
+func TestCanManageRegion(t *testing.T) {
+	if !canManageRegion("admin", "owner", "admin-user", false) {
+		t.Fatal("Admin should manage every region")
+	}
+	if !canManageRegion("creator", "owner", "owner", false) {
+		t.Fatal("Space owner should manage their region")
+	}
+	if !canManageRegion("player", "owner", "manager", true) {
+		t.Fatal("assigned Estate Manager should manage the region")
+	}
+	if canManageRegion("player", "owner", "visitor", false) {
+		t.Fatal("unassigned Player must not manage a region")
+	}
+}
