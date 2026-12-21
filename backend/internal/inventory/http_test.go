@@ -30,3 +30,18 @@ func TestObjectIDValidation(t *testing.T) {
         t.Fatal("control characters and oversized object identifiers should be rejected")
     }
 }
+
+func TestCanAttachToObject(t *testing.T) {
+    if !canAttachToObject("", "object-1") {
+        t.Fatal("account-level item should attach to an object")
+    }
+    if !canAttachToObject("object-1", "object-1") {
+        t.Fatal("reattaching to the same object should be idempotent")
+    }
+    if canAttachToObject("object-1", "object-2") {
+        t.Fatal("item already attached to another object must not be reassigned")
+    }
+    if canAttachToObject("", "") || canAttachToObject("", "bad\nobject") {
+        t.Fatal("empty or invalid target object IDs must be rejected")
+    }
+}
