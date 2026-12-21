@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export type UserRole = "creator" | "player";
 export type DevicePlatform = "desktop" | "mobile";
-export type AvatarRigType = "sl-bento" | "vrm" | "makehuman";
+export type AvatarRigType = "sl-bento";
 export type RuthMaxVariant = "max" | "maxine" | "maxwell";
 
 export type ShowroomBoothId =
@@ -260,7 +260,7 @@ export const showroomStore = {
     emitChange();
   },
   setActiveRig(activeRig: AvatarRigType) {
-    state = { ...state, activeRig };
+    state = { ...state, activeRig: "sl-bento" };
     emitChange();
   },
   setRuthMaxVariant(ruthMaxVariant: RuthMaxVariant) {
