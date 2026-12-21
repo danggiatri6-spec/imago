@@ -1,9 +1,10 @@
 import { t } from "../../i18n";
 import { useState } from "react";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
-import { getPieSectors, getPieMoreSectors, type PieActionId } from "./slMenuSchema";
+import { getPieSectors, getPieMoreSectors, isPieSectorLocked, type PieActionId } from "./slMenuSchema";
 
 export interface SlPieMenuProps {
+  landOwnerModeActive?: boolean;
   onAction: (action: PieActionId, context: { targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number } }) => void;
 }
 
@@ -33,7 +34,7 @@ function buildSectorPath(index: number, total: number): string {
   ].join(" ");
 }
 
-export function SlPieMenu({ onAction }: SlPieMenuProps) {
+export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuProps) {
   const pieMenu = useShowroomSelector((s) => s.pieMenu);
   const role = useShowroomSelector((s) => s.role);
   const usePieMenu = useShowroomSelector((s) => s.usePieMenu);
@@ -105,7 +106,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
             {pieMenu.targetName ?? (pieMenu.targetType === "self" ? t("My Avatar") : pieMenu.targetType === "avatar_other" ? t("Avatar") : pieMenu.targetType === "attachment_self" ? t("My Attachment") : pieMenu.targetType === "object" ? t("Object") : t("Terrain / Parcel"))}
           </div>
           {sectors.map((sec) => {
-            const locked = Boolean(sec.creatorOnly && role !== "creator");
+            const locked = isPieSectorLocked(sec, role, landOwnerModeActive);
             return (
               <button
                 key={sec.id}
@@ -142,7 +143,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
       >
         <svg width={CENTER * 2} height={CENTER * 2} viewBox={`0 0 ${CENTER * 2} ${CENTER * 2}`}>
           {sectors.map((sec, idx) => {
-            const locked = Boolean(sec.creatorOnly && role !== "creator");
+            const locked = isPieSectorLocked(sec, role, landOwnerModeActive);
             const isHover = hoveredIdx === idx && !locked;
             const angle = idx * (360 / sectors.length);
             const labelPos = polarToCartesian(CENTER, CENTER, (OUTER_R + INNER_R) * 0.52, angle);
