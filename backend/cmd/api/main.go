@@ -16,6 +16,7 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
 	"github.com/danggiatri6-spec/imago/backend/internal/admin"
 	"github.com/danggiatri6-spec/imago/backend/internal/projects"
+	"github.com/danggiatri6-spec/imago/backend/internal/rooms"
 	"github.com/danggiatri6-spec/imago/backend/internal/shapes"
 	"github.com/danggiatri6-spec/imago/backend/internal/skins"
 	"github.com/danggiatri6-spec/imago/backend/internal/spaces"
@@ -68,6 +69,8 @@ func main() {
 	spaceHandler, err := spaces.NewHandler(db)
 	if err != nil { log.Fatalf("billing configuration: %v", err) }
 	spaceHandler.RegisterRoutes(mux, authService.Require)
+	roomHandler := &rooms.Handler{DB: db}
+	roomHandler.RegisterRoutes(mux, authService.Require)
 	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
 	adminHandler.RegisterRoutes(mux, authService.Require)
 

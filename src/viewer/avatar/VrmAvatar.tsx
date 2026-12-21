@@ -62,6 +62,7 @@ import {
   type SlSkinSlots,
 } from "./SlShapeAndSkinEditor";
 import { extractVrmMeta } from "./vrmUtils";
+import { createSlSkinMaterialBinding } from "./slSkinMaterialBinding";
 import {
   applyAvatarRenderStyleToScene,
   applyAnimeBeautyProportionsToVrm,
@@ -1043,63 +1044,8 @@ export function VrmAvatar({
       if (rig.bones.rightFoot) rig.bones.rightFoot.scale.setScalar(m.footScale);
     };
 
-    const texLoader = new THREE.TextureLoader();
-    const loadMap = (url: string | null | undefined, isSrgb: boolean): THREE.Texture | null => {
-      if (!url) return null;
-      const tex = texLoader.load(url);
-      tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      tex.flipY = false;
-      return tex;
-    };
-    const applySkin = (slots: SlSkinSlots) => {
-      const roughnessVal = Math.max(0.05, Math.min(1, (slots.params?.skinRoughness ?? 52) / 100));
-      const metallicVal = Math.max(0, Math.min(1, (slots.params?.skinMetallic ?? 2) / 100));
-      const assignZone = (
-        zoneMaps: { albedoUrl?: string | null; normalUrl?: string | null; roughnessUrl?: string | null; metallicUrl?: string | null; aoUrl?: string | null },
-        match: RegExp,
-      ) => {
-        const albedo = loadMap(zoneMaps.albedoUrl, true);
-        const normal = loadMap(zoneMaps.normalUrl, false);
-        const rough = loadMap(zoneMaps.roughnessUrl, false);
-        const metal = loadMap(zoneMaps.metallicUrl, false);
-        const ao = loadMap(zoneMaps.aoUrl, false);
-        if (!albedo && !normal && !rough && !metal && !ao && !slots.params) return;
-
-        rig.root.traverse((obj) => {
-          const mesh = obj as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((mat) => {
-            const std = mat as THREE.MeshStandardMaterial;
-            const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
-            if (!match.test(lname) || !std) return;
-            if (albedo) {
-              std.map = albedo;
-              std.color.set("#ffffff");
-            }
-            if (normal) std.normalMap = normal;
-            if (rough) std.roughnessMap = rough;
-            if (metal) std.metalnessMap = metal;
-            if (ao) std.aoMap = ao;
-            std.roughness = roughnessVal;
-            std.metalness = metallicVal;
-            std.needsUpdate = true;
-          });
-        });
-      };
-      assignZone(
-        { ...(slots.pbr?.head ?? {}), albedoUrl: slots.pbr?.head?.albedoUrl ?? slots.headDataUrl },
-        /head|face|neck/,
-      );
-      assignZone(
-        { ...(slots.pbr?.upper ?? {}), albedoUrl: slots.pbr?.upper?.albedoUrl ?? slots.upperDataUrl },
-        /upper|torso|chest|arm|hand|body/,
-      );
-      assignZone(
-        { ...(slots.pbr?.lower ?? {}), albedoUrl: slots.pbr?.lower?.albedoUrl ?? slots.lowerDataUrl },
-        /lower|pelvis|hip|leg|foot|feet/,
-      );
-    };
+    const skinBinding = createSlSkinMaterialBinding(rig.root);
+    const applySkin = (slots: SlSkinSlots) => skinBinding.apply(slots);
 
     applyShape(loadSavedSlShape());
     applySkin(loadSavedSlSkin());
@@ -1111,6 +1057,7 @@ export function VrmAvatar({
     return () => {
       window.removeEventListener(SL_SHAPE_EVENT, onShape);
       window.removeEventListener(SL_SKIN_EVENT, onSkin);
+      skinBinding.dispose();
     };
   }, [ruthMaxRig]);
 

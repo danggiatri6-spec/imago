@@ -7,7 +7,7 @@ import type { AvatarStyleConfig } from "./avatarStyleConverter";
 import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
-import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
+import { SL_AVATAR_UV_STANDARD } from "./imSkinPackage";
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
@@ -260,7 +260,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               <label style={{ display: "block", fontSize: 12, color: "#cbd5e1", marginBottom: 6 }}>Skin 名称</label>
               <input value={skinName} onChange={(event) => setSkinName(event.currentTarget.value)} maxLength={120} placeholder="输入 Skin 名称" style={{ boxSizing: "border-box", width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.18)", background: "#0f172a", color: "white" }} />
               <div style={{ margin: "12px 0", padding: 10, borderRadius: 8, background: "rgba(16,185,129,.1)", color: "#a7f3d0", fontSize: 12 }}>
-                UV 检查：将写入 <strong>{MAKEHUMAN_UV_STANDARD}</strong>，与当前 MakeHuman Base Body 采用精确 UV 标准匹配。此检查确认标准声明一致，不会自动修复贴图接缝或重映射 UV。
+                UV 标准：<strong>{SL_AVATAR_UV_STANDARD}</strong>，采用 Second Life Head / Upper / Lower 分区。当前单图上传会作为三个区域的共用贴图；导入器也支持分别存储三个区域的独立贴图。
               </div>
               <button type="button" onClick={() => { void createSkin(); }} disabled={!skinName.trim() || busy} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>保存为 .imskin</button>
             </> : <p style={{ color: "#94a3b8", fontSize: 13 }}>请先从左侧贴图库选择一张贴图。</p>}

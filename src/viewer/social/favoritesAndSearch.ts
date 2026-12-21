@@ -4,12 +4,10 @@ import type { SlPrimShape } from "./slXmlObjectImport";
 import {
   AVATAR_ACCESSORIES,
   type AvatarAccessoryId,
-  FREE_VRM_AVATARS,
   OUTFIT_THEMES,
   type OutfitThemeId,
 } from "../avatar/freeAvatarCatalogue";
-import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
-import { getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
+import { RUTH_MAX_PRESETS } from "../avatar/slAvatarCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
 
@@ -50,7 +48,7 @@ export interface FavoriteClothingItem {
   accessoryId?: AvatarAccessoryId;
   themeId?: OutfitThemeId;
   makehumanId?: string;
-  makehumanCategory?: MakeHumanAssetCategory;
+  makehumanCategory?: string;
   thumbUrl?: string;
 }
 
@@ -76,6 +74,26 @@ export const CREATOR_LIGHT_CATALOG: Array<{
   { kind: "spot-light", label: "聚光灯", icon: "🔦", defaultColor: "#f8fafc", defaultIntensity: 8.0, defaultDistance: 24 },
   { kind: "neon-strip", label: "霓虹灯带", icon: "🌈", defaultColor: "#22d3ee", defaultIntensity: 3.5, defaultDistance: 12 },
 ];
+
+export interface SlPrimParams {
+  holeSize?: number;
+  hollow?: number;
+  hollowShape?: "circle" | "square" | "triangle";
+  revolutions?: number;
+  sculptType?: "plane" | "sphere" | "cylinder" | "torus";
+  pathCutBegin?: number;
+  pathCutEnd?: number;
+  sliceBegin?: number;
+  sliceEnd?: number;
+  twistBegin?: number;
+  twistEnd?: number;
+  taperX?: number;
+  taperY?: number;
+  shearX?: number;
+  shearY?: number;
+  skew?: number;
+  radiusOffset?: number;
+}
 
 export interface SlMeshGeometryData {
   positions: number[];
@@ -231,8 +249,7 @@ export interface DirectoryPlace {
 
 export const FAVORITE_CATEGORY_META: Array<{ id: FavoriteCategory; label: string }> = [
   { id: "body", label: "身体" },
-  { id: "clothing", label: "服饰" },
-  { id: "object", label: "物品" },
+  { id: "object", label: "物体" },
   { id: "landmark", label: "地标" },
   { id: "texture", label: "贴图" },
 ];
@@ -275,37 +292,19 @@ export function clearDeletedFavoriteIds(): void {
 
 export function createDefaultFavorites(): FavoriteItem[] {
   const bodies: FavoriteBodyItem[] = [
-    ...FREE_VRM_AVATARS.map((vrm) => ({
-      id: `fav-body-${vrm.id}`,
+    ...RUTH_MAX_PRESETS.map((avatar) => ({
+      id: `fav-body-${avatar.id}`,
       category: "body" as const,
       kind: "body" as const,
-      name: vrm.name,
-      subtitle: vrm.labelZh,
-      vrmUrl: vrm.url,
+      name: avatar.name,
+      subtitle: avatar.labelZh,
+      vrmUrl: avatar.uri,
       bodyFolder: "secondlife" as const,
     })),
   ];
 
-  const mhCategoryLabel: Record<MakeHumanAssetCategory, string> = {
-    bodies: "MakeHuman 身体素体 (bodies/)",
-    skins: "MakeHuman 皮肤材质 (skins/)",
-    clothes: "MakeHuman 服装 (clothes/)",
-    hair: "MakeHuman 发型 (hair/)",
-    eyes: "MakeHuman 眼眉五官 (eyes/)",
-  };
-
-  // Include ALL MakeHuman CC0 items first, followed by modular 3D clothing, accessories, props, and color themes
+  // SL Bento-compatible wardrobe items; MakeHuman-only meshes are not offered in the SL Avatar catalogue.
   const clothing: FavoriteClothingItem[] = [
-    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies" && mh.category !== "skins").map((mh) => ({
-      id: `fav-mh-${mh.id}`,
-      category: "clothing" as const,
-      name: mh.name,
-      subtitle: `${mhCategoryLabel[mh.category]} · ${mh.license}`,
-      kind: "makehuman" as const,
-      makehumanId: mh.id,
-      makehumanCategory: mh.category,
-      thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
-    })),
     ...AVATAR_ACCESSORIES.map((acc) => ({
       id: `fav-cloth-${acc.id}`,
       category: "clothing" as const,
@@ -454,13 +453,13 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     id: "person-seed-san",
     name: "Seed-san",
     handle: "@seedsan",
-    role: "VRM 官方引导员",
+    role: "SL Bento 官方引导员",
     status: "online",
     locationName: "海湾主广场 (公开城镇)",
     locationX: 1.5,
     locationZ: 6.5,
-    vrmUrl: FREE_VRM_AVATARS[0].url,
-    tags: ["vrm", "官方", "引导", "二次元", "seed"],
+    vrmUrl: "ruth-max://max",
+    tags: ["SL Bento", "官方", "引导", "seed"],
   },
   {
     id: "person-alicia",
@@ -471,7 +470,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "西湾白沙滩",
     locationX: -20,
     locationZ: 9,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
+    vrmUrl: "ruth-max://maxine",
     tags: ["歌姬", "live", "二次元", "少女", "alicia", "爱丽丝"],
   },
   {
@@ -483,7 +482,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "个人客厅 Room · 试衣间",
     locationX: -4,
     locationZ: 4,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
+    vrmUrl: "ruth-max://maxine",
     tags: ["服装", "穿搭", "设计师", "换装", "yuki", "浅仓雪"],
   },
   {
@@ -495,7 +494,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "东岸观海山崖",
     locationX: 19,
     locationZ: -13,
-    vrmUrl: FREE_VRM_AVATARS[0].url,
+    vrmUrl: "ruth-max://max",
     tags: ["建筑", "地形", "土地", "设计师", "studio"],
   },
   {
@@ -507,7 +506,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "高山峡谷观景台",
     locationX: -15,
     locationZ: -20,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
+    vrmUrl: "ruth-max://maxine",
     tags: ["摄影", "拍照", "运镜", "海斗", "kaito"],
   },
 ];

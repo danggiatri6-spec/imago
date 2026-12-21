@@ -19,58 +19,16 @@ import {
   type AvatarStyleConfig,
 } from "./avatarStyleConverter";
 import { getOutfitTheme, type OutfitThemeId } from "./freeAvatarCatalogue";
-
-export type RuthMaxVariant = "max" | "maxine" | "maxwell";
-
-export const RUTH_MAX_GITHUB_REPO = "RuthAndRoth/Max";
-export const RUTH_MAX_GITHUB_BRANCH = "master";
-export const RUTH_MAX_GITHUB_URL = "https://github.com/RuthAndRoth/Max";
-export const RUTH_MAX_LICENSE = "CC-BY-4.0 (RuthAndRoth Community / Linden Lab UV)";
-export const RUTH_MAX_URI_PREFIX = "ruth-max://";
+import { RUTH_MAX_GITHUB_REPO, RUTH_MAX_GITHUB_BRANCH, RUTH_MAX_URI_PREFIX, type RuthMaxVariant } from "./slAvatarCatalogue";
+export { RUTH_MAX_PRESETS, RUTH_MAX_GITHUB_REPO, RUTH_MAX_GITHUB_BRANCH, RUTH_MAX_GITHUB_URL, RUTH_MAX_LICENSE } from "./slAvatarCatalogue";
 
 const REPO_TREE_API_URL = `https://api.github.com/repos/${RUTH_MAX_GITHUB_REPO}/git/trees/${RUTH_MAX_GITHUB_BRANCH}?recursive=1`;
 const REPO_TREE_CACHE_KEY = "world_ruth_max_repo_tree_v1";
 const REPO_TREE_TTL_MS = 12 * 60 * 60 * 1000;
-
-export interface RuthMaxPresetSpec {
-  id: RuthMaxVariant;
-  uri: string;
-  name: string;
-  labelZh: string;
-  description: string;
-  license: string;
-  repoUrl: string;
-}
-
-export const RUTH_MAX_PRESETS: readonly RuthMaxPresetSpec[] = [
-  {
-    id: "max",
-    uri: "ruth-max://max",
-    name: "RuthAndRoth Max",
-    labelZh: "RuthAndRoth Max (内置默认 · SL Bento 开源素体)",
-    description: "GitHub RuthAndRoth/Max 标准中性 SL Bento 网格与 BOM UV 骨架",
-    license: "CC-BY-4.0",
-    repoUrl: RUTH_MAX_GITHUB_URL,
-  },
-  {
-    id: "maxine",
-    uri: "ruth-max://maxine",
-    name: "RuthAndRoth Maxine",
-    labelZh: "RuthAndRoth Maxine (女性体态 · SL Bento)",
-    description: "RuthAndRoth/Max 女性形变体，兼容 SL BOM 皮肤与 Bento 动作",
-    license: "CC-BY-4.0",
-    repoUrl: RUTH_MAX_GITHUB_URL,
-  },
-  {
-    id: "maxwell",
-    uri: "ruth-max://maxwell",
-    name: "RuthAndRoth Maxwell",
-    labelZh: "RuthAndRoth Maxwell (男性体态 · SL Bento)",
-    description: "RuthAndRoth/Max 男性形变体，兼容 SL BOM 皮肤与 Bento 动作",
-    license: "CC-BY-4.0",
-    repoUrl: RUTH_MAX_GITHUB_URL,
-  },
-] as const;
+export type { RuthMaxPresetSpec, RuthMaxVariant } from "./slAvatarCatalogue";
+import { attachSLDualUvSystem, type SLDualUvController } from "./slDualUvSystem";
+import { resolveSlSkinZone } from "./slSkinMaterialBinding";
+import { SlAttachmentManager } from "./slAttachmentSystem";
 
 export function parseRuthMaxVariantFromUri(uri: string | null | undefined): RuthMaxVariant | null {
   if (!uri || !uri.startsWith(RUTH_MAX_URI_PREFIX)) return null;
@@ -87,6 +45,7 @@ export interface RuthMaxRigInstance {
   variant: RuthMaxVariant;
   bones: Partial<Record<CanonicalBoneId, THREE.Object3D>>;
   slBones: Record<string, THREE.Object3D>;
+  attachments: SlAttachmentManager;
   bentoBoneCount: number;
   restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
   anchors: {
@@ -101,6 +60,7 @@ export interface RuthMaxRigInstance {
   skinMaterials: THREE.MeshStandardMaterial[];
   outfitMaterials: THREE.MeshStandardMaterial[];
   accentMaterials: THREE.MeshStandardMaterial[];
+  dualUv: SLDualUvController;
   dispose: () => void;
 }
 
@@ -348,6 +308,8 @@ function normalizeLoadedRuthMaxScene(
         alphaTest: isEyelash ? 0.35 : 0,
         vertexColors: false,
       });
+      const skinZone = resolveSlSkinZone(mesh.name, std.name);
+      if (skinZone) std.userData.slSkinZone = skinZone;
       if (isCloth) {
         std.userData.__skinMap = existingMap;
         outfitMaterials.push(std);
@@ -421,10 +383,13 @@ function normalizeLoadedRuthMaxScene(
     }
   });
   root.add(wrapper);
+  const dualUv = attachSLDualUvSystem(root, { frontSign: source === "local-asset" || source === "github-dae" ? -1 : 1 });
 
   const { bones, restQuats } = mapSlBentoBones(rawScene);
   const slBoneMap = indexSlBentoBones(rawScene);
   attachMissingSlBentoBones(slBoneMap, uniformScale);
+  const slBones = Object.fromEntries(slBoneMap);
+  const attachments = new SlAttachmentManager(slBones);
 
   return {
     root,
@@ -432,7 +397,8 @@ function normalizeLoadedRuthMaxScene(
     sourceLabel,
     variant,
     bones,
-    slBones: Object.fromEntries(slBoneMap),
+    slBones,
+    attachments,
     bentoBoneCount: slBoneMap.size,
     restQuats,
     anchors: {
@@ -447,7 +413,10 @@ function normalizeLoadedRuthMaxScene(
     skinMaterials,
     outfitMaterials,
     accentMaterials,
+    dualUv,
     dispose: () => {
+      attachments.detachAll();
+      dualUv.dispose();
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
@@ -618,6 +587,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   ) => {
     const m = new THREE.Mesh(geom, mat);
     m.name = name;
+    const skinZone = resolveSlSkinZone(name);
+    if (skinZone) m.userData.slSkinZone = skinZone;
     m.position.set(pos[0], pos[1], pos[2]);
     m.scale.set(scale[0], scale[1], scale[2]);
     m.castShadow = true;
@@ -889,6 +860,9 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   }
   const slBoneMap = indexSlBentoBones(root);
   attachMissingSlBentoBones(slBoneMap, scaleH);
+  const slBones = Object.fromEntries(slBoneMap);
+  const attachments = new SlAttachmentManager(slBones);
+  const dualUv = attachSLDualUvSystem(root, { isProceduralBody: true });
 
   return {
     root,
@@ -896,7 +870,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     sourceLabel: `RuthAndRoth/Max (${variant} · Built-in SL Bento)`,
     variant,
     bones,
-    slBones: Object.fromEntries(slBoneMap),
+    slBones,
+    attachments,
     bentoBoneCount: slBoneMap.size,
     restQuats,
     anchors: {
@@ -911,7 +886,10 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     skinMaterials: [skinMat],
     outfitMaterials: [topMat, bottomMat],
     accentMaterials: [accentMat],
+    dualUv,
     dispose: () => {
+      attachments.detachAll();
+      dualUv.dispose();
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();

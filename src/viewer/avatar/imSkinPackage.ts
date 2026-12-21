@@ -1,6 +1,16 @@
 export const IMSKIN_FORMAT = "imago.skin";
-export const IMSKIN_VERSION = 1;
-import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
+export const IMSKIN_VERSION = 2;
+export const SL_AVATAR_UV_STANDARD = "sl-avatar-uv-v1" as const;
+export const SL_SKIN_ZONES = ["head", "upper", "lower"] as const;
+export type SlSkinZone = typeof SL_SKIN_ZONES[number];
+
+export interface ImSkinTextureManifest {
+  path: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  byteSize: number;
+}
 
 export interface ImSkinManifest {
   format: typeof IMSKIN_FORMAT;
@@ -9,17 +19,12 @@ export interface ImSkinManifest {
   name: string;
   assetType: "skin";
   bodyCompatibility: {
-    standard: "makehuman";
-    uvStandard: string;
+    standard: "secondlife";
+    uvStandard: typeof SL_AVATAR_UV_STANDARD;
+    zones: typeof SL_SKIN_ZONES[number][];
     policy: "exact-uv-match";
   };
-  texture: {
-    path: string;
-    mimeType: string;
-    width: number;
-    height: number;
-    byteSize: number;
-  };
+  textures: Record<SlSkinZone, ImSkinTextureManifest>;
   createdAt: string;
 }
 
@@ -82,18 +87,47 @@ function zipStored(entries: Array<{ name: string; data: Uint8Array }>): Blob {
 }
 
 export async function createImSkinPackage(
-  file: File,
+  input: File | Record<SlSkinZone, File>,
   details: { id: string; name: string; width: number; height: number; createdAt: number },
 ): Promise<Blob> {
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw new Error("Unsupported Skin texture format.");
-  if (file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("Skin texture must be between 1 byte and 20 MB.");
   if (!details.name.trim() || details.name.length > 120) throw new Error("Skin name must be 1-120 characters.");
-  if (!Number.isInteger(details.width) || !Number.isInteger(details.height) ||
-      details.width < 256 || details.height < 256 || details.width > 8192 || details.height > 8192) {
-    throw new Error("Skin texture dimensions are outside the supported range.");
+  const sharedInput = typeof File !== "undefined" && input instanceof File;
+  const files = sharedInput
+    ? { head: input as File, upper: input as File, lower: input as File }
+    : input as Record<SlSkinZone, File>;
+  const textureEntries = new Map<string, Uint8Array>();
+  const textures = {} as Record<SlSkinZone, ImSkinTextureManifest>;
+  let totalBytes = 0;
+
+  for (const zone of SL_SKIN_ZONES) {
+    const file = files[zone];
+    if (!(file instanceof File) || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      throw new Error(`Unsupported or missing ${zone} Skin texture format.`);
+    }
+    if (file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("Each Skin texture must be between 1 byte and 20 MB.");
+    let { width, height } = details;
+    try {
+      const bitmap = await createImageBitmap(file);
+      width = bitmap.width;
+      height = bitmap.height;
+      bitmap.close();
+    } catch {
+      // Keep supplied dimensions for test fixtures and browsers without createImageBitmap.
+    }
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 256 || height < 256 || width > 8192 || height > 8192) {
+      throw new Error(`${zone} Skin texture dimensions are outside the supported range.`);
+    }
+    const extension = file.type === "image/png" ? "png" : file.type === "image/jpeg" ? "jpg" : "webp";
+    const texturePath = sharedInput ? `textures/albedo.${extension}` : `textures/${zone}.${extension}`;
+    if (!textureEntries.has(texturePath)) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      textureEntries.set(texturePath, bytes);
+      totalBytes += bytes.byteLength;
+    }
+    textures[zone] = { path: texturePath, mimeType: file.type, width, height, byteSize: file.size };
   }
-  const extension = file.type === "image/png" ? "png" : file.type === "image/jpeg" ? "jpg" : "webp";
-  const texturePath = `textures/albedo.${extension}`;
+  if (totalBytes > 20 * 1024 * 1024) throw new Error("Combined Skin textures must not exceed 20 MB.");
+
   const manifest: ImSkinManifest = {
     format: IMSKIN_FORMAT,
     version: IMSKIN_VERSION,
@@ -101,30 +135,26 @@ export async function createImSkinPackage(
     name: details.name,
     assetType: "skin",
     bodyCompatibility: {
-      standard: "makehuman",
-      uvStandard: MAKEHUMAN_UV_STANDARD,
+      standard: "secondlife",
+      uvStandard: SL_AVATAR_UV_STANDARD,
+      zones: [...SL_SKIN_ZONES],
       policy: "exact-uv-match",
     },
-    texture: {
-      path: texturePath,
-      mimeType: file.type,
-      width: details.width,
-      height: details.height,
-      byteSize: file.size,
-    },
+    textures,
     createdAt: new Date(details.createdAt).toISOString(),
   };
   const encoder = new TextEncoder();
   return zipStored([
     { name: "manifest.json", data: encoder.encode(JSON.stringify(manifest, null, 2)) },
-    { name: texturePath, data: new Uint8Array(await file.arrayBuffer()) },
+    ...Array.from(textureEntries, ([name, data]) => ({ name, data })),
   ]);
 }
+
 
 function read16(view: DataView, offset: number): number { return view.getUint16(offset, true); }
 function read32(view: DataView, offset: number): number { return view.getUint32(offset, true); }
 
-export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinManifest; texture: File }> {
+export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinManifest; texture: File; textures: Record<SlSkinZone, File> }> {
   if (!file.name.toLowerCase().endsWith(".imskin")) throw new Error("请选择 .imskin Skin 文件。");
   if (file.size > 22 * 1024 * 1024) throw new Error("Skin 文件不能超过 22 MB。");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -148,13 +178,14 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
     if (dataEnd > bytes.length) throw new Error("Skin 文件内容不完整。");
     const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLength));
     if (name.startsWith("/") || name.split("/").includes("..")) throw new Error("Skin 文件包含非法路径。");
+    if (entries.has(name)) throw new Error("Skin 文件包含重复路径。");
     const entryBytes = bytes.slice(dataStart, dataEnd);
     if (crc32(entryBytes) !== expectedCrc) throw new Error("Skin 文件校验失败，内容可能已损坏。");
     entries.set(name, entryBytes);
     offset = dataEnd;
   }
   const manifestBytes = entries.get("manifest.json");
-  if (!manifestBytes || entries.size !== 2) throw new Error("Skin 文件必须包含 manifest.json 和一张贴图。");
+  if (!manifestBytes) throw new Error("Skin 文件缺少 manifest.json。");
   let manifest: ImSkinManifest;
   try { manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as ImSkinManifest; }
   catch { throw new Error("Skin 文件的 manifest 无法读取。"); }
@@ -162,29 +193,40 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
       typeof manifest.name !== "string" || manifest.name.trim().length < 1 || manifest.name.length > 120) {
     throw new Error("不支持的 Skin 文件格式、名称或版本。");
   }
-  if (manifest.bodyCompatibility?.standard !== "makehuman" ||
-      manifest.bodyCompatibility.uvStandard !== MAKEHUMAN_UV_STANDARD ||
+  if (manifest.bodyCompatibility?.standard !== "secondlife" ||
+      manifest.bodyCompatibility.uvStandard !== SL_AVATAR_UV_STANDARD ||
+      !Array.isArray(manifest.bodyCompatibility.zones) ||
+      SL_SKIN_ZONES.some((zone) => !manifest.bodyCompatibility.zones.includes(zone)) ||
       manifest.bodyCompatibility.policy !== "exact-uv-match") {
-    throw new Error("此 Skin 的 UV 标准与当前 MakeHuman 身体不兼容。");
+    throw new Error("此 Skin 不是兼容的 Second Life Head/Upper/Lower UV 格式。");
   }
-  const textureBytes = entries.get(manifest.texture?.path);
-  if (!manifest.texture || !["textures/albedo.png", "textures/albedo.jpg", "textures/albedo.webp"].includes(manifest.texture.path) ||
-      !Number.isInteger(manifest.texture.width) || !Number.isInteger(manifest.texture.height) ||
-      manifest.texture.width < 256 || manifest.texture.height < 256 ||
-      manifest.texture.width > 8192 || manifest.texture.height > 8192 ||
-      !textureBytes || textureBytes.length !== manifest.texture.byteSize || textureBytes.length > 20 * 1024 * 1024) {
-    throw new Error("Skin 文件中的贴图缺失或大小不正确。");
+  if (!manifest.textures || SL_SKIN_ZONES.some((zone) => !manifest.textures[zone])) {
+    throw new Error("Skin 文件必须分别声明 Head、Upper、Lower 贴图。");
   }
-  const expectedPath = manifest.texture.mimeType === "image/png" ? "textures/albedo.png" :
-    manifest.texture.mimeType === "image/jpeg" ? "textures/albedo.jpg" :
-    manifest.texture.mimeType === "image/webp" ? "textures/albedo.webp" : "";
-  if (!expectedPath || manifest.texture.path !== expectedPath) {
-    throw new Error("Skin 文件中的贴图格式与文件路径不一致。");
-  }
-  return {
-    manifest,
-    texture: new File([
+
+  const textures = {} as Record<SlSkinZone, File>;
+  const referencedPaths = new Set<string>(["manifest.json"]);
+  let totalBytes = 0;
+  for (const zone of SL_SKIN_ZONES) {
+    const metadata = manifest.textures[zone];
+    const textureBytes = entries.get(metadata.path);
+    const validPath = /^textures\/(?:albedo|head|upper|lower)\.(?:png|jpg|webp)$/.test(metadata.path);
+    if (!validPath || !["image/png", "image/jpeg", "image/webp"].includes(metadata.mimeType) ||
+        !Number.isInteger(metadata.width) || !Number.isInteger(metadata.height) ||
+        metadata.width < 256 || metadata.height < 256 || metadata.width > 8192 || metadata.height > 8192 ||
+        !textureBytes || textureBytes.length !== metadata.byteSize) {
+      throw new Error(`${zone} Skin 贴图缺失或元数据不正确。`);
+    }
+    const extension = metadata.mimeType === "image/png" ? "png" : metadata.mimeType === "image/jpeg" ? "jpg" : "webp";
+    if (!metadata.path.endsWith(`.${extension}`)) throw new Error(`${zone} Skin 贴图格式与路径不一致。`);
+    referencedPaths.add(metadata.path);
+    totalBytes += textureBytes.length;
+    textures[zone] = new File([
       textureBytes.buffer.slice(textureBytes.byteOffset, textureBytes.byteOffset + textureBytes.byteLength) as ArrayBuffer,
-    ], manifest.texture.path.split("/").pop() ?? "skin-texture", { type: manifest.texture.mimeType }),
-  };
+    ], `${zone}.${extension}`, { type: metadata.mimeType });
+  }
+  if (totalBytes > 60 * 1024 * 1024 || entries.size !== referencedPaths.size) {
+    throw new Error("Skin 文件包含未引用贴图或超过大小限制。");
+  }
+  return { manifest, texture: textures.head, textures };
 }

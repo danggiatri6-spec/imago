@@ -48,7 +48,6 @@ import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
 import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
-import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
   createEmptyVrmLiveFaceState,
@@ -227,6 +226,7 @@ import {
   FavoritesAndSearchPanel,
   type SocialPanelTab,
 } from "./social/FavoritesAndSearchPanel";
+import { SlInventoryPanel } from "./inventory/SlInventoryPanel";
 import {
   canTeleportToChatroom,
   type ChatroomAccessPolicy,
@@ -406,7 +406,7 @@ export function ViewerRuntime({
   manifest = DEFAULT_DEMO_SCENE,
   budget = DEFAULT_PERFORMANCE_BUDGET,
   showHud = true,
-  defaultVrmUrl = getDefaultVrmAvatarUrl(),
+  defaultVrmUrl = "ruth-max://max",
   sessionUserId = null,
   initialSpaceTier,
   initialTerrainPreset,
@@ -683,6 +683,15 @@ export function ViewerRuntime({
     }
   };
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [inventoryTrash, setInventoryTrash] = useState<FavoriteItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem("imago_sl_inventory_trash_v1");
+      const parsed = raw ? JSON.parse(raw) as FavoriteItem[] : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  });
   const [socialPanelTab, setSocialPanelTab] = useState<SocialPanelTab>("favorites");
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() => {
     const defaults = createDefaultFavorites();
@@ -1798,29 +1807,8 @@ export function ViewerRuntime({
       );
       return;
     }
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current);
-      blobUrlRef.current = null;
-    }
-    showroomStore.setActiveRig("vrm");
-    setVrmError(null);
-    setVrmUrl(url);
-    setFavorites((prev) => {
-      if (prev.some((i) => i.category === "body" && i.vrmUrl === url)) return prev;
-      const tail = url.split("/").pop()?.replace(/\.vrm$/i, "") || "自定义 VRM";
-      return [
-        {
-          id: `fav-body-url-${Date.now().toString(36)}`,
-          category: "body",
-          name: tail,
-          subtitle: "外部 URL VRM 身体",
-          vrmUrl: url,
-        },
-        ...prev,
-      ];
-    });
-    setSlCameraMode("follow");
-    setFollowPreset("front");
+    setVrmError("Imago 仅支持 SL Bento / RuthAndRoth 素体，不再加载 VRM 或 MakeHuman Avatar。");
+    setInteractionNotice("已拒绝非 SL Bento Avatar；请选择 Ruth / Roth / Max 素体。");
   }, []);
 
   const handleResetVrm = useCallback(() => {
@@ -1974,13 +1962,14 @@ export function ViewerRuntime({
     }
     setChatPanelOpen(false);
     setSocialPanelOpen(false);
+    setInventoryOpen(false);
     if (!landEditModeRef.current) setLandPanelOpen(false);
     setPublishModalOpen(false);
     setCreateLandmarkOpen(false);
     setShortcutsOpen(false);
   };
 
-  const openRightPanel = (panel: "env" | "camera" | "space" | "favorites" | "search" | "capture" | "chat" | "creator") => {
+  const openRightPanel = (panel: "env" | "camera" | "space" | "favorites" | "search" | "capture" | "chat" | "creator" | "inventory") => {
     const perms = showroomStore.getState().permissions;
     if (panel === "env" && !perms.allowEditEnvironment) {
       setInteractionNotice("🔒 海洋与天空编辑仅限 Creator 权限");
@@ -1996,6 +1985,7 @@ export function ViewerRuntime({
     setCapturePanelOpen((o) => (panel === "capture" ? !o : false));
     setChatPanelOpen((o) => (panel === "chat" ? !o : false));
     setCreatorPanelOpen((o) => (panel === "creator" ? !o : false));
+    setInventoryOpen((o) => (panel === "inventory" ? !o : false));
     if (panel === "favorites" || panel === "search") {
       setSocialPanelOpen((prev) => (prev && socialPanelTab === panel ? false : true));
       setSocialPanelTab(panel);
@@ -4560,7 +4550,7 @@ export function ViewerRuntime({
                     showroomStore.setAboutLandOpen(true);
                     break;
                   case "content.inventory":
-                    openRightPanel("favorites");
+                    openRightPanel("inventory");
                     break;
                   case "content.worn":
                     setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
@@ -4595,10 +4585,6 @@ export function ViewerRuntime({
                     showroomStore.setRuthMaxVariant("maxwell");
                     setVrmUrl(null);
                     setInteractionNotice("🧍 已切换为 RuthAndRoth/Maxwell 男性变体 (SL Bento)");
-                    break;
-                  case "adv.rig.vrm":
-                    showroomStore.setActiveRig("vrm");
-                    setInteractionNotice("🧍 Avatar 驱动已切换：VRM 0.x / 1.0（已完整保留）");
                     break;
                   case "adv.stats":
                     showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
@@ -6706,41 +6692,83 @@ export function ViewerRuntime({
               setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
             }}
             onRemoveFavorite={(id) => {
-              persistDeletedFavoriteId(id);
-              void deleteInventoryItemOnBackend(id).catch(() => {});
               const removed = favorites.find((item) => item.id === id);
+              if (removed) {
+                setInventoryTrash((previous) => {
+                  const next = [removed, ...previous.filter((entry) => entry.id !== id)].slice(0, 500);
+                  try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                  return next;
+                });
+              }
+              persistDeletedFavoriteId(id);
               if (removed && "makehumanId" in removed && removed.makehumanId) {
                 const mhId = removed.makehumanId;
                 setEquippedMakehumanIds((prev) => prev.filter((x) => x !== mhId));
               }
-              try {
-                const lmRaw = window.localStorage.getItem("world_custom_landmarks_v1");
-                if (lmRaw) {
-                  const lms = JSON.parse(lmRaw) as FavoriteItem[];
-                  if (Array.isArray(lms)) {
-                    window.localStorage.setItem(
-                      "world_custom_landmarks_v1",
-                      JSON.stringify(lms.filter((x) => x.id !== id)),
-                    );
-                  }
-                }
-                const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
-                if (takenRaw) {
-                  const taken = JSON.parse(takenRaw) as FavoriteItem[];
-                  if (Array.isArray(taken)) {
-                    window.localStorage.setItem(
-                      "imago_taken_objects_v1",
-                      JSON.stringify(taken.filter((x) => x.id !== id)),
-                    );
-                  }
-                }
-              } catch {
-                // ignore storage errors
-              }
               setFavorites((prev) => prev.filter((item) => item.id !== id));
-              setInteractionNotice(`已永久删除资源: ${removed?.name ?? id}`);
+              setInteractionNotice(`已移至 Trash：${removed?.name ?? id}`);
             }}
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
+          />
+
+          <SlInventoryPanel
+            open={inventoryOpen}
+            onClose={() => setInventoryOpen(false)}
+            items={favorites}
+            trashItems={inventoryTrash}
+            activeAvatarUrl={vrmUrl}
+            activeOutfitTheme={outfitTheme}
+            baseOutfitEquipped={baseOutfitEquipped}
+            onWearBody={handleApplyFavoriteBody}
+            onWearClothing={handleApplyFavoriteClothing}
+            onToggleBaseOutfit={handleToggleBaseOutfit}
+            onChangeOutfitTheme={setOutfitTheme}
+            onTrashItem={(item) => {
+              setInventoryTrash((previous) => {
+                const next = [item, ...previous.filter((entry) => entry.id !== item.id)].slice(0, 500);
+                try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                return next;
+              });
+              persistDeletedFavoriteId(item.id);
+              setFavorites((previous) => previous.filter((entry) => entry.id !== item.id));
+            }}
+            onRestoreTrash={(item) => {
+              setInventoryTrash((previous) => {
+                const next = previous.filter((entry) => entry.id !== item.id);
+                try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                return next;
+              });
+              try {
+                const ids = loadDeletedFavoriteIds().filter((id) => id !== item.id);
+                window.localStorage.setItem("imago_deleted_favorite_ids_v1", JSON.stringify(ids));
+              } catch { /* storage */ }
+              setFavorites((previous) => previous.some((entry) => entry.id === item.id) ? previous : [item, ...previous]);
+            }}
+            onPurgeTrash={(id) => {
+              setInventoryTrash((previous) => {
+                const next = previous.filter((entry) => entry.id !== id);
+                try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                return next;
+              });
+              void deleteInventoryItemOnBackend(id).catch(() => {});
+              try {
+                for (const key of ["world_custom_landmarks_v1", "imago_taken_objects_v1"]) {
+                  const raw = window.localStorage.getItem(key);
+                  if (!raw) continue;
+                  const parsed = JSON.parse(raw) as FavoriteItem[];
+                  if (Array.isArray(parsed)) window.localStorage.setItem(key, JSON.stringify(parsed.filter((item) => item.id !== id)));
+                }
+              } catch { /* storage */ }
+            }}
+            onApplyOutfit={(outfit) => {
+              if (outfit.avatarUrl) {
+                const body = favorites.find((item): item is FavoriteBodyItem => item.category === "body" && item.vrmUrl === outfit.avatarUrl);
+                if (body) handleApplyFavoriteBody(body);
+              }
+              setOutfitTheme(outfit.theme);
+              if (outfit.baseOutfit !== baseOutfitEquipped) handleToggleBaseOutfit();
+              setInteractionNotice(`已穿戴 Outfit：${outfit.name}`);
+            }}
           />
 
           <div className="viewer-hud-bottom" aria-label="Render performance metrics">
