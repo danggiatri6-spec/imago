@@ -37,7 +37,7 @@ const TIME_OF_DAY_PRESETS: Array<{
 }> = [
   {
     id: "morning",
-    label: "🌅 上午",
+    label: "🌅 Morning",
     mood: "sunny",
     patch: {
       sunEnabled: true,
@@ -57,7 +57,7 @@ const TIME_OF_DAY_PRESETS: Array<{
   },
   {
     id: "noon",
-    label: "☀️ 中午",
+    label: "☀️ Noon",
     mood: "sunny",
     patch: {
       sunEnabled: true,
@@ -77,7 +77,7 @@ const TIME_OF_DAY_PRESETS: Array<{
   },
   {
     id: "afternoon",
-    label: "🌇 下午",
+    label: "🌇 Afternoon",
     mood: "sunset",
     patch: {
       sunEnabled: true,
@@ -97,7 +97,7 @@ const TIME_OF_DAY_PRESETS: Array<{
   },
   {
     id: "night",
-    label: "🌙 晚上",
+    label: "🌙 Night",
     mood: "moonlit",
     patch: {
       sunEnabled: false,
@@ -119,21 +119,21 @@ const TIME_OF_DAY_PRESETS: Array<{
 ];
 
 const WATER_MODES: Array<{ id: WaterMode | "off"; label: string }> = [
-  { id: "ocean", label: "深海+近岸浪" },
-  { id: "river", label: "弯道流动河" },
-  { id: "lake", label: "静水湖湾" },
-  { id: "off", label: "关闭水面" },
+  { id: "ocean", label: "Deep Ocean + Coastal Waves" },
+  { id: "river", label: "Winding River" },
+  { id: "lake", label: "Calm Lake Cove" },
+  { id: "off", label: "Water Off" },
 ];
 
 function formatMoonPhaseLabel(phase: number): string {
-  if (phase < 0.08 || phase > 0.92) return "🌑 新月";
-  if (phase < 0.22) return "🌒 蛾眉月";
-  if (phase < 0.32) return "🌓 上弦月";
-  if (phase < 0.44) return "🌔 盈凸月";
-  if (phase <= 0.56) return "🌕 满月";
-  if (phase < 0.72) return "🌖 亏凸月";
-  if (phase < 0.82) return "🌗 下弦月";
-  return "🌘 残月";
+  if (phase < 0.08 || phase > 0.92) return "🌑 New Moon";
+  if (phase < 0.22) return "🌒 Crescent Moon";
+  if (phase < 0.32) return "🌓 First Quarter";
+  if (phase < 0.44) return "🌔 Waxing Gibbous";
+  if (phase <= 0.56) return "🌕 Full Moon";
+  if (phase < 0.72) return "🌖 Waning Gibbous";
+  if (phase < 0.82) return "🌗 Last Quarter";
+  return "🌘 Waning Crescent";
 }
 
 function detectActiveTimeOfDay(env: EnvironmentSettings): TimeOfDayId | null {
@@ -188,13 +188,13 @@ export function EnvironmentPanel({
     label: string;
     angleDeg: number;
   }> = [
-    { id: "daycycle", icon: "⏱️", label: "EEP 昼夜", angleDeg: -90 },
-    { id: "tod", icon: "🕒", label: "时段", angleDeg: -38 },
-    { id: "sun", icon: "☀️", label: "太阳", angleDeg: 14 },
-    { id: "weather", icon: "🌦️", label: "天气", angleDeg: 66 },
-    { id: "ocean", icon: "🌊", label: "海水", angleDeg: 118 },
-    { id: "moon", icon: "🌙", label: "星月", angleDeg: 170 },
-    { id: "filter", icon: "🎨", label: "氛围设置", angleDeg: 222 },
+    { id: "daycycle", icon: "⏱️", label: "EEP Day Cycle", angleDeg: -90 },
+    { id: "tod", icon: "🕒", label: "Time of Day", angleDeg: -38 },
+    { id: "sun", icon: "☀️", label: "Sun", angleDeg: 14 },
+    { id: "weather", icon: "🌦️", label: "Weather", angleDeg: 66 },
+    { id: "ocean", icon: "🌊", label: "Water", angleDeg: 118 },
+    { id: "moon", icon: "🌙", label: "Moon & Stars", angleDeg: 170 },
+    { id: "filter", icon: "🎨", label: "Atmosphere", angleDeg: 222 },
   ];
   const ringRadius = 52;
 
@@ -207,7 +207,7 @@ export function EnvironmentPanel({
         zIndex: 46,
         pointerEvents: "none",
       }}
-      aria-label={t("圆形环境菜单")}
+      aria-label={t("Circular Environment Menu")}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
     >
@@ -264,8 +264,8 @@ export function EnvironmentPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="关闭环境菜单"
-          title="关闭"
+          aria-label="Close Environment Menu"
+          title="Close"
           style={{
             position: "absolute",
             left: "50%",
@@ -292,7 +292,7 @@ export function EnvironmentPanel({
       {/* Right Slide-Out Drawer for Selected Circular Category */}
       {activeCat && (
         <aside
-          aria-label="环境选项滑动面板"
+          aria-label="Environment Options Panel"
           style={{
             position: "absolute",
             left: "calc(100% + 12px)",
@@ -318,7 +318,7 @@ export function EnvironmentPanel({
 
           {activeCat === "tod" && (
             <>
-              <div style={{ fontWeight: 700, fontSize: 12, color: "#67e8f9" }}>🕒 时段切换</div>
+              <div style={{ fontWeight: 700, fontSize: 12, color: "#67e8f9" }}>{t("🕒 Time of Day")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6 }}>
                 {TIME_OF_DAY_PRESETS.map((tod) => (
                   <button
@@ -331,7 +331,7 @@ export function EnvironmentPanel({
                       onUpdateEnv({ mood: tod.mood, ...tod.patch });
                     }}
                   >
-                    {tod.label}
+                    {t(tod.label)}
                   </button>
                 ))}
               </div>
@@ -341,12 +341,12 @@ export function EnvironmentPanel({
           {activeCat === "sun" && (
             <>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontWeight: 700, fontSize: 12, color: "#fcd34d" }}>☀️ 太阳设置</span>
+                <span style={{ fontWeight: 700, fontSize: 12, color: "#fcd34d" }}>{t("☀️ Sun Settings")}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 11 }}>
                   <input
                     type="checkbox"
                     checked={sunEnabled}
-                    aria-label="启用太阳设置"
+                    aria-label="Enable Sun Settings"
                     onChange={(e) => {
                       const checked = e.target.checked;
                       onUpdateEnv(checked ? { sunEnabled: true, moonEnabled: false } : { sunEnabled: false });
@@ -419,13 +419,13 @@ export function EnvironmentPanel({
                 />
               </label>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ fontSize: 11 }}>色温预设</span>
+                <span style={{ fontSize: 11 }}>{t("Color Temperature Presets")}</span>
                 <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                   {[
-                    { label: "暖橙 2800K", k: 2800 },
-                    { label: "晨光 4500K", k: 4500 },
-                    { label: "正午 5800K", k: 5800 },
-                    { label: "冷白 8200K", k: 8200 },
+                    { label: "Warm Amber 2800K", k: 2800 },
+                    { label: "Morning Light 4500K", k: 4500 },
+                    { label: "Daylight 5800K", k: 5800 },
+                    { label: "Cool White 8200K", k: 8200 },
                   ].map((preset) => (
                     <button
                       key={preset.k}
@@ -450,12 +450,12 @@ export function EnvironmentPanel({
           {activeCat === "moon" && (
             <>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontWeight: 700, fontSize: 12, color: "#a5b4fc" }}>🌙 星月设置</span>
+                <span style={{ fontWeight: 700, fontSize: 12, color: "#a5b4fc" }}>{t("🌙 Moon & Stars Settings")}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", fontSize: 11 }}>
                   <input
                     type="checkbox"
                     checked={moonEnabled}
-                    aria-label="启用月亮设置"
+                    aria-label="Enable Moon Settings"
                     onChange={(e) => {
                       const checked = e.target.checked;
                       onUpdateEnv(checked ? { moonEnabled: true, sunEnabled: false } : { moonEnabled: false });
@@ -489,7 +489,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                🌙 月相 ({formatMoonPhaseLabel(env.moonPhase ?? 0.38)})
+                🌙 月相 ({t(formatMoonPhaseLabel(env.moonPhase ?? 0.38))})
                 <input
                   type="range"
                   min={0}
@@ -553,16 +553,16 @@ export function EnvironmentPanel({
 
           {activeCat === "weather" && (
             <>
-              <div style={{ fontWeight: 700, fontSize: 12, color: "#7dd3fc" }}>🌦️ 天气系统</div>
+              <div style={{ fontWeight: 700, fontSize: 12, color: "#7dd3fc" }}>{t("🌦️ Weather System")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
                 {(
                   [
-                    { id: "clear", icon: "☀️", title: "晴天" },
-                    { id: "overcast", icon: "☁️", title: "阴天" },
-                    { id: "fog", icon: "🌫️", title: "雾天" },
-                    { id: "light-rain", icon: "🌦️", title: "小雨" },
-                    { id: "heavy-rain", icon: "🌧️", title: "大雨" },
-                    { id: "snow", icon: "❄️", title: "雪天" },
+                    { id: "clear", icon: "☀️", title: "Clear" },
+                    { id: "overcast", icon: "☁️", title: "Overcast" },
+                    { id: "fog", icon: "🌫️", title: "Fog" },
+                    { id: "light-rain", icon: "🌦️", title: "Light Rain" },
+                    { id: "heavy-rain", icon: "🌧️", title: "Heavy Rain" },
+                    { id: "snow", icon: "❄️", title: "Snow" },
                   ] as const
                 ).map((w) => (
                   <button
@@ -591,8 +591,8 @@ export function EnvironmentPanel({
                   type="button"
                   className={env.thunderEnabled ? "filter active" : "filter"}
                   aria-pressed={Boolean(env.thunderEnabled)}
-                  title="雷"
-                  aria-label="雷"
+                  title="Thunder"
+                  aria-label="Thunder"
                   style={{ fontSize: 16, padding: "6px 0" }}
                   onClick={() => onUpdateEnv({ thunderEnabled: !env.thunderEnabled })}
                 >
@@ -602,8 +602,8 @@ export function EnvironmentPanel({
                   type="button"
                   className={env.lightningEnabled ? "filter active" : "filter"}
                   aria-pressed={Boolean(env.lightningEnabled)}
-                  title="电"
-                  aria-label="电"
+                  title="Lightning"
+                  aria-label="Lightning"
                   style={{ fontSize: 16, padding: "6px 0" }}
                   onClick={() => onUpdateEnv({ lightningEnabled: !env.lightningEnabled })}
                 >
@@ -639,7 +639,7 @@ export function EnvironmentPanel({
 
           {activeCat === "ocean" && (
             <>
-              <div style={{ fontWeight: 700, fontSize: 12, color: "#38bdf8" }}>🌊 海水与海浪</div>
+              <div style={{ fontWeight: 700, fontSize: 12, color: "#38bdf8" }}>{t("🌊 Water & Waves")}</div>
               <div className="avatar-chip-row">
                 {WATER_MODES.map((m) => (
                   <button
@@ -649,7 +649,7 @@ export function EnvironmentPanel({
                     aria-pressed={env.waterMode === m.id}
                     onClick={() => onUpdateEnv({ waterMode: m.id })}
                   >
-                    {m.label}
+                    {t(m.label)}
                   </button>
                 ))}
               </div>
@@ -730,7 +730,7 @@ export function EnvironmentPanel({
 
           {activeCat === "filter" && (
             <>
-              <div style={{ fontWeight: 700, fontSize: 12, color: "#c4b5fd" }}>🎨 氛围设置</div>
+              <div style={{ fontWeight: 700, fontSize: 12, color: "#c4b5fd" }}>{t("🎨 Atmosphere Settings")}</div>
               <label>
                 环境光强度: {env.ambientIntensity.toFixed(2)}
                 <input
@@ -768,13 +768,13 @@ export function EnvironmentPanel({
                 />
               </label>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ fontSize: 11 }}>环境光色温</span>
+                <span style={{ fontSize: 11 }}>{t("Ambient Color Temperature")}</span>
                 <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                   {[
-                    { label: "通透白", hex: "#f8fafc" },
-                    { label: "暖肤粉", hex: "#fde8dc" },
-                    { label: "冰蓝", hex: "#bae6fd" },
-                    { label: "暮紫", hex: "#ddd6fe" },
+                    { label: "Clear White", hex: "#f8fafc" },
+                    { label: "Warm Skin", hex: "#fde8dc" },
+                    { label: "Ice Blue", hex: "#bae6fd" },
+                    { label: "Dusk Purple", hex: "#ddd6fe" },
                   ].map((t) => (
                     <button
                       key={t.hex}
@@ -793,7 +793,7 @@ export function EnvironmentPanel({
                   />
                 </div>
               </div>
-              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 4 }}>基础天海氛围</div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 4 }}>{t("Base Sky & Sea Atmosphere")}</div>
               <div className="avatar-chip-row">
                 {worldPresets.map((preset) => (
                   <button
@@ -808,7 +808,7 @@ export function EnvironmentPanel({
                 ))}
               </div>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
-                <span style={{ fontSize: 11, color: "#94a3b8" }}>经典光影预设</span>
+                <span style={{ fontSize: 11, color: "#94a3b8" }}>{t("Classic Lighting Presets")}</span>
                 {hiddenClassicIds.length > 0 && (
                   <button
                     type="button"
@@ -847,7 +847,7 @@ export function EnvironmentPanel({
                     </button>
                     <button
                       type="button"
-                      aria-label={`删除 ${preset.label}`}
+                      aria-label={`${t("Delete")} ${t(preset.label)}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         const next = [...hiddenClassicIds, preset.id];
@@ -872,7 +872,7 @@ export function EnvironmentPanel({
               </div>
               {activeMoodMeta && (
                 <p className="muted" style={{ fontSize: 10, margin: 0 }}>
-                  {activeMoodMeta.author ? `作者 ${activeMoodMeta.author}：` : ""}
+                  {activeMoodMeta.author ? `${t("Author")} ${activeMoodMeta.author}: ` : ""}
                   {activeMoodMeta.note}
                 </p>
               )}
@@ -883,7 +883,7 @@ export function EnvironmentPanel({
                   style={{ flex: 1, padding: "4px 6px", fontSize: 11 }}
                   value={presetNameInput}
                   onChange={(e) => setPresetNameInput(e.target.value)}
-                  placeholder="预设名称"
+                  placeholder="Preset name"
                 />
                 <button
                   type="button"
