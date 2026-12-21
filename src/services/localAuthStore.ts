@@ -243,7 +243,8 @@ export function exportAccountAndWorldBackupJson(): string {
   const payload: AccountBackupPayload = {
     version: 1,
     exportedAtIso: new Date().toISOString(),
-    accounts: loadRegisteredAccounts(),
+    // Browser-stored account records and password hashes are never exported.
+    accounts: [],
     session: loadTrustedSession(),
     visibilityRaw,
     customSimsRaw,
@@ -264,22 +265,9 @@ export function importAccountAndWorldBackupJson(rawJson: string): BackupImportRe
       return { ok: false, importedAccounts: 0, importedSettings: 0, error: "备份文件格式无效" };
     }
 
-    const existing = loadRegisteredAccounts();
-    const merged = [...existing];
-    let importedAccounts = 0;
-
-    for (const acc of parsed.accounts) {
-      if (!acc || typeof acc.userId !== "string" || typeof acc.username !== "string") continue;
-      const unameLower = acc.username.trim().toLowerCase();
-      const dup = merged.some(
-        (m) => m.userId === acc.userId || (m.username || "").trim().toLowerCase() === unameLower,
-      );
-      if (!dup) {
-        merged.push(acc);
-        importedAccounts += 1;
-      }
-    }
-    saveRegisteredAccounts(merged);
+    // Ignore legacy local account payloads. Importing browser data must
+    // never create credentials or restore an authenticated identity.
+    const importedAccounts = 0;
 
     let importedSettings = 0;
     if (parsed.preferencesByKey && typeof parsed.preferencesByKey === "object") {
