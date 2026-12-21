@@ -19,7 +19,7 @@ import {
 import type { SceneLandImpactReport } from "./sceneLandImpact";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
 import { hasOpenSimExportPermission, setOpenSimExportPermission } from "./slObjectFlags";
-import { applyObjectInventoryPermissions, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, scriptFileExtension } from "./objectInventory";
+import { applyObjectInventoryPermissions, buildInventoryProjectZip, createInventoryProjectFiles, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, scriptFileExtension } from "./objectInventory";
 import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
 import type {
   ObjectEditInteractionMode,
@@ -526,6 +526,18 @@ export function ObjectEditPanel({
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const downloadInventoryProject = () => {
+    if (!item || inventoryItems.length === 0) return;
+    const archive = buildInventoryProjectZip(createInventoryProjectFiles(item.name, inventoryItems));
+    const url = URL.createObjectURL(archive);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${item.name.replace(/[^a-z0-9._-]/gi, "_") || "Object"}-contents.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
   const applyBatchInventoryPermissions = () => {
     updateInventory(applyObjectInventoryPermissions(inventoryItems, {
@@ -1595,6 +1607,7 @@ export function ObjectEditPanel({
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
               <button type="button" style={SL_BTN_STYLE} disabled={!item} onClick={() => addInventoryItem("script")}>＋ 新建脚本</button>
               <button type="button" style={SL_BTN_STYLE} disabled={!item} onClick={() => addInventoryItem("notecard")}>＋ 新建 Notecard</button>
+              <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={!inventoryItems.length} onClick={downloadInventoryProject}>⇩ Explore in IDE · 导出项目 ZIP</button>
             </div>
             <input type="text" style={SL_INPUT_STYLE} placeholder="筛选物品名称或类型…" value={contentFilter} onChange={(e) => setContentFilter(e.target.value)} />
             <div style={{ display: "grid", gridTemplateColumns: "minmax(110px, 0.8fr) minmax(0, 1.4fr)", gap: 6 }}>
@@ -1653,7 +1666,7 @@ export function ObjectEditPanel({
                           <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onResetInventoryScript} onClick={() => {
                             if (item) updateSelectedInventory({ running: onResetInventoryScript?.(item.instanceId, selectedInventoryItem) ?? false });
                           }}>↻ 重置</button>
-                          <button type="button" style={SL_BTN_STYLE} onClick={downloadSelectedScript}>IDE 导出</button>
+                          <button type="button" style={SL_BTN_STYLE} onClick={downloadSelectedScript}>下载源文件</button>
                         </div>
                         <div style={{ color: "#fbbf24", fontSize: 9, lineHeight: 1.4 }}>脚本内容保存在物体中。当前仅 LSL 接入内置解释器；Lua 与 Mono/C# 可编辑和导出，执行引擎尚未接入。IDE 导出会下载对应源文件。</div>
                       </>
