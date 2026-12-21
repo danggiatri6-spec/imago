@@ -119,7 +119,7 @@ export function MobileLobbyHome({
               lastTime: t("Just now"),
               unreadCount: 0,
               messages: [
-                ...t.messages,
+                ...thread.messages,
                 {
                   id: `im-${Date.now().toString(36)}`,
                   sender: t("Me"),
@@ -130,7 +130,7 @@ export function MobileLobbyHome({
                 },
               ],
             }
-          : t,
+          : thread,
       ),
     );
     setImDraft("");
