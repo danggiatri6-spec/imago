@@ -87,6 +87,32 @@ function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry
   }
 }
 
+/** Build topology-aware triangle indices for an RGB sculpt grid.
+ * SL-style sphere/cylinder maps wrap longitude; torus maps wrap both axes.
+ * This is an Imago preview topology, not a byte-for-byte OpenSim sculpt decoder.
+ */
+export function buildSculptGridIndices(width: number, height: number, sculptType: NonNullable<SlPrimParams["sculptType"]> = "plane"): number[] {
+  const w = Math.max(2, Math.floor(width));
+  const h = Math.max(2, Math.floor(height));
+  const wrapX = sculptType === "sphere" || sculptType === "cylinder" || sculptType === "torus";
+  const wrapY = sculptType === "torus";
+  const cellsX = wrapX ? w : w - 1;
+  const cellsY = wrapY ? h : h - 1;
+  const indices: number[] = [];
+  for (let y = 0; y < cellsY; y++) {
+    for (let x = 0; x < cellsX; x++) {
+      const nx = (x + 1) % w;
+      const ny = (y + 1) % h;
+      const a = y * w + x;
+      const b = y * w + nx;
+      const c = ny * w + x;
+      const d = ny * w + nx;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  return indices;
+}
+
 export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimParams): THREE.BufferGeometry {
   const p: SlPrimParams = params ?? {};
   const geometry = baseGeometry(shape, p).toNonIndexed();
