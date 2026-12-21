@@ -246,7 +246,7 @@ func (h *Handler) join(w http.ResponseWriter,r *http.Request) {
 	var lockedSpace string
 	if err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID).Scan(&lockedSpace);err!=nil{fail(w,404,"space not found");return}
 	var a,b Parcel;var rawA,rawB []byte
-	load:=func(id string,p *Parcel,raw *[]byte)error{return tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,id,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL)}
+	load:=func(id string,p *Parcel,raw *[]byte)error{return tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,environment FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,id,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.Environment)}
 	if err=load(parcelID,&a,&rawA);err!=nil{fail(w,404,"parcel not found");return}
 	if err=load(in.OtherParcelID,&b,&rawB);err!=nil{fail(w,404,"adjacent parcel not found");return}
 	if json.Unmarshal(rawA,&a.Flags)!=nil||json.Unmarshal(rawB,&b.Flags)!=nil{fail(w,500,"stored parcel flags are invalid");return}
