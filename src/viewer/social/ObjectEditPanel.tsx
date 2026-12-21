@@ -515,7 +515,7 @@ export function ObjectEditPanel({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = selectedInventoryItem.name.replace(/[^a-z0-9._-]/gi, "_").replace(/\\.[^.]+$/, "") + `.${extension}`;
+    link.download = selectedInventoryItem.name.replace(/[^a-z0-9._-]/gi, "_").replace(/\.[^.]+$/, "") + `.${extension}`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -1619,7 +1619,7 @@ export function ObjectEditPanel({
                           const knownTemplates = (["lsl", "lua", "mono-csharp"] as ObjectScriptLanguage[]).map(defaultScriptSource);
                           if (selectedInventoryItem.running && item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
                           const extension = scriptFileExtension(language);
-                          const baseName = selectedInventoryItem.name.replace(/\\.[^.]+$/, "");
+                          const baseName = selectedInventoryItem.name.replace(/\.[^.]+$/, "");
                           updateSelectedInventory({
                             language,
                             name: `${baseName}.${extension}`,
