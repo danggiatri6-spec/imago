@@ -166,7 +166,7 @@ export function generateArchipelagoHeightfield(
   const phase = rand() * Math.PI * 2;
   const islands = Array.from({ length: count }, (_, i) => {
     const angle = phase + (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.18;
-    const orbit = size * (0.235 + (rand() - 0.5) * 0.035);
+    const orbit = size * (0.29 + (rand() - 0.5) * 0.025);
     return {
       x: Math.cos(angle) * orbit,
       z: Math.sin(angle) * orbit,
