@@ -1,6 +1,9 @@
 package inrealmpreview
 
-import "testing"
+import (
+	"net/http/httptest"
+	"testing"
+)
 
 func TestParseAllowedInRealmSceneRef(t *testing.T) {
 	valid := map[string]string{
@@ -39,5 +42,27 @@ func TestValidatePlacementInputAndSLURL(t *testing.T) {
 	slurl := buildSLURL("InRealm Expo", [3]float64{128.5, 96.0, 24.2})
 	if slurl != "secondlife://InRealm%20Expo/128.5/96.0/24.2" {
 		t.Fatalf("unexpected SLURL: %s", slurl)
+	}
+}
+
+func TestPreviewClientIPUsesRemotePeerAndNormalizesAddresses(t *testing.T) {
+	cases := []struct {
+		remote string
+		want string
+		ok bool
+	}{
+		{remote: "192.0.2.10:4321", want: "192.0.2.10", ok: true},
+		{remote: "[2001:db8::1]:443", want: "2001:db8::1", ok: true},
+		{remote: "192.0.2.11", want: "192.0.2.11", ok: true},
+		{remote: "not-an-ip:1234", ok: false},
+	}
+	for _, tc := range cases {
+		r := httptest.NewRequest("POST", "/api/v1/inrealm/preview-sessions", nil)
+		r.RemoteAddr = tc.remote
+		r.Header.Set("X-Forwarded-For", "198.51.100.99")
+		got, ok := previewClientIP(r)
+		if ok != tc.ok || got != tc.want {
+			t.Fatalf("previewClientIP(%q) = (%q, %v), want (%q, %v)", tc.remote, got, ok, tc.want, tc.ok)
+		}
 	}
 }
