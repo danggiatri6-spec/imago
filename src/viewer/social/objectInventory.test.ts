@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   applyObjectInventoryPermissions,
+  buildInventoryProjectZip,
+  createInventoryProjectFiles,
   createObjectInventoryItem,
   defaultScriptSource,
   filterObjectInventory,
@@ -46,5 +48,33 @@ describe("object inventory", () => {
     expect(updated).toHaveLength(2);
     expect(updated.every((item) => item.permissions?.copy === false && item.permissions.modify && item.permissions.transfer)).toBe(true);
     expect(items[0]?.permissions?.copy).toBe(true);
+  });
+
+  it("creates a complete IDE project with unique source filenames and VS Code settings", () => {
+    const items = [
+      { ...createObjectInventoryItem("script", 1, "script-1"), name: "Main Script.lsl", source: "default { state_entry() {} }" },
+      { ...createObjectInventoryItem("script", 2, "script-2"), name: "Main Script.lsl", language: "lua", source: "function on_start() end" },
+      { ...createObjectInventoryItem("notecard", 1, "note-1"), name: "Read Me", body: "说明内容" },
+    ];
+    const files = createInventoryProjectFiles("测试物体", items);
+    expect(files.map((file) => file.path)).toContain("Main_Script.lsl");
+    expect(files.map((file) => file.path)).toContain("Main_Script_2.lua");
+    expect(files.map((file) => file.path)).toContain("Read_Me.txt");
+    expect(files.find((file) => file.path === ".vscode/settings.json")?.content).toContain('"*.lsl": "cpp"');
+    expect(files.find((file) => file.path === "README.md")?.content).toContain("Lua and Mono/C#");
+  });
+
+  it("builds a valid ZIP archive with UTF-8 names and central directory", async () => {
+    const blob = buildInventoryProjectZip([
+      { path: "脚本/main.lsl", content: "default { state_entry() {} }" },
+      { path: "README.md", content: "Imago" },
+    ]);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    expect(blob.type).toBe("application/zip");
+    expect(view.getUint32(0, true)).toBe(0x04034b50);
+    expect(new TextDecoder().decode(bytes)).toContain("脚本/main.lsl");
+    expect(view.getUint32(bytes.length - 22, true)).toBe(0x06054b50);
+    expect(view.getUint16(bytes.length - 12, true)).toBe(2);
   });
 });
