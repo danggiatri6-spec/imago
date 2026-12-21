@@ -5847,7 +5847,7 @@ export function ViewerRuntime({
               if (archive.objectXmlFiles.length === 0) {
                 return { ok: false, error: "OAR 中没有可识别的场景对象 XML；地形与资产暂不支持自动应用。" };
               }
-              const combinedXml = `<OpenSimOarObjects>${archive.objectXmlFiles.map((entry) => entry.text).join("\\n")}</OpenSimOarObjects>`;
+              const combinedXml = `<OpenSimOarObjects>${archive.objectXmlFiles.map((entry) => entry.text).join("\n")}</OpenSimOarObjects>`;
               return handleImportSecondLifeXml(combinedXml, archive.fileName);
             }}
             panoramaActive={slCameraMode === "alt-zoom"}
