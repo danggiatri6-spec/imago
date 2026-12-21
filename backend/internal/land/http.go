@@ -265,9 +265,14 @@ func (h *Handler) removeAccess(w http.ResponseWriter,r *http.Request) {
 	spaceID,ok:=h.authorizeManage(w,r,u);if !ok{return}
 	parcelID,userID:=r.PathValue("parcelId"),r.PathValue("userId")
 	if !isUUID(parcelID)||!isUUID(userID){fail(w,404,"parcel access entry not found");return}
-	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_land_access_entries a USING imago_land_parcels p WHERE a.parcel_id=p.id AND p.id=$1 AND p.space_id=$2 AND a.user_id=$3`,parcelID,spaceID,userID)
+	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
+	var lockedSpace,lockedParcel string
+	if err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID).Scan(&lockedSpace);err!=nil{fail(w,404,"space not found");return}
+	if err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&lockedParcel);err!=nil{fail(w,404,"parcel not found");return}
+	tag,err:=tx.Exec(r.Context(),`DELETE FROM imago_land_access_entries WHERE parcel_id=$1 AND user_id=$2`,parcelID,userID)
 	if err!=nil{fail(w,500,"could not remove parcel access entry");return}
 	if tag.RowsAffected()==0{fail(w,404,"parcel access entry not found");return}
+	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit parcel access removal");return}
 	h.list(w,r)
 }
 
