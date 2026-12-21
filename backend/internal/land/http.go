@@ -191,7 +191,7 @@ func (h *Handler) join(w http.ResponseWriter,r *http.Request) {
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
 	if _,err=tx.Exec(r.Context(),`SELECT id FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID);err!=nil{fail(w,404,"space not found");return}
 	var a,b Parcel;var rawA,rawB []byte
-	load:=func(id string,p *Parcel,raw *[]byte)error{return tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,id,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,raw)}
+	load:=func(id string,p *Parcel,raw *[]byte)error{return tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,id,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL)}
 	if err=load(parcelID,&a,&rawA);err!=nil{fail(w,404,"parcel not found");return}
 	if err=load(in.OtherParcelID,&b,&rawB);err!=nil{fail(w,404,"adjacent parcel not found");return}
 	if json.Unmarshal(rawA,&a.Flags)!=nil||json.Unmarshal(rawB,&b.Flags)!=nil{fail(w,500,"stored parcel flags are invalid");return}
