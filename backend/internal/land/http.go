@@ -158,8 +158,8 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	if in.Name!=nil&&(strings.TrimSpace(*in.Name)==""||len([]rune(strings.TrimSpace(*in.Name)))>120){fail(w,400,"parcel name must contain 1 to 120 characters");return}
 	if in.Owner!=nil&&len([]rune(*in.Owner))>120{fail(w,400,"parcel owner label is too long");return}
 	if in.OwnerUserID!=nil&&!regionManager{fail(w,403,"only the Region owner or Estate Manager can assign a Parcel user");return}
-	if in.OwnerUserID!=nil&&*in.OwnerUserID!=""{var active bool;if err:=h.DB.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status=$2)`,*in.OwnerUserID,"active").Scan(&active);err!=nil{fail(w,500,"could not validate Parcel user");return};if !active{fail(w,404,"active Parcel user not found");return}}
 	if in.OwnerUserID!=nil&&*in.OwnerUserID!=""&&!isUUID(*in.OwnerUserID){fail(w,400,"ownerUserId must be a valid account UUID or empty");return}
+	if in.OwnerUserID!=nil&&*in.OwnerUserID!=""{var active bool;if err:=h.DB.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status=$2)`,*in.OwnerUserID,"active").Scan(&active);err!=nil{fail(w,500,"could not validate Parcel user");return};if !active{fail(w,404,"active Parcel user not found");return}}
 	if in.Price!=nil&&*in.Price<0{fail(w,400,"parcel price cannot be negative");return}
 	if in.AutoReturnMinutes!=nil&&(*in.AutoReturnMinutes<0||*in.AutoReturnMinutes>43200){fail(w,400,"auto-return must be between 0 and 43200 minutes");return}
 	if in.MediaURL!=nil&&(len(*in.MediaURL)>2048||!validStreamURL(*in.MediaURL)){fail(w,400,"media URL must be at most 2048 characters and an absolute HTTP(S) URL");return}
