@@ -16,13 +16,13 @@ import {
 } from "./favoritesAndSearch";
 
 describe("favorites and people/places search", () => {
-  it("provides all 5 favorites categories: 身体, 服饰, 物体, 地标, 贴图", () => {
+  it("provides all 5 favorites categories in English", () => {
     expect(FAVORITE_CATEGORY_META.map((c) => c.label)).toEqual([
-      "身体",
-      "服饰",
-      "物体",
-      "地标",
-      "贴图",
+      "Body",
+      "Clothing",
+      "Objects",
+      "Landmarks",
+      "Textures",
     ]);
     const items = createDefaultFavorites();
     expect(items.some((i) => i.category === "body")).toBe(true);
