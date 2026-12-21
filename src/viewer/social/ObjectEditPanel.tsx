@@ -278,7 +278,7 @@ export function ObjectEditPanel({
   };
 
   const primParams = item?.slPrimParams ?? {};
-  type PrimNumericKey = Exclude<keyof SlPrimParams, "hollowShape" | "sculptType">;
+  type PrimNumericKey = Exclude<keyof SlPrimParams, "hollowShape" | "sculptType" | "sculptMapDataUrl">;
   const updatePrimParam = (key: PrimNumericKey, value: number) => {
     if (!item || !Number.isFinite(value)) return;
     onUpdate({ slPrimParams: { ...primParams, [key]: value } });
