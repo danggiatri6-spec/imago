@@ -55,6 +55,7 @@ function formatClock(): string {
 
 export function SlDesktopShell({
   worldTitle,
+  mobileInputRef,
   avatarCoords,
   landImpactUsed,
   landImpactBudget,
@@ -128,6 +129,12 @@ export function SlDesktopShell({
   useEffect(() => {
     const timer = window.setInterval(() => setClockText(formatClock()), 30_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const openMovementControls = () => setMovementControlsOpen(true);
+    window.addEventListener("imago:open-movement-controls", openMovementControls);
+    return () => window.removeEventListener("imago:open-movement-controls", openMovementControls);
   }, []);
 
   // Classic Firestorm / SL keyboard shortcuts
