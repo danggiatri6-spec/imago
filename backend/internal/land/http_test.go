@@ -148,3 +148,11 @@ func TestParcelEnvironmentMustBeBoundedJSONObject(t *testing.T) {
 		t.Fatal("environment payload above 64 KiB must be rejected")
 	}
 }
+
+func TestMergeAdjacentRequiresSameEnvironmentOverride(t *testing.T) {
+	base := Parcel{Bounds: Bounds{MinX: 0, MaxX: 4, MinZ: 0, MaxZ: 4}, Environment: json.RawMessage(`{"name":"day"}`)}
+	other := Parcel{Bounds: Bounds{MinX: 4, MaxX: 8, MinZ: 0, MaxZ: 4}, Environment: json.RawMessage(`{"name":"night"}`)}
+	if _, ok := mergeAdjacent(base, other); ok {
+		t.Fatal("Parcels with different environment overrides must not be joined")
+	}
+}
