@@ -2783,6 +2783,8 @@ const translations: Record<string, string> = {
   "⬇️ Download": "⬇️ 下载",
   "Delete this capture": "删除该作品",
   "Capture History": "本次拍摄记录",
+  "Unable to connect to local OBS": "无法连接本机 OBS",
+  "Reset to Idle": "复位待机",
 };
 
 export function loadAppLanguage(): AppLanguage {
