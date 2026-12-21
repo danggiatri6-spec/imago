@@ -1,6 +1,5 @@
 import { t } from "../../i18n";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { t } from "../../i18n";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "./voiceActivityGate";
 import { BUILTIN_EXPRESSION_PACKS, type ExpressionPackItem } from "../avatar/expressionPackLibrary";
 import {
