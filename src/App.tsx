@@ -117,7 +117,9 @@ const DEMO_CREATORS: CreatorPublicSummary[] = [
 ];
 
 const apiEnabled = isApiConfigured();
-const DEMO_FALLBACK_WORLDS = apiEnabled ? [] : DEMO_WORLDS;
+const demoMode = import.meta.env.DEV && !apiEnabled;
+const DEMO_FALLBACK_WORLDS = demoMode ? DEMO_WORLDS : [];
+const DEMO_FALLBACK_CREATORS = demoMode ? DEMO_CREATORS : [];
 
 function getInitials(name: string): string {
   return (
@@ -154,7 +156,7 @@ export default function App() {
   const t = useCallback((value: string) => translate(language, value), [language]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
-  const [spaces, setSpaces] = useState<WorldSummary[]>(apiEnabled ? [] : DEMO_WORLDS);
+  const [spaces, setSpaces] = useState<WorldSummary[]>(DEMO_FALLBACK_WORLDS);
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => {
     purgeExpiredTrialScenes();
     return loadCustomSims();
@@ -162,7 +164,7 @@ export default function App() {
   const [createSceneOpen, setCreateSceneOpen] = useState(false);
   const [myScenesOnly, setMyScenesOnly] = useState(false);
   const [editingTerrainSim, setEditingTerrainSim] = useState<CustomSimRecord | null>(null);
-  const [creators, setCreators] = useState<CreatorPublicSummary[]>(apiEnabled ? [] : DEMO_CREATORS);
+  const [creators, setCreators] = useState<CreatorPublicSummary[]>(DEMO_FALLBACK_CREATORS);
   const [selectedCreator, setSelectedCreator] = useState<CreatorPublicSummary | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(false);
   const [enterCreatorMode, setEnterCreatorMode] = useState(false);
@@ -178,9 +180,9 @@ export default function App() {
   }, []);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [apiState, setApiState] = useState<"demo" | "loading" | "connected" | "error">(
-    apiEnabled ? "loading" : "demo",
+    apiEnabled ? "loading" : demoMode ? "demo" : "error",
   );
-  const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
+  const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(apiEnabled || demoMode ? null : "VITE_API_BASE_URL is not configured. Live world data is unavailable.");
   const [loadingMore, setLoadingMore] = useState(false);
 
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
