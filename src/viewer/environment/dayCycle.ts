@@ -32,6 +32,20 @@ const NUMERIC_KEYS = [
   "waterOpacity", "waterReflectivity",
 ] as const;
 
+function interpolateHexColor(a: string, b: string, t: number): string | null {
+  const normalize = (value: string) => {
+    const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+    if (!match) return null;
+    const hex = match[1].length === 3 ? match[1].split("").map((char) => char + char).join("") : match[1];
+    return [0, 2, 4].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
+  };
+  const left = normalize(a);
+  const right = normalize(b);
+  if (!left || !right) return null;
+  const channels = left.map((value, index) => Math.round(value + (right[index] - value) * t));
+  return `#${channels.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+}
+
 function wrapMinute(minute: number): number {
   return ((Math.round(minute) % 1440) + 1440) % 1440;
 }
@@ -89,6 +103,8 @@ export function interpolateDayCycle(framesInput: EnvironmentKeyframe[], minuteIn
         if (delta < -180) delta += 360;
       }
       result[key] = key === "sunAzimuth" || key === "moonAzimuth" ? ((a + delta * t) % 360 + 360) % 360 : a + delta * t;
+    } else if (typeof a === "string" && typeof b === "string") {
+      result[key] = interpolateHexColor(a, b, t) ?? (t < 0.5 ? a : b);
     } else {
       result[key] = t < 0.5 ? (a ?? b) : (b ?? a);
     }
