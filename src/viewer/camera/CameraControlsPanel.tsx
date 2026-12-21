@@ -3,6 +3,7 @@ import {
   type FollowPreset,
   type ScriptedCameraParams,
   type SlCameraMode,
+  SCRIPTED_CAMERA_PRESETS,
 } from "./slCamera";
 
 export interface CameraControlsPanelProps {
@@ -24,6 +25,9 @@ export interface CameraControlsPanelProps {
 const MODES: Array<{ id: SlCameraMode; label: string; hint: string }> = [
   { id: "follow", label: "1. 跟随视角 Follow", hint: "角色周围跟随，滚轮拉近可进第一人称" },
   { id: "mouselook", label: "2. 第一人称 Mouselook", hint: "按 M 键切换，角色双眼视角" },
+  { id: "alt-zoom", label: "3. 自由焦点 Alt-Zoom", hint: "Alt+左键选焦点，环绕观察与缩放" },
+  { id: "scripted", label: "4. 脚本机位 Scripted", hint: "预设镜头 / 角色肖像机位" },
+  { id: "flycam", label: "5. 自由飞拍 Flycam", hint: "独立摄影机，WASD/QE 移动" },
 ];
 
 export function CameraControlsPanel({
@@ -33,6 +37,12 @@ export function CameraControlsPanel({
   followPreset,
   onChangeMode,
   onChangeFollowPreset,
+  scriptedShot,
+  flycamSpeed = 9,
+  flycamSmoothing = 0.65,
+  onSelectScriptedShot,
+  onChangeFlycamSpeed,
+  onChangeFlycamSmoothing,
   onResetCamera,
 }: CameraControlsPanelProps) {
   if (!open) return null;
@@ -68,6 +78,32 @@ export function CameraControlsPanel({
         </div>
       </div>
 
+      {cameraMode === "scripted" && (
+        <div className="avatar-panel-section">
+          <p className="avatar-panel-label">{t("脚本机位预设")}</p>
+          <div className="avatar-chip-row">
+            {[
+              ["harbor-overlook", "海湾全景"],
+              ["avatar-portrait", "角色肖像"],
+              ["ocean-skim", "贴海镜头"],
+              ["island-birdseye", "高空俯瞰"],
+            ].map(([id, label]) => {
+              const preset = SCRIPTED_CAMERA_PRESETS.find((item) => item.id === id);
+              return preset ? (
+                <button key={id} type="button" className={scriptedShot?.id === id ? "filter active" : "filter"} onClick={() => onSelectScriptedShot?.(preset)}>{t(label)}</button>
+              ) : null;
+            })}
+          </div>
+        </div>
+      )}
+      {cameraMode === "flycam" && (
+        <div className="avatar-panel-section">
+          <label className="avatar-panel-label">{t("飞拍速度")} {flycamSpeed.toFixed(1)}</label>
+          <input type="range" min={1} max={40} step={0.5} value={flycamSpeed} onChange={(e) => onChangeFlycamSpeed?.(Number(e.target.value))} />
+          <label className="avatar-panel-label">{t("飞拍平滑度")} {flycamSmoothing.toFixed(2)}</label>
+          <input type="range" min={0} max={0.95} step={0.05} value={flycamSmoothing} onChange={(e) => onChangeFlycamSmoothing?.(Number(e.target.value))} />
+        </div>
+      )}
       {cameraMode === "follow" && (
         <div className="avatar-panel-section">
           <p className="avatar-panel-label">{t("跟随预设 (Follow View Presets)")}</p>
@@ -91,14 +127,14 @@ export function CameraControlsPanel({
             ))}
           </div>
           <p className="muted" style={{ fontSize: 11, margin: "5px 0 0" }}>
-            {t("左键拖拽旋转视角 · 滚轮拉到最近自动切入第一人称")}
+            {t("左键拖拽环绕 · Ctrl+Alt+左键旋转 · 中键或 Ctrl+Alt+Shift+左键平移 · Alt+滚轮缩放")}
           </p>
         </div>
       )}
 
       <div className="avatar-panel-section">
         <button type="button" className="filter" style={{ width: "100%" }} onClick={onResetCamera}>
-          {t("复位默认跟随视角 (Reset Camera)")}
+          {t("Esc：复位视角 · Shift+Esc：复位角度 · Ctrl+0/9/8：复位/缩放")}
         </button>
       </div>
     </aside>
