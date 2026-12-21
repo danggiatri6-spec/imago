@@ -83,6 +83,9 @@ export function fetchWorldDetail(_id: string, _options: WorldApiRequestOptions =
 export function fetchPublicCreators(_options: WorldApiRequestOptions = {}): Promise<CreatorPublicSummary[]> {
   return unavailableCatalogueApi("CREATOR_DIRECTORY_NOT_IMPLEMENTED", "The server does not yet expose a public creator directory.");
 }
+export function fetchPublicCreator(_id: string, _options: WorldApiRequestOptions = {}): Promise<CreatorPublicSummary> {
+  return unavailableCatalogueApi("CREATOR_PROFILE_NOT_IMPLEMENTED", "The server does not yet expose a public creator-profile endpoint.");
+}
 export interface BoundAvatarProfile { id: string; ownerId: string; name: string; vrmAssetId?: string; vrmUrl?: string; vrmVersion?: "0.x" | "1.0" | "unknown"; thumbnailUrl?: string; }
 export function fetchMyAvatar(_options: WorldApiRequestOptions = {}): Promise<BoundAvatarProfile | null> {
   return unavailableCatalogueApi("AVATAR_PROFILE_NOT_IMPLEMENTED", "The server does not yet expose the current user's avatar-profile endpoint.");
