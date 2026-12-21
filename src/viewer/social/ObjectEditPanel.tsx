@@ -1631,6 +1631,9 @@ export function ObjectEditPanel({
                         }}>
                           <option value="lsl">LSL</option><option value="lua">Lua</option><option value="mono-csharp">Mono / C#</option>
                         </select>
+                        <div style={{ color: selectedInventoryItem.running ? "#86efac" : "#9ca3af", fontSize: 9 }}>
+                          状态：{selectedInventoryItem.running ? "运行中" : "已停止"} · {selectedInventoryItem.language?.toUpperCase() ?? "LSL"}
+                        </div>
                         <textarea aria-label="脚本源代码" spellCheck={false} value={selectedInventoryItem.source ?? ""} onChange={(e) => {
                           if (selectedInventoryItem.running && item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
                           updateSelectedInventory({ source: e.target.value, running: false });
@@ -1644,7 +1647,7 @@ export function ObjectEditPanel({
                             updateSelectedInventory({ running: false });
                           }}>■ 停止</button>
                           <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onResetInventoryScript} onClick={() => {
-                            if (item && onResetInventoryScript?.(item.instanceId, selectedInventoryItem)) updateSelectedInventory({ running: true });
+                            if (item) updateSelectedInventory({ running: onResetInventoryScript?.(item.instanceId, selectedInventoryItem) ?? false });
                           }}>↻ 重置</button>
                           <button type="button" style={SL_BTN_STYLE} onClick={downloadSelectedScript}>IDE 导出</button>
                         </div>
