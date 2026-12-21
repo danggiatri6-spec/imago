@@ -4,7 +4,7 @@ import {
 } from "./objectTextureEngine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { TransformControls } from "@react-three/drei";
+import { Html, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { UniversalMeshModel } from "../assets/UniversalMeshModel";
@@ -169,11 +169,58 @@ function LinkPartNode({
   );
 }
 
+function createPlanarMappedGeometry(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geometry = source.index ? source.toNonIndexed() : source.clone();
+  const position = geometry.getAttribute("position");
+  if (!position || position.count < 3) return geometry;
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox!;
+  const size = new THREE.Vector3();
+  bounds.getSize(size);
+  const uv: number[] = [];
+  for (let i = 0; i < position.count; i += 3) {
+    const a = new THREE.Vector3(position.getX(i), position.getY(i), position.getZ(i));
+    const b = new THREE.Vector3(position.getX(i + 1), position.getY(i + 1), position.getZ(i + 1));
+    const d = new THREE.Vector3(position.getX(i + 2), position.getY(i + 2), position.getZ(i + 2));
+    const normal = b.sub(a).cross(d.sub(a)).normalize();
+    const axis = Math.abs(normal.x) >= Math.abs(normal.y) && Math.abs(normal.x) >= Math.abs(normal.z) ? "x" : Math.abs(normal.y) >= Math.abs(normal.z) ? "y" : "z";
+    for (let j = 0; j < 3; j++) {
+      const x = position.getX(i + j), y = position.getY(i + j), z = position.getZ(i + j);
+      if (axis === "x") uv.push((z - bounds.min.z) / Math.max(size.z, 1e-5), (y - bounds.min.y) / Math.max(size.y, 1e-5));
+      else if (axis === "y") uv.push((x - bounds.min.x) / Math.max(size.x, 1e-5), (z - bounds.min.z) / Math.max(size.z, 1e-5));
+      else uv.push((x - bounds.min.x) / Math.max(size.x, 1e-5), (y - bounds.min.y) / Math.max(size.y, 1e-5));
+    }
+  }
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return geometry;
+}
+
+function MediaFace({ url, faceIndex }: { url: string; faceIndex: number }) {
+  const transforms: Array<{ position: [number, number, number]; rotation: [number, number, number] }> = [
+    { position: [0.501, 0.5, 0], rotation: [0, Math.PI / 2, 0] },
+    { position: [-0.501, 0.5, 0], rotation: [0, -Math.PI / 2, 0] },
+    { position: [0, 1.001, 0], rotation: [-Math.PI / 2, 0, 0] },
+    { position: [0, 0, 0], rotation: [Math.PI / 2, 0, 0] },
+    { position: [0, 0.5, 0.501], rotation: [0, 0, 0] },
+    { position: [0, 0.5, -0.501], rotation: [0, Math.PI, 0] },
+  ];
+  const transform = transforms[faceIndex] ?? transforms[4]!;
+  return <Html position={transform.position} rotation={transform.rotation} transform occlude distanceFactor={1.4}
+    style={{ width: "512px", height: "320px", pointerEvents: "auto", overflow: "hidden", background: "#111" }}>
+    <iframe src={url} title="Object media surface" sandbox="allow-scripts allow-forms allow-pointer-lock"
+      referrerPolicy="no-referrer" allow="autoplay; fullscreen"
+      style={{ width: "100%", height: "100%", border: 0, background: "#111" }} />
+  </Html>;
+}
+
 function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
-  const fallbackGeometry = useMemo(
-    () => buildParametricPrimGeometry(item.slPrimShape ?? "box", item.slPrimParams),
-    [item.slPrimShape, item.slPrimParams],
-  );
+  const fallbackGeometry = useMemo(() => {
+    const base = buildParametricPrimGeometry(item.slPrimShape ?? "box", item.slPrimParams);
+    if (item.mappingType !== "planar") return base;
+    const mapped = createPlanarMappedGeometry(base);
+    base.dispose();
+    return mapped;
+  }, [item.slPrimShape, item.slPrimParams, item.mappingType]);
   const [sculptGeometry, setSculptGeometry] = useState<THREE.BufferGeometry | null>(null);
 
   useEffect(() => {
@@ -237,7 +284,7 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
   return <primitive object={sculptGeometry ?? fallbackGeometry} attach="geometry" />;
 }
 
-function SlXmlMeshGeometry({ data }: { data: SlMeshGeometryData }) {
+function SlXmlMeshGeometry({ data, mappingType }: { data: SlMeshGeometryData; mappingType?: "default" | "planar" }) {
   const geometry = useMemo(() => {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.Float32BufferAttribute(data.positions, 3));
@@ -268,8 +315,13 @@ function SlXmlMeshGeometry({ data }: { data: SlMeshGeometryData }) {
         geom.translate(-center.x, -box.min.y, -center.z);
       }
     }
+    if (mappingType === "planar") {
+      const mapped = createPlanarMappedGeometry(geom);
+      geom.dispose();
+      return mapped;
+    }
     return geom;
-  }, [data]);
+  }, [data, mappingType]);
 
   useEffect(() => {
     return () => {
