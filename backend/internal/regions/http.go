@@ -63,12 +63,41 @@ type RestartJob struct {
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) http.Handler) {
 	mux.Handle("GET /api/v1/spaces/{id}/region", require(http.HandlerFunc(h.get)))
+	mux.Handle("GET /api/v1/spaces/{id}/environment", require(http.HandlerFunc(h.getEnvironment)))
 	mux.Handle("PATCH /api/v1/spaces/{id}/region", require(http.HandlerFunc(h.update)))
 	mux.Handle("POST /api/v1/spaces/{id}/region/managers", require(http.HandlerFunc(h.addManager)))
 	mux.Handle("DELETE /api/v1/spaces/{id}/region/managers/{userId}", require(http.HandlerFunc(h.removeManager)))
 	mux.Handle("POST /api/v1/spaces/{id}/region/bans", require(http.HandlerFunc(h.addBan)))
 	mux.Handle("DELETE /api/v1/spaces/{id}/region/bans/{userId}", require(http.HandlerFunc(h.removeBan)))
 	mux.Handle("POST /api/v1/spaces/{id}/region/restart", require(http.HandlerFunc(h.restart)))
+}
+
+func (h *Handler) getEnvironment(w http.ResponseWriter, r *http.Request) {
+	u, ok := currentUser(w, r)
+	if !ok { return }
+	spaceID := r.PathValue("id")
+	if !isUUID(spaceID) { fail(w, 404, "space not found"); return }
+	var owner, status string
+	var isManager bool
+	err := h.DB.QueryRow(r.Context(), `
+		SELECT s.owner_user_id::text,s.status,
+		       EXISTS(SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$2)
+		FROM imago_spaces s WHERE s.id=$1
+	`, spaceID, u.ID).Scan(&owner, &status, &isManager)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (status == "deletion_pending" || (status != "published" && !canManageRegion(u.EffectiveRole, owner, u.ID, isManager)))) {
+		fail(w, 404, "space not found"); return
+	}
+	if err != nil { fail(w, 500, "could not load Space"); return }
+	var environment json.RawMessage
+	err = h.DB.QueryRow(r.Context(), `
+		SELECT environment FROM imago_region_settings WHERE space_id=$1
+	`, spaceID).Scan(&environment)
+	if errors.Is(err, pgx.ErrNoRows) { environment = json.RawMessage(`{}`) } else if err != nil {
+		fail(w, 500, "could not load shared environment"); return
+	}
+	if len(environment) == 0 { environment = json.RawMessage(`{}`) }
+	w.Header().Set("Cache-Control", "private, no-store")
+	respond(w, 200, map[string]json.RawMessage{"environment": environment})
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
@@ -89,12 +118,14 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		AllowDamage *bool `json:"allowDamage"`
 		TerrainLayers json.RawMessage `json:"terrainLayers"`
 		TerrainHeightRanges json.RawMessage `json:"terrainHeightRanges"`
+		Environment json.RawMessage `json:"environment"`
 		CovenantText *string `json:"covenantText"`
 		CovenantURL *string `json:"covenantUrl"`
 	}
 	if !decode(w, r, &in) { return }
 	if in.TerrainLayers != nil && !validTerrainLayers(in.TerrainLayers) { fail(w, 400, "terrainLayers must be a JSON array containing exactly four layer definitions"); return }
 	if in.TerrainHeightRanges != nil && !validJSONObject(in.TerrainHeightRanges) { fail(w, 400, "terrainHeightRanges must be a JSON object"); return }
+	if in.Environment != nil && !validJSONObject(in.Environment) { fail(w, 400, "environment must be a JSON object no larger than 64 KiB"); return }
 	covenantText, covenantURL := (*string)(nil), (*string)(nil)
 	if in.CovenantText != nil {
 		value := strings.TrimSpace(*in.CovenantText)
@@ -120,9 +151,10 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 			terrain_height_ranges=COALESCE($7::jsonb,terrain_height_ranges),
 			covenant_text=COALESCE($8,covenant_text),
 			covenant_url=COALESCE($9,covenant_url),
+			environment=COALESCE($10::jsonb,environment),
 			updated_at=now()
 		WHERE space_id=$1
-	`, spaceID, in.DisableFlying, in.DisableScripts, in.DisablePhysics, in.AllowDamage, nullableJSON(in.TerrainLayers), nullableJSON(in.TerrainHeightRanges), covenantText, covenantURL)
+	`, spaceID, in.DisableFlying, in.DisableScripts, in.DisablePhysics, in.AllowDamage, nullableJSON(in.TerrainLayers), nullableJSON(in.TerrainHeightRanges), covenantText, covenantURL, nullableJSON(in.Environment))
 	if err != nil { fail(w, 500, "could not update region settings"); return }
 	out, err := h.readSettings(r, spaceID)
 	if err != nil { fail(w, 500, "region settings updated but could not be reloaded"); return }
@@ -240,9 +272,9 @@ func (h *Handler) readSettings(r *http.Request, spaceID string) (HandlerResponse
 	out.Settings = Settings{Managers: []Manager{}, Bans: []Ban{}}
 	err = h.DB.QueryRow(r.Context(), `
 		SELECT space_id::text,disable_flying,disable_scripts,disable_physics,allow_damage,
-		       terrain_layers,terrain_height_ranges,covenant_text,covenant_url,updated_at
+		       terrain_layers,terrain_height_ranges,covenant_text,covenant_url,environment,updated_at
 		FROM imago_region_settings WHERE space_id=$1
-	`, spaceID).Scan(&out.Settings.SpaceID,&out.Settings.DisableFlying,&out.Settings.DisableScripts,&out.Settings.DisablePhysics,&out.Settings.AllowDamage,&out.Settings.TerrainLayers,&out.Settings.TerrainHeightRanges,&out.Settings.CovenantText,&out.Settings.CovenantURL,&out.Settings.UpdatedAt)
+	`, spaceID).Scan(&out.Settings.SpaceID,&out.Settings.DisableFlying,&out.Settings.DisableScripts,&out.Settings.DisablePhysics,&out.Settings.AllowDamage,&out.Settings.TerrainLayers,&out.Settings.TerrainHeightRanges,&out.Settings.CovenantText,&out.Settings.CovenantURL,&out.Settings.Environment,&out.Settings.UpdatedAt)
 	if err != nil { return out, err }
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT m.user_id::text,COALESCE(u.display_name,''),m.created_at
