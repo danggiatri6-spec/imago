@@ -1025,7 +1025,7 @@ export function applySlBentoPoseFrame(
     }
   }
 
-  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
+  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion, standVariant);
 
   const applyBone = (
     id: CanonicalBoneId,
