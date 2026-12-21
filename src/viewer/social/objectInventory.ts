@@ -192,3 +192,16 @@ export function createInventoryProjectFiles(objectName: string, items: ObjectInv
   });
   return files;
 }
+
+/** Legacy inventory records without an explicit flag retain their historical permissive behavior. */
+export function isObjectInventoryItemCopyable(item: ObjectInventoryItem): boolean {
+  return item.permissions?.copy !== false;
+}
+
+export function isObjectInventoryItemModifiable(item: ObjectInventoryItem): boolean {
+  return item.permissions?.modify !== false;
+}
+
+export function getCopyableObjectInventoryItems(items: ObjectInventoryItem[]): ObjectInventoryItem[] {
+  return items.filter(isObjectInventoryItemCopyable);
+}
