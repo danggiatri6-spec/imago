@@ -21,3 +21,12 @@ func TestScriptLanguageValidation(t *testing.T) {
         t.Fatal("unsupported script languages should be rejected")
     }
 }
+
+func TestObjectIDValidation(t *testing.T) {
+    if !validObjectID("") || !validObjectID("object-123/region-A") {
+        t.Fatal("ordinary object identifiers should be accepted")
+    }
+    if validObjectID("bad\rvalue") || validObjectID("bad\nvalue") || validObjectID("bad\x00value") || validObjectID(string(make([]byte, 129))) {
+        t.Fatal("control characters and oversized object identifiers should be rejected")
+    }
+}
