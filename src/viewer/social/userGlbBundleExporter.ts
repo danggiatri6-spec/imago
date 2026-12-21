@@ -18,12 +18,24 @@ export function sanitizeGlbFileName(username: string): string {
   return `${cleaned || "creator"}-world-items.glb`;
 }
 
+const OPENSIM_PERM_EXPORT = 1 << 16;
+
+export function canExportPlacedObject(obj: PlacedWorldObject, ownerUserId?: string): boolean {
+  // Objects without ownership metadata remain exportable for legacy/local scenes.
+  if (!obj.ownerId) return true;
+  if (ownerUserId && obj.ownerId === ownerUserId) return true;
+  const everyoneExport =
+    Boolean(obj.anyoneExport) ||
+    ((((Number.isFinite(obj.everyonePermMask) ? obj.everyonePermMask ?? 0 : 0) >>> 0) &
+      OPENSIM_PERM_EXPORT) !== 0);
+  return everyoneExport;
+}
+
 export function filterUserPlacedObjects(
   placedObjects: readonly PlacedWorldObject[],
   ownerUserId?: string,
 ): PlacedWorldObject[] {
-  if (!ownerUserId) return [...placedObjects];
-  return placedObjects.filter((obj) => !obj.ownerId || obj.ownerId === ownerUserId);
+  return placedObjects.filter((obj) => canExportPlacedObject(obj, ownerUserId));
 }
 
 export function countUniqueTexturesInObject3D(root: THREE.Object3D): number {
