@@ -272,6 +272,7 @@ export function SlCameraController({
   const onChangeCameraModeRef = useRef(onChangeCameraMode);
   const onAltZoomPickRef = useRef(onAltZoomPick);
   const onInteractRef = useRef(onInteract);
+  const onStandUpRef = useRef(onStandUp);
 
   cameraModeRef.current = cameraMode;
   followPresetRef.current = followPreset;
@@ -288,6 +289,7 @@ export function SlCameraController({
   onChangeCameraModeRef.current = onChangeCameraMode;
   onAltZoomPickRef.current = onAltZoomPick;
   onInteractRef.current = onInteract;
+  onStandUpRef.current = onStandUp;
 
   // Handle instant teleport from Landmarks, Local Map, Search, or Three-Tier Space Switch
   useEffect(() => {
@@ -521,6 +523,32 @@ export function SlCameraController({
   useEffect(() => {
     const dom = gl.domElement;
 
+    const handleDoubleClickTeleport = (event: MouseEvent) => {
+      if (isSculptingRef.current || cameraModeRef.current === "flycam") return;
+      const rect = dom.getBoundingClientRect();
+      pointerNdcRef.current.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycasterRef.current.setFromCamera(pointerNdcRef.current, camera);
+      raycasterRef.current.camera = camera;
+      const hit = raycasterRef.current.intersectObjects(scene.children, true)
+        .find((item) => item.distance > 0.1 && item.object.name !== "WorldSkyDome");
+      if (!hit) return;
+      const x = hit.point.x;
+      const z = hit.point.z;
+      const terrainY = sampleGroundHeight ? Math.max(-0.55, sampleGroundHeight(x, z)) : 0;
+      if (walkableMeshesRef.current.length === 0) walkableMeshesRef.current = collectWalkableMeshes(scene);
+      const meshHit = sampleWalkableMeshGround(walkableMeshesRef.current, x, 400, z);
+      const y = meshHit ? Math.max(terrainY, meshHit.y) : terrainY;
+      posRef.current.set(x, y, z);
+      jumpHeightRef.current = 0;
+      jumpVelRef.current = 0;
+      avatarPosRef.current.copy(posRef.current);
+      if (avatarGroupRef.current) avatarGroupRef.current.position.copy(posRef.current);
+      keyboardSitRef.current = false;
+    };
+
     const handlePointerDown = (event: PointerEvent) => {
       // Blur any focused HUD button/slider/input so keyboard movement always works immediately
       if (
@@ -716,6 +744,7 @@ export function SlCameraController({
     };
 
     dom.addEventListener("pointerdown", handlePointerDown);
+    dom.addEventListener("dblclick", handleDoubleClickTeleport);
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     dom.addEventListener("wheel", handleWheel, { passive: false });
@@ -725,6 +754,7 @@ export function SlCameraController({
     dom.addEventListener("touchcancel", handleTouchEnd, { passive: true });
     return () => {
       dom.removeEventListener("pointerdown", handlePointerDown);
+      dom.removeEventListener("dblclick", handleDoubleClickTeleport);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       dom.removeEventListener("wheel", handleWheel);
