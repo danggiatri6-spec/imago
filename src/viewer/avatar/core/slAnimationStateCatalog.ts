@@ -659,7 +659,8 @@ export const SL_ANIMATION_STATE_CATALOG: readonly SlAnimationStateRecord[] = [
     "userPlayable": true,
     "category": "locomotion",
     "labelZh": "",
-    "labelEn": "Jumpforjoy"
+    "labelEn": "Jumpforjoy",
+    "bvhFile": "avatar_jumpforjoy.bvh"
   },
   {
     "name": "kissmybutt",
@@ -786,7 +787,8 @@ export const SL_ANIMATION_STATE_CATALOG: readonly SlAnimationStateRecord[] = [
     "userPlayable": false,
     "category": "locomotion",
     "labelZh": "",
-    "labelEn": "Prejump"
+    "labelEn": "Prejump",
+    "bvhFile": "avatar_prejump.bvh"
   },
   {
     "name": "punch_l",
@@ -1283,8 +1285,17 @@ export const SL_ANIMATION_STATE_CATALOG: readonly SlAnimationStateRecord[] = [
 export const SL_ANIMATION_STATE_BY_UUID: ReadonlyMap<string, SlAnimationStateRecord> =
   new Map(SL_ANIMATION_STATE_CATALOG.map((entry) => [entry.uuid.toLowerCase(), entry]));
 
-export const SL_ANIMATION_STATE_BY_NAME: ReadonlyMap<string, SlAnimationStateRecord> =
-  new Map(SL_ANIMATION_STATE_CATALOG.map((entry) => [entry.name, entry]));
+export const SL_ANIMATION_STATE_BY_NAME: ReadonlyMap<string, SlAnimationStateRecord> = (() => {
+  const index = new Map<string, SlAnimationStateRecord>();
+  for (const entry of SL_ANIMATION_STATE_CATALOG) {
+    if (!index.has(entry.name)) index.set(entry.name, entry);
+  }
+  return index;
+})();
+
+export function getSlAnimationStatesByName(name: string): SlAnimationStateRecord[] {
+  return SL_ANIMATION_STATE_CATALOG.filter((entry) => entry.name === name);
+}
 
 export function getSlAnimationStateByUuid(uuid: string): SlAnimationStateRecord | undefined {
   return SL_ANIMATION_STATE_BY_UUID.get(uuid.toLowerCase());
