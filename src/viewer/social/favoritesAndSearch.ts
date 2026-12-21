@@ -865,6 +865,7 @@ function linkPartToWorldObject(
     name: part.name,
     objectKind: part.objectKind,
     slPrimShape: part.slPrimShape,
+    slPrimParams: part.slPrimParams,
     accentHex: part.accentHex,
     x: Number(pos.x.toFixed(3)),
     y: Number(pos.y.toFixed(3)),
