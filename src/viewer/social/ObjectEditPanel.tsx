@@ -504,8 +504,8 @@ export function ObjectEditPanel({
   const canModifyObjectInventory = item?.perms?.modify !== false;
   const canEditSelectedInventory = !!selectedInventoryItem && selectedInventoryItem.permissions?.modify !== false;
   const copyableInventoryItems = inventoryItems.filter((entry) => entry.permissions?.copy !== false);
-  const updateInventory = (next: ObjectInventoryItem[]) => {
-    if (!canModifyObjectInventory) return;
+  const updateInventory = (next: ObjectInventoryItem[], systemUpdate = false) => {
+    if (!canModifyObjectInventory && !systemUpdate) return;
     onUpdate({ inventoryItems: next });
   };
   const addInventoryItem = (kind: "script" | "notecard") => {
@@ -517,8 +517,13 @@ export function ObjectEditPanel({
     setSelectedInventoryId(id);
   };
   const updateSelectedInventory = (patch: Partial<ObjectInventoryItem>, permissionUpdate = false) => {
-    if (!selectedInventoryItem || !canModifyObjectInventory || (!permissionUpdate && !canEditSelectedInventory)) return;
-    updateInventory(inventoryItems.map((entry) => entry.id === selectedInventoryItem.id ? { ...entry, ...patch, updatedAt: Date.now() } : entry));
+    if (!selectedInventoryItem) return;
+    const runtimeStateUpdate = Object.keys(patch).every((key) => key === "running");
+    if (!runtimeStateUpdate && (!canModifyObjectInventory || (!permissionUpdate && !canEditSelectedInventory))) return;
+    updateInventory(
+      inventoryItems.map((entry) => entry.id === selectedInventoryItem.id ? { ...entry, ...patch, updatedAt: Date.now() } : entry),
+      runtimeStateUpdate,
+    );
   };
   const downloadSelectedScript = () => {
     if (!selectedInventoryItem || selectedInventoryItem.kind !== "script" || selectedInventoryItem.permissions?.copy === false) return;
@@ -1671,14 +1676,14 @@ export function ObjectEditPanel({
                           updateSelectedInventory({ source: e.target.value, running: false });
                         }} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
-                          <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onRunInventoryScript || !!selectedInventoryItem.running || !canModifyObjectInventory} onClick={() => {
+                          <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onRunInventoryScript || !!selectedInventoryItem.running} onClick={() => {
                             if (item && onRunInventoryScript?.(item.instanceId, selectedInventoryItem)) updateSelectedInventory({ running: true });
                           }}>▶ 运行</button>
-                          <button type="button" style={SL_BTN_STYLE} disabled={!selectedInventoryItem.running || !onStopInventoryScript || !canModifyObjectInventory} onClick={() => {
+                          <button type="button" style={SL_BTN_STYLE} disabled={!selectedInventoryItem.running || !onStopInventoryScript} onClick={() => {
                             if (item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
                             updateSelectedInventory({ running: false });
                           }}>■ 停止</button>
-                          <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onResetInventoryScript || !canModifyObjectInventory} onClick={() => {
+                          <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onResetInventoryScript} onClick={() => {
                             if (item) updateSelectedInventory({ running: onResetInventoryScript?.(item.instanceId, selectedInventoryItem) ?? false });
                           }}>↻ 重置</button>
                           <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.permissions?.copy === false} onClick={downloadSelectedScript}>下载源文件</button>
@@ -1704,9 +1709,9 @@ export function ObjectEditPanel({
             <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "flex", flexDirection: "column", gap: 5 }}>
               <div style={{ color: "#fbbf24", fontWeight: 700 }}>批量权限（应用到全部内容物品）</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
-                <label><input type="checkbox" checked={batchCopyPermission} onChange={(e) => setBatchCopyPermission(e.target.checked)} /> 复制</label>
-                <label><input type="checkbox" checked={batchModifyPermission} onChange={(e) => setBatchModifyPermission(e.target.checked)} /> 修改</label>
-                <label><input type="checkbox" checked={batchTransferPermission} onChange={(e) => setBatchTransferPermission(e.target.checked)} /> 转移</label>
+                <label><input type="checkbox" checked={batchCopyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchCopyPermission(e.target.checked)} /> 复制</label>
+                <label><input type="checkbox" checked={batchModifyPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchModifyPermission(e.target.checked)} /> 修改</label>
+                <label><input type="checkbox" checked={batchTransferPermission} disabled={!canModifyObjectInventory} onChange={(e) => setBatchTransferPermission(e.target.checked)} /> 转移</label>
               </div>
               <button type="button" style={SL_BTN_STYLE} disabled={!inventoryItems.length} onClick={applyBatchInventoryPermissions}>应用批量权限</button>
             </div>
