@@ -123,6 +123,7 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
             shapeRows.Close(); inventoryError(w, 500, "could not read Shape inventory"); return
         }
         item.AssetType = "shape"
+        item.AllowCopy, item.AllowModify, item.AllowTransfer = true, true, false
         items = append(items, item)
     }
     shapeRows.Close()
@@ -141,6 +142,7 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
             skinRows.Close(); inventoryError(w, 500, "could not read Skin inventory"); return
         }
         item.AssetType = "skin"
+        item.AllowCopy, item.AllowModify, item.AllowTransfer = true, true, false
         items = append(items, item)
     }
     skinRows.Close()
