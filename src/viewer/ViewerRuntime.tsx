@@ -4366,6 +4366,59 @@ export function ViewerRuntime({
                     setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体`);
                     break;
                   }
+                  case "takeCopy": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("复制失败：找不到这个场景物体。");
+                      break;
+                    }
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
+                      setInteractionNotice("🔒 你没有权限复制这个物体。");
+                      break;
+                    }
+                    const inventoryItem: FavoriteObjectItem = {
+                      id: `taken-copy-${target.instanceId}-${Date.now()}`,
+                      category: "object",
+                      name: target.name,
+                      subtitle: "复制副本 · 我的物品",
+                      objectKind: target.objectKind,
+                      accentHex: target.accentHex,
+                      storedObject: { ...target, instanceId: `inventory-copy-${target.instanceId}-${Date.now()}` },
+                    };
+                    const takenObjects = [
+                      inventoryItem,
+                      ...favorites.filter(
+                        (item): item is FavoriteObjectItem =>
+                          item.category === "object" && (item.id.startsWith("taken-") || item.id.startsWith("taken-copy-")),
+                      ),
+                    ];
+                    try {
+                      window.localStorage.setItem("imago_taken_objects_v1", JSON.stringify(takenObjects));
+                    } catch {
+                      setInteractionNotice("复制失败：无法保存到本地库存，场景物体未受影响。");
+                      break;
+                    }
+                    setFavorites((prev) => [inventoryItem, ...prev.filter((item) => item.id !== inventoryItem.id)]);
+                    setInteractionNotice(`已复制「${target.name}」到 我的物品；场景中的原物体保持不变。`);
+                    break;
+                  }
+                  case "returnObject": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("退回失败：找不到这个场景物体。");
+                      break;
+                    }
+                    if (!perms.allowModifyObjects && String(showroomRole) !== "admin") {
+                      setInteractionNotice("🔒 只有土地管理者或管理员可以退回物体。");
+                      break;
+                    }
+                    setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
+                    setSelectedObjectId((current) => current === target.instanceId ? null : current);
+                    setInteractionNotice(`已退回「${target.name}」。`);
+                    break;
+                  }
                   case "derender": {
                     if (ctx.targetId) {
                       showroomStore.derenderPeer(ctx.targetId);
