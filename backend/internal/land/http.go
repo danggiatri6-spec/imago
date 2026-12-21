@@ -96,13 +96,13 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		respond(w,200,out); return
 	}
 	if err != nil { fail(w,500,"could not load parcel settings"); return }
-	rows,err:=h.DB.Query(r.Context(),`SELECT p.id::text,p.space_id::text,p.name,COALESCE(NULLIF(u.display_name,''),p.owner_label),COALESCE(p.owner_user_id::text,''),p.min_x,p.max_x,p.min_z,p.max_z,p.for_sale,p.price,p.flags,p.auto_return_minutes,p.media_url,p.music_url,p.created_at,p.updated_at FROM imago_land_parcels p LEFT JOIN imago_users u ON u.id=p.owner_user_id WHERE p.space_id=$1 ORDER BY p.created_at,p.id`,spaceID)
+	rows,err:=h.DB.Query(r.Context(),`SELECT p.id::text,p.space_id::text,p.name,COALESCE(NULLIF(u.display_name,''),p.owner_label),COALESCE(p.owner_user_id::text,''),p.min_x,p.max_x,p.min_z,p.max_z,p.for_sale,p.price,p.flags,p.auto_return_minutes,p.media_url,p.music_url,p.environment,p.created_at,p.updated_at FROM imago_land_parcels p LEFT JOIN imago_users u ON u.id=p.owner_user_id WHERE p.space_id=$1 ORDER BY p.created_at,p.id`,spaceID)
 	if err!=nil { fail(w,500,"could not list parcels"); return }
 	defer rows.Close()
 	for rows.Next() {
 		var p Parcel
 		var raw []byte
-		if err:=rows.Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.CreatedAt,&p.UpdatedAt);err!=nil { fail(w,500,"could not read parcels"); return }
+		if err:=rows.Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.Environment,&p.CreatedAt,&p.UpdatedAt);err!=nil { fail(w,500,"could not read parcels"); return }
 		if err:=json.Unmarshal(raw,&p.Flags);err!=nil { fail(w,500,"stored parcel flags are invalid"); return }
 		out.Parcels=append(out.Parcels,p)
 	}
@@ -172,9 +172,9 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	u,ok:=currentUser(w,r);if !ok{return}
 	spaceID,regionManager,ok:=h.authorizeParcelManage(w,r,u);if !ok{return}
 	parcelID:=r.PathValue("parcelId");if !isUUID(parcelID){fail(w,404,"parcel not found");return}
-	var in struct { Name *string `json:"name"`; Owner *string `json:"owner"`; OwnerUserID *string `json:"ownerUserId"`; ForSale *bool `json:"forSale"`; Price *int64 `json:"price"`; Flags *Flags `json:"flags"`; AutoReturnMinutes *int `json:"autoReturnMinutes"`; MediaURL *string `json:"mediaUrl"`; MusicURL *string `json:"musicUrl"` }
+	var in struct { Name *string `json:"name"`; Owner *string `json:"owner"`; OwnerUserID *string `json:"ownerUserId"`; ForSale *bool `json:"forSale"`; Price *int64 `json:"price"`; Flags *Flags `json:"flags"`; AutoReturnMinutes *int `json:"autoReturnMinutes"`; MediaURL *string `json:"mediaUrl"`; MusicURL *string `json:"musicUrl"`; Environment json.RawMessage `json:"environment"` }
 	if !decode(w,r,&in){return}
-	if in.Name==nil&&in.Owner==nil&&in.OwnerUserID==nil&&in.ForSale==nil&&in.Price==nil&&in.Flags==nil&&in.AutoReturnMinutes==nil&&in.MediaURL==nil&&in.MusicURL==nil{fail(w,400,"no parcel changes supplied");return}
+	if in.Name==nil&&in.Owner==nil&&in.OwnerUserID==nil&&in.ForSale==nil&&in.Price==nil&&in.Flags==nil&&in.AutoReturnMinutes==nil&&in.MediaURL==nil&&in.MusicURL==nil&&len(in.Environment)==0{fail(w,400,"no parcel changes supplied");return}
 	if in.Name!=nil&&(strings.TrimSpace(*in.Name)==""||len([]rune(strings.TrimSpace(*in.Name)))>120){fail(w,400,"parcel name must contain 1 to 120 characters");return}
 	if in.Owner!=nil&&len([]rune(*in.Owner))>120{fail(w,400,"parcel owner label is too long");return}
 	if in.OwnerUserID!=nil&&!regionManager{fail(w,403,"only the Region owner or Estate Manager can assign a Parcel user");return}
@@ -184,13 +184,14 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	if in.AutoReturnMinutes!=nil&&(*in.AutoReturnMinutes<0||*in.AutoReturnMinutes>43200){fail(w,400,"auto-return must be between 0 and 43200 minutes");return}
 	if in.MediaURL!=nil&&(len(*in.MediaURL)>2048||!validStreamURL(*in.MediaURL)){fail(w,400,"media URL must be at most 2048 characters and an absolute HTTP(S) URL");return}
 	if in.MusicURL!=nil&&(len(*in.MusicURL)>2048||!validStreamURL(*in.MusicURL)){fail(w,400,"music URL must be at most 2048 characters and an absolute HTTP(S) URL");return}
+	if len(in.Environment)>0&&!validParcelEnvironment(in.Environment){fail(w,400,"environment must be a JSON object no larger than 64 KiB");return}
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
 	var p Parcel;var raw []byte
-	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,created_at,updated_at FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.CreatedAt,&p.UpdatedAt)
+	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,environment,created_at,updated_at FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.CreatedAt,&p.UpdatedAt)
 	if errors.Is(err,pgx.ErrNoRows){fail(w,404,"parcel not found");return};if err!=nil{fail(w,500,"could not load parcel");return}
 	if err=json.Unmarshal(raw,&p.Flags);err!=nil{fail(w,500,"stored parcel flags are invalid");return}
-	if in.Name!=nil{p.Name=strings.TrimSpace(*in.Name)};if in.Owner!=nil{p.Owner=*in.Owner};if in.OwnerUserID!=nil{p.OwnerUserID=*in.OwnerUserID};if in.ForSale!=nil{p.ForSale=*in.ForSale};if in.Price!=nil{p.Price=*in.Price};if in.Flags!=nil{p.Flags=*in.Flags};if in.AutoReturnMinutes!=nil{p.AutoReturnMinutes=*in.AutoReturnMinutes};if in.MediaURL!=nil{p.MediaURL=*in.MediaURL};if in.MusicURL!=nil{p.MusicURL=*in.MusicURL}
-	err=tx.QueryRow(r.Context(),`UPDATE imago_land_parcels SET name=$3,owner_label=$4,owner_user_id=NULLIF($5,'')::uuid,for_sale=$6,price=$7,flags=$8,auto_return_minutes=$9,media_url=$10,music_url=$11,updated_at=now() WHERE id=$1 AND space_id=$2 RETURNING updated_at`,parcelID,spaceID,p.Name,p.Owner,p.OwnerUserID,p.ForSale,p.Price,mustJSON(p.Flags),p.AutoReturnMinutes,p.MediaURL,p.MusicURL).Scan(&p.UpdatedAt)
+	if in.Name!=nil{p.Name=strings.TrimSpace(*in.Name)};if in.Owner!=nil{p.Owner=*in.Owner};if in.OwnerUserID!=nil{p.OwnerUserID=*in.OwnerUserID};if in.ForSale!=nil{p.ForSale=*in.ForSale};if in.Price!=nil{p.Price=*in.Price};if in.Flags!=nil{p.Flags=*in.Flags};if in.AutoReturnMinutes!=nil{p.AutoReturnMinutes=*in.AutoReturnMinutes};if in.MediaURL!=nil{p.MediaURL=*in.MediaURL};if in.MusicURL!=nil{p.MusicURL=*in.MusicURL};if len(in.Environment)>0{p.Environment=in.Environment}
+	err=tx.QueryRow(r.Context(),`UPDATE imago_land_parcels SET name=$3,owner_label=$4,owner_user_id=NULLIF($5,'')::uuid,for_sale=$6,price=$7,flags=$8,auto_return_minutes=$9,media_url=$10,music_url=$11,environment=COALESCE($12::jsonb,environment),updated_at=now() WHERE id=$1 AND space_id=$2 RETURNING updated_at`,parcelID,spaceID,p.Name,p.Owner,p.OwnerUserID,p.ForSale,p.Price,mustJSON(p.Flags),p.AutoReturnMinutes,p.MediaURL,p.MusicURL,nullableParcelJSON(in.Environment)).Scan(&p.UpdatedAt)
 	if err!=nil{fail(w,500,"could not update parcel");return}
 	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit parcel update");return}
 	respond(w,200,p)
@@ -365,6 +366,15 @@ func loadAccessList(ctx context.Context,tx pgx.Tx,parcelID string)([]AccessEntry
 	for rows.Next(){var entry AccessEntry;if err:=rows.Scan(&entry.UserID,&entry.DisplayName,&entry.AccessType,&entry.Reason,&entry.CreatedAt);err!=nil{return nil,err};out=append(out,entry)}
 	if err:=rows.Err();err!=nil{return nil,err}
 	return out,nil
+}
+func validParcelEnvironment(raw json.RawMessage) bool {
+	if len(raw) == 0 || len(raw) > 64<<10 || !json.Valid(raw) { return false }
+	var object map[string]json.RawMessage
+	return json.Unmarshal(raw, &object) == nil && object != nil
+}
+func nullableParcelJSON(raw json.RawMessage) any {
+	if len(raw) == 0 { return nil }
+	return string(raw)
 }
 func saveGeometry(r *http.Request,tx pgx.Tx,p Parcel)error{_,err:=tx.Exec(r.Context(),`UPDATE imago_land_parcels SET min_x=$3,max_x=$4,min_z=$5,max_z=$6,updated_at=now() WHERE id=$1 AND space_id=$2`,p.ID,p.SpaceID,p.MinX,p.MaxX,p.MinZ,p.MaxZ);return err}
 func currentUser(w http.ResponseWriter,r *http.Request)(auth.User,bool){u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return u,false};return u,true}
