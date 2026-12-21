@@ -30,6 +30,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0014_imago_inventory_object_binding.sql`
 - `migrations/0015_imago_region_estate.sql`
 - `migrations/0016_imago_land_parcels.sql`
+- `migrations/0017_imago_about_land_media_return.sql`
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
@@ -41,11 +42,11 @@ The migration runner records applied filenames in `imago_schema_migrations`, ser
 
 - `GET /api/v1/spaces/{id}/parcels`: read the persistent 4m-grid parcel map for a published Space or a Space the caller manages.
 - `POST /api/v1/spaces/{id}/parcels/bootstrap`: initialize parcel geometry once with `regionSizeM` and a non-overlapping parcel set (unclaimed land may remain outside assigned parcels). Region size must be 16–4096m and divisible by 4; bounds are centered around the region origin.
-- `PATCH /api/v1/spaces/{id}/parcels/{parcelId}`: update parcel name, owner label, sale status, price, and permission flags.
+- `PATCH /api/v1/spaces/{id}/parcels/{parcelId}`: update parcel name, owner label, sale status, price, permission flags, auto-return minutes, media URL, and music URL.
 - `POST /api/v1/spaces/{id}/parcels/{parcelId}/subdivide`: split the selected rectangle on the 4m grid; the smallest resulting parcel is 4m × 4m.
 - `POST /api/v1/spaces/{id}/parcels/{parcelId}/join`: join another parcel only when both share a complete edge and have identical owner, permissions, and sale settings.
 
-Parcel writes require the Space owner, Admin, or an assigned Estate Manager. Geometry changes lock the parent Space row and run in a database transaction. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
+Parcel writes require the Space owner, Admin, or an assigned Estate Manager. Geometry changes lock the parent Space row and run in a database transaction. Auto-return is persisted as a setting only; a simulator cleanup worker must enforce it. Media and music URLs are persisted but playback/parcel audio isolation still requires runtime integration. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
 
 ## Object inventory API
 
