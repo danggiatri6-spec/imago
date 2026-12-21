@@ -5,7 +5,7 @@ import type { SlPrimShape } from "./slXmlObjectImport";
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry {
-  const radial = Math.round(clamp(p.revolutions ?? 24, 3, 96));
+  const radial = 32;
   const hollow = clamp((p.hollow ?? 0) / 100, 0, 0.95);
   const hole = clamp(p.holeSize ?? hollow, 0, 0.95);
   if ((shape === "cylinder" || shape === "tube") && hole > 0.001) {
@@ -64,7 +64,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
       const yn = clamp(y + 0.5, 0, 1);
       const theta = Math.atan2(z, x);
       const angle01 = ((theta / (Math.PI * 2)) + 1) % 1;
-      if (yn < pathB || yn > pathE || (angle01 < sliceB && angle01 > sliceE)) {
+      if (yn < pathB || yn > pathE || (angle01 < sliceB || angle01 > sliceE)) {
         tri.length = 0;
         break;
       }
