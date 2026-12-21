@@ -464,8 +464,16 @@ export function ViewerRuntime({
   const [cameraPanelOpen, setCameraPanelOpen] = useState(false);
   useEffect(() => {
     const toggleCameraPanel = () => setCameraPanelOpen((open) => !open);
+    const resetCameraView = () => {
+      setSlCameraMode("follow");
+      setFollowPreset("rear");
+    };
     window.addEventListener("imago:toggle-camera-panel", toggleCameraPanel);
-    return () => window.removeEventListener("imago:toggle-camera-panel", toggleCameraPanel);
+    window.addEventListener("imago:reset-camera-view", resetCameraView);
+    return () => {
+      window.removeEventListener("imago:toggle-camera-panel", toggleCameraPanel);
+      window.removeEventListener("imago:reset-camera-view", resetCameraView);
+    };
   }, []);
 
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>(loadSavedQualityPreset);
