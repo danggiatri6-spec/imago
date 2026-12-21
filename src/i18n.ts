@@ -2856,6 +2856,7 @@ const translations: Record<string, string> = {
   "🌍 World Filter": "🌍 世界滤镜",
   "📸 Photo Filter": "📸 拍照滤镜",
   "Skin export failed.": "Skin 导出失败。",
+  "Douyin-style mobile camera panel": "抖音风格移动端拍摄面板",
 };
 
 export function loadAppLanguage(): AppLanguage {
