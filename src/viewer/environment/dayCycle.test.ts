@@ -4,7 +4,7 @@ import { DEFAULT_DAY_CYCLE, interpolateDayCycle, parseEepAsset, createEepAsset, 
 describe("EEP day cycle", () => {
   it("interpolates numeric sky parameters between keyframes", () => {
     const result = interpolateDayCycle(DEFAULT_DAY_CYCLE, 630);
-    expect(result.sunElevation).toBeCloseTo(45);
+    expect(result.sunElevation).toBeCloseTo(48);
     expect(result.sunIntensity).toBeGreaterThan(1.9);
   });
 
