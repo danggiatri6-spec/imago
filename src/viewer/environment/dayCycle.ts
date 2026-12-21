@@ -139,9 +139,10 @@ export function createEepAsset(name: string, settings: Partial<EnvironmentSettin
 }
 
 export function parseEepAsset(value: unknown): EepEnvironmentAsset {
-  if (!value || typeof value !== "object") throw new Error("不是有效的 EEP 环境文件");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("不是有效的 EEP 环境文件");
   const asset = value as Partial<EepEnvironmentAsset>;
-  if (asset.format !== "imago-eep" || asset.version !== 1 || !asset.sky || !asset.water) {
+  const isObject = (item: unknown): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item);
+  if (asset.format !== "imago-eep" || asset.version !== 1 || !isObject(asset.sky) || !isObject(asset.water)) {
     throw new Error("不支持的 EEP 文件格式或版本");
   }
   return {
