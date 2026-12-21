@@ -65,6 +65,14 @@ describe("object inventory", () => {
     expect(items[0]?.permissions?.copy).toBe(true);
   });
 
+  it("preserves each item's transfer permission when batch copy/modify flags change", () => {
+    const transferable = { ...createObjectInventoryItem("script", 1, "transferable"), permissions: { copy: true, modify: true, transfer: true } };
+    const restricted = { ...createObjectInventoryItem("notecard", 1, "restricted"), permissions: { copy: true, modify: true, transfer: false } };
+    const updated = applyObjectInventoryPermissions([transferable, restricted], { copy: false, modify: false });
+    expect(updated[0]?.permissions).toEqual({ copy: false, modify: false, transfer: true });
+    expect(updated[1]?.permissions).toEqual({ copy: false, modify: false, transfer: false });
+  });
+
   it("creates a complete IDE project with unique source filenames and VS Code settings", () => {
     const items = [
       { ...createObjectInventoryItem("script", 1, "script-1"), name: "Main Script.lsl", source: "default { state_entry() {} }" },
