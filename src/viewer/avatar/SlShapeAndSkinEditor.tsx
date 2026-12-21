@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { t } from "../../i18n";
 
 export type ShapeTabId =
   | "body"
@@ -299,131 +300,131 @@ const SHAPE_TABS: Array<{ id: ShapeTabId; label: string; sliders: ShapeSliderSpe
     id: "body",
     label: "Body",
     sliders: [
-      { key: "height", label: "Height · 身高", minLabel: "Short", maxLabel: "Tall" },
-      { key: "bodyThickness", label: "Body Thickness · 体型", minLabel: "Body Thin", maxLabel: "Body Thick" },
-      { key: "bodyFat", label: "Body Fat · 体脂", minLabel: "Less Body Fat", maxLabel: "More Body Fat" },
-      { key: "hover", label: "Hover · 悬停高度", minLabel: "Lower", maxLabel: "Higher" },
+      { key: "height", label: "Height", minLabel: "Short", maxLabel: "Tall" },
+      { key: "bodyThickness", label: "Body Thickness", minLabel: "Body Thin", maxLabel: "Body Thick" },
+      { key: "bodyFat", label: "Body Fat", minLabel: "Less Body Fat", maxLabel: "More Body Fat" },
+      { key: "hover", label: "Hover", minLabel: "Lower", maxLabel: "Higher" },
     ],
   },
   {
     id: "head",
     label: "Head",
     sliders: [
-      { key: "headSize", label: "Head Size · 头大小", minLabel: "Small Head", maxLabel: "Big Head" },
-      { key: "headStretch", label: "Head Stretch · 头宽窄", minLabel: "Squash", maxLabel: "Stretch" },
-      { key: "headShape", label: "Head Shape · 头型", minLabel: "Square", maxLabel: "Round" },
-      { key: "eggHead", label: "Egg Head · 头顶弧度", minLabel: "Chin Heavy", maxLabel: "Forehead Heavy" },
-      { key: "headLength", label: "Head Length · 头长度", minLabel: "Short", maxLabel: "Long" },
-      { key: "faceShear", label: "Face Shear · 面部斜度", minLabel: "Shear Left", maxLabel: "Shear Right" },
-      { key: "foreheadAngle", label: "Forehead Angle · 额头倾角", minLabel: "Sloped", maxLabel: "Vertical" },
-      { key: "browSize", label: "Brow Size · 眉骨", minLabel: "Small", maxLabel: "Large" },
-      { key: "upperCheeks", label: "Upper Cheeks · 上脸颊", minLabel: "Sunken", maxLabel: "Puffy" },
-      { key: "lowerCheeks", label: "Lower Cheeks · 下脸颊", minLabel: "Sunken", maxLabel: "Chubby" },
-      { key: "cheekbones", label: "Cheekbones · 颧骨", minLabel: "Low", maxLabel: "High" },
+      { key: "headSize", label: "Head Size", minLabel: "Small Head", maxLabel: "Big Head" },
+      { key: "headStretch", label: "Head Stretch", minLabel: "Squash", maxLabel: "Stretch" },
+      { key: "headShape", label: "Head Shape", minLabel: "Square", maxLabel: "Round" },
+      { key: "eggHead", label: "Egg Head", minLabel: "Chin Heavy", maxLabel: "Forehead Heavy" },
+      { key: "headLength", label: "Head Length", minLabel: "Short", maxLabel: "Long" },
+      { key: "faceShear", label: "Face Shear", minLabel: "Shear Left", maxLabel: "Shear Right" },
+      { key: "foreheadAngle", label: "Forehead Angle", minLabel: "Sloped", maxLabel: "Vertical" },
+      { key: "browSize", label: "Brow Size", minLabel: "Small", maxLabel: "Large" },
+      { key: "upperCheeks", label: "Upper Cheeks", minLabel: "Sunken", maxLabel: "Puffy" },
+      { key: "lowerCheeks", label: "Lower Cheeks", minLabel: "Sunken", maxLabel: "Chubby" },
+      { key: "cheekbones", label: "Cheekbones", minLabel: "Low", maxLabel: "High" },
     ],
   },
   {
     id: "eyes",
     label: "Eyes",
     sliders: [
-      { key: "eyeSize", label: "Eye Size · 眼大小", minLabel: "Small", maxLabel: "Large" },
-      { key: "eyeOpening", label: "Eye Opening · 睁眼度", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "eyeSpacing", label: "Eye Spacing · 眼距", minLabel: "Close Set", maxLabel: "Wide Set" },
-      { key: "outerEyeCorner", label: "Outer Eye Corner · 外眼角", minLabel: "Down", maxLabel: "Up" },
-      { key: "innerEyeCorner", label: "Inner Eye Corner · 内眼角", minLabel: "Down", maxLabel: "Up" },
-      { key: "eyeDepth", label: "Eye Depth · 眼窝深度", minLabel: "Deep", maxLabel: "Bulge" },
-      { key: "upperEyelidFold", label: "Upper Eyelid Fold · 双眼皮", minLabel: "Low", maxLabel: "High" },
-      { key: "eyeBags", label: "Eye Bags · 眼袋", minLabel: "Smooth", maxLabel: "Baggy" },
-      { key: "eyelashLength", label: "Eyelash Length · 睫毛长度", minLabel: "Short", maxLabel: "Long" },
+      { key: "eyeSize", label: "Eye Size", minLabel: "Small", maxLabel: "Large" },
+      { key: "eyeOpening", label: "Eye Opening", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "eyeSpacing", label: "Eye Spacing", minLabel: "Close Set", maxLabel: "Wide Set" },
+      { key: "outerEyeCorner", label: "Outer Eye Corner", minLabel: "Down", maxLabel: "Up" },
+      { key: "innerEyeCorner", label: "Inner Eye Corner", minLabel: "Down", maxLabel: "Up" },
+      { key: "eyeDepth", label: "Eye Depth", minLabel: "Deep", maxLabel: "Bulge" },
+      { key: "upperEyelidFold", label: "Upper Eyelid Fold", minLabel: "Low", maxLabel: "High" },
+      { key: "eyeBags", label: "Eye Bags", minLabel: "Smooth", maxLabel: "Baggy" },
+      { key: "eyelashLength", label: "Eyelash Length", minLabel: "Short", maxLabel: "Long" },
     ],
   },
   {
     id: "ears",
     label: "Ears",
     sliders: [
-      { key: "bigEars", label: "Big Ears · 耳朵大小", minLabel: "Small", maxLabel: "Large" },
-      { key: "earsOut", label: "Ears Out · 耳朵外扩", minLabel: "Flat", maxLabel: "Sticking Out" },
-      { key: "attachedEarlobes", label: "Attached Earlobes · 耳垂", minLabel: "Unattached", maxLabel: "Attached" },
-      { key: "pointyEars", label: "Pointy Ears · 精灵耳", minLabel: "Rounded", maxLabel: "Pointy" },
+      { key: "bigEars", label: "Big Ears", minLabel: "Small", maxLabel: "Large" },
+      { key: "earsOut", label: "Ears Out", minLabel: "Flat", maxLabel: "Sticking Out" },
+      { key: "attachedEarlobes", label: "Attached Earlobes", minLabel: "Unattached", maxLabel: "Attached" },
+      { key: "pointyEars", label: "Pointy Ears", minLabel: "Rounded", maxLabel: "Pointy" },
     ],
   },
   {
     id: "nose",
     label: "Nose",
     sliders: [
-      { key: "noseSize", label: "Nose Size · 鼻子大小", minLabel: "Small", maxLabel: "Big" },
-      { key: "noseWidth", label: "Nose Width · 鼻宽", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "nostrilWidth", label: "Nostril Width · 鼻翼宽", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "nostrilDivision", label: "Nostril Division · 鼻孔间距", minLabel: "Low", maxLabel: "High" },
-      { key: "noseThickness", label: "Nose Thickness · 鼻梁厚度", minLabel: "Thin", maxLabel: "Bulbous" },
-      { key: "upperBridge", label: "Upper Bridge · 上鼻梁", minLabel: "Low", maxLabel: "High" },
-      { key: "lowerBridge", label: "Lower Bridge · 下鼻梁", minLabel: "Low", maxLabel: "High" },
-      { key: "bridgeWidth", label: "Bridge Width · 鼻梁宽", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "noseTipAngle", label: "Nose Tip Angle · 鼻尖角度", minLabel: "Downturned", maxLabel: "Upturned" },
-      { key: "noseTipShape", label: "Nose Tip Shape · 鼻尖形状", minLabel: "Pointy", maxLabel: "Bulbous" },
-      { key: "crookedNose", label: "Crooked Nose · 鼻偏移", minLabel: "Left", maxLabel: "Right" },
+      { key: "noseSize", label: "Nose Size", minLabel: "Small", maxLabel: "Big" },
+      { key: "noseWidth", label: "Nose Width", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "nostrilWidth", label: "Nostril Width", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "nostrilDivision", label: "Nostril Division", minLabel: "Low", maxLabel: "High" },
+      { key: "noseThickness", label: "Nose Thickness", minLabel: "Thin", maxLabel: "Bulbous" },
+      { key: "upperBridge", label: "Upper Bridge", minLabel: "Low", maxLabel: "High" },
+      { key: "lowerBridge", label: "Lower Bridge", minLabel: "Low", maxLabel: "High" },
+      { key: "bridgeWidth", label: "Bridge Width", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "noseTipAngle", label: "Nose Tip Angle", minLabel: "Downturned", maxLabel: "Upturned" },
+      { key: "noseTipShape", label: "Nose Tip Shape", minLabel: "Pointy", maxLabel: "Bulbous" },
+      { key: "crookedNose", label: "Crooked Nose", minLabel: "Left", maxLabel: "Right" },
     ],
   },
   {
     id: "mouth",
     label: "Mouth",
     sliders: [
-      { key: "lipWidth", label: "Lip Width · 嘴宽", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "lipFullness", label: "Lip Fullness · 唇部饱满度", minLabel: "Flat", maxLabel: "Full" },
-      { key: "lipThickness", label: "Lip Thickness · 唇厚", minLabel: "Thin", maxLabel: "Thick" },
-      { key: "lipRatio", label: "Lip Ratio · 上下唇比例", minLabel: "More Upper", maxLabel: "More Lower" },
-      { key: "mouthPosition", label: "Mouth Position · 嘴部高低", minLabel: "Low", maxLabel: "High" },
-      { key: "mouthCorner", label: "Mouth Corner · 嘴角", minLabel: "Frown", maxLabel: "Smile" },
-      { key: "shiftMouth", label: "Shift Mouth · 嘴偏移", minLabel: "Left", maxLabel: "Right" },
-      { key: "lipCleftDepth", label: "Lip Cleft Depth · 人中深度", minLabel: "Shallow", maxLabel: "Deep" },
-      { key: "lipCleft", label: "Lip Cleft · 人中宽度", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "lipWidth", label: "Lip Width", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "lipFullness", label: "Lip Fullness", minLabel: "Flat", maxLabel: "Full" },
+      { key: "lipThickness", label: "Lip Thickness", minLabel: "Thin", maxLabel: "Thick" },
+      { key: "lipRatio", label: "Lip Ratio", minLabel: "More Upper", maxLabel: "More Lower" },
+      { key: "mouthPosition", label: "Mouth Position", minLabel: "Low", maxLabel: "High" },
+      { key: "mouthCorner", label: "Mouth Corner", minLabel: "Frown", maxLabel: "Smile" },
+      { key: "shiftMouth", label: "Shift Mouth", minLabel: "Left", maxLabel: "Right" },
+      { key: "lipCleftDepth", label: "Lip Cleft Depth", minLabel: "Shallow", maxLabel: "Deep" },
+      { key: "lipCleft", label: "Lip Cleft", minLabel: "Narrow", maxLabel: "Wide" },
     ],
   },
   {
     id: "chin",
     label: "Chin",
     sliders: [
-      { key: "chinAngle", label: "Chin Angle · 下巴角度", minLabel: "Weak", maxLabel: "Strong" },
-      { key: "jawShape", label: "Jaw Shape · 下颌形状", minLabel: "Pointy", maxLabel: "Square" },
-      { key: "chinDepth", label: "Chin Depth · 下巴长度", minLabel: "Shallow", maxLabel: "Deep" },
-      { key: "jawJut", label: "Jaw Jut · 下颌前后", minLabel: "Receded", maxLabel: "Jutting" },
-      { key: "jawline", label: "Jawline · 下颌宽度", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "chinNeck", label: "Chin-Neck · 下巴脖子", minLabel: "Tight", maxLabel: "Soft" },
-      { key: "doubleChin", label: "Double Chin · 双下巴", minLabel: "None", maxLabel: "Full" },
-      { key: "chinCleft", label: "Chin Cleft · 下巴沟", minLabel: "None", maxLabel: "Deep" },
+      { key: "chinAngle", label: "Chin Angle", minLabel: "Weak", maxLabel: "Strong" },
+      { key: "jawShape", label: "Jaw Shape", minLabel: "Pointy", maxLabel: "Square" },
+      { key: "chinDepth", label: "Chin Depth", minLabel: "Shallow", maxLabel: "Deep" },
+      { key: "jawJut", label: "Jaw Jut", minLabel: "Receded", maxLabel: "Jutting" },
+      { key: "jawline", label: "Jawline", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "chinNeck", label: "Chin-Neck", minLabel: "Tight", maxLabel: "Soft" },
+      { key: "doubleChin", label: "Double Chin", minLabel: "None", maxLabel: "Full" },
+      { key: "chinCleft", label: "Chin Cleft", minLabel: "None", maxLabel: "Deep" },
     ],
   },
   {
     id: "torso",
     label: "Torso",
     sliders: [
-      { key: "torsoMuscles", label: "Torso Muscles · 躯干肌肉", minLabel: "Soft", maxLabel: "Muscular" },
-      { key: "neckThickness", label: "Neck Thickness · 颈粗细", minLabel: "Thin", maxLabel: "Thick" },
-      { key: "neckLength", label: "Neck Length · 颈长度", minLabel: "Short", maxLabel: "Long" },
-      { key: "shoulderWidth", label: "Shoulders · 肩宽", minLabel: "Narrow", maxLabel: "Broad" },
-      { key: "breastSize", label: "Breast Size · 胸围", minLabel: "Small", maxLabel: "Large" },
-      { key: "breastBuoyancy", label: "Breast Buoyancy · 胸挺度", minLabel: "Low", maxLabel: "High" },
-      { key: "breastCleavage", label: "Breast Cleavage · 胸距", minLabel: "Wide", maxLabel: "Close" },
-      { key: "armLength", label: "Arm Length · 臂长", minLabel: "Short", maxLabel: "Long" },
-      { key: "handSize", label: "Hand Size · 手大小", minLabel: "Small", maxLabel: "Large" },
-      { key: "torsoLength", label: "Torso Length · 躯干长", minLabel: "Short", maxLabel: "Long" },
-      { key: "waist", label: "Waist · 腰围", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "loveHandles", label: "Love Handles · 腰侧赘肉", minLabel: "None", maxLabel: "Full" },
-      { key: "bellySize", label: "Belly Size · 腹部", minLabel: "Flat", maxLabel: "Round" },
+      { key: "torsoMuscles", label: "Torso Muscles", minLabel: "Soft", maxLabel: "Muscular" },
+      { key: "neckThickness", label: "Neck Thickness", minLabel: "Thin", maxLabel: "Thick" },
+      { key: "neckLength", label: "Neck Length", minLabel: "Short", maxLabel: "Long" },
+      { key: "shoulderWidth", label: "Shoulders", minLabel: "Narrow", maxLabel: "Broad" },
+      { key: "breastSize", label: "Breast Size", minLabel: "Small", maxLabel: "Large" },
+      { key: "breastBuoyancy", label: "Breast Buoyancy", minLabel: "Low", maxLabel: "High" },
+      { key: "breastCleavage", label: "Breast Cleavage", minLabel: "Wide", maxLabel: "Close" },
+      { key: "armLength", label: "Arm Length", minLabel: "Short", maxLabel: "Long" },
+      { key: "handSize", label: "Hand Size", minLabel: "Small", maxLabel: "Large" },
+      { key: "torsoLength", label: "Torso Length", minLabel: "Short", maxLabel: "Long" },
+      { key: "waist", label: "Waist", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "loveHandles", label: "Love Handles", minLabel: "None", maxLabel: "Full" },
+      { key: "bellySize", label: "Belly Size", minLabel: "Flat", maxLabel: "Round" },
     ],
   },
   {
     id: "legs",
     label: "Legs",
     sliders: [
-      { key: "legMuscles", label: "Leg Muscles · 腿部肌肉", minLabel: "Soft", maxLabel: "Muscular" },
-      { key: "legLength", label: "Leg Length · 腿长", minLabel: "Short", maxLabel: "Long" },
-      { key: "hipWidth", label: "Hip Width · 臀宽", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "hipLength", label: "Hip Length · 胯长", minLabel: "Short", maxLabel: "Long" },
-      { key: "buttSize", label: "Butt Size · 臀部饱满", minLabel: "Flat", maxLabel: "Curvy" },
-      { key: "saddleBags", label: "Saddle Bags · 大腿外侧", minLabel: "Slim", maxLabel: "Full" },
-      { key: "kneeAngle", label: "Knee Angle · 膝盖角度", minLabel: "Knock Kneed", maxLabel: "Bow Legged" },
-      { key: "footSize", label: "Foot Size · 脚大小", minLabel: "Small", maxLabel: "Large" },
+      { key: "legMuscles", label: "Leg Muscles", minLabel: "Soft", maxLabel: "Muscular" },
+      { key: "legLength", label: "Leg Length", minLabel: "Short", maxLabel: "Long" },
+      { key: "hipWidth", label: "Hip Width", minLabel: "Narrow", maxLabel: "Wide" },
+      { key: "hipLength", label: "Hip Length", minLabel: "Short", maxLabel: "Long" },
+      { key: "buttSize", label: "Butt Size", minLabel: "Flat", maxLabel: "Curvy" },
+      { key: "saddleBags", label: "Saddle Bags", minLabel: "Slim", maxLabel: "Full" },
+      { key: "kneeAngle", label: "Knee Angle", minLabel: "Knock Kneed", maxLabel: "Bow Legged" },
+      { key: "footSize", label: "Foot Size", minLabel: "Small", maxLabel: "Large" },
     ],
   },
 ];
@@ -556,7 +557,7 @@ export function SlShapeEditorPanel() {
       savedAt: new Date().toISOString(),
       params: shape,
     });
-    setNotice(`已另存为 ${safeName}.shape.json`);
+    setNotice(`${t("Saved as")} ${safeName}.shape.json`);
   };
 
   const handleImportShape = async (file: File) => {
@@ -566,9 +567,9 @@ export function SlShapeEditorPanel() {
       const nextParams = { ...DEFAULT_SL_SHAPE, ...(parsed.params ?? parsed) };
       commitShape(nextParams);
       if (parsed.name) setShapeName(parsed.name);
-      setNotice(`已导入 Shape：${file.name}`);
+      setNotice(`${t("Imported Shape:")} ${file.name}`);
     } catch {
-      setNotice("无法解析 Shape 文件（请确认是 .shape.json）");
+      setNotice(t("Could not parse Shape file (please check that it is .shape.json)"));
     }
   };
 
@@ -591,7 +592,7 @@ export function SlShapeEditorPanel() {
       {/* Header matching OpenSim / Firestorm Editing Shape */}
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-          <strong style={{ fontSize: 14, color: "#ffffff", letterSpacing: "0.01em" }}>Editing Shape</strong>
+          <strong style={{ fontSize: 14, color: "#ffffff", letterSpacing: "0.01em" }}>{t("Editing Shape")}</strong>
           <div style={{ display: "flex", gap: 4 }}>
             <button
               type="button"
@@ -605,7 +606,7 @@ export function SlShapeEditorPanel() {
                 cursor: "pointer",
               }}
               onClick={() => commitShape({ ...shape, sex: "male" })}
-              title="Male"
+              title={t("Male")}
             >
               ♂
             </button>
@@ -621,7 +622,7 @@ export function SlShapeEditorPanel() {
                 cursor: "pointer",
               }}
               onClick={() => commitShape({ ...shape, sex: "female" })}
-              title="Female"
+              title={t("Female")}
             >
               ♀
             </button>
@@ -632,7 +633,7 @@ export function SlShapeEditorPanel() {
           type="text"
           value={shapeName}
           onChange={(e) => setShapeName(e.target.value)}
-          placeholder="Shape 名称"
+          placeholder={t("Shape name")}
           style={{
             width: "100%",
             fontSize: 12,
@@ -646,7 +647,7 @@ export function SlShapeEditorPanel() {
         />
 
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#cbd5e1" }}>
-          <span>共 {SHAPE_TABS.reduce((acc, t) => acc + t.sliders.length, 0)} 项 OpenSim 参数</span>
+          <span>{SHAPE_TABS.reduce((acc, tab) => acc + tab.sliders.length, 0)} {t("OpenSim parameters")}</span>
           <strong style={{ color: "#ffffff" }}>Height: {formatHeightMeters(shape.height)}</strong>
         </div>
       </div>
@@ -681,7 +682,7 @@ export function SlShapeEditorPanel() {
             }}
             onClick={() => setActiveTab(tab.id)}
           >
-            {tab.label}
+            {t(tab.label)}
           </button>
         ))}
       </div>
@@ -701,7 +702,7 @@ export function SlShapeEditorPanel() {
         }}
       >
         <div style={{ fontSize: 11, fontWeight: 700, color: "#e5d5c5", background: "#3c3733", padding: "4px 8px", borderRadius: 4 }}>
-          ▾ {currentTabSpec.label} ({currentTabSpec.sliders.length})
+          ▾ {t(currentTabSpec.label)} ({currentTabSpec.sliders.length})
         </div>
 
         {currentTabSpec.sliders.map((s) => {
@@ -709,7 +710,7 @@ export function SlShapeEditorPanel() {
           return (
             <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 4, paddingBottom: 6, borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#e2e8f0", fontWeight: 600 }}>
-                <span>{s.label}</span>
+                <span>{t(s.label)}</span>
                 <input
                   type="number"
                   min={0}
@@ -742,8 +743,8 @@ export function SlShapeEditorPanel() {
                 style={{ width: "100%", accentColor: "#7888d1" }}
               />
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#94a3b8" }}>
-                <span>{s.minLabel}</span>
-                <span>{s.maxLabel}</span>
+                <span>{t(s.minLabel)}</span>
+                <span>{t(s.maxLabel)}</span>
               </div>
             </label>
           );
@@ -782,7 +783,7 @@ export function SlShapeEditorPanel() {
           }}
           onClick={() => {
             commitShape({ ...baselineShape });
-            setNotice("已撤销本次 Shape 改动");
+            setNotice(t("Shape changes undone"));
           }}
         >
           Undo Changes
@@ -847,40 +848,40 @@ const SKIN_PARAM_TABS: Array<{
     id: "color",
     label: "Skin Color",
     sliders: [
-      { key: "pigment", label: "Pigment · 肤色深浅", minLabel: "Light", maxLabel: "Dark" },
-      { key: "ruddiness", label: "Ruddiness · 红润度", minLabel: "Pale", maxLabel: "Ruddy" },
-      { key: "rainbowColor", label: "Rainbow Color · 异色偏", minLabel: "None", maxLabel: "Wild" },
+      { key: "pigment", label: "Pigment", minLabel: "Light", maxLabel: "Dark" },
+      { key: "ruddiness", label: "Ruddiness", minLabel: "Pale", maxLabel: "Ruddy" },
+      { key: "rainbowColor", label: "Rainbow Color", minLabel: "None", maxLabel: "Wild" },
     ],
   },
   {
     id: "face",
     label: "Face Detail",
     sliders: [
-      { key: "facialDefinition", label: "Facial Definition · 面部立体度", minLabel: "Less", maxLabel: "More" },
-      { key: "freckles", label: "Freckles · 雀斑", minLabel: "Less", maxLabel: "More" },
-      { key: "rosyComplexion", label: "Rosy Complexion · 气色红润", minLabel: "Less Rosy", maxLabel: "More Rosy" },
-      { key: "lipPinkness", label: "Lip Pinkness · 唇色粉润", minLabel: "Darker", maxLabel: "Pinker" },
+      { key: "facialDefinition", label: "Facial Definition", minLabel: "Less", maxLabel: "More" },
+      { key: "freckles", label: "Freckles", minLabel: "Less", maxLabel: "More" },
+      { key: "rosyComplexion", label: "Rosy Complexion", minLabel: "Less Rosy", maxLabel: "More Rosy" },
+      { key: "lipPinkness", label: "Lip Pinkness", minLabel: "Darker", maxLabel: "Pinker" },
     ],
   },
   {
     id: "makeup",
     label: "Makeup",
     sliders: [
-      { key: "lipstick", label: "Lipstick · 口红", minLabel: "No Lipstick", maxLabel: "More Lipstick" },
-      { key: "lipstickColor", label: "Lipstick Color · 口红色调", minLabel: "Pink", maxLabel: "Black" },
-      { key: "lipgloss", label: "Lipgloss · 唇彩光泽", minLabel: "No Lipgloss", maxLabel: "Glossy" },
-      { key: "blush", label: "Blush · 腮红", minLabel: "No Blush", maxLabel: "More Blush" },
-      { key: "blushColor", label: "Blush Color · 腮红色调", minLabel: "Pink", maxLabel: "Orange" },
-      { key: "blushOpacity", label: "Blush Opacity · 腮红浓度", minLabel: "Clear", maxLabel: "Opaque" },
-      { key: "innerShadow", label: "Inner Shadow · 内眼影", minLabel: "No Eyeshadow", maxLabel: "More Eyeshadow" },
+      { key: "lipstick", label: "Lipstick", minLabel: "No Lipstick", maxLabel: "More Lipstick" },
+      { key: "lipstickColor", label: "Lipstick Color", minLabel: "Pink", maxLabel: "Black" },
+      { key: "lipgloss", label: "Lipgloss", minLabel: "No Lipgloss", maxLabel: "Glossy" },
+      { key: "blush", label: "Blush", minLabel: "No Blush", maxLabel: "More Blush" },
+      { key: "blushColor", label: "Blush Color", minLabel: "Pink", maxLabel: "Orange" },
+      { key: "blushOpacity", label: "Blush Opacity", minLabel: "Clear", maxLabel: "Opaque" },
+      { key: "innerShadow", label: "Inner Shadow", minLabel: "No Eyeshadow", maxLabel: "More Eyeshadow" },
       { key: "innerShadowColor", label: "Inner Shadow Color", minLabel: "Light", maxLabel: "Dark" },
       { key: "innerShadowOpacity", label: "Inner Shadow Opacity", minLabel: "Clear", maxLabel: "Opaque" },
-      { key: "outerShadow", label: "Outer Shadow · 外眼影", minLabel: "No Eyeshadow", maxLabel: "More Eyeshadow" },
+      { key: "outerShadow", label: "Outer Shadow", minLabel: "No Eyeshadow", maxLabel: "More Eyeshadow" },
       { key: "outerShadowColor", label: "Outer Shadow Color", minLabel: "Light", maxLabel: "Dark" },
       { key: "outerShadowOpacity", label: "Outer Shadow Opacity", minLabel: "Clear", maxLabel: "Opaque" },
-      { key: "eyeliner", label: "Eyeliner · 眼线", minLabel: "No Eyeliner", maxLabel: "Full Eyeliner" },
-      { key: "eyelinerColor", label: "Eyeliner Color · 眼线颜色", minLabel: "Dark Green", maxLabel: "Black" },
-      { key: "nailPolish", label: "Nail Polish · 指甲油", minLabel: "No Polish", maxLabel: "Painted Nails" },
+      { key: "eyeliner", label: "Eyeliner", minLabel: "No Eyeliner", maxLabel: "Full Eyeliner" },
+      { key: "eyelinerColor", label: "Eyeliner Color", minLabel: "Dark Green", maxLabel: "Black" },
+      { key: "nailPolish", label: "Nail Polish", minLabel: "No Polish", maxLabel: "Painted Nails" },
       { key: "nailPolishColor", label: "Nail Polish Color", minLabel: "Pink", maxLabel: "Black" },
     ],
   },
@@ -925,7 +926,7 @@ export function SlSkinEditorPanel() {
       window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     } catch {
-      setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
+      setNotice(t("Texture is large; changes are active for this session, but browser storage is full."));
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     }
   };
@@ -958,12 +959,12 @@ export function SlSkinEditorPanel() {
             detail: {
               id: `fav-tex-skin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
               name: file.name.replace(/\.[^.]+$/, ""),
-              subtitle: `皮肤贴图 (${zone.toUpperCase()} · ${channel.replace("Url", "")})`,
+              subtitle: `${t("Skin texture")} (${zone.toUpperCase()} · ${channel.replace("Url", "")})`,
               thumbUrl: dataUrl,
             },
           }),
         );
-        setNotice(`已更新 ${zone.toUpperCase()} · ${channel.replace("Url", "")} 并加入贴图文件夹：${file.name}`);
+        setNotice(`${t("Updated")} ${zone.toUpperCase()} · ${channel.replace("Url", "")}${t(" and added to the Textures folder: ")}${file.name}`);
       }
     };
     reader.readAsDataURL(file);
@@ -978,7 +979,7 @@ export function SlSkinEditorPanel() {
       savedAt: new Date().toISOString(),
       slots: { ...skin, pbr, params },
     });
-    setNotice(`已另存为 ${safeName}.skin.json`);
+    setNotice(`${t("Saved as")} ${safeName}.skin.json`);
   };
 
   const handleImportSkin = async (file: File) => {
@@ -991,9 +992,9 @@ export function SlSkinEditorPanel() {
       };
       commitSkin(nextSlots);
       if (parsed.name) setSkinName(parsed.name);
-      setNotice(`已导入 Skin：${file.name}`);
+      setNotice(`${t("Imported Skin:")} ${file.name}`);
     } catch {
-      setNotice("无法解析 Skin 文件（请确认是 .skin.json）");
+      setNotice(t("Could not parse Skin file (please check that it is .skin.json)"));
     }
   };
 
@@ -1004,8 +1005,8 @@ export function SlSkinEditorPanel() {
       {/* Header matching SL / OpenSim Editing Skin */}
       <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <strong style={{ fontSize: 13, color: "#0f172a" }}>Editing Skin (PBR)</strong>
-          <span style={{ fontSize: 10, color: "#0f766e", fontWeight: 700 }}>3-Zone PBR</span>
+          <strong style={{ fontSize: 13, color: "#0f172a" }}>{t("Editing Skin (PBR)")}</strong>
+          <span style={{ fontSize: 10, color: "#0f766e", fontWeight: 700 }}>{t("3-Zone PBR")}</span>
         </div>
 
         <input
@@ -1013,7 +1014,7 @@ export function SlSkinEditorPanel() {
           className="avatar-url-input"
           value={skinName}
           onChange={(e) => setSkinName(e.target.value)}
-          placeholder="Skin 名称"
+          placeholder={t("Skin name")}
           style={{ width: "100%", fontSize: 12 }}
         />
 
@@ -1051,7 +1052,7 @@ export function SlSkinEditorPanel() {
                     border: "1px solid rgba(15,23,42,0.12)",
                   }}
                 />
-                <span style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>{z.label}</span>
+                <span style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>{t(z.label)}</span>
               </button>
             );
           })}
@@ -1082,7 +1083,7 @@ export function SlSkinEditorPanel() {
             style={{ fontSize: 11, padding: "4px 8px", flexShrink: 0 }}
             onClick={() => setActiveTab(tab.id)}
           >
-            {tab.label}
+            {t(tab.label)}
           </button>
         ))}
       </div>
@@ -1091,7 +1092,7 @@ export function SlSkinEditorPanel() {
       {activeTab === "pbr" ? (
         <div className="avatar-panel-meta" style={{ display: "flex", flexDirection: "column", gap: 7 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a" }}>
-            {activeZone.toUpperCase()} · PBR 5 通道贴图
+            {activeZone.toUpperCase()} · {t("PBR 5-channel maps")}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, paddingBottom: 4, borderBottom: "1px solid rgba(15,23,42,0.08)" }}>
             <label style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>
@@ -1140,8 +1141,8 @@ export function SlSkinEditorPanel() {
                   {url ? "" : "—"}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: "#0f172a" }}>{ch.label}</div>
-                  <div style={{ fontSize: 10, color: "#475569" }}>{ch.hint}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: "#0f172a" }}>{t(ch.label)}</div>
+                  <div style={{ fontSize: 10, color: "#475569" }}>{t(ch.hint)}</div>
                 </div>
                 <button
                   type="button"
@@ -1185,14 +1186,14 @@ export function SlSkinEditorPanel() {
             style={{ display: "flex", flexDirection: "column", gap: 10, maxHeight: 340, overflowY: "auto" }}
           >
             <div style={{ fontSize: 11, fontWeight: 700, color: "#0f172a", borderBottom: "1px solid rgba(15,23,42,0.1)", paddingBottom: 4 }}>
-              {activeParamTab.label} ({activeParamTab.sliders.length})
+              {t(activeParamTab.label)} ({activeParamTab.sliders.length})
             </div>
             {activeParamTab.sliders.map((s) => {
               const val = Number(params[s.key] ?? 0);
               return (
                 <label key={s.key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#0f172a", fontWeight: 600 }}>
-                    <span>{s.label}</span>
+                    <span>{t(s.label)}</span>
                     <input
                       type="number"
                       min={0}
@@ -1220,8 +1221,8 @@ export function SlSkinEditorPanel() {
                     style={{ width: "100%", accentColor: "#0f766e" }}
                   />
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#64748b" }}>
-                    <span>{s.minLabel}</span>
-                    <span>{s.maxLabel}</span>
+                    <span>{t(s.minLabel)}</span>
+                    <span>{t(s.maxLabel)}</span>
                   </div>
                 </label>
               );
@@ -1241,7 +1242,7 @@ export function SlSkinEditorPanel() {
           style={{ fontSize: 11 }}
           onClick={() => {
             commitSkin({ ...baselineSkin });
-            setNotice("已撤销本次 Skin 改动");
+            setNotice(t("Skin changes undone"));
           }}
         >
           Undo Changes
