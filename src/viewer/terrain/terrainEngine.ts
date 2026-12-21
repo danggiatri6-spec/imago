@@ -10,6 +10,14 @@ export interface LandParcelFlags {
   publicEntry: boolean;
 }
 
+export interface LandParcelAccessEntry {
+  userId: string;
+  displayName: string;
+  accessType: "allow" | "ban";
+  reason: string;
+  createdAt: string;
+}
+
 export interface LandParcel {
   id: string;
   name: string;
@@ -24,6 +32,7 @@ export interface LandParcel {
   autoReturnMinutes?: number;
   mediaUrl?: string;
   musicUrl?: string;
+  accessList?: LandParcelAccessEntry[];
 }
 
 export const TERRAIN_SIZE = 96;
