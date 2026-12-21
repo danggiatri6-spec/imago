@@ -253,7 +253,7 @@ const objectMore: PieSectorSpec[] = [
 const attachmentSelfMore: PieSectorSpec[] = [
   sector("textureRefresh", "Tex Refresh"), sector("scriptInfo", "Script Info"), sector("touch", "Touch"),
   sector("derenderMenu", "Derender >", derenderSectors), sector("saveAs", "Save as >", saveAsSectors),
-  sector("inventory", "Inventory >", inventorySectors), sector("inspect", "Inspect"), sector("textures", "Textures"),
+  sector("inventory", "Inventory >", inventorySectors), sector("inspect", "Inspect", [sector("inspect", "Inspect"), sector("textures", "Textures"), ...blanks(6)]), sector("editPbr", "Edit PBR Material"),
 ];
 
 export type PieTargetType = "object" | "terrain" | "self" | "avatar_other" | "attachment_self" | "attachment_other" | "mute_particle";
