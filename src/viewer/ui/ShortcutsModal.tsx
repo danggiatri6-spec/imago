@@ -14,11 +14,17 @@ const SHORTCUTS: Array<{ keys: string; action: string }> = [
   { keys: "Ctrl+0 / Ctrl+9 / Ctrl+8", action: "复位缩放 / 拉近 / 拉远" },
   { keys: "Esc / Shift+Esc", action: "复位视角 / 复位角度" },
   { keys: "Alt+Shift+F", action: "切换自由飞拍 Flycam" },
-  { keys: "Ctrl+K", action: "打开或关闭相机控制面板" },
-  { keys: "Shift", action: "按住加速奔跑" },
+  { keys: "Ctrl+K", action: "打开或关闭视角控制面板" },
+  { keys: "Shift", action: "按住临时跑步" },
+  { keys: "Ctrl+R", action: "切换常驻跑步（步行 3.2 m/s，跑步 5.13 m/s）" },
+  { keys: "Home", action: "切换飞行 / 着陆" },
+  { keys: "Alt+Shift+S", action: "坐下 / 站起" },
+  { keys: "Ctrl+Alt+S", action: "原地坐下" },
+  { keys: "Ctrl+Alt+P", action: "切换 Movelock（锁定移动）" },
+  { keys: "双击地面", action: "传送到点击位置" },
   { keys: "E", action: "与附近高亮物体交互" },
   { keys: "长按物体 (420ms)", action: "打开场景物体编辑菜单" },
-  { keys: "Esc", action: "关闭弹窗优先；场景中重置相机视角" },
+  { keys: "Esc", action: "关闭弹窗优先；场景中重置视角" },
 ];
 
 export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
@@ -70,7 +76,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           </button>
         </div>
         <p className="muted" style={{ margin: "8px 0 14px" }}>
-          切换到 Walk (WASD) 模式即可使用键盘漫游，弹窗中 Esc 优先关闭弹窗；在场景中可用 Esc 复位相机。
+          切换到 Walk (WASD) 模式即可使用键盘漫游，弹窗中 Esc 优先关闭弹窗；在场景中可用 Esc 复位视角。
         </p>
         <ul className="shortcuts-list">
           {SHORTCUTS.map((item) => (
