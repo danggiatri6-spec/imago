@@ -64,7 +64,7 @@ export function CreatorMenuPanel({
   onOpenTopDownBuild,
   onOpenLandEditor,
   onOpenPublishPreflight,
-  currentUserDisplayName = "当前用户",
+  currentUserDisplayName = "Current User",
   userOwnedItemCount = 0,
   onExportUserBundleGlb,
   onExportEntireSkyboxGlb,
@@ -103,29 +103,29 @@ export function CreatorMenuPanel({
   const handleUrlImport = () => {
     const check = validateMeshUrl(urlInput);
     if (!check.valid) {
-      setErrorMsg(check.reason ?? "请输入有效的 3D 网格链接");
+      setErrorMsg(check.reason ?? t("Please enter a valid 3D mesh URL"));
       return;
     }
     setErrorMsg(null);
     const trimmedUrl = urlInput.trim();
-    const fallbackName = stripMeshExtension(trimmedUrl.split("/").pop()?.split("?")[0] ?? "远程 GLB 模型");
+    const fallbackName = stripMeshExtension(trimmedUrl.split("/").pop()?.split("?")[0] ?? "Remote GLB Model");
     onImportGlbUrl(trimmedUrl, nameInput.trim() || fallbackName);
     setUrlInput("");
     setNameInput("");
   };
 
   return (
-    <aside className="avatar-panel" aria-label="创造者菜单">
+    <aside className="avatar-panel" aria-label="Creator Menu">
       <div className="avatar-panel-header">
         <div>
           <p className="avatar-panel-kicker">{t("CREATOR STUDIO · ALL MESH")}</p>
-          <h2>✨ 创造者菜单</h2>
+          <h2>{t("✨ Creator Menu")}</h2>
         </div>
         <button
           type="button"
           className="avatar-panel-close"
           onClick={onClose}
-          aria-label="关闭创造者菜单"
+          aria-label="Close Creator Menu"
         >
           ×
         </button>
@@ -137,9 +137,7 @@ export function CreatorMenuPanel({
         <button type="button" className="filter" style={{ width: "100%", textAlign: "left", padding: "8px 10px" }} onClick={() => setRegionEstateOpen(true)}>
           🏛️ Region & Estate 管理
         </button>
-        <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
-          管理已部署 Space 的区域规则、四层地形配置、领地管理员、封禁名单与重启请求。
-        </p>
+        <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>{t("Manage region rules, four-layer terrain settings, estate managers, ban lists, and restart requests for deployed Spaces.")}</p>
       </div>
       <RegionEstatePanel open={regionEstateOpen} onClose={() => setRegionEstateOpen(false)} />
 
@@ -157,12 +155,12 @@ export function CreatorMenuPanel({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#f8fafc" }}>
-                ✨ 创造者模式 (Creator Mode)
+                {t("✨ Creator Mode")}
               </div>
               <div className="muted" style={{ fontSize: 10, marginTop: 2 }}>
                 {creatorModeEnabled
-                  ? "已开启：支持全景缩放、多格式 Mesh 与 SL XML 导入"
-                  : "已关闭：开启后可使用全景、Mesh 与 Second Life XML 导入"}
+                  ? t("Enabled: panorama zoom, multi-format mesh, and SL XML imports are available")
+                  : t("Disabled: enable to use panorama, mesh, and Second Life XML imports")}
               </div>
             </div>
             <button
@@ -171,7 +169,7 @@ export function CreatorMenuPanel({
               style={{ fontSize: 11, padding: "5px 10px", flexShrink: 0 }}
               onClick={() => onToggleCreatorMode(!creatorModeEnabled)}
             >
-              {creatorModeEnabled ? "已开启" : "开启"}
+              {creatorModeEnabled ? t("Enabled") : t("Enable")}
             </button>
           </div>
         </div>
@@ -181,7 +179,7 @@ export function CreatorMenuPanel({
       {/* Creator 360° Panorama Mode & Zoom */}
       {onTogglePanorama && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">🌐 创造者全景模式与缩放</p>
+          <p className="avatar-panel-label">{t("🌐 Creator Panorama & Zoom")}</p>
           <button
             type="button"
             className={panoramaActive ? "primary" : "filter"}
@@ -219,7 +217,7 @@ export function CreatorMenuPanel({
             </div>
           )}
           <p className="muted" style={{ fontSize: 10, margin: "4px 0 0" }}>
-            {t("提示：全景模式下可左键拖放 360° 环视，鼠标滚轮 / Alt+滚轮自由缩放。")}
+            {t("Tip: In panorama mode, drag with the left mouse button to look around 360°. Use the scroll wheel or Alt+scroll to zoom.")}
           </p>
         </div>
       )}
@@ -227,7 +225,7 @@ export function CreatorMenuPanel({
       {/* SL Prim Creation (Box / Sphere / Cylinder / Cone / Torus / Prism) */}
       {onCreateSlPrim && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("🧱 SL 建造原语 (创建基础几何体)")}</p>
+          <p className="avatar-panel-label">{t("🧱 SL Primitives (Create Basic Shapes)")}</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
             {SL_PRIM_CATALOG.map((prim) => (
               <button
@@ -242,7 +240,7 @@ export function CreatorMenuPanel({
             ))}
           </div>
           <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
-            {t("点击即可在角色前方生成并选中编辑，支持在编辑面板中与其它物体 Link 组合或解散。")}
+            {t("Click to create and select an object in front of your avatar. Use the edit panel to link or unlink it with other objects.")}
           </p>
         </div>
       )}
@@ -250,7 +248,7 @@ export function CreatorMenuPanel({
       {/* Second Life XML Object Import */}
       {onImportSecondLifeXml && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("🧱 Second Life 物体 XML 导入 (.xml)")}</p>
+          <p className="avatar-panel-label">{t("🧱 Import Second Life Objects (XML)")}</p>
           <input
             ref={xmlInputRef}
             type="file"
@@ -265,7 +263,7 @@ export function CreatorMenuPanel({
               setSlXmlStatus(
                 res.ok
                   ? `✅ 已从 ${file.name} 导入 ${res.count ?? 1} 个 SL 物体`
-                  : `❌ ${res.error ?? "XML 解析失败"}`,
+                  : `❌ ${res.error ?? t("XML parsing failed")}`,
               );
             }}
           />
@@ -285,19 +283,19 @@ export function CreatorMenuPanel({
             style={{ width: "100%", padding: "6px 8px", fontSize: 11, resize: "vertical" }}
             value={slXmlText}
             onChange={(e) => setSlXmlText(e.target.value)}
-            placeholder="或直接粘贴 Second Life <llsd> / <SceneObjectGroup> XML..."
+            placeholder="Or paste Second Life <llsd> / <SceneObjectGroup> XML..."
           />
           <button
             type="button"
             className="primary"
             style={{ width: "100%", fontSize: 11, marginTop: 6 }}
             onClick={() => {
-              const res = onImportSecondLifeXml(slXmlText, "粘贴 XML");
+              const res = onImportSecondLifeXml(slXmlText, "Pasted XML");
               if (res.ok) {
                 setSlXmlStatus(`✅ 已导入 ${res.count ?? 1} 个 Second Life 物体`);
                 setSlXmlText("");
               } else {
-                setSlXmlStatus(`❌ ${res.error ?? "XML 解析失败"}`);
+                setSlXmlStatus(`❌ ${res.error ?? t("XML parsing failed")}`);
               }
             }}
           >
@@ -313,7 +311,7 @@ export function CreatorMenuPanel({
 
       {/* Remote GLB URL Import */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("🔗 通过 3D 网格链接导入")}</p>
+        <p className="avatar-panel-label">{t("🔗 Import from 3D Mesh URL")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <input
             type="text"
@@ -321,7 +319,7 @@ export function CreatorMenuPanel({
             style={{ width: "100%", padding: "6px 8px", fontSize: 12 }}
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
-            placeholder="模型名称（可选，如 现代沙发）"
+            placeholder="Model name (optional, e.g. Modern Sofa)"
           />
           <div style={{ display: "flex", gap: 6 }}>
             <input
@@ -352,10 +350,10 @@ export function CreatorMenuPanel({
 
       {/* Imported GLB Assets Library */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">🗂️ 已导入 3D 网格资产 ({importedAssets.length})</p>
+        <p className="avatar-panel-label">{t("🗂️ Imported 3D Mesh Assets")} ({importedAssets.length})</p>
         {importedAssets.length === 0 ? (
           <p className="muted" style={{ fontSize: 11, margin: "2px 0" }}>
-            {t("暂无已导入的 .glb 文件，点击上方按钮即可导入并放置到当前世界。")}
+            {t("No .glb assets imported yet. Use the button above to import and place an asset in the current world.")}
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 170, overflowY: "auto" }}>
@@ -400,7 +398,7 @@ export function CreatorMenuPanel({
                     className="filter"
                     style={{ fontSize: 11, padding: "4px 7px" }}
                     onClick={() => onRemoveImportedAsset(asset.id)}
-                    title="移除该资产"
+                    title="Remove this asset"
                   >
                     ×
                   </button>
@@ -414,7 +412,7 @@ export function CreatorMenuPanel({
       {/* Placed GLB Instances in Scene */}
       {placedGlbObjects.length > 0 && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">📍 场景中已放置的自定义网格 ({placedGlbObjects.length})</p>
+          <p className="avatar-panel-label">{t("📍 Custom Meshes Placed in Scene")} ({placedGlbObjects.length})</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 5, maxHeight: 140, overflowY: "auto" }}>
             {placedGlbObjects.map((obj) => (
               <div
@@ -470,7 +468,7 @@ export function CreatorMenuPanel({
       {/* Export Same-User Objects & Textures as GLB */}
       {onExportUserBundleGlb && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("📤 打包导出用户物品与贴图 (.glb)")}</p>
+          <p className="avatar-panel-label">{t("📤 Export User Items & Textures (.glb)")}</p>
           <button
             type="button"
             className="primary"
@@ -481,17 +479,17 @@ export function CreatorMenuPanel({
               setExportStatus(null);
               try {
                 const msg = await onExportUserBundleGlb();
-                setExportStatus(msg || "已打包导出 .glb 文件");
+                setExportStatus(msg || "GLB file exported");
               } catch (err) {
-                setExportStatus(err instanceof Error ? err.message : "打包导出失败");
+                setExportStatus(err instanceof Error ? err.message : "GLB export failed");
               } finally {
                 setExporting(false);
               }
             }}
           >
             {exporting
-              ? "正在打包物品与贴图..."
-              : `📦 打包 ${currentUserDisplayName} 的全部物品与贴图 (${userOwnedItemCount})`}
+              ? "Packing items and textures..."
+              : `📦 ${t("Export")} ${currentUserDisplayName} ${t("all items and textures")} (${userOwnedItemCount})`}
           </button>
           {onExportEntireSkyboxGlb && (
             <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
@@ -501,7 +499,7 @@ export function CreatorMenuPanel({
                   checked={exportIncludeTerrain}
                   onChange={(e) => setExportIncludeTerrain(e.target.checked)}
                 />
-                <span>导出地面（仅导出 0 标高以上部分）</span>
+                <span>{t("Export Ground (only above 0 elevation)")}</span>
               </label>
               <button
                 type="button"
@@ -513,15 +511,15 @@ export function CreatorMenuPanel({
                   setExportStatus(null);
                   try {
                     const msg = await onExportEntireSkyboxGlb(exportIncludeTerrain);
-                    setExportStatus(msg || "已导出整个 Skybox (.glb)");
+                    setExportStatus(msg || "Entire Skybox exported (.glb)");
                   } catch (err) {
-                    setExportStatus(err instanceof Error ? err.message : "导出整个 Skybox 失败");
+                    setExportStatus(err instanceof Error ? err.message : "Failed to export entire Skybox");
                   } finally {
                     setExporting(false);
                   }
                 }}
               >
-                {exporting ? "正在导出整个 Skybox..." : "☁️ 导出整个 Skybox 为 .glb"}
+                {exporting ? "Exporting entire Skybox..." : "☁️ Export Entire Skybox as .glb"}
               </button>
             </div>
           )}
@@ -553,7 +551,7 @@ export function CreatorMenuPanel({
 
       {/* Creator Tools Shortcuts */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">🛠️ 创作工具快捷入口</p>
+        <p className="avatar-panel-label">{t("🛠️ Creator Tool Shortcuts")}</p>
         <div className="hud-more-grid">
           {onOpenTopDownBuild && (
             <button type="button" className="filter" onClick={onOpenTopDownBuild}>
