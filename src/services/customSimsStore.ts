@@ -50,11 +50,11 @@ export interface CustomSimRecord {
 }
 
 export const SIM_SIZE_QUOTA_TABLE: Record<CustomSimSizeMeters, { label: string; liQuota: number; hint: string }> = {
-  64: { label: "64×64㎡", liQuota: 500, hint: "精品小展厅 / 单品花房" },
-  128: { label: "128×128㎡", liQuota: 1500, hint: "中型花园 / 独栋住宅展区" },
-  256: { label: "256×256㎡", liQuota: 5000, hint: "标准 Second Life Sim 尺寸" },
-  512: { label: "512×512㎡", liQuota: 15000, hint: "大型庄园 / 多建筑展区" },
-  1024: { label: "1024×1024㎡", liQuota: 30000, hint: "超大沙盒 / 公共广场" },
+  64: { label: "64×64㎡", liQuota: 500, hint: "Premium mini showroom / single-item flower garden" },
+  128: { label: "128×128㎡", liQuota: 1500, hint: "Medium garden / standalone home showcase" },
+  256: { label: "256×256㎡", liQuota: 5000, hint: "Standard Second Life Sim size" },
+  512: { label: "512×512㎡", liQuota: 15000, hint: "Large estate / multi-building showcase" },
+  1024: { label: "1024×1024㎡", liQuota: 30000, hint: "Huge sandbox / public plaza" },
 };
 
 export function slugifyCustomSimTitle(title: string, fallbackId = "scene"): string {
