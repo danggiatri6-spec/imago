@@ -334,6 +334,108 @@ export function ObjectEditPanel({
     onUpdate({ materialLayers: { ...baseMatLayers, ...patch } });
   };
 
+  const importPbrImage = (file: File, key: "customBaseDataUrl" | "customNormalDataUrl" | "customOrmDataUrl" | "customEmissiveDataUrl") => {
+    if (!file.type.startsWith("image/") || file.size > 16 * 1024 * 1024) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") updateMatLayer({ [key]: reader.result } as Partial<ObjectMaterialLayers>);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const exportGltfMaterialAsset = () => {
+    if (!item) return;
+    const images: Array<{ uri: string }> = [];
+    const textures: Array<{ source: number }> = [];
+    const textureRef = (uri?: string) => {
+      if (!uri) return undefined;
+      const source = images.push({ uri }) - 1;
+      const index = textures.push({ source }) - 1;
+      return { index };
+    };
+    const baseTexture = textureRef(matLayers.customBaseDataUrl);
+    const ormTexture = textureRef(matLayers.customOrmDataUrl);
+    const normalTexture = textureRef(matLayers.customNormalDataUrl);
+    const emissiveTexture = textureRef(matLayers.customEmissiveDataUrl);
+    const hex = (value: string) => {
+      const raw = value.replace("#", "");
+      return [0, 2, 4].map((offset) => parseInt(raw.slice(offset, offset + 2), 16) / 255);
+    };
+    const gltfMaterial = {
+      name: item.name + " Material",
+      pbrMetallicRoughness: {
+        baseColorFactor: [...hex(item.accentHex), matLayers.opacity],
+        metallicFactor: matLayers.metalness,
+        roughnessFactor: matLayers.roughness,
+        ...(baseTexture ? { baseColorTexture: baseTexture } : {}),
+        ...(ormTexture ? { metallicRoughnessTexture: ormTexture } : {}),
+      },
+      ...(normalTexture ? { normalTexture } : {}),
+      ...(ormTexture ? { occlusionTexture: { ...ormTexture, strength: matLayers.aoIntensity } } : {}),
+      emissiveFactor: hex(matLayers.emissiveColor),
+      ...(emissiveTexture ? { emissiveTexture } : {}),
+      alphaMode: matLayers.opacity < 0.99 ? "BLEND" : "OPAQUE",
+      extras: {
+        imago: {
+          version: 1,
+          materialSystem: "pbr",
+          mappingType,
+          layers: matLayers,
+          legacy: { specularColor: matLayers.legacySpecularColor ?? "#777777", shininess: matLayers.legacyShininess ?? 30 },
+        },
+      },
+    };
+    const document = { asset: { version: "2.0", generator: "Imago Material Asset" }, materials: [gltfMaterial], textures, images };
+    const blob = new Blob([JSON.stringify(document, null, 2)], { type: "model/gltf+json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = (item.name || "material").replace(/[^a-z0-9-_]+/gi, "_") + ".material.gltf";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importGltfMaterialAsset = async (file: File) => {
+    if (!item || file.size > 24 * 1024 * 1024) return;
+    try {
+      const document = JSON.parse(await file.text()) as {
+        materials?: Array<Record<string, any>>;
+        textures?: Array<{ source?: number }>;
+        images?: Array<{ uri?: string }>;
+      };
+      const material = document.materials?.[0];
+      if (!material) throw new Error("No material found");
+      const extras = material.extras?.imago;
+      const pbr = material.pbrMetallicRoughness ?? {};
+      const resolveTexture = (ref: { index?: number } | undefined) => {
+        const source = ref?.index === undefined ? undefined : document.textures?.[ref.index]?.source;
+        const uri = source === undefined ? undefined : document.images?.[source]?.uri;
+        return uri?.startsWith("data:image/") ? uri : undefined;
+      };
+      const baseColor = pbr.baseColorFactor ?? [1, 1, 1, 1];
+      const toHex = (rgb: number[]) => "#" + rgb.slice(0, 3).map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+      const importedLayers = extras?.layers ?? {
+        ...DEFAULT_OBJECT_MATERIAL_LAYERS,
+        opacity: baseColor[3] ?? 1,
+        metalness: pbr.metallicFactor ?? 0,
+        roughness: pbr.roughnessFactor ?? 0.5,
+        emissiveColor: toHex(material.emissiveFactor ?? [0, 0, 0]),
+        customBaseDataUrl: resolveTexture(pbr.baseColorTexture),
+        customOrmDataUrl: resolveTexture(pbr.metallicRoughnessTexture),
+        customNormalDataUrl: resolveTexture(material.normalTexture),
+        customEmissiveDataUrl: resolveTexture(material.emissiveTexture),
+      };
+      onUpdate({
+        materialSystem: "pbr",
+        materialLayers: { ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...importedLayers },
+        ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
+        ...(extras?.mappingType ? { mappingType: extras.mappingType } : {}),
+      });
+    } catch {
+      window.alert("无法读取此 glTF 材质文件。");
+    }
+  };
+
   const filteredContents = contentItems.filter((c) =>
     c.name.toLowerCase().includes(contentFilter.trim().toLowerCase()),
   );
@@ -1185,6 +1287,12 @@ export function ObjectEditPanel({
                 )}
               </div>
 
+              {materialSystem === "legacy" && item && (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5, marginTop: 6 }}>
+                  <label>高光颜色<input type="color" value={matLayers.legacySpecularColor ?? "#777777"} onChange={(e) => updateMatLayer({ legacySpecularColor: e.target.value })} /></label>
+                  <label>Shininess<input type="number" min={0} max={256} value={matLayers.legacyShininess ?? 30} onChange={(e) => updateMatLayer({ legacyShininess: Math.max(0, Math.min(256, Number(e.target.value))) })} style={SL_INPUT_STYLE} /></label>
+                </div>
+              )}
               {/* Quick PBR Material Presets */}
               {materialSystem === "pbr" && item && (
                 <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 6 }}>
@@ -1268,6 +1376,62 @@ export function ObjectEditPanel({
                 >
                   清除此面覆蓋
                 </button>
+              </div>
+            )}
+
+            {item && materialSystem === "pbr" && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
+                {(pbrChannel === "complete" || pbrChannel === "base") && (
+                  <>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>Base Color 贴图
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPbrImage(f, "customBaseDataUrl"); e.currentTarget.value = ""; }} />
+                    </label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>基础图案
+                      <select value={matLayers.baseLayer} onChange={(e) => updateMatLayer({ baseLayer: e.target.value as ObjectMaterialLayers["baseLayer"] })} style={SL_DARK_INPUT_STYLE}>
+                        {BASE_LAYER_OPTIONS.map((option) => <option key={option.id} value={option.id}>{t(option.label)}</option>)}
+                      </select>
+                    </label>
+                  </>
+                )}
+                {(pbrChannel === "complete" || pbrChannel === "metalRough") && (
+                  <>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>ORM 贴图 (R/AO G/Rough B/Metal)
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPbrImage(f, "customOrmDataUrl"); e.currentTarget.value = ""; }} />
+                    </label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>Metalness / Roughness
+                      <span style={{ display: "flex", gap: 3 }}>
+                        <input type="number" min={0} max={1} step={0.05} style={SL_INPUT_STYLE} value={matLayers.metalness} onChange={(e) => updateMatLayer({ metalness: Math.max(0, Math.min(1, Number(e.target.value))) })} />
+                        <input type="number" min={0} max={1} step={0.05} style={SL_INPUT_STYLE} value={matLayers.roughness} onChange={(e) => updateMatLayer({ roughness: Math.max(0, Math.min(1, Number(e.target.value))) })} />
+                      </span>
+                    </label>
+                  </>
+                )}
+                {(pbrChannel === "complete" || pbrChannel === "normal") && (
+                  <>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>Normal 贴图
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPbrImage(f, "customNormalDataUrl"); e.currentTarget.value = ""; }} />
+                    </label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>Normal 强度
+                      <input type="number" min={0} max={2} step={0.05} style={SL_INPUT_STYLE} value={matLayers.normalScale} onChange={(e) => updateMatLayer({ normalScale: Math.max(0, Math.min(2, Number(e.target.value))) })} />
+                    </label>
+                  </>
+                )}
+                {(pbrChannel === "complete" || pbrChannel === "emissive") && (
+                  <>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>Emissive 贴图
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPbrImage(f, "customEmissiveDataUrl"); e.currentTarget.value = ""; }} />
+                    </label>
+                    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>Emissive 强度
+                      <input type="number" min={0} max={2.5} step={0.1} style={SL_INPUT_STYLE} value={matLayers.emissiveIntensity} onChange={(e) => updateMatLayer({ emissiveIntensity: Math.max(0, Math.min(2.5, Number(e.target.value))) })} />
+                    </label>
+                  </>
+                )}
+                <div style={{ gridColumn: "1 / -1", display: "flex", gap: 5 }}>
+                  <button type="button" style={SL_BTN_STYLE} onClick={exportGltfMaterialAsset}>导出独立 glTF 材质</button>
+                  <label style={{ ...SL_BTN_STYLE, cursor: "pointer" }}>导入 glTF 材质
+                    <input type="file" accept=".gltf,.json,model/gltf+json,application/json" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void importGltfMaterialAsset(file); e.currentTarget.value = ""; }} />
+                  </label>
+                </div>
               </div>
             )}
 
