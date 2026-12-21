@@ -61,6 +61,9 @@ export interface ObjectMaterialLayers {
   repeat: number;
   repeatU?: number;
   repeatV?: number;
+  /** Blinn-Phong legacy material track. */
+  legacySpecularColor?: string;
+  legacyShininess?: number;
   /** KHR_texture_transform: UV rotation in degrees (0..360) */
   uvRotationDeg: number;
 }
