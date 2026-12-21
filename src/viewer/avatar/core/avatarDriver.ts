@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { AvatarRigType } from "../../store/useShowroomStore";
 
-/** Canonical humanoid bone IDs shared across SL Bento, VRM, and MakeHuman rigs */
+/** Canonical humanoid bone IDs for the SL Bento skeleton. */
 export type CanonicalBoneId =
   | "pelvis"
   | "spine"
@@ -33,7 +33,7 @@ export type AttachmentSlotId =
   | "rightFoot";
 
 export interface SkinLayerBundle {
-  uvStandard: "sl-bom" | "makehuman-2020" | "vrm-atlas";
+  uvStandard: "sl-bom";
   albedoLayers: string[];
   normalMapUrl?: string;
   roughnessMapUrl?: string;
@@ -55,9 +55,9 @@ export interface IAvatarDriver {
   playAnimation(clip: THREE.AnimationClip, options?: { loop?: boolean; fadeIn?: number }): void;
   setExpression(name: string, weight: number): void;
 
-  /** Shared parametric body-shape interface for SL Shape XML/sliders and MakeHuman Targets */
+  /** SL Shape XML and viewer shape-slider interface. */
   applyShapeParams?(params: Record<string, number>): void;
-  /** Shared BOM / MakeSkin / VRM PBR skin replacement channel */
+  /** SL Bake-on-Mesh skin replacement channel. */
   applySkinTextures?(bundle: SkinLayerBundle): Promise<void>;
 
   update(deltaSeconds: number): void;
@@ -87,29 +87,6 @@ export const SL_BENTO_BONE_ALIASES: Record<CanonicalBoneId, string[]> = {
   rightFoot: ["mAnkleRight"],
 };
 
-/** MakeHuman exported skeleton aliases (Default / Game Engine / MHX2) */
-export const MAKEHUMAN_BONE_ALIASES: Record<CanonicalBoneId, string[]> = {
-  pelvis: ["pelvis", "root", "Hips"],
-  spine: ["spine_01", "spine01", "Spine"],
-  chest: ["spine_03", "spine03", "chest", "Chest"],
-  neck: ["neck_01", "neck", "Neck"],
-  head: ["head", "Head"],
-  leftShoulder: ["clavicle_l", "shoulder.L", "LeftShoulder"],
-  leftUpperArm: ["upperarm_l", "upper_arm.L", "LeftUpperArm"],
-  leftLowerArm: ["lowerarm_l", "forearm.L", "LeftLowerArm"],
-  leftHand: ["hand_l", "hand.L", "LeftHand"],
-  rightShoulder: ["clavicle_r", "shoulder.R", "RightShoulder"],
-  rightUpperArm: ["upperarm_r", "upper_arm.R", "RightUpperArm"],
-  rightLowerArm: ["lowerarm_r", "forearm.R", "RightLowerArm"],
-  rightHand: ["hand_r", "hand.R", "RightHand"],
-  leftUpperLeg: ["thigh_l", "thigh.L", "LeftUpperLeg"],
-  leftLowerLeg: ["calf_l", "shin.L", "LeftLowerLeg"],
-  leftFoot: ["foot_l", "foot.L", "LeftFoot"],
-  rightUpperLeg: ["thigh_r", "thigh.R", "RightUpperLeg"],
-  rightLowerLeg: ["calf_r", "shin.R", "RightLowerLeg"],
-  rightFoot: ["foot_r", "foot.R", "RightFoot"],
-};
-
 export interface AvatarRigCapabilitySummary {
   rigType: AvatarRigType;
   label: string;
@@ -122,26 +99,10 @@ export interface AvatarRigCapabilitySummary {
 export const AVATAR_RIG_CAPABILITIES: Record<AvatarRigType, AvatarRigCapabilitySummary> = {
   "sl-bento": {
     rigType: "sl-bento",
-    label: "SL Bento · RuthAndRoth/Max",
+    label: "SL Bento · Ruth/Roth/Max",
     uvStandard: "sl-bom",
     supportsBomSkin: true,
     supportsVrma: false,
     supportsMakeHumanTargets: false,
-  },
-  vrm: {
-    rigType: "vrm",
-    label: "VRM 0.x/1.0",
-    uvStandard: "vrm-atlas",
-    supportsBomSkin: false,
-    supportsVrma: true,
-    supportsMakeHumanTargets: false,
-  },
-  makehuman: {
-    rigType: "makehuman",
-    label: "MakeHuman (Ready)",
-    uvStandard: "makehuman-2020",
-    supportsBomSkin: false,
-    supportsVrma: false,
-    supportsMakeHumanTargets: true,
   },
 };
