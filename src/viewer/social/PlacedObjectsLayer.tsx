@@ -715,6 +715,7 @@ export interface PlacedObjectsLayerProps {
   onUpdateObject: (instanceId: string, patch: Partial<PlacedWorldObject>) => void;
   onLiftModeChange: (lifting: boolean, elevationMeters?: number) => void;
   onGizmoDraggingChange: (dragging: boolean) => void;
+  onGizmoDuplicateStart?: () => void;
   onScriptGreeterClick?: (item: PlacedWorldObject) => void;
   onDiscoveredGlbSubMeshes?: (instanceId: string, subMeshes: GlbSubMeshInfo[]) => void;
 }
@@ -736,6 +737,7 @@ export function PlacedObjectsLayer({
   onUpdateObject,
   onLiftModeChange,
   onGizmoDraggingChange,
+  onGizmoDuplicateStart,
   onScriptGreeterClick,
   onDiscoveredGlbSubMeshes,
 }: PlacedObjectsLayerProps) {
@@ -907,8 +909,10 @@ export function PlacedObjectsLayer({
   }, [selectedObjectId, objects, onDiscoveredGlbSubMeshes]);
 
   const beginObjectPointerDown = (event: ThreeEvent<PointerEvent>, item: PlacedWorldObject) => {
-    // Shift + Left-Click drag is handled by the viewport marquee box selection
+    // Shift + click on an object adds it to the current selection.
+    // Marquee selection remains available when starting a drag on empty canvas.
     if (event.nativeEvent.shiftKey && event.nativeEvent.button === 0 && !event.nativeEvent.altKey) {
+      onSelectObject(item.instanceId, selectedLinkpartName ?? undefined, true);
       return;
     }
 
@@ -1137,7 +1141,10 @@ export function PlacedObjectsLayer({
           translationSnap={slGridSnap}
           rotationSnap={slGridSnap ? Math.PI / 12 : null}
           scaleSnap={slGridSnap ? 0.1 : null}
-          onMouseDown={() => onGizmoDraggingChange(true)}
+          onMouseDown={(event) => {
+            if (event instanceof MouseEvent && event.shiftKey) onGizmoDuplicateStart?.();
+            onGizmoDraggingChange(true);
+          }}
           onMouseUp={() => {
             onGizmoDraggingChange(false);
             const pos = selectedGroup.position;
