@@ -1986,6 +1986,7 @@ const translations: Record<string, string> = {
   "Grass": "草形 Grass",
   "Sculpted": "雕塑体 Sculpted",
   "Cone": "圆锥 Cone",
+  "Personal Lounge Room · Fitting Room": "个人客厅 Room · 试衣间",
 };
 
 export function loadAppLanguage(): AppLanguage {
