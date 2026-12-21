@@ -4885,7 +4885,7 @@ export function ViewerRuntime({
                     setInteractionNotice("🪑 已坐下；再次打开自己的环形菜单可选择 Stand Up。");
                     break;
                   case "sit":
-                    setAvatarGesture("idle");
+                    setAvatarGesture("sit");
                     showroomStore.openSlDialog(
                       buildObjectLslDialog({
                         objectId: ctx.targetId ?? "lsl-chair",
