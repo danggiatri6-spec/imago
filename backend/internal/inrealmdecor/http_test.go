@@ -37,3 +37,33 @@ func TestEscapeLikePattern(t *testing.T) {
 		t.Fatalf("unexpected escaped pattern: %q", got)
 	}
 }
+
+func TestCanBuildOnParcelHonorsFlagsAndAccessLists(t *testing.T) {
+	guest := actorIdentity{SLAvatarUUID: "11111111-1111-4111-8111-111111111111"}
+	account := actorIdentity{UserID: "22222222-2222-4222-8222-222222222222"}
+	admin := actorIdentity{Role: "admin"}
+	cases := []struct {
+		name string
+		actor actorIdentity
+		regionOwner, parcelOwner string
+		manager, allowBuild, hasAllow, allowed, banned bool
+		want bool
+	}{
+		{name: "open parcel accepts guest", actor: guest, allowBuild: true, want: true},
+		{name: "build disabled rejects guest", actor: guest, allowBuild: false, want: false},
+		{name: "banned account rejected", actor: account, allowBuild: true, banned: true, want: false},
+		{name: "allow-list rejects other account", actor: account, allowBuild: true, hasAllow: true, want: false},
+		{name: "allow-list accepts listed account", actor: account, allowBuild: true, hasAllow: true, allowed: true, want: true},
+		{name: "allow-list rejects unmapped guest", actor: guest, allowBuild: true, hasAllow: true, want: false},
+		{name: "parcel owner overrides build flag", actor: account, parcelOwner: account.UserID, allowBuild: false, want: true},
+		{name: "region owner overrides ban", actor: account, regionOwner: account.UserID, banned: true, allowBuild: false, want: true},
+		{name: "estate manager overrides build flag", actor: account, manager: true, allowBuild: false, want: true},
+		{name: "admin overrides build flag", actor: admin, allowBuild: false, want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := canBuildOnParcel(tc.actor, tc.regionOwner, tc.parcelOwner, tc.manager, tc.allowBuild, tc.hasAllow, tc.allowed, tc.banned)
+			if got != tc.want { t.Fatalf("canBuildOnParcel() = %v, want %v", got, tc.want) }
+		})
+	}
+}
