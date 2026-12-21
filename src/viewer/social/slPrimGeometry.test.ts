@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { buildParametricPrimGeometry } from "./slPrimGeometry";
+
+function bounds(geometry: THREE.BufferGeometry) {
+  geometry.computeBoundingBox();
+  return geometry.boundingBox!;
+}
+
+describe("buildParametricPrimGeometry", () => {
+  it("builds all supported primitive presets with finite vertices", () => {
+    const shapes = [
+      "box", "cylinder", "sphere", "torus", "cone", "prism",
+      "pyramid", "tetrahedron", "hemi-sphere", "hemi-cylinder",
+      "hemi-cone", "hemi-pyramid", "tube", "ring", "tree", "grass", "sculpt",
+    ] as const;
+    for (const shape of shapes) {
+      const geometry = buildParametricPrimGeometry(shape);
+      const positions = geometry.getAttribute("position");
+      expect(positions.count).toBeGreaterThan(0);
+      for (let i = 0; i < positions.count; i++) {
+        expect(Number.isFinite(positions.getX(i))).toBe(true);
+        expect(Number.isFinite(positions.getY(i))).toBe(true);
+        expect(Number.isFinite(positions.getZ(i))).toBe(true);
+      }
+      geometry.dispose();
+    }
+  });
+
+  it("preserves a neutral default shape without an unintended full twist", () => {
+    const geometry = buildParametricPrimGeometry("box");
+    const box = bounds(geometry);
+    expect(box.min.x).toBeCloseTo(-0.5, 1);
+    expect(box.max.x).toBeCloseTo(0.5, 1);
+    expect(box.min.y).toBeCloseTo(-0.5, 1);
+    expect(box.max.y).toBeCloseTo(0.5, 1);
+    geometry.dispose();
+  });
+
+  it("applies taper to the vertical profile", () => {
+    const geometry = buildParametricPrimGeometry("cylinder", { taperX: -0.8, taperY: -0.8 });
+    const box = bounds(geometry);
+    expect(box.max.x - box.min.x).toBeLessThan(0.6);
+    geometry.dispose();
+  });
+
+  it("applies hollow profile geometry", () => {
+    const solid = buildParametricPrimGeometry("box");
+    const hollow = buildParametricPrimGeometry("box", { hollow: 40, hollowShape: "circle" });
+    expect(hollow.getAttribute("position").count).toBeGreaterThan(solid.getAttribute("position").count);
+    solid.dispose();
+    hollow.dispose();
+  });
+
+  it("preserves UVs after parametric deformation", () => {
+    const geometry = buildParametricPrimGeometry("cylinder", { twistBegin: -30, twistEnd: 30 });
+    expect(geometry.getAttribute("uv")).toBeDefined();
+    expect(geometry.getAttribute("uv").count).toBe(geometry.getAttribute("position").count);
+    geometry.dispose();
+  });
+});
