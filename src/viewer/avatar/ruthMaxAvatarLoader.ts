@@ -916,6 +916,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     skinMaterials: [skinMat],
     outfitMaterials: [topMat, bottomMat],
     accentMaterials: [accentMat],
+    dualUv: attachSLDualUvSystem(root, { isProceduralBody: true }),
     dispose: () => {
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
