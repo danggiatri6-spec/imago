@@ -1313,6 +1313,18 @@ export function SlCameraController({
         ref={avatarGroupRef}
         position={[spawnPoint.x, spawnPoint.y, spawnPoint.z]}
         name="PlayerAvatarRoot"
+        onContextMenu={(e) => {
+          e.stopPropagation();
+          e.nativeEvent.preventDefault();
+          showroomStore.openPieMenu({
+            x: e.nativeEvent.clientX,
+            y: e.nativeEvent.clientY,
+            targetType: "self",
+            targetId: "self",
+            targetName: avatarDisplayName || "My Avatar",
+            worldPoint: { x: posRef.current.x, y: posRef.current.y, z: posRef.current.z },
+          });
+        }}
       >
         {personalSpaceBubble && (
           <group name="PersonalSpaceBubble">
