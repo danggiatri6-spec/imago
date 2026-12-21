@@ -1,8 +1,8 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
-COPY package.json pnpm-lock.yaml* ./
-RUN pnpm install --frozen-lockfile || pnpm install
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY . .
 # The viewer reads VITE_API_BASE_URL at build time (see src/services/*CloudApi.ts and worldApi.ts).
 ARG VITE_API_BASE_URL=http://localhost:3001

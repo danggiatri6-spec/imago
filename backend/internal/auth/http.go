@@ -165,7 +165,7 @@ func (s *Service) Require(next http.Handler) http.Handler {
 		if err != nil { writeError(w, 500, "database unavailable"); return }
 		if u.AccountStatus != "active" { writeError(w, 403, "account suspended"); return }
 		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
-		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1`, sum[:])
+		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < now() - interval '5 minutes')`, sum[:])
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, u)))
 	})
 }

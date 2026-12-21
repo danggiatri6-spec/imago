@@ -3,6 +3,7 @@ package billing
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 )
 
@@ -143,5 +144,13 @@ func ceilMulDiv(a, b, c int64) int64 {
 	if a <= 0 || b <= 0 || c <= 0 {
 		return 0
 	}
-	return (a*b + c - 1) / c
+	// Use big.Int to avoid silent int64 overflow for large occupancy/price inputs.
+	prod := new(big.Int).Mul(big.NewInt(a), big.NewInt(b))
+	denom := big.NewInt(c)
+	prod.Add(prod, new(big.Int).Sub(denom, big.NewInt(1)))
+	prod.Quo(prod, denom)
+	if !prod.IsInt64() {
+		return 1<<63 - 1
+	}
+	return prod.Int64()
 }

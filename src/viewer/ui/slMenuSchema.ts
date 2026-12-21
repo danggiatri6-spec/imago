@@ -82,8 +82,12 @@ export function getMenuLabel(item: Pick<SlMenuItemNode, "label" | "labelZh">, ui
   return enMatch || item.label;
 }
 
+export function hasCreatorMenuAccess(role: UserRole): boolean {
+  return role === "creator";
+}
+
 export function isMenuItemEnabled(item: SlMenuItemNode, role: UserRole): boolean {
-  if (item.creatorOnly && role !== "creator") return false;
+  if (item.creatorOnly && !hasCreatorMenuAccess(role)) return false;
   return true;
 }
 
@@ -201,7 +205,7 @@ export function isPieSectorLocked(
   role: UserRole,
   landOwnerModeActive = false,
 ): boolean {
-  if (!sector.creatorOnly || role === "creator") return false;
+  if (!sector.creatorOnly || hasCreatorMenuAccess(role)) return false;
   return !(landOwnerModeActive && sector.id === "terraform");
 }
 

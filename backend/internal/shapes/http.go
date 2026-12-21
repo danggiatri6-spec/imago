@@ -87,9 +87,12 @@ func (h *Handler) upload(w http.ResponseWriter,r *http.Request) {
 	ext:="."+format
 	fileName:=path.Base(header.Filename)
 	if !strings.HasSuffix(strings.ToLower(fileName),ext){writeError(w,400,"file extension does not match Shape format");return}
+	if format=="glb" && (len(data)<4 || string(data[:4])!="glTF") {
+		writeError(w,400,"file content is not a valid GLB model");return
+	}
 	id,err:=newID();if err!=nil{writeError(w,500,"could not allocate Shape id");return}
 	key:="imago/shapes/"+u.ID+"/"+id+ext
-	contentType:=header.Header.Get("Content-Type");if contentType==""{contentType="application/octet-stream"}
+	contentType:=canonicalShapeContentType(format)
 	if err:=h.objectRequest(r.Context(),http.MethodPut,key,data,contentType);err!=nil{writeError(w,502,"cloud storage upload failed");return}
 	var s Shape
 	err=h.DB.QueryRow(r.Context(),`INSERT INTO imago_shapes(id,owner_user_id,name,format,file_name,content_type,storage_key,byte_size,mesh_count,vertex_count,triangle_count) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at`,id,u.ID,name,format,fileName,contentType,key,len(data),stats.MeshCount,stats.VertexCount,stats.TriangleCount).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.Format,&s.FileName,&s.ContentType,&s.Size,&s.MeshCount,&s.VertexCount,&s.TriangleCount,&s.CreatedAt,&s.UpdatedAt)
@@ -101,16 +104,30 @@ func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 	if !h.configured(){writeError(w,503,"cloud object storage is not configured");return}
 	s,err:=h.find(r.Context(),r.PathValue("id"),u.ID);if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Shape not found");return};if err!=nil{writeError(w,500,"could not load Shape");return}
 	data,err:=h.objectRequestBytes(r.Context(),http.MethodGet,s.StorageKey,nil,"");if err!=nil{writeError(w,502,"cloud storage download failed");return}
-	w.Header().Set("Content-Type",s.ContentType);w.Header().Set("Content-Length",strconv.Itoa(len(data)));w.Header().Set("Content-Disposition",fmt.Sprintf("attachment; filename=%q",s.FileName));w.WriteHeader(http.StatusOK);_,_=w.Write(data)
+	w.Header().Set("Content-Type",canonicalShapeContentType(s.Format));w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Content-Length",strconv.Itoa(len(data)));w.Header().Set("Content-Disposition",fmt.Sprintf("attachment; filename=%q",s.FileName));w.WriteHeader(http.StatusOK);_,_=w.Write(data)
 }
 func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{writeError(w,401,"authentication required");return}
 	if !auth.CanWriteAssets(u.EffectiveRole) { writeError(w,403,"Creator or Admin role required"); return }
 	if !h.configured(){writeError(w,503,"cloud object storage is not configured");return}
 	s,err:=h.find(r.Context(),r.PathValue("id"),u.ID);if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Shape not found");return};if err!=nil{writeError(w,500,"could not load Shape");return}
-	if h.configured(){if err:=h.objectRequest(r.Context(),http.MethodDelete,s.StorageKey,nil,"");err!=nil{writeError(w,502,"cloud storage delete failed");return}}
+	// Delete the DB record before removing the object so a DB error never leaves a dangling metadata row.
 	if _,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_shapes WHERE id=$1 AND owner_user_id=$2`,s.ID,u.ID);err!=nil{writeError(w,500,"could not delete Shape");return}
+	if h.configured(){if err:=h.objectRequest(r.Context(),http.MethodDelete,s.StorageKey,nil,"");err!=nil{writeError(w,502,"cloud storage delete failed");return}}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func canonicalShapeContentType(format string) string {
+	switch format {
+	case "glb":
+		return "model/gltf-binary"
+	case "dae":
+		return "application/xml"
+	case "obj":
+		return "text/plain; charset=utf-8"
+	default:
+		return "application/octet-stream"
+	}
 }
 func (h *Handler) find(ctx context.Context,id,owner string)(Shape,error){
 	var s Shape

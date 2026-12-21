@@ -143,6 +143,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 		if err != nil { skinError(w,502,"cloud storage download failed"); return }
 	}
 	w.Header().Set("Content-Type","application/vnd.imago.skin+zip")
+	w.Header().Set("X-Content-Type-Options","nosniff")
 	w.Header().Set("Content-Length",itoa(len(data)))
 	w.Header().Set("Content-Disposition",`attachment; filename="skin.imskin"`)
 	w.WriteHeader(http.StatusOK); _,_=w.Write(data)
@@ -156,13 +157,14 @@ func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 	err:=h.DB.QueryRow(r.Context(),`SELECT COALESCE(storage_key,'') FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID).Scan(&storageKey)
 	if errors.Is(err,pgx.ErrNoRows) { skinError(w,404,"Skin not found"); return }
 	if err!=nil { skinError(w,500,"could not load Skin"); return }
+	// Delete DB metadata first so a DB failure cannot leave a dangling pointer to a deleted object.
+	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID)
+	if err!=nil { skinError(w,500,"could not delete Skin"); return }
+	if tag.RowsAffected()==0 { skinError(w,404,"Skin not found"); return }
 	if storageKey != "" {
 		if !h.configured() { skinError(w,503,"cloud object storage is not configured"); return }
 		if err := h.objectRequest(r.Context(), http.MethodDelete, storageKey, nil, ""); err != nil { skinError(w,502,"cloud storage delete failed"); return }
 	}
-	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID)
-	if err!=nil { skinError(w,500,"could not delete Skin"); return }
-	if tag.RowsAffected()==0 { skinError(w,404,"Skin not found"); return }
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -227,7 +229,23 @@ func validatePackage(data []byte,id,name,mimeType string) error {
 		(manifest.Texture.MimeType=="image/webp" && manifest.Texture.Path!="textures/albedo.webp") {
 		return errors.New("Skin texture metadata does not match the stored texture")
 	}
+	if !hasMatchingImageMagic(manifest.Texture.MimeType, textureBytes) {
+		return errors.New("Skin texture bytes do not match declared MIME type")
+	}
 	return nil
+}
+
+func hasMatchingImageMagic(mimeType string, data []byte) bool {
+	switch mimeType {
+	case "image/png":
+		return len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n"
+	case "image/jpeg":
+		return len(data) >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff
+	case "image/webp":
+		return len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP"
+	default:
+		return false
+	}
 }
 
 
