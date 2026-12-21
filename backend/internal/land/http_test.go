@@ -47,3 +47,23 @@ func TestCanManageParcelSpace(t *testing.T) {
 	if !canManage(auth.User{EffectiveRole:"player",ID:"manager"},"owner",true) { t.Fatal("Estate Manager should manage") }
 	if canManage(auth.User{EffectiveRole:"player",ID:"visitor"},"owner",false) { t.Fatal("unassigned Player must not manage") }
 }
+
+func TestParcelStreamURLValidation(t *testing.T) {
+	for _, value := range []string{"", "https://media.example.test/live", "http://stream.example.test/radio"} {
+		if !validStreamURL(value) { t.Fatalf("expected URL to be accepted: %q", value) }
+	}
+	for _, value := range []string{"javascript:alert(1)", "ftp://media.example.test/file", "https:///missing-host", "not a URL"} {
+		if validStreamURL(value) { t.Fatalf("expected URL to be rejected: %q", value) }
+	}
+}
+
+func TestParcelJoinRequiresMatchingAboutLandSettings(t *testing.T) {
+	flags := Flags{AllowBuild:true,AllowFly:true,AllowScripts:true,PublicEntry:true}
+	a := Parcel{Owner:"owner",Bounds:Bounds{MinX:-16,MaxX:0,MinZ:-16,MaxZ:16},Flags:flags}
+	b := Parcel{Owner:"owner",Bounds:Bounds{MinX:0,MaxX:16,MinZ:-16,MaxZ:16},Flags:flags}
+	b.AutoReturnMinutes = 60
+	if _,ok:=mergeAdjacent(a,b);ok { t.Fatal("different auto-return settings must not merge") }
+	b.AutoReturnMinutes=0
+	b.MediaURL="https://media.example.test"
+	if _,ok:=mergeAdjacent(a,b);ok { t.Fatal("different media URLs must not merge") }
+}
