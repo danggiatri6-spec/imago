@@ -90,7 +90,7 @@ export function CreatorFilterStudioSection({
     } else {
       onSelectPhotoPreset(preset.id);
     }
-    const msg = `✅ 已保存${kind === "world-shader" ? "World Filter" : "Photo Filter"}「${preset.name}」`;
+    const msg = `✅ ${t("Saved")} ${kind === "world-shader" ? t("World Filter") : t("Photo Filter")} “${preset.name}”`;
     setStatusMsg(msg);
     onNotice?.(msg);
   };
@@ -133,7 +133,7 @@ export function CreatorFilterStudioSection({
       onSelectPhotoPreset(decoded.id);
     }
     setShareCodeInput("");
-    const msg = `📥 已导入${decoded.kind === "world-shader" ? "World Filter" : "Photo Filter"}「${decoded.name}」（作者：${decoded.creatorName}）`;
+    const msg = `📥 ${t("Imported")} ${decoded.kind === "world-shader" ? t("World Filter") : t("Photo Filter")} “${decoded.name}” (${t("by")} ${decoded.creatorName})`;
     setStatusMsg(msg);
     onNotice?.(msg);
   };
@@ -231,35 +231,35 @@ export function CreatorFilterStudioSection({
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 11, color: "#cbd5e1" }}>
                 <label>
-                  饱和度 {worldParams.saturation.toFixed(2)}
+                  {t("Saturation")} {worldParams.saturation.toFixed(2)}
                   <input type="range" min={0} max={2} step={0.02} value={worldParams.saturation} onChange={(e) => updateWorldParam("saturation", Number(e.target.value))} />
                 </label>
                 <label>
-                  对比度 {worldParams.contrast.toFixed(2)}
+                  {t("Contrast")} {worldParams.contrast.toFixed(2)}
                   <input type="range" min={0.6} max={1.8} step={0.02} value={worldParams.contrast} onChange={(e) => updateWorldParam("contrast", Number(e.target.value))} />
                 </label>
                 <label>
-                  亮度伽马 {worldParams.gamma.toFixed(2)}
+                  {t("Brightness Gamma")} {worldParams.gamma.toFixed(2)}
                   <input type="range" min={0.65} max={1.45} step={0.02} value={worldParams.gamma} onChange={(e) => updateWorldParam("gamma", Number(e.target.value))} />
                 </label>
                 <label>
-                  高光泛光 {worldParams.bloomIntensity.toFixed(2)}
+                  {t("Bloom Intensity")} {worldParams.bloomIntensity.toFixed(2)}
                   <input type="range" min={0} max={1.4} step={0.02} value={worldParams.bloomIntensity} onChange={(e) => updateWorldParam("bloomIntensity", Number(e.target.value))} />
                 </label>
                 <label>
-                  轮廓描边 {worldParams.edgeStrength.toFixed(2)}
+                  {t("Edge Strength")} {worldParams.edgeStrength.toFixed(2)}
                   <input type="range" min={0} max={1} step={0.02} value={worldParams.edgeStrength} onChange={(e) => updateWorldParam("edgeStrength", Number(e.target.value))} />
                 </label>
                 <label>
-                  RGB 色散 {worldParams.chromaticAberration.toFixed(2)}
+                  {t("Chromatic Aberration")} {worldParams.chromaticAberration.toFixed(2)}
                   <input type="range" min={0} max={1} step={0.02} value={worldParams.chromaticAberration} onChange={(e) => updateWorldParam("chromaticAberration", Number(e.target.value))} />
                 </label>
                 <label>
-                  暗角 {worldParams.vignette.toFixed(2)}
+                  {t("Vignette")} {worldParams.vignette.toFixed(2)}
                   <input type="range" min={0} max={0.8} step={0.02} value={worldParams.vignette} onChange={(e) => updateWorldParam("vignette", Number(e.target.value))} />
                 </label>
                 <label>
-                  胶片颗粒 {worldParams.grain.toFixed(2)}
+                  {t("Film Grain")} {worldParams.grain.toFixed(2)}
                   <input type="range" min={0} max={0.15} step={0.01} value={worldParams.grain} onChange={(e) => updateWorldParam("grain", Number(e.target.value))} />
                 </label>
                 <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
@@ -288,23 +288,23 @@ export function CreatorFilterStudioSection({
                   color: "#0f172a",
                 }}
               >
-                拍照滤镜实时色阶预览
+                {t("Live Photo Filter Grade Preview")}
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, fontSize: 11, color: "#cbd5e1" }}>
                 <label>
-                  亮度 {photoParams.brightness.toFixed(2)}
+                  {t("Brightness")} {photoParams.brightness.toFixed(2)}
                   <input type="range" min={0.6} max={1.5} step={0.02} value={photoParams.brightness} onChange={(e) => setPhotoParams((p) => ({ ...p, brightness: Number(e.target.value) }))} />
                 </label>
                 <label>
-                  对比度 {photoParams.contrast.toFixed(2)}
+                  {t("Contrast")} {photoParams.contrast.toFixed(2)}
                   <input type="range" min={0.6} max={1.6} step={0.02} value={photoParams.contrast} onChange={(e) => setPhotoParams((p) => ({ ...p, contrast: Number(e.target.value) }))} />
                 </label>
                 <label>
-                  饱和度 {photoParams.saturate.toFixed(2)}
+                  {t("Saturation")} {photoParams.saturate.toFixed(2)}
                   <input type="range" min={0} max={2} step={0.02} value={photoParams.saturate} onChange={(e) => setPhotoParams((p) => ({ ...p, saturate: Number(e.target.value) }))} />
                 </label>
                 <label>
-                  复古棕褐 {photoParams.sepia.toFixed(2)}
+                  {t("Sepia")} {photoParams.sepia.toFixed(2)}
                   <input type="range" min={0} max={0.6} step={0.02} value={photoParams.sepia} onChange={(e) => setPhotoParams((p) => ({ ...p, sepia: Number(e.target.value) }))} />
                 </label>
               </div>
@@ -313,7 +313,7 @@ export function CreatorFilterStudioSection({
 
           <div style={{ display: "flex", gap: 6 }}>
             <button type="button" className="primary" style={{ flex: 1, fontSize: 11, padding: "6px 8px" }} onClick={handleSave}>
-              💾 保存并应用
+              {t("💾 Save & Apply")}
             </button>
             <button
               type="button"
@@ -324,7 +324,7 @@ export function CreatorFilterStudioSection({
                 setStatusMsg("Restored the current world's default appearance");
               }}
             >
-              结束预览
+              {t("End Preview")}
             </button>
           </div>
 
@@ -338,7 +338,7 @@ export function CreatorFilterStudioSection({
               placeholder="Paste a WF1:... share code or JSON to import"
             />
             <button type="button" className="filter" style={{ fontSize: 11, padding: "5px 8px" }} onClick={handleImportCode}>
-              📥 导入
+              {t("📥 Import")}
             </button>
           </div>
 
@@ -390,7 +390,7 @@ export function CreatorFilterStudioSection({
                         onClick={() => void handleCopyShareCode(p)}
                         title="Copy Share Code"
                       >
-                        分享
+                        {t("Share")}
                       </button>
                       <button
                         type="button"
