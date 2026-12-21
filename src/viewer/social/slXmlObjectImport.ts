@@ -4,7 +4,7 @@ import type { PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch
 export type SlPrimShape =
   | "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism"
   | "pyramid" | "tetrahedron" | "hemi-sphere" | "hemi-cylinder"
-  | "hemi-cone" | "hemi-pyramid" | "tube" | "ring" | "tree" | "grass";
+  | "hemi-cone" | "hemi-pyramid" | "tube" | "ring" | "tree" | "grass" | "sculpt";
 
 export interface SlXmlImportResult {
   ok: boolean;
@@ -280,6 +280,7 @@ function resolveSlShape(rawShape: string | null, pathCurve: number, profileCurve
   if (s === "hemi-pyramid") return "hemi-pyramid";
   if (s === "tree") return "tree";
   if (s === "grass") return "grass";
+  if (s === "sculpt" || s === "sculpted") return "sculpt";
   if (s === "cylinder") return "cylinder";
   if (s === "torus") return "torus";
   if (s === "ring") return "ring";
