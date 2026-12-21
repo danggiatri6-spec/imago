@@ -194,7 +194,7 @@ export function AvatarPanel({
   };
 
   return (
-    <aside className="avatar-panel" aria-label="VRM Avatar and Wardrobe controls">
+    <aside className="avatar-panel" aria-label={t("VRM Avatar & Wardrobe")}>
       <div className="avatar-panel-header">
         <strong>{t("VRM Avatar & Wardrobe")}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close avatar panel")}>
@@ -215,7 +215,7 @@ export function AvatarPanel({
             disabled={!hasAnyWorn}
             onClick={onUnequipAll}
           >
-            一键卸下全部
+            {t("Unequip all")}
           </button>
         </div>
 
@@ -228,7 +228,7 @@ export function AvatarPanel({
               onClick={onToggleBaseOutfit}
               title="Click to unequip base outfit"
             >
-              基础外衣 ×
+              {t("Base outfit")} ×
             </button>
           )}
           {outfitTheme !== "original" && (
@@ -349,7 +349,7 @@ export function AvatarPanel({
               aria-pressed={baseOutfitEquipped}
               onClick={onToggleBaseOutfit}
             >
-              基础外衣 {baseOutfitEquipped ? "✓" : "Unequipped"}
+              {t("Base outfit")} {baseOutfitEquipped ? "✓" : `(${t("Unequipped")})`}
             </button>
           )}
           {clothingItems.map((item) => {
