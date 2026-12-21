@@ -24,7 +24,7 @@ func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 				return
 			}
 		}
-		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap" || r.URL.Path == "/api/v1/inrealm/preview-sessions" || r.URL.Path == "/api/v1/inrealm/guest-purchase") {
+		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap") {
 			// These endpoints are protected by one-time high-entropy tokens
 			// (email verification token / admin bootstrap token), not by a session cookie.
 			next.ServeHTTP(w, r)
