@@ -148,6 +148,9 @@ func (h *Handler) subdivide(w http.ResponseWriter,r *http.Request) {
 	if _,err=tx.Exec(r.Context(),`SELECT id FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID);err!=nil{fail(w,404,"space not found");return}
 	var size int
 	if err=tx.QueryRow(r.Context(),`SELECT region_size_m FROM imago_space_land_settings WHERE space_id=$1`,spaceID).Scan(&size);err!=nil{fail(w,409,"parcel land has not been initialized");return}
+	var parcelCount int
+	if err=tx.QueryRow(r.Context(),`SELECT count(*) FROM imago_land_parcels WHERE space_id=$1`,spaceID).Scan(&parcelCount);err!=nil{fail(w,500,"could not count parcels");return}
+	if parcelCount>=maxParcels{fail(w,409,"parcel limit reached");return}
 	var p Parcel;var raw []byte
 	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw)
 	if errors.Is(err,pgx.ErrNoRows){fail(w,404,"parcel not found");return};if err!=nil{fail(w,500,"could not load parcel");return}
@@ -159,11 +162,11 @@ func (h *Handler) subdivide(w http.ResponseWriter,r *http.Request) {
 	if width>=depth&&width>=2*gridStep {
 		mid:=p.MinX+math.Floor((width/2)/gridStep)*gridStep
 		if mid<=p.MinX||mid>=p.MaxX{fail(w,409,"parcel cannot be subdivided on the 4m grid");return}
-		p.MaxX=mid;second.MinX=mid;second.Name=p.Name+" (East)"
+		p.MaxX=mid;second.MinX=mid;second.Name=withSuffix(p.Name," (East)")
 	} else {
 		mid:=p.MinZ+math.Floor((depth/2)/gridStep)*gridStep
 		if mid<=p.MinZ||mid>=p.MaxZ{fail(w,409,"parcel cannot be subdivided on the 4m grid");return}
-		p.MaxZ=mid;second.MinZ=mid;second.Name=p.Name+" (South)"
+		p.MaxZ=mid;second.MinZ=mid;second.Name=withSuffix(p.Name," (South)")
 	}
 	if err=saveGeometry(r,tx,p);err!=nil{fail(w,500,"could not save subdivided parcel");return}
 	if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_parcels(id,space_id,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,second.ID,spaceID,second.Name,second.Owner,second.MinX,second.MaxX,second.MinZ,second.MaxZ,second.ForSale,second.Price,mustJSON(second.Flags));err!=nil{fail(w,500,"could not create second parcel");return}
@@ -234,5 +237,6 @@ func decode(w http.ResponseWriter,r *http.Request,v any)bool{r.Body=http.MaxByte
 func respond(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
 func fail(w http.ResponseWriter,status int,message string){respond(w,status,map[string]string{"error":message})}
 func mustJSON(v any)string{b,_:=json.Marshal(v);return string(b)}
+func withSuffix(name,suffix string)string{r:=[]rune(name);max:=120-len([]rune(suffix));if len(r)>max{r=r[:max]};return string(r)+suffix}
 func isUUID(v string)bool{if len(v)!=36{return false};for i,c:=range v{if i==8||i==13||i==18||i==23{if c!='-'{return false};continue};if !((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')){return false}};return true}
 func newUUID()(string,error){var b [16]byte;if _,err:=rand.Read(b[:]);err!=nil{return "",err};b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;h:=hex.EncodeToString(b[:]);return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil}
