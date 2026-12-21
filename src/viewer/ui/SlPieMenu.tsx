@@ -154,6 +154,7 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
                   stroke="rgba(148, 163, 184, 0.36)" strokeWidth={1} />
                 {!item.separator && (
                   <text x={labelPos.x} y={labelPos.y} textAnchor="middle" dominantBaseline="central"
+                    pointerEvents="none"
                     fill={locked ? "#64748b" : isHover ? "#ffffff" : "#e2e8f0"}
                     fontSize="10.5" fontWeight={isHover ? 700 : 500}>
                     {locked ? `${t(item.label)} 🔒` : item.children?.length ? `${t(item.label)} ›` : t(item.label)}
@@ -162,17 +163,20 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
               </g>
             );
           })}
-          <circle cx={CENTER} cy={CENTER} r={INNER_R - 2} fill="rgba(15, 23, 42, 0.94)"
-            stroke="rgba(56, 189, 248, 0.55)" strokeWidth={1.2} style={{ cursor: "pointer" }}
-            onClick={back} />
-          <text x={CENTER} y={CENTER - 4} textAnchor="middle" dominantBaseline="central"
-            fill="#93c5fd" fontSize="9" fontWeight={700}>
-            {currentParent ? t(String(currentParent).replace(/([A-Z])/g, " $1").toUpperCase()) : t(getTargetTitle(pieMenu.targetType))}
-          </text>
-          <text x={CENTER} y={CENTER + 9} textAnchor="middle" dominantBaseline="central"
-            fill="#94a3b8" fontSize="8.5">
-            {submenuPath.length ? "← BACK" : t("Close")}
-          </text>
+          <g style={{ cursor: "pointer" }} onClick={back} role="button" aria-label={submenuPath.length ? t("Back") : t("Close")}>
+            <circle cx={CENTER} cy={CENTER} r={INNER_R - 2} fill="rgba(15, 23, 42, 0.94)"
+              stroke="rgba(56, 189, 248, 0.55)" strokeWidth={1.2} />
+            <text x={CENTER} y={CENTER - 4} textAnchor="middle" dominantBaseline="central"
+              pointerEvents="none"
+              fill="#93c5fd" fontSize="9" fontWeight={700}>
+              {currentParent ? t(String(currentParent).replace(/([A-Z])/g, " $1").toUpperCase()) : t(getTargetTitle(pieMenu.targetType))}
+            </text>
+            <text x={CENTER} y={CENTER + 9} textAnchor="middle" dominantBaseline="central"
+              pointerEvents="none"
+              fill="#94a3b8" fontSize="8.5">
+              {submenuPath.length ? `← ${t("Back")}` : t("Close")}
+            </text>
+          </g>
         </svg>
       </div>
     </div>
