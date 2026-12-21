@@ -51,7 +51,8 @@ function hollowExtrusionGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.Buf
 
 function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry {
   const radial = 32;
-  const hole = clamp(p.holeSize ?? hollow, 0, 0.95);
+  const hollow = clamp((p.hollow ?? 0) / 100, 0, 0.95);
+  const hole = clamp(Math.max(p.holeSize ?? 0, hollow), 0, 0.95);
   if (hole > 0.001 && (shape === "box" || shape === "cylinder" || shape === "prism")) {
     return hollowExtrusionGeometry(shape, p);
   }
