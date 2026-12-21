@@ -48,7 +48,6 @@ export function AdminConsoleApp() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const [deleteTargetSim, setDeleteTargetSim] = useState<CustomSimRecord | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -429,7 +428,7 @@ export function AdminConsoleApp() {
                 autoComplete="username"
               />
               <input
-                type={showPassword ? "text" : "password"}
+                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") void handleAdminLogin(); }}
