@@ -26,8 +26,8 @@ const MODES: Array<{ id: SlCameraMode; label: string; hint: string }> = [
   { id: "follow", label: "1. 跟随视角 Follow", hint: "角色周围跟随，滚轮拉近可进第一人称" },
   { id: "mouselook", label: "2. 第一人称 Mouselook", hint: "按 M 键切换，角色双眼视角" },
   { id: "alt-zoom", label: "3. 自由焦点 Alt-Zoom", hint: "Alt+左键选焦点，环绕观察与缩放" },
-  { id: "scripted", label: "4. 脚本机位 Scripted", hint: "预设镜头 / 角色肖像机位" },
-  { id: "flycam", label: "5. 自由飞拍 Flycam", hint: "独立摄影机，WASD/QE 移动" },
+  { id: "scripted", label: "4. 脚本视角 Scripted", hint: "预设视角 / 角色肖像视角" },
+  { id: "flycam", label: "5. 自由飞拍 Flycam", hint: "独立视角，WASD/QE 移动" },
 ];
 
 export function CameraControlsPanel({
@@ -51,7 +51,7 @@ export function CameraControlsPanel({
     <aside
       className="avatar-panel"
       style={{ right: 14, top: 64, width: 300 }}
-      aria-label={t("Camera Controls")}
+      aria-label={t("视角控制")}
     >
       <div className="avatar-panel-header">
         <strong>{t("视角控制 (跟随 / 第一人称)")}</strong>
@@ -80,7 +80,7 @@ export function CameraControlsPanel({
 
       {cameraMode === "scripted" && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("脚本机位预设")}</p>
+          <p className="avatar-panel-label">{t("脚本视角预设")}</p>
           <div className="avatar-chip-row">
             {[
               ["harbor-overlook", "海湾全景"],
@@ -106,7 +106,7 @@ export function CameraControlsPanel({
       )}
       {cameraMode === "follow" && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("跟随预设 (Follow View Presets)")}</p>
+          <p className="avatar-panel-label">{t("跟随视角预设")}</p>
           <div className="avatar-chip-row">
             {(
               [
