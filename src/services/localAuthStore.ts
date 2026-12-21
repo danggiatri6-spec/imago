@@ -245,7 +245,8 @@ export function exportAccountAndWorldBackupJson(): string {
     exportedAtIso: new Date().toISOString(),
     // Browser-stored account records and password hashes are never exported.
     accounts: [],
-    session: loadTrustedSession(),
+    // A backup is never a portable authentication credential.
+    session: null,
     visibilityRaw,
     customSimsRaw,
     billingRatesRaw,
