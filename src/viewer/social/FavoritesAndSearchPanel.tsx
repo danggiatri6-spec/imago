@@ -96,7 +96,6 @@ export function FavoritesAndSearchPanel({
   onToggleBaseOutfit,
   onToggleAccessory,
   onChangeOutfitTheme,
-  onToggleNativeWearable,
   onUnequipAll,
   onApplyBody,
   onApplyClothing,
@@ -115,7 +114,7 @@ export function FavoritesAndSearchPanel({
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
   const [showUnifiedInventory, setShowUnifiedInventory] = useState(true);
-  const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
+  const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "secondlife" | "skins">("all");
   const [bodySubTab, setBodySubTab] = useState<"avatars" | "shape" | "skin">("avatars");
   const [appearanceModal, setAppearanceModal] = useState<"shape" | "skin" | null>(null);
   const [previewTexture, setPreviewTexture] = useState<FavoriteTextureItem | null>(null);
@@ -152,12 +151,11 @@ export function FavoritesAndSearchPanel({
     (item): item is FavoriteLandmarkItem => item.category === "landmark",
   );
 
-  const getBodyFolder = (item: FavoriteBodyItem): "makehuman" | "vrm" | "secondlife" | "skins" => {
+  const getBodyFolder = (item: FavoriteBodyItem): "makehuman" | "secondlife" | "skins" => {
     if (item.bodyFolder) return item.bodyFolder;
     if (item.kind === "skin") return "skins";
     if (item.makehumanId) return "makehuman";
-    if (!item.vrmUrl || item.vrmUrl.startsWith("ruth-max://")) return "secondlife";
-    return "vrm";
+    return "secondlife";
   };
 
   const getClothingFolder = (
@@ -405,29 +403,7 @@ export function FavoritesAndSearchPanel({
                 })}
               </div>
 
-              {hasCustomVrm && nativeWearables.length > 0 && (
-                <div style={{ marginTop: 6 }}>
-                  <p className="avatar-panel-label" style={{ marginBottom: 4 }}>
-                    {t("VRM 自带服饰部件 (点击卸下/穿回)")}
-                  </p>
-                  <div className="avatar-chip-row">
-                    {nativeWearables.map((mesh) => {
-                      const worn = !hiddenVrmMeshIds.includes(mesh.id);
-                      return (
-                        <button
-                          key={mesh.id}
-                          type="button"
-                          className={worn ? "filter active" : "filter"}
-                          style={{ fontSize: 11 }}
-                          onClick={() => onToggleNativeWearable(mesh.id)}
-                        >
-                          {mesh.name} {worn ? "×" : "+"}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+
             </div>
           )}
 

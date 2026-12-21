@@ -304,6 +304,7 @@ export const SL_SHAPE_STORAGE_KEY = "inrealm_sl_shape_v1";
 export const SL_SKIN_STORAGE_KEY = "inrealm_sl_skin_v1";
 export const SL_SHAPE_EVENT = "inrealm:shape-change";
 export const SL_SKIN_EVENT = "inrealm:skin-change";
+export const OPEN_APPEARANCE_FLOATER_EVENT = "inrealm:open-appearance-floater";
 
 export interface ShapeSliderSpec {
   key: Exclude<keyof SlShapeParams, "sex">;
@@ -550,9 +551,99 @@ export interface SlAppearanceRigMetrics {
   chestScale: [number, number, number];
   pelvisScale: [number, number, number];
   armScaleY: number;
+  armThickness: number;
   legScaleY: number;
+  legThickness: number;
+  kneeAngleZ: number;
   handScale: number;
   footScale: number;
+}
+
+export interface SlSkinVisualStyle {
+  bodyColorHex: string;
+  headColorHex: string;
+  roughness: number;
+  metalness: number;
+}
+
+function clampByte(n: number): number {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return (
+    "#" +
+    [clampByte(r), clampByte(g), clampByte(b)]
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+/**
+ * Translates Firestorm Edit Skin visual params (Pigment, Ruddiness, Rainbow Color,
+ * Rosy Complexion, Definition, Lipgloss, Roughness, Metallic) into live 3D PBR tint & scalars.
+ */
+export function computeSlSkinVisualStyle(params?: Partial<SlSkinParams>): SlSkinVisualStyle {
+  const p = { ...DEFAULT_SL_SKIN_PARAMS, ...(params ?? {}) };
+  const pigment = Math.max(0, Math.min(100, p.pigment)) / 100;
+  const ruddiness = Math.max(0, Math.min(100, p.ruddiness)) / 100;
+  const rainbow = Math.max(0, Math.min(100, p.rainbowColor)) / 100;
+  const rosy = Math.max(0, Math.min(100, p.rosyComplexion)) / 100;
+  const blush = (Math.max(0, Math.min(100, p.blush)) / 100) * (Math.max(0, Math.min(100, p.blushOpacity)) / 100);
+  const definition = Math.max(0, Math.min(100, Math.max(p.bodyDefinition, p.facialDefinition))) / 100;
+  const gloss = Math.max(0, Math.min(100, p.lipgloss)) / 100;
+
+  // Natural skin ramp from fair (pigment=0) to deep espresso (pigment=1)
+  let r = 247 - pigment * 155;
+  let g = 224 - pigment * 162;
+  let b = 205 - pigment * 158;
+
+  // Ruddiness adds warm reddish tone
+  r += ruddiness * 24;
+  g -= ruddiness * 10;
+  b -= ruddiness * 16;
+
+  // Firestorm Rainbow Color blends towards vivid HSL spectrum when > 0
+  if (rainbow > 0.01) {
+    const [rr, rg, rb] = hslToRgb((rainbow * 330) % 360, 0.72, 0.62 - pigment * 0.25);
+    const mix = Math.min(0.85, rainbow * 1.15);
+    r = r * (1 - mix) + rr * mix;
+    g = g * (1 - mix) + rg * mix;
+    b = b * (1 - mix) + rb * mix;
+  }
+
+  // Head receives additional Rosy Complexion & Blush warmth
+  const headWarmth = Math.min(1, rosy * 0.65 + blush * 0.45);
+  const hr = r + headWarmth * 22;
+  const hg = g - headWarmth * 8;
+  const hb = b - headWarmth * 6;
+
+  const baseRoughness = Math.max(0.05, Math.min(1, p.skinRoughness / 100));
+  const roughness = Math.max(0.08, Math.min(0.98, baseRoughness - definition * 0.08 - gloss * 0.05));
+  const metalness = Math.max(0, Math.min(1, p.skinMetallic / 100));
+
+  return {
+    bodyColorHex: rgbToHex(r, g, b),
+    headColorHex: rgbToHex(hr, hg, hb),
+    roughness: Number(roughness.toFixed(3)),
+    metalness: Number(metalness.toFixed(3)),
+  };
 }
 
 /**
@@ -577,6 +668,7 @@ export function computeSlAppearanceRigMetrics(shape: SlShapeParams): SlAppearanc
   const headUniform = range(shape.headSize, 0.85, 1.22);
   const headStretch = range(shape.headStretch, 0.9, 1.12);
   const headLength = range(shape.headLength, 0.9, 1.12);
+  const headWidthBias = 1 + (norm(shape.headShape) - 0.5) * 0.08 + (norm(shape.jawShape) - 0.5) * 0.06;
 
   const shoulder = range(shape.shoulderWidth, 0.85, 1.22) * sexShoulderBias + muscleFactor;
   const pecBoost = isMale ? (1 - norm(shape.pectorals)) * 0.08 : norm(shape.breastSize) * 0.16;
@@ -588,15 +680,22 @@ export function computeSlAppearanceRigMetrics(shape: SlShapeParams): SlAppearanc
 
   const hoverOffsetY = (norm(shape.hover) - 0.5) * 1.0; // -0.5m .. +0.5m
 
+  const armThickness = Math.max(0.78, Math.min(1.32, 0.94 + muscleFactor * 1.1 + fatFactor * 0.8));
+  const legThickness = Math.max(0.78, Math.min(1.35, 0.94 + legMuscleFactor * 1.1 + norm(shape.saddleBags) * 0.1 + fatFactor * 0.8));
+  const kneeAngleZ = (norm(shape.kneeAngle) - 0.5) * 0.14; // -0.07..+0.07 rad
+
   return {
     rootScale: [thick, hScale, thick],
     hoverOffsetY,
-    headScale: [headUniform * (2 - headStretch), headUniform * headStretch, headUniform * headLength],
+    headScale: [headUniform * (2 - headStretch) * headWidthBias, headUniform * headStretch, headUniform * headLength],
     neckScale: [range(shape.neckThickness, 0.85, 1.22), range(shape.neckLength, 0.85, 1.2), range(shape.neckThickness, 0.85, 1.22)],
     chestScale: [shoulder, torsoLen, chestDepth],
     pelvisScale: [hipWidth, range(shape.hipLength, 0.88, 1.16), hipDepth],
     armScaleY: range(shape.armLength, 0.88, 1.16),
+    armThickness,
     legScaleY: range(shape.legLength, 0.86, 1.18) + legMuscleFactor * 0.2,
+    legThickness,
+    kneeAngleZ,
     handScale: range(shape.handSize, 0.82, 1.22),
     footScale: range(shape.footSize, 0.82, 1.24),
   };

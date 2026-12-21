@@ -35,7 +35,7 @@ export interface FavoriteBodyItem {
   subtitle: string;
   vrmUrl: string | null;
   makehumanId?: string;
-  bodyFolder?: "makehuman" | "vrm" | "secondlife" | "skins";
+  bodyFolder?: "makehuman" | "secondlife" | "skins";
   kind?: "body" | "skin";
   thumbUrl?: string;
   gender?: "female" | "male" | "other";
@@ -514,13 +514,13 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     id: "person-seed-san",
     name: "Seed-san",
     handle: "@seedsan",
-    role: "VRM 官方引导员",
+    role: "官方引导员",
     status: "online",
     locationName: "海湾主广场 (公开城镇)",
     locationX: 1.5,
     locationZ: 6.5,
     vrmUrl: FREE_VRM_AVATARS[0].url,
-    tags: ["vrm", "官方", "引导", "二次元", "seed"],
+    tags: ["官方", "引导", "二次元", "seed"],
   },
   {
     id: "person-alicia",

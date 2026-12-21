@@ -71,8 +71,6 @@ export interface SlCameraControllerProps {
   vrmUrl?: string | null;
   useSlBuiltinAvatar?: boolean;
   ruthMaxVariant?: RuthMaxVariant;
-  vrmaUrl?: string | null;
-  vrmaPlaying?: boolean;
   outfitTheme?: OutfitThemeId;
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
@@ -94,7 +92,6 @@ export interface SlCameraControllerProps {
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
   onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
   onVrmStateChange?: (state: AssetLoadState, error?: string) => void;
-  onVrmaStateChange?: (state: AssetLoadState, clipName?: string, error?: string) => void;
   bodyShape?: { heightScale: number; widthScale: number };
   onSelfAvatarClick?: () => void;
   panoramaZoomRequest?: { factor: number; resetPos?: SceneVector3; nonce: number } | null;
@@ -187,8 +184,6 @@ export function SlCameraController({
   vrmUrl,
   useSlBuiltinAvatar = true,
   ruthMaxVariant = "max",
-  vrmaUrl,
-  vrmaPlaying = true,
   outfitTheme = "original",
   baseOutfitEquipped = true,
   accessories = [],
@@ -210,7 +205,6 @@ export function SlCameraController({
   onMetaLoaded,
   onNativeWearablesDetected,
   onVrmStateChange,
-  onVrmaStateChange,
   bodyShape,
   onSelfAvatarClick,
   panoramaZoomRequest = null,
@@ -1488,8 +1482,6 @@ export function SlCameraController({
             vrmUrl={vrmUrl}
             useSlBuiltinAvatar={useSlBuiltinAvatar}
             ruthMaxVariant={ruthMaxVariant}
-            vrmaUrl={vrmaUrl}
-            vrmaPlaying={vrmaPlaying}
             outfitTheme={outfitTheme}
             baseOutfitEquipped={baseOutfitEquipped}
             accessories={accessories}
@@ -1503,8 +1495,7 @@ export function SlCameraController({
             onMetaLoaded={onMetaLoaded}
             onNativeWearablesDetected={onNativeWearablesDetected}
             onStateChange={onVrmStateChange}
-            onVrmaStateChange={onVrmaStateChange}
-          />
+              />
         </group>
       </group>
 

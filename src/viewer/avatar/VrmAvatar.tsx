@@ -1,23 +1,12 @@
 import { type MutableRefObject, useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { type VRM, VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
-import {
-  createVRMAnimationClip,
-  type VRMAnimation,
-  VRMAnimationLoaderPlugin,
-} from "@pixiv/three-vrm-animation";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
   AvatarGesturePreset,
   VrmMetaSummary,
 } from "../../types";
-import builtinJumpVrmaUrl from "../../../public/vrma/Jump.vrma?url";
-import builtinFlyVrmaUrl from "../../../public/vrma/Fly.vrma?url";
-import { worldAssetCache } from "../assets/assetCache";
-import { configureCompressedGltfLoader } from "../assets/compressedAssetLoaders";
 import {
   getMakeHumanEntryById,
   loadMakeHumanBodyGroup,
@@ -34,13 +23,11 @@ import {
 } from "./makehumanRig";
 import {
   type AvatarAccessoryId,
-  classifyVrmWearableMesh,
   getOutfitTheme,
   getWearableSpec,
   type OutfitThemeId,
   type VrmNativeWearableMesh,
 } from "./freeAvatarCatalogue";
-import { applyVrmProceduralFrame, computeAutoBlinkWeight } from "./vrmPose";
 import { createEmptyVrmLiveFaceState, lerpVrmFaceState, type VrmLiveFaceState } from "./expressionPackLibrary";
 import {
   applyRuthMaxStyleAndOutfit,
@@ -56,15 +43,13 @@ import {
   SL_SHAPE_EVENT,
   SL_SKIN_EVENT,
   computeSlAppearanceRigMetrics,
+  computeSlSkinVisualStyle,
   loadSavedSlShape,
   loadSavedSlSkin,
   type SlShapeParams,
   type SlSkinSlots,
 } from "./SlShapeAndSkinEditor";
-import { extractVrmMeta } from "./vrmUtils";
 import {
-  applyAvatarRenderStyleToScene,
-  applyAnimeBeautyProportionsToVrm,
   AVATAR_STYLE_SPECS,
   DEFAULT_AVATAR_STYLE,
   getToonGradientMap,
@@ -76,8 +61,6 @@ export interface VrmAvatarProps {
   vrmUrl?: string | null;
   useSlBuiltinAvatar?: boolean;
   ruthMaxVariant?: RuthMaxVariant;
-  vrmaUrl?: string | null;
-  vrmaPlaying?: boolean;
   outfitTheme?: OutfitThemeId;
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
@@ -91,10 +74,8 @@ export interface VrmAvatarProps {
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
   onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
   onStateChange?: (state: AssetLoadState, error?: string) => void;
-  onVrmaStateChange?: (state: AssetLoadState, clipName?: string, error?: string) => void;
 }
 
-const FACE_OR_SKIN_REGEX = /face|skin|body|eye|iris|mouth|brow|lash|teeth|tongue|hair|ear/i;
 
 function disposeObject3D(obj: THREE.Object3D) {
   obj.traverse((child) => {
@@ -845,39 +826,29 @@ function DefaultHumanoidAvatar({
 }
 
 /**
- * Loads and animates a VRM 0.x or VRM 1.0 avatar via @pixiv/three-vrm,
- * with external VRMA animation playback, dynamic outfit material tinting,
- * native VRM clothing mesh toggling, bone-attached 3D garments/accessories/props,
- * SpringBone physics, expression presets, and GPU disposal.
+ * Loads and animates SL Bento (RuthAndRoth/Max) and MakeHuman avatars,
+ * with live Firestorm Shape & Skin driving, dynamic outfit material tinting,
+ * modular bone-attached 3D garments/accessories/props, and GPU disposal.
  */
 export function VrmAvatar({
   vrmUrl,
   useSlBuiltinAvatar = true,
   ruthMaxVariant = "max",
-  vrmaUrl,
-  vrmaPlaying = true,
   outfitTheme = "original",
   baseOutfitEquipped = true,
   accessories = [],
   equippedMakehumanIds = [],
-  hiddenVrmMeshIds = [],
   gesture,
   expression,
   reducedMotion = false,
   avatarStyle = DEFAULT_AVATAR_STYLE,
   liveFaceStateRef,
   onMetaLoaded,
-  onNativeWearablesDetected,
   onStateChange,
-  onVrmaStateChange,
 }: VrmAvatarProps) {
-  const [vrmInstance, setVrmInstance] = useState<VRM | null>(null);
-  const vrmRef = useRef<VRM | null>(null);
   const makehumanBodyId = parseMakeHumanBodyIdFromUri(vrmUrl);
   const effectiveRuthMaxVariant: RuthMaxVariant =
     parseRuthMaxVariantFromUri(vrmUrl) ?? ruthMaxVariant;
-  const resolvedExternalVrmUrl =
-    vrmUrl && !parseRuthMaxVariantFromUri(vrmUrl) && !makehumanBodyId ? vrmUrl : null;
   const [ruthMaxRig, setRuthMaxRig] = useState<RuthMaxRigInstance | null>(null);
   const ruthMaxRigRef = useRef<RuthMaxRigInstance | null>(null);
   const [makehumanGroup, setMakehumanGroup] = useState<THREE.Group | null>(null);
@@ -975,7 +946,7 @@ export function VrmAvatar({
   // Built-in default avatar: GitHub RuthAndRoth/Max (SL Bento)
   // Renders built-in sculpted SL Bento rig immediately, then upgrades in-place to GitHub RuthAndRoth/Max .dae/.glb when available.
   useEffect(() => {
-    if (resolvedExternalVrmUrl || makehumanBodyId || !useSlBuiltinAvatar) {
+    if (makehumanBodyId || !useSlBuiltinAvatar) {
       if (ruthMaxRigRef.current) {
         ruthMaxRigRef.current.dispose();
         ruthMaxRigRef.current = null;
@@ -1025,9 +996,9 @@ export function VrmAvatar({
         ruthMaxRigRef.current = null;
       }
     };
-  }, [resolvedExternalVrmUrl, useSlBuiltinAvatar, effectiveRuthMaxVariant, onMetaLoaded, onStateChange]);
+  }, [makehumanBodyId, useSlBuiltinAvatar, effectiveRuthMaxVariant, onMetaLoaded, onStateChange]);
 
-  // Apply live SL Shape sliders & BOM Head/Upper/Lower Skin textures to active Base Avatar rig
+  // Apply live Firestorm Shape sliders & Skin params/PBR textures to active SL Base Avatar rig
   useEffect(() => {
     const rig = ruthMaxRig;
     if (!rig) return;
@@ -1040,10 +1011,16 @@ export function VrmAvatar({
       if (rig.bones.neck) rig.bones.neck.scale.set(m.neckScale[0], m.neckScale[1], m.neckScale[2]);
       if (rig.bones.chest) rig.bones.chest.scale.set(m.chestScale[0], m.chestScale[1], m.chestScale[2]);
       if (rig.bones.pelvis) rig.bones.pelvis.scale.set(m.pelvisScale[0], m.pelvisScale[1], m.pelvisScale[2]);
-      if (rig.bones.leftUpperArm) rig.bones.leftUpperArm.scale.set(1, m.armScaleY, 1);
-      if (rig.bones.rightUpperArm) rig.bones.rightUpperArm.scale.set(1, m.armScaleY, 1);
-      if (rig.bones.leftUpperLeg) rig.bones.leftUpperLeg.scale.set(1, m.legScaleY, 1);
-      if (rig.bones.rightUpperLeg) rig.bones.rightUpperLeg.scale.set(1, m.legScaleY, 1);
+      if (rig.bones.leftUpperArm) rig.bones.leftUpperArm.scale.set(m.armThickness, m.armScaleY, m.armThickness);
+      if (rig.bones.rightUpperArm) rig.bones.rightUpperArm.scale.set(m.armThickness, m.armScaleY, m.armThickness);
+      if (rig.bones.leftUpperLeg) {
+        rig.bones.leftUpperLeg.scale.set(m.legThickness, m.legScaleY, m.legThickness);
+        rig.bones.leftUpperLeg.rotation.z = m.kneeAngleZ;
+      }
+      if (rig.bones.rightUpperLeg) {
+        rig.bones.rightUpperLeg.scale.set(m.legThickness, m.legScaleY, m.legThickness);
+        rig.bones.rightUpperLeg.rotation.z = -m.kneeAngleZ;
+      }
       if (rig.bones.leftHand) rig.bones.leftHand.scale.setScalar(m.handScale);
       if (rig.bones.rightHand) rig.bones.rightHand.scale.setScalar(m.handScale);
       if (rig.bones.leftFoot) rig.bones.leftFoot.scale.setScalar(m.footScale);
@@ -1059,11 +1036,13 @@ export function VrmAvatar({
       return tex;
     };
     const applySkin = (slots: SlSkinSlots) => {
-      const roughnessVal = Math.max(0.05, Math.min(1, (slots.params?.skinRoughness ?? 52) / 100));
-      const metallicVal = Math.max(0, Math.min(1, (slots.params?.skinMetallic ?? 2) / 100));
+      const style = computeSlSkinVisualStyle(slots.params);
+      const targetRoot = rig.root;
+
       const assignZone = (
         zoneMaps: { albedoUrl?: string | null; normalUrl?: string | null; roughnessUrl?: string | null; metallicUrl?: string | null; aoUrl?: string | null },
         match: RegExp,
+        zoneColorHex: string,
       ) => {
         const albedo = loadMap(zoneMaps.albedoUrl, true);
         const normal = loadMap(zoneMaps.normalUrl, false);
@@ -1072,7 +1051,7 @@ export function VrmAvatar({
         const ao = loadMap(zoneMaps.aoUrl, false);
         if (!albedo && !normal && !rough && !metal && !ao && !slots.params) return;
 
-        rig.root.traverse((obj) => {
+        targetRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (!mesh.isMesh) return;
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -1082,29 +1061,35 @@ export function VrmAvatar({
             if (!match.test(lname) || !std) return;
             if (albedo) {
               std.map = albedo;
-              std.color.set("#ffffff");
+            }
+            if (std.color && typeof std.color.set === "function") {
+              // Apply Firestorm Skin Color / Face Detail tint directly onto skin material
+              std.color.set(zoneColorHex);
             }
             if (normal) std.normalMap = normal;
             if (rough) std.roughnessMap = rough;
             if (metal) std.metalnessMap = metal;
             if (ao) std.aoMap = ao;
-            std.roughness = roughnessVal;
-            std.metalness = metallicVal;
+            if ("roughness" in std) std.roughness = style.roughness;
+            if ("metalness" in std) std.metalness = style.metalness;
             std.needsUpdate = true;
           });
         });
       };
       assignZone(
         { ...(slots.pbr?.head ?? {}), albedoUrl: slots.pbr?.head?.albedoUrl ?? slots.headDataUrl },
-        /head|face|neck/,
+        /head|face|neck|skin_head/,
+        style.headColorHex,
       );
       assignZone(
         { ...(slots.pbr?.upper ?? {}), albedoUrl: slots.pbr?.upper?.albedoUrl ?? slots.upperDataUrl },
-        /upper|torso|chest|arm|hand|body/,
+        /upper|torso|chest|arm|hand|body|skin/,
+        style.bodyColorHex,
       );
       assignZone(
         { ...(slots.pbr?.lower ?? {}), albedoUrl: slots.pbr?.lower?.albedoUrl ?? slots.lowerDataUrl },
         /lower|pelvis|hip|leg|foot|feet/,
+        style.bodyColorHex,
       );
     };
 
@@ -1198,519 +1183,45 @@ export function VrmAvatar({
     slBuiltinGroupRef.current.position.y =
       moving && !reducedMotion ? Math.abs(Math.sin(t * (gesture === "run" ? 9.5 : 6.2))) * 0.035 : 0;
   });
-  const smoothedVrmFaceRef = useRef<VrmLiveFaceState>(createEmptyVrmLiveFaceState());
-  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
-  const activeVrmaRef = useRef<boolean>(false);
-  const locomotionMixerRef = useRef<THREE.AnimationMixer | null>(null);
-  const builtinVrmaClipsRef = useRef<Partial<Record<'jump' | 'fly', THREE.AnimationClip>>>({});
-  const activeLocomotionVrmaRef = useRef<'jump' | 'fly' | null>(null);
-
-  // 1. Load VRM 0.x / 1.0 model
-  useEffect(() => {
-    if (!resolvedExternalVrmUrl) {
-      mixerRef.current?.stopAllAction();
-      mixerRef.current = null;
-      activeVrmaRef.current = false;
-      if (vrmRef.current) {
-        VRMUtils.deepDispose(vrmRef.current.scene);
-        vrmRef.current = null;
-      }
-      setVrmInstance(null);
-      if (!useSlBuiltinAvatar) onMetaLoaded?.(null);
-      onNativeWearablesDetected?.([]);
-      onStateChange?.("loaded");
-      return;
-    }
-
-    let cancelled = false;
-    const controller = new AbortController();
-    const loader = new GLTFLoader();
-    const compressedHandles = configureCompressedGltfLoader(loader);
-    loader.register((parser) => new VRMLoaderPlugin(parser));
-
-    const handleParsedGltf = (gltf: { userData: Record<string, unknown> }) => {
-      const loadedVrm = gltf.userData.vrm as VRM | undefined;
-      if (!loadedVrm) {
-        if (!cancelled) {
-          onStateChange?.("failed", "The selected file is not a valid VRM 0.x / 1.0 avatar.");
-        }
-        return;
-      }
-
-      if (cancelled) {
-        VRMUtils.deepDispose(loadedVrm.scene);
-        return;
-      }
-
-      VRMUtils.removeUnnecessaryVertices(loadedVrm.scene);
-      VRMUtils.combineSkeletons(loadedVrm.scene);
-      VRMUtils.rotateVRM0(loadedVrm);
-      if (loadedVrm.meta?.metaVersion === "1") {
-        // VRM 1.0 faces +Z in Three.js; rotate 180deg Y so all avatars face -Z (Rear camera behind, Front camera ahead)
-        loadedVrm.scene.rotation.y = Math.PI;
-      }
-
-      const detectedWearables: VrmNativeWearableMesh[] = [];
-      let meshIdx = 0;
-
-      loadedVrm.scene.traverse((obj) => {
-        obj.frustumCulled = false;
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          const meshId = `${obj.name || "mesh"}#${meshIdx++}`;
-          obj.userData.__worldWearableId = meshId;
-          const category = classifyVrmWearableMesh(obj.name);
-          if (category) {
-            detectedWearables.push({
-              id: meshId,
-              name: obj.name || `Part ${meshIdx}`,
-              category,
-            });
-          }
-        }
-      });
-
-      vrmRef.current = loadedVrm;
-      setVrmInstance(loadedVrm);
-      onMetaLoaded?.(extractVrmMeta(loadedVrm));
-      onNativeWearablesDetected?.(detectedWearables);
-      onStateChange?.("loaded");
-    };
-
-    const parseBuffer = (buffer: ArrayBuffer) => {
-      loader.parse(
-        buffer,
-        "",
-        handleParsedGltf,
-        (parseErr) => {
-          if (cancelled) return;
-          onStateChange?.(
-            "failed",
-            parseErr instanceof Error ? parseErr.message : "Failed to parse VRM file.",
-          );
-        },
-      );
-    };
-
-    const externalUrl = resolvedExternalVrmUrl;
-    if (!externalUrl) return;
-    const isBlobUrl = externalUrl.startsWith("blob:");
-    const cached = !isBlobUrl ? worldAssetCache.get(externalUrl) : null;
-
-    if (cached) {
-      onStateChange?.("loading");
-      parseBuffer(cached);
-    } else {
-      onStateChange?.("loading");
-      fetch(externalUrl, { signal: controller.signal })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(`VRM asset returned HTTP ${response.status}`);
-          }
-          const buffer = await response.arrayBuffer();
-          if (cancelled) return;
-          if (!isBlobUrl) {
-            worldAssetCache.set(externalUrl, buffer);
-          }
-          parseBuffer(buffer);
-        })
-        .catch((error: unknown) => {
-          if (cancelled || (error instanceof Error && error.name === "AbortError")) {
-            onStateChange?.("cancelled");
-            return;
-          }
-          onStateChange?.(
-            "failed",
-            error instanceof Error ? error.message : "Failed to download VRM avatar.",
-          );
-        });
-    }
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      compressedHandles.dispose();
-      mixerRef.current?.stopAllAction();
-      mixerRef.current = null;
-      activeVrmaRef.current = false;
-      if (vrmRef.current) {
-        VRMUtils.deepDispose(vrmRef.current.scene);
-        vrmRef.current = null;
-      }
-      setVrmInstance(null);
-    };
-  }, [resolvedExternalVrmUrl, onMetaLoaded, onNativeWearablesDetected, onStateChange]);
-
-  // 2. Toggle native VRM clothing/accessory mesh visibility (equip / unequip)
-  useEffect(() => {
-    if (!vrmInstance) return;
-    const hiddenSet = new Set(hiddenVrmMeshIds);
-    vrmInstance.scene.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh && obj.userData.__worldWearableId) {
-        const wearableId = obj.userData.__worldWearableId as string;
-        obj.visible = !hiddenSet.has(wearableId);
-      }
-    });
-  }, [vrmInstance, hiddenVrmMeshIds]);
-
-  // 3. Apply outfit material color theme onto clothing meshes of the loaded VRM
-  useEffect(() => {
-    if (!vrmInstance) return;
-    const theme = getOutfitTheme(outfitTheme);
-    const tint = theme.vrmTintHex ? new THREE.Color(theme.vrmTintHex) : null;
-
-    vrmInstance.scene.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const mat of mats) {
-        if (!mat || !("color" in mat)) continue;
-        const coloredMat = mat as THREE.Material & { color: THREE.Color };
-        const nameCheck = `${mesh.name} ${mat.name}`;
-        if (FACE_OR_SKIN_REGEX.test(nameCheck)) continue;
-
-        if (!mat.userData.__origColor) {
-          mat.userData.__origColor = coloredMat.color.clone();
-        }
-        const orig = mat.userData.__origColor as THREE.Color;
-        if (tint) {
-          coloredMat.color.copy(orig).lerp(tint, 0.58);
-        } else {
-          coloredMat.color.copy(orig);
-        }
-      }
-    });
-  }, [vrmInstance, outfitTheme]);
-
-  // 4. Attach 3D modular garments, accessories, and handheld props directly to VRM humanoid bones
-  useEffect(() => {
-    if (!vrmInstance) return;
-    const theme = getOutfitTheme(outfitTheme);
-    const boneTargets = {
-      head: vrmInstance.humanoid?.getNormalizedBoneNode("head"),
-      upperChest:
-        vrmInstance.humanoid?.getNormalizedBoneNode("upperChest") ??
-        vrmInstance.humanoid?.getNormalizedBoneNode("chest"),
-      hips: vrmInstance.humanoid?.getNormalizedBoneNode("hips"),
-      rightHand: vrmInstance.humanoid?.getNormalizedBoneNode("rightHand"),
-      leftHand: vrmInstance.humanoid?.getNormalizedBoneNode("leftHand"),
-      leftFoot: vrmInstance.humanoid?.getNormalizedBoneNode("leftFoot"),
-      rightFoot: vrmInstance.humanoid?.getNormalizedBoneNode("rightFoot"),
-    };
-    const mounted: THREE.Group[] = [];
-
-    for (const accId of accessories) {
-      const spec = getWearableSpec(accId);
-      if (spec?.bone === "feet") {
-        for (const footKey of ["leftFoot", "rightFoot"] as const) {
-          const target = boneTargets[footKey];
-          if (!target) continue;
-          const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
-          target.add(grp);
-          mounted.push(grp);
-        }
-        continue;
-      }
-      const grp = buildAccessoryMeshGroup(accId, theme.primaryColor, theme.accentColor);
-      const target = boneTargets[spec?.bone ?? "head"];
-      if (target) {
-        target.add(grp);
-        mounted.push(grp);
-      }
-    }
-
-    return () => {
-      for (const grp of mounted) {
-        grp.parent?.remove(grp);
-        disposeObject3D(grp);
-      }
-    };
-  }, [vrmInstance, accessories, outfitTheme]);
-
-  // 4b. Preload built-in real VRMA clips (Jump.vrma & Fly.vrma) for loaded VRM
-  useEffect(() => {
-    if (!vrmInstance) {
-      locomotionMixerRef.current?.stopAllAction();
-      locomotionMixerRef.current = null;
-      builtinVrmaClipsRef.current = {};
-      activeLocomotionVrmaRef.current = null;
-      return;
-    }
-
-    let cancelled = false;
-    const mixer = new THREE.AnimationMixer(vrmInstance.scene);
-    locomotionMixerRef.current = mixer;
-
-    const loadBuiltin = async (key: "jump" | "fly", url: string) => {
-      try {
-        let buffer = worldAssetCache.get(url);
-        if (!buffer) {
-          const res = await fetch(url);
-          if (!res.ok) return;
-          buffer = await res.arrayBuffer();
-          worldAssetCache.set(url, buffer);
-        }
-        if (cancelled) return;
-        const loader = new GLTFLoader();
-        loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-        loader.parse(buffer, "", (gltf) => {
-          if (cancelled) return;
-          const anims = gltf.userData.vrmAnimations as VRMAnimation[] | undefined;
-          const first = anims?.[0];
-          if (!first) return;
-          builtinVrmaClipsRef.current[key] = createVRMAnimationClip(first, vrmInstance);
-        });
-      } catch {
-        // Fallback silently to procedural jump/fly pose if offline/unavailable
-      }
-    };
-
-    void loadBuiltin("jump", builtinJumpVrmaUrl);
-    void loadBuiltin("fly", builtinFlyVrmaUrl);
-
-    return () => {
-      cancelled = true;
-      mixer.stopAllAction();
-      locomotionMixerRef.current = null;
-      builtinVrmaClipsRef.current = {};
-      activeLocomotionVrmaRef.current = null;
-    };
-  }, [vrmInstance]);
-
-  // 5. Load external VRMA (.vrma) animation clip onto the loaded VRM
-  useEffect(() => {
-    if (!vrmaUrl || !vrmInstance) {
-      mixerRef.current?.stopAllAction();
-      mixerRef.current = null;
-      activeVrmaRef.current = false;
-      if (!vrmaUrl) {
-        onVrmaStateChange?.("loaded", undefined);
-      }
-      return;
-    }
-
-    let cancelled = false;
-    const controller = new AbortController();
-    const loader = new GLTFLoader();
-    loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-
-    const applyParsedVrma = (gltf: { userData: Record<string, unknown> }) => {
-      const animations = gltf.userData.vrmAnimations as VRMAnimation[] | undefined;
-      const firstAnim = animations?.[0];
-      if (!firstAnim) {
-        if (!cancelled) {
-          onVrmaStateChange?.("failed", undefined, "File does not contain a valid VRM Animation (.vrma) track.");
-        }
-        return;
-      }
-      if (cancelled) return;
-
-      const clip = createVRMAnimationClip(firstAnim, vrmInstance);
-      const mixer = new THREE.AnimationMixer(vrmInstance.scene);
-      const action = mixer.clipAction(clip);
-      action.reset().fadeIn(0.25).play();
-
-      mixerRef.current = mixer;
-      activeVrmaRef.current = true;
-      onVrmaStateChange?.("loaded", clip.name || "VRMA Clip");
-    };
-
-    const parseVrmaBuffer = (buffer: ArrayBuffer) => {
-      loader.parse(
-        buffer,
-        "",
-        applyParsedVrma,
-        (parseErr) => {
-          if (cancelled) return;
-          onVrmaStateChange?.(
-            "failed",
-            undefined,
-            parseErr instanceof Error ? parseErr.message : "Failed to parse .vrma animation.",
-          );
-        },
-      );
-    };
-
-    const isBlobUrl = vrmaUrl.startsWith("blob:");
-    const cached = !isBlobUrl ? worldAssetCache.get(vrmaUrl) : null;
-
-    if (cached) {
-      onVrmaStateChange?.("loading");
-      parseVrmaBuffer(cached);
-    } else {
-      onVrmaStateChange?.("loading");
-      fetch(vrmaUrl, { signal: controller.signal })
-        .then(async (response) => {
-          if (!response.ok) {
-            throw new Error(`VRMA asset returned HTTP ${response.status}`);
-          }
-          const buffer = await response.arrayBuffer();
-          if (cancelled) return;
-          if (!isBlobUrl) {
-            worldAssetCache.set(vrmaUrl, buffer);
-          }
-          parseVrmaBuffer(buffer);
-        })
-        .catch((error: unknown) => {
-          if (cancelled || (error instanceof Error && error.name === "AbortError")) {
-            onVrmaStateChange?.("cancelled");
-            return;
-          }
-          onVrmaStateChange?.(
-            "failed",
-            undefined,
-            error instanceof Error ? error.message : "Failed to download VRMA animation.",
-          );
-        });
-    }
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      mixerRef.current?.stopAllAction();
-      mixerRef.current = null;
-      activeVrmaRef.current = false;
-    };
-  }, [vrmaUrl, vrmInstance, onVrmaStateChange]);
-
   useFrame((state, delta) => {
-    const vrm = vrmRef.current;
-    if (!vrm) {
-      if (makehumanRigRef.current) {
-        applyMakeHumanSlAnimationFrame(
-          makehumanRigRef.current,
-          gesture,
-          getSlGestureElapsed(state.clock.elapsedTime),
-          reducedMotion,
-          Math.min(1, delta * 14),
-        );
-      }
-      return;
+    if (makehumanRigRef.current) {
+      applyMakeHumanSlAnimationFrame(
+        makehumanRigRef.current,
+        gesture,
+        getSlGestureElapsed(state.clock.elapsedTime),
+        reducedMotion,
+        Math.min(1, delta * 14),
+      );
     }
-    const clampedDelta = Math.min(delta, 0.1);
-
-    if (activeVrmaRef.current && mixerRef.current) {
-      if (vrmaPlaying) {
-        mixerRef.current.update(clampedDelta);
-      }
-      const exprManager = vrm.expressionManager;
-      if (exprManager) {
-        const blink = reducedMotion ? 0 : computeAutoBlinkWeight(state.clock.elapsedTime);
-        exprManager.setValue("blink", blink);
-      }
-    } else if (
-      (gesture === "jump" || gesture === "fly") &&
-      locomotionMixerRef.current &&
-      builtinVrmaClipsRef.current[gesture]
-    ) {
-      const mixer = locomotionMixerRef.current;
-      if (activeLocomotionVrmaRef.current !== gesture) {
-        mixer.stopAllAction();
-        const clip = builtinVrmaClipsRef.current[gesture]!;
-        const action = mixer.clipAction(clip);
-        action.reset();
-        if (gesture === "jump") {
-          action.setLoop(THREE.LoopOnce, 1);
-          action.clampWhenFinished = true;
-          action.timeScale = 1.25;
-        } else {
-          action.setLoop(THREE.LoopRepeat, Infinity);
-          action.timeScale = 1.0;
-        }
-        action.fadeIn(0.1).play();
-        activeLocomotionVrmaRef.current = gesture;
-      }
-      mixer.update(clampedDelta);
-      const exprManager = vrm.expressionManager;
-      if (exprManager) {
-        const blink = reducedMotion ? 0 : computeAutoBlinkWeight(state.clock.elapsedTime);
-        exprManager.setValue("blink", blink);
-      }
-    } else {
-      if (activeLocomotionVrmaRef.current) {
-        locomotionMixerRef.current?.stopAllAction();
-        activeLocomotionVrmaRef.current = null;
-      }
-      applyVrmProceduralFrame(vrm, gesture, expression, state.clock.elapsedTime, reducedMotion, clampedDelta);
-    }
-
-    if (gesture === "fly" && activeLocomotionVrmaRef.current !== "fly") {
-      const headBone = vrm.humanoid?.getNormalizedBoneNode("head");
-      if (headBone) {
-        headBone.rotation.x += 1.05;
-      }
-    }
-    if (liveFaceStateRef) {
-      // 0.35s-0.45s smooth release lerp back to idle, crisp tracking when active
-      const speed = liveFaceStateRef.current.activeWeight > 0.5 ? 14 : 6.5;
-      lerpVrmFaceState(smoothedVrmFaceRef.current, liveFaceStateRef.current, Math.min(1, clampedDelta * speed));
-      const f = smoothedVrmFaceRef.current;
-      if (f.activeWeight > 0.01) {
-        const em = vrm.expressionManager;
-        if (em) {
-          em.setValue("happy", f.happy * f.activeWeight);
-          em.setValue("aa", f.aa * f.activeWeight);
-          em.setValue("ou", f.ou * f.activeWeight);
-          em.setValue("blinkLeft", f.blinkLeft * f.activeWeight);
-          em.setValue("blinkRight", f.blinkRight * f.activeWeight);
-          em.setValue("surprised", f.surprised * f.activeWeight);
-          em.setValue("angry", f.angry * f.activeWeight);
-        }
-        const headBone = vrm.humanoid?.getNormalizedBoneNode("head");
-        if (headBone) {
-          headBone.rotation.x += f.headPitch * f.activeWeight;
-          headBone.rotation.y += f.headYaw * f.activeWeight;
-          headBone.rotation.z += f.headRoll * f.activeWeight;
-        }
-      }
-    }
-
-    vrm.update(clampedDelta);
   });
 
-  useEffect(() => {
-    if (!vrmInstance) return;
-    applyAvatarRenderStyleToScene(vrmInstance.scene, avatarStyle);
-    applyAnimeBeautyProportionsToVrm(vrmInstance, Boolean(avatarStyle.animeBeautyFilter), avatarStyle.styleStrength ?? 1.0);
-  }, [vrmInstance, avatarStyle]);
-
-  if (!vrmInstance) {
-    if (makehumanBodyId && makehumanGroup && makehumanRig) {
-      return (
-        <group name="MakeHumanAvatarRoot" rotation={[0, Math.PI, 0]} userData={{ isAvatar: true }}>
-          <primitive object={makehumanRig.root} />
-          <primitive object={makehumanGroup} />
-          {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
-        </group>
-      );
-    }
-    if (useSlBuiltinAvatar && ruthMaxRig) {
-      return (
-        <group ref={slBuiltinGroupRef} name="SlBuiltinAvatarRoot" userData={{ isAvatar: true }}>
-          <primitive object={ruthMaxRig.root} />
-          {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
-        </group>
-      );
-    }
+  if (makehumanBodyId && makehumanGroup && makehumanRig) {
     return (
-      <DefaultHumanoidAvatar
-        gesture={gesture}
-        expression={expression}
-        outfitTheme={outfitTheme}
-        baseOutfitEquipped={baseOutfitEquipped}
-        accessories={accessories}
-        reducedMotion={reducedMotion}
-        avatarStyle={avatarStyle}
-        liveFaceStateRef={liveFaceStateRef}
-      />
+      <group name="MakeHumanAvatarRoot" rotation={[0, Math.PI, 0]} userData={{ isAvatar: true }}>
+        <primitive object={makehumanRig.root} />
+        <primitive object={makehumanGroup} />
+        {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
+      </group>
     );
   }
-
+  if (useSlBuiltinAvatar && ruthMaxRig) {
+    return (
+      <group ref={slBuiltinGroupRef} name="SlBuiltinAvatarRoot" userData={{ isAvatar: true }}>
+        <primitive object={ruthMaxRig.root} />
+        {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
+      </group>
+    );
+  }
   return (
-    <group name="VrmAvatarRoot" userData={{ isAvatar: true }}>
-      <primitive object={vrmInstance.scene} />
-      {makehumanWearablesGroup && <primitive object={makehumanWearablesGroup} />}
-    </group>
+    <DefaultHumanoidAvatar
+      gesture={gesture}
+      expression={expression}
+      outfitTheme={outfitTheme}
+      baseOutfitEquipped={baseOutfitEquipped}
+      accessories={accessories}
+      reducedMotion={reducedMotion}
+      avatarStyle={avatarStyle}
+      liveFaceStateRef={liveFaceStateRef}
+    />
   );
 }

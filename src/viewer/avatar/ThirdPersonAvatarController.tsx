@@ -30,8 +30,6 @@ export interface ThirdPersonAvatarControllerProps {
   avatarPosRef?: MutableRefObject<THREE.Vector3>;
   sampleGroundHeight?: (x: number, z: number) => number;
   vrmUrl?: string | null;
-  vrmaUrl?: string | null;
-  vrmaPlaying?: boolean;
   outfitTheme?: OutfitThemeId;
   accessories?: AvatarAccessoryId[];
   manualGesture: AvatarGesturePreset;
@@ -41,7 +39,6 @@ export interface ThirdPersonAvatarControllerProps {
   onInteract?: (target: ScenePrimitiveSpec) => void;
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
   onVrmStateChange?: (state: AssetLoadState, error?: string) => void;
-  onVrmaStateChange?: (state: AssetLoadState, clipName?: string, error?: string) => void;
 }
 
 type InputFlags = Record<Exclude<MovementAction, "interact">, boolean>;
@@ -66,7 +63,7 @@ const TURN_SPEED = 2.0;
 
 /**
  * Third-person Avatar controller with smooth follow camera, terrain-following feet,
- * WASD movement, ArrowLeft/ArrowRight rotation, AABB obstacle sliding, and VRM/Outfit/VRMA support.
+ * WASD movement, ArrowLeft/ArrowRight rotation, AABB obstacle sliding, and SL/MakeHuman avatar support.
  */
 export function ThirdPersonAvatarController({
   active,
@@ -76,8 +73,6 @@ export function ThirdPersonAvatarController({
   avatarPosRef,
   sampleGroundHeight,
   vrmUrl,
-  vrmaUrl,
-  vrmaPlaying = true,
   outfitTheme = "original",
   accessories = [],
   manualGesture,
@@ -87,7 +82,6 @@ export function ThirdPersonAvatarController({
   onInteract,
   onMetaLoaded,
   onVrmStateChange,
-  onVrmaStateChange,
 }: ThirdPersonAvatarControllerProps) {
   const { camera } = useThree();
   const avatarGroupRef = useRef<THREE.Group>(null);
@@ -233,8 +227,6 @@ export function ThirdPersonAvatarController({
     >
       <VrmAvatar
         vrmUrl={vrmUrl}
-        vrmaUrl={vrmaUrl}
-        vrmaPlaying={vrmaPlaying}
         outfitTheme={outfitTheme}
         accessories={accessories}
         gesture={activeGesture}
@@ -242,7 +234,6 @@ export function ThirdPersonAvatarController({
         reducedMotion={reducedMotion}
         onMetaLoaded={onMetaLoaded}
         onStateChange={onVrmStateChange}
-        onVrmaStateChange={onVrmaStateChange}
       />
     </group>
   );

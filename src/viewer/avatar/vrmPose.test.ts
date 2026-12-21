@@ -1,20 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeAutoBlinkWeight, computeProceduralPose } from "./vrmPose";
-import { validateVrmaFile, validateVrmFile } from "./vrmUtils";
 
-describe("VRM & VRMA Avatar utilities & procedural pose", () => {
-  it("validates .vrm extension and size budget", () => {
-    expect(validateVrmFile("hero.vrm", 4 * 1024 * 1024)).toEqual({ valid: true });
-    expect(validateVrmFile("model.glb", 1024).valid).toBe(false);
-    expect(validateVrmFile("huge.vrm", 40 * 1024 * 1024, 25).valid).toBe(false);
-  });
-
-  it("validates .vrma external animation extension and size budget", () => {
-    expect(validateVrmaFile("dance.vrma", 512 * 1024)).toEqual({ valid: true });
-    expect(validateVrmaFile("dance.fbx", 1024).valid).toBe(false);
-    expect(validateVrmaFile("huge.vrma", 20 * 1024 * 1024, 10).valid).toBe(false);
-  });
-
+describe("Avatar procedural pose & blink utilities", () => {
   it("computes distinct poses for idle, walk, run, wave, and bow", () => {
     const idle = computeProceduralPose("idle", 0);
     const walk = computeProceduralPose("walk", 0.25);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { t } from "../../i18n";
-import { SlShapeEditorPanel, SlSkinEditorPanel } from "../avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel } from "../avatar/SlShapeAndSkinEditor";
 import {
   createInventoryFolder,
   downloadUnifiedInventoryAsset,
@@ -145,10 +145,20 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
         <button type="button" className="filter" onClick={() => setSelectedFolder(null)}>{t("Inventory")}</button>
         {selected && <span className="muted" style={{ fontSize: 11 }}> / {folderPath(selected, folders)}</span>}
         <span style={{ flex: 1 }} />
-        <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => setAppearanceModal("shape")}>
+        <button
+          type="button"
+          className="filter"
+          style={{ fontSize: 11 }}
+          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_APPEARANCE_FLOATER_EVENT, { detail: { mode: "shape" } }))}
+        >
           Edit Shape
         </button>
-        <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => setAppearanceModal("skin")}>
+        <button
+          type="button"
+          className="filter"
+          style={{ fontSize: 11 }}
+          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_APPEARANCE_FLOATER_EVENT, { detail: { mode: "skin" } }))}
+        >
           Edit Skin
         </button>
         <button type="button" className="filter" onClick={() => void refresh()} disabled={loading}>{t("Refresh")}</button>

@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
-import { SlShapeEditorPanel, SlSkinEditorPanel } from "./avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -833,6 +833,26 @@ export function ViewerRuntime({
   const [selfProfileOpen, setSelfProfileOpen] = useState(false);
   const [selfBodyEditorOpen, setSelfBodyEditorOpen] = useState(false);
   const [pieAppearanceModal, setPieAppearanceModal] = useState<"shape" | "skin" | null>(null);
+  const openFirestormAppearance = useCallback((mode: "shape" | "skin") => {
+    setPieAppearanceModal(mode);
+    showroomStore.setPoseStandActive(true);
+    setAvatarGesture("idle");
+    setSlCameraMode("follow");
+    setFollowPreset("front");
+  }, []);
+  const closeFirestormAppearance = useCallback(() => {
+    setPieAppearanceModal(null);
+    showroomStore.setPoseStandActive(false);
+    setFollowPreset("rear");
+  }, []);
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const mode = (event as CustomEvent<{ mode?: "shape" | "skin" }>).detail?.mode;
+      if (mode === "shape" || mode === "skin") openFirestormAppearance(mode);
+    };
+    window.addEventListener(OPEN_APPEARANCE_FLOATER_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_APPEARANCE_FLOATER_EVENT, onOpen);
+  }, [openFirestormAppearance]);
   const [selfAvatarPhoto, setSelfAvatarPhoto] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -1258,11 +1278,6 @@ export function ViewerRuntime({
   );
   const [sleepMode, setSleepMode] = useState(false);
   const [vrmUrl, setVrmUrl] = useState<string | null>(defaultVrmUrl);
-  const [vrmaUrl, setVrmaUrl] = useState<string | null>(null);
-  const [, setVrmaClipName] = useState<string | null>(null);
-  const [, setVrmaLoadState] = useState<AssetLoadState>("loaded");
-  const [, setVrmaError] = useState<string | null>(null);
-  const [vrmaPlaying, setVrmaPlaying] = useState(true);
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>(initialPrefs?.outfitTheme ?? "original");
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
   const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(() => {
@@ -1274,7 +1289,6 @@ export function ViewerRuntime({
   });
   const [nativeWearables, setNativeWearables] = useState<VrmNativeWearableMesh[]>([]);
   const [hiddenVrmMeshIds, setHiddenVrmMeshIds] = useState<string[]>([]);
-  const vrmaBlobUrlRef = useRef<string | null>(null);
   const [, setVrmMeta] = useState<VrmMetaSummary | null>(null);
   const [, setVrmLoadState] = useState<AssetLoadState>("loaded");
   const [, setVrmError] = useState<string | null>(null);
@@ -2199,10 +2213,7 @@ export function ViewerRuntime({
         URL.revokeObjectURL(blobUrlRef.current);
         blobUrlRef.current = null;
       }
-      if (vrmaBlobUrlRef.current) {
-        URL.revokeObjectURL(vrmaBlobUrlRef.current);
-        vrmaBlobUrlRef.current = null;
-      }
+
       for (let i = 0; i < layerBlobUrlsRef.current.length; i++) {
         if (layerBlobUrlsRef.current[i]) {
           URL.revokeObjectURL(layerBlobUrlsRef.current[i]!);
@@ -2251,29 +2262,7 @@ export function ViewerRuntime({
 
   const handleVrmState = useCallback((state: AssetLoadState, error?: string) => {
     setVrmLoadState(state);
-    setVrmError(state === "failed" ? (error ?? "Failed to load VRM avatar.") : null);
-  }, []);
-
-  const handleSelectLocalVrm = useCallback((file: File) => {
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current);
-    }
-    const nextUrl = URL.createObjectURL(file);
-    blobUrlRef.current = nextUrl;
-    setVrmError(null);
-    setVrmUrl(nextUrl);
-    setFavorites((prev) => [
-      {
-        id: `fav-body-local-${Date.now().toString(36)}`,
-        category: "body",
-        name: file.name.replace(/\.vrm$/i, ""),
-        subtitle: "本地上传 VRM 身体",
-        vrmUrl: nextUrl,
-      },
-      ...prev.filter((i) => i.category !== "body" || i.vrmUrl !== nextUrl),
-    ]);
-    setSlCameraMode("follow");
-    setFollowPreset("front");
+    setVrmError(state === "failed" ? (error ?? "Failed to load avatar.") : null);
   }, []);
 
   const handleSelectVrmUrl = useCallback((url: string) => {
@@ -2293,29 +2282,17 @@ export function ViewerRuntime({
       );
       return;
     }
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current);
-      blobUrlRef.current = null;
+    if (url.startsWith("makehuman://")) {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+      showroomStore.setActiveRig("makehuman");
+      setVrmError(null);
+      setVrmUrl(url);
+      setSlCameraMode("follow");
+      setFollowPreset("front");
     }
-    showroomStore.setActiveRig("vrm");
-    setVrmError(null);
-    setVrmUrl(url);
-    setFavorites((prev) => {
-      if (prev.some((i) => i.category === "body" && i.vrmUrl === url)) return prev;
-      const tail = url.split("/").pop()?.replace(/\.vrm$/i, "") || "自定义 VRM";
-      return [
-        {
-          id: `fav-body-url-${Date.now().toString(36)}`,
-          category: "body",
-          name: tail,
-          subtitle: "外部 URL VRM 身体",
-          vrmUrl: url,
-        },
-        ...prev,
-      ];
-    });
-    setSlCameraMode("follow");
-    setFollowPreset("front");
   }, []);
 
   const handleResetVrm = useCallback(() => {
@@ -2323,16 +2300,9 @@ export function ViewerRuntime({
       URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = null;
     }
-    if (vrmaBlobUrlRef.current) {
-      URL.revokeObjectURL(vrmaBlobUrlRef.current);
-      vrmaBlobUrlRef.current = null;
-    }
     setVrmUrl(null);
     setVrmMeta(null);
     setVrmError(null);
-    setVrmaUrl(null);
-    setVrmaClipName(null);
-    setVrmaError(null);
   }, []);
 
   const handleToggleAccessory = useCallback((id: AvatarAccessoryId) => {
@@ -2366,35 +2336,7 @@ export function ViewerRuntime({
     setInteractionNotice("已一键卸下全部可穿戴服装与道具");
   }, [nativeWearables]);
 
-  const handleVrmaState = useCallback((state: AssetLoadState, clipName?: string, error?: string) => {
-    setVrmaLoadState(state);
-    if (clipName !== undefined) setVrmaClipName(clipName);
-    setVrmaError(state === "failed" ? (error ?? "Failed to load VRMA animation.") : null);
-  }, []);
 
-  const handleSelectLocalVrma = useCallback((file: File) => {
-    if (vrmaBlobUrlRef.current) {
-      URL.revokeObjectURL(vrmaBlobUrlRef.current);
-    }
-    const nextUrl = URL.createObjectURL(file);
-    vrmaBlobUrlRef.current = nextUrl;
-    setVrmaError(null);
-    setVrmaPlaying(true);
-    setVrmaUrl(nextUrl);
-  }, []);
-
-  const handleClearVrma = useCallback(() => {
-    if (vrmaBlobUrlRef.current) {
-      URL.revokeObjectURL(vrmaBlobUrlRef.current);
-      vrmaBlobUrlRef.current = null;
-    }
-    setVrmaUrl(null);
-    setVrmaClipName(null);
-    setVrmaError(null);
-  }, []);
-  void handleSelectLocalVrm;
-  void handleSelectLocalVrma;
-  void handleClearVrma;
 
   const handleObjectInteraction = useCallback(
     (spec: ScenePrimitiveSpec) => {
@@ -2428,7 +2370,7 @@ export function ViewerRuntime({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (pieAppearanceModal) {
-        setPieAppearanceModal(null);
+        closeFirestormAppearance();
         return;
       }
       if (shortcutsOpen) {
@@ -3407,7 +3349,7 @@ export function ViewerRuntime({
     (person: DirectoryPerson) => {
       if (person.vrmUrl) {
         handleSelectVrmUrl(person.vrmUrl);
-        setInteractionNotice(`已试穿 ${person.name} 同款 VRM 形象`);
+        setInteractionNotice(`已试穿 ${person.name} 同款形象`);
       }
     },
     [handleSelectVrmUrl],
@@ -4485,8 +4427,6 @@ export function ViewerRuntime({
               vrmUrl={vrmUrl}
               useSlBuiltinAvatar={true}
               ruthMaxVariant={ruthMaxVariant}
-              vrmaUrl={vrmaUrl}
-              vrmaPlaying={vrmaPlaying}
               outfitTheme={outfitTheme}
               baseOutfitEquipped={baseOutfitEquipped}
               accessories={accessories}
@@ -4529,7 +4469,6 @@ export function ViewerRuntime({
               onMetaLoaded={setVrmMeta}
               onNativeWearablesDetected={handleNativeWearablesDetected}
               onVrmStateChange={handleVrmState}
-              onVrmaStateChange={handleVrmaState}
             />
 
             {showHud && (
@@ -5160,10 +5099,10 @@ export function ViewerRuntime({
                     setInteractionNotice("🔍 已进入 Alt-Zoom 聚焦模式（按 Esc 复位）");
                     break;
                   case "editShape":
-                    setPieAppearanceModal("shape");
+                    openFirestormAppearance("shape");
                     break;
                   case "editSkin":
-                    setPieAppearanceModal("skin");
+                    openFirestormAppearance("skin");
                     break;
                   case "hoverHeight":
                   case "editClothing":
@@ -5358,7 +5297,10 @@ export function ViewerRuntime({
                     setSelfProfileOpen(true);
                     break;
                   case "me.appearance.shape":
-                    setSelfBodyEditorOpen(true);
+                    openFirestormAppearance("shape");
+                    break;
+                  case "me.appearance.skin":
+                    openFirestormAppearance("skin");
                     break;
                   case "me.appearance.outfit":
                     setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
@@ -5598,10 +5540,6 @@ export function ViewerRuntime({
                     showroomStore.setRuthMaxVariant("maxwell");
                     setVrmUrl(null);
                     setInteractionNotice("🧍 已切换为 RuthAndRoth/Maxwell 男性变体 (SL Bento)");
-                    break;
-                  case "adv.rig.vrm":
-                    showroomStore.setActiveRig("vrm");
-                    setInteractionNotice("🧍 Avatar 驱动已切换：VRM 0.x / 1.0（已完整保留）");
                     break;
                   case "adv.stats":
                     showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
@@ -7877,40 +7815,79 @@ export function ViewerRuntime({
       )}
 
       {pieAppearanceModal && (
-        <div
+        <aside
           role="dialog"
-          aria-modal="true"
+          aria-modal="false"
           aria-label={pieAppearanceModal === "shape" ? "Editing Shape" : "Editing Skin"}
-          onClick={() => setPieAppearanceModal(null)}
           style={{
             position: "fixed",
-            inset: 0,
+            top: 62,
+            left: 14,
             zIndex: 1450,
-            background: "rgba(9, 10, 20, 0.52)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
+            width: "min(360px, calc(100vw - 28px))",
+            maxHeight: "calc(100vh - 118px)",
+            overflowY: "auto",
+            borderRadius: 10,
+            background: "#1e1e1c",
+            border: "1px solid #52524c",
+            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.55)",
           }}
         >
           <div
-            onClick={(event) => event.stopPropagation()}
-            style={{ width: "100%", maxWidth: 420, maxHeight: "90vh", overflowY: "auto", position: "relative" }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 6,
+              padding: "6px 8px",
+              background: "#2c2c28",
+              borderBottom: "1px solid #4a4a45",
+            }}
           >
+            <div style={{ display: "flex", gap: 4 }}>
+              <button
+                type="button"
+                onClick={() => setPieAppearanceModal("shape")}
+                style={{
+                  fontSize: 11,
+                  padding: "3px 9px",
+                  borderRadius: 4,
+                  border: pieAppearanceModal === "shape" ? "1px solid #8ea1e1" : "1px solid #52524c",
+                  background: pieAppearanceModal === "shape" ? "#5d69a8" : "#383834",
+                  color: "#ffffff",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Edit Shape
+              </button>
+              <button
+                type="button"
+                onClick={() => setPieAppearanceModal("skin")}
+                style={{
+                  fontSize: 11,
+                  padding: "3px 9px",
+                  borderRadius: 4,
+                  border: pieAppearanceModal === "skin" ? "1px solid #8ea1e1" : "1px solid #52524c",
+                  background: pieAppearanceModal === "skin" ? "#5d69a8" : "#383834",
+                  color: "#ffffff",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Edit Skin
+              </button>
+            </div>
             <button
               type="button"
-              onClick={() => setPieAppearanceModal(null)}
+              onClick={closeFirestormAppearance}
               aria-label="关闭编辑窗口"
               style={{
-                position: "absolute",
-                top: 8,
-                right: 8,
-                zIndex: 10,
-                width: 26,
-                height: 26,
-                borderRadius: 999,
-                border: "1px solid rgba(148,163,184,0.35)",
-                background: "#1e293b",
+                width: 24,
+                height: 24,
+                borderRadius: 4,
+                border: "1px solid #52524c",
+                background: "#383834",
                 color: "#f8fafc",
                 cursor: "pointer",
                 fontSize: 14,
@@ -7919,9 +7896,9 @@ export function ViewerRuntime({
             >
               ×
             </button>
-            {pieAppearanceModal === "shape" ? <SlShapeEditorPanel /> : <SlSkinEditorPanel />}
           </div>
-        </div>
+          {pieAppearanceModal === "shape" ? <SlShapeEditorPanel /> : <SlSkinEditorPanel />}
+        </aside>
       )}
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

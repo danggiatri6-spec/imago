@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export type UserRole = "creator" | "player";
 export type DevicePlatform = "desktop" | "mobile";
-export type AvatarRigType = "sl-bento" | "vrm" | "makehuman";
+export type AvatarRigType = "sl-bento" | "makehuman";
 export type RuthMaxVariant = "max" | "maxine" | "maxwell";
 
 export type ShowroomBoothId =

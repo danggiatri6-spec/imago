@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_SL_SHAPE,
   SHAPE_TABS,
   SKIN_PARAM_TABS,
+  computeSlAppearanceRigMetrics,
+  computeSlSkinVisualStyle,
   getVisibleShapeSliders,
   parseFirestormShapeXml,
 } from "./SlShapeAndSkinEditor";
@@ -59,5 +62,20 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
       height: 72,
       pectorals: 35,
     });
+  });
+
+  it("drives live 3D skin tint and rig metrics from Firestorm sliders", () => {
+    const light = computeSlSkinVisualStyle({ pigment: 0, ruddiness: 0, rainbowColor: 0, rosyComplexion: 0 });
+    const dark = computeSlSkinVisualStyle({ pigment: 90, ruddiness: 40, rainbowColor: 0, rosyComplexion: 80 });
+    const rainbow = computeSlSkinVisualStyle({ pigment: 20, rainbowColor: 75 });
+    expect(light.bodyColorHex).not.toBe(dark.bodyColorHex);
+    expect(dark.headColorHex).not.toBe(dark.bodyColorHex);
+    expect(rainbow.bodyColorHex).not.toBe(light.bodyColorHex);
+
+    const bowLegged = computeSlAppearanceRigMetrics({ ...DEFAULT_SL_SHAPE, kneeAngle: 100, torsoMuscles: 95 });
+    const knockKneed = computeSlAppearanceRigMetrics({ ...DEFAULT_SL_SHAPE, kneeAngle: 0, torsoMuscles: 10 });
+    expect(bowLegged.kneeAngleZ).toBeGreaterThan(0);
+    expect(knockKneed.kneeAngleZ).toBeLessThan(0);
+    expect(bowLegged.armThickness).toBeGreaterThan(knockKneed.armThickness);
   });
 });

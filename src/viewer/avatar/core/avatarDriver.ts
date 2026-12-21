@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { AvatarRigType } from "../../store/useShowroomStore";
 
-/** Canonical humanoid bone IDs shared across SL Bento, VRM, and MakeHuman rigs */
+/** Canonical humanoid bone IDs shared across SL Bento and MakeHuman rigs */
 export type CanonicalBoneId =
   | "pelvis"
   | "spine"
@@ -33,7 +33,7 @@ export type AttachmentSlotId =
   | "rightFoot";
 
 export interface SkinLayerBundle {
-  uvStandard: "sl-bom" | "makehuman-2020" | "vrm-atlas";
+  uvStandard: "sl-bom" | "makehuman-2020";
   albedoLayers: string[];
   normalMapUrl?: string;
   roughnessMapUrl?: string;
@@ -57,7 +57,7 @@ export interface IAvatarDriver {
 
   /** Shared parametric body-shape interface for SL Shape XML/sliders and MakeHuman Targets */
   applyShapeParams?(params: Record<string, number>): void;
-  /** Shared BOM / MakeSkin / VRM PBR skin replacement channel */
+  /** Shared BOM / MakeSkin PBR skin replacement channel */
   applySkinTextures?(bundle: SkinLayerBundle): Promise<void>;
 
   update(deltaSeconds: number): void;
@@ -115,7 +115,6 @@ export interface AvatarRigCapabilitySummary {
   label: string;
   uvStandard: SkinLayerBundle["uvStandard"];
   supportsBomSkin: boolean;
-  supportsVrma: boolean;
   supportsMakeHumanTargets: boolean;
 }
 
@@ -125,15 +124,6 @@ export const AVATAR_RIG_CAPABILITIES: Record<AvatarRigType, AvatarRigCapabilityS
     label: "Bento · RuthAndRoth/Max",
     uvStandard: "sl-bom",
     supportsBomSkin: true,
-    supportsVrma: false,
-    supportsMakeHumanTargets: false,
-  },
-  vrm: {
-    rigType: "vrm",
-    label: "VRM 0.x/1.0",
-    uvStandard: "vrm-atlas",
-    supportsBomSkin: false,
-    supportsVrma: true,
     supportsMakeHumanTargets: false,
   },
   makehuman: {
@@ -141,7 +131,6 @@ export const AVATAR_RIG_CAPABILITIES: Record<AvatarRigType, AvatarRigCapabilityS
     label: "MakeHuman (Ready)",
     uvStandard: "makehuman-2020",
     supportsBomSkin: false,
-    supportsVrma: false,
     supportsMakeHumanTargets: true,
   },
 };

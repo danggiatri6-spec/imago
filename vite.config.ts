@@ -17,9 +17,6 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/@pixiv/three-vrm")) {
-            return "three-vrm";
-          }
           if (id.includes("node_modules/@react-three/")) {
             return "r3f-ecosystem";
           }

@@ -3,6 +3,7 @@ import type { UserRole } from "../store/useShowroomStore";
 export type SlActionId =
   | "me.profile"
   | "me.appearance.shape"
+  | "me.appearance.skin"
   | "me.appearance.outfit"
   | "me.appearance.myOutfit"
   | "me.appearance.hover"
@@ -52,7 +53,6 @@ export type SlActionId =
   | "adv.rig.slBento"
   | "adv.rig.maxine"
   | "adv.rig.maxwell"
-  | "adv.rig.vrm"
   | "adv.rig.makehuman"
   | "adv.stats"
   | "adv.mobileMode"
@@ -110,7 +110,8 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "Avatar 化身",
     children: [
       { id: "av-profile", label: "个人资料 Profile", actionId: "me.profile" },
-      { id: "av-shape", label: "外观 Appearance…", actionId: "me.appearance.shape" },
+      { id: "av-shape", label: "编辑体型 Edit Shape…", actionId: "me.appearance.shape" },
+      { id: "av-skin", label: "编辑皮肤 Edit Skin…", actionId: "me.appearance.skin" },
       { id: "av-movement", label: "移动控制 Movement Controls…", actionId: "me.movement.controls" },
       { id: "av-camera", label: "相机控制 Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
       { id: "av-prefs", label: "偏好设置 Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },

@@ -13,8 +13,6 @@
     "sync:ruth-max": "node scripts/sync-ruth-max.mjs"
   },
   "dependencies": {
-    "@pixiv/three-vrm": "^3.6.1",
-    "@pixiv/three-vrm-animation": "^3.6.1",
     "@react-three/drei": "^9.120.8",
     "@react-three/fiber": "^8.17.10",
     "react": "^18.3.1",

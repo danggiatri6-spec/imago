@@ -1,5 +1,28 @@
-import type { VRM, VRMExpressionPresetName, VRMHumanBoneName } from "@pixiv/three-vrm";
-import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
+import type { AvatarGesturePreset } from "../../types";
+
+export type HumanoidBoneName =
+  | "hips"
+  | "spine"
+  | "chest"
+  | "upperChest"
+  | "neck"
+  | "head"
+  | "leftEye"
+  | "rightEye"
+  | "leftShoulder"
+  | "leftUpperArm"
+  | "leftLowerArm"
+  | "leftHand"
+  | "rightShoulder"
+  | "rightUpperArm"
+  | "rightLowerArm"
+  | "rightHand"
+  | "leftUpperLeg"
+  | "leftLowerLeg"
+  | "leftFoot"
+  | "rightUpperLeg"
+  | "rightLowerLeg"
+  | "rightFoot";
 
 export interface BoneEulerPose {
   x: number;
@@ -7,16 +30,7 @@ export interface BoneEulerPose {
   z: number;
 }
 
-export type HumanoidPoseMap = Partial<Record<VRMHumanBoneName, BoneEulerPose>>;
-
-const EXPRESSION_PRESETS: readonly AvatarExpressionPreset[] = [
-  "neutral",
-  "happy",
-  "angry",
-  "sad",
-  "relaxed",
-  "surprised",
-];
+export type HumanoidPoseMap = Partial<Record<HumanoidBoneName, BoneEulerPose>>;
 
 /**
  * Computes a smooth procedural humanoid pose for VRM normalized bones
@@ -352,61 +366,4 @@ export function computeEyeSaccadeOffset(elapsedSec: number, reducedMotion = fals
     pitch: (random01(index + 31) - 0.5) * 0.055 * envelope,
     yaw: direction * (0.035 + random01(index + 41) * 0.07) * envelope,
   };
-}
-
-const smoothedExpressionWeights = new WeakMap<VRM, Partial<Record<AvatarExpressionPreset, number>>>();
-
-/**
- * Applies procedural pose, expression preset, and auto-blink directly to a VRM instance.
- */
-export function applyVrmProceduralFrame(
-  vrm: VRM,
-  gesture: AvatarGesturePreset,
-  expression: AvatarExpressionPreset,
-  elapsedSec: number,
-  reducedMotion = false,
-  deltaSec = 1 / 60,
-): void {
-  const pose = computeProceduralPose(gesture, elapsedSec, reducedMotion);
-  const isVrm1 = vrm.meta?.metaVersion === "1";
-  const humanoid = vrm.humanoid;
-  if (humanoid) {
-    for (const [boneName, euler] of Object.entries(pose)) {
-      if (!euler) continue;
-      const node = humanoid.getNormalizedBoneNode(boneName as VRMHumanBoneName);
-      if (node) {
-        const isArm =
-          boneName === "leftUpperArm" ||
-          boneName === "rightUpperArm" ||
-          boneName === "leftLowerArm" ||
-          boneName === "rightLowerArm";
-        const z = isVrm1 && isArm ? -euler.z : euler.z;
-        node.rotation.set(euler.x, euler.y, z);
-      }
-    }
-  }
-
-  const saccade = computeEyeSaccadeOffset(elapsedSec, reducedMotion);
-  for (const eyeName of ["leftEye", "rightEye"] as const) {
-    const eye = humanoid?.getNormalizedBoneNode(eyeName);
-    if (eye) {
-      eye.rotation.x = saccade.pitch;
-      eye.rotation.y = saccade.yaw;
-    }
-  }
-
-  const exprManager = vrm.expressionManager;
-  if (exprManager) {
-    const current = smoothedExpressionWeights.get(vrm) ?? {};
-    const alpha = 1 - Math.exp(-Math.max(0, deltaSec) * 11.5);
-    for (const preset of EXPRESSION_PRESETS) {
-      const target = preset === expression ? 1 : 0;
-      const next = (current[preset] ?? (preset === "neutral" ? 1 : 0)) + (target - (current[preset] ?? (preset === "neutral" ? 1 : 0))) * alpha;
-      current[preset] = next;
-      exprManager.setValue(preset as VRMExpressionPresetName, next);
-    }
-    smoothedExpressionWeights.set(vrm, current);
-    const blinkWeight = reducedMotion ? 0 : computeAutoBlinkWeight(elapsedSec);
-    exprManager.setValue("blink" as VRMExpressionPresetName, blinkWeight);
-  }
 }
