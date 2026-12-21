@@ -869,9 +869,10 @@ export function parseSecondLifeXmlToObjects(
     const dx = Number((part.isRelativeOffset ? part.pos[0] : part.pos[0] - rootPos[0]).toFixed(2));
     const dz = Number((part.isRelativeOffset ? part.pos[1] : part.pos[1] - rootPos[1]).toFixed(2));
     const dy = Number((part.isRelativeOffset ? part.pos[2] : part.pos[2] - rootPos[2]).toFixed(2));
-    const sx = Number(Math.max(0.05, Math.min(64, part.scale[0])).toFixed(2));
-    const sz = Number(Math.max(0.05, Math.min(64, part.scale[1])).toFixed(2));
-    const sy = Number(Math.max(0.05, Math.min(64, part.scale[2])).toFixed(2));
+    // OpenSim non-physical prim dimensions default to a 256 m maximum.
+    const sx = Number(Math.max(0.01, Math.min(256, part.scale[0])).toFixed(2));
+    const sz = Number(Math.max(0.01, Math.min(256, part.scale[1])).toFixed(2));
+    const sy = Number(Math.max(0.01, Math.min(256, part.scale[2])).toFixed(2));
     const avgScale = Number(((sx + sy + sz) / 3).toFixed(2));
 
     if (part.meshUrl) {
