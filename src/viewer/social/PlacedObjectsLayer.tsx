@@ -586,7 +586,7 @@ function ObjectMeshBody({
           allocatedTextures.push(t);
           configureRepeat(t);
           std.map = t;
-          std.color.set(effectiveLayer.baseColorHex ?? "#ffffff");
+          std.color.set(effectiveLayer.baseColorHex ?? item.accentHex);
         } else if (std.map && !legacy && !generatedPbr) {
           const clonedMap = std.map.clone();
           allocatedTextures.push(clonedMap);
@@ -845,7 +845,7 @@ function ObjectMeshBody({
             return (
               {item.materialSystem === "legacy" ? (
                 <meshPhongMaterial key={faceIndex}
-                  color={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ? (faceLayer?.baseColorHex ?? "#ffffff") : (faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex)}
+                  color={faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex}
                   map={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ?? pbrTex?.baseColorMap ?? null}
                   emissiveMap={(faceMaterialProps.props[faceIndex] as { emissiveMap?: THREE.Texture }).emissiveMap ?? null}
                   opacity={faceOpacity} transparent={faceOpacity < 0.99}
