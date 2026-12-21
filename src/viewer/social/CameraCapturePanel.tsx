@@ -771,7 +771,25 @@ export function CameraCapturePanel({
     const height = Math.max(1, Math.round(width / aspect));
     setDepthBusy(true);
     try {
-      const blob = await onCaptureHighResolution(width, height);
+      const rawBlob = await onCaptureHighResolution(width, height);
+      const bitmap = await createImageBitmap(rawBlob);
+      const sourceCanvas = document.createElement("canvas");
+      sourceCanvas.width = width;
+      sourceCanvas.height = height;
+      const sourceContext = sourceCanvas.getContext("2d");
+      const outputCanvas = document.createElement("canvas");
+      outputCanvas.width = width;
+      outputCanvas.height = height;
+      const outputContext = outputCanvas.getContext("2d", { willReadFrequently: true });
+      if (!sourceContext || !outputContext) throw new Error("无法创建高清照片处理画布");
+      sourceContext.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+      drawFilteredFrame(sourceCanvas, outputContext, width, height, filterRef.current, watermarkRef.current);
+      if (depthOfFieldEnabled && onCaptureDepthMap) {
+        const depth = await onCaptureDepthMap();
+        compositeDepthOfField(outputCanvas, depth, focusDistance, blurAmount);
+      }
+      const blob = await new Promise<Blob>((resolve, reject) => outputCanvas.toBlob((value) => value ? resolve(value) : reject(new Error("高清照片编码失败")), "image/png"));
       downloadPhototoolBlob(blob, `imago-snapshot-${width}x${height}-${Date.now()}.png`);
       onStatusNotice(`已导出 ${width}×${height} 高清快照`);
     } catch (error) {
@@ -779,7 +797,7 @@ export function CameraCapturePanel({
     } finally {
       setDepthBusy(false);
     }
-  }, [getWebglCanvas, onCaptureHighResolution, onStatusNotice, snapshotResolution]);
+  }, [getWebglCanvas, onCaptureHighResolution, onCaptureDepthMap, onStatusNotice, snapshotResolution, drawFilteredFrame, depthOfFieldEnabled, focusDistance, blurAmount]);
 
   const stopRecording = useCallback(() => {
     if (recIntervalRef.current) {
