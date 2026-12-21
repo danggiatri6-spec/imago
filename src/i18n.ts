@@ -740,5 +740,9 @@ export function saveAppLanguage(language: AppLanguage): void {
 }
 
 export function translate(language: AppLanguage, value: string): string {
-  return language === "zh-CN" ? (translations[value] ?? value) : (englishTranslations[value] ?? Object.entries(translations).find(([key, translated]) => key !== translated && translated === value)?.[0] ?? value);
+  return language === "zh-CN"
+    ? (translations[value] ?? value)
+    : (Object.entries(englishTranslations).find(([, translated]) => translated === value)?.[0]
+      ?? Object.entries(translations).find(([key, translated]) => key !== translated && translated === value)?.[0]
+      ?? value);
 }
