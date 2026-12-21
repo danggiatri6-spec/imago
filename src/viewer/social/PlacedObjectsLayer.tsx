@@ -169,16 +169,28 @@ function LinkPartNode({
   );
 }
 
-function createPlanarMappedGeometry(source: THREE.BufferGeometry): THREE.BufferGeometry {
+function createPlanarMappedGeometry(
+  source: THREE.BufferGeometry,
+  fallbackMapping: "default" | "planar" = "planar",
+  faceMappings?: PlacedWorldObject["selectedFaceMaterials"],
+): THREE.BufferGeometry {
   const geometry = source.index ? source.toNonIndexed() : source.clone();
   const position = geometry.getAttribute("position");
   if (!position || position.count < 3) return geometry;
+  const originalUv = geometry.getAttribute("uv");
   geometry.computeBoundingBox();
   const bounds = geometry.boundingBox!;
   const size = new THREE.Vector3();
   bounds.getSize(size);
   const uv: number[] = [];
   for (let i = 0; i < position.count; i += 3) {
+    const group = geometry.groups.find((entry) => i >= entry.start && i < entry.start + entry.count);
+    const materialIndex = group?.materialIndex ?? 0;
+    const mapping = faceMappings?.[materialIndex]?.mappingType ?? fallbackMapping;
+    if (mapping !== "planar") {
+      for (let j = 0; j < 3; j++) uv.push(originalUv?.getX(i + j) ?? 0, originalUv?.getY(i + j) ?? 0);
+      continue;
+    }
     const a = new THREE.Vector3(position.getX(i), position.getY(i), position.getZ(i));
     const b = new THREE.Vector3(position.getX(i + 1), position.getY(i + 1), position.getZ(i + 1));
     const d = new THREE.Vector3(position.getX(i + 2), position.getY(i + 2), position.getZ(i + 2));
