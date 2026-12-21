@@ -28,5 +28,10 @@ describe("interface language", () => {
     expect(translate("en", "正在加载用户…")).toBe("Loading users…");
     expect(translate("en", "Places to explore")).toBe("Places to explore");
     expect(translate("zh-CN", "A user-created world")).toBe("A user-created world");
+    expect(translate("zh-CN", "Keyboard Shortcuts")).toBe("快捷键与键盘操作");
+    expect(translate("en", "快捷键与键盘操作")).toBe("Keyboard Shortcuts");
+    expect(translate("zh-CN", "Camera Mode")).toBe("视角模式");
+    expect(translate("en", "视角模式")).toBe("Camera Mode");
+    expect(translate("zh-CN", "Toggle always-run (walk 3.2 m/s, run 5.13 m/s)")).toBe("切换常驻跑步（步行 3.2 m/s，跑步 5.13 m/s）");
   });
 });
