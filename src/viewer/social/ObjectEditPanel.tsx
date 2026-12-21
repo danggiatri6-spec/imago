@@ -373,7 +373,7 @@ export function ObjectEditPanel({
     const gltfMaterial = {
       name: item.name + " Material",
       pbrMetallicRoughness: {
-        baseColorFactor: [...hex(item.accentHex), matLayers.opacity],
+        baseColorFactor: [...hex(matLayers.baseColorHex ?? item.accentHex), matLayers.opacity],
         metallicFactor: matLayers.metalness,
         roughnessFactor: matLayers.roughness,
         ...(baseTexture ? { baseColorTexture: baseTexture } : {}),
@@ -446,11 +446,12 @@ export function ObjectEditPanel({
         mappingType: extras?.mappingType ?? "default",
       };
       if (selectFaceMode && Number.isInteger(item.selectedFaceIndex)) {
-        updateMatLayer({ ...importedLayers, ...(extras?.mappingType ? { mappingType: extras.mappingType as "default" | "planar" } : {}) });
-        onUpdate({
-          materialSystem: "pbr",
-          ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
+        updateMatLayer({
+          ...importedLayers,
+          ...(material.pbrMetallicRoughness?.baseColorFactor ? { baseColorHex: toHex(baseColor) } : {}),
+          ...(extras?.mappingType ? { mappingType: extras.mappingType as "default" | "planar" } : {}),
         });
+        onUpdate({ materialSystem: "pbr" });
       } else {
         onUpdate({
           materialSystem: "pbr",
@@ -1204,8 +1205,11 @@ export function ObjectEditPanel({
                   type="color"
                   disabled={!item}
                   style={{ width: "100%", height: 22, padding: 0, border: "1px solid #4b5563" }}
-                  value={item?.accentHex ?? "#ffffff"}
-                  onChange={(e) => onUpdate({ accentHex: e.target.value })}
+                  value={selectFaceMode ? (matLayers.baseColorHex ?? item?.accentHex ?? "#ffffff") : (item?.accentHex ?? "#ffffff")}
+                  onChange={(e) => {
+                    if (selectFaceMode) updateMatLayer({ baseColorHex: e.target.value });
+                    else onUpdate({ accentHex: e.target.value });
+                  }}
                 />
               </div>
               <div>
