@@ -451,6 +451,14 @@ export function LandEditorPanel({
               <span className="avatar-panel-label" style={{ margin: 0 }}>
                 {t("4m×4m 地块边界线")}
               </span>
+              <button
+                type="button"
+                className={showParcels ? "filter active" : "filter"}
+                onClick={onToggleShowParcels}
+              >
+                {showParcels ? "显示中" : "已隐藏"}
+              </button>
+            </div>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button
                 type="button"
@@ -467,14 +475,6 @@ export function LandEditorPanel({
             <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
               框选会选中覆盖面积最大的现有地块；Join 仅合并整边相邻且所有者、权限和出售规则一致的地块。
             </p>
-              <button
-                type="button"
-                className={showParcels ? "filter active" : "filter"}
-                onClick={onToggleShowParcels}
-              >
-                {showParcels ? "显示中" : "已隐藏"}
-              </button>
-            </div>
           </div>
 
           <div className="avatar-panel-section">
