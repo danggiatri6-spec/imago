@@ -1055,7 +1055,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
               }}
               onClick={onBack}
             >
-              ← 广场
+              {t("← Plaza")}
             </button>
             <span style={{ fontSize: 10, color: "#7dd3fc", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {title} · {fpsText}
@@ -1105,7 +1105,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
                 scheduleAutoHide();
               }}
             >
-              🪵 漂浮物
+              {t("🪵 Floating Debris")}
             </button>
             <button
               type="button"
@@ -1116,7 +1116,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
                 scheduleAutoHide();
               }}
             >
-              🎲 空投
+              {t("🎲 Drop Object")}
             </button>
             <button
               type="button"
@@ -1127,7 +1127,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
                 scheduleAutoHide();
               }}
             >
-              清空
+              {t("Clear")}
             </button>
           </div>
 
