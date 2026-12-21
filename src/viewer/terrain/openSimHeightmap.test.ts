@@ -19,7 +19,7 @@ describe("OpenSim float32 terrain heightmaps", () => {
 
 
   it("decodes a classic Terragen .ter ALTW heightfield", () => {
-    const bytes = new Uint8Array(16 + 8 + 8 + 8 + 12);
+    const bytes = new Uint8Array(16 + 8 + 8 + 8 + 16);
     bytes.set(new TextEncoder().encode("TERRAGENTERRAIN "), 0);
     const view = new DataView(bytes.buffer);
     let offset = 16;
