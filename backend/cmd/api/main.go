@@ -20,6 +20,7 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/skins"
 	"github.com/danggiatri6-spec/imago/backend/internal/spaces"
 	"github.com/danggiatri6-spec/imago/backend/internal/inventory"
+	"github.com/danggiatri6-spec/imago/backend/internal/regions"
 )
 
 func main() {
@@ -71,6 +72,8 @@ func main() {
 	spaceHandler.RegisterRoutes(mux, authService.Require)
 	inventoryHandler := &inventory.Handler{DB: db}
 	inventoryHandler.RegisterRoutes(mux, authService.Require)
+	regionHandler := &regions.Handler{DB: db}
+	regionHandler.RegisterRoutes(mux, authService.Require)
 	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
 	adminHandler.RegisterRoutes(mux, authService.Require)
 
