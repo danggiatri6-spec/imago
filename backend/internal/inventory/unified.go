@@ -1,0 +1,95 @@
+package inventory
+
+import (
+    "net/http"
+    "time"
+    "github.com/danggiatri6-spec/imago/backend/internal/auth"
+)
+
+type UnifiedItem struct {
+    ID string `json:"id"`
+    FolderID string `json:"folderId,omitempty"`
+    AssetType string `json:"assetType"`
+    Name string `json:"name"`
+    Content string `json:"content,omitempty"`
+    AssetID string `json:"assetId,omitempty"`
+    AssetURL string `json:"assetUrl,omitempty"`
+    ThumbnailURL string `json:"thumbnailUrl,omitempty"`
+    Category string `json:"category,omitempty"`
+    AllowCopy bool `json:"allowCopy"`
+    AllowModify bool `json:"allowModify"`
+    AllowTransfer bool `json:"allowTransfer"`
+    IsTrashed bool `json:"isTrashed"`
+    CreatedAt time.Time `json:"createdAt"`
+    UpdatedAt time.Time `json:"updatedAt"`
+}
+
+func (h *Handler) RegisterUnifiedItemRoutes(mux *http.ServeMux, authenticated func(http.Handler) http.Handler) {
+    mux.Handle("GET /api/inventory/unified", authenticated(http.HandlerFunc(h.listUnifiedItems)))
+}
+
+func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
+    u, ok := auth.UserFromContext(r.Context())
+    if !ok { inventoryError(w, http.StatusUnauthorized, "authentication required"); return }
+    tx, err := h.DB.Begin(r.Context())
+    if err != nil { inventoryError(w, 500, "database unavailable"); return }
+    defer tx.Rollback(r.Context())
+    if err := h.ensureSystemFolders(r, tx, u.ID); err != nil { inventoryError(w, 500, "could not initialize inventory folders"); return }
+
+    _, err = tx.Exec(r.Context(), `
+        UPDATE imago_inventory_items SET folder_id = CASE
+            WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash')
+            WHEN item_type='script' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='scripts')
+            ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='notecards') END
+        WHERE owner_user_id=$1 AND folder_id IS NULL
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not migrate legacy inventory items"); return }
+    _, err = tx.Exec(r.Context(), `
+        UPDATE imago_inrealm_owned_items SET folder_id = CASE
+            WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash')
+            ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='inrealm-decor') END
+        WHERE owner_user_id=$1 AND folder_id IS NULL
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not migrate InRealm inventory items"); return }
+
+    items := make([]UnifiedItem, 0, 64)
+    rows, err := tx.Query(r.Context(), `
+        SELECT id::text, COALESCE(folder_id::text,''), item_type, name, content,
+               allow_copy, allow_modify, allow_transfer, deleted_at IS NOT NULL, created_at, updated_at
+        FROM imago_inventory_items WHERE owner_user_id=$1 ORDER BY updated_at DESC LIMIT 5000
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not list account inventory"); return }
+    for rows.Next() {
+        var item UnifiedItem
+        if err := rows.Scan(&item.ID, &item.FolderID, &item.AssetType, &item.Name, &item.Content,
+            &item.AllowCopy, &item.AllowModify, &item.AllowTransfer, &item.IsTrashed, &item.CreatedAt, &item.UpdatedAt); err != nil {
+            rows.Close(); inventoryError(w, 500, "could not read account inventory"); return
+        }
+        item.AssetType = "object-" + item.AssetType
+        items = append(items, item)
+    }
+    rows.Close()
+    if err := rows.Err(); err != nil { inventoryError(w, 500, "could not read account inventory"); return }
+
+    decorRows, err := tx.Query(r.Context(), `
+        SELECT id::text, COALESCE(folder_id::text,''), asset_id, asset_url, thumbnail_url, name, category,
+               allow_copy, allow_modify, allow_transfer, deleted_at IS NOT NULL, created_at
+        FROM imago_inrealm_owned_items WHERE owner_user_id=$1 ORDER BY created_at DESC LIMIT 5000
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not list InRealm inventory"); return }
+    for decorRows.Next() {
+        var item UnifiedItem
+        if err := decorRows.Scan(&item.ID, &item.FolderID, &item.AssetID, &item.AssetURL, &item.ThumbnailURL,
+            &item.Name, &item.Category, &item.AllowCopy, &item.AllowModify, &item.AllowTransfer,
+            &item.IsTrashed, &item.CreatedAt); err != nil {
+            decorRows.Close(); inventoryError(w, 500, "could not read InRealm inventory"); return
+        }
+        item.AssetType = "inrealm-decor"
+        item.UpdatedAt = item.CreatedAt
+        items = append(items, item)
+    }
+    decorRows.Close()
+    if err := decorRows.Err(); err != nil { inventoryError(w, 500, "could not read InRealm inventory"); return }
+    if err := tx.Commit(r.Context()); err != nil { inventoryError(w, 500, "could not save inventory migration"); return }
+    inventoryJSON(w, 200, map[string]any{"items": items})
+}
