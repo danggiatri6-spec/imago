@@ -1,3 +1,5 @@
+import type { AvatarGesturePreset } from "../../../types";
+
 /**
  * Second Life-style default avatar motion arbitration.
  *
@@ -130,11 +132,25 @@ export function resolveDefaultMotionPriority(
 /** State arbitration for the avatar's everyday default layer stack. */
 export function resolveDefaultAvatarGesture(
   flight: SlDefaultMotionState | null,
-  manual: SlDefaultMotionState,
+  manual: AvatarGesturePreset,
   locomotion: SlDefaultMotionState,
-): SlDefaultMotionState {
+): AvatarGesturePreset {
   if (flight) return flight;
-  if (manual === "sit" || manual === "talk") return manual;
+
+  const manualIsDefault =
+    manual === "idle" ||
+    manual === "sit" ||
+    manual === "talk" ||
+    manual === "turn-left" ||
+    manual === "turn-right";
+  const manualState: SlDefaultMotionState | null =
+    manual === "idle" ? "stand" : manualIsDefault ? manual as SlDefaultMotionState : null;
+  const manualPriority = manualState ? resolveDefaultMotionPriority(manualState) : -1;
+  const locomotionPriority = resolveDefaultMotionPriority(locomotion);
+
+  // SL priority is evaluated per joint in the full animation system; at this
+  // state-selection boundary, equal-priority manual defaults are newest.
+  if (manualState && manualPriority >= locomotionPriority) return manual;
   if (locomotion !== "stand") return locomotion;
   return manual;
 }
