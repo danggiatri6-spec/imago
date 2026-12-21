@@ -6,8 +6,8 @@ import {
   preloadCoreSlAnimations,
   preloadSlBvhClip,
   sampleSlBvhQuaternions,
-  isSlGestureLooped,
 } from "./core/slBvhLoader";
+import { isSlGestureLooped } from "./core/slInternalAnimations";
 import { getMakeHumanAssetUrl } from "./makehumanLoader";
 import { computeProceduralPose } from "./vrmPose";
 
