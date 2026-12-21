@@ -170,7 +170,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			FROM imago_spaces s JOIN imago_users u ON u.id = s.owner_user_id
 			WHERE (s.owner_user_id = $1 AND s.status <> 'deletion_pending')
 			   OR s.status = 'published'
-			   OR EXISTS (SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$1)
+			   OR (s.status <> 'deletion_pending' AND EXISTS (SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$1))
 			ORDER BY s.updated_at DESC LIMIT 200`
 		args = append(args, u.ID)
 	} else if u.EffectiveRole == "player" {
@@ -277,7 +277,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not verify Estate Manager access")
 		return
 	}
-	if !canViewSpace(u.EffectiveRole, s.OwnerUserID, u.ID, s.Status) && !isEstateManager {
+	if !canViewSpace(u.EffectiveRole, s.OwnerUserID, u.ID, s.Status) && (!isEstateManager || s.Status == "deletion_pending") {
 		fail(w, http.StatusNotFound, "space not found")
 		return
 	}
