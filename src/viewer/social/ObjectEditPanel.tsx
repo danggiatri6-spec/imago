@@ -913,7 +913,19 @@ export function ObjectEditPanel({
                       e.currentTarget.value = "";
                     }}
                   />
-                  <span style={{ fontSize: 9, opacity: 0.75 }}>读取 RGB 顶点映射，生成本地雕塑网格；当前为 Imago 预览格式，尚非 OpenSim Sculpt UUID 上传。</span>
+                  <span style={{ color: "#cbd5e1" }}>Sculpt 拓扑类型</span>
+                  <select
+                    value={primParams.sculptType ?? "plane"}
+                    disabled={!item}
+                    onChange={(e) => onUpdate({ slPrimParams: { ...primParams, sculptType: e.target.value as NonNullable<SlPrimParams["sculptType"]> } })}
+                    style={SL_DARK_INPUT_STYLE}
+                  >
+                    <option value="plane">Plane · 平面</option>
+                    <option value="sphere">Sphere · 球面（经度环绕）</option>
+                    <option value="cylinder">Cylinder · 圆柱（经度环绕）</option>
+                    <option value="torus">Torus · 环面（双轴环绕）</option>
+                  </select>
+                  <span style={{ fontSize: 9, opacity: 0.75 }}>RGB 顶点映射与拓扑预览；当前仍是 Imago 本地格式，不等同于 OpenSim Sculpt UUID 解码/上传。</span>
                 </label>
               )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
