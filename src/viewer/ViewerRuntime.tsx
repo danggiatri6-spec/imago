@@ -582,6 +582,7 @@ export function ViewerRuntime({
   const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
   const [uploadRequest, setUploadRequest] = useState(0);
   const [inventoryRequest, setInventoryRequest] = useState(0);
+  const [pbrEditRequest, setPbrEditRequest] = useState(0);
   const [inRealmControlOpen, setInRealmControlOpen] = useState(false);
   const [inRealmActive, setInRealmActive] = useState(true);
   const [foamScale, setFoamScale] = useState(1.25);
@@ -5170,6 +5171,23 @@ export function ViewerRuntime({
                     setAvatarStudioOpen(true);
                     setInteractionNotice(action === "drop" ? "已打开穿戴管理；Drop 到地面的实际操作尚未接通。" : "已打开穿戴管理；请在此管理附着物，批量摘除仍待接通。");
                     break;
+                  case "editPbr": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (ctx.targetType !== "object" || !target) {
+                      setInteractionNotice("PBR 材质编辑目前仅支持场景物体；附着物 PBR 编辑器尚未接通。");
+                      break;
+                    }
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
+                      setInteractionNotice("🔒 你没有权限修改这个物体的 PBR 材质。");
+                      break;
+                    }
+                    setSelectedObjectId(target.instanceId);
+                    setBuildFloaterOpen(true);
+                    setPbrEditRequest((value) => value + 1);
+                    setInteractionNotice(`已打开「${target.name}」的 PBR 材质编辑页。`);
+                    break;
+                  }
                   case "scriptInfo":
                   case "gestures":
                   case "textures":
@@ -5192,7 +5210,6 @@ export function ViewerRuntime({
                   case "wear":
                   case "attachHud":
                   case "attachMenu":
-                  case "editPbr":
                   case "saveBackup":
                   case "saveCollada":
                   case "dumpXml":
@@ -6089,6 +6106,7 @@ export function ViewerRuntime({
             open={buildFloaterOpen && showroomPerms.allowCreateObjects}
             uploadRequest={uploadRequest}
             inventoryRequest={inventoryRequest}
+            pbrEditRequest={pbrEditRequest}
             item={placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null}
             canUndo={historyMeta.canUndo}
             canRedo={historyMeta.canRedo}
