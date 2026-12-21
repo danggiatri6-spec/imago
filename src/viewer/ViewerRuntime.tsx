@@ -985,6 +985,7 @@ export function ViewerRuntime({
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
   const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
   lslPlacedObjectsRef.current = placedObjects;
+  const previousLslObjectIdsRef = useRef(new Set(placedObjects.map((object) => object.instanceId)));
   const lslHostRef = useRef<LslHostManager | null>(null);
   if (!lslHostRef.current) {
     lslHostRef.current = new LslHostManager({
@@ -1059,6 +1060,25 @@ export function ViewerRuntime({
       }
     }
   }, []);
+  useEffect(() => {
+    const host = lslHostRef.current;
+    if (!host) return;
+    const currentIds = new Set(placedObjects.map((object) => object.instanceId));
+    for (const previousId of previousLslObjectIdsRef.current) {
+      if (currentIds.has(previousId)) continue;
+      for (const instance of host.getScriptsForObject(previousId)) host.unregisterScript(instance.scriptId);
+    }
+    for (const object of placedObjects) {
+      const activeScriptIds = new Set((object.inventoryItems ?? [])
+        .filter((entry) => entry.kind === "script" && entry.language === "lsl" && entry.running)
+        .map((entry) => `${object.instanceId}:${entry.id}`));
+      for (const instance of host.getScriptsForObject(object.instanceId)) {
+        if (!activeScriptIds.has(instance.scriptId)) host.unregisterScript(instance.scriptId);
+      }
+    }
+    previousLslObjectIdsRef.current = currentIds;
+  }, [placedObjects]);
+
   useEffect(() => {
     return () => {
       lslHostRef.current?.dispose();
@@ -5431,11 +5451,13 @@ export function ViewerRuntime({
                 setInteractionNotice("当前只支持运行 LSL；Lua 与 Mono/C# 执行器尚未接入。");
                 return false;
               }
+              const scriptId = `${objectId}:${entry.id}`;
               try {
-                lslHostRef.current?.registerScript(`${objectId}:${entry.id}`, objectId, entry.source ?? "");
+                lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
                 setInteractionNotice(`▶ 已启动物体「${placedObjectsRef.current.find((obj) => obj.instanceId === objectId)?.name ?? "Object"}」中的 LSL 脚本：${entry.name}`);
                 return true;
               } catch (error) {
+                lslHostRef.current?.unregisterScript(scriptId);
                 setInteractionNotice(`LSL 脚本启动失败：${error instanceof Error ? error.message : String(error)}`);
                 return false;
               }
