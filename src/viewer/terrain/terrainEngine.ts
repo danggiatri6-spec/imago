@@ -175,12 +175,18 @@ export function generateArchipelagoHeightfield(
       rotation: rand() * Math.PI,
     };
   });
-  const ridgeAngles = Array.from({ length: rangeCount }, (_, i) =>
-    phase + (i / Math.max(1, rangeCount)) * Math.PI + (rand() - 0.5) * 0.16,
-  );
+  const ridges = Array.from({ length: rangeCount }, (_, i) => {
+    const island = islands[Math.min(count - 1, Math.floor((i * count) / Math.max(1, rangeCount)))];
+    return {
+      cx: island.x,
+      cz: island.z,
+      angle: phase + (i / Math.max(1, rangeCount)) * Math.PI + (rand() - 0.5) * 0.22,
+      halfLength: Math.max(island.rx, island.rz) * 1.25,
+    };
+  });
   const heights = new Float32Array(resolution * resolution);
   const half = size * 0.5;
-  const ridgeWidth = size * 0.032;
+  const ridgeWidth = size * 0.026;
 
   for (let iz = 0; iz < resolution; iz++) {
     const z = (iz / (resolution - 1)) * size - half;
@@ -208,9 +214,12 @@ export function generateArchipelagoHeightfield(
       let h = -8 + landMask * (9.2 + islandNoise * 2.2 + broadNoise * 5);
       if (landMask > 0.015 && rangeCount > 0) {
         let ridge = 0;
-        for (const angle of ridgeAngles) {
-          const distance = Math.abs(-Math.sin(angle) * x + Math.cos(angle) * z);
-          const along = Math.cos(angle) * x + Math.sin(angle) * z;
+        for (const range of ridges) {
+          const dx = x - range.cx;
+          const dz = z - range.cz;
+          const distance = Math.abs(-Math.sin(range.angle) * dx + Math.cos(range.angle) * dz);
+          const along = Math.cos(range.angle) * dx + Math.sin(range.angle) * dz;
+          if (Math.abs(along) > range.halfLength) continue;
           const ridgeNoise = 0.78 + 0.22 * fbm2D(along * 0.035 + 21, distance * 0.06, seed + 173, 3);
           ridge = Math.max(ridge, Math.exp(-Math.pow(distance / ridgeWidth, 2)) * ridgeNoise);
         }
