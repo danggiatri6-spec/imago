@@ -1351,7 +1351,7 @@ export function ObjectEditPanel({
               )}
             </div>
 
-            {item && item.objectKind === "sl-prim" && (item.slPrimShape ?? "box") === "box" && selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (
+            {item && item.objectKind === "sl-prim" && !item.slMeshData && (item.slPrimShape ?? "box") === "box" && selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
                 <input type="url" style={SL_DARK_INPUT_STYLE} placeholder="https://example.com/media" value={mediaUrlDraft}
                   onChange={(e) => setMediaUrlDraft(e.target.value)} aria-label="MOAP media URL" />
