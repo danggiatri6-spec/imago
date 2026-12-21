@@ -2273,8 +2273,9 @@ export function ViewerRuntime({
     };
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.key === "Control" || event.key === "Shift") {
-        if (!event.ctrlKey || !event.shiftKey) restoreMode();
-        else setSlGizmoMode("scale");
+        if (event.ctrlKey && event.shiftKey) setSlGizmoMode("scale");
+        else if (event.ctrlKey) setSlGizmoMode("rotate");
+        else restoreMode();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
