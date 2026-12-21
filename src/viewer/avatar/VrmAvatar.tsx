@@ -1632,7 +1632,7 @@ export function VrmAvatar({
         locomotionMixerRef.current?.stopAllAction();
         activeLocomotionVrmaRef.current = null;
       }
-      applyVrmProceduralFrame(vrm, gesture, expression, state.clock.elapsedTime, reducedMotion);
+      applyVrmProceduralFrame(vrm, gesture, expression, state.clock.elapsedTime, reducedMotion, clampedDelta);
     }
 
     if (gesture === "fly" && activeLocomotionVrmaRef.current !== "fly") {
