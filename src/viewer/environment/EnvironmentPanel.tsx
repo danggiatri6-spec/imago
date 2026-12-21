@@ -819,7 +819,7 @@ export function EnvironmentPanel({
                       saveHiddenClassicPresetIds([]);
                     }}
                   >
-                    恢复
+                    {t("Restore")}
                   </button>
                 )}
               </div>
@@ -894,7 +894,7 @@ export function EnvironmentPanel({
                     setPresetNameInput("");
                   }}
                 >
-                  + 保存
+                  {t("+ Save")}
                 </button>
               </div>
               {customPresets.map((preset) => (
@@ -906,7 +906,7 @@ export function EnvironmentPanel({
                   <div style={{ minWidth: 0, fontSize: 11, fontWeight: 600 }}>{preset.name}</div>
                   <div style={{ display: "flex", gap: 4 }}>
                     <button type="button" className="filter" style={{ fontSize: 10 }} onClick={() => onApplyCustomPreset(preset)}>
-                      应用
+                      {t("Apply")}
                     </button>
                     <button type="button" className="filter" style={{ fontSize: 10 }} onClick={() => onDeleteCustomPreset(preset.id)}>
                       ×
