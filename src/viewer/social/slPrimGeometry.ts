@@ -152,36 +152,87 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
     return normal.z >= 0 ? 4 : 5;
   };
 
+  type ClipVertex = { x: number; y: number; z: number; u: number; v: number; path: number; slice: number };
+  const interpolate = (a: ClipVertex, b: ClipVertex, t: number): ClipVertex => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z: a.z + (b.z - a.z) * t,
+    u: a.u + (b.u - a.u) * t,
+    v: a.v + (b.v - a.v) * t,
+    path: a.path + (b.path - a.path) * t,
+    slice: a.slice + (b.slice - a.slice) * t,
+  });
+  const clipPolygon = (polygon: ClipVertex[], key: "path" | "slice", bound: number, keepAbove: boolean): ClipVertex[] => {
+    if (!polygon.length) return [];
+    const output: ClipVertex[] = [];
+    let previous = polygon[polygon.length - 1]!;
+    let previousInside = keepAbove ? previous[key] >= bound : previous[key] <= bound;
+    for (const current of polygon) {
+      const currentInside = keepAbove ? current[key] >= bound : current[key] <= bound;
+      if (currentInside !== previousInside) {
+        const denominator = current[key] - previous[key];
+        const t = Math.abs(denominator) < 1e-9 ? 0 : clamp((bound - previous[key]) / denominator, 0, 1);
+        output.push(interpolate(previous, current, t));
+      }
+      if (currentInside) output.push(current);
+      previous = current;
+      previousInside = currentInside;
+    }
+    return output;
+  };
+
   for (let i = 0; i < pos.count; i += 3) {
-    const tri: Array<[number, number, number]> = [];
+    const vertices: ClipVertex[] = [];
+    const angles: number[] = [];
     for (let j = 0; j < 3; j++) {
       const k = i + j;
-      let x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
-      const yn = clamp(y + 0.5, 0, 1);
-      const theta = Math.atan2(z, x);
-      const angle01 = ((theta / (Math.PI * 2)) + 1) % 1;
-      if (yn < pathB || yn > pathE || (angle01 < sliceB || angle01 > sliceE)) {
-        tri.length = 0;
-        break;
-      }
-      const t = yn;
-      const twist = twistB + (twistE - twistB) * t;
-      const taperScaleX = Math.max(0.02, 1 + (t - 0.5) * 2 * taperX);
-      const taperScaleY = Math.max(0.02, 1 + (t - 0.5) * 2 * taperY);
-      const radialScale = Math.max(0.02, 1 + radiusOffset * (t - 0.5) * 2);
-      const sx = x * taperScaleX * radialScale;
-      const sz = z * taperScaleY * radialScale;
-      const c = Math.cos(twist), s = Math.sin(twist);
-      x = sx * c - sz * s + shearX * (t - 0.5) + skew * (t - 0.5);
-      z = sx * s + sz * c + shearY * (t - 0.5);
-      tri.push([x, y, z]);
+      const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
+      angles.push(Math.atan2(z, x) / (Math.PI * 2) + 0.5);
+      vertices.push({
+        x, y, z,
+        u: uv?.getX(k) ?? 0,
+        v: uv?.getY(k) ?? 0,
+        path: clamp(y + 0.5, 0, 1),
+        slice: 0,
+      });
     }
-    if (tri.length === 3) {
-      const materialIndex = sourceMaterialIndexAt(i);
+    // Unwrap angular coordinates around the first vertex so triangles crossing
+    // the -PI/PI seam are clipped as one continuous polygon.
+    const anchor = angles[0]!;
+    for (let j = 0; j < 3; j++) {
+      let angle = angles[j]!;
+      while (angle - anchor > 0.5) angle -= 1;
+      while (angle - anchor < -0.5) angle += 1;
+      vertices[j]!.slice = angle;
+    }
+    const sliceMid = (sliceB + sliceE) * 0.5;
+    const shift = Math.round(sliceMid - anchor);
+    for (const vertex of vertices) vertex.slice += shift;
+
+    let polygon = vertices;
+    polygon = clipPolygon(polygon, "path", pathB, true);
+    polygon = clipPolygon(polygon, "path", pathE, false);
+    polygon = clipPolygon(polygon, "slice", sliceB, true);
+    polygon = clipPolygon(polygon, "slice", sliceE, false);
+    if (polygon.length < 3) continue;
+
+    const materialIndex = sourceMaterialIndexAt(i);
+    for (let fan = 1; fan < polygon.length - 1; fan++) {
+      const tri = [polygon[0]!, polygon[fan]!, polygon[fan + 1]!];
       const outputStart = keep.length / 3;
-      for (let j = 0; j < 3; j++) {
-        keep.push(...tri[j]!);
-        if (uv) keepUvs.push(uv.getX(i + j), uv.getY(i + j));
+      for (const vertex of tri) {
+        const t = vertex.path;
+        const twist = twistB + (twistE - twistB) * t;
+        const taperScaleX = Math.max(0.02, 1 + (t - 0.5) * 2 * taperX);
+        const taperScaleY = Math.max(0.02, 1 + (t - 0.5) * 2 * taperY);
+        const radialScale = Math.max(0.02, 1 + radiusOffset * (t - 0.5) * 2);
+        const sx = vertex.x * taperScaleX * radialScale;
+        const sz = vertex.z * taperScaleY * radialScale;
+        const cos = Math.cos(twist), sin = Math.sin(twist);
+        const x = sx * cos - sz * sin + shearX * (t - 0.5) + skew * (t - 0.5);
+        const z = sx * sin + sz * cos + shearY * (t - 0.5);
+        keep.push(x, vertex.y, z);
+        keepUvs.push(vertex.u, vertex.v);
       }
       const previous = outputGroups[outputGroups.length - 1];
       if (previous && previous.materialIndex === materialIndex && previous.start + previous.count === outputStart) {
