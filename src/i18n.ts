@@ -2090,6 +2090,15 @@ const translations: Record<string, string> = {
   "The entire terrain was": "整张地形已",
   "Lake": "湖泊",
   "Creek": "溪流",
+  "Terrain preview generated:": "预览已生成：",
+  "Heightmap imported:": "已导入高度图：",
+  "Applied region operation:": "已执行区域批量：",
+  "Waterfall Detection Slope Threshold:": "瀑布自动检测坡度阈值：",
+  "Minimum Waterfall Drop:": "瀑布最小落差：",
+  "Island Count:": "海岛数量：",
+  "Mountain Range Count:": "山脉数量：",
+  "Raise Entire Terrain": "整体抬高",
+  "Lower Entire Terrain": "整体降低",
 };
 
 export function loadAppLanguage(): AppLanguage {
