@@ -39,6 +39,25 @@ function createTestHost(overrides?: Partial<ConstructorParameters<typeof LslHost
 }
 
 describe("LSL parser & runtime", () => {
+  it("supports inventory script run, reset and stop lifecycle", () => {
+    const { host, said } = createTestHost();
+    const source = `
+      default {
+        state_entry() {
+          llOwnerSay("started");
+        }
+      }
+    `;
+    const instance = host.registerScript("object-1:inventory-script-1", "object-1", source);
+    expect(said.map((entry) => entry.msg)).toEqual(["started"]);
+    instance.reset();
+    expect(said.map((entry) => entry.msg)).toEqual(["started", "started"]);
+    host.unregisterScript(instance.scriptId);
+    expect(host.getScript(instance.scriptId)).toBeUndefined();
+    expect(host.getScriptsForObject("object-1")).toHaveLength(0);
+    host.dispose();
+  });
+
   it("runs state_entry, user functions, loops, vectors, and state transitions", () => {
     const { host, said } = createTestHost();
     const src = `
