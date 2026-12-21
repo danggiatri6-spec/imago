@@ -419,12 +419,15 @@ function ObjectMeshBody({
       const repeatU = Math.max(0.1, Math.min(32, face.repeatU ?? face.repeat ?? layers.repeatU ?? layers.repeat ?? 1));
       const repeatV = Math.max(0.1, Math.min(32, face.repeatV ?? face.repeat ?? layers.repeatV ?? layers.repeat ?? 1));
       const rotation = THREE.MathUtils.degToRad(face.uvRotationDeg ?? layers.uvRotationDeg);
+      const offsetU = face.uvOffsetU ?? layers.uvOffsetU ?? 0;
+      const offsetV = face.uvOffsetV ?? layers.uvOffsetV ?? 0;
       const configure = (url: string | undefined, colorSpace: THREE.ColorSpace) => {
         if (!url) return null;
         const texture = getOrLoadCachedCustomTexture(url, colorSpace);
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
         texture.repeat.set(repeatU, repeatV);
+        texture.offset.set(offsetU, offsetV);
         texture.rotation = rotation;
         texture.center.set(0.5, 0.5);
         created.push(texture);
@@ -445,7 +448,7 @@ function ObjectMeshBody({
       };
     });
     return { props, textures: created };
-  }, [item.selectedFaceMaterials, layers.repeat, layers.repeatU, layers.repeatV, layers.uvRotationDeg]);
+  }, [item.selectedFaceMaterials, layers.repeat, layers.repeatU, layers.repeatV, layers.uvRotationDeg, layers.uvOffsetU, layers.uvOffsetV]);
 
   useEffect(() => () => {
     faceMaterialProps.textures.forEach((texture) => texture.dispose());
@@ -552,6 +555,7 @@ function ObjectMeshBody({
           tex.wrapS = THREE.RepeatWrapping;
           tex.wrapT = THREE.RepeatWrapping;
           tex.repeat.set(repU, repV);
+          tex.offset.set(effectiveLayer.uvOffsetU ?? 0, effectiveLayer.uvOffsetV ?? 0);
           tex.rotation = rotRad;
           tex.center.set(0.5, 0.5);
           tex.needsUpdate = true;
