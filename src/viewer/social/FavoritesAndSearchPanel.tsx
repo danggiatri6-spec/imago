@@ -235,14 +235,14 @@ export function FavoritesAndSearchPanel({
           className={activeTab === "favorites" ? "filter active" : "filter"}
           onClick={() => onChangeTab("favorites")}
         >
-          ★ 收藏夹 ({favorites.length})
+          {t("★ Favorites")} ({favorites.length})
         </button>
         <button
           type="button"
           className={activeTab === "search" ? "filter active" : "filter"}
           onClick={() => onChangeTab("search")}
         >
-          🔍 搜索人物 / 地点
+          {t("🔍 Search People / Places")}
         </button>
       </div>
 
@@ -354,7 +354,7 @@ export function FavoritesAndSearchPanel({
                   disabled={!hasAnyWorn}
                   onClick={onUnequipAll}
                 >
-                  一键卸下全部
+                  {t("Unequip All")}
                 </button>
               </div>
               <div className="avatar-chip-row">
@@ -565,7 +565,7 @@ export function FavoritesAndSearchPanel({
                         style={{ fontSize: 11, padding: "4px 8px" }}
                         onClick={() => onRezObject(item)}
                       >
-                        摆放
+                        {t("Place")}
                       </button>
                       <button
                         type="button"
@@ -603,7 +603,7 @@ export function FavoritesAndSearchPanel({
                           onTeleportToLandmark(item.x, item.z, item.name, item.terrainPreset)
                         }
                       >
-                        传送
+                        {t("Teleport")}
                       </button>
                       <button
                         type="button"
@@ -663,7 +663,7 @@ export function FavoritesAndSearchPanel({
                       style={{ fontSize: 11 }}
                       onClick={() => setPreviewTexture(texItem)}
                     >
-                      预览
+                      {t("Preview")}
                     </button>
                     <button
                       type="button"
@@ -672,7 +672,7 @@ export function FavoritesAndSearchPanel({
                       disabled={!texItem.presetId}
                       onClick={() => { if (texItem.presetId) onApplyTexture(1, texItem.presetId, texItem.name); }}
                     >
-                      应用
+                      {t("Apply")}
                     </button>
                     <button
                       type="button"
@@ -721,7 +721,7 @@ export function FavoritesAndSearchPanel({
                   style={{ fontSize: 11, padding: "2px 8px" }}
                   onClick={onClearPlacedObjects}
                 >
-                  全部收回
+                  {t("Remove All")}
                 </button>
               </div>
               <div className="avatar-chip-row">
@@ -760,7 +760,7 @@ export function FavoritesAndSearchPanel({
               className={searchScope === "all" ? "filter active" : "filter"}
               onClick={() => setSearchScope("all")}
             >
-              全部
+              {t("All")}
             </button>
             <button
               type="button"
@@ -848,7 +848,7 @@ export function FavoritesAndSearchPanel({
                     style={{ fontSize: 10, padding: "2px 7px" }}
                     onClick={() => setPlaceSortMode("popularity")}
                   >
-                    按人气排序
+                    {t("Sort by Popularity")}
                   </button>
                   <button
                     type="button"
@@ -856,7 +856,7 @@ export function FavoritesAndSearchPanel({
                     style={{ fontSize: 10, padding: "2px 7px" }}
                     onClick={() => setPlaceSortMode("heat")}
                   >
-                    按热力排序
+                    {t("Sort by Heat")}
                   </button>
                 </div>
               </div>
@@ -904,7 +904,7 @@ export function FavoritesAndSearchPanel({
                             onTeleportToLandmark(place.x, place.z, place.name, place.terrainPreset, place.spaceTier)
                           }
                         >
-                          立即传送
+                          {t("Teleport Now")}
                         </button>
                         <button
                           type="button"
@@ -1065,7 +1065,7 @@ export function FavoritesAndSearchPanel({
                       setPreviewTexture(null);
                     }}
                   >
-                    应用贴图
+                    {t("Apply Texture")}
                   </button>
                 )}
                 <button
@@ -1074,7 +1074,7 @@ export function FavoritesAndSearchPanel({
                   style={{ fontSize: 12 }}
                   onClick={() => setPreviewTexture(null)}
                 >
-                  关闭
+                  {t("Close")}
                 </button>
               </div>
             </div>
