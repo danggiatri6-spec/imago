@@ -61,6 +61,8 @@ export interface ObjectMaterialLayers {
   repeat: number;
   repeatU?: number;
   repeatV?: number;
+  uvOffsetU?: number;
+  uvOffsetV?: number;
   /** Blinn-Phong legacy material track. */
   legacySpecularColor?: string;
   legacyShininess?: number;
@@ -440,10 +442,13 @@ function configureSlotTexture(
   repeatV: number,
   rotationDeg: number,
   isSrgb: boolean,
+  offsetU = 0,
+  offsetV = 0,
 ): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatU, repeatV);
+  tex.offset.set(offsetU, offsetV);
   tex.center.set(0.5, 0.5);
   tex.rotation = (rotationDeg * Math.PI) / 180;
   tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -497,7 +502,7 @@ export function buildSlGltfPbrTextures(
     }
   }
   const basePixels = bCtx ? bCtx.getImageData(0, 0, size, size).data : new Uint8ClampedArray(size * size * 4);
-  const baseColorMap = configureSlotTexture(new THREE.CanvasTexture(baseCanvas), repeatU, repeatV, rotDeg, true);
+  const baseColorMap = configureSlotTexture(new THREE.CanvasTexture(baseCanvas), repeatU, repeatV, rotDeg, true, layers.uvOffsetU ?? 0, layers.uvOffsetV ?? 0);
 
   // 2. Normal Map Slot (Linear Tangent-Space RGB)
   let normalCanvas: HTMLCanvasElement;
@@ -509,7 +514,7 @@ export function buildSlGltfPbrTextures(
   } else {
     normalCanvas = buildTangentSpaceNormalCanvas(basePixels, size);
   }
-  const normalMap = configureSlotTexture(new THREE.CanvasTexture(normalCanvas), repeatU, repeatV, rotDeg, false);
+  const normalMap = configureSlotTexture(new THREE.CanvasTexture(normalCanvas), repeatU, repeatV, rotDeg, false, layers.uvOffsetU ?? 0, layers.uvOffsetV ?? 0);
 
   // 3. Channel-Packed ORM Slot (Linear: R=Occlusion, G=Roughness, B=Metallic)
   let ormCanvas: HTMLCanvasElement;
@@ -521,7 +526,7 @@ export function buildSlGltfPbrTextures(
   } else {
     ormCanvas = buildPackedOrmCanvas(basePixels, size);
   }
-  const ormMap = configureSlotTexture(new THREE.CanvasTexture(ormCanvas), repeatU, repeatV, rotDeg, false);
+  const ormMap = configureSlotTexture(new THREE.CanvasTexture(ormCanvas), repeatU, repeatV, rotDeg, false, layers.uvOffsetU ?? 0, layers.uvOffsetV ?? 0);
 
   // 4. Emissive Slot (sRGB)
   let emissiveMap: THREE.CanvasTexture | null = null;
@@ -537,7 +542,7 @@ export function buildSlGltfPbrTextures(
         drawEmissiveCanvas(eCtx, size, layers.emissivePattern);
       }
     }
-    emissiveMap = configureSlotTexture(new THREE.CanvasTexture(emCanvas), repeatU, repeatV, rotDeg, true);
+    emissiveMap = configureSlotTexture(new THREE.CanvasTexture(emCanvas), repeatU, repeatV, rotDeg, true, layers.uvOffsetU ?? 0, layers.uvOffsetV ?? 0);
   }
 
   return {
