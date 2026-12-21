@@ -214,12 +214,16 @@ func (h *Handler) authorizeSpace(w http.ResponseWriter, r *http.Request, u auth.
 	id := r.PathValue("id")
 	if !isUUID(id) { fail(w, 404, "space not found"); return "", false }
 	var owner, status string
-	err := h.DB.QueryRow(r.Context(), `SELECT owner_user_id::text,status FROM imago_spaces WHERE id=$1`, id).Scan(&owner, &status)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (status == "deletion_pending" || (u.EffectiveRole != "admin" && owner != u.ID))) {
+	var isManager bool
+	err := h.DB.QueryRow(r.Context(), `
+		SELECT s.owner_user_id::text,s.status,
+		       EXISTS(SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$2)
+		FROM imago_spaces s WHERE s.id=$1
+	`, id, u.ID).Scan(&owner, &status, &isManager)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (status == "deletion_pending" || !canManageRegion(u.EffectiveRole, owner, u.ID, isManager))) {
 		fail(w, 404, "space not found"); return "", false
 	}
 	if err != nil { fail(w, 500, "could not load space"); return "", false }
-	if u.EffectiveRole != "admin" && u.EffectiveRole != "creator" { fail(w, 403, "Creator or Admin role required"); return "", false }
 	return id, true
 }
 
@@ -256,6 +260,10 @@ func (h *Handler) readSettings(r *http.Request, spaceID string) (HandlerResponse
 	err = h.DB.QueryRow(r.Context(), `SELECT id::text,status,requested_at FROM imago_region_restart_jobs WHERE space_id=$1 AND status IN ('pending','running') ORDER BY requested_at DESC LIMIT 1`, spaceID).Scan(&job.ID,&job.Status,&job.RequestedAt)
 	if err == nil { out.Restart=&job } else if !errors.Is(err, pgx.ErrNoRows) { return out, err }
 	return out,nil
+}
+
+func canManageRegion(role, ownerID, actorID string, isEstateManager bool) bool {
+	return role == "admin" || (ownerID != "" && ownerID == actorID) || isEstateManager
 }
 
 func currentUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
