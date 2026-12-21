@@ -114,7 +114,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     if recipientEmail==""||len(recipientEmail)>254{inventoryError(w,400,"valid recipientEmail is required");return}
     tx,err:=h.DB.Begin(r.Context());if err!=nil{inventoryError(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
     var item Item
-    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,item_type,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ItemType,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
+    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
     if errors.Is(err,pgx.ErrNoRows){inventoryError(w,404,"inventory item not found");return};if err!=nil{inventoryError(w,500,"could not load inventory item");return}
     if !item.AllowTransfer{inventoryError(w,403,"item does not allow transfer");return}
     var recipientID string
