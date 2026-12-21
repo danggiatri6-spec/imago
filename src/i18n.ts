@@ -2878,6 +2878,15 @@ const translations: Record<string, string> = {
   "Snapshots…": "快照 Snapshots…",
   "Controls & Shortcuts": "操作与快捷键 Controls & Shortcuts",
   "About Imago": "关于 Imago About Imago",
+  "Toggle Creator Mode (Ctrl+Shift+C)": "切换创造者模式 (Ctrl+Shift+C)",
+  "Land Owner Creator Mode": "土地拥有者创造者模式",
+  "🏡 LAND OWNER MODE": "🏡 土地拥有者模式",
+  "Land / Terrain Editor": "土地 / 地形编辑器",
+  "Exit Land Owner Mode": "退出土地拥有者模式",
+  "My Attachment": "我的附件",
+  "MORE": "更多",
+  "APPEARANCE": "外观",
+  "OTHER AVATAR": "其他 Avatar",
 };
 
 export function loadAppLanguage(): AppLanguage {
