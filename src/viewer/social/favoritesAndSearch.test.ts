@@ -26,7 +26,8 @@ describe("favorites and people/places search", () => {
     ]);
     const items = createDefaultFavorites();
     expect(items.some((i) => i.category === "body")).toBe(true);
-    expect(items.some((i) => i.category === "clothing")).toBe(true);
+    // Clothing remains a valid favorites category, but the bundled clothing catalogue is intentionally empty.
+    // Imported/avatar-provided wearables can populate it later without restoring the removed MakeHuman assets.
     expect(items.some((i) => i.category === "object")).toBe(true);
     expect(items.some((i) => i.category === "landmark")).toBe(true);
     expect(items.some((i) => i.category === "texture")).toBe(true);
