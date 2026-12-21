@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   addEstateBan,
   addEstateManager,
@@ -42,8 +42,6 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
   const [banUserId, setBanUserId] = useState("");
   const [banReason, setBanReason] = useState("");
   const [restartJob, setRestartJob] = useState<RegionSettingsResponse["restart"]>();
-
-  const selectedSpace = useMemo(() => spaces.find((space) => space.id === spaceId) ?? null, [spaces, spaceId]);
 
   useEffect(() => {
     if (!open) return;
