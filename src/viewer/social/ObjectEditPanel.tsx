@@ -630,6 +630,7 @@ export function ObjectEditPanel({
     updateInventory(applyObjectInventoryPermissions(inventoryItems, {
       copy: batchCopyPermission,
       modify: batchModifyPermission,
+      transfer: batchTransferPermission,
     }));
   };
 
@@ -1779,7 +1780,7 @@ export function ObjectEditPanel({
                       {(["copy", "modify", "transfer"] as const).map((permission) => (
                         <label key={permission} style={{ display: "flex", alignItems: "center", gap: 5, color: "#d1d5db" }}>
                           <input type="checkbox" checked={selectedInventoryItem.permissions?.[permission] !== false} disabled={!canModifyObjectInventory} onChange={(e) => updateSelectedInventory({ permissions: { copy: selectedInventoryItem.permissions?.copy !== false, modify: selectedInventoryItem.permissions?.modify !== false, transfer: selectedInventoryItem.permissions?.transfer === true, [permission]: e.target.checked } }, true)} />
-                          {permission === "copy" ? "允许复制" : permission === "modify" ? "允许修改" : "允许转移（服务端待接入）"}
+                          {permission === "copy" ? "允许复制" : permission === "modify" ? "允许修改" : "允许转移"}
                         </label>
                       ))}
                     </div>
