@@ -1761,9 +1761,13 @@ export function ViewerRuntime({
       const data = new Uint8Array(width * height);
       for (let i = 0; i < data.length; i += 1) {
         const offset = i * 4;
-        const packedDepth = THREE.unpackRGBAToDepth(new THREE.Vector4(
-          rgba[offset]! / 255, rgba[offset + 1]! / 255, rgba[offset + 2]! / 255, rgba[offset + 3]! / 255,
-        ));
+        const r = rgba[offset]! / 255;
+        const g = rgba[offset + 1]! / 255;
+        const b = rgba[offset + 2]! / 255;
+        const a = rgba[offset + 3]! / 255;
+        // Three.js packs depth into normalized RGBA; unpack explicitly because
+        // the public TypeScript API does not expose its shader helper.
+        const packedDepth = r / (256 * 256 * 256) + g / (256 * 256) + b / 256 + a;
         data[i] = Math.max(0, Math.min(255, Math.round(packedDepth * 255)));
       }
       return { width, height, data };
