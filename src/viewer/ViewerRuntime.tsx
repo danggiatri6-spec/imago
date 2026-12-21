@@ -635,7 +635,7 @@ export function ViewerRuntime({
 
   // Scene owners who enter the scoped Land Owner Creator Mode receive land tools only.
   const currentSceneRecord = useMemo(
-    () => loadCustomSims().find((sim) => sim.id === worldId || sim.slug === worldId || `sim-${sim.slug}` === worldId) ?? null,
+    () => loadCustomSims().find((sim) => sim.id === worldId || `sim-${sim.id}` === worldId || sim.slug === worldId || `sim-${sim.slug}` === worldId) ?? null,
     [worldId],
   );
   const isCurrentSceneOwner = Boolean(
@@ -4438,6 +4438,8 @@ export function ViewerRuntime({
             );
           })() : (
             <SlDesktopShell
+              landOwnerModeAvailable={isCurrentSceneOwner}
+              landOwnerModeActive={landOwnerCreatorModeActive}
               mobileInputRef={mobileInputRef}
               worldTitle={title}
               avatarCoords={{
