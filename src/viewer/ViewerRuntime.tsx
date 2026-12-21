@@ -3742,6 +3742,38 @@ export function ViewerRuntime({
               onScriptGreeterClick={(item) =>
                 setInteractionNotice(`💬 ${item.name} 脚本问候：欢迎来到 WORLD！`)
               }
+              onObjectClick={(item) => {
+                switch (item.clickAction ?? "touch") {
+                  case "ignore":
+                    return;
+                  case "touch":
+                    if (item.scriptId === "greeter") {
+                      setInteractionNotice(`💬 ${item.name} 脚本问候：欢迎来到 WORLD！`);
+                    } else {
+                      setInteractionNotice(`已触碰物件：${item.name}`);
+                    }
+                    return;
+                  case "sit":
+                    setInteractionNotice(`坐下目标：${item.name}。当前 Avatar 坐姿/座位锚点尚未接入。`);
+                    return;
+                  case "buy":
+                    setInteractionNotice(item.forSale
+                      ? `物件「${item.name}」标价 L${item.salePrice ?? 0}；交易结算尚未接入。`
+                      : `物件「${item.name}」当前未设置出售。`);
+                    return;
+                  case "pay":
+                    setInteractionNotice(`支付目标：${item.name}。付款服务尚未接入，未执行扣款。`);
+                    return;
+                  case "open":
+                    setInteractionNotice(`打开物件内容：${item.name}。库存/内容 floater 尚未接入。`);
+                    return;
+                  case "zoom":
+                    setSelectedObjectId(item.instanceId);
+                    setAltZoomTarget({ x: item.x, y: item.y, z: item.z });
+                    setSlCameraMode("alt-zoom");
+                    return;
+                }
+              }}
               onToggleTopDownBuild={(id) => {
                 if (topDownBuildActive && selectedObjectId === id) {
                   setTopDownBuildActive(false);
