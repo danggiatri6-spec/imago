@@ -234,8 +234,8 @@ func verifiedSLViewerIdentity(r *http.Request, secret string) (avatarUUID string
 	if err != nil { return avatarUUID, true, false }
 	delta := time.Now().Unix() - ts
 	if delta < -300 || delta > 300 { return avatarUUID, true, false }
-	body, err := io.ReadAll(io.LimitReader(r.Body, 16<<10))
-	if err != nil { return avatarUUID, true, false }
+	body, err := io.ReadAll(io.LimitReader(r.Body, (16<<10)+1))
+	if err != nil || len(body) > 16<<10 { return avatarUUID, true, false }
 	r.Body = io.NopCloser(strings.NewReader(string(body)))
 	sum := sha256.Sum256(body)
 	payload := r.Method + "|" + r.URL.Path + "|" + hex.EncodeToString(sum[:]) + "|" + avatarUUID + "|" + username + "|" + tsStr
@@ -265,7 +265,7 @@ func previewViewerSubject(r *http.Request, spaceID, slAvatarUUID string, slVerif
 	}
 	ip, ok := previewClientIP(r)
 	if !ok { return "", false }
-	sum := sha256.Sum256([]byte("inrealm_preview_subject\\x00" + spaceID + "\\x00" + ip))
+	sum := sha256.Sum256([]byte("inrealm_preview_subject\x00" + spaceID + "\x00" + ip))
 	return "ip:" + hex.EncodeToString(sum[:]), true
 }
 
