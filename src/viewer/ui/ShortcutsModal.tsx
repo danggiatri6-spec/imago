@@ -7,32 +7,32 @@ export interface ShortcutsModalProps {
 }
 
 const SHORTCUTS: Array<{ keys: string; action: string }> = [
-  { keys: "W / A / S / D", action: t("Move forward, left, backward, and right (Walk mode)") },
-  { keys: "Left-drag", action: t("Orbit the camera / hold Alt and drag to select a focus") },
-  { keys: "Ctrl+Alt+left-drag", action: t("Rotate the camera independently") },
-  { keys: "Middle-drag / Ctrl+Alt+Shift+left-drag", action: t("Pan the camera") },
-  { keys: "Alt+scroll", action: t("Zoom the camera / adjust first-person field of view") },
-  { keys: "Ctrl+0 / Ctrl+9 / Ctrl+8", action: t("Reset zoom / zoom in / zoom out") },
-  { keys: "Esc / Shift+Esc", action: t("Reset camera / reset camera angle") },
-  { keys: "Alt+Shift+F", action: t("Toggle Flycam") },
-  { keys: "Ctrl+K", action: t("Open or close the camera controls") },
-  { keys: "Shift", action: t("Hold to run temporarily") },
-  { keys: "Ctrl+R", action: t("Toggle always-run (walk 3.2 m/s, run 5.13 m/s)") },
-  { keys: "Home", action: t("Toggle flying / land") },
-  { keys: "Alt+Shift+S", action: t("Sit / stand") },
-  { keys: "Ctrl+Alt+S", action: t("Sit in place") },
-  { keys: "Ctrl+Alt+P", action: t("Toggle Movement Lock") },
-  { keys: "Double-click ground", action: t("Teleport to the clicked location") },
-  { keys: "E", action: t("Interact with a nearby highlighted object") },
-  { keys: "Long-press object (420ms)", action: t("Open the scene object editing menu") },
-  { keys: "Ctrl + left-click / Shift + click", action: t("Add or remove scene objects from the selection") },
-  { keys: "Shift + drag the 3-axis gizmo", action: t("Duplicate in place and drag the copy") },
-  { keys: "Hold Ctrl while editing", action: t("Temporarily switch to the Rotate tool; release to restore") },
-  { keys: "Hold Ctrl + Shift while editing", action: t("Temporarily switch to the Stretch tool; release to restore") },
-  { keys: "G / Shift + G", action: t("Cycle grid snapping / switch reference grid mode") },
-  { keys: "Ctrl + L / Ctrl + Shift + L", action: t("Link selected objects / unlink the current linkset") },
+  { keys: "W / A / S / D", action: "Move forward, left, backward, and right (Walk mode)" },
+  { keys: "Left-drag", action: "Orbit the camera / hold Alt and drag to select a focus" },
+  { keys: "Ctrl+Alt+left-drag", action: "Rotate the camera independently" },
+  { keys: "Middle-drag / Ctrl+Alt+Shift+left-drag", action: "Pan the camera" },
+  { keys: "Alt+scroll", action: "Zoom the camera / adjust first-person field of view" },
+  { keys: "Ctrl+0 / Ctrl+9 / Ctrl+8", action: "Reset zoom / zoom in / zoom out" },
+  { keys: "Esc / Shift+Esc", action: "Reset camera / reset camera angle" },
+  { keys: "Alt+Shift+F", action: "Toggle Flycam" },
+  { keys: "Ctrl+K", action: "Open or close the camera controls" },
+  { keys: "Shift", action: "Hold to run temporarily" },
+  { keys: "Ctrl+R", action: "Toggle always-run (walk 3.2 m/s, run 5.13 m/s)" },
+  { keys: "Home", action: "Toggle flying / land" },
+  { keys: "Alt+Shift+S", action: "Sit / stand" },
+  { keys: "Ctrl+Alt+S", action: "Sit in place" },
+  { keys: "Ctrl+Alt+P", action: "Toggle Movement Lock" },
+  { keys: "Double-click ground", action: "Teleport to the clicked location" },
+  { keys: "E", action: "Interact with a nearby highlighted object" },
+  { keys: "Long-press object (420ms)", action: "Open the scene object editing menu" },
+  { keys: "Ctrl + left-click / Shift + click", action: "Add or remove scene objects from the selection" },
+  { keys: "Shift + drag the 3-axis gizmo", action: "Duplicate in place and drag the copy" },
+  { keys: "Hold Ctrl while editing", action: "Temporarily switch to the Rotate tool; release to restore" },
+  { keys: "Hold Ctrl + Shift while editing", action: "Temporarily switch to the Stretch tool; release to restore" },
+  { keys: "G / Shift + G", action: "Cycle grid snapping / switch reference grid mode" },
+  { keys: "Ctrl + L / Ctrl + Shift + L", action: "Link selected objects / unlink the current linkset" },
 
-  { keys: "Esc", action: t("Close the dialog first; in the scene, reset the camera") },
+  { keys: "Esc", action: "Close the dialog first; in the scene, reset the camera" },
 ];
 
 export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
@@ -90,7 +90,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           {SHORTCUTS.map((item) => (
             <li key={item.keys}>
               <kbd>{item.keys}</kbd>
-              <span>{item.action}</span>
+              <span>{t(item.action)}</span>
             </li>
           ))}
         </ul>
