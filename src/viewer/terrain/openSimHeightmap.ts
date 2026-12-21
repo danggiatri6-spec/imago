@@ -99,6 +99,7 @@ export function encodeOpenSimFloatHeightmap(
  * (baseHeight + sample * heightScale / 65536) * verticalScaleMeters.
  */
 export function decodeTerragenHeightmap(buffer: ArrayBuffer, targetResolution: number): Float32Array {
+  if (!Number.isInteger(targetResolution) || targetResolution < 2) throw new Error("目标地形分辨率无效。");
   const bytes = new Uint8Array(buffer);
   const marker = (offset: number) => String.fromCharCode(...bytes.subarray(offset, offset + 4));
   const header = "TERRAGENTERRAIN ";
@@ -145,7 +146,7 @@ export function decodeTerragenHeightmap(buffer: ArrayBuffer, targetResolution: n
       throw new Error(`不支持的 Terragen .ter 数据块：${tag}`);
     }
   }
-  if (altitudeOffset < 0 || width < 2 || height < 2 || width > 4096 || height > 4096 ||
+  if (altitudeOffset < 0 || sizePoints < 2 || width < 2 || height < 2 || width > 4096 || height > 4096 ||
       !Number.isFinite(verticalScaleMeters) || verticalScaleMeters <= 0) {
     throw new Error("Terragen .ter 缺少有效尺寸、ALTW 高度块或垂直比例。");
   }
