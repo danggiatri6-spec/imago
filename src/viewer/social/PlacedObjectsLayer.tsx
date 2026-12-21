@@ -912,6 +912,8 @@ export function PlacedObjectsLayer({
     // Shift + click on an object adds it to the current selection.
     // Marquee selection remains available when starting a drag on empty canvas.
     if (event.nativeEvent.shiftKey && event.nativeEvent.button === 0 && !event.nativeEvent.altKey) {
+      // Stop R3F bubbling so the canvas-level miss handler cannot clear the additive selection.
+      event.stopPropagation();
       onSelectObject(item.instanceId, selectedLinkpartName ?? undefined, true);
       return;
     }
