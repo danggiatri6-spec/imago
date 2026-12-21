@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "../../i18n";
 import * as THREE from "three";
 
 export type LampBrightnessLevel = 0 | 1 | 2 | 3;
 
 export const LAMP_LEVEL_LABELS: Record<LampBrightnessLevel, string> = {
-  0: "已关灯",
-  1: "微光",
-  2: "明亮",
-  3: "强光",
+  0: "Off",
+  1: "Dim",
+  2: "Bright",
+  3: "Intense",
 };
 
 const LEVEL_LIGHT_INTENSITY: Record<LampBrightnessLevel, number> = {
@@ -91,7 +92,7 @@ export interface InteractiveLampProps {
  */
 export function InteractiveLamp({
   name,
-  label = "灯具",
+  label = "Lamp",
   position,
   bulbRadius = 0.22,
   bulbColor = "#fef9c3",
@@ -129,7 +130,7 @@ export function InteractiveLamp({
     if (controlledLevel === undefined) {
       setInternalLevel(next);
     }
-    onLevelChange?.(next, `${label}：${LAMP_LEVEL_LABELS[next]}`);
+    onLevelChange?.(next, `${t(label)}: ${t(LAMP_LEVEL_LABELS[next])}`);
   };
 
   const haloScale = LEVEL_HALO_SCALE[level] * haloScaleMultiplier;
