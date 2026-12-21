@@ -86,6 +86,7 @@ export interface VrmAvatarProps {
   gesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
   reducedMotion?: boolean;
+  standVariant?: number;
   avatarStyle?: AvatarStyleConfig;
   liveFaceStateRef?: MutableRefObject<VrmLiveFaceState>;
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
@@ -864,6 +865,7 @@ export function VrmAvatar({
   gesture,
   expression,
   reducedMotion = false,
+  standVariant = 0,
   avatarStyle = DEFAULT_AVATAR_STYLE,
   liveFaceStateRef,
   onMetaLoaded,
@@ -1186,6 +1188,7 @@ export function VrmAvatar({
       reducedMotion,
       Math.min(1, clampedDelta * 12),
       smoothedRuthMaxFaceRef.current,
+      standVariant,
     );
     const moving = gesture === "walk" || gesture === "run";
     slBuiltinGroupRef.current.position.y =
