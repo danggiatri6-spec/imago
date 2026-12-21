@@ -271,7 +271,7 @@ export function LandEditorPanel({
               <input
                 ref={rawInputRef}
                 type="file"
-                accept=".raw,.r32,.f32,.png,.bmp,image/png,image/bmp,application/octet-stream"
+                accept=".raw,.r32,.f32,.ter,.png,.bmp,image/png,image/bmp,application/octet-stream"
                 style={{ display: "none" }}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -284,7 +284,7 @@ export function LandEditorPanel({
               </button>
             </div>
             <p className="muted" style={{ fontSize: 10, margin: "6px 0 0" }}>
-              支持 SL RAW（256×256、16-bit）、OpenSim .r32/.f32（little-endian float32）及灰度 PNG/BMP。导入会替换当前地形高度。
+              支持 SL RAW（256×256、16-bit）、OpenSim .r32/.f32（little-endian float32）及 Terragen .ter、灰度 PNG/BMP。导入会替换当前地形高度。
             </p>
           </div>
         </>
