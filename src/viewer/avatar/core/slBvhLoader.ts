@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { AvatarGesturePreset } from "../../../types";
 import type { CanonicalBoneId } from "./avatarDriver";
-import { isSlGestureLooped } from "./slInternalAnimations";
 
 export interface SlBvhJointChannel {
   boneId: CanonicalBoneId | null;
