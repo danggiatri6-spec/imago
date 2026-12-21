@@ -381,6 +381,33 @@ export function SlCameraController({
 
       const mode = cameraModeRef.current;
 
+      // Quick local-avatar inspection targets while Alt-Zoom is active.
+      // Keys 1-5 focus head, upper body, waist, feet/shoes, and full avatar.
+      if (mode === "alt-zoom" && /^Digit[1-5]$/.test(event.code)) {
+        event.preventDefault();
+        const root = avatarGroupRef.current;
+        if (root) {
+          const heights: Record<string, number> = {
+            Digit1: 1.52,
+            Digit2: 1.18,
+            Digit3: 0.88,
+            Digit4: 0.075,
+            Digit5: 0.88,
+          };
+          const target = root.localToWorld(new THREE.Vector3(0, heights[event.code], 0));
+          onAltZoomPickRef.current({ x: target.x, y: target.y, z: target.z });
+          if (event.code === "Digit5") {
+            const offset = camera.position.clone().sub(target).normalize().multiplyScalar(2.8);
+            camera.position.copy(target).add(offset);
+          } else if (event.code === "Digit4") {
+            const offset = camera.position.clone().sub(target).normalize().multiplyScalar(0.48);
+            camera.position.copy(target).add(offset);
+          }
+          orbitControlsRef.current?.update();
+        }
+        return;
+      }
+
       // SL-compatible movement state shortcuts. Keep these ahead of plain key mappings.
       if (event.code === "KeyR" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
         event.preventDefault();
