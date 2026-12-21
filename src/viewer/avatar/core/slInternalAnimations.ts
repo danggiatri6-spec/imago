@@ -1,4 +1,4 @@
-import type { AvatarGesturePreset } from "../../types";
+import type { AvatarGesturePreset } from "../../../types";
 
 /**
  * User-playable Second Life internal animations with local BVH assets bundled in Imago.
