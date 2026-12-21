@@ -7,6 +7,7 @@ export type SlActionId =
   | "me.appearance.myOutfit"
   | "me.appearance.hover"
   | "me.appearance.poseStand"
+  | "me.movement.controls"
   | "me.movement.walk"
   | "me.movement.fly"
   | "me.movement.sitOrStand"
