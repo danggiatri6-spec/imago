@@ -483,7 +483,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "个人客厅 Room · 试衣间",
     locationX: -4,
     locationZ: 4,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
+    vrmUrl: "ruth-max://maxine",
     tags: ["服装", "穿搭", "设计师", "换装", "yuki", "浅仓雪"],
   },
   {
@@ -495,7 +495,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "东岸观海山崖",
     locationX: 19,
     locationZ: -13,
-    vrmUrl: FREE_VRM_AVATARS[0].url,
+    vrmUrl: "ruth-max://max",
     tags: ["建筑", "地形", "土地", "设计师", "studio"],
   },
   {
