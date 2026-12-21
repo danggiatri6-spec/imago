@@ -534,6 +534,10 @@ function ObjectMeshBody({
           tex.center.set(0.5, 0.5);
           tex.needsUpdate = true;
         };
+        if (legacy) {
+          if (std.map) { allocatedTextures.push(std.map); configureRepeat(std.map); }
+          if (std.emissiveMap) { allocatedTextures.push(std.emissiveMap); configureRepeat(std.emissiveMap); }
+        }
         if (effectiveLayer.customBaseDataUrl) {
           const t = getOrLoadCachedCustomTexture(effectiveLayer.customBaseDataUrl, THREE.SRGBColorSpace);
           allocatedTextures.push(t);
