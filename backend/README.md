@@ -28,6 +28,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0012_imago_inventory.sql`
 - `migrations/0013_imago_inventory_script_language.sql`
 - `migrations/0014_imago_inventory_object_binding.sql`
+- `migrations/0015_imago_region_estate.sql`
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
@@ -44,6 +45,20 @@ The migration runner records applied filenames in `imago_schema_migrations`, ser
 - `POST /api/inventory/{id}/transfer`: transfer an item to another active account. Copy permission determines whether the sender keeps the original or the item is moved.
 - `PATCH` and `DELETE /api/inventory/{id}`: update or remove an owned item, subject to its Modify permission.
 
+
+## Region and Estate API (server-side foundation)
+
+A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. All endpoints below require an authenticated Creator who owns the Space or an Admin.
+
+- `GET /api/v1/spaces/{id}/region`: read settings, manager list, ban list, and any pending/running restart job.
+- `PATCH /api/v1/spaces/{id}/region`: update `disableFlying`, `disableScripts`, `disablePhysics`, `allowDamage`, exactly four `terrainLayers`, `terrainHeightRanges`, `covenantText`, and `covenantUrl`.
+- `POST /api/v1/spaces/{id}/region/managers` with `{"userId":"..." }`: add an existing account as Estate Manager (maximum 20).
+- `DELETE /api/v1/spaces/{id}/region/managers/{userId}`: remove an Estate Manager.
+- `POST /api/v1/spaces/{id}/region/bans` with `{"userId":"...","reason":"..." }`: add an existing account to the Estate Ban list (maximum 500).
+- `DELETE /api/v1/spaces/{id}/region/bans/{userId}`: remove an Estate Ban.
+- `POST /api/v1/spaces/{id}/region/restart`: enqueue a durable restart request and return HTTP 202.
+
+The restart endpoint only queues work. A region runtime worker, execution state transitions, and actual simulator restart are not implemented yet; a pending job must not be presented as a completed restart. These settings APIs also do not yet enforce movement, scripts, physics, damage, bans, or manager powers inside a live simulation. They are the persistent control-plane foundation, not a complete OpenSim simulator.
 
 ## Authentication API
 
