@@ -564,7 +564,7 @@ function ObjectMeshBody({
           allocatedPbrBundles.push(generatedPbr);
           if (!effectiveLayer.customBaseDataUrl) {
             std.map = generatedPbr.baseColorMap;
-            std.color.set(effectiveLayer.baseColorHex ?? "#ffffff");
+            std.color.set("#ffffff");
             configureRepeat(generatedPbr.baseColorMap);
           }
           if (!legacy) {
@@ -586,7 +586,7 @@ function ObjectMeshBody({
           allocatedTextures.push(t);
           configureRepeat(t);
           std.map = t;
-          std.color.set("#ffffff");
+          std.color.set(effectiveLayer.baseColorHex ?? "#ffffff");
         } else if (std.map && !legacy && !generatedPbr) {
           const clonedMap = std.map.clone();
           allocatedTextures.push(clonedMap);
