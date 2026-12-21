@@ -169,6 +169,7 @@ import {
 } from "./runtime/quality";
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
+import { bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
@@ -1437,6 +1438,7 @@ export function ViewerRuntime({
   const [selectedParcelId, setSelectedParcelId] = useState<string | null>(() =>
     initialSpaceTier === "sandbox" ? "parcel-sandbox" : initialSpaceTier === "anna" ? "parcel-anna" : "parcel-harbor-plaza",
   );
+  const [cloudParcelsReady, setCloudParcelsReady] = useState(false);
 
   const initialHeights = useMemo(
     () =>
@@ -1476,6 +1478,37 @@ export function ViewerRuntime({
 
   const activeTerrainSize = spaceTier === "sandbox" ? SANDBOX_TERRAIN_SIZE : spaceTier === "anna" ? ANNA_TERRAIN_SIZE : TERRAIN_SIZE;
   const activeWaterSize = spaceTier === "sandbox" ? SANDBOX_OCEAN_SIZE : spaceTier === "anna" ? ANNA_OCEAN_SIZE : TERRAIN_SIZE;
+  useEffect(() => {
+    let active = true;
+    setCloudParcelsReady(false);
+    if (!isCloudSpaceId(worldId)) return () => { active = false; };
+    void (async () => {
+      try {
+        let result = await listSpaceParcels(worldId);
+        if (!active) return;
+        if (result.parcels.length === 0 && result.regionSizeM === 0 && initialCreatorMode) {
+          const seedParcels = initialSpaceTier === "sandbox"
+            ? createSandboxParcel()
+            : initialSpaceTier === "anna"
+              ? createAnnaParcel()
+              : createDefaultParcels();
+          result = await bootstrapSpaceParcels(worldId, activeTerrainSize, seedParcels);
+        }
+        if (!active) return;
+        if (result.parcels.length > 0) {
+          setParcels(result.parcels);
+          setSelectedParcelId((current) => result.parcels.some((parcel) => parcel.id === current) ? current : result.parcels[0].id);
+          setCloudParcelsReady(true);
+          setInteractionNotice("已从云端载入持久化土地与地块设置。");
+        }
+      } catch (error) {
+        if (!active) return;
+        if (initialCreatorMode) setInteractionNotice(error instanceof Error ? `云端地块载入失败：${error.message}` : "云端地块载入失败。");
+      }
+    })();
+    return () => { active = false; };
+  }, [worldId, initialCreatorMode, initialSpaceTier, activeTerrainSize]);
+
   const isPonlaiScene = scenePreset === "ponlai" || worldId === "sim-ponlai";
   const isPonlaiSceneRef = useRef(isPonlaiScene);
   isPonlaiSceneRef.current = isPonlaiScene;
@@ -1740,27 +1773,34 @@ export function ViewerRuntime({
   }, [terrainPreset, terrainSeed, envSettings, elevationRanges, terrainLayers, parcels]);
 
   const handleUpdateParcel = useCallback((id: string, patch: Partial<LandParcel>) => {
+    if (cloudParcelsReady && isCloudSpaceId(worldId)) {
+      void updateSpaceParcel(worldId, id, patch).then((updated) => {
+        setParcels((prev) => prev.map((parcel) => parcel.id === id ? updated : parcel));
+        setInteractionNotice(`地块「${updated.name}」已保存到云端。`);
+      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块保存失败：${error.message}` : "地块保存失败。"));
+      return;
+    }
     setParcels((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-  }, []);
+  }, [cloudParcelsReady, worldId]);
 
   const handleJoinSelectedParcel = useCallback(() => {
-    setParcels((prev) => {
-      const target = prev.find((parcel) => parcel.id === selectedParcelId);
-      if (!target) {
-        setInteractionNotice("请先选择要合并的地块。");
-        return prev;
-      }
-      for (const candidate of prev) {
-        if (candidate.id === target.id) continue;
-        const merged = mergeAdjacentParcels(target, candidate);
-        if (!merged) continue;
-        setInteractionNotice(`已合并地块「${candidate.name}」，新面积 ${(merged.maxX - merged.minX) * (merged.maxZ - merged.minZ)} m²。`);
-        return prev.filter((parcel) => parcel.id !== candidate.id).map((parcel) => parcel.id === target.id ? merged : parcel);
-      }
-      setInteractionNotice("没有可合并的整边相邻地块。只有所有者、权限和出售规则一致的地块才能合并。");
-      return prev;
-    });
-  }, [selectedParcelId]);
+    const target = parcels.find((parcel) => parcel.id === selectedParcelId);
+    if (!target) { setInteractionNotice("请先选择要合并的地块。"); return; }
+    const candidate = parcels.find((parcel) => parcel.id !== target.id && mergeAdjacentParcels(target, parcel));
+    if (!candidate) { setInteractionNotice("没有可合并的整边相邻地块。只有所有者、权限和出售规则一致的地块才能合并。"); return; }
+    if (cloudParcelsReady && isCloudSpaceId(worldId)) {
+      void joinSpaceParcels(worldId, target.id, candidate.id).then((result) => {
+        setParcels(result.parcels);
+        setSelectedParcelId(target.id);
+        setInteractionNotice(`已在云端合并「${candidate.name}」。`);
+      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块合并失败：${error.message}` : "地块合并失败。"));
+      return;
+    }
+    const merged = mergeAdjacentParcels(target, candidate);
+    if (!merged) return;
+    setParcels((prev) => prev.filter((parcel) => parcel.id !== candidate.id).map((parcel) => parcel.id === target.id ? merged : parcel));
+    setInteractionNotice(`已合并地块「${candidate.name}」，新面积 ${(merged.maxX - merged.minX) * (merged.maxZ - merged.minZ)} m²。`);
+  }, [selectedParcelId, parcels, cloudParcelsReady, worldId]);
 
   const handleSelectLandArea = useCallback((bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
     const candidates = parcels.map((parcel) => {
@@ -1779,40 +1819,36 @@ export function ViewerRuntime({
   }, [parcels]);
 
   const handleSubdivideSelectedParcel = useCallback(() => {
-    setParcels((prev) => {
-      const target = prev.find((p) => p.id === selectedParcelId) ?? prev[0];
-      if (!target) return prev;
-      const width = target.maxX - target.minX;
-      const depth = target.maxZ - target.minZ;
-      if (width < 8 && depth < 8) {
-        setInteractionNotice("地块已达到 SL 最小 4m×4m 分割粒度");
-        return prev;
-      }
-      const nextId = `parcel-${Date.now().toString(36)}`;
-      if (width >= depth) {
-        const midX = snapToSlParcelGrid((target.minX + target.maxX) * 0.5);
-        const first: LandParcel = { ...target, maxX: midX };
-        const second: LandParcel = {
-          ...target,
-          id: nextId,
-          name: `${target.name} (East)`,
-          minX: midX,
-        };
-        setSelectedParcelId(nextId);
-        return [...prev.filter((p) => p.id !== target.id), first, second];
-      }
-      const midZ = snapToSlParcelGrid((target.minZ + target.maxZ) * 0.5);
-      const first: LandParcel = { ...target, maxZ: midZ };
-      const second: LandParcel = {
-        ...target,
-        id: nextId,
-        name: `${target.name} (South)`,
-        minZ: midZ,
-      };
+    const target = parcels.find((parcel) => parcel.id === selectedParcelId) ?? parcels[0];
+    if (!target) return;
+    const width = target.maxX - target.minX;
+    const depth = target.maxZ - target.minZ;
+    if (width < 8 && depth < 8) { setInteractionNotice("地块已达到 SL 最小 4m×4m 分割粒度"); return; }
+    if (cloudParcelsReady && isCloudSpaceId(worldId)) {
+      const existingIds = new Set(parcels.map((parcel) => parcel.id));
+      void subdivideSpaceParcel(worldId, target.id).then((result) => {
+        const created = result.parcels.find((parcel) => !existingIds.has(parcel.id));
+        setParcels(result.parcels);
+        if (created) setSelectedParcelId(created.id);
+        setInteractionNotice("地块已拆分并保存到云端。");
+      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块拆分失败：${error.message}` : "地块拆分失败。"));
+      return;
+    }
+    const nextId = `parcel-${Date.now().toString(36)}`;
+    if (width >= depth) {
+      const midX = snapToSlParcelGrid((target.minX + target.maxX) * 0.5);
+      const first: LandParcel = { ...target, maxX: midX };
+      const second: LandParcel = { ...target, id: nextId, name: `${target.name} (East)`, minX: midX };
       setSelectedParcelId(nextId);
-      return [...prev.filter((p) => p.id !== target.id), first, second];
-    });
-  }, [selectedParcelId]);
+      setParcels((prev) => [...prev.filter((parcel) => parcel.id !== target.id), first, second]);
+      return;
+    }
+    const midZ = snapToSlParcelGrid((target.minZ + target.maxZ) * 0.5);
+    const first: LandParcel = { ...target, maxZ: midZ };
+    const second: LandParcel = { ...target, id: nextId, name: `${target.name} (South)`, minZ: midZ };
+    setSelectedParcelId(nextId);
+    setParcels((prev) => [...prev.filter((parcel) => parcel.id !== target.id), first, second]);
+  }, [selectedParcelId, parcels, cloudParcelsReady, worldId]);
 
   useEffect(() => {
     if (defaultVrmUrl && !blobUrlRef.current) {
