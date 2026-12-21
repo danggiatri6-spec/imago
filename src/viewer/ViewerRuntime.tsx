@@ -5396,6 +5396,11 @@ export function ViewerRuntime({
             landImpactReport={sceneLandImpact}
             onCreateLightObject={handleCreateLightObject}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
+            hideWater={envSettings.waterMode === "off"}
+            onChangeHideWater={(hidden) => setEnvSettings((previous) => ({
+              ...previous,
+              waterMode: hidden ? "off" : previous.waterMode === "off" ? (manifest.water?.mode ?? "ocean") : previous.waterMode,
+            }))}
             onOpenLandEditor={() => {
               setLandPanelOpen(true);
               setLandEditMode(true);
