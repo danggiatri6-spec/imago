@@ -42,7 +42,7 @@ import { TerrainStudioModal } from "./viewer/terrain/TerrainStudioModal";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
 import { InRealmLogo } from "./components/InRealmLogo";
 import { SlSellersSection } from "./features/sellers/SlSellersSection";
-import { loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, t as tGlobal, translate, type AppLanguage } from "./i18n";
+import { getCurrentAppLanguage, loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, t as tGlobal, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
   { children: ReactNode; onBack: () => void },
@@ -150,6 +150,11 @@ function readSpaceSlugFromLocation(): string | null {
 
 export default function App() {
   const [language, setLanguage] = useState<AppLanguage>(() => { const saved = loadAppLanguage(); setCurrentAppLanguage(saved); return saved; });
+  useEffect(() => {
+    const syncLang = () => setLanguage(getCurrentAppLanguage());
+    window.addEventListener("imago-language-change", syncLang);
+    return () => window.removeEventListener("imago-language-change", syncLang);
+  }, []);
   const t = useCallback((value: string) => translate(language, value), [language]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");

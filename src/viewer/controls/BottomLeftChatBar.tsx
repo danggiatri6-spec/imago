@@ -1,4 +1,4 @@
-import { t } from "../../i18n";
+import { type AppLanguage, getCurrentAppLanguage } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "../social/voiceActivityGate";
 import { buildBehaviorAwareAiReply, loadBehaviorProfile } from "../social/hybridBehaviorEngine";
@@ -140,6 +140,14 @@ export function BottomLeftChatBar({
   acceptedFriends,
   onOpenPeerProfile,
 }: BottomLeftChatBarProps) {
+  const [language, setLanguage] = useState<AppLanguage>(() => getCurrentAppLanguage());
+  const isEn = language === "en";
+  const L = (zh: string, en: string) => (isEn ? en : zh);
+  useEffect(() => {
+    const syncLang = () => setLanguage(getCurrentAppLanguage());
+    window.addEventListener("imago-language-change", syncLang);
+    return () => window.removeEventListener("imago-language-change", syncLang);
+  }, []);
   const [localScope, setLocalScope] = useState<LocalChatScope>("everyone");
   const [localMessages, setLocalMessages] = useState<LocalPublicMessage[]>(INITIAL_LOCAL_MESSAGES);
   const [nonFriendTicker, setNonFriendTicker] = useState<NonFriendLocalTickerItem[]>(() => {
@@ -784,12 +792,12 @@ export function BottomLeftChatBar({
               )}
               <strong>
                 {tab === "local"
-                  ? "💬 本地公屏聊天"
+                  ? L("💬 本地公屏聊天", "💬 Local Chat")
                   : activeThread
                     ? `${activeThread.isGroup ? "💬" : "👤"} ${activeThread.title}`
                     : tab === "friends"
-                      ? "👥 朋友列表"
-                      : "💬 群聊列表"}
+                      ? L("👥 朋友列表", "👥 Friends")
+                      : L("💬 群聊列表", "💬 Group Chats")}
               </strong>
             </div>
 
@@ -806,8 +814,8 @@ export function BottomLeftChatBar({
                 >
                   {(
                     [
-                      { id: "everyone", label: "所有" },
-                      { id: "friends", label: "好友" },
+                      { id: "everyone", label: L("所有", "All") },
+                      { id: "friends", label: L("好友", "Friends") },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -836,7 +844,7 @@ export function BottomLeftChatBar({
                   setTab("closed");
                   setActiveThreadId(null);
                 }}
-                aria-label="关闭聊天"
+                aria-label={L("关闭聊天", "Close chat")}
                 style={{
                   border: "none",
                   background: "transparent",
@@ -898,7 +906,7 @@ export function BottomLeftChatBar({
                       onKeyDown={(e) => {
                         if (e.key === "Enter") sendLocalText();
                       }}
-                      placeholder="发送本地公屏消息..."
+                      placeholder={L("发送本地公屏消息...", "Send local chat message...")}
                       style={{
                         flex: 1,
                         minWidth: 0,
@@ -1018,8 +1026,8 @@ export function BottomLeftChatBar({
                         type="search"
                         value={friendSearchQuery}
                         onChange={(e) => setFriendSearchQuery(e.target.value)}
-                        placeholder="🔍 搜索朋友人名..."
-                        aria-label="搜索朋友人名"
+                        placeholder={L("🔍 搜索朋友人名...", "🔍 Search friends...")}
+                        aria-label={L("搜索朋友人名", "Search friends")}
                         style={{
                           flex: 1,
                           minWidth: 0,
@@ -1767,7 +1775,7 @@ export function BottomLeftChatBar({
         {tab !== "closed" && (
           <div
             role="menu"
-            aria-label="聊天频道选择"
+            aria-label={L("聊天频道选择", "Chat channels")}
           style={{
             display: "flex",
             alignItems: "center",
@@ -1782,9 +1790,9 @@ export function BottomLeftChatBar({
         >
           {(
             [
-              { id: "local", title: "本地 Chat" },
-              { id: "friends", title: "私人 IM" },
-              { id: "groups", title: "群聊 Chat" },
+              { id: "local", title: L("本地 Chat", "Local Chat") },
+              { id: "friends", title: L("私人 IM", "Private IM") },
+              { id: "groups", title: L("群聊 Chat", "Group Chat") },
             ] as const
           ).map((opt) => (
             <button
@@ -1839,8 +1847,8 @@ export function BottomLeftChatBar({
 
         <button
           type="button"
-          title={t("聊天 (Chat)")}
-          aria-label="聊天"
+          title={L("聊天 (Chat)", "Chat")}
+          aria-label={L("聊天", "Chat")}
           onClick={() => {
             if (tab === "closed") {
               setTab("menu");
