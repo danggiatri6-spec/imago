@@ -105,7 +105,7 @@ export function computeProceduralPose(
       spine: { x: 0.08 + breath, y: 0, z: 0 },
       chest: { x: 0.06, y: 0, z: 0 },
       // Tilt head up so character looks forward while body is parallel to the ground
-      head: { x: -0.78, y: 0, z: 0 },
+      head: { x: -0.78 - verticalPitch * 0.3, y: 0, z: 0 },
       leftUpperArm: { x: 0.42, y: 0, z: 0.48 + flap },
       rightUpperArm: { x: 0.42, y: 0, z: -0.48 - flap },
       leftLowerArm: { x: -0.18, y: 0, z: 0 },
@@ -114,6 +114,40 @@ export function computeProceduralPose(
       rightUpperLeg: { x: 0.18 - hover, y: 0, z: 0 },
       leftLowerLeg: { x: 0.14, y: 0, z: 0 },
       rightLowerLeg: { x: 0.42, y: 0, z: 0 },
+    };
+  }
+
+  if (gesture === "soft-land" || gesture === "land") {
+    return {
+      spine: { x: 0.24 + breath, y: 0, z: 0 },
+      chest: { x: 0.12, y: 0, z: 0 },
+      head: { x: -0.12, y: 0, z: 0 },
+      leftUpperArm: { x: -0.18, y: 0, z: 0.28 },
+      rightUpperArm: { x: -0.18, y: 0, z: -0.28 },
+      leftLowerArm: { x: -0.12, y: 0, z: 0 },
+      rightLowerArm: { x: -0.12, y: 0, z: 0 },
+      leftUpperLeg: { x: -0.42, y: 0, z: 0 },
+      rightUpperLeg: { x: -0.42, y: 0, z: 0 },
+      leftLowerLeg: { x: 0.72, y: 0, z: 0 },
+      rightLowerLeg: { x: 0.72, y: 0, z: 0 },
+    };
+  }
+
+  if (gesture === "turn-left" || gesture === "turn-right") {
+    const direction = gesture === "turn-left" ? 1 : -1;
+    return {
+      spine: { x: breath, y: direction * 0.12, z: 0 },
+      chest: { x: 0, y: direction * 0.08, z: 0 },
+      head: { x: 0, y: direction * 0.18, z: 0 },
+    };
+  }
+
+  if (gesture === "talk") {
+    const nod = Math.sin(elapsedSec * 3.2) * 0.025 * motionScale;
+    return {
+      spine: { x: breath, y: 0, z: 0 },
+      chest: { x: nod * 0.4, y: 0, z: 0 },
+      head: { x: nod, y: Math.sin(elapsedSec * 1.7) * 0.035 * motionScale, z: 0 },
     };
   }
 
