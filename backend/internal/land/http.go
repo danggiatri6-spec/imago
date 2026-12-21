@@ -319,7 +319,7 @@ func validRegionSize(size int)bool{return size>=16&&size<=4096&&size%gridStep==0
 func validStreamURL(value string)bool{if strings.TrimSpace(value)==""{return true};parsed,err:=url.ParseRequestURI(value);return err==nil&&(parsed.Scheme=="https"||parsed.Scheme=="http")&&parsed.Host!=""}
 func overlaps(a,b Bounds)bool{return math.Min(a.MaxX,b.MaxX)-math.Max(a.MinX,b.MinX)>1e-7&&math.Min(a.MaxZ,b.MaxZ)-math.Max(a.MinZ,b.MinZ)>1e-7}
 func mergeAdjacent(a,b Parcel)(Parcel,bool){
-	if a.Owner!=b.Owner||a.ForSale!=b.ForSale||a.Price!=b.Price||a.AutoReturnMinutes!=b.AutoReturnMinutes||a.MediaURL!=b.MediaURL||a.MusicURL!=b.MusicURL||!reflect.DeepEqual(a.Flags,b.Flags)||!sameAccessList(a.AccessList,b.AccessList){return Parcel{},false}
+	if a.Owner!=b.Owner||a.OwnerUserID!=b.OwnerUserID||a.ForSale!=b.ForSale||a.Price!=b.Price||a.AutoReturnMinutes!=b.AutoReturnMinutes||a.MediaURL!=b.MediaURL||a.MusicURL!=b.MusicURL||!reflect.DeepEqual(a.Flags,b.Flags)||!sameAccessList(a.AccessList,b.AccessList){return Parcel{},false}
 	eps:=1e-7
 	sameZ:=math.Abs(a.MinZ-b.MinZ)<eps&&math.Abs(a.MaxZ-b.MaxZ)<eps
 	sameX:=math.Abs(a.MinX-b.MinX)<eps&&math.Abs(a.MaxX-b.MaxX)<eps
