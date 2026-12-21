@@ -48,7 +48,6 @@ import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
 import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
-import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
   createEmptyVrmLiveFaceState,
@@ -406,7 +405,7 @@ export function ViewerRuntime({
   manifest = DEFAULT_DEMO_SCENE,
   budget = DEFAULT_PERFORMANCE_BUDGET,
   showHud = true,
-  defaultVrmUrl = getDefaultVrmAvatarUrl(),
+  defaultVrmUrl = "ruth-max://max",
   sessionUserId = null,
   initialSpaceTier,
   initialTerrainPreset,
@@ -1798,13 +1797,9 @@ export function ViewerRuntime({
       );
       return;
     }
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current);
-      blobUrlRef.current = null;
-    }
-    showroomStore.setActiveRig("sl-bento");
-    setVrmError(null);
-    setVrmUrl(url);
+    setVrmError("Imago 仅支持 SL Bento / RuthAndRoth 素体，不再加载 VRM 或 MakeHuman Avatar。");
+    setInteractionNotice("已拒绝非 SL Bento Avatar；请选择 Ruth / Roth / Max 素体。");
+    return;
     setFavorites((prev) => {
       if (prev.some((i) => i.category === "body" && i.vrmUrl === url)) return prev;
       const tail = url.split("/").pop()?.replace(/\.vrm$/i, "") || "自定义 VRM";
