@@ -60,6 +60,7 @@ type Parcel struct {
 	AutoReturnMinutes int `json:"autoReturnMinutes"`
 	MediaURL string `json:"mediaUrl"`
 	MusicURL string `json:"musicUrl"`
+	Environment json.RawMessage `json:"environment,omitempty"`
 	AccessList []AccessEntry `json:"accessList,omitempty"`
 	CreatedAt time.Time `json:"createdAt,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt,omitempty"`
@@ -187,7 +188,7 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	if len(in.Environment)>0&&!validParcelEnvironment(in.Environment){fail(w,400,"environment must be a JSON object no larger than 64 KiB");return}
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
 	var p Parcel;var raw []byte
-	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,environment,created_at,updated_at FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.CreatedAt,&p.UpdatedAt)
+	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,environment,created_at,updated_at FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.Environment,&p.CreatedAt,&p.UpdatedAt)
 	if errors.Is(err,pgx.ErrNoRows){fail(w,404,"parcel not found");return};if err!=nil{fail(w,500,"could not load parcel");return}
 	if err=json.Unmarshal(raw,&p.Flags);err!=nil{fail(w,500,"stored parcel flags are invalid");return}
 	if in.Name!=nil{p.Name=strings.TrimSpace(*in.Name)};if in.Owner!=nil{p.Owner=*in.Owner};if in.OwnerUserID!=nil{p.OwnerUserID=*in.OwnerUserID};if in.ForSale!=nil{p.ForSale=*in.ForSale};if in.Price!=nil{p.Price=*in.Price};if in.Flags!=nil{p.Flags=*in.Flags};if in.AutoReturnMinutes!=nil{p.AutoReturnMinutes=*in.AutoReturnMinutes};if in.MediaURL!=nil{p.MediaURL=*in.MediaURL};if in.MusicURL!=nil{p.MusicURL=*in.MusicURL};if len(in.Environment)>0{p.Environment=in.Environment}
@@ -210,7 +211,7 @@ func (h *Handler) subdivide(w http.ResponseWriter,r *http.Request) {
 	if err=tx.QueryRow(r.Context(),`SELECT count(*) FROM imago_land_parcels WHERE space_id=$1`,spaceID).Scan(&parcelCount);err!=nil{fail(w,500,"could not count parcels");return}
 	if parcelCount>=maxParcels{fail(w,409,"parcel limit reached");return}
 	var p Parcel;var raw []byte
-	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL)
+	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,environment FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.Environment)
 	if errors.Is(err,pgx.ErrNoRows){fail(w,404,"parcel not found");return};if err!=nil{fail(w,500,"could not load parcel");return}
 	if err=json.Unmarshal(raw,&p.Flags);err!=nil{fail(w,500,"stored parcel flags are invalid");return}
 	p.AccessList,err=loadAccessList(r.Context(),tx,p.ID);if err!=nil{fail(w,500,"could not load parcel access list");return}
