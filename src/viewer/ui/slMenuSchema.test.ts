@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPieMoreSectors, getPieSectors } from "./slMenuSchema";
+import { getPieMoreSectors, getPieSectors, isPieSectorLocked } from "./slMenuSchema";
 
 describe("context-aware SL pie menus", () => {
   it("keeps object inventory and export commands in the object More submenu", () => {
@@ -38,5 +38,17 @@ describe("context-aware SL pie menus", () => {
     expect(ids).toContain("aboutLand");
     expect(ids).not.toContain("hud");
     expect(ids).not.toContain("saveCollada");
+  });
+});
+
+
+describe("land owner Pie Menu permissions", () => {
+  it("allows a land owner to edit terrain without unlocking creator object actions", () => {
+    const terrain = getPieSectors("terrain").find((item) => item.id === "terraform")!;
+    const create = getPieSectors("terrain").find((item) => item.id === "build")!;
+    expect(isPieSectorLocked(terrain, "player", true)).toBe(false);
+    expect(isPieSectorLocked(create, "player", true)).toBe(true);
+    expect(isPieSectorLocked(terrain, "player", false)).toBe(true);
+    expect(isPieSectorLocked(create, "creator", false)).toBe(false);
   });
 });
