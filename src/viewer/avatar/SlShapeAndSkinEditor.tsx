@@ -832,11 +832,11 @@ const SKIN_ZONES: Array<{ id: SkinZoneId; label: string; legacyKey: "headDataUrl
 ];
 
 const SKIN_PBR_CHANNELS: Array<{ key: SkinPbrChannel; label: string; hint: string }> = [
-  { key: "albedoUrl", label: "Albedo / Base Color", hint: "漫反射肤色贴图" },
-  { key: "normalUrl", label: "Normal Map", hint: "毛孔 / 肌肤法线贴图" },
-  { key: "roughnessUrl", label: "Roughness Map", hint: "光泽 / 哑光粗糙度" },
-  { key: "metallicUrl", label: "Metallic Map", hint: "高光 / 珠光金属度" },
-  { key: "aoUrl", label: "AO Map", hint: "环境遮蔽阴影贴图" },
+  { key: "albedoUrl", label: "Albedo / Base Color", hint: "Diffuse skin albedo texture" },
+  { key: "normalUrl", label: "Normal Map", hint: "Pore and skin-surface normal detail" },
+  { key: "roughnessUrl", label: "Roughness Map", hint: "Gloss and matte surface roughness" },
+  { key: "metallicUrl", label: "Metallic Map", hint: "Specular and pearlescent metallic response" },
+  { key: "aoUrl", label: "AO Map", hint: "Ambient occlusion shadow map" },
 ];
 
 const SKIN_PARAM_TABS: Array<{
@@ -1150,7 +1150,7 @@ export function SlSkinEditorPanel() {
                   style={{ fontSize: 10, padding: "3px 8px" }}
                   onClick={() => slotInputRefs.current[refKey]?.click()}
                 >
-                  上传
+                  {t("Upload")}
                 </button>
                 {url && (
                   <button
