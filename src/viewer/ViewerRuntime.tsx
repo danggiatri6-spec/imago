@@ -170,6 +170,7 @@ import {
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
+import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1666,18 +1667,45 @@ export function ViewerRuntime({
     }
   }, []);
 
+  const handleExportOpenSimHeightmap = useCallback(() => {
+    try {
+      const raw = encodeOpenSimFloatHeightmap(heightsRef.current, TERRAIN_RESOLUTION, 256);
+      const blob = new Blob([raw], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "terrain-256x256.r32";
+      a.click();
+      URL.revokeObjectURL(url);
+      setInteractionNotice("已导出 OpenSim R32 地形（256×256，float32 little-endian）。");
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? error.message : "OpenSim R32 导出失败");
+    }
+  }, []);
+
   const handleImportRawHeightmap = useCallback(async (file: File) => {
     if (!showroomStore.getState().permissions.allowTerraform) {
       setInteractionNotice("🔒 当前角色没有地形编辑权限");
       return;
     }
     try {
-      const buffer = await file.arrayBuffer();
-      const imported = decodeSlRawHeightmap(buffer, TERRAIN_RESOLUTION, SL_RAW_TERRAIN_RESOLUTION);
+      const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+      let imported: Float32Array;
+      if (extension === "raw") {
+        imported = decodeSlRawHeightmap(await file.arrayBuffer(), TERRAIN_RESOLUTION, SL_RAW_TERRAIN_RESOLUTION);
+      } else if (extension === "r32" || extension === "f32") {
+        imported = decodeOpenSimFloatHeightmap(await file.arrayBuffer(), TERRAIN_RESOLUTION);
+      } else if (extension === "png" || extension === "bmp") {
+        imported = await decodeImageHeightmap(file, TERRAIN_RESOLUTION);
+      } else if (extension === "ter") {
+        throw new Error("Terragen .ter 尚未接入；请先使用 .r32/.f32、SL RAW、PNG 或 BMP。");
+      } else {
+        throw new Error("不支持的地形文件格式。");
+      }
       heightsRef.current = imported;
       baseHeightsRef.current = new Float32Array(imported);
       setTerrainRevision((revision) => revision + 1);
-      setInteractionNotice(`已导入 RAW 地形：${file.name}（256×256 → 当前地形分辨率）`);
+      setInteractionNotice(`已导入 ${extension.toUpperCase()} 地形：${file.name}（已重采样至当前地形分辨率）`);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导入失败");
     }
@@ -5429,6 +5457,7 @@ export function ViewerRuntime({
             onGeneratePreset={handleGenerateTerrain}
             onExportHeightmap={handleExportHeightmap}
             onExportRawHeightmap={handleExportRawHeightmap}
+            onExportOpenSimHeightmap={handleExportOpenSimHeightmap}
             onImportRawHeightmap={handleImportRawHeightmap}
             layers={terrainLayers}
             elevationRanges={elevationRanges}
