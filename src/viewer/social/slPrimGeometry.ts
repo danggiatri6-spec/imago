@@ -264,8 +264,8 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
     }
   }
 
-  // Close both PathCut ends. Each cap contour is assembled from boundary
-  // segments contributed by adjacent source triangles, then triangulated.
+  // Close both PathCut ends. Segment loops are nested so Hollow openings
+  // become triangulation holes rather than accidentally being filled solid.
   for (const [boundary, segments] of pathCapSegments) {
     const pointKey = (point: [number, number, number]) => `${point[0].toFixed(5)},${point[2].toFixed(5)}`;
     const points = new Map<string, [number, number, number]>();
@@ -273,20 +273,22 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
     for (const [a, b] of segments) {
       const ka = pointKey(a), kb = pointKey(b);
       if (ka === kb) continue;
-      points.set(ka, a); points.set(kb, b);
+      points.set(ka, a);
+      points.set(kb, b);
       adjacency.set(ka, [...(adjacency.get(ka) ?? []), kb]);
       adjacency.set(kb, [...(adjacency.get(kb) ?? []), ka]);
     }
-    const usedEdges = new Set<string>();
     const edgeKey = (a: string, b: string) => a < b ? `${a}|${b}` : `${b}|${a}`;
-    for (const [start, neighbors] of adjacency) {
+    const usedEdges = new Set<string>();
+    const loops: string[][] = [];
+    for (const [startKey, neighbors] of adjacency) {
       for (const first of neighbors) {
-        if (usedEdges.has(edgeKey(start, first))) continue;
-        const loop = [start];
-        let previous = start, current = first;
+        if (usedEdges.has(edgeKey(startKey, first))) continue;
+        const loop = [startKey];
+        let previous = startKey, current = first;
         usedEdges.add(edgeKey(previous, current));
         let guard = 0;
-        while (current !== start && guard++ < segments.length + 4) {
+        while (current !== startKey && guard++ < segments.length + 4) {
           loop.push(current);
           const next = (adjacency.get(current) ?? []).find((candidate) => candidate !== previous && !usedEdges.has(edgeKey(current, candidate)));
           if (!next) break;
@@ -294,30 +296,62 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
           current = next;
           usedEdges.add(edgeKey(previous, current));
         }
-        if (current !== start || loop.length < 3) continue;
-        const contour = loop.map((key) => {
-          const point = points.get(key)!;
-          return new THREE.Vector2(point[0], point[2]);
+        if (current === startKey && loop.length >= 3) loops.push(loop);
+      }
+    }
+    const areaOf = (loop: string[]) => {
+      let area = 0;
+      for (let i = 0; i < loop.length; i++) {
+        const a = points.get(loop[i]!)!, b = points.get(loop[(i + 1) % loop.length]!)!;
+        area += a[0] * b[2] - b[0] * a[2];
+      }
+      return area * 0.5;
+    };
+    const contains = (loop: string[], x: number, z: number) => {
+      let inside = false;
+      for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+        const a = points.get(loop[i]!)!, b = points.get(loop[j]!)!;
+        if ((a[2] > z) !== (b[2] > z) && x < ((b[0] - a[0]) * (z - a[2])) / (b[2] - a[2]) + a[0]) inside = !inside;
+      }
+      return inside;
+    };
+    const orderedLoops = loops.map((loop) => ({ loop, area: Math.abs(areaOf(loop)) })).sort((a, b) => b.area - a.area);
+    for (let index = 0; index < orderedLoops.length; index++) {
+      const outer = orderedLoops[index]!.loop;
+      const probe = points.get(outer[0]!)!;
+      const parentCount = orderedLoops.slice(0, index).filter((candidate) => contains(candidate.loop, probe[0], probe[2])).length;
+      if (parentCount % 2 !== 0) continue;
+      const holes = orderedLoops.slice(index + 1)
+        .filter((candidate) => {
+          const childProbe = points.get(candidate.loop[0]!)!;
+          return contains(outer, childProbe[0], childProbe[2]) &&
+            orderedLoops.slice(index + 1, orderedLoops.indexOf(candidate)).every((middle) => !contains(middle.loop, childProbe[0], childProbe[2]));
+        })
+        .map((candidate) => candidate.loop.map((key) => new THREE.Vector2(points.get(key)![0], points.get(key)![2])));
+      const contour = outer.map((key) => new THREE.Vector2(points.get(key)![0], points.get(key)![2]));
+      const triangles = THREE.ShapeUtils.triangulateShape(contour, holes);
+      const allLoops = [outer, ...orderedLoops.slice(index + 1).filter((candidate) => holes.some((hole) => hole[0]!.distanceTo(new THREE.Vector2(points.get(candidate.loop[0]!)![0], points.get(candidate.loop[0]!)![2])) < 1e-5)).map((candidate) => candidate.loop)];
+      const flattenedKeys = allLoops.flat();
+      for (const triangle of triangles) {
+        const triPoints = triangle.map((vertexIndex) => {
+          const key = flattenedKeys[vertexIndex]!;
+          return points.get(key)!;
         });
-        const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
-        for (const triangle of triangles) {
-          const triPoints = triangle.map((index) => points.get(loop[index]!)!);
-          const ab = new THREE.Vector3().subVectors(new THREE.Vector3(...triPoints[1]!), new THREE.Vector3(...triPoints[0]!));
-          const ac = new THREE.Vector3().subVectors(new THREE.Vector3(...triPoints[2]!), new THREE.Vector3(...triPoints[0]!));
-          const normalY = ab.cross(ac).y;
-          const ordered = boundary === pathB ? (normalY > 0 ? [0, 2, 1] : [0, 1, 2]) : (normalY < 0 ? [0, 2, 1] : [0, 1, 2]);
-          const outputStart = keep.length / 3;
-          for (const index of ordered) {
-            const point = triPoints[index]!;
-            keep.push(point[0], point[1], point[2]);
-            keepUvs.push(point[0] + 0.5, point[2] + 0.5);
-          }
-          const previousGroup = outputGroups[outputGroups.length - 1];
-          if (previousGroup && previousGroup.materialIndex === 0 && previousGroup.start + previousGroup.count === outputStart) {
-            previousGroup.count += 3;
-          } else {
-            outputGroups.push({ start: outputStart, count: 3, materialIndex: 0 });
-          }
+        const ab = new THREE.Vector3().subVectors(new THREE.Vector3(...triPoints[1]!), new THREE.Vector3(...triPoints[0]!));
+        const ac = new THREE.Vector3().subVectors(new THREE.Vector3(...triPoints[2]!), new THREE.Vector3(...triPoints[0]!));
+        const normalY = ab.cross(ac).y;
+        const order = boundary === pathB ? (normalY > 0 ? [0, 2, 1] : [0, 1, 2]) : (normalY < 0 ? [0, 2, 1] : [0, 1, 2]);
+        const outputStart = keep.length / 3;
+        for (const corner of order) {
+          const point = triPoints[corner]!;
+          keep.push(point[0], point[1], point[2]);
+          keepUvs.push(point[0] + 0.5, point[2] + 0.5);
+        }
+        const previousGroup = outputGroups[outputGroups.length - 1];
+        if (previousGroup && previousGroup.materialIndex === 0 && previousGroup.start + previousGroup.count === outputStart) {
+          previousGroup.count += 3;
+        } else {
+          outputGroups.push({ start: outputStart, count: 3, materialIndex: 0 });
         }
       }
     }
