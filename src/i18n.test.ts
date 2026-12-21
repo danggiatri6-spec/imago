@@ -22,6 +22,10 @@ describe("interface language", () => {
 
   it("translates known interface labels and preserves unknown content", () => {
     expect(translate("zh-CN", "Places to explore")).toBe("探索世界");
+    expect(translate("en", "✨ 创造")).toBe("✨ Create");
+    expect(translate("en", "登录")).toBe("Sign in");
+    expect(translate("en", "我的场景")).toBe("My scenes");
+    expect(translate("en", "正在加载用户…")).toBe("Loading users…");
     expect(translate("en", "Places to explore")).toBe("Places to explore");
     expect(translate("zh-CN", "A user-created world")).toBe("A user-created world");
   });
