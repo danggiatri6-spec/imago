@@ -351,7 +351,16 @@ export function ObjectEditPanel({
       if (!uri) return undefined;
       const source = images.push({ uri }) - 1;
       const index = textures.push({ source }) - 1;
-      return { index };
+      return {
+        index,
+        extensions: {
+          KHR_texture_transform: {
+            offset: [matLayers.uvOffsetU ?? 0, matLayers.uvOffsetV ?? 0],
+            scale: [matLayers.repeatU ?? matLayers.repeat ?? 1, matLayers.repeatV ?? matLayers.repeat ?? 1],
+            rotation: (matLayers.uvRotationDeg * Math.PI) / 180,
+          },
+        },
+      };
     };
     const baseTexture = textureRef(matLayers.customBaseDataUrl);
     const ormTexture = textureRef(matLayers.customOrmDataUrl);
@@ -385,7 +394,7 @@ export function ObjectEditPanel({
         },
       },
     };
-    const gltfDocument = { asset: { version: "2.0", generator: "Imago Material Asset" }, materials: [gltfMaterial], textures, images };
+    const gltfDocument = { asset: { version: "2.0", generator: "Imago Material Asset" }, extensionsUsed: ["KHR_texture_transform"], materials: [gltfMaterial], textures, images };
     const blob = new Blob([JSON.stringify(gltfDocument, null, 2)], { type: "model/gltf+json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -425,12 +434,21 @@ export function ObjectEditPanel({
         customNormalDataUrl: resolveTexture(material.normalTexture),
         customEmissiveDataUrl: resolveTexture(material.emissiveTexture),
       };
-      onUpdate({
-        materialSystem: "pbr",
-        materialLayers: { ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...importedLayers },
-        ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
-        ...(extras?.mappingType ? { mappingType: extras.mappingType } : {}),
-      });
+      if (selectFaceMode && Number.isInteger(item.selectedFaceIndex)) {
+        updateMatLayer(importedLayers);
+        onUpdate({
+          materialSystem: "pbr",
+          ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
+          ...(extras?.mappingType ? { mappingType: extras.mappingType } : {}),
+        });
+      } else {
+        onUpdate({
+          materialSystem: "pbr",
+          materialLayers: { ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...importedLayers },
+          ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
+          ...(extras?.mappingType ? { mappingType: extras.mappingType } : {}),
+        });
+      }
     } catch {
       window.alert("无法读取此 glTF 材质文件。");
     }
