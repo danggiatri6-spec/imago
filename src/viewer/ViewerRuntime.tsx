@@ -5201,7 +5201,7 @@ export function ViewerRuntime({
                   case "showOriginal":
                     setInteractionNotice(`「${action}」菜单入口已就位；对应的 SL 服务/对象能力尚未接通，本次未执行虚假操作。`);
                     break;
-              }}
+              }}}
               onDispatchMenuAction={(actionId: SlActionId) => {
                 const perms = showroomStore.getState().permissions;
                 switch (actionId) {
