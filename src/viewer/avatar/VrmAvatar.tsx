@@ -482,7 +482,7 @@ function DefaultHumanoidAvatar({
   }, [accessories, theme.primaryColor, theme.accentColor]);
 
   useFrame((state, delta) => {
-    const t = state.clock.elapsedTime;
+    const t = getSlGestureElapsed(state.clock.elapsedTime);
     if (liveFaceStateRef) {
       const spd = liveFaceStateRef.current.activeWeight > 0.5 ? 14 : 6.5;
       lerpVrmFaceState(smoothedFallbackFaceRef.current, liveFaceStateRef.current, Math.min(1, delta * spd));
@@ -887,6 +887,13 @@ export function VrmAvatar({
   const [makehumanWearablesGroup, setMakehumanWearablesGroup] = useState<THREE.Group | null>(null);
   const slBuiltinGroupRef = useRef<THREE.Group | null>(null);
   const smoothedRuthMaxFaceRef = useRef<VrmLiveFaceState>(createEmptyVrmLiveFaceState());
+  const slGestureClockRef = useRef({ gesture, startedAt: 0 });
+  const getSlGestureElapsed = (now: number) => {
+    if (slGestureClockRef.current.gesture !== gesture) {
+      slGestureClockRef.current = { gesture, startedAt: now };
+    }
+    return Math.max(0, now - slGestureClockRef.current.startedAt);
+  };
 
   const activeMakehumanSkinId =
     [...equippedMakehumanIds].reverse().find((id) => getMakeHumanEntryById(id)?.category === "skins") ?? null;
@@ -1574,7 +1581,7 @@ export function VrmAvatar({
         applyMakeHumanSlAnimationFrame(
           makehumanRigRef.current,
           gesture,
-          state.clock.elapsedTime,
+          getSlGestureElapsed(state.clock.elapsedTime),
           reducedMotion,
           Math.min(1, delta * 14),
         );
