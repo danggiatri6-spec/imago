@@ -23,6 +23,22 @@ describe("viewer budget evaluation", () => {
 });
 
 describe("PerformanceBaselineTracker (FPS / P95 / P99 & Auto-Degrade)", () => {
+  it("does not fabricate target FPS before a frame has been sampled", () => {
+    const tracker = new PerformanceBaselineTracker();
+    const snap = tracker.snapshot({ drawCalls: 0, triangles: 0, geometries: 0, textures: 0 });
+    expect(snap.sampleCount).toBe(0);
+    expect(snap.avgFps).toBe(0);
+    expect(snap.grade).toBe("collecting");
+  });
+
+  it("preserves long frames instead of clipping them to 250ms", () => {
+    const tracker = new PerformanceBaselineTracker();
+    tracker.recordFrameMs(900);
+    const snap = tracker.snapshot({ drawCalls: 1, triangles: 1, geometries: 1, textures: 1 });
+    expect(snap.p95FrameMs).toBe(900);
+    expect(snap.avgFps).toBe(1);
+    expect(snap.grade).toBe("critical");
+  });
   it("computes rolling FPS, P95/P99 frame times and recommends downgrade when mobile budget is exceeded", () => {
     const tracker = new PerformanceBaselineTracker(30);
     for (let i = 0; i < 30; i++) tracker.recordFrameMs(i < 27 ? 16 : 48);
