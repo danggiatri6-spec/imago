@@ -29,6 +29,7 @@ export interface UniversalMeshModelProps {
   url: string;
   fileName?: string;
   accentHex?: string;
+  onLoaded?: () => void;
 }
 
 function getMeshExt(url: string, fileName?: string): string {
@@ -169,7 +170,7 @@ function normalizeImportedGroup(
   return wrapper;
 }
 
-export function UniversalMeshModel({ url, fileName, accentHex = "#38bdf8" }: UniversalMeshModelProps) {
+export function UniversalMeshModel({ url, fileName, accentHex = "#38bdf8", onLoaded }: UniversalMeshModelProps) {
   const ext = getMeshExt(url, fileName);
   const isGltf = ext === ".glb" || ext === ".gltf";
   const [loadedGroup, setLoadedGroup] = useState<THREE.Group | null>(null);
@@ -348,6 +349,7 @@ export function UniversalMeshModel({ url, fileName, accentHex = "#38bdf8" }: Uni
         if (!cancelled && root) {
           const isObjLike = ext === ".obj" || ext === ".stl" || ext === ".ply" || ext === ".dae";
           setLoadedGroup(normalizeImportedGroup(root, accentHex, isObjLike, fallbackDiffuseMap));
+          onLoaded?.();
         }
       } catch (err) {
         console.error("[UniversalMeshModel] Failed to load mesh:", ext, fileName, err);
@@ -372,7 +374,7 @@ export function UniversalMeshModel({ url, fileName, accentHex = "#38bdf8" }: Uni
   }, [url, ext, isGltf, accentHex, fileName]);
 
   if (isGltf) {
-    return <GltfModel url={url} />;
+    return <GltfModel url={url} onSceneLoaded={onLoaded} />;
   }
 
   if (failed) {
