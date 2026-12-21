@@ -261,7 +261,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               <label style={{ display: "block", fontSize: 12, color: "#cbd5e1", marginBottom: 6 }}>{t("Skin Name")}</label>
               <input value={skinName} onChange={(event) => setSkinName(event.currentTarget.value)} maxLength={120} placeholder={t("Enter a Skin name")} style={{ boxSizing: "border-box", width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.18)", background: "#0f172a", color: "white" }} />
               <div style={{ margin: "12px 0", padding: 10, borderRadius: 8, background: "rgba(16,185,129,.1)", color: "#a7f3d0", fontSize: 12 }}>
-                UV 检查：将写入 <strong>{MAKEHUMAN_UV_STANDARD}</strong>，与当前 MakeHuman Base Body 采用精确 UV 标准匹配。此检查确认标准声明一致，不会自动修复贴图接缝或重映射 UV。
+                {t("UV check:")} {t("The file will declare")} <strong>{MAKEHUMAN_UV_STANDARD}</strong>, {t("matching the current MakeHuman Base Body UV standard. This validates the declared standard; it does not repair seams or remap UVs.")}
               </div>
               <button type="button" onClick={() => { void createSkin(); }} disabled={!skinName.trim() || busy} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>{t("Save as .imskin")}</button>
             </> : <p style={{ color: "#94a3b8", fontSize: 13 }}>{t("Select a texture from the library on the left first.")}</p>}
