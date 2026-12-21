@@ -12,3 +12,12 @@ func TestInventoryValidation(t *testing.T) {
     if !validName("My Note")||validName("  ")||validName(string(make([]rune,121))){t.Fatal("unexpected inventory name validation")}
     if !isUUID("550e8400-e29b-41d4-a716-446655440000")||isUUID("not-a-uuid"){t.Fatal("unexpected UUID validation")}
 }
+
+func TestScriptLanguageValidation(t *testing.T) {
+    if !validScriptLanguage("script", "lsl") || !validScriptLanguage("script", "lua") || !validScriptLanguage("script", "mono-csharp") {
+        t.Fatal("supported script languages should be accepted")
+    }
+    if validScriptLanguage("script", "python") || validScriptLanguage("notecard", "lua") {
+        t.Fatal("unsupported script languages should be rejected")
+    }
+}
