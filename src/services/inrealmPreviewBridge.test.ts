@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildInRealmScenePackManifest,
   buildSlurl,
+  parseInRealmLocationParams,
   parseInRealmSceneRef,
   threeToSlPosition,
   threeToSlQuaternion,
@@ -27,6 +28,16 @@ describe("inrealmPreviewBridge", () => {
     expect(buildSlurl("InRealm Expo", [128.5, 96, 24.2])).toBe(
       "https://inrealm.cc/?region=InRealm+Expo&x=128.5&y=96.0&z=24.2",
     );
+    expect(buildSlurl("ponlai", [124, 134, 28], "https://inrealm.cc", 1.57)).toBe(
+      "https://inrealm.cc/?region=ponlai&x=124.0&y=134.0&z=28.0&yaw=1.570",
+    );
+    expect(parseInRealmLocationParams("?region=ponlai&x=124&y=134&z=28&yaw=1.57")).toEqual({
+      region: "ponlai",
+      x: 124,
+      y: 134,
+      z: 28,
+      yaw: 1.57,
+    });
     const manifest = buildInRealmScenePackManifest({
       spaceId: "space-1",
       slug: "expo-booth-1",

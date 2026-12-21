@@ -109,6 +109,7 @@ export function buildSlurl(
   regionName: string,
   anchorPosition: [number, number, number],
   baseUrl = "https://inrealm.cc",
+  yaw?: number,
 ): string {
   const clean = regionName.trim();
   if (!clean) return "";
@@ -120,6 +121,9 @@ export function buildSlurl(
     y: y.toFixed(1),
     z: z.toFixed(1),
   });
+  if (typeof yaw === "number" && Number.isFinite(yaw)) {
+    params.set("yaw", yaw.toFixed(3));
+  }
   return `${origin}/?${params.toString()}`;
 }
 
@@ -128,6 +132,7 @@ export function parseInRealmLocationParams(search: string): {
   x: number;
   y: number;
   z: number;
+  yaw?: number;
 } | null {
   const params = new URLSearchParams(search);
   const region = (params.get("region") ?? "").trim();
@@ -136,6 +141,13 @@ export function parseInRealmLocationParams(search: string): {
   const z = Number(params.get("z"));
   if (!region || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
     return null;
+  }
+  const rawYaw = params.get("yaw");
+  if (rawYaw !== null && rawYaw.trim() !== "") {
+    const yaw = Number(rawYaw);
+    if (Number.isFinite(yaw)) {
+      return { region, x, y, z, yaw };
+    }
   }
   return { region, x, y, z };
 }

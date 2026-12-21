@@ -1161,7 +1161,17 @@ export function ViewerRuntime({
     z: number;
     yaw?: number;
     nonce: number;
-  } | null>(null);
+  } | null>(() => {
+    if (typeof window === "undefined" || !window.location.search) return null;
+    const target = parseInRealmLocationParams(window.location.search);
+    if (!target || typeof target.yaw !== "number") return null;
+    return {
+      x: target.x - 128,
+      z: target.y - 128,
+      yaw: target.yaw,
+      nonce: 1,
+    };
+  });
 
   // Three-Tier Space Teleport (Room / Town / Private Land) + Interactive Mirror + 5-Tier Privacy & Safety Shield
   const [spacePanelOpen, setSpacePanelOpen] = useState(false);
