@@ -5649,6 +5649,7 @@ export function ViewerRuntime({
             onSaveCustomPreset={handleSaveCustomEnvPreset}
             onApplyCustomPreset={handleApplyCustomEnvPreset}
             onDeleteCustomPreset={handleDeleteCustomEnvPreset}
+            scopeKey={worldId}
           />
 
           <CameraControlsPanel
