@@ -782,6 +782,7 @@ export interface PlacedObjectsLayerProps {
   onGizmoDraggingChange: (dragging: boolean) => void;
   onGizmoDuplicateStart?: () => void;
   onScriptGreeterClick?: (item: PlacedWorldObject) => void;
+  onObjectClick?: (item: PlacedWorldObject) => void;
   onDiscoveredGlbSubMeshes?: (instanceId: string, subMeshes: GlbSubMeshInfo[]) => void;
 }
 
@@ -804,6 +805,7 @@ export function PlacedObjectsLayer({
   onGizmoDraggingChange,
   onGizmoDuplicateStart,
   onScriptGreeterClick,
+  onObjectClick,
   onDiscoveredGlbSubMeshes,
 }: PlacedObjectsLayerProps) {
   const { camera, gl } = useThree();
@@ -1117,6 +1119,10 @@ export function PlacedObjectsLayer({
               name={`Placed_${item.instanceId}`}
               userData={{ walkable: item.walkable !== false }}
               onPointerDown={(e) => beginObjectPointerDown(e, item)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onObjectClick?.(item);
+              }}
               onContextMenu={(e) => {
                 e.stopPropagation();
                 e.nativeEvent.preventDefault();
