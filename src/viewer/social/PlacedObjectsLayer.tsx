@@ -1289,8 +1289,10 @@ export function PlacedObjectsLayer({
             const gy = Math.max(-0.5, sampleGroundHeight(cx, cz));
             const cy = Math.max(gy, Math.min(4096, pos.y + anchorOffset.y));
             const sourceMaterialLayers = selectedObj.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
+            // When texture stretching is enabled, leave the current material layers untouched.
+            // When disabled, rescale repeats from a fully typed default/material layer object.
             const materialLayers = selectedObj.stretchTextures
-              ? selectedObj.materialLayers
+              ? undefined
               : {
                   ...sourceMaterialLayers,
                   repeatU: Math.max(0.1, Math.min(32, (sourceMaterialLayers.repeatU ?? sourceMaterialLayers.repeat ?? 1) * nextSx / Math.max(0.01, oldSx))),
