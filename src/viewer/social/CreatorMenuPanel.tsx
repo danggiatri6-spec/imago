@@ -10,6 +10,7 @@ import { SL_PRIM_CATALOG, type PlacedWorldObject } from "./favoritesAndSearch";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "../environment/customFilterPresets";
 import { CreatorFilterStudioSection } from "./CreatorFilterStudioSection";
+import { RegionEstatePanel } from "./RegionEstatePanel";
 
 export interface CreatorMenuPanelProps {
   open: boolean;
@@ -95,6 +96,7 @@ export function CreatorMenuPanel({
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
+  const [regionEstateOpen, setRegionEstateOpen] = useState(false);
 
   if (!open) return null;
 
@@ -130,6 +132,16 @@ export function CreatorMenuPanel({
       </div>
 
 
+
+      <div className="avatar-panel-section">
+        <button type="button" className="filter" style={{ width: "100%", textAlign: "left", padding: "8px 10px" }} onClick={() => setRegionEstateOpen(true)}>
+          🏛️ Region & Estate 管理
+        </button>
+        <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
+          管理已部署 Space 的区域规则、四层地形配置、领地管理员、封禁名单与重启请求。
+        </p>
+      </div>
+      <RegionEstatePanel open={regionEstateOpen} onClose={() => setRegionEstateOpen(false)} />
 
       {/* Creator Mode Switch */}
       {onToggleCreatorMode && (
