@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   chooseNextStandIndex,
   flightPhaseToDefaultMotion,
-  resolveDefaultMotionPriority,\n  resolveDefaultAvatarGesture,
+  resolveDefaultMotionPriority,
+  resolveDefaultAvatarGesture,
   resolveSlFlightPhase,
   resolveSlJointAnimationLayers,
 } from "./slDefaultMotion";
@@ -38,7 +39,11 @@ describe("SL default avatar motion", () => {
       airborne: true, verticalVelocity: 1, verticalDisplacement: 0.1,
       horizontalSpeed: 0, previousPhase: "grounded",
     })).toBe("takeoff");
-    expect(resolveSlFlightPhase({\n      airborne: true, verticalVelocity: 0, verticalDisplacement: 3,\n      horizontalSpeed: 0, previousPhase: "ascending",\n    })).toBe("hover");\n    expect(flightPhaseToDefaultMotion("ascending")).toBe("hover-up");
+    expect(resolveSlFlightPhase({
+      airborne: true, verticalVelocity: 0, verticalDisplacement: 3,
+      horizontalSpeed: 0, previousPhase: "ascending",
+    })).toBe("hover");
+    expect(flightPhaseToDefaultMotion("ascending")).toBe("hover-up");
     expect(flightPhaseToDefaultMotion("hover")).toBe("fly-slow");
     expect(flightPhaseToDefaultMotion("descending")).toBe("hover-down");
     expect(flightPhaseToDefaultMotion("landing")).toBe("soft-land");
