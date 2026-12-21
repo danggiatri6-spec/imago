@@ -2557,6 +2557,27 @@ export function ViewerRuntime({
     setInteractionNotice("⛓️‍💥 已解散 Linkset 为独立物体");
   }, [selectedObjectId]);
 
+  // SL linkset shortcuts: Ctrl+L links the active root to another selected object;
+  // Ctrl+Shift+L breaks the selected root's linkset apart.
+  useEffect(() => {
+    const onLinkShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "l") return;
+      if (!buildFloaterOpen || objectEditMode !== "sl" || !selectedObjectId || isGizmoDragging) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      event.preventDefault();
+      if (event.shiftKey) {
+        handleUnlinkAll();
+        return;
+      }
+      const targetId = multiSelectedIds.find((id) => id !== selectedObjectId);
+      if (targetId) handleLinkObject(targetId);
+      else setInteractionNotice("🔗 先用 Ctrl+点击多选两个对象，再按 Ctrl+L 联结");
+    };
+    window.addEventListener("keydown", onLinkShortcut);
+    return () => window.removeEventListener("keydown", onLinkShortcut);
+  }, [buildFloaterOpen, objectEditMode, selectedObjectId, isGizmoDragging, multiSelectedIds, handleLinkObject, handleUnlinkAll]);
+
   const handleUnlinkPart = useCallback(
     (partId: string) => {
       if (!selectedObjectId) return;
