@@ -27,7 +27,6 @@ import type {
 type SlEditTab = "general" | "object" | "features" | "texture" | "content";
 type SlPrimaryTool = "focus" | "move" | "edit" | "create" | "land";
 type SlMaterialSystem = "pbr" | "legacy";
-type SlPbrChannel = "complete" | "base" | "metalRough" | "emissive" | "normal";
 
 export interface ObjectEditPanelProps {
   open?: boolean;
@@ -179,11 +178,8 @@ export function ObjectEditPanel({
   const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
-  // Texture tab local state (PBR Metallic vs Legacy)
-  const [materialSystem, setMaterialSystem] = useState<SlMaterialSystem>("pbr");
-  const [pbrChannel, setPbrChannel] = useState<SlPbrChannel>("complete");
-  const [mappingType, setMappingType] = useState<"default" | "planar">("default");
-  const [hideWater, setHideWater] = useState(false);
+  // Face-material clipboard is intentionally transient; applied face materials are persisted on the object.
+  const [faceMaterialClipboard, setFaceMaterialClipboard] = useState<Partial<ObjectMaterialLayers> | null>(null);
 
   // Content tab local state
   const [contentFilter, setContentFilter] = useState("");
@@ -244,7 +240,14 @@ export function ObjectEditPanel({
   const stretchTextures = item?.stretchTextures ?? true;
   const isPhysical = Boolean(item?.isPhysical);
   const isTemporary = Boolean(item?.isTemporary);
-  const matLayers: ObjectMaterialLayers = item?.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
+  const baseMatLayers: ObjectMaterialLayers = item?.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
+  const selectedFaceLayer = selectFaceMode && item?.selectedFaceIndex !== undefined
+    ? item.selectedFaceMaterials?.[item.selectedFaceIndex]
+    : undefined;
+  const matLayers: ObjectMaterialLayers = { ...baseMatLayers, ...(selectedFaceLayer ?? {}) };
+  const materialSystem: SlMaterialSystem = item?.materialSystem ?? "pbr";
+  const pbrChannel = item?.pbrChannel ?? "complete";
+  const mappingType = item?.mappingType ?? "default";
   const objLi = item && landImpactReport ? landImpactReport.byObjectId[item.instanceId]?.landImpact ?? 1 : 0;
 
   const commitPos = (axis: "x" | "y" | "z", raw: string) => {
@@ -318,7 +321,7 @@ export function ObjectEditPanel({
       });
       return;
     }
-    onUpdate({ materialLayers: { ...matLayers, ...patch } });
+    onUpdate({ materialLayers: { ...baseMatLayers, ...patch } });
   };
 
   const filteredContents = contentItems.filter((c) =>
@@ -1093,7 +1096,7 @@ export function ObjectEditPanel({
                 <span>全亮</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={hideWater} onChange={(e) => setHideWater(e.target.checked)} />
+                <input type="checkbox" checked={Boolean(item?.hideWater)} disabled={!item} onChange={(e) => onUpdate({ hideWater: e.target.checked } as Partial<PlacedWorldObject)} />
                 <span>{t("Hide water")}</span>
               </label>
             </div>
@@ -1105,7 +1108,7 @@ export function ObjectEditPanel({
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <select
                     value={materialSystem}
-                    onChange={(e) => setMaterialSystem(e.target.value as SlMaterialSystem)}
+                    onChange={(e) => item && onUpdate({ materialSystem: e.target.value as SlMaterialSystem })}
                     style={SL_DARK_INPUT_STYLE}
                   >
                     <option value="pbr">{t("PBR Metallic")}</option>
@@ -1141,7 +1144,7 @@ export function ObjectEditPanel({
                       ] as const
                     ).map((ch) => (
                       <label key={ch.id} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, cursor: "pointer" }}>
-                        <input type="radio" name="pbr-ch" checked={pbrChannel === ch.id} onChange={() => setPbrChannel(ch.id)} />
+                        <input type="radio" name="pbr-ch" checked={pbrChannel === ch.id} onChange={() => item && onUpdate({ pbrChannel: ch.id })} />
                         <span>{t(ch.label)}</span>
                       </label>
                     ))}
@@ -1197,12 +1200,48 @@ export function ObjectEditPanel({
               )}
             </div>
 
+            {item && selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (
+              <div style={{ display: "flex", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => setFaceMaterialClipboard({ ...(item.selectedFaceMaterials?.[item.selectedFaceIndex!] ?? {}) })}>
+                  複製此面材質
+                </button>
+                <button
+                  type="button"
+                  style={SL_BTN_STYLE}
+                  disabled={!faceMaterialClipboard}
+                  onClick={() => {
+                    if (!faceMaterialClipboard) return;
+                    const faceIndex = item.selectedFaceIndex!;
+                    onUpdate({
+                      selectedFaceMaterials: {
+                        ...(item.selectedFaceMaterials ?? {}),
+                        [faceIndex]: { ...faceMaterialClipboard },
+                      },
+                    });
+                  }}
+                >
+                  貼上到此面
+                </button>
+                <button
+                  type="button"
+                  style={SL_BTN_STYLE}
+                  onClick={() => {
+                    const next = { ...(item.selectedFaceMaterials ?? {}) };
+                    delete next[item.selectedFaceIndex!];
+                    onUpdate({ selectedFaceMaterials: next });
+                  }}
+                >
+                  清除此面覆蓋
+                </button>
+              </div>
+            )}
+
             {/* UV Mapping Section: 映射方式 / 水平重複 / 垂直重複 / 旋轉角度 / 偏移 */}
             <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "grid", gridTemplateColumns: "92px 1fr", gap: 5, alignItems: "center" }}>
               <span>映射方式</span>
               <select
                 value={mappingType}
-                onChange={(e) => setMappingType(e.target.value as "default" | "planar")}
+                onChange={(e) => item && onUpdate({ mappingType: e.target.value as "default" | "planar" })}
                 style={SL_DARK_INPUT_STYLE}
               >
                 <option value="default">{t("預設")}</option>
