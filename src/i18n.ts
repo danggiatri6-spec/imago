@@ -1560,6 +1560,12 @@ const translations: Record<string, string> = {
   "Open Advanced Land Editor (Procedural Archipelago": "打开高级土地编辑器（程序化群岛）",
   "SL 4-Layer Elevation-Based Ground Textures": "SL 4层高度自定义贴图 (Ground Textures)",
   "🌊 Global Ocean": "🌊 全局海面 (Global Ocean)",
+  "Close InRealm Controls": "关闭 InRealm Controls",
+  "🧱 Objects & Furniture": "🧱 物体与家具",
+  "🏔️ Terrain Sculpting": "🏔️ 地形雕刻",
+  "🌐 360° Panorama": "🌐 360° 全景",
+  "Export Ground (only above 0 elevation)": "导出地面（仅导出 0 标高以上部分）",
+  "☁️ Export Entire Skybox as .glb": "☁️ 导出整个 Skybox 为 .glb",
 };
 
 export function loadAppLanguage(): AppLanguage {
