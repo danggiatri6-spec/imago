@@ -19,6 +19,7 @@ import {
   type AvatarStyleConfig,
 } from "./avatarStyleConverter";
 import { getOutfitTheme, type OutfitThemeId } from "./freeAvatarCatalogue";
+import { attachSLDualUvSystem, type SLDualUvController } from "./slDualUvSystem";
 
 export type RuthMaxVariant = "max" | "maxine" | "maxwell";
 
@@ -101,6 +102,7 @@ export interface RuthMaxRigInstance {
   skinMaterials: THREE.MeshStandardMaterial[];
   outfitMaterials: THREE.MeshStandardMaterial[];
   accentMaterials: THREE.MeshStandardMaterial[];
+  dualUv: SLDualUvController;
   dispose: () => void;
 }
 
@@ -421,6 +423,7 @@ function normalizeLoadedRuthMaxScene(
     }
   });
   root.add(wrapper);
+  const dualUv = attachSLDualUvSystem(root, { frontSign: source === "local-asset" || source === "github-dae" ? -1 : 1 });
 
   const { bones, restQuats } = mapSlBentoBones(rawScene);
   const slBoneMap = indexSlBentoBones(rawScene);
@@ -447,7 +450,9 @@ function normalizeLoadedRuthMaxScene(
     skinMaterials,
     outfitMaterials,
     accentMaterials,
+    dualUv,
     dispose: () => {
+      dualUv.dispose();
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
