@@ -25,6 +25,8 @@ describe("EEP day cycle", () => {
     const asset = createEepAsset("Test", { sunElevation: 42, waterLevelY: 3 }, DEFAULT_DAY_CYCLE);
     const parsed = parseEepAsset(JSON.parse(JSON.stringify(asset)));
     expect(parsed.sky.sunElevation).toBe(42);
+    expect(parsed.sky).not.toHaveProperty("waterMode");
+    expect(parsed.water).toHaveProperty("waterMode", "ocean");
     expect(parsed.water.waterLevelY).toBe(3);
     expect(parsed.dayCycle).toHaveLength(DEFAULT_DAY_CYCLE.length);
   });
