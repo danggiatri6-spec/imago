@@ -544,25 +544,26 @@ export function LandEditorPanel({
                 aria-label={t("Parcel name")}
               />
               {!ownerModeOnly && (
-                <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>Parcel 使用者账户 UUID（仅 Region 管理者可分配）</label>
-                <input
-                  key={"parcel-owner-" + selectedParcel.id}
-                  type="text"
-                  className="auth-input"
-                  defaultValue={selectedParcel.ownerUserId ?? ""}
-                  placeholder="输入 Imago 用户 UUID；留空表示未分配"
-                  aria-label="Parcel assigned user account UUID"
-                  onBlur={(e) => {
-                    const ownerUserId = e.currentTarget.value.trim();
-                    if (ownerUserId !== (selectedParcel.ownerUserId ?? "")) {
-                      onUpdateParcel(selectedParcel.id, { ownerUserId });
-                    }
-                  }}
-                />
-                <p className="muted" style={{ fontSize: 10, margin: "4px 0 8px" }}>
-                  分配后，该账户可管理本 Parcel 的地块属性和访问名单；Region 所有权及划区权仍属于 Region 创建者。
-                </p>
-  
+                <>
+                  <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>Parcel 使用者账户 UUID（仅 Region 管理者可分配）</label>
+                  <input
+                    key={"parcel-owner-" + selectedParcel.id}
+                    type="text"
+                    className="auth-input"
+                    defaultValue={selectedParcel.ownerUserId ?? ""}
+                    placeholder="输入 Imago 用户 UUID；留空表示未分配"
+                    aria-label="Parcel assigned user account UUID"
+                    onBlur={(e) => {
+                      const ownerUserId = e.currentTarget.value.trim();
+                      if (ownerUserId !== (selectedParcel.ownerUserId ?? "")) {
+                        onUpdateParcel(selectedParcel.id, { ownerUserId });
+                      }
+                    }}
+                  />
+                  <p className="muted" style={{ fontSize: 10, margin: "4px 0 8px" }}>
+                    分配后，该账户可管理本 Parcel 的地块属性和访问名单；Region 所有权及划区权仍属于 Region 创建者。
+                  </p>
+                </>
               )}
               <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
                 <button
