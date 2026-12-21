@@ -143,7 +143,7 @@ export const SL_ENVIRONMENT_TIPS: Array<{ title: string; detail: string }> = [
   {
     title: "EEP（环境增强项目 / 旧称 Windlight）",
     detail:
-      "Second Life 将天空（Sky）、海水（Water）与昼夜循环（Day Cycle）拆成独立资产；拍照或穿搭时可开启本地个人环境覆写，不影响他人视角。",
+      "将天空（Sky）、海水（Water）与昼夜循环（Day Cycle）拆成独立资产；拍照或穿搭时可开启本地个人环境覆写，不影响他人视角。",
   },
   {
     title: "CalWL / Nam's 为什么是拍照神器？",
@@ -153,7 +153,7 @@ export const SL_ENVIRONMENT_TIPS: Array<{ title: string; detail: string }> = [
   {
     title: "海面水位与近岸拍岸浪联动",
     detail:
-      "SL 经典海平面默认在 20m（本场景映射为 Y=-0.22m）；微调水位与波浪高度会实时重算近岸浅滩透光深度与拍岸白沫线。",
+      "经典海平面默认在 20m（本场景映射为 Y=-0.22m）；微调水位与波浪高度会实时重算近岸浅滩透光深度与拍岸白沫线。",
   },
 ];
 
@@ -259,7 +259,7 @@ export const ENVIRONMENT_MOOD_PRESETS: Record<EnvironmentMoodId, EnvironmentMood
     label: "CalWL 经典人像",
     author: "Caliah Lyon",
     category: "sl-blogger",
-    note: "SL 殿堂级柔光白平衡，去死黑阴影、拍皮套穿搭最稳",
+    note: "殿堂级柔光白平衡，去死黑阴影、拍穿搭最稳",
     zenith: "#5a8ec9",
     horizon: "#dbeeff",
     sunColor: "#ffffff",
@@ -301,7 +301,7 @@ export const ENVIRONMENT_MOOD_PRESETS: Record<EnvironmentMoodId, EnvironmentMood
     label: "Strawberry 清透空气感",
     author: "Strawberry Singh",
     category: "sl-blogger",
-    note: "著名 SL 时尚博主风格：高亮通透、微暖空气感，出片利器",
+    note: "著名时尚博主风格：高亮通透、微暖空气感，出片利器",
     zenith: "#65a3e0",
     horizon: "#fff3e6",
     sunColor: "#fff6e5",
@@ -322,7 +322,7 @@ export const ENVIRONMENT_MOOD_PRESETS: Record<EnvironmentMoodId, EnvironmentMood
     label: "Annan 黄金电影落日",
     author: "Annan Adored",
     category: "sl-blogger",
-    note: "经典 SL 电影感逆光夕阳，轮廓光与海面金辉极具故事感",
+    note: "经典电影感逆光夕阳，轮廓光与海面金辉极具故事感",
     zenith: "#2c3466",
     horizon: "#ffac75",
     sunColor: "#ffd099",
@@ -343,7 +343,7 @@ export const ENVIRONMENT_MOOD_PRESETS: Record<EnvironmentMoodId, EnvironmentMood
     label: "Torley 热带翡翠泻湖",
     author: "Torley",
     category: "sl-blogger",
-    note: "SL 传奇创作者明艳晴海风格，蓝天高对比 + 透亮碧绿浅滩",
+    note: "传奇创作者明艳晴海风格，蓝天高对比 + 透亮碧绿浅滩",
     zenith: "#0c5ec7",
     horizon: "#8be8ff",
     sunColor: "#fff7db",
@@ -362,7 +362,7 @@ export const ENVIRONMENT_MOOD_PRESETS: Record<EnvironmentMoodId, EnvironmentMood
   "sl-midnight-indigo": {
     id: "sl-midnight-indigo",
     label: "Indigo 静谧深蓝月夜",
-    author: "SL Places EEP",
+    author: "Places EEP",
     category: "sl-blogger",
     note: "夜景打卡与睡眠房专用，低眩光靛蓝天幕突出发光饰品与灯笼",
     zenith: "#0a1633",

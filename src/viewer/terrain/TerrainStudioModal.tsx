@@ -897,7 +897,7 @@ export function TerrainStudioModal({
                   a.download = `${simTitle}.raw`;
                   a.click();
                   setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  setStatusNotice("已导出 SL .raw 高度图");
+                  setStatusNotice("已导出 .raw 高度图");
                 }}
               >
                 .raw

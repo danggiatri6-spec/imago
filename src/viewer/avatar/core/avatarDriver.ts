@@ -122,7 +122,7 @@ export interface AvatarRigCapabilitySummary {
 export const AVATAR_RIG_CAPABILITIES: Record<AvatarRigType, AvatarRigCapabilitySummary> = {
   "sl-bento": {
     rigType: "sl-bento",
-    label: "SL Bento · RuthAndRoth/Max",
+    label: "Bento · RuthAndRoth/Max",
     uvStandard: "sl-bom",
     supportsBomSkin: true,
     supportsVrma: false,

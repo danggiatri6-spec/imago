@@ -134,11 +134,11 @@ export function LandEditorPanel({
         pointerEvents: dimmedWhileEditing ? "none" : "auto",
         transition: "opacity 150ms ease",
       }}
-      aria-label="SL Land Generation, Ground Textures, and Terraforming Editor"
+      aria-label="Land Generation, Ground Textures, and Terraforming Editor"
     >
       <div className="avatar-panel-header">
         <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-          <strong>{t("土地生成与编辑 (SL 模式)")}</strong>
+          <strong>{t("土地生成与编辑")}</strong>
           {ownerModeOnly && <span className="muted" style={{ fontSize: 10 }}>🏡 土地拥有者 Creator 模式 · 仅管理当前土地</span>}
         </div>
         <div style={{ display: "flex", gap: 5 }}>

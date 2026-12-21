@@ -66,7 +66,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
     try {
       const saved = await saveSpaceInRealmPlacement(spaceId, placement);
       setPlacement(saved);
-      setStatus("Saved SL spatial anchor for 10-minute InRealm Viewer preview.");
+      setStatus("Saved spatial anchor for 10-minute InRealm Viewer preview.");
       onSaved?.(saved);
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Failed to save placement");

@@ -501,7 +501,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
     category: "texture",
     kind: "terrain",
     name: tex.label,
-    subtitle: "SL 地形高度层材质贴图 · 支持一键应用",
+    subtitle: "地形高度层材质贴图 · 支持一键应用",
     presetId: tex.id,
     swatchHex: textureSwatches[tex.id] ?? "#64748b",
   }));
@@ -631,7 +631,7 @@ export const DIRECTORY_PLACES: DirectoryPlace[] = [
   {
     id: "place-east-villa",
     name: "东岸海景私人土地",
-    subtitle: "SL 自由塑形与建筑沙盒 · 日落绝佳视角",
+    subtitle: "自由塑形与建筑沙盒 · 日落绝佳视角",
     spaceTier: "private-land",
     privacy: "Friends+",
     onlineCount: 6,

@@ -949,7 +949,7 @@ export function ObjectEditPanel({
               type="button"
               style={{ ...SL_BTN_STYLE, padding: "1px 5px", background: topDownActive ? "#4b6b8f" : "#353b45" }}
               onClick={onToggleTopDown}
-              title={interactionMode === "mobile-topdown" ? "切回 SL 三軸" : "切換手機頂視圖"}
+              title={interactionMode === "mobile-topdown" ? "切回三軸" : "切換手機頂視圖"}
             >
               📱
             </button>
