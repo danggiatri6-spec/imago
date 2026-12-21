@@ -169,7 +169,7 @@ import {
 } from "./runtime/quality";
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
-import { bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
+import { addParcelAccessEntry, bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, removeParcelAccessEntry, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
@@ -1815,6 +1815,28 @@ export function ViewerRuntime({
     setParcels((prev) => prev.filter((parcel) => parcel.id !== candidate.id).map((parcel) => parcel.id === target.id ? merged : parcel));
     setInteractionNotice(`已合并地块「${candidate.name}」，新面积 ${(merged.maxX - merged.minX) * (merged.maxZ - merged.minZ)} m²。`);
   }, [selectedParcelId, parcels, cloudParcelsReady, worldId]);
+
+  const handleAddParcelAccess = useCallback((parcelId: string, userId: string, accessType: "allow" | "ban", reason = "") => {
+    if (!cloudParcelsReady || !isCloudSpaceId(worldId)) {
+      setInteractionNotice("白名单和封禁列表需要已部署并完成云端初始化的 Space。");
+      return;
+    }
+    void addParcelAccessEntry(worldId, parcelId, userId, accessType, reason).then((result) => {
+      setParcels(result.parcels);
+      setInteractionNotice(accessType === "allow" ? "已更新地块访问白名单。" : "已更新地块封禁名单。");
+    }).catch((error) => setInteractionNotice(error instanceof Error ? `访问列表更新失败：${error.message}` : "访问列表更新失败。"));
+  }, [cloudParcelsReady, worldId]);
+
+  const handleRemoveParcelAccess = useCallback((parcelId: string, userId: string) => {
+    if (!cloudParcelsReady || !isCloudSpaceId(worldId)) {
+      setInteractionNotice("白名单和封禁列表需要已部署并完成云端初始化的 Space。");
+      return;
+    }
+    void removeParcelAccessEntry(worldId, parcelId, userId).then((result) => {
+      setParcels(result.parcels);
+      setInteractionNotice("已移除地块访问列表记录。");
+    }).catch((error) => setInteractionNotice(error instanceof Error ? `访问列表更新失败：${error.message}` : "访问列表更新失败。"));
+  }, [cloudParcelsReady, worldId]);
 
   const handleSelectLandArea = useCallback((bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
     const candidates = parcels.map((parcel) => {
@@ -5524,6 +5546,8 @@ export function ViewerRuntime({
             onUpdateParcel={handleUpdateParcel}
             onSubdivideSelectedParcel={handleSubdivideSelectedParcel}
             onJoinSelectedParcel={handleJoinSelectedParcel}
+            onAddParcelAccess={handleAddParcelAccess}
+            onRemoveParcelAccess={handleRemoveParcelAccess}
             multiWater={multiWater}
             onUpdateMultiWater={setMultiWater}
           />
