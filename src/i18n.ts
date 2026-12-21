@@ -1055,6 +1055,15 @@ const translations: Record<string, string> = {
   "Painted Nails": "涂色指甲",
   "Updated": "已更新",
   "OpenSim parameters": "OpenSim 参数",
+  "Close movement controls": "关闭移动控制",
+  "Collapse creator menus": "收起创作",
+  "Show creator menus": "创作",
+  "Simplified Chinese": "简体中文",
+  "Menu mode": "菜单模式",
+  "Compact": "精简",
+  "Classic": "经典",
+  "Compact (creator menus collapsed)": "精简（创作折叠）",
+  "Firestorm classic": "Firestorm 经典",
 };
 
 export function loadAppLanguage(): AppLanguage {
