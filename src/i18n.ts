@@ -8,6 +8,22 @@ export function getCurrentAppLanguage(): AppLanguage { return currentLanguage; }
 export function t(value: string): string { return translate(currentLanguage, value); }
 
 const englishTranslations: Record<string, string> = {
+  "Account service is not connected. Please try again later.": "账号服务尚未连接，请稍后再试。",
+  "Please enter your email and password.": "请输入邮箱和密码。",
+  "Sign-in failed. Please try again.": "登录失败，请重试",
+  "Passwords do not match.": "两次输入的密码不一致",
+  "Password must be at least 12 characters.": "密码至少需要 12 个字符",
+  "Password cannot exceed 72 bytes.": "密码不能超过 72 个字节",
+  "Display name must be 2–80 characters.": "昵称长度需要为 2–80 个字符",
+  "Please enter your email address.": "请填写邮箱",
+  "Registration failed. Please try again.": "注册失败，请重试",
+  "Failed to load users.": "无法加载用户列表",
+  "User update failed.": "用户更新失败",
+  "Session revocation failed.": "Session 撤销失败",
+  "Backup restore failed": "备份恢复失败",
+  "Failed to read backup file.": "读取备份文件失败",
+  "Account created. A verification email has been sent to": "账号已创建，验证邮件已发送至",
+  "Please click the verification link in the email, then return here to sign in.": "请点击邮件中的验证链接完成验证，然后回到这里登录。",
   "Main navigation": "主导航",
   "SL Sellers": "Second Life 卖家展厅",
   "Admin console": "管理后台",
