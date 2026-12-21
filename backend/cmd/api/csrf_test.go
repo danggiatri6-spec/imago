@@ -142,3 +142,29 @@ func TestCSRFMiddlewareAllowsSignedSLViewerRequestWithoutCookie(t *testing.T) {
 		t.Fatalf("signed non-cookie Viewer request should reach HMAC verification, got %d", rec.Code)
 	}
 }
+
+func TestParseAllowUnverifiedSLHeaders(t *testing.T) {
+	cases := []struct {
+		name, environment, setting string
+		want bool
+		wantErr bool
+	}{
+		{name: "unset flag stays disabled", environment: "production", setting: "", want: false},
+		{name: "false flag stays disabled", environment: "production", setting: "false", want: false},
+		{name: "development can opt in", environment: "development", setting: "true", want: true},
+		{name: "production cannot opt in", environment: "production", setting: "true", wantErr: true},
+		{name: "missing environment cannot opt in", environment: "", setting: "true", wantErr: true},
+		{name: "staging cannot opt in", environment: "staging", setting: "true", wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseAllowUnverifiedSLHeaders(tc.environment, tc.setting)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("parseAllowUnverifiedSLHeaders() error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if err == nil && got != tc.want {
+				t.Fatalf("parseAllowUnverifiedSLHeaders() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
