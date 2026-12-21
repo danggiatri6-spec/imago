@@ -2841,6 +2841,21 @@ const translations: Record<string, string> = {
   "📦 Exported": "📦 已导出",
   "⚠️ Invalid share code or JSON. Check it and try again.": "⚠️ 分享码或 JSON 格式无效，请检查后重试",
   "by": "作者：",
+  "Current rule:": "当前规则：",
+  "✨ Creator Menu": "✨ 创造者菜单",
+  "Outfit Theme": "配色染色主题",
+  "Search people by name, @handle, place, town, or tag...": "搜索人物昵称 / @handle / 地点 / 城镇 / 标签...",
+  "Editing Skin": "正在编辑皮肤",
+  "Color / Identifier:": "色值 / 标识：",
+  "Friend": "好友",
+  "🤖 Your AI friend:": "🤖 你的 AI 朋友：",
+  "Recent message:": "最近消息：",
+  "Legacy (Blinn-Phong)": "传统（Blinn-Phong）",
+  "Copies of this item": "同类商品副本（共",
+  "🎨 Photo & World Filter Studio": "🎨 滤镜与世界滤镜工坊",
+  "🌍 World Filter": "🌍 世界滤镜",
+  "📸 Photo Filter": "📸 拍照滤镜",
+  "Skin export failed.": "Skin 导出失败。",
 };
 
 export function loadAppLanguage(): AppLanguage {
