@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { AvatarGesturePreset } from "../../../types";
 import type { CanonicalBoneId } from "./avatarDriver";
+import { isSlGestureLooped } from "./slInternalAnimations";
 
 export interface SlBvhJointChannel {
   boneId: CanonicalBoneId | null;
@@ -170,6 +171,7 @@ export function sampleSlBvhQuaternions(
   clip: ParsedSlBvhClip,
   elapsedSec: number,
   targetSpace: "sl-zup" | "bvh-yup" = "sl-zup",
+  looped = true,
 ): Partial<Record<CanonicalBoneId, THREE.Quaternion>> {
   const out: Partial<Record<CanonicalBoneId, THREE.Quaternion>> = {};
   if (clip.frames.length === 0) return out;
@@ -177,10 +179,14 @@ export function sampleSlBvhQuaternions(
   // SL BVH exports put a T-pose reference in frame 0; loop over frames [1..N-1]
   const startIdx = clip.frames.length > 2 ? 1 : 0;
   const loopLen = clip.frames.length - startIdx;
-  const rawFrame = (elapsedSec / clip.frameTime) % loopLen;
-  const f0 = startIdx + Math.floor(rawFrame);
-  const f1 = startIdx + ((Math.floor(rawFrame) + 1) % loopLen);
-  const frac = rawFrame - Math.floor(rawFrame);
+  const framePosition = Math.max(0, elapsedSec / clip.frameTime);
+  const rawFrame = looped ? framePosition % loopLen : Math.min(framePosition, loopLen - 1);
+  const frameIndex = Math.floor(rawFrame);
+  const f0 = startIdx + frameIndex;
+  const f1 = looped
+    ? startIdx + ((frameIndex + 1) % loopLen)
+    : Math.min(startIdx + frameIndex + 1, clip.frames.length - 1);
+  const frac = rawFrame - frameIndex;
 
   const row0 = clip.frames[f0];
   const row1 = clip.frames[f1];
