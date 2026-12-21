@@ -1,6 +1,7 @@
 export const IMSKIN_FORMAT = "imago.skin";
-export const IMSKIN_VERSION = 1;
-import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
+export const IMSKIN_VERSION = 2;
+export const SL_AVATAR_UV_STANDARD = "sl-avatar-uv-v1" as const;
+export const SL_SKIN_ZONES = ["head", "upper", "lower"] as const;
 
 export interface ImSkinManifest {
   format: typeof IMSKIN_FORMAT;
@@ -9,8 +10,9 @@ export interface ImSkinManifest {
   name: string;
   assetType: "skin";
   bodyCompatibility: {
-    standard: "makehuman";
-    uvStandard: string;
+    standard: "secondlife";
+    uvStandard: typeof SL_AVATAR_UV_STANDARD;
+    zones: typeof SL_SKIN_ZONES[number][];
     policy: "exact-uv-match";
   };
   texture: {
@@ -101,8 +103,9 @@ export async function createImSkinPackage(
     name: details.name,
     assetType: "skin",
     bodyCompatibility: {
-      standard: "makehuman",
-      uvStandard: MAKEHUMAN_UV_STANDARD,
+      standard: "secondlife",
+      uvStandard: SL_AVATAR_UV_STANDARD,
+      zones: [...SL_SKIN_ZONES],
       policy: "exact-uv-match",
     },
     texture: {
@@ -162,10 +165,12 @@ export async function readImSkinPackage(file: File): Promise<{ manifest: ImSkinM
       typeof manifest.name !== "string" || manifest.name.trim().length < 1 || manifest.name.length > 120) {
     throw new Error("不支持的 Skin 文件格式、名称或版本。");
   }
-  if (manifest.bodyCompatibility?.standard !== "makehuman" ||
-      manifest.bodyCompatibility.uvStandard !== MAKEHUMAN_UV_STANDARD ||
+  if (manifest.bodyCompatibility?.standard !== "secondlife" ||
+      manifest.bodyCompatibility.uvStandard !== SL_AVATAR_UV_STANDARD ||
+      !Array.isArray(manifest.bodyCompatibility.zones) ||
+      SL_SKIN_ZONES.some((zone) => !manifest.bodyCompatibility.zones.includes(zone)) ||
       manifest.bodyCompatibility.policy !== "exact-uv-match") {
-    throw new Error("此 Skin 的 UV 标准与当前 MakeHuman 身体不兼容。");
+    throw new Error("此 Skin 不是兼容的 Second Life Head/Upper/Lower UV 格式。");
   }
   const textureBytes = entries.get(manifest.texture?.path);
   if (!manifest.texture || !["textures/albedo.png", "textures/albedo.jpg", "textures/albedo.webp"].includes(manifest.texture.path) ||
