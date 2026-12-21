@@ -259,7 +259,7 @@ export const showroomStore = {
     state = { ...state, platform };
     emitChange();
   },
-  setActiveRig(activeRig: AvatarRigType) {
+  setActiveRig(_activeRig: AvatarRigType) {
     state = { ...state, activeRig: "sl-bento" };
     emitChange();
   },
