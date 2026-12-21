@@ -25,6 +25,7 @@ const FOLDERS: Array<{ id: FolderId; label: string }> = [
 ];
 
 function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
   try {
     const raw = localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : fallback;
