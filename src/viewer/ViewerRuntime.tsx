@@ -4596,10 +4596,6 @@ export function ViewerRuntime({
                     setVrmUrl(null);
                     setInteractionNotice("🧍 已切换为 RuthAndRoth/Maxwell 男性变体 (SL Bento)");
                     break;
-                  case "adv.rig.vrm":
-                    showroomStore.setActiveRig("vrm");
-                    setInteractionNotice("🧍 Avatar 驱动已切换：VRM 0.x / 1.0（已完整保留）");
-                    break;
                   case "adv.stats":
                     showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
                     break;
