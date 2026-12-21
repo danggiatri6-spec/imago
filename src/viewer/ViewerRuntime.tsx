@@ -4366,6 +4366,24 @@ export function ViewerRuntime({
                     setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体`);
                     break;
                   }
+                  case "derender": {
+                    if (ctx.targetId) {
+                      showroomStore.derenderPeer(ctx.targetId);
+                      setInteractionNotice(`已隐藏 Avatar「${ctx.targetName ?? ctx.targetId}」。可通过设置中的 Avatar 可见性管理恢复。`);
+                    } else {
+                      setInteractionNotice("无法隐藏：未能识别目标 Avatar。");
+                    }
+                    break;
+                  }
+                  case "blacklist": {
+                    if (ctx.targetId) {
+                      showroomStore.blacklistPeer(ctx.targetId);
+                      setInteractionNotice(`已屏蔽 Avatar「${ctx.targetName ?? ctx.targetId}」，并在本设备隐藏其显示。`);
+                    } else {
+                      setInteractionNotice("无法屏蔽：未能识别目标 Avatar。");
+                    }
+                    break;
+                  }
                   case "zoom":
                     setAltZoomTarget(
                       ctx.worldPoint ?? {
