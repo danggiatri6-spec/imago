@@ -472,6 +472,13 @@ export function ObjectEditPanel({
                 }}
               />
               <span>選擇面</span>
+              {selectFaceMode && (
+                <span style={{ gridColumn: "1 / -1", color: "#fbbf24", fontSize: 10 }}>
+                  {Number.isInteger(item?.selectedFaceIndex)
+                    ? `已選面材質槽：${item?.selectedFaceIndex}`
+                    : "請在物體上點選要編輯的面"}
+                </span>
+              )}
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer", marginTop: 2 }}>
               <input
