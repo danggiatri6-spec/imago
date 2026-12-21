@@ -216,6 +216,21 @@ export function SlCameraController({
   panoramaZoomRequest = null,
 }: SlCameraControllerProps) {
   const { camera, gl, scene } = useThree();
+
+  // Close-up avatar inspection needs a much smaller near plane; otherwise the
+  // camera clips shoe/skin geometry when OrbitControls moves inside 1 metre.
+  useEffect(() => {
+    const perspectiveCamera = camera as THREE.PerspectiveCamera;
+    const previousNear = perspectiveCamera.near;
+    if (cameraMode === "alt-zoom") {
+      perspectiveCamera.near = Math.min(previousNear, 0.01);
+      perspectiveCamera.updateProjectionMatrix();
+    }
+    return () => {
+      perspectiveCamera.near = previousNear;
+      perspectiveCamera.updateProjectionMatrix();
+    };
+  }, [camera, cameraMode]);
   const avatarGroupRef = useRef<THREE.Group>(null);
   const inputRef = useRef<InputFlags>(createEmptyInput());
   const pressedForwardCodesRef = useRef<Set<string>>(new Set());
@@ -1471,10 +1486,11 @@ export function SlCameraController({
             enabled={!isSculpting}
             enableZoom
             enablePan
-            zoomSpeed={1.25}
+            zoomSpeed={1.45}
             target={[altZoomTarget.x, altZoomTarget.y, altZoomTarget.z]}
-            maxPolarAngle={Math.PI / 2 - 0.02}
-            minDistance={1.0}
+            minPolarAngle={0.02}
+            maxPolarAngle={Math.PI - 0.02}
+            minDistance={0.06}
             maxDistance={1400}
           />
           {/* Subtle focus reticle ring at Alt-Zoom target */}
