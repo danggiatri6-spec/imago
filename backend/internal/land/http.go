@@ -38,6 +38,14 @@ type Flags struct {
 	PublicEntry bool `json:"publicEntry"`
 }
 
+type AccessEntry struct {
+	UserID string `json:"userId"`
+	DisplayName string `json:"displayName"`
+	AccessType string `json:"accessType"`
+	Reason string `json:"reason"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type Parcel struct {
 	ID string `json:"id"`
 	SpaceID string `json:"spaceId"`
@@ -50,6 +58,7 @@ type Parcel struct {
 	AutoReturnMinutes int `json:"autoReturnMinutes"`
 	MediaURL string `json:"mediaUrl"`
 	MusicURL string `json:"musicUrl"`
+	AccessList []AccessEntry `json:"accessList,omitempty"`
 	CreatedAt time.Time `json:"createdAt,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt,omitempty"`
 }
@@ -65,6 +74,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("PATCH /api/v1/spaces/{id}/parcels/{parcelId}", require(http.HandlerFunc(h.update)))
 	mux.Handle("POST /api/v1/spaces/{id}/parcels/{parcelId}/subdivide", require(http.HandlerFunc(h.subdivide)))
 	mux.Handle("POST /api/v1/spaces/{id}/parcels/{parcelId}/join", require(http.HandlerFunc(h.join)))
+	mux.Handle("POST /api/v1/spaces/{id}/parcels/{parcelId}/access", require(http.HandlerFunc(h.addAccess)))
+	mux.Handle("DELETE /api/v1/spaces/{id}/parcels/{parcelId}/access/{userId}", require(http.HandlerFunc(h.removeAccess)))
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
@@ -94,6 +105,19 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		out.Parcels=append(out.Parcels,p)
 	}
 	if rows.Err()!=nil { fail(w,500,"could not read parcels"); return }
+	rows.Close()
+	for i := range out.Parcels { out.Parcels[i].AccessList = []AccessEntry{} }
+	accessRows,err:=h.DB.Query(r.Context(),`SELECT a.parcel_id::text,a.user_id::text,COALESCE(u.display_name,''),a.access_type,a.reason,a.created_at FROM imago_land_access_entries a JOIN imago_land_parcels p ON p.id=a.parcel_id JOIN imago_users u ON u.id=a.user_id WHERE p.space_id=$1 ORDER BY a.created_at`,spaceID)
+	if err!=nil { fail(w,500,"could not list parcel access entries"); return }
+	defer accessRows.Close()
+	index:=make(map[string]int,len(out.Parcels))
+	for i,p:=range out.Parcels { index[p.ID]=i }
+	for accessRows.Next() {
+		var parcelID string;var entry AccessEntry
+		if err:=accessRows.Scan(&parcelID,&entry.UserID,&entry.DisplayName,&entry.AccessType,&entry.Reason,&entry.CreatedAt);err!=nil { fail(w,500,"could not read parcel access entries"); return }
+		if i,ok:=index[parcelID];ok { out.Parcels[i].AccessList=append(out.Parcels[i].AccessList,entry) }
+	}
+	if accessRows.Err()!=nil { fail(w,500,"could not read parcel access entries"); return }
 	respond(w,200,out)
 }
 
@@ -200,6 +224,41 @@ func (h *Handler) join(w http.ResponseWriter,r *http.Request) {
 	if err!=nil{fail(w,500,"could not update joined parcel");return}
 	if _,err=tx.Exec(r.Context(),`DELETE FROM imago_land_parcels WHERE id=$1 AND space_id=$2`,b.ID,spaceID);err!=nil{fail(w,500,"could not remove joined parcel");return}
 	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit parcel join");return}
+	h.list(w,r)
+}
+
+func (h *Handler) addAccess(w http.ResponseWriter,r *http.Request) {
+	u,ok:=currentUser(w,r);if !ok{return}
+	spaceID,ok:=h.authorizeManage(w,r,u);if !ok{return}
+	parcelID:=r.PathValue("parcelId");if !isUUID(parcelID){fail(w,404,"parcel not found");return}
+	var in struct { UserID string `json:"userId"`; AccessType string `json:"accessType"`; Reason string `json:"reason"` }
+	if !decode(w,r,&in){return}
+	in.UserID=strings.TrimSpace(in.UserID)
+	if !isUUID(in.UserID)||(in.AccessType!="allow"&&in.AccessType!="ban")||len([]rune(in.Reason))>500{fail(w,400,"valid userId, accessType (allow/ban), and a reason up to 500 characters are required");return}
+	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
+	if _,err=tx.Exec(r.Context(),`SELECT id FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID);err!=nil{fail(w,404,"space not found");return}
+	if _,err=tx.Exec(r.Context(),`SELECT id FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID);err!=nil{fail(w,404,"parcel not found");return}
+	var active bool
+	if err=tx.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status='active')`,in.UserID).Scan(&active);err!=nil{fail(w,500,"could not validate account");return}
+	if !active{fail(w,404,"active user not found");return}
+	var count int
+	if err=tx.QueryRow(r.Context(),`SELECT count(*) FROM imago_land_access_entries WHERE parcel_id=$1`,parcelID).Scan(&count);err!=nil{fail(w,500,"could not count parcel access entries");return}
+	var exists bool
+	if err=tx.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM imago_land_access_entries WHERE parcel_id=$1 AND user_id=$2)`,parcelID,in.UserID).Scan(&exists);err!=nil{fail(w,500,"could not check parcel access entry");return}
+	if count>=500&&!exists{fail(w,409,"parcel access list limit reached (500)");return}
+	if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_access_entries(parcel_id,user_id,access_type,reason) VALUES($1,$2,$3,$4) ON CONFLICT(parcel_id,user_id) DO UPDATE SET access_type=EXCLUDED.access_type,reason=EXCLUDED.reason`,parcelID,in.UserID,in.AccessType,in.Reason);err!=nil{fail(w,500,"could not save parcel access entry");return}
+	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit parcel access entry");return}
+	h.list(w,r)
+}
+
+func (h *Handler) removeAccess(w http.ResponseWriter,r *http.Request) {
+	u,ok:=currentUser(w,r);if !ok{return}
+	spaceID,ok:=h.authorizeManage(w,r,u);if !ok{return}
+	parcelID,userID:=r.PathValue("parcelId"),r.PathValue("userId")
+	if !isUUID(parcelID)||!isUUID(userID){fail(w,404,"parcel access entry not found");return}
+	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_land_access_entries a USING imago_land_parcels p WHERE a.parcel_id=p.id AND p.id=$1 AND p.space_id=$2 AND a.user_id=$3`,parcelID,spaceID,userID)
+	if err!=nil{fail(w,500,"could not remove parcel access entry");return}
+	if tag.RowsAffected()==0{fail(w,404,"parcel access entry not found");return}
 	h.list(w,r)
 }
 
