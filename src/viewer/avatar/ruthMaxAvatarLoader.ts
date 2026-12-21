@@ -28,6 +28,7 @@ const REPO_TREE_TTL_MS = 12 * 60 * 60 * 1000;
 export type { RuthMaxPresetSpec, RuthMaxVariant } from "./slAvatarCatalogue";
 import { attachSLDualUvSystem, type SLDualUvController } from "./slDualUvSystem";
 import { resolveSlSkinZone } from "./slSkinMaterialBinding";
+import { SlAttachmentManager } from "./slAttachmentSystem";
 
 export function parseRuthMaxVariantFromUri(uri: string | null | undefined): RuthMaxVariant | null {
   if (!uri || !uri.startsWith(RUTH_MAX_URI_PREFIX)) return null;
@@ -44,6 +45,7 @@ export interface RuthMaxRigInstance {
   variant: RuthMaxVariant;
   bones: Partial<Record<CanonicalBoneId, THREE.Object3D>>;
   slBones: Record<string, THREE.Object3D>;
+  attachments: SlAttachmentManager;
   bentoBoneCount: number;
   restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
   anchors: {
@@ -393,7 +395,8 @@ function normalizeLoadedRuthMaxScene(
     sourceLabel,
     variant,
     bones,
-    slBones: Object.fromEntries(slBoneMap),
+    slBones,
+    attachments,
     bentoBoneCount: slBoneMap.size,
     restQuats,
     anchors: {
@@ -410,6 +413,7 @@ function normalizeLoadedRuthMaxScene(
     accentMaterials,
     dualUv,
     dispose: () => {
+      attachments.detachAll();
       dualUv.dispose();
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
@@ -854,6 +858,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   }
   const slBoneMap = indexSlBentoBones(root);
   attachMissingSlBentoBones(slBoneMap, scaleH);
+  const slBones = Object.fromEntries(slBoneMap);
+  const attachments = new SlAttachmentManager(slBones);
   const dualUv = attachSLDualUvSystem(root, { isProceduralBody: true });
 
   return {
