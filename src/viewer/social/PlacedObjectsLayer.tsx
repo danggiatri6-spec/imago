@@ -402,8 +402,10 @@ function ObjectMeshBody({
           : [mesh.material];
       }
       const origMats = mesh.userData.__origMaterials as THREE.Material[];
-      const nextMats = origMats.map((origMat) => {
+      const nextMats = origMats.map((origMat, materialIndex) => {
         if (!origMat || !(origMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) return origMat;
+        const faceLayer = item.selectedFaceMaterials?.[materialIndex];
+        const effectiveLayer = faceLayer ? { ...merged, ...faceLayer } : merged;
         const std = origMat.clone() as THREE.MeshStandardMaterial;
         allocatedMaterials.push(std);
 
@@ -416,8 +418,8 @@ function ObjectMeshBody({
           tex.center.set(0.5, 0.5);
           tex.needsUpdate = true;
         };
-        if (merged.customBaseDataUrl) {
-          const t = getOrLoadCachedCustomTexture(merged.customBaseDataUrl, THREE.SRGBColorSpace);
+        if (effectiveLayer.customBaseDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customBaseDataUrl, THREE.SRGBColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
           std.map = t;
@@ -428,8 +430,8 @@ function ObjectMeshBody({
           configureRepeat(clonedMap);
           std.map = clonedMap;
         }
-        if (merged.customNormalDataUrl) {
-          const t = getOrLoadCachedCustomTexture(merged.customNormalDataUrl, THREE.NoColorSpace);
+        if (effectiveLayer.customNormalDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customNormalDataUrl, THREE.NoColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
           std.normalMap = t;
@@ -439,8 +441,8 @@ function ObjectMeshBody({
           configureRepeat(clonedNorm);
           std.normalMap = clonedNorm;
         }
-        if (merged.customEmissiveDataUrl) {
-          const t = getOrLoadCachedCustomTexture(merged.customEmissiveDataUrl, THREE.SRGBColorSpace);
+        if (effectiveLayer.customEmissiveDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customEmissiveDataUrl, THREE.SRGBColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
           std.emissiveMap = t;
@@ -476,7 +478,7 @@ function ObjectMeshBody({
     return () => {
       disposeAllocated();
     };
-  }, [item.objectKind, item.materialLayers, item.linkpartMaterials, layers]);
+  }, [item.objectKind, item.materialLayers, item.selectedFaceMaterials, item.linkpartMaterials, layers]);
 
 
   // Apply GLB sub-mesh isolation (glbSubMeshName), hiddenSubMeshes, and subMeshTransforms
@@ -1126,8 +1128,8 @@ export function PlacedObjectsLayer({
               onPointerDown={(e) => beginObjectPointerDown(e, item)}
               onClick={(e) => {
                 e.stopPropagation();
-                if (item.selectFaceMode && typeof e.faceIndex === "number") {
-                  onUpdateObject(item.instanceId, { selectedFaceIndex: e.faceIndex });
+                if (item.selectFaceMode && typeof e.face?.materialIndex === "number") {
+                  onUpdateObject(item.instanceId, { selectedFaceIndex: e.face.materialIndex });
                   return;
                 }
                 onObjectClick?.(item);
