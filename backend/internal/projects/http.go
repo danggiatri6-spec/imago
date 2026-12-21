@@ -85,6 +85,7 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 		return
 	}
 	if !canManage(u.EffectiveRole,p.OwnerUserID,u.ID){fail(w,404,"project not found");return}
+	if p.Status == "deletion_pending" { fail(w,409,"project is pending deletion and cannot be modified"); return }
 	var in struct { Name *string `json:"name"`; Status *string `json:"status"` }
 	if !decode(w,r,&in){return}
 	name:=p.Name;status:=p.Status
@@ -95,7 +96,8 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 		if !canTransitionStatus(u.EffectiveRole,p.Status,next){fail(w,409,"project status cannot be changed from "+p.Status);return}
 		status=next
 	}
-	err=h.DB.QueryRow(r.Context(),`UPDATE imago_projects SET name=$2,status=$3,updated_at=now() WHERE id=$1 RETURNING id::text,owner_user_id::text,name,status,created_at,updated_at`,p.ID,name,status).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
+	err=h.DB.QueryRow(r.Context(),`UPDATE imago_projects SET name=$2,status=$3,updated_at=now() WHERE id=$1 AND status=$4 RETURNING id::text,owner_user_id::text,name,status,created_at,updated_at`,p.ID,name,status,p.Status).Scan(&p.ID,&p.OwnerUserID,&p.Name,&p.Status,&p.CreatedAt,&p.UpdatedAt)
+	if errors.Is(err,pgx.ErrNoRows){fail(w,409,"project changed while you were editing; reload and retry");return}
 	if err!=nil{fail(w,500,"could not update project");return}
 	respond(w,200,p)
 }
