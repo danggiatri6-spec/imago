@@ -64,15 +64,15 @@ const EXPRESSIONS: Array<{ id: AvatarExpressionPreset; label: string }> = [
 ];
 
 const GESTURES: Array<{ id: AvatarGesturePreset; label: string }> = [
-  { id: "idle", label: "待机 Idle" },
-  { id: "wave", label: "挥手 Wave" },
-  { id: "bow", label: "鞠躬 Bow" },
-  { id: "cheer", label: "欢呼 Cheer" },
-  { id: "dance", label: "热舞 Dance" },
-  { id: "shy", label: "害羞 Shy" },
-  { id: "laugh", label: "大笑 Laugh" },
-  { id: "shock", label: "震惊 Shock" },
-  { id: "pout", label: "傲娇 Pout" },
+  { id: "idle", label: "Idle" },
+  { id: "wave", label: "Wave" },
+  { id: "bow", label: "Bow" },
+  { id: "cheer", label: "Cheer" },
+  { id: "dance", label: "Dance" },
+  { id: "shy", label: "Shy" },
+  { id: "laugh", label: "Laugh" },
+  { id: "shock", label: "Shock" },
+  { id: "pout", label: "Pout" },
 ];
 
 export function AvatarPanel({
@@ -196,7 +196,7 @@ export function AvatarPanel({
   return (
     <aside className="avatar-panel" aria-label="VRM Avatar and Wardrobe controls">
       <div className="avatar-panel-header">
-        <strong>{t("VRM 形象与服装道具")}</strong>
+        <strong>{t("VRM Avatar & Wardrobe")}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close avatar panel")}>
           ×
         </button>
@@ -206,7 +206,7 @@ export function AvatarPanel({
       <div className="avatar-panel-section">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <p className="avatar-panel-label" style={{ margin: 0 }}>
-            当前已穿戴 ({accessories.length + (!hasCustomVrm && baseOutfitEquipped ? 1 : 0)})
+            {t("Currently worn")} ({accessories.length + (!hasCustomVrm && baseOutfitEquipped ? 1 : 0)})
           </p>
           <button
             type="button"
@@ -226,7 +226,7 @@ export function AvatarPanel({
               className="filter active"
               style={{ fontSize: 11 }}
               onClick={onToggleBaseOutfit}
-              title="点击卸下基础外衣"
+              title="Click to unequip base outfit"
             >
               基础外衣 ×
             </button>
@@ -237,9 +237,9 @@ export function AvatarPanel({
               className="filter active"
               style={{ fontSize: 11 }}
               onClick={() => onChangeOutfitTheme("original")}
-              title="点击卸下服装染色"
+              title="Click to remove outfit color theme"
             >
-              配色染色 ×
+              {t("Color theme")} ×
             </button>
           )}
           {accessories.map((accId) => {
@@ -251,7 +251,7 @@ export function AvatarPanel({
                 className="filter active"
                 style={{ fontSize: 11 }}
                 onClick={() => onToggleAccessory(accId)}
-                title={t("点击卸下该穿戴件")}
+                title={t("Click to unequip this item")}
               >
                 {spec?.label ?? accId} ×
               </button>
@@ -259,7 +259,7 @@ export function AvatarPanel({
           })}
           {accessories.length === 0 && (hasCustomVrm || !baseOutfitEquipped) && outfitTheme === "original" && (
             <span className="muted" style={{ fontSize: 11 }}>
-              {t("未穿戴附加服装或道具（点击下方穿戴）")}
+              {t("No additional clothing or props are equipped (choose items below)")}
             </span>
           )}
         </div>
@@ -267,7 +267,7 @@ export function AvatarPanel({
 
       {/* 0. Built-in Default Avatar: GitHub RuthAndRoth/Max (SL Bento, CC-BY-4.0) */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">默认内置 Avatar · GitHub RuthAndRoth/Max (SL Bento)</p>
+        <p className="avatar-panel-label">{t("Built-in default avatar · GitHub RuthAndRoth/Max (SL Bento)")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {RUTH_MAX_PRESETS.map((preset) => (
             <button
@@ -283,9 +283,9 @@ export function AvatarPanel({
                 setLocalError(null);
                 onSelectUrl(preset.uri);
               }}
-              title={preset.description}
+              title={t(preset.description)}
             >
-              <span>{preset.labelZh}</span>
+              <span>{t(preset.labelZh)}</span>
               <span style={{ opacity: 0.7 }}>{preset.license}</span>
             </button>
           ))}
@@ -294,7 +294,7 @@ export function AvatarPanel({
 
       {/* 1. One-click Free Official VRM Avatar Presets */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("免费官方 VRM 形象一键导入")}</p>
+        <p className="avatar-panel-label">{t("Free official VRM avatars")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {FREE_VRM_AVATARS.map((preset) => (
             <button
@@ -317,7 +317,7 @@ export function AvatarPanel({
       {/* 2. Native VRM Clothing / Prop Mesh Toggle (when detected in loaded VRM) */}
       {hasCustomVrm && nativeWearables.length > 0 && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("VRM 模型自带服饰部件 (点击穿戴/卸下)")}</p>
+          <p className="avatar-panel-label">{t("VRM-native clothing and accessories (click to equip or unequip)")}</p>
           <div className="avatar-chip-row">
             {nativeWearables.map((mesh) => {
               const worn = !hiddenVrmMeshIds.includes(mesh.id);
@@ -328,7 +328,7 @@ export function AvatarPanel({
                   className={worn ? "filter active" : "filter"}
                   aria-pressed={worn}
                   onClick={() => onToggleNativeWearable(mesh.id)}
-                  title={t(worn ? "点击卸下此部件" : "点击重新穿上")}
+                  title={t(worn ? "Click to unequip this item" : "Click to equip this item")}
                 >
                   {mesh.name} {worn ? "×" : "+"}
                 </button>
@@ -340,7 +340,7 @@ export function AvatarPanel({
 
       {/* 3. Modular 3D Clothing Garments & Base Outfit Toggle */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("3D 服装穿戴 / 卸下")}</p>
+        <p className="avatar-panel-label">{t("3D Clothing")}</p>
         <div className="avatar-chip-row">
           {!hasCustomVrm && (
             <button
@@ -349,7 +349,7 @@ export function AvatarPanel({
               aria-pressed={baseOutfitEquipped}
               onClick={onToggleBaseOutfit}
             >
-              基础外衣 {baseOutfitEquipped ? "✓" : "(已卸下)"}
+              基础外衣 {baseOutfitEquipped ? "✓" : "Unequipped"}
             </button>
           )}
           {clothingItems.map((item) => {
@@ -371,7 +371,7 @@ export function AvatarPanel({
 
       {/* 4. Head & Back Accessories */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("头饰与背饰 (点击穿戴/卸下)")}</p>
+        <p className="avatar-panel-label">{t("Headwear and back accessories (click to equip or unequip)")}</p>
         <div className="avatar-chip-row">
           {accessoryItems.map((acc) => {
             const equipped = accessories.includes(acc.id);
@@ -392,7 +392,7 @@ export function AvatarPanel({
 
       {/* 5. Handheld Props */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("手持道具 (左手/右手骨骼绑定)")}</p>
+        <p className="avatar-panel-label">{t("Handheld props (bound to left or right hand)")}</p>
         <div className="avatar-chip-row">
           {propItems.map((prop) => {
             const equipped = accessories.includes(prop.id);
@@ -413,7 +413,7 @@ export function AvatarPanel({
 
       {/* 6. Outfit Color Theme */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("服装配色换装")}</p>
+        <p className="avatar-panel-label">{t("Outfit color theme")}</p>
         <div className="avatar-chip-row">
           {OUTFIT_THEMES.map((item) => (
             <button
@@ -431,7 +431,7 @@ export function AvatarPanel({
 
       {/* 7. Local .vrm Upload / Custom URL */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("自定义 .vrm 模型导入")}</p>
+        <p className="avatar-panel-label">{t("Import a custom .vrm avatar")}</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -446,11 +446,11 @@ export function AvatarPanel({
             style={{ padding: "6px 12px", fontSize: 12 }}
             onClick={() => fileInputRef.current?.click()}
           >
-            {t("本地上传 .vrm")}
+            {t("Upload local .vrm")}
           </button>
           {hasCustomVrm && (
             <button type="button" className="filter" onClick={onResetAvatar}>
-              {t("恢复默认")}
+              {t("Restore default avatar")}
             </button>
           )}
         </div>
@@ -495,7 +495,7 @@ export function AvatarPanel({
 
       {/* 8. External VRMA Animation */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">外部 VRMA 动作 (.vrma)</p>
+        <p className="avatar-panel-label">{t("External VRMA animation (.vrma)")}</p>
         <input
           ref={vrmaInputRef}
           type="file"
@@ -509,9 +509,9 @@ export function AvatarPanel({
             className="filter"
             onClick={() => vrmaInputRef.current?.click()}
             disabled={!hasCustomVrm}
-            title={hasCustomVrm ? "Load a .vrma clip" : "Load a .vrm avatar first"}
+            title={hasCustomVrm ? t("Load a .vrma clip") : t("Load a .vrm avatar first")}
           >
-            {t("选择 .vrma")}
+            {t("Choose .vrma")}
           </button>
           {hasVrma && (
             <>
@@ -565,7 +565,7 @@ export function AvatarPanel({
 
       {/* 9. Expressions & Procedural Gestures */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("表情 Expression")}</p>
+        <p className="avatar-panel-label">{t("Expressions")}</p>
         <div className="avatar-chip-row">
           {EXPRESSIONS.map((item) => (
             <button
@@ -582,7 +582,7 @@ export function AvatarPanel({
       </div>
 
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("动作 Gesture")}</p>
+        <p className="avatar-panel-label">{t("Gestures")}</p>
         <div className="avatar-chip-row">
           {GESTURES.map((item) => (
             <button
