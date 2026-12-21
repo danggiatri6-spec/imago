@@ -1164,7 +1164,7 @@ export function ViewerRuntime({
   } | null>(() => {
     if (typeof window === "undefined" || !window.location.search) return null;
     const target = parseInRealmLocationParams(window.location.search);
-    if (!target || typeof target.yaw !== "number") return null;
+    if (!target) return null;
     return {
       x: target.x - 128,
       z: target.y - 128,
@@ -1172,6 +1172,22 @@ export function ViewerRuntime({
       nonce: 1,
     };
   });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const applyDeepLink = () => {
+      const target = parseInRealmLocationParams(window.location.search);
+      if (!target) return;
+      setTeleportRequest({
+        x: target.x - 128,
+        z: target.y - 128,
+        yaw: target.yaw,
+        nonce: Date.now(),
+      });
+    };
+    window.addEventListener("popstate", applyDeepLink);
+    return () => window.removeEventListener("popstate", applyDeepLink);
+  }, []);
 
   // Three-Tier Space Teleport (Room / Town / Private Land) + Interactive Mirror + 5-Tier Privacy & Safety Shield
   const [spacePanelOpen, setSpacePanelOpen] = useState(false);

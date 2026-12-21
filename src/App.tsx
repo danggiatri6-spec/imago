@@ -444,7 +444,11 @@ export default function App() {
   const initialRouteResolvedRef = useRef(false);
   useEffect(() => {
     if (initialRouteResolvedRef.current) return;
-    const targetSlug = readSpaceSlugFromLocation();
+    const urlRegion =
+      typeof window !== "undefined"
+        ? (new URLSearchParams(window.location.search).get("region") ?? "").trim().toLowerCase()
+        : "";
+    const targetSlug = readSpaceSlugFromLocation() || urlRegion;
     if (!targetSlug) {
       initialRouteResolvedRef.current = true;
       return;
@@ -453,7 +457,8 @@ export default function App() {
     const matched = candidates.find(
       (space) =>
         slugifySpaceName(space.title, space.id).toLowerCase() === targetSlug ||
-        space.id.toLowerCase() === targetSlug,
+        space.id.toLowerCase() === targetSlug ||
+        space.title.trim().toLowerCase() === targetSlug,
     );
     if (matched) {
       initialRouteResolvedRef.current = true;
@@ -468,7 +473,8 @@ export default function App() {
       const slug = slugifySpaceName(selectedSpace.title, selectedSpace.id);
       const nextPath = `/s/${encodeURIComponent(slug)}`;
       if (window.location.pathname !== nextPath) {
-        window.history.pushState({ spaceId: selectedSpace.id }, "", nextPath);
+        // Preserve ?region=&x=&y=&z=&yaw= query parameters when normalizing the space URL.
+        window.history.replaceState({ spaceId: selectedSpace.id }, "", `${nextPath}${window.location.search}`);
       }
       document.title = `${selectedSpace.title} — InRealm`;
     } else {
