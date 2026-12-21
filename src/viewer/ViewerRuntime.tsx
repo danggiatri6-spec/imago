@@ -3639,6 +3639,7 @@ export function ViewerRuntime({
           x: e.clientX,
           y: e.clientY,
           targetType: selectedObj ? "object" : "terrain",
+          isSitting: avatarGesture === "sit",
           targetId: selectedObj?.instanceId,
           targetName: selectedObj?.name ?? title,
           worldPoint: {
