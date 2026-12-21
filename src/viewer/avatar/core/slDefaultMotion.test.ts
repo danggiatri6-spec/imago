@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chooseNextStandIndex,
   flightPhaseToDefaultMotion,
-  resolveDefaultMotionPriority,
+  resolveDefaultMotionPriority,\n  resolveDefaultAvatarGesture,
   resolveSlFlightPhase,
   resolveSlJointAnimationLayers,
 } from "./slDefaultMotion";
@@ -48,5 +48,19 @@ describe("SL default avatar motion", () => {
   it("gives sitting precedence over stand and locomotion defaults", () => {
     expect(resolveDefaultMotionPriority("sit")).toBeGreaterThan(resolveDefaultMotionPriority("stand"));
     expect(resolveDefaultMotionPriority("sit")).toBeGreaterThan(resolveDefaultMotionPriority("walk"));
+  });
+});
+
+describe("default avatar gesture arbitration", () => {
+  it("keeps flight above sit/talk and locomotion", () => {
+    expect(resolveDefaultAvatarGesture("fly-slow", "sit", "walk")).toBe("fly-slow");
+  });
+  it("keeps sit and talk above stand/walk defaults", () => {
+    expect(resolveDefaultAvatarGesture(null, "sit", "walk")).toBe("sit");
+    expect(resolveDefaultAvatarGesture(null, "talk", "stand")).toBe("talk");
+  });
+  it("lets turn and walk replace idle stand", () => {
+    expect(resolveDefaultAvatarGesture(null, "stand", "turn-left")).toBe("turn-left");
+    expect(resolveDefaultAvatarGesture(null, "stand", "walk")).toBe("walk");
   });
 });
