@@ -2,6 +2,7 @@ package land
 
 import (
 	"crypto/rand"
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -186,6 +187,7 @@ func (h *Handler) subdivide(w http.ResponseWriter,r *http.Request) {
 	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL)
 	if errors.Is(err,pgx.ErrNoRows){fail(w,404,"parcel not found");return};if err!=nil{fail(w,500,"could not load parcel");return}
 	if err=json.Unmarshal(raw,&p.Flags);err!=nil{fail(w,500,"stored parcel flags are invalid");return}
+	p.AccessList,err=loadAccessList(r.Context(),tx,p.ID);if err!=nil{fail(w,500,"could not load parcel access list");return}
 	width,depth:=p.MaxX-p.MinX,p.MaxZ-p.MinZ
 	if width<2*gridStep&&depth<2*gridStep{fail(w,409,"parcel has reached the 4m x 4m minimum");return}
 	second:=p
@@ -201,6 +203,7 @@ func (h *Handler) subdivide(w http.ResponseWriter,r *http.Request) {
 	}
 	if err=saveGeometry(r,tx,p);err!=nil{fail(w,500,"could not save subdivided parcel");return}
 	if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_parcels(id,space_id,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,second.ID,spaceID,second.Name,second.Owner,second.MinX,second.MaxX,second.MinZ,second.MaxZ,second.ForSale,second.Price,mustJSON(second.Flags),second.AutoReturnMinutes,second.MediaURL,second.MusicURL);err!=nil{fail(w,500,"could not create second parcel");return}
+	if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_access_entries(parcel_id,user_id,access_type,reason) SELECT $1,user_id,access_type,reason FROM imago_land_access_entries WHERE parcel_id=$2`,second.ID,p.ID);err!=nil{fail(w,500,"could not copy parcel access list");return}
 	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit subdivision");return}
 	h.list(w,r)
 }
@@ -219,6 +222,8 @@ func (h *Handler) join(w http.ResponseWriter,r *http.Request) {
 	if err=load(parcelID,&a,&rawA);err!=nil{fail(w,404,"parcel not found");return}
 	if err=load(in.OtherParcelID,&b,&rawB);err!=nil{fail(w,404,"adjacent parcel not found");return}
 	if json.Unmarshal(rawA,&a.Flags)!=nil||json.Unmarshal(rawB,&b.Flags)!=nil{fail(w,500,"stored parcel flags are invalid");return}
+	a.AccessList,err=loadAccessList(r.Context(),tx,a.ID);if err!=nil{fail(w,500,"could not load parcel access list");return}
+	b.AccessList,err=loadAccessList(r.Context(),tx,b.ID);if err!=nil{fail(w,500,"could not load parcel access list");return}
 	merged,ok:=mergeAdjacent(a,b);if !ok{fail(w,409,"parcels must share a complete edge and have matching owner, permissions, sale, auto-return and media settings");return}
 	err=tx.QueryRow(r.Context(),`UPDATE imago_land_parcels SET name=$3,min_x=$4,max_x=$5,min_z=$6,max_z=$7,updated_at=now() WHERE id=$1 AND space_id=$2 RETURNING updated_at`,a.ID,spaceID,merged.Name,merged.MinX,merged.MaxX,merged.MinZ,merged.MaxZ).Scan(&merged.UpdatedAt)
 	if err!=nil{fail(w,500,"could not update joined parcel");return}
@@ -289,7 +294,7 @@ func validRegionSize(size int)bool{return size>=16&&size<=4096&&size%gridStep==0
 func validStreamURL(value string)bool{if strings.TrimSpace(value)==""{return true};parsed,err:=url.ParseRequestURI(value);return err==nil&&(parsed.Scheme=="https"||parsed.Scheme=="http")&&parsed.Host!=""}
 func overlaps(a,b Bounds)bool{return math.Min(a.MaxX,b.MaxX)-math.Max(a.MinX,b.MinX)>1e-7&&math.Min(a.MaxZ,b.MaxZ)-math.Max(a.MinZ,b.MinZ)>1e-7}
 func mergeAdjacent(a,b Parcel)(Parcel,bool){
-	if a.Owner!=b.Owner||a.ForSale!=b.ForSale||a.Price!=b.Price||a.AutoReturnMinutes!=b.AutoReturnMinutes||a.MediaURL!=b.MediaURL||a.MusicURL!=b.MusicURL||!reflect.DeepEqual(a.Flags,b.Flags){return Parcel{},false}
+	if a.Owner!=b.Owner||a.ForSale!=b.ForSale||a.Price!=b.Price||a.AutoReturnMinutes!=b.AutoReturnMinutes||a.MediaURL!=b.MediaURL||a.MusicURL!=b.MusicURL||!reflect.DeepEqual(a.Flags,b.Flags)||!reflect.DeepEqual(a.AccessList,b.AccessList){return Parcel{},false}
 	eps:=1e-7
 	sameZ:=math.Abs(a.MinZ-b.MinZ)<eps&&math.Abs(a.MaxZ-b.MaxZ)<eps
 	sameX:=math.Abs(a.MinX-b.MinX)<eps&&math.Abs(a.MaxX-b.MaxX)<eps
@@ -298,6 +303,15 @@ func mergeAdjacent(a,b Parcel)(Parcel,bool){
 	return Parcel{},false
 }
 func canManage(u auth.User,owner string,manager bool)bool{return u.EffectiveRole=="admin"||(owner!=""&&owner==u.ID)||manager}
+func loadAccessList(ctx context.Context,tx pgx.Tx,parcelID string)([]AccessEntry,error){
+	rows,err:=tx.Query(ctx,`SELECT a.user_id::text,COALESCE(u.display_name,''),a.access_type,a.reason,a.created_at FROM imago_land_access_entries a JOIN imago_users u ON u.id=a.user_id WHERE a.parcel_id=$1 ORDER BY a.created_at`,parcelID)
+	if err!=nil{return nil,err}
+	defer rows.Close()
+	out:=make([]AccessEntry,0)
+	for rows.Next(){var entry AccessEntry;if err:=rows.Scan(&entry.UserID,&entry.DisplayName,&entry.AccessType,&entry.Reason,&entry.CreatedAt);err!=nil{return nil,err};out=append(out,entry)}
+	if err:=rows.Err();err!=nil{return nil,err}
+	return out,nil
+}
 func saveGeometry(r *http.Request,tx pgx.Tx,p Parcel)error{_,err:=tx.Exec(r.Context(),`UPDATE imago_land_parcels SET min_x=$3,max_x=$4,min_z=$5,max_z=$6,updated_at=now() WHERE id=$1 AND space_id=$2`,p.ID,p.SpaceID,p.MinX,p.MaxX,p.MinZ,p.MaxZ);return err}
 func currentUser(w http.ResponseWriter,r *http.Request)(auth.User,bool){u,ok:=auth.UserFromContext(r.Context());if !ok{fail(w,401,"authentication required");return u,false};return u,true}
 func decode(w http.ResponseWriter,r *http.Request,v any)bool{r.Body=http.MaxBytesReader(w,r.Body,2<<20);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if err:=d.Decode(v);err!=nil{fail(w,400,"invalid JSON body");return false};if err:=d.Decode(new(any));!errors.Is(err,io.EOF){fail(w,400,"request must contain one JSON object");return false};return true}
