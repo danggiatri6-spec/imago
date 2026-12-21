@@ -133,8 +133,8 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	if in.Owner!=nil&&len([]rune(*in.Owner))>120{fail(w,400,"parcel owner label is too long");return}
 	if in.Price!=nil&&*in.Price<0{fail(w,400,"parcel price cannot be negative");return}
 	if in.AutoReturnMinutes!=nil&&(*in.AutoReturnMinutes<0||*in.AutoReturnMinutes>43200){fail(w,400,"auto-return must be between 0 and 43200 minutes");return}
-	if in.MediaURL!=nil&&!validStreamURL(*in.MediaURL){fail(w,400,"media URL must be empty or an absolute HTTP(S) URL");return}
-	if in.MusicURL!=nil&&!validStreamURL(*in.MusicURL){fail(w,400,"music URL must be empty or an absolute HTTP(S) URL");return}
+	if in.MediaURL!=nil&&(len(*in.MediaURL)>2048||!validStreamURL(*in.MediaURL)){fail(w,400,"media URL must be at most 2048 characters and an absolute HTTP(S) URL");return}
+	if in.MusicURL!=nil&&(len(*in.MusicURL)>2048||!validStreamURL(*in.MusicURL)){fail(w,400,"music URL must be at most 2048 characters and an absolute HTTP(S) URL");return}
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
 	var p Parcel;var raw []byte
 	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,created_at,updated_at FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.CreatedAt,&p.UpdatedAt)
@@ -195,7 +195,7 @@ func (h *Handler) join(w http.ResponseWriter,r *http.Request) {
 	if err=load(parcelID,&a,&rawA);err!=nil{fail(w,404,"parcel not found");return}
 	if err=load(in.OtherParcelID,&b,&rawB);err!=nil{fail(w,404,"adjacent parcel not found");return}
 	if json.Unmarshal(rawA,&a.Flags)!=nil||json.Unmarshal(rawB,&b.Flags)!=nil{fail(w,500,"stored parcel flags are invalid");return}
-	merged,ok:=mergeAdjacent(a,b);if !ok{fail(w,409,"parcels must share a complete edge and have matching owner, permissions and sale settings");return}
+	merged,ok:=mergeAdjacent(a,b);if !ok{fail(w,409,"parcels must share a complete edge and have matching owner, permissions, sale, auto-return and media settings");return}
 	err=tx.QueryRow(r.Context(),`UPDATE imago_land_parcels SET name=$3,min_x=$4,max_x=$5,min_z=$6,max_z=$7,updated_at=now() WHERE id=$1 AND space_id=$2 RETURNING updated_at`,a.ID,spaceID,merged.Name,merged.MinX,merged.MaxX,merged.MinZ,merged.MaxZ).Scan(&merged.UpdatedAt)
 	if err!=nil{fail(w,500,"could not update joined parcel");return}
 	if _,err=tx.Exec(r.Context(),`DELETE FROM imago_land_parcels WHERE id=$1 AND space_id=$2`,b.ID,spaceID);err!=nil{fail(w,500,"could not remove joined parcel");return}
