@@ -549,7 +549,7 @@ export function SlCameraController({
         }
         return;
       }
-      if (action === "flyUp" || action === "flyDown" || action === "toggleFly") return;
+      if (action === "flyUp" || action === "flyDown") return;
       if (action === "forward") {
         pressedForwardCodesRef.current.add(event.code);
         forwardDoubleTapRef.current.onForwardKeyDown(performance.now(), event.repeat);
