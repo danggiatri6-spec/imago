@@ -1,0 +1,64 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  createObjectCloudInventoryItem,
+  deleteObjectCloudInventoryItem,
+  listObjectCloudInventory,
+  transferObjectCloudInventoryItem,
+  updateObjectCloudInventoryItem,
+} from "./inventoryCloudApi";
+import type { ObjectInventoryItem } from "../viewer/social/favoritesAndSearch";
+
+const sample: ObjectInventoryItem = {
+  id: "local-id",
+  kind: "script",
+  name: "Door.lsl",
+  language: "lsl",
+  source: "default { state_entry() { llOwnerSay(\"hi\"); } }",
+  permissions: { copy: true, modify: true, transfer: false },
+};
+
+describe("inventoryCloudApi", () => {
+  it("loads inventory scoped to an object using the authenticated cookie", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200,
+      json: async () => ({ items: [{ id: "cloud-id", ownerUserId: "user-1", objectId: "object-1", itemType: "script", scriptLanguage: "lsl", name: "Door.lsl", content: "source", allowCopy: true, allowModify: true, allowTransfer: false, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-20T00:00:00Z" }] }),
+    });
+    const items = await listObjectCloudInventory("object-1", { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(items[0]).toMatchObject({ id: "cloud-id", kind: "script", source: "source", running: false });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.example.test/api/inventory?objectId=object-1");
+    expect(init.credentials).toBe("include");
+  });
+
+  it("creates an object-bound item and maps the server UUID back to the viewer model", async () => {
+    const record = { id: "server-uuid", ownerUserId: "u1", objectId: "obj", itemType: "script", scriptLanguage: "lsl", name: sample.name, content: sample.source, allowCopy: true, allowModify: true, allowTransfer: false, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-20T00:00:00Z" };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => record });
+    const item = await createObjectCloudInventoryItem("obj", sample, { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(item.id).toBe("server-uuid");
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ objectId: "obj", itemType: "script", scriptLanguage: "lsl" });
+  });
+
+  it("sends only fields accepted by the PATCH endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ id: "cloud-id", ownerUserId: "u1", objectId: "obj", itemType: "script", scriptLanguage: "lsl", name: "Renamed", content: "new", allowCopy: false, allowModify: true, allowTransfer: false, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" }) });
+    await updateObjectCloudInventoryItem("cloud-id", { ...sample, name: "Renamed", source: "new", permissions: { copy: false, modify: true, transfer: false } }, { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ name: "Renamed", content: "new", allowCopy: false, allowModify: true, allowTransfer: false });
+  });
+
+  it("deletes and transfers by server inventory ID", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 204 })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ mode: "move", item: { id: "moved-id", ownerUserId: "u2", objectId: "", itemType: "notecard", scriptLanguage: "lsl", name: "Note", content: "body", allowCopy: false, allowModify: true, allowTransfer: true, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" } }) });
+    await deleteObjectCloudInventoryItem("cloud-id", { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch });
+    const moved = await transferObjectCloudInventoryItem("cloud-id", "recipient@example.test", { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(moved.mode).toBe("move");
+    expect(moved.item).toMatchObject({ id: "moved-id", kind: "notecard", body: "body" });
+    expect(JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body))).toEqual({ recipientEmail: "recipient@example.test" });
+  });
+
+  it("rejects an unconfigured cloud API instead of silently falling back to local storage", async () => {
+    await expect(listObjectCloudInventory("object-1", { baseUrl: "" })).rejects.toThrow("API 尚未配置");
+  });
+});
