@@ -396,6 +396,12 @@ export function AdminConsoleApp() {
           </div>
         )}
 
+        {adminUser && (
+          <div role="note" style={{ marginBottom: 16, padding: "10px 14px", borderRadius: 10, background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", fontSize: 12, lineHeight: 1.6 }}>
+            注意：当前 Sim / Skybox、计费、资产管线和 OAR 部分仍使用本机浏览器存储，尚未接入服务器持久化；这些操作不会自动发布给其他用户。只有登录身份与账号管理已接入服务器 API。
+          </div>
+        )}
+
         {authChecking ? (
           <p role="status" style={{ textAlign: "center", color: "#64748b", padding: 32 }}>正在验证服务器管理员会话…</p>
         ) : !adminUser ? (
