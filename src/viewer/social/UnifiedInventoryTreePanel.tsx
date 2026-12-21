@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createInventoryFolder,
+  downloadUnifiedInventoryAsset,
   listInventoryFolders,
   listUnifiedInventory,
   moveUnifiedInventoryItem,
@@ -22,6 +23,7 @@ export function UnifiedInventoryTreePanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [movingId, setMovingId] = useState("");
+  const [downloadingId, setDownloadingId] = useState("");
   const [moveTarget, setMoveTarget] = useState("");
   const [error, setError] = useState("");
 
@@ -85,6 +87,27 @@ export function UnifiedInventoryTreePanel() {
     }
   };
 
+  const downloadItem = async (item: UnifiedInventoryRecord) => {
+    if (downloadingId) return;
+    setDownloadingId(item.id);
+    setError("");
+    try {
+      const blob = await downloadUnifiedInventoryAsset(item);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = item.fileName || item.name + (item.assetType === "skin" ? ".imskin" : item.format ? "." + item.format : "");
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "下载云端资产失败。");
+    } finally {
+      setDownloadingId("");
+    }
+  };
+
   const restoreItem = async (item: UnifiedInventoryRecord) => {
     const key = item.assetType === "inrealm-decor" ? "inrealm-decor"
       : item.assetType === "shape" ? "shapes"
@@ -133,6 +156,11 @@ export function UnifiedInventoryTreePanel() {
                   <strong style={{ display: "block", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>{item.name}</strong>
                   <span className="muted" style={{ fontSize: 10 }}>{item.assetType}{item.format ? " · " + item.format.toUpperCase() : ""}{item.size ? " · " + (item.size / 1024 / 1024).toFixed(1) + " MB" : ""} · {item.isTrashed ? "回收站" : item.allowCopy ? "可复制" : "不可复制"}</span>
                 </span>
+                {(item.assetType === "shape" || item.assetType === "skin") && (
+                  <button type="button" className="filter" disabled={downloadingId === item.id} onClick={() => void downloadItem(item)}>
+                    {downloadingId === item.id ? "下载中…" : "下载"}
+                  </button>
+                )}
                 {item.assetUrl && <a href={item.assetUrl} target="_blank" rel="noreferrer" className="filter">查看资产</a>}
                 {item.isTrashed ? (
                   <button type="button" className="filter" disabled={movingId === item.id} onClick={() => void restoreItem(item)}>恢复</button>
