@@ -57,11 +57,11 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
   return (
     <section className="avatar-panel-section" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
       <div>
-        <p className="avatar-panel-label" style={{ marginBottom: 4 }}>🗺️ OpenSim OAR 导入 (OpenSim Region Archive)</p>
+        <p className="avatar-panel-label" style={{ marginBottom: 4 }}>🗺️ OpenSim OAR 导入 / Import OpenSim Region Archive</p>
         <p className="muted" style={{ fontSize: 10, margin: 0, lineHeight: 1.55 }}>
           {mode === "creator"
-            ? "检查 OAR 归档并将其中可识别的场景对象 XML 导入当前世界。地形与二进制资产会列入检查报告，暂不自动应用。"
-            : "检查完整 OAR 归档并保存到本浏览器的管理端档案库，供后续部署流程使用；此操作不会上传云端或覆盖在线 Sim。"}
+            ? "检查 OAR 归档 / Inspect the OAR package，并将可识别的场景对象 XML 导入当前世界 / import recognized object XML into this world。地形与二进制资产暂不自动应用 / Terrain and binary assets are reported but not applied yet。
+            : "检查完整 OAR 归档 / Inspect the full OAR package，并保存到本浏览器的管理端档案库 / local admin archive。不会上传云端或覆盖在线 Sim / No cloud upload or live-region replacement。}
         </p>
       </div>
       <input
@@ -77,7 +77,7 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
       />
       <button type="button" className="filter" style={{ width: "100%", fontSize: 12 }} disabled={busy}
         onClick={() => inputRef.current?.click()}>
-        📂 {file ? "更换 OAR 文件 (Choose another OAR)" : "选择 OpenSim OAR 文件 (.oar)"}
+        📂 {file ? "更换 OAR 文件 / Choose another OAR" : "选择 OpenSim OAR 文件 / Choose OAR (.oar)"}
       </button>
       {file && <div className="muted" style={{ fontSize: 11 }}>{file.name} · {formatBytes(file.size)}</div>}
       {busy && <p className="muted" role="status" style={{ fontSize: 11 }}>正在检查 / 导入 OAR…</p>}
@@ -103,7 +103,7 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
           {archive.warnings.map((warning) => <p key={warning} style={{ color: "#fbbf24", fontSize: 10, margin: 0 }}>⚠️ {warning}</p>)}
           <button type="button" className="primary" disabled={busy || (mode === "creator" && archive.objectXmlFiles.length === 0)}
             style={{ width: "100%", fontSize: 11, marginTop: 3 }} onClick={() => void handleImport()}>
-            {mode === "creator" ? "导入可识别对象到当前世界 (Import objects)" : "导入到管理端 OAR 档案库 (Store archive)"}
+            {mode === "creator" ? "导入对象到当前世界 / Import objects" : "保存到管理端 OAR 档案库 / Store archive"}
           </button>
         </div>
       )}
