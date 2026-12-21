@@ -25,6 +25,8 @@ type systemFolder struct { key, name, parent string; order int }
 
 var defaultSystemFolders = []systemFolder{
     {"body-parts", "Body Parts", "", 10},
+    {"skins", "Skins", "body-parts", 12},
+    {"shapes", "Shapes", "body-parts", 14},
     {"clothing", "Clothing", "", 20},
     {"objects", "Objects", "", 30},
     {"animations", "Animations", "", 40},
