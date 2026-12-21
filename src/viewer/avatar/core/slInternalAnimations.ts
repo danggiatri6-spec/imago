@@ -41,3 +41,8 @@ export const SL_INTERNAL_ANIMATION_BY_ID: ReadonlyMap<string, SlInternalAnimatio
 export function getSlInternalAnimation(id: string): SlInternalAnimation | undefined {
   return SL_INTERNAL_ANIMATION_BY_ID.get(id);
 }
+
+export function isSlGestureLooped(gesture: AvatarGesturePreset): boolean {
+  const animation = SL_INTERNAL_ANIMATIONS.find((entry) => entry.gesture === gesture);
+  return animation ? animation.looped && !animation.viewerAutoStop : true;
+}
