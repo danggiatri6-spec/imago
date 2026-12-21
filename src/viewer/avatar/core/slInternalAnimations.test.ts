@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import * as THREE from "three";
 import { SL_INTERNAL_ANIMATIONS, getSlInternalAnimation, isSlGestureLooped } from "./slInternalAnimations";
 import { parseSlBvh, sampleSlBvhQuaternions } from "./slBvhLoader";
 
@@ -46,6 +47,6 @@ Frame Time: 0.1
     const afterEnd = sampleSlBvhQuaternions(clip, 1, "bvh-yup", false);
     expect(beforeEnd.pelvis).toBeDefined();
     expect(afterEnd.pelvis).toBeDefined();
-    expect(afterEnd.pelvis!.angleTo({ x: 0, y: 0, z: 0, w: 1 })).toBeLessThan(1e-6);
+    expect(afterEnd.pelvis!.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6);
   });
 });
