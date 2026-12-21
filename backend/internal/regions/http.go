@@ -139,7 +139,7 @@ func (h *Handler) addManager(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	if _, err = tx.Exec(r.Context(), `SELECT id FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID); err != nil { fail(w, 404, "space not found"); return }
 	var exists bool
-	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1)`, in.UserID).Scan(&exists); err != nil || !exists { fail(w, 404, "manager account not found"); return }
+	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status='active')`, in.UserID).Scan(&exists); err != nil || !exists { fail(w, 404, "manager account not found"); return }
 	var count int
 	if err = tx.QueryRow(r.Context(), `SELECT count(*) FROM imago_estate_managers WHERE space_id=$1`, spaceID).Scan(&count); err != nil { fail(w, 500, "could not count estate managers"); return }
 	var already bool
