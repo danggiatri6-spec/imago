@@ -84,6 +84,26 @@ export interface SlMeshGeometryData {
   indices?: number[];
 }
 
+export interface SlPrimParams {
+  pathCutBegin?: number;
+  pathCutEnd?: number;
+  hollow?: number;
+  hollowShape?: "default" | "circle" | "square" | "triangle";
+  twistBegin?: number;
+  twistEnd?: number;
+  taperX?: number;
+  taperY?: number;
+  shearX?: number;
+  shearY?: number;
+  sliceBegin?: number;
+  sliceEnd?: number;
+  holeSize?: number;
+  skew?: number;
+  revolutions?: number;
+  radiusOffset?: number;
+  sculptType?: "none" | "sphere" | "torus" | "plane" | "cylinder";
+}
+
 export interface PlacedWorldObject {
   instanceId: string;
   favoriteId: string;
@@ -115,6 +135,7 @@ export interface PlacedWorldObject {
   subMeshTransforms?: Record<string, GlbSubMeshTransform>;
   ownerId?: string;
   slPrimShape?: SlPrimShape;
+  slPrimParams?: SlPrimParams;
   slMeshData?: SlMeshGeometryData;
   perms?: { modify: boolean; copy: boolean; transfer: boolean };
   materialLayers?: ObjectMaterialLayers;
@@ -701,11 +722,21 @@ export const SL_PRIM_CATALOG: Array<{
   defaultColor: string;
 }> = [
   { shape: "box", label: "方块 Box", icon: "🧊", defaultColor: "#e2e8f0" },
-  { shape: "sphere", label: "圆球 Sphere", icon: "⚪", defaultColor: "#7dd3fc" },
   { shape: "cylinder", label: "圆柱 Cylinder", icon: "🛢️", defaultColor: "#fbbf24" },
-  { shape: "cone", label: "圆锥 Cone", icon: "🔺", defaultColor: "#f87171" },
-  { shape: "torus", label: "圆环 Torus", icon: "🍩", defaultColor: "#a78bfa" },
   { shape: "prism", label: "三棱柱 Prism", icon: "📐", defaultColor: "#6ee7b7" },
+  { shape: "pyramid", label: "四棱锥 Pyramid", icon: "🔺", defaultColor: "#f87171" },
+  { shape: "tetrahedron", label: "四面体 Tetrahedron", icon: "🔻", defaultColor: "#fb7185" },
+  { shape: "sphere", label: "球体 Sphere", icon: "⚪", defaultColor: "#7dd3fc" },
+  { shape: "hemi-sphere", label: "半球 Hemi Sphere", icon: "🌗", defaultColor: "#93c5fd" },
+  { shape: "hemi-cylinder", label: "半圆柱 Hemi Cylinder", icon: "◒", defaultColor: "#fcd34d" },
+  { shape: "hemi-cone", label: "半圆锥 Hemi Cone", icon: "🔻", defaultColor: "#fca5a5" },
+  { shape: "hemi-pyramid", label: "半棱锥 Hemi Pyramid", icon: "🔺", defaultColor: "#fdba74" },
+  { shape: "tube", label: "管道 Tube", icon: "🧪", defaultColor: "#a5b4fc" },
+  { shape: "ring", label: "圆环 Ring", icon: "⭕", defaultColor: "#c4b5fd" },
+  { shape: "torus", label: "环面 Torus", icon: "🍩", defaultColor: "#a78bfa" },
+  { shape: "tree", label: "树形 Tree", icon: "🌲", defaultColor: "#86efac" },
+  { shape: "grass", label: "草形 Grass", icon: "🌱", defaultColor: "#4ade80" },
+  { shape: "cone", label: "圆锥 Cone", icon: "🔺", defaultColor: "#fb923c" },
 ];
 
 function buildObjectMatrix(obj: {
