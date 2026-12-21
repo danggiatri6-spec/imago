@@ -29,6 +29,8 @@ export type EmissivePatternId =
 export interface ObjectMaterialLayers {
   /** Slot 1: Base Color procedural pattern (when no customBaseDataUrl is uploaded) */
   baseLayer: BaseTextureLayerId;
+  /** Optional per-object or per-face base color factor. */
+  baseColorHex?: string;
   /** Slot 1: Direct uploaded glTF Base Color PNG/JPG/WebP (sRGB) */
   customBaseDataUrl?: string;
   /** Slot 1: Opacity (0.15..1.0) */
