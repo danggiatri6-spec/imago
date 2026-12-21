@@ -35,6 +35,16 @@ For an existing deployment, run the migration binary once against the configured
 
 The migration runner records applied filenames in `imago_schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and skips migrations already applied.
 
+## Object inventory API
+
+- `GET /api/inventory?objectId=<id>`: list the signed-in user's items attached to one object.
+- `GET /api/inventory?scope=account`: list account-level items that are not attached to an object (including received transfers).
+- `POST /api/inventory`: create an object-bound or account-level item. Mutations require an authenticated Creator or Admin.
+- `POST /api/inventory/{id}/attach`: attach an account-level item to an object owned by the signed-in account; the item ID and permissions are retained.
+- `POST /api/inventory/{id}/transfer`: transfer an item to another active account. Copy permission determines whether the sender keeps the original or the item is moved.
+- `PATCH` and `DELETE /api/inventory/{id}`: update or remove an owned item, subject to its Modify permission.
+
+
 ## Authentication API
 
 - `POST /api/auth/register`: accepts email, password (12-72 bytes), and optional role (`player` or `creator`). Admin cannot be selected publicly. Creator trial is created once in the same database transaction.
