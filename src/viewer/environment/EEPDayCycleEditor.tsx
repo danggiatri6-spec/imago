@@ -62,7 +62,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
   });
   const [minute, setMinute] = useState(currentMinute);
   const [playing, setPlaying] = useState(false);
-  const [assetName, setAssetName] = useState("我的 EEP 环境");
+  const [assetName, setAssetName] = useState(() => t("My EEP Environment"));
   const [library, setLibrary] = useState<EepEnvironmentAsset[]>(loadLibrary);
   const [selectedAsset, setSelectedAsset] = useState("");
   const [scope, setScope] = useState<Scope>("personal");
@@ -88,7 +88,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
 
   const updateFrame = (id: string, patch: Partial<EnvironmentKeyframe>) => {
     if (patch.minute !== undefined && frames.some((frame) => frame.id !== id && frame.minute === patch.minute)) {
-      setMessage("该时刻已有关键帧，请选择其他时间");
+      setMessage(t("A keyframe already exists at this time. Choose another time."));
       return;
     }
     setFrames((prev) => prev.map((frame) => frame.id === id ? { ...frame, ...patch, settings: { ...frame.settings, ...(patch.settings ?? {}) } } : frame));
@@ -96,13 +96,13 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
 
   const addFrame = () => {
     const id = `key-${Date.now().toString(36)}`;
-    const frame: EnvironmentKeyframe = { id, minute, label: "新关键帧", settings: { ...env } };
+    const frame: EnvironmentKeyframe = { id, minute, label: t("New Keyframe"), settings: { ...env } };
     try {
       const next = validateDayCycle([...frames, frame]);
       setFrames(next);
       setSelectedFrameId(id);
-      setMessage("已添加关键帧");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "无法添加关键帧"); }
+      setMessage(t("Keyframe added."));
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("Unable to add keyframe.")); }
   };
 
   const saveAsset = () => {
@@ -111,8 +111,8 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
       const next = [asset, ...library.filter((item) => item.name !== asset.name)].slice(0, 40);
       setLibrary(next);
       saveLibrary(next);
-      setMessage(`已保存 EEP 资产：${asset.name}`);
-    } catch (error) { setMessage(error instanceof Error ? error.message : "保存失败"); }
+      setMessage(`${t("Saved EEP asset:")} ${asset.name}`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("Save failed")); }
   };
 
   const importFiles = async (files: FileList | null) => {
@@ -124,7 +124,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
         const text = await file.text();
         imported.push(file.name.toLowerCase().endsWith(".xml") ? importEepLlsdXml(text) : parseEepAsset(JSON.parse(text)));
       } catch (error) {
-        errors.push(`${file.name}: ${error instanceof Error ? error.message : "格式错误"}`);
+        errors.push(`${file.name}: ${error instanceof Error ? error.message : t("Invalid format")}`);
       }
     }
     if (imported.length) {
@@ -132,32 +132,32 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
       setLibrary(next);
       saveLibrary(next);
       setSelectedAsset(imported[0].name);
-      setMessage(`成功导入 ${imported.length} 个 EEP 资产${errors.length ? `；失败 ${errors.length} 个` : ""}`);
-    } else setMessage(errors.join("；") || "没有可导入的文件");
+      setMessage(`${t("Imported")} ${imported.length} ${t("EEP assets")}${errors.length ? `; ${t("failed")} ${errors.length}` : ""}`);
+    } else setMessage(errors.join("；") || t("No files to import"));
   };
 
   const applyAsset = (asset: EepEnvironmentAsset) => {
     setFrames(asset.dayCycle);
     onUpdateEnv({ ...asset.sky, ...asset.water });
-    setMessage(`已应用：${asset.name}`);
+    setMessage(`${t("Applied:")} ${asset.name}`);
   };
 
   const publishSharedEnvironment = async () => {
     if (scope === "personal") {
-      setMessage("个人环境无需发布；请选择 Region 或 Parcel 层级。");
+      setMessage(t("Personal environments do not need publishing. Choose Region or Parcel scope."));
       return;
     }
     if (!onSaveSharedEnvironment) {
-      setMessage("当前 Space 尚未连接共享环境服务。");
+      setMessage(t("This Space is not connected to the shared environment service."));
       return;
     }
     setPublishing(true);
     try {
       const asset = createEepAsset(assetName, env, frames);
       await onSaveSharedEnvironment(scope, asset);
-      setMessage(scope === "region" ? "已保存 Region 共享环境。" : "已保存当前所在 Parcel 环境覆盖。");
+      setMessage(scope === "region" ? t("Saved shared Region environment.") : t("Saved the environment override for the current Parcel."));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "共享环境保存失败");
+      setMessage(error instanceof Error ? error.message : t("Failed to save shared environment"));
     } finally {
       setPublishing(false);
     }
@@ -165,7 +165,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
 
   const applyAtCurrentTime = () => {
     onUpdateEnv(interpolateDayCycle(frames, minute));
-    setMessage(`已应用 ${formatTime(minute)} 环境`);
+    setMessage(`${t("Applied environment at")} ${formatTime(minute)}`);
   };
 
   const fieldStyle: CSSProperties = { width: "100%", accentColor: "#67e8f9" };
@@ -174,11 +174,11 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 9, color: "#e2e8f0" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <strong style={{ color: "#67e8f9" }}>🌅 EEP / Windlight 昼夜循环</strong>
-        <button type="button" style={buttonStyle} onClick={() => setPlaying((value) => !value)}>{playing ? "暂停循环" : "▶ 自动循环"}</button>
+        <strong style={{ color: "#67e8f9" }}>{t("🌅 EEP / Windlight Day Cycle")}</strong>
+        <button type="button" style={buttonStyle} onClick={() => setPlaying((value) => !value)}>{playing ? t("Pause Cycle") : t("▶ Auto Cycle")}</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 8, alignItems: "center" }}>
-        <input aria-label="昼夜时间轴" type="range" min={0} max={1439} step={1} value={minute} onChange={(event) => setMinute(Number(event.target.value))} style={fieldStyle} />
+        <input aria-label={t("Day Cycle Timeline")} type="range" min={0} max={1439} step={1} value={minute} onChange={(event) => setMinute(Number(event.target.value))} style={fieldStyle} />
         <strong style={{ fontVariantNumeric: "tabular-nums" }}>{formatTime(minute)}</strong>
       </div>
       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
@@ -189,15 +189,15 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
         ))}
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        <button type="button" style={buttonStyle} onClick={addFrame}>＋ 添加当前关键帧</button>
-        <button type="button" style={buttonStyle} onClick={applyAtCurrentTime}>应用当前时刻</button>
-        <button type="button" style={buttonStyle} onClick={() => { setFrames(DEFAULT_DAY_CYCLE); setMessage("已恢复默认昼夜时间轴"); }}>恢复默认</button>
+        <button type="button" style={buttonStyle} onClick={addFrame}>{t("＋ Add Current Keyframe")}</button>
+        <button type="button" style={buttonStyle} onClick={applyAtCurrentTime}>{t("Apply Current Time")}</button>
+        <button type="button" style={buttonStyle} onClick={() => { setFrames(DEFAULT_DAY_CYCLE); setMessage(t("Restored default day cycle")); }}>{t("Restore Default")}</button>
       </div>
       {selectedFrame && (
         <div style={{ border: "1px solid rgba(148,163,184,.25)", borderRadius: 8, padding: 8, display: "grid", gap: 6 }}>
           <div style={{ display: "flex", gap: 6 }}>
-            <input aria-label="关键帧名称" value={selectedFrame.label} onChange={(event) => updateFrame(selectedFrame.id, { label: event.target.value })} style={{ minWidth: 0, flex: 1 }} />
-            <button type="button" style={buttonStyle} onClick={() => setFrames((prev) => prev.filter((frame) => frame.id !== selectedFrame.id))} disabled={frames.length <= 2}>删除</button>
+            <input aria-label={t("Keyframe Name")} value={selectedFrame.label} onChange={(event) => updateFrame(selectedFrame.id, { label: event.target.value })} style={{ minWidth: 0, flex: 1 }} />
+            <button type="button" style={buttonStyle} onClick={() => setFrames((prev) => prev.filter((frame) => frame.id !== selectedFrame.id))} disabled={frames.length <= 2}>{t("Delete")}</button>
           </div>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
             时间
@@ -255,47 +255,47 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
             <span>{Number(selectedFrame.settings.waterLevelY ?? env.waterLevelY).toFixed(2)}</span>
           </label>
           <label style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 11 }}>
-            <span><input type="checkbox" checked={Boolean(selectedFrame.settings.sunEnabled ?? env.sunEnabled)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunEnabled: event.target.checked } })} /> 启用太阳</span>
-            <span><input type="checkbox" checked={Boolean(selectedFrame.settings.moonEnabled ?? env.moonEnabled)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonEnabled: event.target.checked } })} /> 启用月亮</span>
+            <span><input type="checkbox" checked={Boolean(selectedFrame.settings.sunEnabled ?? env.sunEnabled)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunEnabled: event.target.checked } })} /> {t("Enable Sun")}</span>
+            <span><input type="checkbox" checked={Boolean(selectedFrame.settings.moonEnabled ?? env.moonEnabled)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonEnabled: event.target.checked } })} /> {t("Enable Moon")}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr", gap: 6, alignItems: "center", fontSize: 11 }}>
             太阳颜色
             <input type="color" value={String(selectedFrame.settings.sunColor ?? env.sunColor)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunColor: event.target.value } })} />
           </label>
-          <button type="button" style={buttonStyle} onClick={() => updateFrame(selectedFrame.id, { settings: { ...env } })}>用当前环境覆盖此关键帧</button>
+          <button type="button" style={buttonStyle} onClick={() => updateFrame(selectedFrame.id, { settings: { ...env } })}>{t("Apply Current Environment to This Keyframe")}</button>
         </div>
       )}
       <div style={{ borderTop: "1px solid rgba(148,163,184,.2)", paddingTop: 8, display: "grid", gap: 7 }}>
-        <strong>☁️ 独立 Sky / Water 资产</strong>
-        <input aria-label="EEP 资产名称" value={assetName} onChange={(event) => setAssetName(event.target.value)} placeholder="资产名称" />
+        <strong>{t("☁️ Separate Sky / Water Asset")}</strong>
+        <input aria-label={t("EEP Asset Name")} value={assetName} onChange={(event) => setAssetName(event.target.value)} placeholder={t("Asset Name")} />
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <button type="button" style={buttonStyle} onClick={saveAsset}>保存 EEP 资产</button>
-          <button type="button" style={buttonStyle} onClick={() => downloadJson(`${assetName || "environment"}.eep.json`, createEepAsset(assetName, env, frames))}>导出 EEP</button>
-          <button type="button" style={buttonStyle} onClick={() => { const blob = new Blob([exportEepLlsdXml(createEepAsset(assetName, env, frames))], { type: "application/xml" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${assetName || "environment"}.llsd.xml`; link.click(); URL.revokeObjectURL(url); }}>导出 LLSD XML</button>
+          <button type="button" style={buttonStyle} onClick={saveAsset}>{t("Save EEP Asset")}</button>
+          <button type="button" style={buttonStyle} onClick={() => downloadJson(`${assetName || "environment"}.eep.json`, createEepAsset(assetName, env, frames))}>{t("Export EEP")}</button>
+          <button type="button" style={buttonStyle} onClick={() => { const blob = new Blob([exportEepLlsdXml(createEepAsset(assetName, env, frames))], { type: "application/xml" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${assetName || "environment"}.llsd.xml`; link.click(); URL.revokeObjectURL(url); }}>{t("Export LLSD XML")}</button>
           <label style={{ ...buttonStyle, display: "inline-flex", alignItems: "center", gap: 4 }}>
             批量导入
             <input type="file" accept=".json,.eep,.eep.json,.xml,application/json,application/xml,text/xml" multiple onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ""; }} style={{ display: "none" }} />
           </label>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6 }}>
-          <select aria-label="EEP 资产库" value={selectedAsset} onChange={(event) => setSelectedAsset(event.target.value)} style={{ minWidth: 0 }}>
-            <option value="">选择已保存资产…</option>
+          <select aria-label={t("EEP Asset Library")} value={selectedAsset} onChange={(event) => setSelectedAsset(event.target.value)} style={{ minWidth: 0 }}>
+            <option value="">{t("Select a saved asset…")}</option>
             {library.map((asset, index) => <option key={`${asset.name}-${index}`} value={asset.name}>{asset.name}</option>)}
           </select>
-          <button type="button" style={buttonStyle} disabled={!library.some((asset) => asset.name === selectedAsset)} onClick={() => { const asset = library.find((item) => item.name === selectedAsset); if (asset) applyAsset(asset); }}>应用</button>
+          <button type="button" style={buttonStyle} disabled={!library.some((asset) => asset.name === selectedAsset)} onClick={() => { const asset = library.find((item) => item.name === selectedAsset); if (asset) applyAsset(asset); }}>{t("Apply")}</button>
         </div>
-        <div style={{ fontSize: 10, color: "#94a3b8" }}>Sky 参数、Water 参数与 Day Cycle 分开存储在 EEP 资产结构中；支持 Imago .eep.json 与 LLSD XML 结构交换文件；LLSD XML 不等同于 Firestorm 打包的原生 EEP 二进制资产。</div>
+        <div style={{ fontSize: 10, color: "#94a3b8" }}>{t("Sky, Water, and Day Cycle settings are stored separately in the EEP asset structure. Imago .eep.json and LLSD XML exchange files are supported; LLSD XML is not the same as Firestorm native packaged EEP binary assets.")}</div>
       </div>
       <div style={{ borderTop: "1px solid rgba(148,163,184,.2)", paddingTop: 8, display: "grid", gap: 6 }}>
-        <strong>环境覆盖层级</strong>
-        <select aria-label="环境覆盖层级" value={scope} onChange={(event) => setScope(event.target.value as Scope)}>
-          <option value="personal">个人环境（仅自己）</option>
-          <option value="region">Region 共享环境</option>
-          <option value="parcel">Parcel 地块覆盖</option>
+        <strong>{t("Environment Override Scope")}</strong>
+        <select aria-label={t("Environment Override Scope")} value={scope} onChange={(event) => setScope(event.target.value as Scope)}>
+          <option value="personal">{t("Personal Environment (Only You)")}</option>
+          <option value="region">{t("Shared Region Environment")}</option>
+          <option value="parcel">{t("Parcel Environment Override")}</option>
         </select>
-        <span style={{ fontSize: 10, color: "#94a3b8" }}>目标：{scopeKey} · Region 由 Estate Owner / Manager 管理；Parcel 由地块权限控制。</span>
+        <span style={{ fontSize: 10, color: "#94a3b8" }}>{t("Target:")} {scopeKey} · {t("Region is managed by the Estate Owner / Manager; Parcel access is controlled by parcel permissions.")}</span>
         <button type="button" style={buttonStyle} onClick={() => void publishSharedEnvironment()} disabled={scope === "personal" || !onSaveSharedEnvironment || publishing}>
-          {publishing ? "正在同步…" : scope === "region" ? "发布为 Region 共享环境" : "发布到当前 Parcel"}
+          {publishing ? t("Syncing…") : scope === "region" ? t("Publish as Shared Region Environment") : t("Publish to Current Parcel")}
         </button>
       </div>
       {message && <div role="status" style={{ fontSize: 10, color: "#a5f3fc" }}>{message}</div>}
