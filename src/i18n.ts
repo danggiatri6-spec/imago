@@ -1370,6 +1370,9 @@ const translations: Record<string, string> = {
   "Area": "面积",
   "Bounds": "范围",
   "Right thumb quick controls": "右侧拇指快捷控制",
+  "📷 Realistic Skin": "📷 写实皮肤",
+  "✨ Semi-realistic Style": "✨ 半写实风格",
+  "🗯️ Comic Toon Style": "🗯️ 漫画卡通风",
 };
 
 export function loadAppLanguage(): AppLanguage {
