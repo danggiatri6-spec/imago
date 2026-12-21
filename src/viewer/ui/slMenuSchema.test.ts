@@ -52,3 +52,12 @@ describe("land owner Pie Menu permissions", () => {
     expect(isPieSectorLocked(create, "creator", false)).toBe(false);
   });
 });
+
+
+describe("avatar friendship Pie Menu action", () => {
+  it("uses a dedicated friendship action instead of the sit action", () => {
+    const avatarActions = getPieSectors("avatar_other").map((item) => item.id);
+    expect(avatarActions).toContain("friend");
+    expect(avatarActions).not.toContain("sit");
+  });
+});
