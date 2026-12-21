@@ -2179,6 +2179,9 @@ const translations: Record<string, string> = {
   "Group Chat": "群聊 Chat",
   "🎙️ Hold to record a voice clip": "🎙️ 按住录制语音包",
   "No matching friend found for": "未找到匹配“",
+  "transcription available": "已支持转文字",
+  "In voice chat with": "与",
+  "Voice": "语音",
 };
 
 export function loadAppLanguage(): AppLanguage {
