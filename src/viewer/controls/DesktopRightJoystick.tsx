@@ -91,8 +91,6 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
 
   const speedScale = mobileInputRef.current.speedScale ?? 1;
 
-  const speedScale = mobileInputRef.current.speedScale ?? 1;
-
   return (
     <div
       style={{
