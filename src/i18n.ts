@@ -1054,6 +1054,7 @@ const translations: Record<string, string> = {
   "No Polish": "无指甲油",
   "Painted Nails": "涂色指甲",
   "Updated": "已更新",
+  "OpenSim parameters": "OpenSim 参数",
 };
 
 export function loadAppLanguage(): AppLanguage {
