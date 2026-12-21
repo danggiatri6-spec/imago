@@ -112,7 +112,18 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
 
   const sourceMaterialIndexAt = (vertexOffset: number): number => {
     const group = sourceGroups.find((g) => vertexOffset >= g.start && vertexOffset < g.start + g.count);
-    return group?.materialIndex ?? 0;
+    if (group && sourceGroups.length > 1) return group.materialIndex;
+    // Single-material primitives (notably spheres) still need selectable surface regions.
+    const ax = pos.getX(vertexOffset), ay = pos.getY(vertexOffset), az = pos.getZ(vertexOffset);
+    const bx = pos.getX(vertexOffset + 1), by = pos.getY(vertexOffset + 1), bz = pos.getZ(vertexOffset + 1);
+    const cx = pos.getX(vertexOffset + 2), cy = pos.getY(vertexOffset + 2), cz = pos.getZ(vertexOffset + 2);
+    const ab = new THREE.Vector3(bx - ax, by - ay, bz - az);
+    const ac = new THREE.Vector3(cx - ax, cy - ay, cz - az);
+    const normal = ab.cross(ac).normalize();
+    const nx = Math.abs(normal.x), ny = Math.abs(normal.y), nz = Math.abs(normal.z);
+    if (nx >= ny && nx >= nz) return normal.x >= 0 ? 0 : 1;
+    if (ny >= nx && ny >= nz) return normal.y >= 0 ? 2 : 3;
+    return normal.z >= 0 ? 4 : 5;
   };
 
   for (let i = 0; i < pos.count; i += 3) {
