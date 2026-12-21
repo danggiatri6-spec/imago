@@ -396,15 +396,15 @@ func validatePlacementInput(regionName, parcelUUID string, anchor [3]float64, ya
 		return "parcelUuid must be a valid UUID or empty"
 	}
 	if !finite(anchor[0]) || !finite(anchor[1]) || !finite(anchor[2]) ||
-		anchor[0] < 0 || anchor[0] > 256 || anchor[1] < 0 || anchor[1] > 256 || anchor[2] < 0 || anchor[2] > 4096 {
-		return "anchorPosition must be within SL region bounds (x,y: 0..256, z: 0..4096)"
+		anchor[0] < 0 || anchor[0] > 1024 || anchor[1] < 0 || anchor[1] > 1024 || anchor[2] < 0 || anchor[2] > 4096 {
+		return "anchorPosition must be within region bounds (x,y: 0..1024, z: 0..4096)"
 	}
 	if !finite(yaw) || yaw < -360 || yaw > 360 {
 		return "yawDegrees must be between -360 and 360"
 	}
 	if !finite(footprint[0]) || !finite(footprint[1]) ||
-		footprint[0] < 1 || footprint[0] > 256 || footprint[1] < 1 || footprint[1] > 256 {
-		return "footprintMeters must be between 1 and 256 meters"
+		footprint[0] < 1 || footprint[0] > 1024 || footprint[1] < 1 || footprint[1] > 1024 {
+		return "footprintMeters must be between 1 and 1024 meters"
 	}
 	if len(manifest) > maxManifestBytes {
 		return "scenePackManifest exceeds 256 KiB"

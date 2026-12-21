@@ -2,7 +2,7 @@ export interface InRealmSpatialPlacement {
   spaceId?: string;
   regionName: string;
   parcelUuid?: string;
-  anchorPosition: [number, number, number]; // SL Z-up region coordinates (x: 0..256, y: 0..256, z: 0..4096)
+  anchorPosition: [number, number, number]; // Z-up region coordinates (x: 0..1024, y: 0..1024, z: 0..4096)
   yawDegrees: number;
   footprintMeters: [number, number];
   allowRelativeFallback: boolean;

@@ -33,7 +33,10 @@ func TestValidatePlacementInputAndSLURL(t *testing.T) {
 	if msg := validatePlacementInput("InRealm Expo", "", [3]float64{128.5, 96.0, 24.2}, 90, [2]float64{32, 32}, nil); msg != "" {
 		t.Fatalf("unexpected validation error: %s", msg)
 	}
-	if msg := validatePlacementInput("InRealm Expo", "", [3]float64{300, 96, 24}, 0, [2]float64{32, 32}, nil); msg == "" {
+	if msg := validatePlacementInput("InRealm Expo", "", [3]float64{512, 512, 24}, 0, [2]float64{512, 512}, nil); msg != "" {
+		t.Fatalf("expected 512x512 varregion anchor to be valid: %s", msg)
+	}
+	if msg := validatePlacementInput("InRealm Expo", "", [3]float64{1100, 96, 24}, 0, [2]float64{32, 32}, nil); msg == "" {
 		t.Fatalf("expected out-of-bounds anchor X error")
 	}
 	slurl := buildSLURL("https://inrealm.cc", "InRealm Expo", [3]float64{128.5, 96.0, 24.2})

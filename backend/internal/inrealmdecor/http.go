@@ -27,6 +27,7 @@ const (
 	maxOwnedItemsPerUser   = 5000
 	maxInstancesPerParcel  = 2000
 	slSigMaxClockSkewSec   = 300
+	maxRegionExtentMeters  = 1024
 )
 
 type Handler struct {
@@ -816,8 +817,8 @@ func (h *Handler) removeSameItemInstances(w http.ResponseWriter, r *http.Request
 
 func validateTransform(pos [3]float64, rot [4]float64, scale [3]float64) string {
 	if !finite(pos[0]) || !finite(pos[1]) || !finite(pos[2]) ||
-		pos[0] < 0 || pos[0] > 256 || pos[1] < 0 || pos[1] > 256 || pos[2] < 0 || pos[2] > 4096 {
-		return "position must be within SL region bounds (x,y: 0..256, z: 0..4096)"
+		pos[0] < 0 || pos[0] > maxRegionExtentMeters || pos[1] < 0 || pos[1] > maxRegionExtentMeters || pos[2] < 0 || pos[2] > 4096 {
+		return "position must be within region bounds (x,y: 0..1024, z: 0..4096)"
 	}
 	for _, v := range rot {
 		if !finite(v) || v < -1.001 || v > 1.001 {
@@ -839,7 +840,7 @@ func clampPosition(pos [3]float64) [3]float64 {
 		if v > hi { return hi }
 		return v
 	}
-	return [3]float64{clamp(pos[0], 0, 256), clamp(pos[1], 0, 256), clamp(pos[2], 0, 4096)}
+	return [3]float64{clamp(pos[0], 0, maxRegionExtentMeters), clamp(pos[1], 0, maxRegionExtentMeters), clamp(pos[2], 0, 4096)}
 }
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }

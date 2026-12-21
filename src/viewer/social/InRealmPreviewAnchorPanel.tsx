@@ -88,7 +88,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
         />
       </label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-        {(["X (0-256)", "Y (0-256)", "Z (0-4096)"] as const).map((label, idx) => (
+        {(["X (0-1024)", "Y (0-1024)", "Z (0-4096)"] as const).map((label, idx) => (
           <label key={label} style={{ display: "grid", gap: 4, fontSize: 12 }}>
             {label}
             <input
@@ -121,7 +121,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
           <input
             type="number"
             min={1}
-            max={256}
+            max={1024}
             value={placement.footprintMeters[0]}
             onChange={(e) =>
               setPlacement((p) => ({ ...p, footprintMeters: [Number(e.target.value) || 1, p.footprintMeters[1]] }))
@@ -134,7 +134,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
           <input
             type="number"
             min={1}
-            max={256}
+            max={1024}
             value={placement.footprintMeters[1]}
             onChange={(e) =>
               setPlacement((p) => ({ ...p, footprintMeters: [p.footprintMeters[0], Number(e.target.value) || 1] }))
