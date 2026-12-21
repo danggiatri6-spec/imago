@@ -138,7 +138,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
 
   const sourceMaterialIndexAt = (vertexOffset: number): number => {
     const group = sourceGroups.find((g) => vertexOffset >= g.start && vertexOffset < g.start + g.count);
-    if (group && sourceGroups.length > 1) return group.materialIndex;
+    if (group && sourceGroups.length > 1) return group.materialIndex ?? 0;
     // Single-material primitives (notably spheres) still need selectable surface regions.
     const ax = pos.getX(vertexOffset), ay = pos.getY(vertexOffset), az = pos.getZ(vertexOffset);
     const bx = pos.getX(vertexOffset + 1), by = pos.getY(vertexOffset + 1), bz = pos.getZ(vertexOffset + 1);
