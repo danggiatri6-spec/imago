@@ -27,6 +27,7 @@ const REPO_TREE_CACHE_KEY = "world_ruth_max_repo_tree_v1";
 const REPO_TREE_TTL_MS = 12 * 60 * 60 * 1000;
 export type { RuthMaxPresetSpec, RuthMaxVariant } from "./slAvatarCatalogue";
 import { attachSLDualUvSystem, type SLDualUvController } from "./slDualUvSystem";
+import { resolveSlSkinZone } from "./slSkinMaterialBinding";
 
 export function parseRuthMaxVariantFromUri(uri: string | null | undefined): RuthMaxVariant | null {
   if (!uri || !uri.startsWith(RUTH_MAX_URI_PREFIX)) return null;
@@ -305,6 +306,8 @@ function normalizeLoadedRuthMaxScene(
         alphaTest: isEyelash ? 0.35 : 0,
         vertexColors: false,
       });
+      const skinZone = resolveSlSkinZone(mesh.name, std.name);
+      if (skinZone) std.userData.slSkinZone = skinZone;
       if (isCloth) {
         std.userData.__skinMap = existingMap;
         outfitMaterials.push(std);
@@ -578,6 +581,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   ) => {
     const m = new THREE.Mesh(geom, mat);
     m.name = name;
+    const skinZone = resolveSlSkinZone(name);
+    if (skinZone) m.userData.slSkinZone = skinZone;
     m.position.set(pos[0], pos[1], pos[2]);
     m.scale.set(scale[0], scale[1], scale[2]);
     m.castShadow = true;
