@@ -845,8 +845,7 @@ function ObjectMeshBody({
           {Array.from({ length: 6 }, (_, faceIndex) => {
             const faceLayer = item.selectedFaceMaterials?.[faceIndex];
             const faceOpacity = faceLayer?.opacity ?? layers.opacity;
-            return (
-              {item.materialSystem === "legacy" ? (
+            return item.materialSystem === "legacy" ? (
                 <meshPhongMaterial key={faceIndex}
                   color={faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex}
                   map={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ?? pbrTex?.baseColorMap ?? null}
@@ -863,8 +862,7 @@ function ObjectMeshBody({
                   roughness={faceLayer?.roughness ?? layers.roughness} metalness={faceLayer?.metalness ?? layers.metalness}
                   opacity={faceOpacity} transparent={faceOpacity < 0.99}
                   emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity} side={THREE.DoubleSide} />
-              )}
-            );
+              );
           })}
         </mesh>
       )}
