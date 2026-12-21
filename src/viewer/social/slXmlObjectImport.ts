@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
 
-export type SlPrimShape = "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism";
+export type SlPrimShape =\n  | "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism"\n  | "pyramid" | "tetrahedron" | "hemi-sphere" | "hemi-cylinder"\n  | "hemi-cone" | "hemi-pyramid" | "tube" | "ring" | "tree" | "grass";
 
 export interface SlXmlImportResult {
   ok: boolean;
