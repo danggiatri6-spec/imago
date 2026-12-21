@@ -18,9 +18,13 @@ import {
 } from "./slMenuSchema";
 import { SlPieMenu } from "./SlPieMenu";
 import { SlDialogModal } from "./SlDialogModal";
+import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
+import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
+import type { MutableRefObject } from "react";
 
 export interface SlDesktopShellProps {
   worldTitle: string;
+  mobileInputRef: MutableRefObject<MobileTouchInputState>;
   avatarCoords: { x: number; y: number; z: number };
   landImpactUsed: number;
   landImpactBudget: number;
@@ -96,6 +100,7 @@ export function SlDesktopShell({
   const nearbyChatHistory = useShowroomSelector((s) => s.nearbyChatHistory);
 
   const [openTopMenu, setOpenTopMenu] = useState<string | null>(null);
+  const [movementControlsOpen, setMovementControlsOpen] = useState(false);
   const [topBarCtxMenu, setTopBarCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const [chatDraft, setChatDraft] = useState("");
   const [navSearchDraft, setNavSearchDraft] = useState("");
