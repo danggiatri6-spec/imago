@@ -18,7 +18,6 @@ export type SlDefaultMotionState =
   | "fly-slow"
   | "hover-up"
   | "hover-down"
-  | "hover"
   | "land"
   | "soft-land";
 
@@ -40,7 +39,6 @@ export const SL_DEFAULT_MOTION_PRIORITY: Record<SlDefaultMotionState, SlAnimatio
   "fly-slow": 2,
   "hover-up": 2,
   "hover-down": 2,
-  hover: 2,
   land: 2,
   "soft-land": 2,
 };
