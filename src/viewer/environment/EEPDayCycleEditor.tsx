@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { EnvironmentSettings } from "./environmentConfig";
 import {
   createEepAsset,
@@ -139,7 +139,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey }: EEPDayCycleEdi
     setMessage(`已应用 ${formatTime(minute)} 环境`);
   };
 
-  const fieldStyle: React.CSSProperties = { width: "100%", accentColor: "#67e8f9" };
+  const fieldStyle: CSSProperties = { width: "100%", accentColor: "#67e8f9" };
   const buttonStyle: React.CSSProperties = { border: "1px solid rgba(148,163,184,.35)", borderRadius: 7, padding: "6px 9px", background: "rgba(30,41,59,.8)", color: "#e2e8f0", cursor: "pointer", fontSize: 11 };
 
   return (
