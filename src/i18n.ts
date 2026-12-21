@@ -2887,6 +2887,14 @@ const translations: Record<string, string> = {
   "MORE": "更多",
   "APPEARANCE": "外观",
   "OTHER AVATAR": "其他 Avatar",
+  "Movement Speed Multiplier": "移动速度倍数",
+  "Fly / Ascend (PageUp key)": "飞翔 / 上升 (键盘 PageUp)",
+  "Descend / Land (PageDown key)": "下降 / 降落 (键盘 PageDown)",
+  "Desktop virtual joystick (drag to move, hold to fly, hold again to descend)": "桌面端虚拟摇杆（拖动移动，长按飞翔，再长按下降）",
+  "Ascending…": "上升中...",
+  "Descending…": "下降中...",
+  "Flying · hold to descend": "飞行中 · 长按下降",
+  "Drag to move · hold to fly": "拖动移动 · 长按飞翔",
 };
 
 export function loadAppLanguage(): AppLanguage {
