@@ -8,6 +8,9 @@ export default defineConfig({
     exclude: ["node_modules/**", "dist/**", "e2e/**"],
   },
   plugins: [react()],
+  worker: {
+    format: "es",
+  },
   build: {
     chunkSizeWarningLimit: 1200,
     rollupOptions: {

@@ -1,4 +1,8 @@
 import { t } from "../i18n";
+import { ShowcaseEnhancerBridge } from "../scene/ShowcaseEnhancerBridge";
+import { SHOWCASE_ENV_PRESETS, type ShowcaseEnvPresetId } from "../scene/EnvironmentManager";
+import type { HudVariantGroup } from "../scene/InteractionRunner";
+import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
@@ -340,6 +344,9 @@ export interface ViewerRuntimeProps {
   initialCreatorMode?: boolean;
   onCaptureWorldScreenshot?: (worldId: string, dataUrl: string) => void;
   onSelectObject?: (spec: ScenePrimitiveSpec) => void;
+  exhibitModelUrl?: string | null;
+  exhibitCategory?: ExhibitCategory;
+  exhibitSceneJsonUrl?: string | null;
 }
 
 
@@ -426,7 +433,22 @@ export function ViewerRuntime({
   initialCreatorMode = false,
   onCaptureWorldScreenshot,
   onSelectObject,
+  exhibitModelUrl = null,
+  exhibitCategory = "other",
+  exhibitSceneJsonUrl = null,
 }: ViewerRuntimeProps) {
+  const [showcaseEnvEnabled, setShowcaseEnvEnabled] = useState<boolean>(Boolean(exhibitModelUrl));
+  const [showcaseEnvPreset, setShowcaseEnvPreset] = useState<ShowcaseEnvPresetId>("minimal-studio");
+  const [showcaseScaleRef, setShowcaseScaleRef] = useState<boolean>(false);
+  const [showcaseForestMode, setShowcaseForestMode] = useState<boolean>(false);
+  const [showcaseHudGroups, setShowcaseHudGroups] = useState<HudVariantGroup[]>([]);
+  const showcaseHudSelectRef = useRef<((groupIdx: number, variantId: string) => void) | null>(null);
+  useEffect(() => {
+    setShowcaseEnvEnabled(Boolean(exhibitModelUrl));
+    if (!exhibitModelUrl || exhibitCategory !== "foliage") {
+      setShowcaseForestMode(false);
+    }
+  }, [exhibitModelUrl, exhibitCategory]);
   const [, forceLanguageRender] = useState(0);
   useEffect(() => {
     const onLanguageChange = () => forceLanguageRender((value) => value + 1);
@@ -3887,6 +3909,20 @@ export function ViewerRuntime({
               />
             )}
 
+            <ShowcaseEnhancerBridge
+              envEnabled={showcaseEnvEnabled}
+              envPreset={showcaseEnvPreset}
+              scaleRefVisible={showcaseScaleRef}
+              forestEnabled={showcaseForestMode}
+              exhibitModelUrl={exhibitModelUrl}
+              exhibitCategory={exhibitCategory}
+              exhibitSceneJsonUrl={exhibitSceneJsonUrl}
+              onHudGroupsChange={setShowcaseHudGroups}
+              onRegisterHudSelect={(fn) => {
+                showcaseHudSelectRef.current = fn;
+              }}
+            />
+
             <hemisphereLight
               args={[atmosphere.horizon, "#243b4d", atmosphere.ambientIntensity]}
             />
@@ -4507,6 +4543,109 @@ export function ViewerRuntime({
               }
             />
           </Canvas>
+          {exhibitModelUrl && (
+            <div
+              role="toolbar"
+              aria-label="Showcase Controls"
+              style={{
+                position: "fixed",
+                bottom: 18,
+                left: "50%",
+                transform: "translateX(-50%)",
+                zIndex: 80,
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "wrap",
+                padding: "8px 12px",
+                borderRadius: 10,
+                background: "rgba(9, 9, 11, 0.9)",
+                border: "1px solid #27272a",
+                backdropFilter: "blur(10px)",
+                color: "#f4f4f5",
+              }}
+            >
+              {SHOWCASE_ENV_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setShowcaseEnvEnabled(true);
+                    setShowcaseEnvPreset(preset.id);
+                  }}
+                  style={{
+                    padding: "5px 9px",
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    background: showcaseEnvEnabled && showcaseEnvPreset === preset.id ? "#ffffff" : "#18181b",
+                    color: showcaseEnvEnabled && showcaseEnvPreset === preset.id ? "#09090b" : "#d4d4d8",
+                    border: "1px solid #27272a",
+                  }}
+                >
+                  {preset.labelZh}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setShowcaseScaleRef((v) => !v)}
+                style={{
+                  padding: "5px 9px",
+                  borderRadius: 6,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  background: showcaseScaleRef ? "#ffffff" : "#18181b",
+                  color: showcaseScaleRef ? "#09090b" : "#d4d4d8",
+                  border: "1px solid #3f3f46",
+                }}
+              >
+                1.8m 比例尺
+              </button>
+              {exhibitCategory === "foliage" && (
+                <button
+                  type="button"
+                  onClick={() => setShowcaseForestMode((v) => !v)}
+                  style={{
+                    padding: "5px 9px",
+                    borderRadius: 6,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    background: showcaseForestMode ? "#ffffff" : "#18181b",
+                    color: showcaseForestMode ? "#09090b" : "#d4d4d8",
+                    border: "1px solid #3f3f46",
+                  }}
+                >
+                  {showcaseForestMode ? "单棵查看" : "一键成林"}
+                </button>
+              )}
+              {showcaseHudGroups.map((grp, gIdx) => (
+                <div key={`${grp.title}-${gIdx}`} style={{ display: "inline-flex", gap: 4, alignItems: "center", marginLeft: 4 }}>
+                  <span style={{ fontSize: 11, color: "#a1a1aa" }}>{grp.title}:</span>
+                  {grp.variants.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => showcaseHudSelectRef.current?.(gIdx, v.id)}
+                      style={{
+                        padding: "4px 8px",
+                        borderRadius: 5,
+                        fontSize: 11,
+                        cursor: "pointer",
+                        background: grp.activeId === v.id ? "#ffffff" : "#18181b",
+                        color: grp.activeId === v.id ? "#09090b" : "#d4d4d8",
+                        border: "1px solid #27272a",
+                      }}
+                    >
+                      {v.label}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </Suspense>
       </ViewerErrorBoundary>
       {marqueeBox && Math.hypot(marqueeBox.curX - marqueeBox.startX, marqueeBox.curY - marqueeBox.startY) >= 4 && (

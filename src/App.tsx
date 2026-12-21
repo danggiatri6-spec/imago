@@ -1,4 +1,4 @@
-import { Component, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_DEMO_SCENE, DEMO_WORLDS } from "./features/discovery/demoCatalogue";
 import { filterWorlds, WORLD_CATEGORIES } from "./features/discovery/filterWorlds";
 import {
@@ -42,6 +42,10 @@ import { TerrainStudioModal } from "./viewer/terrain/TerrainStudioModal";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
 import { InRealmLogo } from "./components/InRealmLogo";
 import { SlSellersSection } from "./features/sellers/SlSellersSection";
+import { resolveExhibitAssetUrls } from "./api/r2Upload";
+import type { ExhibitCategory } from "./converter/folderReader";
+
+const UploadModal = lazy(() => import("./pages/UploadModal"));
 import { getCurrentAppLanguage, loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, t as tGlobal, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
@@ -164,6 +168,26 @@ export default function App() {
     return loadCustomSims();
   });
   const [createSceneOpen, setCreateSceneOpen] = useState(false);
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [activeExhibit, setActiveExhibit] = useState<{
+    modelUrl: string;
+    category: ExhibitCategory;
+    title: string;
+    sceneJsonUrl?: string | null;
+    itemId?: string;
+  } | null>(() => {
+    if (typeof window === "undefined") return null;
+    const itemId = new URLSearchParams(window.location.search).get("item")?.trim();
+    if (!itemId) return null;
+    const assets = resolveExhibitAssetUrls(itemId);
+    return {
+      modelUrl: assets.modelUrl,
+      sceneJsonUrl: assets.sceneJsonUrl,
+      category: "other",
+      title: `Exhibit ${itemId}`,
+      itemId,
+    };
+  });
   const [myScenesOnly, setMyScenesOnly] = useState(false);
   const [editingTerrainSim, setEditingTerrainSim] = useState<CustomSimRecord | null>(null);
   const [creators, setCreators] = useState<CreatorPublicSummary[]>(apiEnabled ? [] : DEMO_CREATORS);
@@ -264,7 +288,10 @@ export default function App() {
   const [detailState, setDetailState] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [selectedObject, setSelectedObject] = useState<ScenePrimitiveSpec | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
-  const [enteredPreview, setEnteredPreview] = useState(false);
+  const [enteredPreview, setEnteredPreview] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return Boolean(new URLSearchParams(window.location.search).get("item")?.trim());
+  });
 
   const immersiveDialogRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -620,6 +647,23 @@ export default function App() {
             {t("✨ Create")}
           </button>
         </nav>
+        <button
+          type="button"
+          onClick={() => setUploadModalOpen(true)}
+          style={{
+            padding: "7px 12px",
+            borderRadius: 8,
+            border: "1px solid #3f3f46",
+            background: "#09090b",
+            color: "#ffffff",
+            fontWeight: 600,
+            fontSize: 12,
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {language === "en" ? "+ Upload Exhibit" : "+ 上传展品"}
+        </button>
         <select
           className="filter language-select"
           aria-label={t("Interface language")}
@@ -1018,6 +1062,9 @@ export default function App() {
               showHud
               defaultVrmUrl={boundVrmUrl ?? undefined}
               sessionUserId={sessionUser?.id ?? null}
+              exhibitModelUrl={activeExhibit?.modelUrl ?? null}
+              exhibitCategory={activeExhibit?.category ?? "other"}
+              exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
               initialSpaceTier={
                 activeCustomSim
                   ? activeCustomSim.spaceTier
@@ -1535,6 +1582,21 @@ export default function App() {
           initialPreset={editingTerrainSim.terrainPreset}
           initialOceanEnabled={editingTerrainSim.oceanEnabled ?? true}
         />
+      )}
+          {uploadModalOpen && (
+        <Suspense fallback={null}>
+          <UploadModal
+            open={uploadModalOpen}
+            onClose={() => setUploadModalOpen(false)}
+            onOpenInMainViewer={(exhibit) => {
+              setActiveExhibit(exhibit);
+              if (!selectedSpace && spaces[0]) {
+                setSelectedSpace(spaces[0]);
+              }
+              setEnteredPreview(true);
+            }}
+          />
+        </Suspense>
       )}
     </main>
   );
