@@ -158,7 +158,7 @@ export function LandEditorPanel({
           style={{ flex: 1, fontSize: 12 }}
           onClick={() => setTab("terrain")}
         >
-          地形雕刻
+          {t("Terrain Sculpting")}
         </button>
         <button
           type="button"
@@ -166,7 +166,7 @@ export function LandEditorPanel({
           style={{ flex: 1, fontSize: 12 }}
           onClick={() => setTab("textures")}
         >
-          4层贴图
+          {t("4 Texture Layers")}
         </button>
         <button
           type="button"
@@ -174,7 +174,7 @@ export function LandEditorPanel({
           style={{ flex: 1, fontSize: 12 }}
           onClick={() => setTab("parcel")}
         >
-          地块划区
+          {t("Parcel Management")}
         </button>
         <button
           type="button"
@@ -182,7 +182,7 @@ export function LandEditorPanel({
           style={{ flex: 1, fontSize: 12 }}
           onClick={() => setTab("water")}
         >
-          💧 多水体
+          {t("💧 Multiple Water Bodies")}
         </button>
       </div>
 
