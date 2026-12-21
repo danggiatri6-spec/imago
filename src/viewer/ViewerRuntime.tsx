@@ -4601,6 +4601,16 @@ export function ViewerRuntime({
                     );
                     setInteractionNotice(`🪑 已坐下并唤起 ${ctx.targetName ?? "LSL 家具"} 姿势菜单`);
                     break;
+                  case "friend":
+                    if (!ctx.targetId) {
+                      setInteractionNotice("无法发送好友申请：未能识别 Avatar 账户。");
+                      break;
+                    }
+                    handleFriendAction({
+                      userId: ctx.targetId,
+                      displayName: ctx.targetName ?? "Avatar",
+                    });
+                    break;
                   case "hud": {
                     const targetId = ctx.targetId;
                     const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
