@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { AvatarGesturePreset } from "../../../types";
 import type { CanonicalBoneId } from "./avatarDriver";
+import { SL_INTERNAL_ANIMATIONS } from "./slInternalAnimations";
 
 export interface SlBvhJointChannel {
   boneId: CanonicalBoneId | null;
@@ -229,22 +230,10 @@ export function sampleSlBvhQuaternions(
   return out;
 }
 
-export const SL_GESTURE_BVH_FILES: Partial<Record<AvatarGesturePreset, string>> = {
-  idle: "avatar_stand.bvh",
-  walk: "avatar_walk.bvh",
-  run: "avatar_run.bvh",
-  fly: "avatar_fly.bvh",
-  jump: "avatar_jump.bvh",
-  "jump-charge": "avatar_prejump.bvh",
-  sit: "avatar_sit.bvh",
-  crouch: "avatar_crouch.bvh",
-  hover: "avatar_hover.bvh",
-  bow: "avatar_bow.bvh",
-  dance: "avatar_dance1.bvh",
-  laugh: "avatar_laugh_short.bvh",
-  cheer: "avatar_jumpforjoy.bvh",
-  wave: "avatar_hello.bvh",
-};
+export const SL_GESTURE_BVH_FILES: Partial<Record<AvatarGesturePreset, string>> =
+  Object.fromEntries(
+    SL_INTERNAL_ANIMATIONS.map((animation) => [animation.gesture, animation.bvhFile]),
+  ) as Partial<Record<AvatarGesturePreset, string>>;
 
 const clipCache = new Map<string, ParsedSlBvhClip>();
 const inflightCache = new Map<string, Promise<ParsedSlBvhClip | null>>();
