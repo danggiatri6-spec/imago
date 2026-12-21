@@ -3841,6 +3841,7 @@ export function ViewerRuntime({
                 setSlCameraMode(next);
                 setInteractionNotice(`视角切换: ${getSlCameraModeLabel(next, followPreset)}`);
               }}
+              onChangeFollowPreset={(preset) => setFollowPreset(preset)}
               onAltZoomPick={(pt) => {
                 setAltZoomTarget(pt);
                 setInteractionNotice(
