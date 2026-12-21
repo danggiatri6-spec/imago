@@ -60,8 +60,8 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
         <p className="avatar-panel-label" style={{ marginBottom: 4 }}>🗺️ OpenSim OAR 导入 / Import OpenSim Region Archive</p>
         <p className="muted" style={{ fontSize: 10, margin: 0, lineHeight: 1.55 }}>
           {mode === "creator"
-            ? "检查 OAR 归档 / Inspect the OAR package，并将可识别的场景对象 XML 导入当前世界 / import recognized object XML into this world。地形与二进制资产暂不自动应用 / Terrain and binary assets are reported but not applied yet。
-            : "检查完整 OAR 归档 / Inspect the full OAR package，并保存到本浏览器的管理端档案库 / local admin archive。不会上传云端或覆盖在线 Sim / No cloud upload or live-region replacement。}
+            ? "检查 OAR 归档 / Inspect the OAR package，并将可识别的场景对象 XML 导入当前世界 / import recognized object XML into this world。地形与二进制资产暂不自动应用 / Terrain and binary assets are reported but not applied yet。"
+            : "检查完整 OAR 归档 / Inspect the full OAR package，并保存到本浏览器的管理端档案库 / local admin archive。不会上传云端或覆盖在线 Sim / No cloud upload or live-region replacement。"}
         </p>
       </div>
       <input
