@@ -690,7 +690,7 @@ export function SocialChatVoicePanel({
                 <strong>{m.sender === "Me" ? t("Me") : m.sender}</strong>
                 <span>{t(m.time)}</span>
               </div>
-              <div className="chat-bubble-text">{m.text}</div>
+              <div className="chat-bubble-text">{t(m.text)}</div>
             </div>
           ))
         ) : localMessages.length === 0 ? (
@@ -725,7 +725,7 @@ export function SocialChatVoicePanel({
                   )}
                 </>
               ) : (
-                <div className="chat-bubble-text">{msg.text}</div>
+                <div className="chat-bubble-text">{t(msg.text)}</div>
               )}
               {msg.audioUrl && (
                 <audio controls src={msg.audioUrl} style={{ width: "100%", height: 28, marginTop: 4 }} />
