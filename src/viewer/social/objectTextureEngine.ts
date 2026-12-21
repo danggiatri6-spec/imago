@@ -78,6 +78,8 @@ export const DEFAULT_OBJECT_MATERIAL_LAYERS: ObjectMaterialLayers = {
   emissivePattern: "none",
   emissiveColor: "#a78bfa",
   emissiveIntensity: 0.45,
+  legacySpecularColor: "#777777",
+  legacyShininess: 30,
   repeat: 2,
   uvRotationDeg: 0,
 };
