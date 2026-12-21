@@ -696,17 +696,17 @@ export function InRealmControlPanel({
                 )}
                 {onOpenObjectCatalog && (
                   <button type="button" style={slMiniBtnStyle(false)} onClick={onOpenObjectCatalog}>
-                    🧱 物体与家具
+                    {t("🧱 Objects & Furniture")}
                   </button>
                 )}
                 {onOpenLandEditor && (
                   <button type="button" style={slMiniBtnStyle(false)} onClick={onOpenLandEditor}>
-                    🏔️ 地形雕刻
+                    {t("🏔️ Terrain Sculpting")}
                   </button>
                 )}
                 {onTogglePanorama && (
                   <button type="button" style={slMiniBtnStyle(panoramaActive)} onClick={onTogglePanorama}>
-                    🌐 360° 全景
+                    {t("🌐 360° Panorama")}
                   </button>
                 )}
               </div>
@@ -725,7 +725,7 @@ export function InRealmControlPanel({
                     style={{ ...slMiniBtnStyle(false), width: "100%", height: 28, fontWeight: 600 }}
                     onClick={() => void onExportEntireSkyboxGlb(exportIncludeTerrain)}
                   >
-                    ☁️ 导出整个 Skybox 为 .glb
+                    {t("☁️ Export Entire Skybox as .glb")}
                   </button>
                 </div>
               )}
