@@ -442,7 +442,7 @@ export function ObjectEditPanel({
                 name="sl-edit-op"
                 checked={!selectFaceMode && slGizmoMode === "scale"}
                 onChange={() => {
-                  setSelectFaceMode(false);
+                  if (item) onUpdate({ selectFaceMode: false });
                   onChangeSlGizmoMode("scale");
                 }}
               />
