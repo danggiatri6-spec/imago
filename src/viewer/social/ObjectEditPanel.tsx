@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { createObjectCloudInventoryItem, deleteObjectCloudInventoryItem, listObjectCloudInventory, transferObjectCloudInventoryItem, updateObjectCloudInventoryItem } from "../../services/inventoryCloudApi";
+import { attachAccountCloudInventoryItem, createObjectCloudInventoryItem, deleteObjectCloudInventoryItem, listAccountCloudInventory, listObjectCloudInventory, transferObjectCloudInventoryItem, updateObjectCloudInventoryItem } from "../../services/inventoryCloudApi";
 import { useEffect, useRef, useState } from "react";
 import {
   CREATOR_LIGHT_CATALOG,
@@ -211,6 +211,9 @@ export function ObjectEditPanel({
   const [batchModifyPermission, setBatchModifyPermission] = useState(true);
   const [batchTransferPermission, setBatchTransferPermission] = useState(false);
   const [inventoryRecipientEmail, setInventoryRecipientEmail] = useState("");
+  const [accountInventoryOpen, setAccountInventoryOpen] = useState(false);
+  const [accountInventoryItems, setAccountInventoryItems] = useState<ObjectInventoryItem[]>([]);
+  const [accountInventoryLoading, setAccountInventoryLoading] = useState(false);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
 
   // Live numeric drafts for Position / Size / Rotation
@@ -543,6 +546,40 @@ export function ObjectEditPanel({
       setInventoryCloudSyncing(false);
     }
   };
+  const openAccountInventory = async () => {
+    if (accountInventoryLoading) return;
+    setAccountInventoryOpen(true);
+    setAccountInventoryLoading(true);
+    setInventoryCloudNotice("");
+    try {
+      setAccountInventoryItems(await listAccountCloudInventory());
+    } catch (error) {
+      setInventoryCloudNotice(`账户库存读取失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setAccountInventoryLoading(false);
+    }
+  };
+  const attachAccountItemToObject = async (entry: ObjectInventoryItem) => {
+    if (!item || !canModifyObjectInventory || inventoryCloudSyncing) return;
+    if (inventoryItems.some((current) => current.id === entry.id)) {
+      setInventoryCloudNotice("该物品已经在当前物体内容中。");
+      return;
+    }
+    setInventoryCloudSyncing(true);
+    setInventoryCloudNotice("");
+    try {
+      const attached = await attachAccountCloudInventoryItem(entry.id, item.instanceId);
+      updateInventory([...inventoryItems, attached]);
+      setSelectedInventoryId(attached.id);
+      setAccountInventoryItems((current) => current.filter((candidate) => candidate.id !== attached.id));
+      setInventoryCloudNotice(`已将「${attached.name}」放入当前物体。`);
+    } catch (error) {
+      setInventoryCloudNotice(`放入物体失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setInventoryCloudSyncing(false);
+    }
+  };
+
   const transferSelectedInventoryItem = async () => {
     if (!selectedInventoryItem || !inventoryRecipientEmail.trim() || inventoryCloudSyncing) return;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedInventoryItem.id)) {
@@ -1691,6 +1728,34 @@ export function ObjectEditPanel({
         )}
 
         {/* ==================== TAB 5: 內容 (Content) ==================== */}
+        {slTab === "content" && accountInventoryOpen && (
+          <div role="dialog" aria-modal="true" aria-label="我的账户库存" style={{ position: "fixed", inset: 0, zIndex: 120, background: "rgba(0,0,0,0.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+            <div style={{ width: "min(520px, 94vw)", maxHeight: "min(680px, 86vh)", overflowY: "auto", background: "#202329", border: "1px solid #64748b", borderRadius: 6, padding: 12, color: "#e5e7eb", boxShadow: "0 18px 50px rgba(0,0,0,0.65)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+                <strong style={{ color: "#fbbf24" }}>📦 我的账户库存</strong>
+                <div style={{ display: "flex", gap: 5 }}>
+                  <button type="button" style={SL_BTN_STYLE} disabled={accountInventoryLoading} onClick={() => void openAccountInventory()}>刷新</button>
+                  <button type="button" style={SL_BTN_STYLE} onClick={() => setAccountInventoryOpen(false)}>关闭</button>
+                </div>
+              </div>
+              <div style={{ color: "#9ca3af", fontSize: 10, marginBottom: 8 }}>这里显示已转入账户、尚未放入任何物体的脚本和 Notecard。选择物品可将其放入当前选中的物体。</div>
+              {accountInventoryLoading ? <div role="status" style={{ padding: 16, color: "#cbd5e1" }}>正在读取账户库存…</div> : accountInventoryItems.length === 0 ? <div style={{ padding: 16, color: "#9ca3af", textAlign: "center" }}>账户库存为空。</div> : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                  {accountInventoryItems.map((entry) => (
+                    <div key={entry.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: 7, background: "#171a20", border: "1px solid #3f4754", borderRadius: 4 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.kind === "script" ? "📜" : "📝"} {entry.name}</div>
+                        <div style={{ color: "#9ca3af", fontSize: 9 }}>{entry.kind === "script" ? (entry.language ?? "lsl").toUpperCase() : "Notecard"} · {entry.permissions?.modify === false ? "只读" : "可编辑"} · {entry.permissions?.copy === false ? "不可复制" : "可复制"}</div>
+                      </div>
+                      <button type="button" style={SL_BTN_STYLE} disabled={!item || !canModifyObjectInventory || inventoryCloudSyncing} onClick={() => void attachAccountItemToObject(entry)}>放入当前物体</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!item && <div style={{ color: "#fca5a5", fontSize: 10, marginTop: 8 }}>请先在场景中选择一个物体，再执行放入操作。</div>}
+            </div>
+          </div>
+        )}
         {slTab === "content" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
@@ -1698,6 +1763,7 @@ export function ObjectEditPanel({
               <button type="button" style={SL_BTN_STYLE} disabled={!item || !canModifyObjectInventory} onClick={() => addInventoryItem("notecard")}>＋ 新建 Notecard</button>
               <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={!copyableInventoryItems.length} onClick={downloadInventoryProject}>⇩ Explore in IDE · 导出项目 ZIP</button>
               <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={!item || !canModifyObjectInventory || inventoryCloudSyncing} onClick={() => void syncInventoryToCloud()}>{inventoryCloudSyncing ? "正在同步…" : "☁ 同步物体内容到云端"}</button>
+              <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={inventoryCloudSyncing} onClick={() => void openAccountInventory()}>📦 我的账户库存（接收物品）</button>
               {inventoryCloudNotice && <div role="status" style={{ gridColumn: "1 / -1", color: inventoryCloudNotice.startsWith("云端同步完成") ? "#86efac" : "#fca5a5", fontSize: 9, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
             </div>
             <input type="text" style={SL_INPUT_STYLE} placeholder="筛选物品名称或类型…" value={contentFilter} onChange={(e) => setContentFilter(e.target.value)} />
