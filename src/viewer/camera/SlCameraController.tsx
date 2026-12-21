@@ -11,7 +11,7 @@ import type {
   VrmMetaSummary,
   WorldBounds,
 } from "../../types";
-import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
+import { classifyVrmWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type VrmNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
 import { VrmAvatar } from "../avatar/VrmAvatar";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
@@ -1316,12 +1316,30 @@ export function SlCameraController({
         onContextMenu={(e) => {
           e.stopPropagation();
           e.nativeEvent.preventDefault();
+          let node: THREE.Object3D | null = e.object;
+          let attachmentNode: THREE.Object3D | null = null;
+          while (node && node !== avatarGroupRef.current) {
+            const isGeneratedAttachment = node.name.startsWith("WorldAccessory_");
+            const isNativeAttachment =
+              Boolean(node.userData?.__worldWearableId) &&
+              classifyVrmWearableMesh(node.name) === "accessory";
+            if (isGeneratedAttachment || isNativeAttachment) {
+              attachmentNode = node;
+              break;
+            }
+            node = node.parent;
+          }
+          const attachmentId = attachmentNode
+            ? String(attachmentNode.userData?.__worldWearableId ?? attachmentNode.name)
+            : undefined;
           showroomStore.openPieMenu({
             x: e.nativeEvent.clientX,
             y: e.nativeEvent.clientY,
-            targetType: "self",
-            targetId: "self",
-            targetName: avatarDisplayName || "My Avatar",
+            targetType: attachmentNode ? "attachment_self" : "self",
+            targetId: attachmentNode ? `self-attachment:${attachmentId}` : "self",
+            targetName: attachmentNode
+              ? `My Attachment · ${attachmentNode.name.replace(/^WorldAccessory_/, "")}`
+              : avatarDisplayName || "My Avatar",
             worldPoint: { x: posRef.current.x, y: posRef.current.y, z: posRef.current.z },
           });
         }}
