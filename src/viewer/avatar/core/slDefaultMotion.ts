@@ -133,7 +133,7 @@ export function resolveDefaultAvatarGesture(
   manual: AvatarGesturePreset,
   locomotion: SlDefaultMotionState,
 ): AvatarGesturePreset {
-  if (flight) return flight;
+  if (flight) return flight === "stand" ? "idle" : flight;
 
   const manualIsDefault =
     manual === "idle" ||
