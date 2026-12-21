@@ -10,6 +10,7 @@ import {
   createSandboxParcel,
   createDefaultParcels,
   generateTerrainHeightfield,
+  mergeAdjacentParcels,
   sampleTerrainHeight,
   snapToSlParcelGrid,
 } from "./terrainEngine";
@@ -54,6 +55,18 @@ describe("SL-style terrain engine", () => {
     expect(snapToSlParcelGrid(10.3)).toBe(12);
     expect(snapToSlParcelGrid(-5.8)).toBe(-4);
     expect(createDefaultParcels().length).toBeGreaterThanOrEqual(2);
+  });
+
+
+  it("joins only parcels sharing a full edge with identical permissions and sale rules", () => {
+    const parcels = createDefaultParcels();
+    const west = { ...parcels[0], id: "west", minX: 0, maxX: 4, minZ: 0, maxZ: 8 };
+    const east = { ...parcels[0], id: "east", minX: 4, maxX: 8, minZ: 0, maxZ: 8 };
+    const merged = mergeAdjacentParcels(west, east);
+    expect(merged).toMatchObject({ minX: 0, maxX: 8, minZ: 0, maxZ: 8 });
+    expect(mergeAdjacentParcels(west, { ...east, minZ: 4 })).toBeNull();
+    expect(mergeAdjacentParcels(west, { ...east, flags: { ...east.flags, allowBuild: false } })).toBeNull();
+    expect(mergeAdjacentParcels(west, { ...east, owner: "another owner" })).toBeNull();
   });
 
   it("supports the 512x512m Anna independent parcel with outer ocean bounds", () => {
