@@ -261,7 +261,7 @@ export function ObjectEditPanel({
     setSizeDraft((p) => ({ ...p, [axis]: raw }));
     const n = Number(raw);
     if (!item || !Number.isFinite(n)) return;
-    const clamped = Math.max(0.01, Math.min(64, n));
+    const clamped = Math.max(0.01, Math.min(256, n));
     if (axis === "x") onUpdate({ scaleX: clamped });
     if (axis === "y") onUpdate({ scaleY: clamped });
     if (axis === "z") onUpdate({ scaleZ: clamped });
@@ -804,7 +804,7 @@ export function ObjectEditPanel({
                     type="number"
                     step={0.1}
                     min={0.01}
-                    max={64}
+                    max={256}
                     disabled={!item}
                     style={SL_INPUT_STYLE}
                     value={sizeDraft[ax]}
