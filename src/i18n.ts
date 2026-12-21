@@ -2325,7 +2325,7 @@ const translations: Record<string, string> = {
   "Failed to add item to object:": "放入物体失败：",
   "Transfer failed:": "转移失败：",
   "Cloud deletion failed; the item was kept:": "云端删除失败，物品仍保留：",
-  "Second Life Object Edit Menu": "Second Life 物件編輯選單",
+  "Second Life Object Edit Menu": "Second Life 物件编辑菜单",
   "Rotate (Ctrl)": "旋轉 (Ctrl)",
   "Stretch (Ctrl+Shift)": "伸展 (Ctrl+Shift)",
   "Reference Grid": "参考网格",
