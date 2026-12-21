@@ -112,10 +112,10 @@ export function MobileLobbyHome({
     const clean = imDraft.trim();
     if (!clean || !activeImThread) return;
     setImThreads((prev) =>
-      prev.map((t) =>
-        t.id === activeImThread.id
+      prev.map((thread) =>
+        thread.id === activeImThread.id
           ? {
-              ...t,
+              ...thread,
               lastTime: t("Just now"),
               unreadCount: 0,
               messages: [
