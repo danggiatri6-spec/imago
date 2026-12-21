@@ -1,0 +1,49 @@
+package land
+
+import (
+	"testing"
+
+	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+)
+
+func TestValidateParcelSetRequiresExactNonOverlappingCoverage(t *testing.T) {
+	flags := Flags{AllowBuild:true,AllowFly:true,AllowScripts:true,PublicEntry:true}
+	valid := []Parcel{
+		{Name:"West",Owner:"owner",Bounds:Bounds{MinX:-16,MaxX:0,MinZ:-16,MaxZ:16},Flags:flags},
+		{Name:"East",Owner:"owner",Bounds:Bounds{MinX:0,MaxX:16,MinZ:-16,MaxZ:16},Flags:flags},
+	}
+	if !validateParcelSet(32,valid) { t.Fatal("expected two parcels to cover a 32m region") }
+	if validateParcelSet(32,valid[:1]) { t.Fatal("must reject incomplete region coverage") }
+	overlap:=append([]Parcel(nil),valid...)
+	overlap[1].MinX=-4
+	if validateParcelSet(32,overlap) { t.Fatal("must reject overlapping parcels") }
+	offGrid:=append([]Parcel(nil),valid...)
+	offGrid[0].MaxX=2
+	if validateParcelSet(32,offGrid) { t.Fatal("must reject bounds not aligned to 4m grid") }
+}
+
+func TestValidateParcelSetRejectsInvalidRegionAndParcelLimits(t *testing.T) {
+	if validRegionSize(18)||validRegionSize(4100)||validRegionSize(0) { t.Fatal("invalid region dimensions accepted") }
+	if validateParcelSet(32,nil) { t.Fatal("empty parcel list must be rejected") }
+	tooMany:=make([]Parcel,maxParcels+1)
+	if validateParcelSet(32,tooMany) { t.Fatal("too many parcels must be rejected") }
+}
+
+func TestMergeAdjacentRequiresFullEdgeAndMatchingRules(t *testing.T) {
+	flags:=Flags{AllowBuild:true,AllowFly:true,AllowScripts:true,PublicEntry:true}
+	a:=Parcel{Name:"A",Owner:"owner",Bounds:Bounds{MinX:-16,MaxX:0,MinZ:-16,MaxZ:16},Flags:flags}
+	b:=Parcel{Name:"B",Owner:"owner",Bounds:Bounds{MinX:0,MaxX:16,MinZ:-16,MaxZ:16},Flags:flags}
+	merged,ok:=mergeAdjacent(a,b)
+	if !ok||merged.MinX!=-16||merged.MaxX!=16||merged.MinZ!=-16||merged.MaxZ!=16 { t.Fatal("expected matching adjacent parcels to merge") }
+	b.MinZ=-12
+	if _,ok:=mergeAdjacent(a,b);ok { t.Fatal("partial shared edge must not merge") }
+	b.MinZ=-16;b.Owner="other"
+	if _,ok:=mergeAdjacent(a,b);ok { t.Fatal("different owners must not merge") }
+}
+
+func TestCanManageParcelSpace(t *testing.T) {
+	if !canManage(auth.User{EffectiveRole:"admin",ID:"admin"},"owner",false) { t.Fatal("admin should manage") }
+	if !canManage(auth.User{EffectiveRole:"creator",ID:"owner"},"owner",false) { t.Fatal("owner should manage") }
+	if !canManage(auth.User{EffectiveRole:"player",ID:"manager"},"owner",true) { t.Fatal("Estate Manager should manage") }
+	if canManage(auth.User{EffectiveRole:"player",ID:"visitor"},"owner",false) { t.Fatal("unassigned Player must not manage") }
+}
