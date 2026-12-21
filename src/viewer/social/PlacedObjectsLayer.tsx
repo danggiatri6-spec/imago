@@ -267,8 +267,16 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
       geometry.computeVertexNormals();
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
-      if (alive) setSculptGeometry(geometry);
-      else geometry.dispose();
+      if (item.mappingType === "planar") {
+        const mapped = createPlanarMappedGeometry(geometry);
+        geometry.dispose();
+        if (alive) setSculptGeometry(mapped);
+        else mapped.dispose();
+      } else if (alive) {
+        setSculptGeometry(geometry);
+      } else {
+        geometry.dispose();
+      }
     };
     image.onerror = () => {
       if (alive) setSculptGeometry(null);
@@ -277,7 +285,7 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
     return () => {
       alive = false;
     };
-  }, [item.slPrimShape, item.slPrimParams?.sculptMapDataUrl]);
+  }, [item.slPrimShape, item.slPrimParams?.sculptMapDataUrl, item.mappingType]);
 
   useEffect(() => () => fallbackGeometry.dispose(), [fallbackGeometry]);
   useEffect(() => () => sculptGeometry?.dispose(), [sculptGeometry]);
