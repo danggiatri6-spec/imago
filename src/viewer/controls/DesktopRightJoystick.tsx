@@ -91,6 +91,8 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
 
   const speedScale = mobileInputRef.current.speedScale ?? 1;
 
+  const speedScale = mobileInputRef.current.speedScale ?? 1;
+
   return (
     <div
       style={{
@@ -106,6 +108,24 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
+      <div style={{ width: 156, padding: "8px 10px", borderRadius: 12, background: "rgba(15, 23, 42, 0.86)", border: "1px solid rgba(148,163,184,0.28)", color: "#e2e8f0", backdropFilter: "blur(10px)" }}>
+        <label htmlFor="imago-movement-speed" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 5 }}>
+          <span>移动速度倍数</span><strong>{speedScale.toFixed(1)}×</strong>
+        </label>
+        <input
+          id="imago-movement-speed"
+          aria-label="移动速度倍数"
+          type="range"
+          min={0.3}
+          max={2.5}
+          step={0.1}
+          value={speedScale}
+          onChange={(e) => { mobileInputRef.current.speedScale = Number(e.target.value); setKnob((prev) => ({ ...prev })); }}
+          style={{ width: "100%", accentColor: "#a3e635" }}
+        />
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: "#94a3b8" }}><span>0.3×</span><span>2.5×</span></div>
+      </div>
+
       <div style={{ width: 156, padding: "8px 10px", borderRadius: 12, background: "rgba(15, 23, 42, 0.86)", border: "1px solid rgba(148,163,184,0.28)", color: "#e2e8f0", backdropFilter: "blur(10px)" }}>
         <label htmlFor="imago-movement-speed" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 5 }}>
           <span>移动速度倍数</span><strong>{speedScale.toFixed(1)}×</strong>
