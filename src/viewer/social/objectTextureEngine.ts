@@ -63,6 +63,7 @@ export interface ObjectMaterialLayers {
   repeatV?: number;
   uvOffsetU?: number;
   uvOffsetV?: number;
+  mappingType?: "default" | "planar";
   /** Blinn-Phong legacy material track. */
   legacySpecularColor?: string;
   legacyShininess?: number;
