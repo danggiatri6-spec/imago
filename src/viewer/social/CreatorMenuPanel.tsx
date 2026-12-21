@@ -11,6 +11,8 @@ import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "../environment/customFilterPresets";
 import { CreatorFilterStudioSection } from "./CreatorFilterStudioSection";
 import { RegionEstatePanel } from "./RegionEstatePanel";
+import { OpenSimOarImportPanel } from "../../components/OpenSimOarImportPanel";
+import type { OpenSimOarPackage } from "./openSimOarImport";
 
 export interface CreatorMenuPanelProps {
   open: boolean;
@@ -38,6 +40,7 @@ export interface CreatorMenuPanelProps {
   onToggleCreatorMode?: (enabled: boolean) => void;
   onCreateSlPrim?: (shape: SlPrimShape) => void;
   onImportSecondLifeXml?: (xmlText: string, sourceName?: string) => { ok: boolean; count?: number; error?: string };
+  onImportOpenSimOar?: (archive: OpenSimOarPackage) => { ok: boolean; count?: number; error?: string };
   customFilterPresets?: CustomFilterPreset[];
   activeCustomWorldFilterId?: string | null;
   activeCustomPhotoFilterId?: string | null;
@@ -309,6 +312,16 @@ export function CreatorMenuPanel({
             </p>
           )}
         </div>
+      )}
+
+      {onImportOpenSimOar && (
+        <OpenSimOarImportPanel
+          mode="creator"
+          onImport={(archive) => {
+            const result = onImportOpenSimOar(archive);
+            if (!result.ok) throw new Error(result.error ?? "OAR 对象导入失败");
+          }}
+        />
       )}
 
       {/* Remote GLB URL Import */}
