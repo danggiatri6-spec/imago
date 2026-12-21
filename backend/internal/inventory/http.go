@@ -41,6 +41,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, authenticated func(http.Han
     mux.Handle("PATCH /api/inventory/{id}", authenticated(http.HandlerFunc(h.update)))
     mux.Handle("DELETE /api/inventory/{id}", authenticated(http.HandlerFunc(h.remove)))
     mux.Handle("POST /api/inventory/{id}/transfer", authenticated(http.HandlerFunc(h.transfer)))
+    mux.Handle("POST /api/inventory/{id}/attach", authenticated(http.HandlerFunc(h.attach)))
 }
 
 func inventoryUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
@@ -53,7 +54,9 @@ func inventoryUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
     u, ok := auth.UserFromContext(r.Context())
     if !ok { inventoryError(w,401,"authentication required"); return }
-    rows, err := h.DB.Query(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE owner_user_id=$1 AND ($2='' OR object_id=$2) ORDER BY updated_at DESC LIMIT 1000`,u.ID,r.URL.Query().Get("objectId"))
+    scope := r.URL.Query().Get("scope")
+    objectID := r.URL.Query().Get("objectId")
+    rows, err := h.DB.Query(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE owner_user_id=$1 AND (($2='account' AND object_id='') OR ($2<>'account' AND ($3='' OR object_id=$3))) ORDER BY updated_at DESC LIMIT 1000`,u.ID,scope,objectID)
     if err != nil { inventoryError(w,500,"could not list inventory"); return }
     defer rows.Close()
     items:=make([]Item,0)
@@ -132,6 +135,35 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     if err!=nil{inventoryError(w,500,"could not transfer inventory item");return}
     if err=tx.Commit(r.Context());err!=nil{inventoryError(w,500,"could not complete transfer");return}
     inventoryJSON(w,200,map[string]any{"item":result,"mode":transferMode(item.AllowCopy)})
+}
+
+func (h *Handler) attach(w http.ResponseWriter, r *http.Request) {
+    u, ok := inventoryUser(w, r)
+    if !ok { return }
+    id := r.PathValue("id")
+    if !isUUID(id) { inventoryError(w, 404, "inventory item not found"); return }
+    var in struct { ObjectID string `json:"objectId"` }
+    if !inventoryDecode(w, r, &in) { return }
+    if in.ObjectID == "" || !validObjectID(in.ObjectID) { inventoryError(w, 400, "valid objectId is required"); return }
+
+    tx, err := h.DB.Begin(r.Context())
+    if err != nil { inventoryError(w, 500, "database unavailable"); return }
+    defer tx.Rollback(r.Context())
+
+    var item Item
+    err = tx.QueryRow(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`, id, u.ID).Scan(&item.ID, &item.OwnerUserID, &item.ObjectID, &item.ItemType, &item.ScriptLanguage, &item.Name, &item.Content, &item.AllowCopy, &item.AllowModify, &item.AllowTransfer, &item.CreatedAt, &item.UpdatedAt)
+    if errors.Is(err, pgx.ErrNoRows) { inventoryError(w, 404, "inventory item not found"); return }
+    if err != nil { inventoryError(w, 500, "could not load inventory item"); return }
+    if item.ObjectID != "" && item.ObjectID != in.ObjectID { inventoryError(w, 409, "inventory item is already attached to another object"); return }
+    if item.ObjectID == in.ObjectID {
+        inventoryJSON(w, 200, item)
+        return
+    }
+
+    err = tx.QueryRow(r.Context(), `UPDATE imago_inventory_items SET object_id=$2,updated_at=now() WHERE id=$1 RETURNING object_id,updated_at`, id, in.ObjectID).Scan(&item.ObjectID, &item.UpdatedAt)
+    if err != nil { inventoryError(w, 500, "could not attach inventory item"); return }
+    if err = tx.Commit(r.Context()); err != nil { inventoryError(w, 500, "could not attach inventory item"); return }
+    inventoryJSON(w, 200, item)
 }
 
 func transferMode(copyAllowed bool) string { if copyAllowed{return "copy"};return "move" }
