@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { useState } from "react";
+import { t } from "../../i18n";
 import type { MirrorQualityMode } from "./InteractiveMirror";
 import {
   CHATROOM_SUGGESTED_FRIENDS,
@@ -33,63 +34,63 @@ export const SPACE_TIER_CONFIGS: Array<{
 }> = [
   {
     id: "chatroom",
-    label: "我的 Chatroom (私有客厅)",
-    badge: "Avatar 私有 · 防传送",
-    description: "每个 Avatar 专属空间：含沙发、书桌椅与台灯，支持访问权限与防传送保护",
+    label: "My Chatroom (Private Lounge)",
+    badge: "Avatar-private · Teleport protected",
+    description: "A private space for each avatar, with a sofa, desk chair, and lamp, plus access controls and teleport protection",
     defaultPrivacy: "Invite",
     spawnX: 0,
     spawnZ: 4.4,
   },
   {
     id: "room",
-    label: "个人房间 (Room)",
-    badge: "免费 · 移动端秒进",
-    description: "私密 3D 客厅，换装照镜子、熟人聊天与挂机首选",
+    label: "Personal Room",
+    badge: "Free · Instant mobile access",
+    description: "A private 3D lounge for changing outfits, using the mirror, chatting with friends, or idling",
     defaultPrivacy: "Friends",
     spawnX: 0,
     spawnZ: 6.8,
   },
   {
     id: "town",
-    label: "公开城镇 (Town)",
-    badge: "商业中心 · 烟火气",
-    description: "海湾广场、试衣店、临街公寓与公共社交大本营",
+    label: "Public Town",
+    badge: "Commercial hub · Lively social scene",
+    description: "Bayfront plazas, fitting shops, street-facing apartments, and a public social hub",
     defaultPrivacy: "Public",
     spawnX: 0,
     spawnZ: 8.5,
   },
   {
     id: "residential",
-    label: "住宅区 (Residential)",
-    badge: "世界地图 · 热力区 · 可搜索",
-    description: "临海独栋宅院与邻里街区，进入世界地图、显示热力区并进入世界搜索",
+    label: "Residential Area",
+    badge: "World map · Heatmap · Searchable",
+    description: "Coastal homes and neighborhood streets, listed on the world map, heatmap, and world search",
     defaultPrivacy: "Public",
     spawnX: 16,
     spawnZ: 14,
   },
   {
     id: "private-land",
-    label: "私人土地 (Land)",
-    badge: "自由塑形 · 持久化",
-    description: "东岸海景私人沙盒，自由塑形地形、摆建筑与设权限",
+    label: "Private Land",
+    badge: "Customizable · Persistent",
+    description: "A private East Coast ocean-view sandbox for sculpting terrain, placing buildings, and setting permissions",
     defaultPrivacy: "Friends+",
     spawnX: 18,
     spawnZ: -12,
   },
   {
     id: "anna",
-    label: "Anna 独立地块 (512×512㎡)",
-    badge: "512×512㎡ + 外围海水",
-    description: "512×512 平方米独立海岛地块，四周环绕广阔外围海水",
+    label: "Anna Private Parcel (512×512㎡)",
+    badge: "512×512㎡ + surrounding ocean",
+    description: "A 512×512 m island parcel surrounded by a wide ocean",
     defaultPrivacy: "Public",
     spawnX: 0,
     spawnZ: 12,
   },
   {
     id: "sandbox",
-    label: "Sandbox 沙盒 (1024×1024㎡)",
-    badge: "1024×1024㎡ 超大沙盒",
-    description: "1024×1024 平方米超大创造者沙盒，支持导入多格式网格并打包导出 GLB",
+    label: "Sandbox (1024×1024㎡)",
+    badge: "1024×1024㎡ Large Sandbox",
+    description: "A large creator sandbox supporting multi-format mesh imports and packaged GLB exports",
     defaultPrivacy: "Public",
     spawnX: 0,
     spawnZ: 16,
@@ -101,11 +102,11 @@ export const INSTANCE_PRIVACY_OPTIONS: Array<{
   label: string;
   hint: string;
 }> = [
-  { id: "Public", label: "Public 公开", hint: "所有人可见可进" },
-  { id: "Friends+", label: "Friends+", hint: "好友的好友可进" },
-  { id: "Friends", label: "Friends", hint: "仅房主好友可进" },
-  { id: "Invite+", label: "Invite+", hint: "受邀者可再拉人" },
-  { id: "Invite", label: "Invite 仅受邀", hint: "仅房主邀请可进" },
+  { id: "Public", label: "Public", hint: "Visible and accessible to everyone" },
+  { id: "Friends+", label: "Friends+", hint: "Friends of friends can join" },
+  { id: "Friends", label: "Friends", hint: "Only the owner's friends can join" },
+  { id: "Invite+", label: "Invite+", hint: "Invited users can invite others" },
+  { id: "Invite", label: "Invite Only", hint: "Only users invited by the owner can join" },
 ];
 
 export function buildSafetyPreset(preset: SafetyShieldPreset, personalSpaceBubble: boolean): SafetyShieldConfig {
@@ -182,17 +183,17 @@ export function SpaceAndSafetyPanel({
   if (!open) return null;
 
   return (
-    <aside className="avatar-panel" aria-label="Three-Tier Space Teleport, Mirror and Safety Shield">
+    <aside className="avatar-panel" aria-label={t("Three-Tier Space Teleport, Mirror and Safety Shield")}>
       <div className="avatar-panel-header">
-        <strong>空间传送 · 落地镜 · 安全盾</strong>
-        <button type="button" className="filter" onClick={onClose} aria-label="Close space panel">
+        <strong>{t("Space Teleport · Mirror · Safety Shield")}</strong>
+        <button type="button" className="filter" onClick={onClose} aria-label={t("Close space panel")}>
           ×
         </button>
       </div>
 
       {/* 1. Three-Tier Space Teleport (Room / Town / Private Land) */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("三层空间一键传送 (Room / Town / Land)")}</p>
+        <p className="avatar-panel-label">{t("One-tap Teleport Between Room, Town & Land")}</p>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {SPACE_TIER_CONFIGS.map((tier) => {
             const active = spaceTier === tier.id;
@@ -206,7 +207,7 @@ export function SpaceAndSafetyPanel({
               >
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
                   <strong>{t(tier.label)}</strong>
-                  <span style={{ opacity: 0.78, fontSize: 10 }}>{tier.badge}</span>
+                  <span style={{ opacity: 0.78, fontSize: 10 }}>{t(tier.badge)}</span>
                 </div>
                 <div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>{t(tier.description)}</div>
               </button>
@@ -220,7 +221,7 @@ export function SpaceAndSafetyPanel({
         <div className="avatar-panel-section">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
             <p className="avatar-panel-label" style={{ margin: 0 }}>
-              🛋️ 私有 Chatroom 访问权限 ({chatroomPolicy.ownerDisplayName})
+              {t("🛋️ Private Chatroom Access")} ({chatroomPolicy.ownerDisplayName})
             </p>
             <button
               type="button"
@@ -228,15 +229,15 @@ export function SpaceAndSafetyPanel({
               style={{ fontSize: 10, padding: "2px 7px" }}
               onClick={() => onUpdateChatroomPolicy({ ...chatroomPolicy, lampOn: !chatroomPolicy.lampOn })}
             >
-              {chatroomPolicy.lampOn ? "💡 台灯亮" : "🌑 台灯灭"}
+              {chatroomPolicy.lampOn ? "💡 Lamp On" : "🌑 Lamp Off"}
             </button>
           </div>
           <div className="avatar-chip-row">
             {(
               [
-                { id: "private", label: "🔒 仅自己" },
-                { id: "allowlist", label: "👥 指定人可访问" },
-                { id: "public", label: "🌐 公开" },
+                { id: "private", label: "🔒 Only Me" },
+                { id: "allowlist", label: "👥 Invited Visitors" },
+                { id: "public", label: "🌐 Public" },
               ] as Array<{ id: ChatroomVisibility; label: string }>
             ).map((opt) => (
               <button
@@ -245,7 +246,7 @@ export function SpaceAndSafetyPanel({
                 className={chatroomPolicy.visibility === opt.id ? "filter active" : "filter"}
                 onClick={() => onUpdateChatroomPolicy({ ...chatroomPolicy, visibility: opt.id })}
               >
-                {opt.label}
+                {t(opt.label)}
               </button>
             ))}
           </div>
@@ -277,7 +278,7 @@ export function SpaceAndSafetyPanel({
                   type="text"
                   className="auth-input"
                   style={{ flex: 1, fontSize: 11, padding: "4px 8px" }}
-                  placeholder="输入允许访问的 Avatar 名称…"
+                  placeholder="Enter an allowed avatar name…"
                   value={customVisitor}
                   onChange={(e) => setCustomVisitor(e.target.value)}
                 />
@@ -303,7 +304,7 @@ export function SpaceAndSafetyPanel({
             </div>
           )}
           <p className="muted" style={{ fontSize: 10, margin: "4px 0 0", color: "#fbbf24" }}>
-            {t("🚫 防传送保护已锁定：其他人无法直接传送到你的 Chatroom")}
+            {t("🚫 Teleport protection is locked: others cannot teleport directly into your Chatroom")}
           </p>
         </div>
       )}
@@ -312,7 +313,7 @@ export function SpaceAndSafetyPanel({
       <div className="avatar-panel-section">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <p className="avatar-panel-label" style={{ margin: 0 }}>
-            五级房间实例权限 ({instanceCode})
+            {t("Five-Level Instance Privacy")} ({instanceCode})
           </p>
           <button
             type="button"
@@ -330,7 +331,7 @@ export function SpaceAndSafetyPanel({
               type="button"
               className={privacy === opt.id ? "filter active" : "filter"}
               aria-pressed={privacy === opt.id}
-              title={opt.hint}
+              title={t(opt.hint)}
               onClick={() => onChangePrivacy(opt.id)}
             >
               {opt.label}
@@ -338,19 +339,19 @@ export function SpaceAndSafetyPanel({
           ))}
         </div>
         <p className="muted" style={{ fontSize: 11, margin: "4px 0 0" }}>
-          当前规则：{INSTANCE_PRIVACY_OPTIONS.find((o) => o.id === privacy)?.hint}
+          {t("Current rule:")} {t(INSTANCE_PRIVACY_OPTIONS.find((o) => o.id === privacy)?.hint ?? "")}
         </p>
       </div>
 
       {/* 3. Interactive Mirror Controls */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("场景互动落地镜 (Mirror)")}</p>
+        <p className="avatar-panel-label">{t("Interactive Scene Mirror")}</p>
         <div className="avatar-chip-row">
           {(
             [
-              { id: "high", label: "高清镜面 (1024)" },
-              { id: "low", label: "低功耗 (512)" },
-              { id: "off", label: "关闭镜面" },
+              { id: "high", label: "High-quality Mirror (1024)" },
+              { id: "low", label: "Low-power (512)" },
+              { id: "off", label: "Mirror Off" },
             ] as const
           ).map((item) => (
             <button
@@ -360,7 +361,7 @@ export function SpaceAndSafetyPanel({
               aria-pressed={mirrorMode === item.id}
               onClick={() => onChangeMirrorMode(item.id)}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
           <button type="button" className="primary" style={{ fontSize: 11, padding: "4px 9px" }} onClick={onFocusMirrorView}>
@@ -371,13 +372,13 @@ export function SpaceAndSafetyPanel({
 
       {/* 4. Safety Shield & Personal Space Bubble */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("安全盾 (Safety Shield · 防炸房)")}</p>
+        <p className="avatar-panel-label">{t("Safety Shield (Anti-crash Protection)")}</p>
         <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
           {(
             [
-              { id: "none", label: "None 开放" },
-              { id: "normal", label: "Normal 标准" },
-              { id: "maximum", label: "Maximum 强护" },
+              { id: "none", label: "None · Open" },
+              { id: "normal", label: "Normal · Standard" },
+              { id: "maximum", label: "Maximum · Strong Protection" },
             ] as const
           ).map((p) => (
             <button
@@ -393,7 +394,7 @@ export function SpaceAndSafetyPanel({
 
         <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12 }}>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>{t("个人空间泡泡 (1.25m 防贴脸穿模)")}</span>
+            <span>{t("Personal Space Bubble (1.25 m anti-clipping radius)")}</span>
             <input
               type="checkbox"
               checked={safety.personalSpaceBubble}
@@ -403,7 +404,7 @@ export function SpaceAndSafetyPanel({
             />
           </label>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>{t("屏蔽陌生人自定义 Shader")}</span>
+            <span>{t("Block custom shaders from strangers")}</span>
             <input
               type="checkbox"
               checked={safety.blockStrangerShaders}
@@ -413,7 +414,7 @@ export function SpaceAndSafetyPanel({
             />
           </label>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>屏蔽陌生人粒子与全屏特效</span>
+            <span>{t("Block strangers' particles and full-screen effects")}</span>
             <input
               type="checkbox"
               checked={safety.blockStrangerParticles}
@@ -423,7 +424,7 @@ export function SpaceAndSafetyPanel({
             />
           </label>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>静音陌生人音效 (防炸房)</span>
+            <span>{t("Mute stranger audio (anti-crash protection)")}</span>
             <input
               type="checkbox"
               checked={safety.muteStrangerAudio}
@@ -433,7 +434,7 @@ export function SpaceAndSafetyPanel({
             />
           </label>
           <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span>{t("自动隐藏 Very Poor 超标模型")}</span>
+            <span>{t("Automatically hide Very Poor avatars")}</span>
             <input
               type="checkbox"
               checked={safety.hideVeryPoorAvatars}
@@ -453,7 +454,7 @@ export function SpaceAndSafetyPanel({
           style={{ width: "100%", padding: "7px 10px", fontSize: 12 }}
           onClick={onToggleSleepMode}
         >
-          {sleepMode ? "🌙 低功耗睡眠/挂机模式已开启（点击恢复）" : "🌙 开启低功耗挂机 / 睡眠模式"}
+          {sleepMode ? "🌙 Low-power sleep/idle mode is on (click to restore)" : "🌙 Enable low-power idle / sleep mode"}
         </button>
       </div>
     </aside>
