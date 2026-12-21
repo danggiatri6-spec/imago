@@ -1053,11 +1053,6 @@ const translations: Record<string, string> = {
   "Dark Green": "深绿",
   "No Polish": "无指甲油",
   "Painted Nails": "涂色指甲",
-  "Diffuse skin albedo texture": "漫反射肤色贴图",
-  "Pore and skin-surface normal detail": "毛孔 / 肌肤法线贴图",
-  "Gloss and matte surface roughness": "光泽 / 哑光粗糙度",
-  "Specular and pearlescent metallic response": "高光 / 珠光金属度",
-  "Ambient occlusion shadow map": "环境遮蔽阴影贴图",
   "Updated": "已更新",
 };
 
