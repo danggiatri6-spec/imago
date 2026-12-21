@@ -562,7 +562,7 @@ export default function App() {
               }
             }}
           >
-            ✨ 创造
+            {t("✨ Create")}
           </button>
         </nav>
         <select
@@ -580,7 +580,7 @@ export default function App() {
               {sessionUser.displayName} · {sessionUser.role === "admin" ? "Administrator" : sessionUser.role === "creator" ? "Creator" : "Player"}
             </span>
             <button type="button" className="connect" onClick={handleSignOut}>
-              退出登录
+              {t("Sign out")}
             </button>
           </div>
         ) : (
@@ -595,7 +595,7 @@ export default function App() {
                 setAuthModalOpen(true);
               }}
             >
-              登录
+              {t("Sign in")}
             </button>
             <button
               type="button"
@@ -607,7 +607,7 @@ export default function App() {
                 setAuthModalOpen(true);
               }}
             >
-              注册
+              {t("Register")}
             </button>
           </div>
         )}
@@ -641,10 +641,10 @@ export default function App() {
               }
             }}
           >
-            立即逛 3D 展厅 · 免安装 →
+            {t("Explore 3D showrooms · No installation →")}
           </button>
           <a className="filter ir-hero-secondary" href="#sellers">
-            查看 Second Life 卖家展厅
+            {t("Browse Second Life seller showrooms")}
           </a>
         </div>
         <div className="ir-hero-metrics" aria-label={t("Platform overview")}>
@@ -723,7 +723,7 @@ export default function App() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("Search by name, tag, or description")}
           />
-          <div className="filters" aria-label={language === "zh-CN" ? "按类别筛选" : "Filter by category"}>
+          <div className="filters" aria-label={t("Filter by category")}>
             {WORLD_CATEGORIES.map((item) => (
               <button
                 type="button"
@@ -743,7 +743,7 @@ export default function App() {
                   onClick={() => setMyScenesOnly((v) => !v)}
                   aria-pressed={myScenesOnly}
                 >
-                  我的场景
+                  {t("My scenes")}
                 </button>
                 <button
                   type="button"
@@ -751,7 +751,7 @@ export default function App() {
                   style={{ padding: "7px 14px", fontSize: 12 }}
                   onClick={() => setCreateSceneOpen(true)}
                 >
-                  + 创建新场景
+                  {t("+ Create scene")}
                 </button>
               </>
             )}
@@ -837,7 +837,7 @@ export default function App() {
                   >
                     {trialDaysLeft !== null && (
                       <span style={{ fontSize: 11, color: trialDaysLeft <= 3 ? "#fca5a5" : "#fbbf24" }}>
-                        试用剩余 {Math.max(0, trialDaysLeft)} 天
+                        {t("Trial remaining")} {Math.max(0, trialDaysLeft)} {t("days")}
                       </span>
                     )}
                     <button
@@ -846,7 +846,7 @@ export default function App() {
                       style={{ padding: "4px 10px", fontSize: 11 }}
                       onClick={() => setEditingTerrainSim(matchedSim)}
                     >
-                      编辑土地
+                      {t("Edit land")}
                     </button>
                     <button
                       type="button"
@@ -907,7 +907,7 @@ export default function App() {
             {t("This scene is a draft. Only its creator and administrators can enter the editing space.")}
           </p>
           <button type="button" className="primary" onClick={handleGoHome}>
-            返回大厅
+            {t("Back to lobby")}
           </button>
         </section>
       ) : enteredPreview && selectedSpace && (
@@ -1262,7 +1262,7 @@ export default function App() {
                   setAuthMode("login");
                 }}
               >
-                登录
+                {t("Sign in")}
               </button>
               <button
                 type="button"
@@ -1274,7 +1274,7 @@ export default function App() {
                   setAuthMode("register");
                 }}
               >
-                注册新账号
+                {t("Create account")}
               </button>
             </div>
 
@@ -1391,7 +1391,7 @@ export default function App() {
                 {authSubmitting ? t("Processing…") : t(authMode === "login" ? "Sign in now" : "Register and send verification email") }
               </button>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
-                取消
+                {t("Cancel")}
               </button>
             </div>
             </form>
