@@ -242,7 +242,7 @@ const objectMore: PieSectorSpec[] = [
     sector("wear", "Head"), sector("wear", "Chest"), sector("wear", "Left Hand"), sector("wear", "Right Hand"),
     sector("wear", "Left Foot"), sector("wear", "Right Foot"), sector("wear", "HUD"), sector("wear", "More…"),
   ]),
-  sector("returnObject", "Return", undefined, true), sector("buy", "Buy"),
+  sector("returnObject", "Return", undefined, true), sector("edit", "Edit", undefined, true),
   sector("more", "More >", [
     sector("resetMenu", "Reset >", resetSectors), sector("derenderMenu", "Derender >", derenderSectors),
     sector("report", "Report"), sector("saveAs", "Save as >", saveAsSectors),
