@@ -65,18 +65,41 @@ export async function registerAccount(input: { email: string; password: string; 
 export async function loginAccount(email: string, password: string, options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { await authRequest<{ status: string }>("login", { email, password }, options); return fetchCurrentUser(options); }
 export async function logoutAccount(options: WorldApiRequestOptions = {}): Promise<void> { await authRequest<{ status: string }>("logout", {}, options); }
 export async function fetchCurrentUser(options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { return toSessionUser(await authRequest<BackendUser>("me", undefined, options)); }
-// The Go backend currently exposes /api/v1/spaces (authenticated management)
-// and /api/v1/public/spaces/{slug} (single published-space lookup). It does not
-// expose the legacy /worlds, /creators, or /users/me/avatar catalogue contract.
-// Fail closed until a matching public discovery API is implemented; never turn
-// these missing endpoints into demo content in a configured production app.
+// Public discovery is backed by the published-space projection. It deliberately
+// excludes private owner identifiers and scene manifests; those are separate contracts.
 function unavailableCatalogueApi<T>(code: string, message: string): Promise<T> {
   return Promise.reject(new WorldApiError({ statusCode: 501, code, message }));
 }
 
-export function fetchPublicWorlds(_params: ListPublicWorldsParams = {}, _options: WorldApiRequestOptions = {}): Promise<PaginatedWorldsResponse> {
-  return unavailableCatalogueApi("WORLD_CATALOGUE_NOT_IMPLEMENTED", "The server does not yet expose a public world catalogue. The browser will not substitute demo worlds.");
+interface PublicSpaceRecord {
+  id: string; slug: string; name: string; sellerName: string;
+  liUsed: number; liCapacity: number; updatedAt: string;
 }
+interface PublicSpacesResponse { spaces: PublicSpaceRecord[]; nextCursor: string; }
+
+export async function fetchPublicWorlds(params: ListPublicWorldsParams = {}, options: WorldApiRequestOptions = {}): Promise<PaginatedWorldsResponse> {
+  if (params.category) {
+    throw new WorldApiError({ statusCode: 501, code: "WORLD_CATEGORY_FILTER_NOT_IMPLEMENTED", message: "The public catalogue does not yet support category filtering." });
+  }
+  const query = new URLSearchParams();
+  if (params.cursor) query.set("cursor", params.cursor);
+  if (params.limit !== undefined) query.set("limit", String(params.limit));
+  if (params.search?.trim()) query.set("q", params.search.trim());
+  const suffix = query.size ? `?${query.toString()}` : "";
+  const payload = await requestJson<PublicSpacesResponse>(`/public/spaces${suffix}`, options);
+  if (!payload || !Array.isArray(payload.spaces) || typeof payload.nextCursor !== "string") {
+    throw new WorldApiError({ statusCode: 502, code: "WORLD_CATALOGUE_INVALID_RESPONSE", message: "The public catalogue returned an invalid response." });
+  }
+  return {
+    data: payload.spaces.map((space) => ({
+      id: space.id, slug: space.slug, creatorId: "", title: space.name,
+      summary: `Published by ${space.sellerName || "Imago creator"} · ${space.liUsed.toLocaleString()} / ${space.liCapacity.toLocaleString()} LI`,
+      visibility: "public", status: "published", updatedAt: space.updatedAt,
+    })),
+    nextCursor: payload.nextCursor || null,
+  };
+}
+
 export function fetchWorldDetail(_id: string, _options: WorldApiRequestOptions = {}): Promise<WorldDetail> {
   return unavailableCatalogueApi("WORLD_DETAIL_NOT_IMPLEMENTED", "The server does not yet expose the world scene-detail contract required by the viewer.");
 }
