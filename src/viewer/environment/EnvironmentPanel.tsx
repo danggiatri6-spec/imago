@@ -352,7 +352,7 @@ export function EnvironmentPanel({
                       onUpdateEnv(checked ? { sunEnabled: true, moonEnabled: false } : { sunEnabled: false });
                     }}
                   />
-                  启用
+                  {t("Enable")}
                 </label>
               </div>
               <label>
@@ -461,7 +461,7 @@ export function EnvironmentPanel({
                       onUpdateEnv(checked ? { moonEnabled: true, sunEnabled: false } : { moonEnabled: false });
                     }}
                   />
-                  启用月亮
+                  {t("Enable Moon")}
                 </label>
               </div>
               <label>
