@@ -100,7 +100,7 @@ export interface SlCameraControllerProps {
   panoramaZoomRequest?: { factor: number; resetPos?: SceneVector3; nonce: number } | null;
 }
 
-type InputFlags = Record<Exclude<MovementAction, "interact">, boolean> & {
+type InputFlags = Record<Exclude<MovementAction, "interact" | "toggleFly">, boolean> & {
   flyUp: boolean;
   flyDown: boolean;
 };
