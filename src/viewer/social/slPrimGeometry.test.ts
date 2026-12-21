@@ -63,6 +63,14 @@ describe("buildParametricPrimGeometry", () => {
     geometry.dispose();
   });
 
+  it("splits single-material sphere surfaces into selectable regions", () => {
+    const geometry = buildParametricPrimGeometry("sphere");
+    const materialIndices = new Set(geometry.groups.map((group) => group.materialIndex));
+    expect(materialIndices.size).toBeGreaterThan(1);
+    expect([...materialIndices].every((index) => index >= 0 && index < 6)).toBe(true);
+    geometry.dispose();
+  });
+
   it("preserves UVs after parametric deformation", () => {
     const geometry = buildParametricPrimGeometry("cylinder", { twistBegin: -30, twistEnd: 30 });
     expect(geometry.getAttribute("uv")).toBeDefined();
