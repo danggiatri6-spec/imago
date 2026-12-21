@@ -430,7 +430,7 @@ export function ObjectEditPanel({
                 name="sl-edit-op"
                 checked={!selectFaceMode && slGizmoMode === "rotate"}
                 onChange={() => {
-                  setSelectFaceMode(false);
+                  if (item) onUpdate({ selectFaceMode: false });
                   onChangeSlGizmoMode("rotate");
                 }}
               />
