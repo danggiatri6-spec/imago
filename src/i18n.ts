@@ -1,7 +1,7 @@
-export type AppLanguage = "en" | "zh-CN";
+export type AppLanguage = "en" | "zh-CN" | "bi";
 
 const LANGUAGE_STORAGE_KEY = "imago_ui_language_v1";
-let currentLanguage: AppLanguage = "en";
+let currentLanguage: AppLanguage = "bi";
 
 export function setCurrentAppLanguage(language: AppLanguage): void { currentLanguage = language; if (typeof window !== "undefined") window.dispatchEvent(new Event("imago-language-change")); }
 export function getCurrentAppLanguage(): AppLanguage { return currentLanguage; }
@@ -625,12 +625,135 @@ const translations: Record<string, string> = {
   "正在加载 3D 引擎…": "正在加载 3D 引擎…",
   "正在加载 3D 预览…": "正在加载 3D 预览…",
 
+  "Main navigation": "主导航",
+  "SL Sellers": "Second Life 卖家展厅",
+  "Filter by category": "按类别筛选",
+  "My scenes": "我的场景",
+  "Create new scene": "创建新场景",
+  "Showing cached worlds; live directory status is temporarily unavailable.": "当前展示缓存世界列表，部分实时状态暂不可用。",
+  "world": "世界",
+  "worlds": "个世界",
+  "Discover": "探索世界",
+  "Creators": "创作者",
+  "About": "关于",
+  "Interface language": "界面语言",
+  "My Avatar": "我的形象",
+  "My Attachment": "我的附着物",
+  "Avatar Attachment": "形象附着物",
+  "Particle Source": "粒子源",
+  "Object": "物体",
+  "Terrain / Parcel": "地形 / 地块",
+  "Groups": "群组",
+  "Take Off >": "脱下 >",
+  "Clothes >": "服装 >",
+  "HUD >": "HUD >",
+  "Detach >": "卸下 >",
+  "Detach All": "全部卸下",
+  "Sit Down": "坐下",
+  "Sit Here": "在此坐下",
+  "Stand Up": "站起",
+  "Script Info": "脚本信息",
+  "Gestures": "手势",
+  "Appearance >": "外观 >",
+  "Textures": "贴图",
+  "Drop": "丢下",
+  "More >": "更多 >",
+  "Detach": "卸下",
+  "Edit": "编辑",
+  "Profile": "个人资料",
+  "Mute >": "静音 >",
+  "Mute Voice": "静音语音",
+  "Mute Text": "静音文字",
+  "Go to": "前往",
+  "Report": "举报",
+  "Add >": "添加 >",
+  "As Friend": "添加为好友",
+  "To Set": "添加到组",
+  "Pay": "支付",
+  "IM": "即时消息",
+  "Freeze": "冻结",
+  "Give Card": "赠送名片",
+  "Invite to Group": "邀请加入群组",
+  "Face Towards": "面向此处",
+  "Eject": "驱逐",
+  "Derender >": "隐藏渲染 >",
+  "Call": "呼叫",
+  "Zoom In": "放大",
+  "Tex Refresh": "刷新贴图",
+  "Reset >": "重置 >",
+  "Display >": "显示方式 >",
+  "Open": "打开",
+  "Create": "创建",
+  "Touch": "触摸",
+  "Buy": "购买",
+  "Take >": "拿取 >",
+  "Take": "拿取",
+  "Take Copy": "复制一份",
+  "Take: Combined": "拿取：合并",
+  "Take: Separately": "拿取：分别",
+  "Delete": "删除",
+  "Wear": "穿戴",
+  "Attach HUD >": "附加 HUD >",
+  "Attach >": "附加 >",
+  "Return": "退回",
+  "Save as >": "另存为 >",
+  "Scripts / Script Info": "脚本 / 脚本信息",
+  "Edit PBR Material": "编辑 PBR 材质",
+  "Inventory >": "库存 >",
+  "Inspect": "检查",
+  "Backup": "备份",
+  "Collada": "Collada 格式",
+  "Add Favorite": "添加收藏",
+  "Remove Favorite": "取消收藏",
+  "Show Original": "显示原始对象",
+  "Normally": "正常显示",
+  "Never": "从不显示",
+  "Fully": "完全显示",
+  "Skeleton": "骨架",
+  "Head": "头部",
+  "Chest": "胸部",
+  "Left Hand": "左手",
+  "Right Hand": "右手",
+  "Left Foot": "左脚",
+  "Right Foot": "右脚",
+  "Center 2": "中心 2",
+  "Top Right": "右上",
+  "Bottom": "底部",
+  "Shirt": "上衣",
+  "Pants": "裤子",
+  "Shoes": "鞋子",
+  "Socks": "袜子",
+  "Jacket": "夹克",
+  "Gloves": "手套",
+  "All Clothes": "全部服装",
+  "Tattoo": "纹身",
+  "Mute Particle Owner": "屏蔽粒子发射者",
+  "Mute Part. Own.": "屏蔽粒子发射者",
+  "Buy Pass": "购买通行证",
+  "Edit Terrain": "编辑地形",
+  "Buy This Land": "购买此土地",
+  "Go Here": "前往此处",
+  "About Land": "关于土地",
+  "Back": "返回",
+  "Close": "关闭",
+  "Creator Only": "仅限创作者",
+  "InRealm Main Menu": "InRealm 主菜单",
+  "InRealm Local Time": "InRealm 本地时间",
+  "Current InRealm Location URL": "当前 InRealm 位置链接",
+  "Land / Terrain Editor": "土地 / 地形编辑器",
+  "Land Owner Mode": "土地所有者模式",
+  "Exit Land Owner Mode": "退出土地所有者模式",
+  "Sky & Ocean": "天空与海洋",
+  "Second Life Sellers": "Second Life 卖家展厅",
 };
+
+const englishByChinese = new Map<string, string>(Object.entries(translations).map(([english, chinese]) => [chinese, english]));
 
 export function loadAppLanguage(): AppLanguage {
   if (typeof window === "undefined") return "en";
   try {
-    return window.localStorage.getItem(LANGUAGE_STORAGE_KEY) === "zh-CN" ? "zh-CN" : "en";
+    const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return saved === "zh-CN" || saved === "en" || saved === "bi" ? saved : "bi";
   } catch {
     return "en";
   }
@@ -646,5 +769,11 @@ export function saveAppLanguage(language: AppLanguage): void {
 }
 
 export function translate(language: AppLanguage, value: string): string {
-  return language === "zh-CN" ? (translations[value] ?? value) : value;
+  if (language === "en") return value;
+  const chinese = translations[value];
+  if (language === "zh-CN") return chinese ?? value;
+  if (chinese && chinese !== value) return `${chinese} / ${value}`;
+  const english = englishByChinese.get(value);
+  if (english && english !== value) return `${value} / ${english}`;
+  return value;
 }

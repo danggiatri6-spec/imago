@@ -71,7 +71,16 @@ export interface SlMenuItemNode {
 }
 
 export function getMenuLabel(item: Pick<SlMenuItemNode, "label" | "labelZh">, uiLanguage?: string): string {
-  const isZh = (uiLanguage ?? "").toLowerCase().startsWith("zh");
+  const language = (uiLanguage ?? "").toLowerCase();
+  const isZh = language.startsWith("zh");
+  const isBi = language === "bi";
+  if (isBi) {
+    if (item.labelZh) return `${item.labelZh} / ${item.label}`;
+    const zh = item.label.match(/[\u4e00-\u9fa5].*$/)?.[0]?.trim();
+    const en = item.label.replace(/[\u4e00-\u9fa5]+/g, "").replace(/\s+/g, " ").trim();
+    if (zh && en) return `${zh} / ${en}`;
+    return item.label;
+  }
   if (isZh && item.labelZh) return item.labelZh;
   if (isZh) {
     // Strip leading ASCII words when label is mixed like "Avatar 化身"
