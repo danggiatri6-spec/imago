@@ -748,6 +748,7 @@ export function FavoritesAndSearchPanel({
             </div>
           )}
           </>}
+        </>
       ) : (
         <>
           {/* Global Search Input for People & Places */}
@@ -935,7 +936,6 @@ export function FavoritesAndSearchPanel({
               未找到与 “{searchQuery}” 匹配的人物或地点。
             </p>
           )}
-          </>}
         </>
       )}
 
