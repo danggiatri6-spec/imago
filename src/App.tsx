@@ -217,6 +217,7 @@ export default function App() {
   const [enteredPreview, setEnteredPreview] = useState(false);
 
   const immersiveDialogRef = useRef<HTMLElement | null>(null);
+  const lobbyRootRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const loadCatalogue = useCallback(async (signal?: AbortSignal) => {
@@ -344,6 +345,15 @@ export default function App() {
       setLoadingMore(false);
     }
   };
+
+  useEffect(() => {
+    const root = lobbyRootRef.current;
+    if (!root) return;
+    const lobbySections = root.querySelectorAll<HTMLElement>("[data-lobby-interactive]");
+    lobbySections.forEach((section) => {
+      section.inert = enteredPreview;
+    });
+  }, [enteredPreview]);
 
   useEffect(() => {
     if (!enteredPreview) return;
@@ -524,8 +534,8 @@ export default function App() {
   );
 
   return (
-    <main className="shell">
-      <header className="topbar" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+    <main className="shell" ref={lobbyRootRef}>
+      <header className="topbar" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <a className="brand" href="/" aria-label="InRealm home">
           <InRealmLogo size={28} tone="dark" />
         </a>
