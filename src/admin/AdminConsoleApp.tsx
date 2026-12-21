@@ -351,7 +351,7 @@ export function AdminConsoleApp() {
                 { id: "sims", label: "Sim / Skybox" },
                 { id: "billing", label: t("计费") },
                 { id: "pipeline", label: t("资产管线") },
-                { id: "oar", label: t("OpenSim OAR 导入") },
+                { id: "oar", label: "OpenSim OAR 导入 / Import" },
                 { id: "accounts", label: t("账号权限") },
                 { id: "backup", label: t("备份恢复") },
               ] as Array<{ id: AdminTab; label: string }>
@@ -617,7 +617,7 @@ export function AdminConsoleApp() {
                   { id: "sims", label: `🗺️ Sim / Skybox 管理 (${customSims.length})` },
                   { id: "billing", label: "💰 空间与流量计费" },
                   { id: "pipeline", label: "🚀 渲染管线与高模资产 (GLB/KTX2)" },
-                  { id: "oar", label: "🗺️ OpenSim OAR 导入" },
+                  { id: "oar", label: "🗺️ OpenSim OAR 导入 / Import" },
                   { id: "accounts", label: `👥 账号与权限 (${accounts.length})` },
                   { id: "backup", label: "💾 备份与跨文件同步" },
                 ] as const
@@ -1136,13 +1136,13 @@ export function AdminConsoleApp() {
             {activeTab === "oar" && (
               <section style={{ padding: 18, borderRadius: 14, background: "rgba(15, 23, 42, 0.82)", border: "1px solid rgba(148, 163, 184, 0.22)", display: "flex", flexDirection: "column", gap: 12 }}>
                 <div>
-                  <h2 style={{ margin: "0 0 6px", fontSize: 16, color: "#f8fafc" }}>{t("OpenSim OAR 区域归档导入")}</h2>
+                  <h2 style={{ margin: "0 0 6px", fontSize: 16, color: "#f8fafc" }}>{"OpenSim OAR 区域归档导入 / Region Archive Import"}</h2>
                   <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: "#94a3b8" }}>
-                    {t("管理员可检查 OAR 归档内容，并将原始文件暂存到所选 Sim 的本机管理档案库。当前暂存仅保存在此浏览器，不会上传服务器或覆盖线上区域。")}
+                    {"管理员可检查 OAR 归档并暂存到所选 Sim 的本机档案库 / Inspect and stage an OAR for the selected Sim in this browser。不会上传服务器或覆盖线上区域 / No cloud upload or live-region replacement。"}
                   </p>
                 </div>
                 <label style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 520, color: "#cbd5e1", fontSize: 12 }}>
-                  {t("目标 Sim / Target region")}
+                  {"目标 Sim / Target region"}
                   <select value={oarTargetSimId} onChange={(event) => setOarTargetSimId(event.target.value)} disabled={customSims.length === 0}
                     style={{ minHeight: 40, borderRadius: 8, padding: "8px 10px", background: "#0f172a", color: "#f8fafc", border: "1px solid #475569" }}>
                     {customSims.length === 0 && <option value="">暂无可选 Sim</option>}
@@ -1164,7 +1164,7 @@ export function AdminConsoleApp() {
                     }}
                   />
                 ) : (
-                  <p style={{ color: "#fbbf24", fontSize: 12 }}>{t("请先创建至少一个 Sim，再选择 OAR 导入目标。")}</p>
+                  <p style={{ color: "#fbbf24", fontSize: 12 }}>{"请先创建至少一个 Sim / Create a Sim before choosing an OAR import target。"}</p>
                 )}
               </section>
             )}
