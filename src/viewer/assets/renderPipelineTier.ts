@@ -28,6 +28,7 @@ export interface RenderPipelineProfile {
   preference: RenderTierPreference;
   isMobileDevice: boolean;
   webGpuAvailable: boolean;
+  isSoftwareRenderer: boolean;
   activeBackend: "webgpu-ready-webgl2" | "webgl2";
   hardwareConcurrency: number;
   deviceMemoryGb: number | null;
@@ -92,6 +93,7 @@ export interface DeviceProbeInput {
   hardwareConcurrency?: number;
   deviceMemoryGb?: number | null;
   webGpuAvailable?: boolean;
+  isSoftwareRenderer?: boolean;
 }
 
 export function loadRenderTierPreference(): RenderTierPreference {
@@ -147,11 +149,12 @@ export function detectRenderPipelineProfile(
     probe?.webGpuAvailable ??
     (typeof navigator !== "undefined" && Boolean((navigator as unknown as { gpu?: unknown }).gpu));
 
+  const isSoftwareRenderer = probe?.isSoftwareRenderer ?? false;
   const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MicroMessenger/i.test(ua);
   const isMobileDevice = isMobileUa || (hasCoarsePointer && viewportWidth <= 1024);
 
   let detectedTier: RenderTierId;
-  if (isMobileDevice) {
+  if (isMobileDevice || isSoftwareRenderer) {
     detectedTier = "mobile-optimized";
   } else if (
     hardwareConcurrency >= 8 &&
@@ -172,6 +175,7 @@ export function detectRenderPipelineProfile(
     preference,
     isMobileDevice,
     webGpuAvailable,
+    isSoftwareRenderer,
     activeBackend: webGpuAvailable ? "webgpu-ready-webgl2" : "webgl2",
     hardwareConcurrency,
     deviceMemoryGb,
