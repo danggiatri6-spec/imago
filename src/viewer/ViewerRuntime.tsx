@@ -4369,7 +4369,7 @@ export function ViewerRuntime({
                   case "derender": {
                     if (ctx.targetId) {
                       showroomStore.derenderPeer(ctx.targetId);
-                      setInteractionNotice(`已隐藏 Avatar「${ctx.targetName ?? ctx.targetId}」。可通过设置中的 Avatar 可见性管理恢复。`);
+                      setInteractionNotice(`已隐藏 Avatar「${ctx.targetName ?? ctx.targetId}」，隐藏记录保存在本设备。`);
                     } else {
                       setInteractionNotice("无法隐藏：未能识别目标 Avatar。");
                     }
