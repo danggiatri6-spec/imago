@@ -150,7 +150,7 @@ import {
   saveEnvironmentPresetsToStorage,
 } from "./environment/environmentConfig";
 import { EnvironmentPanel } from "./environment/EnvironmentPanel";
-import { interpolateDayCycle, parseEepAsset, type EepEnvironmentAsset } from "./environment/dayCycle";
+import { interpolateDayCycle, parseEepAsset, resolveSharedEnvironment, type EepEnvironmentAsset } from "./environment/dayCycle";
 import { SHARED_WET_UNIFORMS } from "./environment/wetSurfaceMaterial";
 import { SkyAtmosphere } from "./environment/SkyAtmosphere";
 import { WATER_MODE_PRESETS } from "./environment/waterConfig";
@@ -1496,7 +1496,7 @@ export function ViewerRuntime({
       lastMinute = minute;
       const raw = parcel?.environment;
       try {
-        const asset = raw ? parseEepAsset(raw) : regionSharedEnvironment;
+        const asset = resolveSharedEnvironment(raw, regionSharedEnvironment);
         if (!asset) return;
         const now = new Date();
         const minute = now.getHours() * 60 + now.getMinutes();
