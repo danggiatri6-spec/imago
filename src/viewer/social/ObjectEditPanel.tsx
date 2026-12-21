@@ -76,6 +76,9 @@ export interface ObjectEditPanelProps {
   onOpenCreatorGlbPanel?: () => void;
   onImportLocalMesh?: (file: File, companions?: ObjCompanionAssets) => void;
   onImportSecondLifeXml?: (xmlText: string, sourceName?: string) => { ok: boolean; count?: number; error?: string };
+  onRunInventoryScript?: (objectId: string, entry: ObjectInventoryItem) => boolean;
+  onStopInventoryScript?: (objectId: string, entry: ObjectInventoryItem) => void;
+  onResetInventoryScript?: (objectId: string, entry: ObjectInventoryItem) => boolean;
   onExportEntireSkyboxGlb?: (includeTerrain: boolean) => Promise<string | void> | void;
   onFocusCamera?: () => void;
   glbSubMeshes?: GlbSubMeshInfo[];
@@ -172,6 +175,9 @@ export function ObjectEditPanel({
   onImportLocalMesh,
   onImportSecondLifeXml,
   onExportEntireSkyboxGlb,
+  onRunInventoryScript,
+  onStopInventoryScript,
+  onResetInventoryScript,
   onFocusCamera,
 }: ObjectEditPanelProps) {
   const [slTab, setSlTab] = useState<SlEditTab>("object");
@@ -1608,12 +1614,19 @@ export function ObjectEditPanel({
                         </select>
                         <textarea aria-label="脚本源代码" spellCheck={false} value={selectedInventoryItem.source ?? ""} onChange={(e) => updateSelectedInventory({ source: e.target.value })} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
-                          <button type="button" style={SL_BTN_STYLE} disabled>▶ 运行</button>
-                          <button type="button" style={SL_BTN_STYLE} disabled>■ 停止</button>
-                          <button type="button" style={SL_BTN_STYLE} onClick={() => updateSelectedInventory({ source: defaultScriptSource(selectedInventoryItem.language ?? "lsl"), running: false })}>↻ 恢复模板</button>
+                          <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onRunInventoryScript || !!selectedInventoryItem.running} onClick={() => {
+                            if (item && onRunInventoryScript?.(item.instanceId, selectedInventoryItem)) updateSelectedInventory({ running: true });
+                          }}>▶ 运行</button>
+                          <button type="button" style={SL_BTN_STYLE} disabled={!selectedInventoryItem.running || !onStopInventoryScript} onClick={() => {
+                            if (item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
+                            updateSelectedInventory({ running: false });
+                          }}>■ 停止</button>
+                          <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onResetInventoryScript} onClick={() => {
+                            if (item && onResetInventoryScript?.(item.instanceId, selectedInventoryItem)) updateSelectedInventory({ running: true });
+                          }}>↻ 重置</button>
                           <button type="button" style={SL_BTN_STYLE} onClick={downloadSelectedScript}>IDE 导出</button>
                         </div>
-                        <div style={{ color: "#fbbf24", fontSize: 9, lineHeight: 1.4 }}>脚本内容会保存到物体。当前版本尚未接入 LSL / Lua / Mono 执行引擎，因此运行与停止暂不可用；IDE 导出可下载对应源文件。</div>
+                        <div style={{ color: "#fbbf24", fontSize: 9, lineHeight: 1.4 }}>脚本内容保存在物体中。当前仅 LSL 接入内置解释器；Lua 与 Mono/C# 可编辑和导出，执行引擎尚未接入。IDE 导出会下载对应源文件。</div>
                       </>
                     ) : (
                       <textarea aria-label="Notecard 内容" value={selectedInventoryItem.body ?? ""} onChange={(e) => updateSelectedInventory({ body: e.target.value })} placeholder="在此编辑 Notecard…" style={{ ...SL_DARK_INPUT_STYLE, minHeight: 190, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
