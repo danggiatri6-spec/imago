@@ -321,7 +321,7 @@ export function MobileLobbyHome({
                     className="vrc-lobby-search-input"
                   />
                   <button type="button" className="vrc-lobby-login-pill" onClick={handleSendLobbyIm}>
-                    发送
+                    {t("Send")}
                   </button>
                 </div>
               </div>
@@ -336,7 +336,7 @@ export function MobileLobbyHome({
                     className="vrc-lobby-search-input"
                   />
                   <button type="button" className="vrc-lobby-login-pill" onClick={() => onPlayEnterWorld(undefined, "search")}>
-                    搜世界
+                    {t("Search worlds")}
                   </button>
                 </div>
                 <div className="vrc-lobby-card-list">
