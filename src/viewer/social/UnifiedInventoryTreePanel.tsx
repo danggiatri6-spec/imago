@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { t } from "../../i18n";
+import { getCurrentAppLanguage, t } from "../../i18n";
 import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
 import {
   createInventoryFolder,
@@ -42,7 +42,7 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
       setItems(nextItems);
       setSelectedFolder((current) => current && nextFolders.some((folder) => folder.id === current) ? current : null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "无法读取云端库存。");
+      setError(cause instanceof Error ? cause.message : t("无法读取云端库存。"));
     } finally {
       setLoading(false);
     }
@@ -73,7 +73,7 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
       await refresh();
       setSelectedFolder(folder.parentId || null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "创建文件夹失败。");
+      setError(cause instanceof Error ? cause.message : t("创建文件夹失败。"));
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,7 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
       await moveUnifiedInventoryItem(item.assetType, item.id, folderId);
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "移动库存项目失败。");
+      setError(cause instanceof Error ? cause.message : t("移动库存项目失败。"));
     } finally {
       setMovingId("");
     }
@@ -108,7 +108,7 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "下载云端资产失败。");
+      setError(cause instanceof Error ? cause.message : t("下载云端资产失败。"));
     } finally {
       setDownloadingId("");
     }
@@ -153,13 +153,13 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
         </button>
         <button type="button" className="filter" onClick={() => void refresh()} disabled={loading}>{t("Refresh")}</button>
       </div>
-      <input className="auth-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索名称或资产类型…" aria-label="搜索库存" />
+      <input className="auth-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("搜索名称或资产类型…")} aria-label={t("搜索库存")} />
       <div style={{ display: "flex", gap: 6 }}>
-        <input className="auth-input" value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} placeholder={selected ? "在「" + selected.name + "」中新建文件夹" : "新建文件夹"} maxLength={80} aria-label="新文件夹名称" />
-        <button type="button" className="filter" disabled={!newFolderName.trim() || busy} onClick={() => void addFolder()}>新建</button>
+        <input className="auth-input" value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} placeholder={selected ? (getCurrentAppLanguage() === "zh-CN" ? "在「" + selected.name + "」中新建文件夹" : "New folder in " + selected.name) : t("新建文件夹")} maxLength={80} aria-label={t("新文件夹名称")} />
+        <button type="button" className="filter" disabled={!newFolderName.trim() || busy} onClick={() => void addFolder()}>{t("新建")}</button>
       </div>
       {error && <p role="alert" style={{ color: "#fca5a5", fontSize: 12 }}>{error}</p>}
-      {loading ? <p className="muted" style={{ fontSize: 12 }}>正在同步云端库存…</p> : (
+      {loading ? <p className="muted" style={{ fontSize: 12 }}>{t("正在同步云端库存…")}</p> : (
         <>
           {visibleFolders.length > 0 && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(145px,1fr))", gap: 6 }}>
@@ -178,7 +178,7 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
                 key={item.assetType + ":" + item.id}
                 className="avatar-panel-meta"
                 draggable={canRezDecor}
-                title={canRezDecor ? "拖拽到 3D 场景中直接放置" : undefined}
+                title={canRezDecor ? t("拖拽到 3D 场景中直接放置") : undefined}
                 onDragStart={(event) => {
                   if (!canRezDecor) return;
                   const payload = JSON.stringify({
@@ -196,38 +196,38 @@ export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePa
                 <span aria-hidden="true">{item.isTrashed ? "🗑️" : item.assetType === "inrealm-decor" ? "🪄" : item.assetType === "shape" ? "🧍" : item.assetType === "skin" ? "🎨" : item.assetType === "object-script" ? "📜" : "📝"}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <strong style={{ display: "block", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>{item.name}</strong>
-                  <span className="muted" style={{ fontSize: 10 }}>{item.assetType}{item.format ? " · " + item.format.toUpperCase() : ""}{item.size ? " · " + (item.size / 1024 / 1024).toFixed(1) + " MB" : ""} · {item.isTrashed ? "回收站" : item.allowCopy ? "可复制" : "不可复制"}</span>
+                  <span className="muted" style={{ fontSize: 10 }}>{item.assetType}{item.format ? " · " + item.format.toUpperCase() : ""}{item.size ? " · " + (item.size / 1024 / 1024).toFixed(1) + " MB" : ""} · {t(item.isTrashed ? "回收站" : item.allowCopy ? "可复制" : "不可复制")}</span>
                 </span>
                 {canRezDecor && onRezDecor && (
                   <button type="button" className="primary" style={{ fontSize: 11, padding: "4px 8px" }} onClick={() => onRezDecor(item)}>
-                    摆放
+                    {t("摆放")}
                   </button>
                 )}
                 {(item.assetType === "shape" || item.assetType === "skin") && (
                   <button type="button" className="filter" disabled={downloadingId === item.id} onClick={() => void downloadItem(item)}>
-                    {downloadingId === item.id ? "下载中…" : "下载"}
+                    {t(downloadingId === item.id ? "下载中…" : "下载")}
                   </button>
                 )}
-                {item.assetUrl && <a href={item.assetUrl} target="_blank" rel="noreferrer" className="filter">查看资产</a>}
+                {item.assetUrl && <a href={item.assetUrl} target="_blank" rel="noreferrer" className="filter">{t("查看资产")}</a>}
                 {item.isTrashed ? (
-                  <button type="button" className="filter" disabled={movingId === item.id} onClick={() => void restoreItem(item)}>恢复</button>
+                  <button type="button" className="filter" disabled={movingId === item.id} onClick={() => void restoreItem(item)}>{t("恢复")}</button>
                 ) : (
                   <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                     <select aria-label={"移动 " + item.name + " 到文件夹"} value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} style={{ maxWidth: 110, fontSize: 10 }}>
-                      <option value="">移动到…</option>
+                      <option value="">{t("移动到…")}</option>
                       {folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPath(folder, folders)}</option>)}
                     </select>
-                    <button type="button" className="filter" disabled={!moveTarget || movingId === item.id} onClick={() => void moveItem(item, moveTarget)}>{movingId === item.id ? "…" : "移动"}</button>
+                    <button type="button" className="filter" disabled={!moveTarget || movingId === item.id} onClick={() => void moveItem(item, moveTarget)}>{movingId === item.id ? "…" : t("移动")}</button>
                   </div>
                 )}
               </article>
               );
             })}
-            {visibleItems.length === 0 && visibleFolders.length === 0 && <p className="muted" style={{ fontSize: 12 }}>{query ? "没有匹配的库存项目。" : "此文件夹为空。"}</p>}
+            {visibleItems.length === 0 && visibleFolders.length === 0 && <p className="muted" style={{ fontSize: 12 }}>{t(query ? "没有匹配的库存项目。" : "此文件夹为空。")}</p>}
           </div>
         </>
       )}
-      <p className="muted" style={{ fontSize: 10, marginTop: 4 }}>云端统一库存：脚本、记事卡、Shape、Skin 与 InRealm 0-LI 装饰。系统文件夹按需初始化；资产仍保留原始权限记录。</p>
+      <p className="muted" style={{ fontSize: 10, marginTop: 4 }}>{t("云端统一库存：脚本、记事卡、Shape、Skin 与 InRealm 0-LI 装饰。系统文件夹按需初始化；资产仍保留原始权限记录。")}</p>
     </section>
   );
 }

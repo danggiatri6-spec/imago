@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { getCurrentAppLanguage, t } from "../../i18n";
 
 export type SlSellerCategory = "all" | "landscape" | "architecture" | "skin" | "apparel";
 
@@ -116,10 +117,10 @@ export function SlSellersSection({
             SECOND LIFE SELLER SHOWROOMS
           </p>
           <h2 id="sl-sellers-title" className="sl-sellers-title">
-            Second Life 卖家 3D 品牌展厅
+            {t("Second Life 卖家 3D 品牌展厅")}
           </h2>
           <p className="sl-sellers-lead">
-            聚焦花草树木、房子建筑、皮肤与服饰卖家，免装客户端、零脚本稳定交互，把链接直接发给全球买家实景逛店。
+            {t("聚焦花草树木、房子建筑、皮肤与服饰卖家，免装客户端、零脚本稳定交互，把链接直接发给全球买家实景逛店。")}
           </p>
         </div>
       </div>
@@ -127,13 +128,13 @@ export function SlSellersSection({
       <div className="sl-seller-benefits">
         {SELLING_POINTS.map((point) => (
           <div key={point.title} className="sl-benefit-card">
-            <h3>{point.title}</h3>
-            <p>{point.desc}</p>
+            <h3>{t(point.title)}</h3>
+            <p>{t(point.desc)}</p>
           </div>
         ))}
       </div>
 
-      <div className="sl-seller-filters" role="tablist" aria-label="卖家类目筛选">
+      <div className="sl-seller-filters" role="tablist" aria-label={t("卖家类目筛选")}>
         {CATEGORY_TABS.map((tab) => (
           <button
             key={tab.id}
@@ -143,7 +144,7 @@ export function SlSellersSection({
             className={activeCategory === tab.id ? "filter active" : "filter"}
             onClick={() => setActiveCategory(tab.id)}
           >
-            {tab.label}
+            {t(tab.label)}
           </button>
         ))}
       </div>
@@ -158,15 +159,15 @@ export function SlSellersSection({
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="sl-seller-brand">{seller.brand}</div>
                 <div className="sl-seller-meta">
-                  {seller.categoryLabel} · {seller.exhibitCount} 件展品
+                  {t(seller.categoryLabel)} · {getCurrentAppLanguage() === "zh-CN" ? `${seller.exhibitCount} 件展品` : `${seller.exhibitCount} exhibits`}
                 </div>
               </div>
             </div>
-            <p className="sl-seller-tagline">{seller.tagline}</p>
+            <p className="sl-seller-tagline">{t(seller.tagline)}</p>
             <div className="sl-seller-tags">
               {seller.tags.map((tag) => (
                 <span key={tag} className="sl-seller-tag">
-                  {tag}
+                  {t(tag)}
                 </span>
               ))}
             </div>
@@ -176,14 +177,14 @@ export function SlSellersSection({
                 className="primary sl-seller-btn-main"
                 onClick={() => onEnterShowroom(seller.targetWorldId)}
               >
-                进入 3D 展厅 →
+                {t("进入 3D 展厅 →")}
               </button>
               <button
                 type="button"
                 className="filter"
                 onClick={() => onTryCreatorSandbox(seller.targetWorldId)}
               >
-                试做同款布展
+                {t("试做同款布展")}
               </button>
             </div>
           </article>

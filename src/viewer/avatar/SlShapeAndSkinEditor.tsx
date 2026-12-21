@@ -1,4 +1,13 @@
 import { useRef, useState } from "react";
+import { getCurrentAppLanguage, t } from "../../i18n";
+
+function localizeFirestormLabel(label: string): string {
+  if (getCurrentAppLanguage() === "en") {
+    const idx = label.indexOf(" · ");
+    if (idx > 0) return label.slice(0, idx);
+  }
+  return label;
+}
 
 export type ShapeTabId =
   | "body"
@@ -807,7 +816,7 @@ export function SlShapeEditorPanel() {
                 background: isDirty ? "#5d69a8" : "#383834",
               }}
               onClick={handleSaveCurrent}
-              title="保存当前 Shape 改动 (Firestorm Save)"
+              title={t("保存当前 Shape 改动 (Firestorm Save)")}
             >
               Save{isDirty ? " *" : ""}
             </button>
@@ -857,7 +866,7 @@ export function SlShapeEditorPanel() {
           type="text"
           value={shapeName}
           onChange={(e) => setShapeName(e.target.value)}
-          placeholder="Shape 名称"
+          placeholder={t("Shape 名称")}
           aria-label="Shape Name"
           style={{
             width: "100%",
@@ -877,7 +886,7 @@ export function SlShapeEditorPanel() {
           <button
             type="button"
             onClick={() => setHeightUnit((u) => (u === "meters" ? "feet" : "meters"))}
-            title="点击切换 Meters / Feet"
+            title={t("点击切换 Meters / Feet")}
             style={{
               background: "transparent",
               border: "none",
@@ -960,10 +969,10 @@ export function SlShapeEditorPanel() {
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#e2e8f0", fontWeight: 600 }}>
                           <span
-                            title="双击恢复默认值"
+                            title={t("双击恢复默认值")}
                             onDoubleClick={() => commitShape({ ...shape, [s.key]: DEFAULT_SL_SHAPE[s.key] })}
                           >
-                            {s.label}
+                            {localizeFirestormLabel(s.label)}
                           </span>
                           <input
                             type="number"
@@ -1280,7 +1289,7 @@ export function SlSkinEditorPanel() {
                 background: isDirty ? "#5d69a8" : "#383834",
               }}
               onClick={handleSaveCurrentSkin}
-              title="保存当前 Skin 改动 (Firestorm Save)"
+              title={t("保存当前 Skin 改动 (Firestorm Save)")}
             >
               Save{isDirty ? " *" : ""}
             </button>
@@ -1293,7 +1302,7 @@ export function SlSkinEditorPanel() {
           type="text"
           value={skinName}
           onChange={(e) => setSkinName(e.target.value)}
-          placeholder="Skin 名称"
+          placeholder={t("Skin 名称")}
           aria-label="Skin Name"
           style={{
             width: "100%",
@@ -1437,10 +1446,10 @@ export function SlSkinEditorPanel() {
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#e2e8f0", fontWeight: 600 }}>
                           <span
-                            title="双击恢复默认值"
+                            title={t("双击恢复默认值")}
                             onDoubleClick={() => updateParam(s.key, DEFAULT_SL_SKIN_PARAMS[s.key])}
                           >
-                            {s.label}
+                            {localizeFirestormLabel(s.label)}
                           </span>
                           <input
                             type="number"
@@ -1557,14 +1566,14 @@ export function SlSkinEditorPanel() {
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 11, fontWeight: 600, color: "#e2e8f0" }}>{ch.label}</div>
-                      <div style={{ fontSize: 10, color: "#94a3b8" }}>{ch.hint}</div>
+                      <div style={{ fontSize: 10, color: "#94a3b8" }}>{t(ch.hint)}</div>
                     </div>
                     <button
                       type="button"
                       style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 8px" }}
                       onClick={() => slotInputRefs.current[refKey]?.click()}
                     >
-                      上传
+                      {t("上传")}
                     </button>
                     {url && (
                       <button

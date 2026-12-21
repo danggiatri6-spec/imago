@@ -42,7 +42,7 @@ import { TerrainStudioModal } from "./viewer/terrain/TerrainStudioModal";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
 import { InRealmLogo } from "./components/InRealmLogo";
 import { SlSellersSection } from "./features/sellers/SlSellersSection";
-import { loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, translate, type AppLanguage } from "./i18n";
+import { loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, t as tGlobal, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
   { children: ReactNode; onBack: () => void },
@@ -84,10 +84,10 @@ class ImmersiveFallbackBoundary extends Component<
               boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
             }}
           >
-            <strong style={{ fontSize: 18 }}>3D 场景初始化失败</strong>
+            <strong style={{ fontSize: 18 }}>{tGlobal("3D 场景初始化失败")}</strong>
             <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
               {isMinifiedReactError
-                ? "当前环境未能完成 3D 视图切换，请重试或返回世界大厅。"
+                ? tGlobal("当前环境未能完成 3D 视图切换，请重试或返回世界大厅。")
                 : this.state.message}
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
@@ -96,10 +96,10 @@ class ImmersiveFallbackBoundary extends Component<
                 className="filter"
                 onClick={() => this.setState({ hasError: false, message: "" })}
               >
-                重试
+                {tGlobal("重试")}
               </button>
               <button type="button" className="primary" onClick={this.props.onBack}>
-                返回世界大厅
+                {tGlobal("返回世界大厅")}
               </button>
             </div>
           </div>
@@ -645,7 +645,7 @@ export default function App() {
                 setAuthModalOpen(true);
               }}
             >
-              登录
+              {t("登录")}
             </button>
             <button
               type="button"
@@ -657,7 +657,7 @@ export default function App() {
                 setAuthModalOpen(true);
               }}
             >
-              注册
+              {t("注册")}
             </button>
           </div>
         )}
@@ -666,13 +666,13 @@ export default function App() {
       <section className="ir-hero" aria-labelledby="ir-hero-title">
         <div className="ir-hero-pill">
           <span className="ir-hero-dot" aria-hidden="true" />
-          Second Life 卖家 3D 品牌展厅开放入驻 · 网页 4 秒直达试穿与实景看货
+          {t("Second Life 卖家 3D 品牌展厅开放入驻 · 网页 4 秒直达试穿与实景看货")}
         </div>
         <h1 id="ir-hero-title" className="ir-hero-title">
-          打开网页，直接走进 Second Life 卖家的 3D 品牌展厅
+          {t("打开网页，直接走进 Second Life 卖家的 3D 品牌展厅")}
         </h1>
         <p className="ir-hero-subtitle">
-          免下载客户端，手机 / 电脑浏览器 360° 逛花草树木、房子建筑、皮肤与服饰；原生兼容 Roth/Ruth 骨骼与零脚本门窗、微风、四季换色交互。
+          {t("免下载客户端，手机 / 电脑浏览器 360° 逛花草树木、房子建筑、皮肤与服饰；原生兼容 Roth/Ruth 骨骼与零脚本门窗、微风、四季换色交互。")}
         </p>
         <div className="ir-hero-actions">
           <button
@@ -690,24 +690,24 @@ export default function App() {
               }
             }}
           >
-            立即逛 3D 展厅 · 免安装 →
+            {t("立即逛 3D 展厅 · 免安装 →")}
           </button>
           <a className="filter ir-hero-secondary" href="#sellers">
-            查看 Second Life 卖家展厅
+            {t("查看 Second Life 卖家展厅")}
           </a>
         </div>
-        <div className="ir-hero-metrics" aria-label="平台概览数据">
+        <div className="ir-hero-metrics" aria-label={t("平台概览数据")}>
           <div className="ir-metric-card">
             <span className="ir-metric-value">1,280+</span>
-            <span className="ir-metric-label">活跃探索者</span>
+            <span className="ir-metric-label">{t("活跃探索者")}</span>
           </div>
           <div className="ir-metric-card">
             <span className="ir-metric-value">{Math.max(allSpaces.length, DEMO_WORLDS.length)}</span>
-            <span className="ir-metric-label">可直达 3D 世界</span>
+            <span className="ir-metric-label">{t("可直达 3D 世界")}</span>
           </div>
           <div className="ir-metric-card">
             <span className="ir-metric-value">4s</span>
-            <span className="ir-metric-label">平均进入耗时</span>
+            <span className="ir-metric-label">{t("平均进入耗时")}</span>
           </div>
         </div>
       </section>
@@ -715,14 +715,14 @@ export default function App() {
       {showAdminPanel && sessionUser?.role === "admin" && (
         <section className="discover" aria-labelledby="admin-panel-title">
           <div className="section-heading">
-            <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
-            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>刷新</button>
+            <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
+            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
           </div>
           {adminError && <div className="api-notice" role="alert">{adminError}</div>}
-          {adminLoading ? <p className="muted">正在加载用户…</p> : (
+          {adminLoading ? <p className="muted">{t("正在加载用户…")}</p> : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
-                <thead><tr><th style={{ padding: 10 }}>用户</th><th style={{ padding: 10 }}>角色</th><th style={{ padding: 10 }}>状态</th><th style={{ padding: 10 }}>试用 / 付费到期</th><th style={{ padding: 10 }}>操作</th></tr></thead>
+                <thead><tr><th style={{ padding: 10 }}>{t("用户")}</th><th style={{ padding: 10 }}>{t("角色")}</th><th style={{ padding: 10 }}>{t("状态")}</th><th style={{ padding: 10 }}>{t("试用 / 付费到期")}</th><th style={{ padding: 10 }}>{t("操作")}</th></tr></thead>
                 <tbody>{adminUsers.map((user) => (
                   <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
                     <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
@@ -865,13 +865,13 @@ export default function App() {
                   {(() => {
                     const matchedSim = customSims.find((s) => s.id === space.id);
                     if (matchedSim && resolveEffectivePublishStatus(matchedSim) === "draft") {
-                      return "草稿 · 仅自己可见";
+                      return t("草稿 · 仅自己可见");
                     }
-                    return space.isDemo ? "官方世界" : "社区空间";
+                    return t(space.isDemo ? "官方世界" : "社区空间");
                   })()}
                 </span>
               </div>
-              <p className="card-description">{space.description}</p>
+              <p className="card-description">{space.description ? t(space.description) : ""}</p>
               {(() => {
                 const matchedSim = customSims.find((s) => s.id === space.id);
                 if (!matchedSim) return null;
@@ -890,7 +890,7 @@ export default function App() {
                   >
                     {trialDaysLeft !== null && (
                       <span style={{ fontSize: 11, color: trialDaysLeft <= 3 ? "#fca5a5" : "#fbbf24" }}>
-                        试用剩余 {Math.max(0, trialDaysLeft)} 天
+                        {language === "zh-CN" ? `试用剩余 ${Math.max(0, trialDaysLeft)} 天` : `${Math.max(0, trialDaysLeft)}d trial left`}
                       </span>
                     )}
                     <button
@@ -899,7 +899,7 @@ export default function App() {
                       style={{ padding: "4px 10px", fontSize: 11 }}
                       onClick={() => setEditingTerrainSim(matchedSim)}
                     >
-                      编辑土地
+                      {t("编辑土地")}
                     </button>
                     <button
                       type="button"
@@ -911,7 +911,7 @@ export default function App() {
                         );
                       }}
                     >
-                      {isDraft ? "发布上线" : "下架回草稿"}
+                      {t(isDraft ? "发布上线" : "下架回草稿")}
                     </button>
                   </div>
                 );
@@ -955,12 +955,12 @@ export default function App() {
           }}
         >
           <div style={{ fontSize: 40 }} aria-hidden="true">🚧</div>
-          <h2 style={{ margin: 0, fontSize: 22 }}>该场景正在布展中，暂未对外发布</h2>
+          <h2 style={{ margin: 0, fontSize: 22 }}>{t("该场景正在布展中，暂未对外发布")}</h2>
           <p style={{ margin: 0, fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
-            当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。
+            {t("当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。")}
           </p>
           <button type="button" className="primary" onClick={handleGoHome}>
-            返回大厅
+            {t("返回大厅")}
           </button>
         </section>
       ) : enteredPreview && selectedSpace && (
@@ -975,7 +975,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleGoHome}
-            aria-label="返回 InRealm 首页"
+            aria-label={t("返回 InRealm 首页")}
             style={{
               position: "fixed",
               top: 12,
@@ -1001,7 +1001,7 @@ export default function App() {
           </button>
           <div className="immersive-canvas">
             <ImmersiveFallbackBoundary onBack={handleGoHome}>
-            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>正在加载 3D 引擎…</div>}>
+            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 引擎…")}</div>}>
             <ViewerRuntime
               key={selectedSpace.id}
               worldId={selectedSpace.id}
@@ -1067,7 +1067,7 @@ export default function App() {
                 previewExpanded ? "world-detail-preview is-expanded" : "world-detail-preview"
               }
             >
-              <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>正在加载 3D 预览…</div>}>
+              <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 预览…")}</div>}>
               <ViewerRuntime
                 worldId={selectedSpace.id}
                 title={selectedSpace.title}
@@ -1084,7 +1084,7 @@ export default function App() {
             </div>
 
             <div className="world-detail-copy">
-              <p>{worldDetail?.description ?? selectedSpace.description ?? t("No description provided.")}</p>
+              <p>{t(worldDetail?.description ?? selectedSpace.description ?? "No description provided.")}</p>
               <div className="preview-controls">
                 <button
                   type="button"
@@ -1325,7 +1325,7 @@ export default function App() {
                   setAuthMode("login");
                 }}
               >
-                登录
+                {t("登录")}
               </button>
               <button
                 type="button"
@@ -1337,7 +1337,7 @@ export default function App() {
                   setAuthMode("register");
                 }}
               >
-                注册新账号
+                {t("注册新账号")}
               </button>
             </div>
 
@@ -1376,7 +1376,7 @@ export default function App() {
                   className="auth-input"
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
-                  placeholder="注册邮箱"
+                  placeholder={t("注册邮箱")}
                   aria-label={t("邮箱")}
                   autoComplete="email"
                 />
@@ -1416,7 +1416,7 @@ export default function App() {
                       style={{ flex: 1, fontSize: 12 }}
                       onClick={() => setAuthRole("creator")}
                     >
-                      ✨ 创作者身份
+                      {t("✨ 创作者身份")}
                     </button>
                     <button
                       type="button"
@@ -1424,7 +1424,7 @@ export default function App() {
                       style={{ flex: 1, fontSize: 12 }}
                       onClick={() => setAuthRole("member")}
                     >
-                      🧭 普通探索者
+                      {t("🧭 普通探索者")}
                     </button>
                   </div>
                 </>
@@ -1453,7 +1453,7 @@ export default function App() {
                 {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并发送验证邮件") }
               </button>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
-                取消
+                {t("取消")}
               </button>
             </div>
 
@@ -1477,7 +1477,7 @@ export default function App() {
                   style={{ flex: 1, fontSize: 12 }}
                   onClick={handleExportAccountBackup}
                 >
-                  📤 导出账号备份
+                  {t("📤 导出账号备份")}
                 </button>
                 <button
                   type="button"
@@ -1485,7 +1485,7 @@ export default function App() {
                   style={{ flex: 1, fontSize: 12 }}
                   onClick={() => backupInputRef.current?.click()}
                 >
-                  📥 恢复账号备份
+                  {t("📥 恢复账号备份")}
                 </button>
                 <input
                   ref={backupInputRef}

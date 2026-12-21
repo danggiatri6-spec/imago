@@ -30,5 +30,9 @@ describe("interface language", () => {
     expect(translate("bi", "Places to explore")).toBe("探索世界 / Places to explore");
     expect(translate("bi", "Profile")).toBe("个人资料 / Profile");
     expect(translate("zh-CN", "A user-created world")).toBe("A user-created world");
+    expect(translate("en", "登录")).toBe("Sign in");
+    expect(translate("en", "官方世界")).toBe("Official World");
+    expect(translate("en", "📸 实景截图")).toBe("📸 Live Capture");
+    expect(translate("en", "活跃探索者")).toBe("Active Explorers");
   });
 });

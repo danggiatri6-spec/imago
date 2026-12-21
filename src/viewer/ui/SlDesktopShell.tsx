@@ -253,7 +253,7 @@ export function SlDesktopShell({
   return (
     <div className="sl-desktop-shell">
       {movementControlsOpen && <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 1200 }}>
-        <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label="关闭移动控制" style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>✕ 关闭</button>
+        <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label={t("关闭移动控制")} style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>{t("✕ 关闭")}</button>
         <DesktopRightJoystick mobileInputRef={mobileInputRef} />
       </div>}
       {/* ================= FIRESTORM TOP STACK (Row 1 + Row 2 Nav + Row 3 Favorites + Creator Mode) ================= */}
@@ -303,7 +303,7 @@ export function SlDesktopShell({
                 onClick={() => setCreatorMenusExpanded((v) => !v)}
                 style={{ color: "#c4b5fd" }}
               >
-                {creatorMenusExpanded ? "✦ 收起创作" : "✦ 创作 ▸"}
+                {t(creatorMenusExpanded ? "✦ 收起创作" : "✦ 创作 ▸")}
               </button>
             )}
           </div>
@@ -775,8 +775,8 @@ export function SlDesktopShell({
           <div className="sl-floater-body">
             <div className="sl-slider-row" style={{ marginBottom: 6 }}>
               <div>
-                <span>菜单模式</span>
-                <span>{menuMode === "compact" ? "精简" : "经典"}</span>
+                <span>{t("菜单模式")}</span>
+                <span>{t(menuMode === "compact" ? "精简" : "经典")}</span>
               </div>
               <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
                 <button
@@ -785,7 +785,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("compact")}
                 >
-                  精简（创作折叠）
+                  {t("精简（创作折叠）")}
                 </button>
                 <button
                   type="button"
@@ -793,7 +793,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("classic")}
                 >
-                  Firestorm 经典
+                  {t("Firestorm 经典")}
                 </button>
               </div>
             </div>
@@ -843,8 +843,8 @@ export function SlDesktopShell({
           <div className="sl-floater-body">
             <div className="sl-slider-row" style={{ marginBottom: 6 }}>
               <div>
-                <span>菜单模式</span>
-                <span>{menuMode === "compact" ? "精简" : "经典"}</span>
+                <span>{t("菜单模式")}</span>
+                <span>{t(menuMode === "compact" ? "精简" : "经典")}</span>
               </div>
               <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
                 <button
@@ -853,7 +853,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("compact")}
                 >
-                  精简（创作折叠）
+                  {t("精简（创作折叠）")}
                 </button>
                 <button
                   type="button"
@@ -861,7 +861,7 @@ export function SlDesktopShell({
                   style={{ flex: 1, fontSize: 11 }}
                   onClick={() => toggleMenuMode("classic")}
                 >
-                  Firestorm 经典
+                  {t("Firestorm 经典")}
                 </button>
               </div>
             </div>
