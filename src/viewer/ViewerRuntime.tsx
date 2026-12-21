@@ -598,7 +598,10 @@ export function ViewerRuntime({
   const creatorModeEnabled = showroomPerms.allowCreateObjects;
   const [importedGlbAssets, setImportedGlbAssets] = useState<ImportedGlbAsset[]>(() => initialPrefs?.importedGlbAssets ?? []);
   const [proximityTarget, setProximityTarget] = useState<ScenePrimitiveSpec | null>(null);
-  const [interactionNotice, setInteractionNotice] = useState<string | null>(null);
+  const [interactionNotice, setInteractionNoticeRaw] = useState<string | null>(null);
+  const setInteractionNotice = useCallback((message: string | null) => {
+    setInteractionNoticeRaw(message ? t(message) : message);
+  }, []);
   const [, setBehaviorProfile] = useState<UserBehaviorProfile>(() => loadBehaviorProfile());
   const heatmapEngineRef = useRef<SpatialHeatmapEngine>(new SpatialHeatmapEngine(4, 8 * 60 * 1000));
   const trackBehaviorEvent = useCallback((event: BehaviorEvent) => {
