@@ -1,4 +1,5 @@
 import { type MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../../i18n";
 import type { MobileTouchInputState } from "./MobileTouchOverlay";
 
 export interface DesktopRightJoystickProps {
@@ -117,11 +118,11 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
     >
       <div style={{ width: 156, padding: "8px 10px", borderRadius: 12, background: "rgba(15, 23, 42, 0.86)", border: "1px solid rgba(148,163,184,0.28)", color: "#e2e8f0", backdropFilter: "blur(10px)" }}>
         <label htmlFor="imago-movement-speed" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 5 }}>
-          <span>移动速度倍数</span><strong>{speedScale.toFixed(1)}×</strong>
+          <span>{t("Movement Speed Multiplier")}</span><strong>{speedScale.toFixed(1)}×</strong>
         </label>
         <input
           id="imago-movement-speed"
-          aria-label="移动速度倍数"
+          aria-label={t("Movement Speed Multiplier")}
           type="range"
           min={0.3}
           max={2.5}
@@ -160,7 +161,7 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
             mobileInputRef.current.jumpCharging = false;
             setHoldAction("none");
           }}
-          title="飞翔 / 上升 (键盘 PageUp)"
+          title={t("Fly / Ascend (PageUp key)")}
           style={{
             border: flying ? "1px solid rgba(56,189,248,0.7)" : "1px solid rgba(148,163,184,0.3)",
             borderRadius: 999,
@@ -173,7 +174,7 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
             cursor: "pointer",
           }}
         >
-          🪽 PgUp 飞
+          🪽 PgUp {t("Fly")}
         </button>
         <button
           type="button"
@@ -196,7 +197,7 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
             mobileInputRef.current.flyDown = false;
             setHoldAction("none");
           }}
-          title="下降 / 降落 (键盘 PageDown)"
+          title={t("Descend / Land (PageDown key)")}
           style={{
             border: "1px solid rgba(148,163,184,0.3)",
             borderRadius: 999,
@@ -209,14 +210,14 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
             cursor: "pointer",
           }}
         >
-          ⬇️ PgDn 降
+          ⬇️ PgDn {t("Down")}
         </button>
       </div>
 
       {/* Virtual Joystick Base */}
       <div
         role="application"
-        aria-label="桌面端虚拟摇杆（拖动移动，长按飞翔，再长按下降）"
+        aria-label={t("Desktop virtual joystick (drag to move, hold to fly, hold again to descend)")}
         onPointerDown={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -315,12 +316,12 @@ export function DesktopRightJoystick({ mobileInputRef }: DesktopRightJoystickPro
         }}
       >
         {holdAction === "ascend"
-          ? "上升中..."
+          ? t("Ascending…")
           : holdAction === "descend"
-            ? "下降中..."
+            ? t("Descending…")
             : flying
-              ? "飞行中 · 长按下降"
-              : "拖动移动 · 长按飞翔"}
+              ? t("Flying · hold to descend")
+              : t("Drag to move · hold to fly")}
       </span>
     </div>
   );
