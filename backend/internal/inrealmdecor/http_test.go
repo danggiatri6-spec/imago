@@ -46,7 +46,7 @@ func TestCanBuildOnParcelHonorsFlagsAndAccessLists(t *testing.T) {
 		name string
 		actor actorIdentity
 		regionOwner, parcelOwner string
-		manager, allowBuild, hasAllow, allowed, banned bool
+		manager, allowBuild, hasAllow, allowed, hasBan, banned bool
 		want bool
 	}{
 		{name: "open parcel accepts guest", actor: guest, allowBuild: true, want: true},
@@ -55,6 +55,8 @@ func TestCanBuildOnParcelHonorsFlagsAndAccessLists(t *testing.T) {
 		{name: "allow-list rejects other account", actor: account, allowBuild: true, hasAllow: true, want: false},
 		{name: "allow-list accepts listed account", actor: account, allowBuild: true, hasAllow: true, allowed: true, want: true},
 		{name: "allow-list rejects unmapped guest", actor: guest, allowBuild: true, hasAllow: true, want: false},
+		{name: "ban-list fails closed for unmapped guest", actor: guest, allowBuild: true, hasBan: true, want: false},
+		{name: "ban-list permits non-banned registered account", actor: account, allowBuild: true, hasBan: true, want: true},
 		{name: "parcel owner overrides build flag", actor: account, parcelOwner: account.UserID, allowBuild: false, want: true},
 		{name: "region owner overrides ban", actor: account, regionOwner: account.UserID, banned: true, allowBuild: false, want: true},
 		{name: "estate manager overrides build flag", actor: account, manager: true, allowBuild: false, want: true},
@@ -62,7 +64,7 @@ func TestCanBuildOnParcelHonorsFlagsAndAccessLists(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := canBuildOnParcel(tc.actor, tc.regionOwner, tc.parcelOwner, tc.manager, tc.allowBuild, tc.hasAllow, tc.allowed, tc.banned)
+			got := canBuildOnParcel(tc.actor, tc.regionOwner, tc.parcelOwner, tc.manager, tc.allowBuild, tc.hasAllow, tc.allowed, tc.hasBan, tc.banned)
 			if got != tc.want { t.Fatalf("canBuildOnParcel() = %v, want %v", got, tc.want) }
 		})
 	}
