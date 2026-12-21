@@ -94,6 +94,28 @@ describe("buildParametricPrimGeometry", () => {
     geometry.dispose();
   });
 
+  it("interpolates path-cut boundaries instead of dropping crossing triangles", () => {
+    const geometry = buildParametricPrimGeometry("box", { pathCutBegin: 0.25, pathCutEnd: 0.75 });
+    const box = bounds(geometry);
+    expect(box.min.y).toBeCloseTo(-0.25, 2);
+    expect(box.max.y).toBeCloseTo(0.25, 2);
+    expect(geometry.getAttribute("position").count).toBeGreaterThan(0);
+    geometry.dispose();
+  });
+
+  it("interpolates slice boundaries and keeps finite UV coordinates", () => {
+    const geometry = buildParametricPrimGeometry("cylinder", { sliceBegin: 0.2, sliceEnd: 0.8 });
+    const positions = geometry.getAttribute("position");
+    const uvs = geometry.getAttribute("uv");
+    expect(positions.count).toBeGreaterThan(0);
+    expect(uvs.count).toBe(positions.count);
+    for (let i = 0; i < uvs.count; i++) {
+      expect(Number.isFinite(uvs.getX(i))).toBe(true);
+      expect(Number.isFinite(uvs.getY(i))).toBe(true);
+    }
+    geometry.dispose();
+  });
+
   it("preserves UVs after parametric deformation", () => {
     const geometry = buildParametricPrimGeometry("cylinder", { twistBegin: -30, twistEnd: 30 });
     expect(geometry.getAttribute("uv")).toBeDefined();
