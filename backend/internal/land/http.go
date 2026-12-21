@@ -296,13 +296,21 @@ func validRegionSize(size int)bool{return size>=16&&size<=4096&&size%gridStep==0
 func validStreamURL(value string)bool{if strings.TrimSpace(value)==""{return true};parsed,err:=url.ParseRequestURI(value);return err==nil&&(parsed.Scheme=="https"||parsed.Scheme=="http")&&parsed.Host!=""}
 func overlaps(a,b Bounds)bool{return math.Min(a.MaxX,b.MaxX)-math.Max(a.MinX,b.MinX)>1e-7&&math.Min(a.MaxZ,b.MaxZ)-math.Max(a.MinZ,b.MinZ)>1e-7}
 func mergeAdjacent(a,b Parcel)(Parcel,bool){
-	if a.Owner!=b.Owner||a.ForSale!=b.ForSale||a.Price!=b.Price||a.AutoReturnMinutes!=b.AutoReturnMinutes||a.MediaURL!=b.MediaURL||a.MusicURL!=b.MusicURL||!reflect.DeepEqual(a.Flags,b.Flags)||!reflect.DeepEqual(a.AccessList,b.AccessList){return Parcel{},false}
+	if a.Owner!=b.Owner||a.ForSale!=b.ForSale||a.Price!=b.Price||a.AutoReturnMinutes!=b.AutoReturnMinutes||a.MediaURL!=b.MediaURL||a.MusicURL!=b.MusicURL||!reflect.DeepEqual(a.Flags,b.Flags)||!sameAccessList(a.AccessList,b.AccessList){return Parcel{},false}
 	eps:=1e-7
 	sameZ:=math.Abs(a.MinZ-b.MinZ)<eps&&math.Abs(a.MaxZ-b.MaxZ)<eps
 	sameX:=math.Abs(a.MinX-b.MinX)<eps&&math.Abs(a.MaxX-b.MaxX)<eps
 	if sameZ&&(math.Abs(a.MaxX-b.MinX)<eps||math.Abs(b.MaxX-a.MinX)<eps){a.MinX=math.Min(a.MinX,b.MinX);a.MaxX=math.Max(a.MaxX,b.MaxX);return a,true}
 	if sameX&&(math.Abs(a.MaxZ-b.MinZ)<eps||math.Abs(b.MaxZ-a.MinZ)<eps){a.MinZ=math.Min(a.MinZ,b.MinZ);a.MaxZ=math.Max(a.MaxZ,b.MaxZ);return a,true}
 	return Parcel{},false
+}
+func sameAccessList(a,b []AccessEntry)bool{
+	if len(a)!=len(b){return false}
+	type entryValue struct{ accessType,reason string }
+	entries:=make(map[string]entryValue,len(a))
+	for _,item:=range a{entries[item.UserID]=entryValue{item.AccessType,item.Reason}}
+	for _,item:=range b{value,ok:=entries[item.UserID];if !ok||value.accessType!=item.AccessType||value.reason!=item.Reason{return false}}
+	return true
 }
 func canManage(u auth.User,owner string,manager bool)bool{return u.EffectiveRole=="admin"||(owner!=""&&owner==u.ID)||manager}
 func loadAccessList(ctx context.Context,tx pgx.Tx,parcelID string)([]AccessEntry,error){
