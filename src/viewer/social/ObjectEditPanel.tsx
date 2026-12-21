@@ -1580,162 +1580,74 @@ export function ObjectEditPanel({
 
         {/* ==================== TAB 5: 內容 (Content) ==================== */}
         {slTab === "content" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
-              <button
-                type="button"
-                style={SL_BTN_STYLE}
-                onClick={() =>
-                  setContentItems((prev) => [
-                    ...prev,
-                    { id: `scr-${Date.now()}`, kind: "script", name: `New Script ${prev.length + 1}.lsl` },
-                  ])
-                }
-              >
-                新腳本 ▾
-              </button>
-              <button
-                type="button"
-                style={SL_BTN_STYLE}
-                onClick={() =>
-                  setContentItems((prev) => [
-                    ...prev,
-                    { id: `nc-${Date.now()}`, kind: "notecard", name: `New Notecard ${prev.length + 1}` },
-                  ])
-                }
-              >
-                New Notecard
-              </button>
-              <button type="button" style={SL_BTN_STYLE} onClick={() => setSlTab("general")}>
-                權限
-              </button>
-              <label style={{ ...SL_BTN_STYLE, textAlign: "center", display: "none" }}>
-                📦 批量上传 Mesh / 贴图
-                <input
-                  ref={uploadInputRef}
-                  type="file"
-                  accept=".glb,.gltf,.obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.fbx,.stl,.ply,.dae,.xml,.oxp,text/xml,application/xml"
-                  multiple
-                  style={{ display: "none" }}
-                  onChange={async (e) => {
-                    const files = e.target.files;
-                    if (!files) return;
-                    const list = Array.from(files);
-                    const mtlFiles = list.filter((file) => file.name.trim().toLowerCase().endsWith(".mtl"));
-                    const textureFiles = list.filter((file) => /\.(png|jpe?g|webp|bmp|tga)$/i.test(file.name.trim()));
-                    const meshFiles = list.filter((file) =>
-                      !mtlFiles.includes(file) &&
-                      !textureFiles.includes(file) &&
-                      !/\.(xml|oxp)$/i.test(file.name.trim())
-                    );
-
-                    for (const file of meshFiles) {
-                      const extension = file.name.trim().toLowerCase().split(".").pop();
-                      let companions: ObjCompanionAssets | undefined;
-                      if (extension === "obj") {
-                        const objText = await file.text();
-                        const referencedMtlNames = objText
-                          .split(/\r?\n/)
-                          .map((line) => line.trim())
-                          .filter((line) => /^mtllib\s+/i.test(line))
-                          .flatMap((line) => line.replace(/^mtllib\s+/i, "").split(/\s+/))
-                          .map((name) => name.split(/[\\/]/).pop()?.toLowerCase() ?? "");
-                        const stem = file.name.replace(/\.[^.]+$/, "").toLowerCase();
-                        const matchingMtl = mtlFiles.filter((mtl) =>
-                          referencedMtlNames.includes(mtl.name.toLowerCase()) ||
-                          mtl.name.replace(/\.mtl$/i, "").toLowerCase() === stem
-                        );
-                        const selectedMtl = matchingMtl.length > 0
-                          ? matchingMtl
-                          : meshFiles.filter((mesh) => mesh.name.toLowerCase().endsWith(".obj")).length === 1 && mtlFiles.length === 1
-                            ? mtlFiles
-                            : [];
-                        const referencedTextures = new Set<string>();
-                        for (const mtl of selectedMtl) {
-                          const mtlText = await mtl.text();
-                          for (const line of mtlText.split(/\r?\n/)) {
-                            const trimmed = line.trim();
-                            if (!/^(map_\w+|bump|norm|disp|decal|refl)\s+/i.test(trimmed)) continue;
-                            const textureName = trimmed.split(/\s+/).pop()?.replace(/^["']|["']$/g, "");
-                            if (textureName) referencedTextures.add(textureName.split(/[\\/]/).pop()!.toLowerCase());
-                          }
-                        }
-                        const selectedTextures = textureFiles.filter((texture) => {
-                          const lower = texture.name.toLowerCase();
-                          const stemName = lower.replace(/\.[^.]+$/, "");
-                          return referencedTextures.has(lower) ||
-                            [...referencedTextures].some((name) => name.replace(/\.[^.]+$/, "") === stemName) ||
-                            (referencedTextures.size === 0 && stemName.startsWith(stem));
-                        });
-                        companions = { mtlFiles: selectedMtl, textureFiles: selectedTextures };
-                      } else if (extension === "dae") {
-                        companions = { mtlFiles: [], textureFiles };
-                      }
-                      onImportLocalMesh?.(file, companions);
-                    }
-
-                    for (const file of list.filter((candidate) => /\.(xml|oxp)$/i.test(candidate.name.trim()))) {
-                      try {
-                        const xml = await readSlXmlOrOxpFile(file);
-                        onImportSecondLifeXml?.(xml, file.name);
-                      } catch {
-                        // Ignore an invalid XML file and continue importing the rest of the batch.
-                      }
-                    }
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              <button type="button" style={SL_BTN_STYLE} disabled={!item} onClick={() => addInventoryItem("script")}>＋ 新建脚本</button>
+              <button type="button" style={SL_BTN_STYLE} disabled={!item} onClick={() => addInventoryItem("notecard")}>＋ 新建 Notecard</button>
             </div>
-
-            <input
-              type="text"
-              style={SL_INPUT_STYLE}
-              placeholder={t("Enter filter text")}
-              value={contentFilter}
-              onChange={(e) => setContentFilter(e.target.value)}
-            />
-
-            <div
-              style={{
-                minHeight: 130,
-                background: "#1c2026",
-                border: "1px solid #3f4754",
-                borderRadius: 3,
-                padding: 6,
-                fontSize: 11,
-              }}
-            >
-              <div style={{ fontWeight: 700, color: "#fbbf24", marginBottom: 4 }}>{t("📁 Contents")}</div>
-              {filteredContents.length === 0 ? (
-                <div style={{ color: "#6b7280", paddingLeft: 14 }}>（暫無腳本或記事卡）</div>
-              ) : (
-                filteredContents.map((c) => (
-                  <div key={c.id} style={{ paddingLeft: 14, paddingBlock: 2, display: "flex", justifyContent: "space-between" }}>
-                    <span>
-                      {c.kind === "script" ? "📜" : "📝"} {c.name}
-                    </span>
-                    <button
-                      type="button"
-                      style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", fontSize: 10 }}
-                      onClick={() => setContentItems((prev) => prev.filter((x) => x.id !== c.id))}
-                    >
-                      ×
+            <input type="text" style={SL_INPUT_STYLE} placeholder="筛选物品名称或类型…" value={contentFilter} onChange={(e) => setContentFilter(e.target.value)} />
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(110px, 0.8fr) minmax(0, 1.4fr)", gap: 6 }}>
+              <div style={{ minHeight: 180, maxHeight: 270, overflowY: "auto", background: "#1c2026", border: "1px solid #3f4754", borderRadius: 3, padding: 5 }}>
+                <div style={{ color: "#fbbf24", fontWeight: 700, marginBottom: 5 }}>📁 物体内容 ({inventoryItems.length})</div>
+                {filteredContents.length === 0 ? <div style={{ color: "#6b7280", padding: 6 }}>暂无物品</div> : filteredContents.map((entry) => (
+                  <div key={entry.id} style={{ display: "flex", alignItems: "center", gap: 3, padding: "3px 2px", background: selectedInventoryId === entry.id ? "#374151" : "transparent", borderRadius: 3 }}>
+                    <button type="button" onClick={() => setSelectedInventoryId(entry.id)} style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", color: "#e5e7eb", background: "transparent", border: 0, cursor: "pointer", fontSize: 10 }}>
+                      {entry.kind === "script" ? "📜" : "📝"} {entry.name}
                     </button>
+                    <button type="button" title="删除物品" onClick={() => { updateInventory(inventoryItems.filter((x) => x.id !== entry.id)); if (selectedInventoryId === entry.id) setSelectedInventoryId(null); }} style={{ color: "#fca5a5", background: "transparent", border: 0, cursor: "pointer" }}>×</button>
                   </div>
-                ))
-              )}
+                ))}
+              </div>
+              <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 5 }}>
+                {!selectedInventoryItem ? <div style={{ color: "#9ca3af", padding: 12, border: "1px solid #3f4754", borderRadius: 3 }}>选择左侧物品以编辑内容。</div> : (
+                  <>
+                    <input aria-label="物品名称" style={SL_INPUT_STYLE} value={selectedInventoryItem.name} onChange={(e) => updateSelectedInventory({ name: e.target.value })} />
+                    {selectedInventoryItem.kind === "script" ? (
+                      <>
+                        <select aria-label="脚本语言" style={SL_INPUT_STYLE} value={selectedInventoryItem.language ?? "lsl"} onChange={(e) => updateSelectedInventory({ language: e.target.value as ObjectScriptLanguage })}>
+                          <option value="lsl">LSL</option><option value="lua">Lua</option><option value="mono-csharp">Mono / C#</option>
+                        </select>
+                        <textarea aria-label="脚本源代码" spellCheck={false} value={selectedInventoryItem.source ?? ""} onChange={(e) => updateSelectedInventory({ source: e.target.value })} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
+                          <button type="button" style={SL_BTN_STYLE} disabled>▶ 运行</button>
+                          <button type="button" style={SL_BTN_STYLE} disabled>■ 停止</button>
+                          <button type="button" style={SL_BTN_STYLE} onClick={() => updateSelectedInventory({ running: false })}>↻ 重置</button>
+                          <button type="button" style={SL_BTN_STYLE} onClick={downloadSelectedScript}>IDE 导出</button>
+                        </div>
+                        <div style={{ color: "#fbbf24", fontSize: 9, lineHeight: 1.4 }}>脚本内容会保存到物体。当前版本尚未接入 LSL / Lua / Mono 执行引擎，因此运行与停止暂不可用；IDE 导出可下载对应源文件。</div>
+                      </>
+                    ) : (
+                      <textarea aria-label="Notecard 内容" value={selectedInventoryItem.body ?? ""} onChange={(e) => updateSelectedInventory({ body: e.target.value })} placeholder="在此编辑 Notecard…" style={{ ...SL_DARK_INPUT_STYLE, minHeight: 190, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
+                    )}
+                    <div style={{ borderTop: "1px solid #3f4754", paddingTop: 5, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <div style={{ color: "#fbbf24", fontWeight: 700 }}>单项权限</div>
+                      {(["copy", "modify", "transfer"] as const).map((permission) => (
+                        <label key={permission} style={{ display: "flex", alignItems: "center", gap: 5, color: "#d1d5db" }}>
+                          <input type="checkbox" checked={selectedInventoryItem.permissions?.[permission] ?? false} onChange={(e) => updateSelectedInventory({ permissions: { copy: selectedInventoryItem.permissions?.copy ?? false, modify: selectedInventoryItem.permissions?.modify ?? false, transfer: selectedInventoryItem.permissions?.transfer ?? false, [permission]: e.target.checked } })} />
+                          {permission === "copy" ? "允许复制" : permission === "modify" ? "允许修改" : "允许转移"}
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-
+            <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "flex", flexDirection: "column", gap: 5 }}>
+              <div style={{ color: "#fbbf24", fontWeight: 700 }}>批量权限（应用到全部内容物品）</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
+                <label><input type="checkbox" checked={batchCopyPermission} onChange={(e) => setBatchCopyPermission(e.target.checked)} /> 复制</label>
+                <label><input type="checkbox" checked={batchModifyPermission} onChange={(e) => setBatchModifyPermission(e.target.checked)} /> 修改</label>
+                <label><input type="checkbox" checked={batchTransferPermission} onChange={(e) => setBatchTransferPermission(e.target.checked)} /> 转移</label>
+              </div>
+              <button type="button" style={SL_BTN_STYLE} disabled={!inventoryItems.length} onClick={applyBatchInventoryPermissions}>应用批量权限</button>
+            </div>
             {onExportEntireSkyboxGlb && (
               <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10 }}>
                   <input type="checkbox" checked={exportIncludeTerrain} onChange={(e) => setExportIncludeTerrain(e.target.checked)} />
-                  <span>導出地面（僅 0 標尺以上）</span>
+                  <span>导出地面（仅 0 标尺以上）</span>
                 </label>
-                <button type="button" style={SL_BTN_STYLE} onClick={() => void onExportEntireSkyboxGlb(exportIncludeTerrain)}>
-                  ☁️ 導出整個場景為 .glb
-                </button>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => void onExportEntireSkyboxGlb(exportIncludeTerrain)}>☁️ 导出整个场景为 .glb</button>
               </div>
             )}
           </div>
