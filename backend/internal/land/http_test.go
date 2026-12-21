@@ -1,6 +1,8 @@
 package land
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
@@ -129,4 +131,20 @@ func TestParcelAccessListVisibilityIsScopedToParcelManagers(t *testing.T) {
     if canManageParcel(visitor, regionOwner.ID, parcelOwner.ID, false) {
         t.Fatal("unrelated visitor must not be able to read a Parcel access list")
     }
+}
+
+func TestParcelEnvironmentMustBeBoundedJSONObject(t *testing.T) {
+	valid := json.RawMessage(`{"format":"imago-eep","version":1,"dayCycle":[{},{}]}`)
+	if !validParcelEnvironment(valid) { t.Fatal("valid EEP environment object should be accepted") }
+	for _, raw := range []json.RawMessage{
+		json.RawMessage(`[]`),
+		json.RawMessage(`null`),
+		json.RawMessage(`"text"`),
+		json.RawMessage(`not-json`),
+	} {
+		if validParcelEnvironment(raw) { t.Fatalf("expected invalid Parcel environment %s", raw) }
+	}
+	if validParcelEnvironment(json.RawMessage(`{"large":"`+strings.Repeat("x", 64<<10)+`"}`)) {
+		t.Fatal("environment payload above 64 KiB must be rejected")
+	}
 }
