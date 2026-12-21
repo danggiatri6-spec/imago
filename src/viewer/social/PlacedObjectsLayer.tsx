@@ -384,7 +384,7 @@ function ObjectMeshBody({
       layers.emissivePattern !== "none" ||
       Boolean(customImgs.base || customImgs.normal || customImgs.orm || customImgs.emissive);
     if (!hasCustomOrPattern) return null;
-    return buildSlGltfPbrTextures(item.accentHex, layers, customImgs);
+    return buildSlGltfPbrTextures(layers.baseColorHex ?? item.accentHex, layers, customImgs);
   }, [item.accentHex, layers, customImgs]);
 
   useEffect(() => {
@@ -442,7 +442,7 @@ function ObjectMeshBody({
   }, [faceMaterialProps]);
 
   const matProps = {
-    color: pbrTex ? (customImgs.base ? item.accentHex : "#ffffff") : item.accentHex,
+    color: pbrTex ? (customImgs.base ? (layers.baseColorHex ?? item.accentHex) : "#ffffff") : (layers.baseColorHex ?? item.accentHex),
     map: pbrTex?.baseColorMap ?? null,
     normalMap: pbrTex?.normalMap ?? null,
     normalScale: normalScaleVec,
@@ -526,7 +526,7 @@ function ObjectMeshBody({
         const legacy = item.materialSystem === "legacy";
         const std = legacy
           ? new THREE.MeshPhongMaterial({
-              color: item.accentHex, opacity: effectiveLayer.opacity, transparent: effectiveLayer.opacity < 0.99,
+              color: effectiveLayer.baseColorHex ?? item.accentHex, opacity: effectiveLayer.opacity, transparent: effectiveLayer.opacity < 0.99,
               specular: effectiveLayer.legacySpecularColor ?? "#777777", shininess: effectiveLayer.legacyShininess ?? 30,
               map: (origMat as THREE.MeshStandardMaterial).map?.clone() ?? null,
               emissiveMap: (origMat as THREE.MeshStandardMaterial).emissiveMap?.clone() ?? null,
@@ -534,6 +534,7 @@ function ObjectMeshBody({
             })
           : (origMat.clone() as THREE.MeshStandardMaterial);
         if (!legacy) {
+          if (effectiveLayer.baseColorHex) std.color.set(effectiveLayer.baseColorHex);
           (std as THREE.MeshStandardMaterial).roughness = effectiveLayer.roughness;
           (std as THREE.MeshStandardMaterial).metalness = effectiveLayer.metalness;
           (std as THREE.MeshStandardMaterial).opacity = effectiveLayer.opacity;
@@ -557,7 +558,7 @@ function ObjectMeshBody({
           if (std.emissiveMap) { allocatedTextures.push(std.emissiveMap); configureRepeat(std.emissiveMap); }
         }
         const generatedPbr = effectiveLayer.baseLayer !== "solid" || effectiveLayer.emissivePattern !== "none"
-          ? buildSlGltfPbrTextures(item.accentHex, effectiveLayer)
+          ? buildSlGltfPbrTextures(effectiveLayer.baseColorHex ?? item.accentHex, effectiveLayer)
           : null;
         if (generatedPbr) {
           allocatedPbrBundles.push(generatedPbr);
@@ -844,7 +845,7 @@ function ObjectMeshBody({
             return (
               {item.materialSystem === "legacy" ? (
                 <meshPhongMaterial key={faceIndex}
-                  color={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ? "#ffffff" : item.accentHex}
+                  color={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ? "#ffffff" : (faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex)}
                   map={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ?? pbrTex?.baseColorMap ?? null}
                   emissiveMap={(faceMaterialProps.props[faceIndex] as { emissiveMap?: THREE.Texture }).emissiveMap ?? null}
                   opacity={faceOpacity} transparent={faceOpacity < 0.99}
