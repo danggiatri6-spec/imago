@@ -154,7 +154,7 @@ func (h *Handler) attach(w http.ResponseWriter, r *http.Request) {
     err = tx.QueryRow(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`, id, u.ID).Scan(&item.ID, &item.OwnerUserID, &item.ObjectID, &item.ItemType, &item.ScriptLanguage, &item.Name, &item.Content, &item.AllowCopy, &item.AllowModify, &item.AllowTransfer, &item.CreatedAt, &item.UpdatedAt)
     if errors.Is(err, pgx.ErrNoRows) { inventoryError(w, 404, "inventory item not found"); return }
     if err != nil { inventoryError(w, 500, "could not load inventory item"); return }
-    if item.ObjectID != "" && item.ObjectID != in.ObjectID { inventoryError(w, 409, "inventory item is already attached to another object"); return }
+    if !canAttachToObject(item.ObjectID, in.ObjectID) { inventoryError(w, 409, "inventory item is already attached to another object"); return }
     if item.ObjectID == in.ObjectID {
         inventoryJSON(w, 200, item)
         return
@@ -166,6 +166,7 @@ func (h *Handler) attach(w http.ResponseWriter, r *http.Request) {
     inventoryJSON(w, 200, item)
 }
 
+func canAttachToObject(currentObjectID, requestedObjectID string) bool { return requestedObjectID != "" && validObjectID(requestedObjectID) && (currentObjectID == "" || currentObjectID == requestedObjectID) }
 func transferMode(copyAllowed bool) string { if copyAllowed{return "copy"};return "move" }
 func validObjectID(v string) bool { return len(v) <= 128 && !strings.ContainsAny(v, "\r\n\x00") }
 func validType(v string)bool{return v=="script"||v=="notecard"}
