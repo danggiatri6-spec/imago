@@ -259,18 +259,52 @@ export function getPieSectors(targetType: PieTargetType): PieSectorSpec[] {
   ];
 }
 
-export const PIE_MORE_SECTORS: PieSectorSpec[] = [
-  { id: "hud", label: "Take" },
-  { id: "takeCopy", label: "Take Copy" },
-  { id: "returnObject", label: "Return", creatorOnly: true },
-  { id: "derender", label: "Derender" },
-  { id: "blacklist", label: "Blacklist" },
-  { id: "textureRefresh", label: "Texture Refresh" },
-  { id: "resetSkeleton", label: "Reset Skeleton" },
-  { id: "editPbr", label: "Edit PBR Material" },
-  { id: "saveBackup", label: "Save as Backup" },
-  { id: "saveCollada", label: "Save as Collada" },
-  { id: "dumpXml", label: "Dump XML" },
-  { id: "freeze", label: "Freeze", creatorOnly: true },
-  { id: "eject", label: "Eject", creatorOnly: true },
-];
+/** Context-sensitive More submenu. Never show object inventory/export commands on avatars or land. */
+export function getPieMoreSectors(targetType: PieTargetType): PieSectorSpec[] {
+  if (targetType === "object") {
+    return [
+      { id: "hud", label: "Take" },
+      { id: "takeCopy", label: "Take Copy" },
+      { id: "returnObject", label: "Return", creatorOnly: true },
+      { id: "editPbr", label: "Edit PBR Material" },
+      { id: "textureRefresh", label: "Texture Refresh" },
+      { id: "saveBackup", label: "Save as Backup" },
+      { id: "saveCollada", label: "Save as Collada" },
+      { id: "dumpXml", label: "Dump XML" },
+    ];
+  }
+  if (targetType === "attachment_self") {
+    return [
+      { id: "takeCopy", label: "Detach / Take Copy" },
+      { id: "textureRefresh", label: "Texture Refresh" },
+      { id: "resetSkeleton", label: "Reset Skeleton" },
+      { id: "editPbr", label: "Edit PBR Material" },
+      { id: "saveBackup", label: "Save as Backup" },
+      { id: "saveCollada", label: "Save as Collada" },
+      { id: "dumpXml", label: "Dump XML" },
+    ];
+  }
+  if (targetType === "self") {
+    return [
+      { id: "resetSkeleton", label: "Reset Skeleton" },
+      { id: "snapshot", label: "Snapshot" },
+      { id: "appearance", label: "Appearance" },
+      { id: "zoom", label: "Reset View" },
+    ];
+  }
+  if (targetType === "avatar_other") {
+    return [
+      { id: "inspect", label: "Profile" },
+      { id: "zoom", label: "Zoom In" },
+      { id: "derender", label: "Derender" },
+      { id: "blacklist", label: "Blacklist" },
+      { id: "freeze", label: "Freeze", creatorOnly: true },
+      { id: "eject", label: "Eject", creatorOnly: true },
+    ];
+  }
+  return [
+    { id: "aboutLand", label: "About Land" },
+    { id: "snapshot", label: "Snapshot" },
+    { id: "teleport", label: "Go Here" },
+  ];
+}
