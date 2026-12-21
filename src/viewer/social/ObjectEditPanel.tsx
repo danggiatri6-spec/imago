@@ -1,4 +1,5 @@
 import { t } from "../../i18n";
+import { createObjectCloudInventoryItem, listObjectCloudInventory, updateObjectCloudInventoryItem } from "../../services/inventoryCloudApi";
 import { useEffect, useRef, useState } from "react";
 import {
   CREATOR_LIGHT_CATALOG,
@@ -204,6 +205,8 @@ export function ObjectEditPanel({
   // Inventory selection/filter are transient; inventory contents themselves live on the object.
   const [contentFilter, setContentFilter] = useState("");
   const [selectedInventoryId, setSelectedInventoryId] = useState<string | null>(null);
+  const [inventoryCloudSyncing, setInventoryCloudSyncing] = useState(false);
+  const [inventoryCloudNotice, setInventoryCloudNotice] = useState("");
   const [batchCopyPermission, setBatchCopyPermission] = useState(true);
   const [batchModifyPermission, setBatchModifyPermission] = useState(true);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
@@ -506,6 +509,34 @@ export function ObjectEditPanel({
   const updateInventory = (next: ObjectInventoryItem[], systemUpdate = false) => {
     if (!canModifyObjectInventory && !systemUpdate) return;
     onUpdate({ inventoryItems: next });
+  };
+  const syncInventoryToCloud = async () => {
+    if (!item || !canModifyObjectInventory || inventoryCloudSyncing) return;
+    setInventoryCloudSyncing(true);
+    setInventoryCloudNotice("");
+    try {
+      const remoteItems = await listObjectCloudInventory(item.instanceId);
+      const remoteById = new Map(remoteItems.map((entry) => [entry.id, entry]));
+      const localIds = new Set(inventoryItems.map((entry) => entry.id));
+      const synced: ObjectInventoryItem[] = [];
+      for (const localItem of inventoryItems) {
+        const remoteItem = remoteById.get(localItem.id);
+        if (remoteItem) {
+          synced.push(await updateObjectCloudInventoryItem(remoteItem.id, localItem));
+        } else {
+          synced.push(await createObjectCloudInventoryItem(item.instanceId, localItem));
+        }
+      }
+      for (const remoteItem of remoteItems) {
+        if (!localIds.has(remoteItem.id)) synced.push(remoteItem);
+      }
+      updateInventory(synced);
+      setInventoryCloudNotice(`云端同步完成：${synced.length} 项。`);
+    } catch (error) {
+      setInventoryCloudNotice(`云端同步失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setInventoryCloudSyncing(false);
+    }
   };
   const addInventoryItem = (kind: "script" | "notecard") => {
     if (!item || !canModifyObjectInventory) return;
@@ -1620,6 +1651,8 @@ export function ObjectEditPanel({
               <button type="button" style={SL_BTN_STYLE} disabled={!item || !canModifyObjectInventory} onClick={() => addInventoryItem("script")}>＋ 新建脚本</button>
               <button type="button" style={SL_BTN_STYLE} disabled={!item || !canModifyObjectInventory} onClick={() => addInventoryItem("notecard")}>＋ 新建 Notecard</button>
               <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={!copyableInventoryItems.length} onClick={downloadInventoryProject}>⇩ Explore in IDE · 导出项目 ZIP</button>
+              <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={!item || !canModifyObjectInventory || inventoryCloudSyncing} onClick={() => void syncInventoryToCloud()}>{inventoryCloudSyncing ? "正在同步…" : "☁ 同步物体内容到云端"}</button>
+              {inventoryCloudNotice && <div role="status" style={{ gridColumn: "1 / -1", color: inventoryCloudNotice.startsWith("云端同步完成") ? "#86efac" : "#fca5a5", fontSize: 9, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
             </div>
             <input type="text" style={SL_INPUT_STYLE} placeholder="筛选物品名称或类型…" value={contentFilter} onChange={(e) => setContentFilter(e.target.value)} />
             <div style={{ display: "grid", gridTemplateColumns: "minmax(110px, 0.8fr) minmax(0, 1.4fr)", gap: 6 }}>
