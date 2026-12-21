@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   addEstateBan,
   addEstateManager,
@@ -13,7 +13,7 @@ import {
   type RegionSettingsResponse,
 } from "../../services/regionEstateApi";
 
-const panelButton: React.CSSProperties = {
+const panelButton: CSSProperties = {
   border: "1px solid rgba(148,163,184,0.35)",
   background: "#252b35",
   color: "#e5e7eb",
