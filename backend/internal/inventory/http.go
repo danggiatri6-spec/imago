@@ -73,7 +73,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
     if !ok { inventoryError(w,401,"authentication required"); return }
     scope := r.URL.Query().Get("scope")
     objectID := r.URL.Query().Get("objectId")
-    rows, err := h.DB.Query(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE owner_user_id=$1 AND (($2='account' AND object_id='') OR ($2<>'account' AND ($3='' OR object_id=$3))) ORDER BY updated_at DESC LIMIT 1000`,u.ID,scope,objectID)
+    rows, err := h.DB.Query(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE owner_user_id=$1 AND deleted_at IS NULL AND (($2='account' AND object_id='') OR ($2<>'account' AND ($3='' OR object_id=$3))) ORDER BY updated_at DESC LIMIT 1000`,u.ID,scope,objectID)
     if err != nil { inventoryError(w,500,"could not list inventory"); return }
     defer rows.Close()
     items:=make([]Item,0)
@@ -123,8 +123,8 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
     u,ok:=inventoryUser(w,r);if !ok{return}
     id:=r.PathValue("id");if !isUUID(id){inventoryError(w,404,"inventory item not found");return}
-    // Owners must always be able to delete items from their own inventory (even no-modify items).
-    tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2`,id,u.ID)
+    // Move to Trash instead of permanently deleting; restore/purge are separate operations.
+    tag,err:=h.DB.Exec(r.Context(),`UPDATE imago_inventory_items SET deleted_at=now(), folder_id=(SELECT id FROM imago_inventory_folders WHERE owner_user_id=$2 AND folder_key='trash'), updated_at=now() WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`,id,u.ID)
     if err!=nil{inventoryError(w,500,"could not delete inventory item");return}
     if tag.RowsAffected()==0{inventoryError(w,404,"inventory item not found");return}
     w.WriteHeader(http.StatusNoContent)
