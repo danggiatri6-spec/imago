@@ -101,3 +101,24 @@ func TestCanReadParcelInstancesEnforcesVisibilityAndAccessLists(t *testing.T) {
 		})
 	}
 }
+
+func TestManualInventoryGrantIsAdminOnly(t *testing.T) {
+	cases := []struct {
+		name string
+		actor actorIdentity
+		want bool
+	}{
+		{name: "admin can manually grant", actor: actorIdentity{Role: "admin"}, want: true},
+		{name: "creator cannot self grant", actor: actorIdentity{Role: "creator", UserID: "22222222-2222-4222-8222-222222222222"}, want: false},
+		{name: "player cannot self grant", actor: actorIdentity{Role: "player", UserID: "33333333-3333-4333-8333-333333333333"}, want: false},
+		{name: "verified SL identity is not a purchase receipt", actor: actorIdentity{SLAvatarUUID: "11111111-1111-4111-8111-111111111111", SLVerified: true}, want: false},
+		{name: "unverified SL identity cannot self grant", actor: actorIdentity{SLAvatarUUID: "11111111-1111-4111-8111-111111111111"}, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := canManuallyGrantOwnedItem(tc.actor); got != tc.want {
+				t.Fatalf("canManuallyGrantOwnedItem() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
