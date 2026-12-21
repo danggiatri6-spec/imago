@@ -36,6 +36,7 @@ import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
 import { AdminBillingPanel } from "./AdminBillingPanel";
 import { InRealmLogo } from "../components/InRealmLogo";
+import { t } from "../i18n";
 
 type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
 
@@ -284,7 +285,7 @@ export function AdminConsoleApp() {
                   setAdminUser(null);
                 }}
               >
-                退出管理台
+                {t("退出管理台")}
               </button>
             </div>
           )}
@@ -330,7 +331,7 @@ export function AdminConsoleApp() {
 
         {adminUser && mobileMenuOpen && (
           <nav
-            aria-label="管理台快速导航"
+            aria-label="{t("管理台快速导航")}"
             style={{
               display: "flex",
               flexWrap: "wrap",
@@ -345,10 +346,10 @@ export function AdminConsoleApp() {
             {(
               [
                 { id: "sims", label: "Sim / Skybox" },
-                { id: "billing", label: "计费" },
-                { id: "pipeline", label: "资产管线" },
-                { id: "accounts", label: "账号权限" },
-                { id: "backup", label: "备份恢复" },
+                { id: "billing", label: t("计费") },
+                { id: "pipeline", label: t("资产管线") },
+                { id: "accounts", label: t("账号权限") },
+                { id: "backup", label: t("备份恢复") },
               ] as Array<{ id: AdminTab; label: string }>
             ).map((item) => (
               <button
@@ -406,7 +407,7 @@ export function AdminConsoleApp() {
             }}
           >
             <h2 style={{ margin: "0 0 6px", fontSize: 18, color: "#0f172a" }}>
-              {authMode === "login" ? "系统管理员登录" : "初始化系统管理员"}
+              {authMode === "login" ? t("系统管理员登录") : t("初始化系统管理员")}
             </h2>
             <p style={{ margin: "0 0 16px", fontSize: 12, color: "#94a3b8", lineHeight: 1.5 }}>
               此管理页与玩家入口完全物理隔离，仅允许具备 <strong>admin</strong> 权限的系统管理员登录操作 Sim 与账号权限。
@@ -422,7 +423,7 @@ export function AdminConsoleApp() {
                   setAuthMode("login");
                 }}
               >
-                管理员登录
+                {t("管理员登录")}
               </button>
               <button
                 type="button"
@@ -434,7 +435,7 @@ export function AdminConsoleApp() {
                   setAuthMode("init-admin");
                 }}
               >
-                创建管理员账号
+                {t("创建管理员账号")}
               </button>
               <button
                 type="button"
@@ -446,7 +447,7 @@ export function AdminConsoleApp() {
                   setAuthMode("reset-password");
                 }}
               >
-                邮箱重置密码
+                {t("邮箱重置密码")}
               </button>
             </div>
 
@@ -644,7 +645,7 @@ export function AdminConsoleApp() {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>免费试用期策略（未付费 Creator）</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a" }}>{t("免费试用期策略（未付费 Creator）")}</div>
                     <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
                       管理员与付费 Creator 场景永不清理；已累计清理 {cleanupLogs.length} 个到期试用场景。
                     </div>
@@ -697,7 +698,7 @@ export function AdminConsoleApp() {
                         cursor: "pointer",
                       }}
                     >
-                      立即扫描清理
+                      {t("立即扫描清理")}
                     </button>
                     <button
                       type="button"
@@ -714,7 +715,7 @@ export function AdminConsoleApp() {
                         cursor: "pointer",
                       }}
                     >
-                      + 创建新场景
+                      + {t("创建新场景")}
                     </button>
                   </div>
                 </section>
@@ -736,7 +737,7 @@ export function AdminConsoleApp() {
                   </p>
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>创建类型</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("创建类型")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                         <button
                           type="button"
@@ -791,7 +792,7 @@ export function AdminConsoleApp() {
                     />
                     <div>
                       <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>
-                        归属部署用户（用于月度空间与流量计费）
+                        {t("归属部署用户（用于月度空间与流量计费）")}
                       </div>
                       <select
                         className="auth-input"
@@ -808,7 +809,7 @@ export function AdminConsoleApp() {
                       </select>
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>海洋开关 (Ocean)</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("海洋开关 (Ocean)")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                         <button
                           type="button"
@@ -830,7 +831,7 @@ export function AdminConsoleApp() {
                     </div>
                     {simKind === "skybox" && (
                       <div>
-                        <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>Skybox 高度锚点 (m)</div>
+                        <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("Skybox 高度锚点 (m)")}</div>
                         <div style={{ display: "flex", gap: 6 }}>
                           {([300, 500, 1000] as const).map((h) => (
                             <button
@@ -847,7 +848,7 @@ export function AdminConsoleApp() {
                       </div>
                     )}
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>区域尺寸</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("区域尺寸")}</div>
                       <div style={{ display: "flex", gap: 6 }}>
                         {([256, 512, 1024] as const).map((sz) => (
                           <button
@@ -863,7 +864,7 @@ export function AdminConsoleApp() {
                       </div>
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>初始地形</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("初始地形")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                         {(
                           [
@@ -886,7 +887,7 @@ export function AdminConsoleApp() {
                       </div>
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>场景渲染模板</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("场景渲染模板")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
                         <button
                           type="button"
@@ -1136,7 +1137,7 @@ export function AdminConsoleApp() {
                   border: "1px solid rgba(148, 163, 184, 0.22)",
                 }}
               >
-                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>账号与角色权限管理</h2>
+                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>{t("账号与角色权限管理")}</h2>
                 {accounts.length === 0 ? (
                   <p style={{ fontSize: 13, color: "#94a3b8" }}>当前本地暂无已注册账号。</p>
                 ) : (
@@ -1211,7 +1212,7 @@ export function AdminConsoleApp() {
                   border: "1px solid rgba(148, 163, 184, 0.22)",
                 }}
               >
-                <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>全站数据备份与跨文件同步</h2>
+                <h2 style={{ margin: "0 0 8px", fontSize: 16 }}>{t("全站数据备份与跨文件同步")}</h2>
                 <p style={{ margin: "0 0 14px", fontSize: 12, color: "#94a3b8", lineHeight: 1.6 }}>
                   同域名部署下（例如 <code>/admin.html</code> 与 <code>/index.html</code>），管理后台创建的 Sim 会自动实时同步到玩家大厅。
                   如果是在本地打开两个独立单文件 HTML（<code>world-admin-console.html</code> 与 <code>world-viewer-live-debug.html</code>），请在此导出 <code>.worldbackup.json</code> 并在玩家端登录弹窗中一键恢复。

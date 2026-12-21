@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "../i18n";
 import type { CustomSimRecord } from "../services/customSimsStore";
 import { isSuperAdminRole, type TrustedSessionUser } from "../services/platformSession";
 import {
@@ -298,7 +299,7 @@ export function AdminBillingPanel({
 
         {rates.rateHistory.length > 0 && (
           <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid rgba(148, 163, 184, 0.16)" }}>
-            <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 6 }}>最近费率变更审计记录：</div>
+            <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 6 }}>{t("最近费率变更审计记录：")}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "#cbd5e1" }}>
               {rates.rateHistory.slice(0, 3).map((h, idx) => (
                 <div key={`${h.changedAtIso}-${idx}`}>
@@ -333,7 +334,7 @@ export function AdminBillingPanel({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>📊 月度用户场景计费明细</h2>
+            <h2 style={{ margin: 0, fontSize: 16 }}>{t("📊 月度用户场景计费明细")}</h2>
             <input
               type="month"
               className="auth-input"
@@ -383,11 +384,11 @@ export function AdminBillingPanel({
           }}
         >
           <div style={{ padding: 12, borderRadius: 10, background: "rgba(30, 41, 59, 0.75)" }}>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>计费场景总数</div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>{t("计费场景总数")}</div>
             <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>{totals.sceneCount}</div>
           </div>
           <div style={{ padding: 12, borderRadius: 10, background: "rgba(30, 41, 59, 0.75)" }}>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>总服务空间占用</div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>{t("总服务空间占用")}</div>
             <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4, color: "#7dd3fc" }}>
               {totals.storageGb.toFixed(2)} GB
             </div>
@@ -397,7 +398,7 @@ export function AdminBillingPanel({
             </div>
           </div>
           <div style={{ padding: 12, borderRadius: 10, background: "rgba(30, 41, 59, 0.75)" }}>
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>本月总流量消耗</div>
+            <div style={{ fontSize: 11, color: "#94a3b8" }}>{t("本月总流量消耗")}</div>
             <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4, color: "#a7f3d0" }}>
               {totals.trafficGb.toFixed(2)} GB
             </div>
