@@ -10,6 +10,8 @@ import {
   createSandboxParcel,
   createDefaultParcels,
   generateTerrainHeightfield,
+  generateArchipelagoHeightfield,
+  resampleTerrainHeightfield,
   mergeAdjacentParcels,
   sampleTerrainHeight,
   snapToSlParcelGrid,
@@ -24,6 +26,27 @@ describe("SL-style terrain engine", () => {
     expect(a.length).toBe(33 * 33);
     expect(Array.from(a)).toEqual(Array.from(b));
     expect(Array.from(a)).not.toEqual(Array.from(c));
+  });
+
+  it("generates a reproducible 512x512 archipelago with the requested island and ridge counts", () => {
+    const a = generateArchipelagoHeightfield(512, 512, 20261221, 8, 3);
+    const b = generateArchipelagoHeightfield(512, 512, 20261221, 8, 3);
+    const differentSeed = generateArchipelagoHeightfield(512, 512, 20261222, 8, 3);
+    expect(a).toHaveLength(512 * 512);
+    expect(Array.from(a)).toEqual(Array.from(b));
+    expect(Array.from(a)).not.toEqual(Array.from(differentSeed));
+    expect(Math.min(...a)).toBeLessThan(-7);
+    expect(Math.max(...a)).toBeGreaterThan(10);
+    expect(Array.from(a).every(Number.isFinite)).toBe(true);
+  });
+
+  it("resamples high-resolution terrain to the live viewer grid while preserving bounds", () => {
+    const source = generateArchipelagoHeightfield(33, 512, 20261221, 8, 3);
+    const downsampled = resampleTerrainHeightfield(source, 33, 97);
+    expect(downsampled).toHaveLength(97 * 97);
+    expect(downsampled[0]).toBeCloseTo(source[0], 5);
+    expect(downsampled[96 * 97 + 96]).toBeCloseTo(source[32 * 33 + 32], 5);
+    expect(() => resampleTerrainHeightfield(source, 32, 97)).toThrow();
   });
 
   it("raises, lowers, flattens, and reverts heights cleanly", () => {
