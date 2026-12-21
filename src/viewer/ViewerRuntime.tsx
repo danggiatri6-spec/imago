@@ -5414,6 +5414,37 @@ export function ViewerRuntime({
             }}
             onImportLocalMesh={handleImportLocalGlb}
             onImportSecondLifeXml={handleImportSecondLifeXml}
+            onRunInventoryScript={(objectId, entry) => {
+              if (entry.kind !== "script" || entry.language !== "lsl") {
+                setInteractionNotice("当前只支持运行 LSL；Lua 与 Mono/C# 执行器尚未接入。");
+                return false;
+              }
+              try {
+                lslHostRef.current?.registerScript(`${objectId}:${entry.id}`, objectId, entry.source ?? "");
+                setInteractionNotice(`▶ 已启动物体「${placedObjectsRef.current.find((obj) => obj.instanceId === objectId)?.name ?? "Object"}」中的 LSL 脚本：${entry.name}`);
+                return true;
+              } catch (error) {
+                setInteractionNotice(`LSL 脚本启动失败：${error instanceof Error ? error.message : String(error)}`);
+                return false;
+              }
+            }}
+            onStopInventoryScript={(objectId, entry) => {
+              lslHostRef.current?.unregisterScript(`${objectId}:${entry.id}`);
+              setInteractionNotice(`■ 已停止脚本：${entry.name}`);
+            }}
+            onResetInventoryScript={(objectId, entry) => {
+              try {
+                const scriptId = `${objectId}:${entry.id}`;
+                const existing = lslHostRef.current?.getScript(scriptId);
+                if (existing) existing.reset();
+                else lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
+                setInteractionNotice(`↻ 已重置 LSL 脚本：${entry.name}`);
+                return true;
+              } catch (error) {
+                setInteractionNotice(`LSL 脚本重置失败：${error instanceof Error ? error.message : String(error)}`);
+                return false;
+              }
+            }}
             onOpenCreatorGlbPanel={() => openRightPanel("creator")}
             onExportEntireSkyboxGlb={async (includeTerrain: boolean) => {
               if (!sceneRef.current) {
