@@ -69,6 +69,7 @@ import {
   parseSlChannelCommand,
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
+import { getCopyableObjectInventoryItems } from "./social/objectInventory";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -2409,6 +2410,7 @@ export function ViewerRuntime({
       ...source,
       instanceId: `obj-drag-copy-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       linkedParts: source.linkedParts?.map((part) => ({ ...part })),
+      inventoryItems: source.inventoryItems ? getCopyableObjectInventoryItems(source.inventoryItems) : undefined,
       subMeshTransforms: source.subMeshTransforms ? { ...source.subMeshTransforms } : undefined,
     };
     commitPlacedObjects((prev) => [...prev, copy]);
@@ -2426,7 +2428,13 @@ export function ViewerRuntime({
         .map((o, idx) => {
           const newId = `obj-copy-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 5)}`;
           newIds.push(newId);
-          return { ...o, instanceId: newId, x: Number((o.x + 1.2).toFixed(2)), z: Number((o.z + 1.2).toFixed(2)) };
+          return {
+            ...o,
+            instanceId: newId,
+            x: Number((o.x + 1.2).toFixed(2)),
+            z: Number((o.z + 1.2).toFixed(2)),
+            inventoryItems: o.inventoryItems ? getCopyableObjectInventoryItems(o.inventoryItems) : undefined,
+          };
         });
       return [...prev, ...copies];
     });
@@ -2434,7 +2442,7 @@ export function ViewerRuntime({
       setSelectedObjectId(newIds[0]);
       setMultiSelectedIds(newIds);
     }
-    setInteractionNotice(`📋 已批量复制 ${ids.length} 个物体`);
+    setInteractionNotice(`📋 已批量复制 ${newIds.length} 个物体（未复制禁止复制的物品）`);
   }, [commitPlacedObjects, multiSelectedIds, selectedObjectId]);
 
   const handleBatchDelete = useCallback(() => {
@@ -5579,10 +5587,16 @@ export function ViewerRuntime({
             onDuplicate={() => {
               const target = placedObjects.find((o) => o.instanceId === selectedObjectId);
               if (!target) return;
+              const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
+              if (target.locked || (!canModifyObjects && !target.anyoneCopy) || (target.perms?.copy === false && !target.anyoneCopy)) {
+                setInteractionNotice("⛔ 此物体不可复制：需要创建/修改权限或开放「任何人可复制」");
+                return;
+              }
               const copy: PlacedWorldObject = {
                 ...target,
                 instanceId: `obj-${Date.now().toString(36)}`,
                 x: Math.min(44, target.x + 1.8),
+                inventoryItems: target.inventoryItems ? getCopyableObjectInventoryItems(target.inventoryItems) : undefined,
               };
               commitPlacedObjects((prev) => [...prev, copy]);
               setSelectedObjectId(copy.instanceId);
