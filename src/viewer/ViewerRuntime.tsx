@@ -188,6 +188,7 @@ import {
   createSandboxParcel,
   createDefaultParcels,
   generateTerrainHeightfield,
+  mergeAdjacentParcels,
   type LandParcel,
   sampleTerrainHeight,
   snapToSlParcelGrid,
@@ -1399,6 +1400,7 @@ export function ViewerRuntime({
   // SL-Style Land Generation, 4-Layer Ground Textures, Terraforming & Parcel Editing state
   const [landPanelOpen, setLandPanelOpen] = useState(false);
   const [landEditMode, setLandEditMode] = useState(false);
+  const [landSelectMode, setLandSelectMode] = useState(false);
   const landEditModeRef = useRef(false);
   landEditModeRef.current = landEditMode;
   const pureChatModeRef = useRef(false);
@@ -1712,6 +1714,41 @@ export function ViewerRuntime({
   const handleUpdateParcel = useCallback((id: string, patch: Partial<LandParcel>) => {
     setParcels((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   }, []);
+
+  const handleJoinSelectedParcel = useCallback(() => {
+    setParcels((prev) => {
+      const target = prev.find((parcel) => parcel.id === selectedParcelId);
+      if (!target) {
+        setInteractionNotice("请先选择要合并的地块。");
+        return prev;
+      }
+      for (const candidate of prev) {
+        if (candidate.id === target.id) continue;
+        const merged = mergeAdjacentParcels(target, candidate);
+        if (!merged) continue;
+        setInteractionNotice(`已合并地块「${candidate.name}」，新面积 ${(merged.maxX - merged.minX) * (merged.maxZ - merged.minZ)} m²。`);
+        return prev.filter((parcel) => parcel.id !== candidate.id).map((parcel) => parcel.id === target.id ? merged : parcel);
+      }
+      setInteractionNotice("没有可合并的整边相邻地块。只有所有者、权限和出售规则一致的地块才能合并。");
+      return prev;
+    });
+  }, [selectedParcelId]);
+
+  const handleSelectLandArea = useCallback((bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
+    const candidates = parcels.map((parcel) => {
+      const width = Math.max(0, Math.min(bounds.maxX, parcel.maxX) - Math.max(bounds.minX, parcel.minX));
+      const depth = Math.max(0, Math.min(bounds.maxZ, parcel.maxZ) - Math.max(bounds.minZ, parcel.minZ));
+      return { parcel, overlap: width * depth };
+    }).filter((entry) => entry.overlap > 0).sort((a, b) => b.overlap - a.overlap);
+    setLandSelectMode(false);
+    if (candidates.length === 0) {
+      setInteractionNotice("框选区域没有覆盖现有地块。");
+      return;
+    }
+    setSelectedParcelId(candidates[0].parcel.id);
+    setShowParcels(true);
+    setInteractionNotice(`已选择地块「${candidates[0].parcel.name}」（框选重叠面积最大）。`);
+  }, [parcels]);
 
   const handleSubdivideSelectedParcel = useCallback(() => {
     setParcels((prev) => {
@@ -3469,6 +3506,8 @@ export function ViewerRuntime({
               parcels={parcels}
               selectedParcelId={selectedParcelId}
               showParcels={showParcels}
+              landSelectMode={landSelectMode}
+              onSelectLandArea={handleSelectLandArea}
               onSculptStart={() => setIsSculpting(true)}
               onSculptEnd={() => {
                 setIsSculpting(false);
@@ -5357,7 +5396,15 @@ export function ViewerRuntime({
               setLandEditMode(false);
             }}
             editMode={landEditMode && showroomPerms.allowTerraform}
+            landSelectMode={landSelectMode}
+            onToggleLandSelectMode={() => {
+              const next = !landSelectMode;
+              setLandSelectMode(next);
+              if (next) setLandEditMode(false);
+              setInteractionNotice(next ? "Select Land：在地形上拖拽框选地块。" : "已退出地块框选。");
+            }}
             onToggleEditMode={() => {
+              setLandSelectMode(false);
               const next = !landEditMode;
               setLandEditMode(next);
               if (next) {
@@ -5395,6 +5442,7 @@ export function ViewerRuntime({
             onSelectParcel={setSelectedParcelId}
             onUpdateParcel={handleUpdateParcel}
             onSubdivideSelectedParcel={handleSubdivideSelectedParcel}
+            onJoinSelectedParcel={handleJoinSelectedParcel}
             multiWater={multiWater}
             onUpdateMultiWater={setMultiWater}
           />
