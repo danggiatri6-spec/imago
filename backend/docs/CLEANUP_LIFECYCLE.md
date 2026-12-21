@@ -1,31 +1,33 @@
 # Imago account and project cleanup lifecycle
 
-This document describes the staged cleanup contract. Cleanup is deliberately not run during API startup or inline with a user request.
+This document records the implemented behavior and the deliberately deferred account-retention policy.
 
-## Access changes immediately
+## Creator entitlement and access
 
-The auth effective-role function evaluates the stored Creator trial and paid entitlement timestamps on every authenticated request. Once a trial or paid period expires, the effective role is Player immediately; the cleanup queue is not an access-control gate. Admin accounts are never demoted by Creator trial logic.
+- A public Creator registration creates one seven-day trial in the same transaction as the account.
+- Every authenticated request resolves the current entitlement from PostgreSQL. A Creator remains a Creator while either the trial end or paid-until timestamp is in the future; otherwise the effective role is Player.
+- Expiry changes access immediately. No background job is needed to demote access, and Admin accounts are never demoted by Creator entitlement logic.
+- The repository does not yet implement a trial-expiry sweeper, an owner-wide cleanup executor, or a retention/grace-period policy. Trial expiry therefore does **not** automatically delete projects, Spaces, Shapes, Skins, or inventory.
 
-## Queue semantics
+## Project archive and worker
 
-Migration 0011_imago_cleanup_queue_hardening.sql extends imago_cleanup_jobs with explicit job kind, optional project target, lease fields, and retry cap. It adds partial unique indexes to avoid duplicate live owner-wide or project jobs. Completed jobs remain as audit records.
+- A user-initiated project archive marks only that project `deletion_pending` and enqueues one idempotent `project_cleanup` job in the same database transaction.
+- The API process starts a background worker at API startup. It polls immediately and then every 15 seconds, processing up to five jobs per batch.
+- The worker claims only `project_cleanup` jobs using `FOR UPDATE SKIP LOCKED`, assigns a fresh `lock_token`, and leases the job. A stale lease can be reclaimed after 15 minutes. Exhausted stale jobs are marked failed for operator inspection.
+- The worker enumerates `imago_assets.storage_key` rows for that project. It accepts only keys under the `imago/` namespace and deletes objects from the configured Imago S3-compatible bucket using SigV4. HTTP 404 is treated as already deleted.
+- Object-store deletion must succeed before project metadata is deleted. Final project deletion and job completion happen in one database transaction after the worker verifies that it still owns the lease and that the project remains `deletion_pending`.
+- Failures preserve project metadata and retry with bounded exponential backoff (up to 12 attempts). Partial object deletion is safe to retry because missing objects count as success.
+- Migration `0025_cleanup_job_project_audit.sql` removes the project foreign key from cleanup jobs so the project UUID remains available in completed-job audit history.
 
-- User-archived projects are first marked deletion_pending; this hides them from non-admin reads and blocks restoring them through the project API.
-- Owner-wide cleanup is reserved for Creator trial expiry or explicit account cleanup. It must never be used for Admin accounts.
-- A periodic sweeper should enqueue expired Creator trials once using cleanup_enqueued_at and mark that Creator's projects/spaces deletion_pending in the same database transaction.
-- The API process runs a periodic project-cleanup worker. It claims due `project_cleanup` jobs with `FOR UPDATE SKIP LOCKED`, issues a fresh lock_token, and leases them with locked_at. A worker may complete a job only while it owns the current token. Stale leases are reclaimable; exhausted stale leases are left failed for operator inspection.
-- On failure, persist a bounded error, increment attempts, clear the lease and set available_at with exponential backoff. Exhausted jobs remain failed for operator inspection. Owner-wide `owner_cleanup` jobs are deliberately not consumed by this worker until the full paid-entitlement and retention policy is implemented.
+## Explicit non-goals and protected assets
 
-## Deletion order and recovery
+- The project worker does **not** enumerate or delete account-level Shape, Skin, or inventory objects. These are user-owned assets, not project assets, and remain outside project archive scope.
+- The worker does not consume `owner_cleanup` jobs. Do not enqueue owner-wide jobs as a substitute for project archive.
+- No automated Creator trial expiry deletion is currently active. Before implementing it, define the grace period, paid-entitlement precedence, renewal/payment race handling, export/recovery window, and exactly which owned resources are retained or deleted. Then implement the entitlement transition and cleanup enqueue atomically, with Admin exclusion and tests.
+- No InRealm storage, database, or account data is read or deleted by this Imago worker.
 
-1. Mark records pending; keep metadata and foreign keys intact.
-2. Enumerate exact object keys from Imago asset, Shape and Skin metadata, scoped by owner/project. Never construct a key from user-provided names.
-3. Delete objects from Imago's configured private R2 bucket. Treat an already-missing object as success; never touch an InRealm bucket.
-4. Delete the project row only when it is still `deletion_pending`; its Imago asset metadata is removed by foreign-key cascade.
-5. Mark the job completed in the same transaction. The job retains its project UUID as audit history (migration 0025 removes the old `ON DELETE SET NULL` relationship).
+## Migration and deployment
 
-If object deletion partially succeeds, the next attempt repeats it safely. If the DB step fails after object deletion, the job retries; missing objects are accepted and the still-present metadata allows the retry to finish. Avoid deleting metadata before object deletion, because that would lose the key needed to clean an orphaned object.
+The migration runner embeds every `*.sql` file in this directory, sorts by filename, records each applied filename in `imago_schema_migrations`, and serializes concurrent runs with a PostgreSQL advisory lock. The Docker image builds `/app/imago-migrate`; run it as the deployment pre-start/pre-deploy step before the API starts. This includes migration `0025_cleanup_job_project_audit.sql`.
 
-## Deployment sequencing
-
-Migration 0011 is additive. Apply it only after migrations 0001–0010 on the dedicated Imago database. The project worker is now wired into the API process and requires the Imago S3-compatible storage configuration only when a project actually has object keys to delete. The Creator-trial sweeper and owner-wide cleanup worker are still not implemented; do not describe trial cleanup as automatic.
+The worker needs `IMAGO_S3_ENDPOINT`, `IMAGO_S3_BUCKET`, `IMAGO_S3_ACCESS_KEY_ID`, and `IMAGO_S3_SECRET_ACCESS_KEY` only when the project has object keys to delete. Use credentials scoped to the Imago bucket; never reuse InRealm credentials or point this API at an InRealm database.
