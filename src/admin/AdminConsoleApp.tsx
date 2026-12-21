@@ -20,17 +20,12 @@ import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
   loadRegisteredAccounts,
-  loginLocalAccount,
-  logoutLocalAccount,
-  registerLocalAccount,
   updateLocalAccountRole,
   type RegisteredAccountRecord,
 } from "../services/localAuthStore";
-import { isAdminRole, isSuperAdminRole, loadTrustedSession, type TrustedSessionUser } from "../services/platformSession";
-import {
-  hydrateVaultFromIndexedDb,
-  hydrateVaultSyncFromWindowName,
-} from "../services/localVaultSync";
+import { isAdminRole, isSuperAdminRole, type TrustedSessionUser } from "../services/platformSession";
+import { fetchCurrentUser, loginAccount, logoutAccount } from "../services/worldApi";
+import { hydrateVaultFromIndexedDb } from "../services/localVaultSync";
 import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
@@ -43,26 +38,18 @@ import { deleteStoredOpenSimOar, downloadStoredOpenSimOar, listStoredOpenSimOars
 type AdminTab = "sims" | "billing" | "pipeline" | "oar" | "accounts" | "backup";
 
 export function AdminConsoleApp() {
-  const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(() => {
-    hydrateVaultSyncFromWindowName();
-    const s = loadTrustedSession();
-    return s && isAdminRole(s.role) ? s : null;
-  });
+  const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(null);
   const [accounts, setAccounts] = useState<RegisteredAccountRecord[]>(() => loadRegisteredAccounts());
+  const [authChecking, setAuthChecking] = useState(true);
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => loadCustomSims());
   const [activeTab, setActiveTab] = useState<AdminTab>("sims");
   const [oarTargetSimId, setOarTargetSimId] = useState<string>(() => loadCustomSims()[0]?.id ?? "");
   const [storedOarArchives, setStoredOarArchives] = useState<StoredOpenSimOarSummary[]>([]);
 
   // Auth form state
-  const hasAnyAdmin = accounts.some((a) => isAdminRole(a.role));
-  const [authMode, setAuthMode] = useState<"login" | "init-admin" | "reset-password">(hasAnyAdmin ? "login" : "init-admin");
+  const [authMode] = useState<"login">("login");
   const [identifier, setIdentifier] = useState("");
-  const [resetEmail, setResetEmail] = useState("");
-  const [resetNotice, setResetNotice] = useState<string | null>(null);
-  const [resetLoading, setResetLoading] = useState(false);
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [deleteTargetSim, setDeleteTargetSim] = useState<CustomSimRecord | null>(null);
@@ -113,57 +100,59 @@ export function AdminConsoleApp() {
   }, [activeTab]);
 
   const refreshAll = () => {
+    // Legacy browser records are backup metadata only, never an auth source.
     setAccounts(loadRegisteredAccounts());
     setCustomSims(loadCustomSims());
-    const s = loadTrustedSession();
-    setAdminUser(s && isAdminRole(s.role) ? s : null);
   };
 
   useEffect(() => {
     let alive = true;
-    void hydrateVaultFromIndexedDb().then((count) => {
-      if (!alive || count <= 0) return;
-      refreshAll();
+    void fetchCurrentUser().then((user) => {
+      if (!alive) return;
+      if (user.role !== "admin") {
+        setAdminUser(null);
+        setAuthError("当前登录账号不是服务器管理员。");
+        return;
+      }
+      setAdminUser({
+        userId: user.id,
+        handle: user.email,
+        displayName: user.displayName,
+        role: "admin",
+        friendIds: [],
+        authenticatedAtIso: new Date().toISOString(),
+      });
+    }).catch(() => {
+      if (alive) setAdminUser(null);
+    }).finally(() => {
+      if (alive) setAuthChecking(false);
     });
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, []);
 
-  const handleAdminLogin = () => {
+  const handleAdminLogin = async () => {
     setAuthError(null);
-    const res = loginLocalAccount(identifier, password);
-    if (!res.ok || !res.user) {
-      setAuthError(res.error ?? "登录失败");
-      return;
+    try {
+      const user = await loginAccount(identifier.trim(), password);
+      if (user.role !== "admin") {
+        await logoutAccount();
+        setAdminUser(null);
+        setAuthError("权限不足：该账号不是服务器管理员。");
+        return;
+      }
+      setAdminUser({
+        userId: user.id,
+        handle: user.email,
+        displayName: user.displayName,
+        role: "admin",
+        friendIds: [],
+        authenticatedAtIso: new Date().toISOString(),
+      });
+      setPassword("");
+      refreshAll();
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "管理员登录失败");
     }
-    if (!isAdminRole(res.user.role)) {
-      logoutLocalAccount();
-      setAuthError("权限不足：该账号不是系统管理员，无法进入管理后台。");
-      return;
-    }
-    setAdminUser(res.user);
-    setPassword("");
-    refreshAll();
-  };
-
-  const handleInitAdmin = () => {
-    setAuthError(null);
-    const res = registerLocalAccount({
-      username: identifier,
-      password,
-      confirmPassword,
-      role: accounts.some((a) => a.role === "super_admin") ? "admin" : "super_admin",
-    });
-    if (!res.ok || !res.user) {
-      setAuthError(res.error ?? "创建管理员失败");
-      return;
-    }
-    setAdminUser(res.user);
-    setPassword("");
-    setConfirmPassword("");
-    refreshAll();
-    setNotice(`✅ 已初始化${res.user.role === "super_admin" ? "超级管理员 (Super Admin)" : "系统管理员"}账号「${res.user.displayName}」`);
   };
 
   const handleCreateSim = () => {
@@ -282,7 +271,7 @@ export function AdminConsoleApp() {
                   fontWeight: 600,
                 }}
               >
-                {isSuperAdminRole(adminUser.role) ? "超级管理员" : "管理员"} · {adminUser.displayName}
+                服务器管理员 · {adminUser.displayName}
               </span>
               <button
                 type="button"
@@ -298,8 +287,7 @@ export function AdminConsoleApp() {
                   cursor: "pointer",
                 }}
                 onClick={() => {
-                  logoutLocalAccount();
-                  setAdminUser(null);
+                  void logoutAccount().finally(() => setAdminUser(null));
                 }}
               >
                 {t("退出管理台")}
@@ -321,7 +309,7 @@ export function AdminConsoleApp() {
             {[
               { label: "已部署 Sim / Skybox", value: customSims.length, dot: "#4f46e5" },
               { label: "注册账号总数", value: accounts.length, dot: "#10b981" },
-              { label: "管理员账号", value: accounts.filter((a) => isAdminRole(a.role)).length, dot: "#f59e0b" },
+              { label: "管理员账号", value: "服务器控制", dot: "#f59e0b" },
               { label: "创作者账号", value: accounts.filter((a) => a.role === "creator").length, dot: "#64748b" },
             ].map((kpi) => (
               <div
@@ -412,7 +400,9 @@ export function AdminConsoleApp() {
           </div>
         )}
 
-        {!adminUser ? (
+        {authChecking ? (
+          <p role="status" style={{ textAlign: "center", color: "#64748b", padding: 32 }}>正在验证服务器管理员会话…</p>
+        ) : !adminUser ? (
           <section
             style={{
               maxWidth: 440,
@@ -425,186 +415,33 @@ export function AdminConsoleApp() {
             }}
           >
             <h2 style={{ margin: "0 0 6px", fontSize: 18, color: "#0f172a" }}>
-              {authMode === "login" ? t("系统管理员登录") : t("初始化系统管理员")}
+              系统管理员登录
             </h2>
             <p style={{ margin: "0 0 16px", fontSize: 12, color: "#94a3b8", lineHeight: 1.5 }}>
-              此管理页与玩家入口完全物理隔离，仅允许具备 <strong>admin</strong> 权限的系统管理员登录操作 Sim 与账号权限。
+              请使用 Imago 平台已验证邮箱登录。管理员身份由服务器会话确认；浏览器本地角色、备份数据或 localStorage 均不授予管理权限。
             </p>
 
-            <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
-              <button
-                type="button"
-                className={authMode === "login" ? "primary" : "filter"}
-                style={{ flex: 1, fontSize: 12 }}
-                onClick={() => {
-                  setAuthError(null);
-                  setAuthMode("login");
-                }}
-              >
-                {t("管理员登录")}
-              </button>
-              <button
-                type="button"
-                className={authMode === "init-admin" ? "primary" : "filter"}
-                style={{ flex: 1, fontSize: 12 }}
-                onClick={() => {
-                  setAuthError(null);
-                  setResetNotice(null);
-                  setAuthMode("init-admin");
-                }}
-              >
-                {t("创建管理员账号")}
-              </button>
-              <button
-                type="button"
-                className={authMode === "reset-password" ? "primary" : "filter"}
-                style={{ flex: 1, fontSize: 12 }}
-                onClick={() => {
-                  setAuthError(null);
-                  setResetNotice(null);
-                  setAuthMode("reset-password");
-                }}
-              >
-                {t("邮箱重置密码")}
-              </button>
-            </div>
-
-            {authMode === "reset-password" ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <p style={{ margin: 0, fontSize: 12, color: "#475569", lineHeight: 1.5 }}>
-                  输入管理员 / 超级管理员绑定的注册邮箱，系统将发送一次性密码重置链接（需在 Resend 验证发件域名 <code>inrealm.cc</code> 后可向任意外部邮箱发送）。
-                </p>
-                <input
-                  type="email"
-                  value={resetEmail}
-                  onChange={(e) => {
-                    setResetEmail(e.target.value);
-                    setAuthError(null);
-                    setResetNotice(null);
-                  }}
-                  placeholder="管理员绑定邮箱（例如 651213597@qq.com）"
-                  aria-label="重置密码邮箱"
-                  style={{
-                    minHeight: 42,
-                    padding: "8px 12px",
-                    borderRadius: 8,
-                    border: "1px solid #cbd5e1",
-                    background: "#ffffff",
-                    color: "#0f172a",
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={resetLoading}
-                  className="primary"
-                  style={{ minHeight: 42 }}
-                  onClick={async () => {
-                    const email = resetEmail.trim();
-                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                      setAuthError("请输入有效的邮箱地址");
-                      return;
-                    }
-                    setAuthError(null);
-                    setResetLoading(true);
-                    try {
-                      const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
-                      if (!apiBase) {
-                        setResetNotice("当前为本地模式：请在环境变量配置 VITE_API_BASE_URL 及 Resend 已验证发件域名后发送重置邮件。");
-                        return;
-                      }
-                      const res = await fetch(`${apiBase}/api/auth/password-reset/request`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ email }),
-                      });
-                      if (res.ok) {
-                        setResetNotice(`已向 ${email} 提交密码重置请求，请查收邮件（如未收到请检查垃圾箱或确认 Resend 发件域名已验证）。`);
-                      } else {
-                        setResetNotice(`重置接口暂未启用（HTTP ${res.status}）。请确认后端已部署 /api/auth/password-reset/request 且 Resend 已验证 inrealm.cc 发件域名。`);
-                      }
-                    } catch {
-                      setResetNotice("无法连接重置密码接口，请检查网络或 api.inrealm.cc 状态。");
-                    } finally {
-                      setResetLoading(false);
-                    }
-                  }}
-                >
-                  {resetLoading ? "发送中…" : "发送重置密码邮件"}
-                </button>
-                {resetNotice && (
-                  <div style={{ fontSize: 12, color: "#0369a1", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8, padding: "8px 10px", lineHeight: 1.5 }}>
-                    {resetNotice}
-                  </div>
-                )}
-              </div>
-            ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <input
-                type="text"
+                type="email"
                 className="auth-input"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="管理员用户名（例如 Admin）"
-                aria-label="管理员用户名"
+                placeholder="管理员邮箱"
+                aria-label="管理员邮箱"
+                autoComplete="username"
               />
-              <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 4 }}>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && authMode === "login") handleAdminLogin();
-                    }}
-                    placeholder="密码（至少 6 位）"
-                    aria-label="管理员密码"
-                    style={{
-                      flex: 1,
-                      minHeight: 42,
-                      padding: "8px 12px",
-                      borderRadius: 8,
-                      border: "1px solid #cbd5e1",
-                      background: "#ffffff",
-                      color: "#0f172a",
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    style={{
-                      minHeight: 42,
-                      padding: "0 12px",
-                      borderRadius: 8,
-                      border: "1px solid #cbd5e1",
-                      background: "#f8fafc",
-                      color: "#334155",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {showPassword ? "隐藏" : "显示"}
-                  </button>
-                </div>
-                <span style={{ fontSize: 11, color: password.length >= 6 ? "#059669" : "#64748b" }}>
-                  {password.length >= 6 ? "密码长度已符合要求（≥ 6 位）" : `当前 ${password.length} 位，至少需要 6 位`}
-                </span>
-              </div>
-              {authMode === "init-admin" && (
-                <input
-                  type="password"
-                  className="auth-input"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleInitAdmin();
-                  }}
-                  placeholder="确认管理员密码"
-                  aria-label="确认管理员密码"
-                />
-              )}
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") void handleAdminLogin(); }}
+                placeholder="密码"
+                aria-label="管理员密码"
+                autoComplete="current-password"
+                style={{ minHeight: 42, padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#ffffff", color: "#0f172a" }}
+              />
             </div>
-            )}
 
             {authError && (
               <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "10px 0 0" }}>
@@ -612,16 +449,14 @@ export function AdminConsoleApp() {
               </p>
             )}
 
-            {authMode !== "reset-password" && (
-              <button
-                type="button"
-                className="primary"
-                style={{ width: "100%", marginTop: 14 }}
-                onClick={authMode === "login" ? handleAdminLogin : handleInitAdmin}
-              >
-                {authMode === "login" ? "进入系统管理后台" : "初始化并进入管理后台"}
-              </button>
-            )}
+            <button
+              type="button"
+              className="primary"
+              style={{ width: "100%", marginTop: 14 }}
+              onClick={() => void handleAdminLogin()}
+            >
+              进入系统管理后台
+            </button>
           </section>
         ) : (
           <>
