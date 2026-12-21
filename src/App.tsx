@@ -669,7 +669,7 @@ export default function App() {
             <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">{t("User management")}</h2></div>
             <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("Refresh")}</button>
           </div>
-          {adminError && <div className="api-notice" role="alert">{adminError}</div>}
+          {adminError && <div className="api-notice" role="alert">{t(adminError)}</div>}
           {adminLoading ? <p className="muted">{t("Loading users…")}</p> : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
@@ -1372,12 +1372,12 @@ export default function App() {
 
             {authError && (
               <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "10px 0 0" }}>
-                {authError}
+                {t(authError)}
               </p>
             )}
             {authNotice && (
               <p role="status" style={{ color: "#86efac", fontSize: 12, margin: "10px 0 0" }}>
-                {authNotice}
+                {t(authNotice)}
               </p>
             )}
 
