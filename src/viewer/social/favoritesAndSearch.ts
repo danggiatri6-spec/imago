@@ -102,6 +102,7 @@ export interface SlPrimParams {
   revolutions?: number;
   radiusOffset?: number;
   sculptType?: "none" | "sphere" | "torus" | "plane" | "cylinder";
+  sculptMapDataUrl?: string;
 }
 
 export interface PlacedWorldObject {
@@ -736,6 +737,7 @@ export const SL_PRIM_CATALOG: Array<{
   { shape: "torus", label: "环面 Torus", icon: "🍩", defaultColor: "#a78bfa" },
   { shape: "tree", label: "树形 Tree", icon: "🌲", defaultColor: "#86efac" },
   { shape: "grass", label: "草形 Grass", icon: "🌱", defaultColor: "#4ade80" },
+  { shape: "sculpt", label: "雕塑体 Sculpted", icon: "🗿", defaultColor: "#cbd5e1" },
   { shape: "cone", label: "圆锥 Cone", icon: "🔺", defaultColor: "#fb923c" },
 ];
 
