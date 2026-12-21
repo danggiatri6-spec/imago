@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { UniversalMeshModel } from "../assets/UniversalMeshModel";
 import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
-import { buildParametricPrimGeometry } from "./slPrimGeometry";
+import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
 
 export type ObjectEditInteractionMode = "sl" | "mobile-topdown";
 export type SlGizmoMode = "translate" | "rotate" | "scale";
@@ -197,7 +197,6 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
       const pixels = context.getImageData(0, 0, width, height).data;
       const positions: number[] = [];
       const uvs: number[] = [];
-      const indices: number[] = [];
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
           const offset = (y * width + x) * 4;
@@ -207,15 +206,13 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
             (pixels[offset + 1]! / 255 - 0.5),
             (pixels[offset + 2]! / 255 - 0.5),
           );
-          if (x < width - 1 && y < height - 1) {
-            const a = y * width + x;
-            const b = a + 1;
-            const c = a + width;
-            const d = c + 1;
-            indices.push(a, c, b, b, c, d);
-          }
         }
       }
+      const indices = buildSculptGridIndices(
+        width,
+        height,
+        item.slPrimParams?.sculptType ?? "plane",
+      );
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
       geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
