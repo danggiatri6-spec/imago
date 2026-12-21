@@ -40,7 +40,7 @@ export interface SlDesktopShellProps {
   onTeleportBooth: (booth: ShowroomBooth) => void;
   onPieAction: (
     action: PieActionId,
-    ctx: { targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number } },
+    ctx: { targetType: string; targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean },
   ) => void;
   onDialogButton: (dialogId: string, objectId: string, channel: number, buttonLabel: string) => void;
   onSubmitNearbyChat: (rawText: string) => void;
