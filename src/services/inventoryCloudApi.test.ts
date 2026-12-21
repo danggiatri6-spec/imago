@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  attachAccountCloudInventoryItem,
   createObjectCloudInventoryItem,
   deleteObjectCloudInventoryItem,
+  listAccountCloudInventory,
   listObjectCloudInventory,
   transferObjectCloudInventoryItem,
   updateObjectCloudInventoryItem,
@@ -56,6 +58,30 @@ describe("inventoryCloudApi", () => {
     expect(moved.mode).toBe("move");
     expect(moved.item).toMatchObject({ id: "moved-id", kind: "notecard", body: "body" });
     expect(JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body))).toEqual({ recipientEmail: "recipient@example.test" });
+  });
+
+  it("lists only account-level received items", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200,
+      json: async () => ({ items: [{ id: "received-id", ownerUserId: "u1", objectId: "", itemType: "notecard", scriptLanguage: "lsl", name: "Received note", content: "hello", allowCopy: true, allowModify: true, allowTransfer: false, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" }] }),
+    });
+    const items = await listAccountCloudInventory({ baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: "received-id", kind: "notecard", body: "hello" });
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/api/inventory?scope=account");
+  });
+
+  it("attaches an account item to a selected object and maps the returned record", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200,
+      json: async () => ({ id: "received-id", ownerUserId: "u1", objectId: "object-2", itemType: "notecard", scriptLanguage: "lsl", name: "Received note", content: "hello", allowCopy: true, allowModify: true, allowTransfer: false, createdAt: "2026-12-20T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" }),
+    });
+    const item = await attachAccountCloudInventoryItem("received-id", "object-2", { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(item).toMatchObject({ id: "received-id", kind: "notecard", body: "hello" });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.example.test/api/inventory/received-id/attach");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ objectId: "object-2" });
   });
 
   it("rejects an unconfigured cloud API instead of silently falling back to local storage", async () => {
