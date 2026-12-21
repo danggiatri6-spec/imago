@@ -467,7 +467,7 @@ export function ViewerRuntime({
         const asset = parseEepAsset(raw);
         setRegionSharedEnvironment(asset);
         const now = new Date();
-        const currentMinute = now.getHours() * 60 + now.getMinutes();
+        const currentMinute = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
         setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, currentMinute) }));
       } catch {
         // Older Region settings without an Imago EEP asset are ignored.
