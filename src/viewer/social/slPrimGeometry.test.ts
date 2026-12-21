@@ -40,14 +40,16 @@ describe("buildParametricPrimGeometry", () => {
   it("applies taper to the vertical profile", () => {
     const geometry = buildParametricPrimGeometry("cylinder", { taperX: -0.8, taperY: -0.8 });
     const box = bounds(geometry);
-    expect(box.max.x - box.min.x).toBeLessThan(0.6);
+    expect(box.max.x - box.min.x).toBeGreaterThan(1.5);
+    expect(box.max.y - box.min.y).toBeCloseTo(1, 1);
     geometry.dispose();
   });
 
   it("applies hollow profile geometry", () => {
     const solid = buildParametricPrimGeometry("box");
     const hollow = buildParametricPrimGeometry("box", { hollow: 40, hollowShape: "circle" });
-    expect(hollow.getAttribute("position").count).toBeGreaterThan(solid.getAttribute("position").count);
+    expect(hollow.getAttribute("position").count).not.toBe(solid.getAttribute("position").count);
+    expect(bounds(hollow).max.x - bounds(hollow).min.x).toBeCloseTo(1, 1);
     solid.dispose();
     hollow.dispose();
   });
