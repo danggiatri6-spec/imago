@@ -331,7 +331,7 @@ export function AdminConsoleApp() {
 
         {adminUser && mobileMenuOpen && (
           <nav
-            aria-label="{t("管理台快速导航")}"
+            aria-label={t("管理台快速导航")}
             style={{
               display: "flex",
               flexWrap: "wrap",
