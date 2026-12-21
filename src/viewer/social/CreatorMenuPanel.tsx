@@ -135,7 +135,7 @@ export function CreatorMenuPanel({
 
       <div className="avatar-panel-section">
         <button type="button" className="filter" style={{ width: "100%", textAlign: "left", padding: "8px 10px" }} onClick={() => setRegionEstateOpen(true)}>
-          🏛️ Region & Estate 管理
+          {t("🏛️ Region & Estate Management")}
         </button>
         <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>{t("Manage region rules, four-layer terrain settings, estate managers, ban lists, and restart requests for deployed Spaces.")}</p>
       </div>
@@ -186,7 +186,7 @@ export function CreatorMenuPanel({
             style={{ width: "100%", fontSize: 12 }}
             onClick={onTogglePanorama}
           >
-            {t(panoramaActive ? "🌐 退出全景模式（返回跟随）" : "🌐 开启 360° 全景环视模式")}
+            {t(panoramaActive ? "🌐 Exit Panorama (Return to Follow)" : "🌐 Enable 360° Panorama View")}
           </button>
           {panoramaActive && (
             <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
@@ -196,7 +196,7 @@ export function CreatorMenuPanel({
                 style={{ flex: 1, fontSize: 11 }}
                 onClick={() => onZoomPanorama?.(0.75)}
               >
-                🔍 放大 +
+                {t("🔍 Zoom In +")}
               </button>
               <button
                 type="button"
@@ -204,7 +204,7 @@ export function CreatorMenuPanel({
                 style={{ flex: 1, fontSize: 11 }}
                 onClick={() => onZoomPanorama?.(1.33)}
               >
-                🔎 缩小 -
+                {t("🔎 Zoom Out −")}
               </button>
               <button
                 type="button"
@@ -212,7 +212,7 @@ export function CreatorMenuPanel({
                 style={{ flex: 1, fontSize: 11 }}
                 onClick={() => onResetPanorama?.()}
               >
-                🔄 复位
+                {t("🔄 Reset")}
               </button>
             </div>
           )}
@@ -262,7 +262,7 @@ export function CreatorMenuPanel({
               const res = onImportSecondLifeXml(text, file.name);
               setSlXmlStatus(
                 res.ok
-                  ? `✅ 已从 ${file.name} 导入 ${res.count ?? 1} 个 SL 物体`
+                  ? `${t("✅ Imported")} ${file.name} · ${res.count ?? 1} ${t("SL objects")}`
                   : `❌ ${res.error ?? t("XML parsing failed")}`,
               );
             }}
@@ -274,7 +274,7 @@ export function CreatorMenuPanel({
               style={{ flex: 1, fontSize: 11 }}
               onClick={() => xmlInputRef.current?.click()}
             >
-              📄 选择 SL .xml 文件导入
+              {t("📄 Choose an SL .xml file to import")}
             </button>
           </div>
           <textarea
@@ -292,14 +292,14 @@ export function CreatorMenuPanel({
             onClick={() => {
               const res = onImportSecondLifeXml(slXmlText, "Pasted XML");
               if (res.ok) {
-                setSlXmlStatus(`✅ 已导入 ${res.count ?? 1} 个 Second Life 物体`);
+                setSlXmlStatus(`${t("✅ Imported")} ${res.count ?? 1} ${t("Second Life objects")}`);
                 setSlXmlText("");
               } else {
                 setSlXmlStatus(`❌ ${res.error ?? t("XML parsing failed")}`);
               }
             }}
           >
-            解析并导入 SL 物体
+            {t("Parse and Import SL Objects")}
           </button>
           {slXmlStatus && (
             <p className="muted" style={{ fontSize: 11, margin: "6px 0 0", color: "#93c5fd" }}>
@@ -378,7 +378,7 @@ export function CreatorMenuPanel({
                       whiteSpace: "nowrap",
                     }}
                   >
-                    🧩 {t(asset.name)}
+                    🧩 {asset.name}
                   </div>
                   <div className="muted" style={{ fontSize: 10 }}>
                     {asset.fileName} · {formatGlbFileSize(asset.sizeBytes)}
@@ -555,17 +555,17 @@ export function CreatorMenuPanel({
         <div className="hud-more-grid">
           {onOpenTopDownBuild && (
             <button type="button" className="filter" onClick={onOpenTopDownBuild}>
-              🧱 90° 顶视装修
+              {t("🧱 90° Top-Down Editing")}
             </button>
           )}
           {onOpenLandEditor && (
             <button type="button" className="filter" onClick={onOpenLandEditor}>
-              🏔️ 土地雕刻
+              {t("🏔️ Terrain Sculpting")}
             </button>
           )}
           {onOpenPublishPreflight && (
             <button type="button" className="filter" onClick={onOpenPublishPreflight}>
-              🚀 发布性能检核
+              {t("🚀 Publish Performance Check")}
             </button>
           )}
         </div>
