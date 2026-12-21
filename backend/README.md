@@ -37,7 +37,7 @@ For an existing deployment, run the migration binary once against the configured
 
     IMAGO_DATABASE_URL="postgres://..." /app/imago-migrate
 
-The migration runner records applied filenames in `imago_schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and skips migrations already applied.
+The migration runner records applied filenames in `imago_schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and skips migrations already applied. Parcel persistence, auto-return/media metadata, and parcel allow/ban lists require migrations `0016` through `0018`; apply them before opening the cloud About Land controls.
 
 ## Parcel / About Land API
 
