@@ -33,10 +33,9 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0017_imago_about_land_media_return.sql`
 - `migrations/0018_imago_land_access_lists.sql`
 - `migrations/0019_imago_parcel_users.sql`
-- `migrations/0020_imago_inrealm_decor_inventory.sql`
-- `migrations/0021_imago_inrealm_preview_sessions.sql`
-- `migrations/0022_imago_inrealm_preview_session_indexes.sql
-- `migrations/0023_imago_inrealm_decor_inventory.sql
+- `migrations/0020_imago_shared_environment.sql`
+- `migrations/0022_imago_inrealm_preview_anchors.sql`
+- `migrations/0023_imago_inrealm_decor_inventory.sql`
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
