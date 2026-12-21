@@ -562,9 +562,13 @@ export function SlCameraController({
       const mode = cameraModeRef.current;
       if (dragModeRef.current === "pan") {
         const panScale = Math.max(0.002, followDistRef.current * 0.0018);
-        cameraPanRef.current.x -= dx * panScale;
-        cameraPanRef.current.y += dy * panScale;
-        if (mode === "flycam") flyPosRef.current.copy(camera.position).add(cameraPanRef.current);
+        if (mode === "flycam") {
+          flyPosRef.current.x -= dx * panScale;
+          flyPosRef.current.y += dy * panScale;
+        } else {
+          cameraPanRef.current.x -= dx * panScale;
+          cameraPanRef.current.y += dy * panScale;
+        }
         return;
       }
       if (dragModeRef.current === "rotate" || dragModeRef.current === "orbit") {
