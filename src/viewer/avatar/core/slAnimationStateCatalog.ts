@@ -1,5 +1,3 @@
-import type { SlInternalAnimation } from "./slInternalAnimations";
-
 /**
  * Generated from Second Life Viewer develop:
  * indra/llcharacter/llanimationstates.cpp (ANIM_AGENT UUID constants and gUserAnimStates).
