@@ -7257,6 +7257,9 @@ export function ViewerRuntime({
             }}
             onClose={() => setCapturePanelOpen(false)}
             canvasContainerRef={canvasContainerRef}
+            onCaptureDepthMap={captureDepthMap}
+            onCapturePanorama={captureEquirectangularPanorama}
+            onCaptureHighResolution={captureHighResolution}
             spaceTier={spaceTier}
             getAvatarCoords={() => ({
               x: avatarPosRef.current.x,
