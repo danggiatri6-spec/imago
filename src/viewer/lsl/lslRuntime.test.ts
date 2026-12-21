@@ -91,7 +91,7 @@ describe("LSL parser & runtime", () => {
     host.dispose();
   });
 
-  it("handles touch_start, llDetectedName, llDialog, and listen", () => {
+  it("handles touch_start, llDetectedName, llDialog, and listen", async () => {
     const { host, said, dialogs, objState } = createTestHost();
     const src = `
       integer gCh = -555;
@@ -116,6 +116,8 @@ describe("LSL parser & runtime", () => {
     expect(dialogs[0].buttons).toEqual(["Red", "Blue"]);
 
     host.dispatchListen(-555, "Alice", "av-1", "Red");
+    // Listen events are intentionally drained from the host microtask queue.
+    await Promise.resolve();
     expect(objState.color).toBe("#ff0000");
     expect(said.at(-1)?.msg).toBe("Alice chose Red");
     host.dispose();
