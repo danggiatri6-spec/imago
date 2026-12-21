@@ -405,7 +405,7 @@ export function TerrainStudioModal({
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
-    } catch (error) {
+    } catch {
       setStatusNotice("当前浏览器无法初始化 WebGL，无法显示真实 3D 地形预览。");
       return;
     }
@@ -418,7 +418,9 @@ export function TerrainStudioModal({
     const heights = heightsRef.current;
     const positions = new Float32Array(GRID_RES * GRID_RES * 3);
     const colors = new Float32Array(GRID_RES * GRID_RES * 3);
-    const indices: number[] = [];
+    const indices = new Uint32Array((GRID_RES - 1) * (GRID_RES - 1) * 6);
+    let indexCursor = 0;
+    const terrainColor = new THREE.Color();
     let minHeight = Number.POSITIVE_INFINITY;
     let maxHeight = Number.NEGATIVE_INFINITY;
     let heightSum = 0;
@@ -436,9 +438,10 @@ export function TerrainStudioModal({
         positions[offset + 2] = (iz / (GRID_RES - 1) - 0.5) * terrainSize;
         const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
         const [red, green, blue] = heightColorRgb(elevation, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
-        colors[offset] = red / 255;
-        colors[offset + 1] = green / 255;
-        colors[offset + 2] = blue / 255;
+        terrainColor.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace);
+        colors[offset] = terrainColor.r;
+        colors[offset + 1] = terrainColor.g;
+        colors[offset + 2] = terrainColor.b;
       }
     }
 
@@ -448,7 +451,12 @@ export function TerrainStudioModal({
         const b = a + 1;
         const c = a + GRID_RES;
         const d = c + 1;
-        indices.push(a, c, b, b, c, d);
+        indices[indexCursor++] = a;
+        indices[indexCursor++] = c;
+        indices[indexCursor++] = b;
+        indices[indexCursor++] = b;
+        indices[indexCursor++] = c;
+        indices[indexCursor++] = d;
       }
     }
 
@@ -499,7 +507,7 @@ export function TerrainStudioModal({
     scene.add(ground);
 
     const grid = new THREE.GridHelper(terrainSize, Math.max(8, Math.round(terrainSize / 16)), "#b9d0dc", "#718997");
-    grid.position.y = minHeight - Math.max(1.5, terrainSize * 0.012);
+    grid.position.y = ground.position.y + 0.025;
     const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
     for (const material of gridMaterials) {
       material.transparent = true;
