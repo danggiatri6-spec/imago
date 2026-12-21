@@ -1806,6 +1806,9 @@ const translations: Record<string, string> = {
   "Remember to change into your party outfits and meet up!": "大家记得换上派对装扮集合！",
   "Island Architects Group": "海岛建筑师群",
   "The new dock is ready—come check it out!": "新码头已经建好啦，欢迎来打卡",
+  "Sure! I will pose—tap Photo to take the picture ✨": "好呀！我站好姿势啦，点击「拍照」就可以拍哦 ✨",
+  "Hello! Welcome to": "你好呀！欢迎在",
+  "Let us chat together!": "一起聊天～",
 };
 
 export function loadAppLanguage(): AppLanguage {
