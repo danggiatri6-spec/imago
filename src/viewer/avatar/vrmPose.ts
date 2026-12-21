@@ -284,8 +284,9 @@ export function computeProceduralPose(
     };
   }
 
-  // Default relaxed idle A-pose
-  return {
+  // Four restrained everyday stand variations. These are procedural pose
+  // variants until the corresponding licensed SL stand BVH assets are supplied.
+  const standPose = {
     spine: { x: breath, y: 0, z: 0 },
     chest: { x: breath * 0.8, y: 0, z: 0 },
     head: { x: -breath * 0.5, y: Math.sin(elapsedSec * 0.6) * 0.06 * motionScale, z: 0 },
@@ -298,6 +299,28 @@ export function computeProceduralPose(
     leftLowerLeg: { x: 0, y: 0, z: 0 },
     rightLowerLeg: { x: 0, y: 0, z: 0 },
   };
+  const sway = Math.sin(elapsedSec * 0.75) * 0.035 * motionScale;
+  switch (standVariant % 4) {
+    case 1:
+      standPose.spine.y = 0.035 + sway;
+      standPose.head.z = -0.035;
+      standPose.leftUpperArm.x = -0.035;
+      break;
+    case 2:
+      standPose.spine.z = 0.035 + sway;
+      standPose.chest.x += 0.018;
+      standPose.rightUpperArm.x = -0.025;
+      break;
+    case 3:
+      standPose.spine.y = -0.03 - sway;
+      standPose.head.z = 0.03;
+      standPose.leftUpperLeg.x = -0.025;
+      standPose.rightUpperLeg.x = 0.025;
+      break;
+    default:
+      break;
+  }
+  return standPose;
 }
 
 /**
