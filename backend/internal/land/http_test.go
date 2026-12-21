@@ -6,14 +6,14 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
 )
 
-func TestValidateParcelSetRequiresExactNonOverlappingCoverage(t *testing.T) {
+func TestValidateParcelSetRequiresValidNonOverlappingParcels(t *testing.T) {
 	flags := Flags{AllowBuild:true,AllowFly:true,AllowScripts:true,PublicEntry:true}
 	valid := []Parcel{
 		{Name:"West",Owner:"owner",Bounds:Bounds{MinX:-16,MaxX:0,MinZ:-16,MaxZ:16},Flags:flags},
 		{Name:"East",Owner:"owner",Bounds:Bounds{MinX:0,MaxX:16,MinZ:-16,MaxZ:16},Flags:flags},
 	}
 	if !validateParcelSet(32,valid) { t.Fatal("expected two parcels to cover a 32m region") }
-	if validateParcelSet(32,valid[:1]) { t.Fatal("must reject incomplete region coverage") }
+	if !validateParcelSet(32,valid[:1]) { t.Fatal("unclaimed land may remain outside explicitly assigned parcels") }
 	overlap:=append([]Parcel(nil),valid...)
 	overlap[1].MinX=-4
 	if validateParcelSet(32,overlap) { t.Fatal("must reject overlapping parcels") }
