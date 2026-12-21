@@ -51,4 +51,12 @@ describe("shared EEP environment inheritance", () => {
   it("returns null when neither scope has a valid environment", () => {
     expect(resolveSharedEnvironment({}, null)).toBeNull();
   });
+
+  it("takes the short path when interpolating azimuth across north", () => {
+    const frames = [
+      { id: "midnight", minute: 0, label: "midnight", settings: { sunAzimuth: 10 } },
+      { id: "evening", minute: 1200, label: "evening", settings: { sunAzimuth: 350 } },
+    ];
+    expect(interpolateDayCycle(frames, 1320).sunAzimuth).toBeCloseTo(0);
+  });
 });
