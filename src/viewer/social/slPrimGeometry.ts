@@ -1,10 +1,6 @@
 import * as THREE from "three";
-import type { SlPrimParams } from "./favoritesAndSearch";\nimport type { SlPrimShape } from "./slXmlObjectImport";
-
-export type SlPrimShape =
-  | "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism"
-  | "pyramid" | "tetrahedron" | "hemi-sphere" | "hemi-cylinder"
-  | "hemi-cone" | "hemi-pyramid" | "tube" | "ring" | "tree" | "grass";
+import type { SlPrimParams } from "./favoritesAndSearch";
+import type { SlPrimShape } from "./slXmlObjectImport";
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
