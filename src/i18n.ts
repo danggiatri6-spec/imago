@@ -788,7 +788,7 @@ const englishByChinese = new Map<string, string>([
 ]);
 
 export function loadAppLanguage(): AppLanguage {
-  if (typeof window === "undefined") return "en";
+  if (typeof window === "undefined") return "bi";
   try {
     const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
     return saved === "zh-CN" || saved === "en" || saved === "bi" ? saved : "bi";
