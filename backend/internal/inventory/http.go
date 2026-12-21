@@ -1,7 +1,10 @@
 package inventory
 
 import (
+    "crypto/rand"
+    "encoding/hex"
     "encoding/json"
+    "io"
     "errors"
     "net/http"
     "strings"
@@ -46,7 +49,8 @@ func inventoryUser(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-    u, ok := inventoryUser(w,r); if !ok { return }
+    u, ok := auth.UserFromContext(r.Context())
+    if !ok { inventoryError(w,401,"authentication required"); return }
     rows, err := h.DB.Query(r.Context(), `SELECT id::text,owner_user_id::text,item_type,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE owner_user_id=$1 ORDER BY updated_at DESC LIMIT 1000`,u.ID)
     if err != nil { inventoryError(w,500,"could not list inventory"); return }
     defer rows.Close()
@@ -131,10 +135,7 @@ func transferMode(copyAllowed bool) string { if copyAllowed{return "copy"};retur
 func validType(v string)bool{return v=="script"||v=="notecard"}
 func validName(v string)bool{n:=utf8.RuneCountInString(strings.TrimSpace(v));return n>=1&&n<=120}
 func isUUID(s string)bool{if len(s)!=36{return false};for i,c:=range s{if i==8||i==13||i==18||i==23{if c!='-'{return false}}else if !((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')){return false}};return true}
-func newUUID()(string,error){var b [16]byte;if _,err:=cryptoRandRead(b[:]);err!=nil{return "",err};b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;h:=hexEncode(b[:]);return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil}
-var cryptoRandRead = func(b []byte)(int,error){return randRead(b)}
-var randRead = func(b []byte)(int,error){return rand.Read(b)}
-var hexEncode = func(b []byte)string{return hex.EncodeToString(b)}
-func inventoryDecode(w http.ResponseWriter,r *http.Request,v any)bool{r.Body=http.MaxBytesReader(w,r.Body, maxContentBytes+16<<10);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if err:=d.Decode(v);err!=nil{inventoryError(w,400,"invalid JSON body");return false};if err:=d.Decode(new(any));err!=nil&&err.Error()!="EOF"{inventoryError(w,400,"request must contain one JSON object");return false};return true}
+func newUUID()(string,error){var b [16]byte;if _,err:=rand.Read(b[:]);err!=nil{return "",err};b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;h:=hex.EncodeToString(b[:]);return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil}
+func inventoryDecode(w http.ResponseWriter,r *http.Request,v any)bool{r.Body=http.MaxBytesReader(w,r.Body,maxContentBytes+(16<<10));d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if err:=d.Decode(v);err!=nil{inventoryError(w,400,"invalid JSON body");return false};if err:=d.Decode(new(any));!errors.Is(err,io.EOF){inventoryError(w,400,"request must contain one JSON object");return false};return true}
 func inventoryJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
 func inventoryError(w http.ResponseWriter,status int,msg string){inventoryJSON(w,status,map[string]string{"error":msg})}
