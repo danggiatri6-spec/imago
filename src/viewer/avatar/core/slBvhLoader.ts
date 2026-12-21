@@ -226,6 +226,8 @@ export const SL_GESTURE_BVH_FILES: Partial<Record<AvatarGesturePreset, string>> 
   jump: "avatar_jump.bvh",
   "jump-charge": "avatar_prejump.bvh",
   sit: "avatar_sit.bvh",
+  crouch: "avatar_crouch.bvh",
+  hover: "avatar_hover.bvh",
   bow: "avatar_bow.bvh",
   dance: "avatar_dance1.bvh",
   laugh: "avatar_laugh_short.bvh",
