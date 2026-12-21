@@ -243,8 +243,9 @@ func (h *Handler) addAccess(w http.ResponseWriter,r *http.Request) {
 	in.UserID=strings.TrimSpace(in.UserID)
 	if !isUUID(in.UserID)||(in.AccessType!="allow"&&in.AccessType!="ban")||len([]rune(in.Reason))>500{fail(w,400,"valid userId, accessType (allow/ban), and a reason up to 500 characters are required");return}
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
-	var lockedSpace string
-	if err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID).Scan(&lockedSpace);err!=nil{fail(w,404,"space not found");return}
+	var spaceOwnerID string
+	if err=tx.QueryRow(r.Context(),`SELECT owner_user_id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`,spaceID).Scan(&spaceOwnerID);err!=nil{fail(w,404,"space not found");return}
+	if in.AccessType=="ban"&&in.UserID==spaceOwnerID{fail(w,400,"the Space owner cannot be banned from their own parcel");return}
 	var lockedParcel string
 	if err=tx.QueryRow(r.Context(),`SELECT id::text FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&lockedParcel);err!=nil{fail(w,404,"parcel not found");return}
 	var active bool
