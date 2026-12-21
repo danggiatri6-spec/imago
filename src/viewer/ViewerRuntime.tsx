@@ -3758,8 +3758,15 @@ export function ViewerRuntime({
                   setInteractionNotice("🔒 访客模式不可移动或修改展品物体");
                   return;
                 }
+                const safePatch = { ...patch };
+                for (const key of ["scale", "scaleX", "scaleY", "scaleZ"] as const) {
+                  const value = safePatch[key];
+                  if (typeof value === "number") {
+                    safePatch[key] = Math.max(0.01, Math.min(256, value));
+                  }
+                }
                 setPlacedObjects((prev) =>
-                  prev.map((obj) => (obj.instanceId === id ? { ...obj, ...patch } : obj)),
+                  prev.map((obj) => (obj.instanceId === id ? { ...obj, ...safePatch } : obj)),
                 );
               }}
               onLiftModeChange={(lifting, elev) => {
