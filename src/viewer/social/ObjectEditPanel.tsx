@@ -36,6 +36,7 @@ export interface ObjectEditPanelProps {
   open?: boolean;
   uploadRequest?: number;
   inventoryRequest?: number;
+  pbrEditRequest?: number;
   item: PlacedWorldObject | null;
   interactionMode: ObjectEditInteractionMode;
   slGizmoMode: SlGizmoMode;
@@ -137,6 +138,7 @@ export function ObjectEditPanel({
   open = false,
   uploadRequest = 0,
   inventoryRequest = 0,
+  pbrEditRequest = 0,
   item,
   interactionMode,
   slGizmoMode,
@@ -184,6 +186,7 @@ export function ObjectEditPanel({
   const [slTab, setSlTab] = useState<SlEditTab>("object");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const lastOpenedUploadRequestRef = useRef(0);
+  const lastPbrEditRequestRef = useRef(0);
   useEffect(() => {
     if (uploadRequest > 0 || inventoryRequest > 0) setSlTab("content");
   }, [uploadRequest, inventoryRequest]);
@@ -193,6 +196,13 @@ export function ObjectEditPanel({
       uploadInputRef.current?.click();
     }
   }, [uploadRequest, slTab]);
+  useEffect(() => {
+    if (pbrEditRequest <= 0 || pbrEditRequest === lastPbrEditRequestRef.current || !item) return;
+    lastPbrEditRequestRef.current = pbrEditRequest;
+    setSlTab("texture");
+    if (item.materialSystem !== "pbr") onUpdate({ materialSystem: "pbr" });
+  }, [pbrEditRequest, item?.instanceId]);
+
   const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 

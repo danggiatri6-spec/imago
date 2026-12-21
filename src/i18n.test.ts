@@ -15,7 +15,7 @@ describe("interface language", () => {
       value: { localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) } },
       configurable: true,
     });
-    expect(loadAppLanguage()).toBe("en");
+    expect(loadAppLanguage()).toBe("bi");
     saveAppLanguage("zh-CN");
     expect(loadAppLanguage()).toBe("zh-CN");
   });
@@ -23,6 +23,8 @@ describe("interface language", () => {
   it("translates known interface labels and preserves unknown content", () => {
     expect(translate("zh-CN", "Places to explore")).toBe("探索世界");
     expect(translate("en", "Places to explore")).toBe("Places to explore");
+    expect(translate("bi", "Places to explore")).toBe("探索世界 / Places to explore");
+    expect(translate("bi", "Profile")).toBe("个人资料 / Profile");
     expect(translate("zh-CN", "A user-created world")).toBe("A user-created world");
   });
 });

@@ -27,10 +27,10 @@ describe("VRM & VRMA Avatar utilities & procedural pose", () => {
     expect(bow.spine?.x).toBeGreaterThan(0.3);
   });
 
-  it("computes periodic eye-blink weights in [0, 1]", () => {
-    expect(computeAutoBlinkWeight(1.0)).toBe(0);
-    const midBlink = computeAutoBlinkWeight(4.035);
-    expect(midBlink).toBeGreaterThan(0.7);
-    expect(midBlink).toBeLessThanOrEqual(1);
+  it("computes irregular eye-blink weights in [0, 1]", () => {
+    const samples = Array.from({ length: 2400 }, (_, index) => computeAutoBlinkWeight(index / 60));
+    expect(samples.every((weight) => weight >= 0 && weight <= 1)).toBe(true);
+    expect(samples.some((weight) => weight > 0.7)).toBe(true);
+    expect(samples.some((weight) => weight === 0)).toBe(true);
   });
 });

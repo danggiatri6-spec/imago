@@ -79,6 +79,7 @@ import {
   type AvatarStyleConfig,
 } from "./avatar/avatarStyleConverter";
 import { SocialChatVoicePanel } from "./social/SocialChatVoicePanel";
+import type { OpenSimOarPackage } from "./social/openSimOarImport";
 import { resolveChatFaceFocusTarget, type ChatPartnerTarget } from "./social/chatFocusPolicy";
 import {
   MobileTouchOverlay,
@@ -582,6 +583,7 @@ export function ViewerRuntime({
   const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
   const [uploadRequest, setUploadRequest] = useState(0);
   const [inventoryRequest, setInventoryRequest] = useState(0);
+  const [pbrEditRequest, setPbrEditRequest] = useState(0);
   const [inRealmControlOpen, setInRealmControlOpen] = useState(false);
   const [inRealmActive, setInRealmActive] = useState(true);
   const [foamScale, setFoamScale] = useState(1.25);
@@ -3639,6 +3641,7 @@ export function ViewerRuntime({
           x: e.clientX,
           y: e.clientY,
           targetType: selectedObj ? "object" : "terrain",
+          isSitting: avatarGesture === "sit",
           targetId: selectedObj?.instanceId,
           targetName: selectedObj?.name ?? title,
           worldPoint: {
@@ -4854,7 +4857,7 @@ export function ViewerRuntime({
                   setInteractionNotice(`🏠 已切换展品外观：${swatch.label}`);
                 }
               }}
-              onPieAction={(action: PieActionId, ctx) => {
+              onPieAction={(action: PieActionId, ctx: { targetType: string; targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean }) => {
                 const perms = showroomStore.getState().permissions;
                 switch (action) {
                   case "touch": {
@@ -4879,8 +4882,12 @@ export function ViewerRuntime({
                     }
                     break;
                   }
+                  case "sitSelf":
+                    setAvatarGesture("sit");
+                    setInteractionNotice("🪑 已坐下；再次打开自己的环形菜单可选择 Stand Up。");
+                    break;
                   case "sit":
-                    setAvatarGesture("idle");
+                    setAvatarGesture("sit");
                     showroomStore.openSlDialog(
                       buildObjectLslDialog({
                         objectId: ctx.targetId ?? "lsl-chair",
@@ -4908,7 +4915,9 @@ export function ViewerRuntime({
                     setInteractionNotice(`📨 已向「${peerName}」发送好友申请，需对方同意后才会出现在好友列表`);
                     break;
                   }
-                  case "hud": {
+                  case "hud":
+                  case "takeCombined":
+                  case "takeSeparate": {
                     const targetId = ctx.targetId;
                     const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
                     if (!target) {
@@ -5006,6 +5015,10 @@ export function ViewerRuntime({
                     break;
                   }
                   case "derender": {
+                    if (ctx.targetType !== "avatar_other") {
+                      setInteractionNotice("单件物体/附着物的本地 Derender 尚未接通；未更改场景内容。");
+                      break;
+                    }
                     if (ctx.targetId) {
                       showroomStore.derenderPeer(ctx.targetId);
                       setInteractionNotice(`已隐藏 Avatar「${ctx.targetName ?? ctx.targetId}」，隐藏记录保存在本设备。`);
@@ -5015,6 +5028,10 @@ export function ViewerRuntime({
                     break;
                   }
                   case "blacklist": {
+                    if (ctx.targetType !== "avatar_other") {
+                      setInteractionNotice("当前只支持屏蔽 Avatar，不会把附着物或场景物体误当作用户屏蔽。");
+                      break;
+                    }
                     if (ctx.targetId) {
                       showroomStore.blacklistPeer(ctx.targetId);
                       setInteractionNotice(`已屏蔽 Avatar「${ctx.targetName ?? ctx.targetId}」，并在本设备隐藏其显示。`);
@@ -5057,14 +5074,33 @@ export function ViewerRuntime({
                     setInteractionNotice(`已打开附着物管理，可摘下「${(ctx.targetName ?? "附着物").replace(/^My Attachment\s*·\s*/i, "")}」`);
                     break;
                   case "inspect":
-                    showroomStore.setAboutLandOpen(true);
-                    showroomStore.appendNearbyChat(
-                      "Inspect",
-                      `${ctx.targetName ?? title} · Parcel LI ${sceneLandImpact.totalLi}/${sceneLandImpact.liBudget}`,
-                      true,
-                    );
+                    if (ctx.targetType === "avatar_other" && ctx.targetId) {
+                      setSelectedPeerProfile({
+                        userId: ctx.targetId,
+                        displayName: ctx.targetName ?? "Avatar",
+                        accentColor: "#0ea5e9",
+                        position: [ctx.worldPoint?.x ?? 0, ctx.worldPoint?.y ?? 0, ctx.worldPoint?.z ?? 0],
+                        bio: "InRealm Avatar · 通过右键个人资料查看。",
+                      });
+                    } else if (ctx.targetType === "attachment_self" || ctx.targetType === "attachment_other") {
+                      setInteractionNotice("附着物 Inspect 菜单入口已就位；作者、品牌与来源详情面板尚未接通。");
+                    } else {
+                      showroomStore.setAboutLandOpen(true);
+                      showroomStore.appendNearbyChat(
+                        "Inspect",
+                        `${ctx.targetName ?? title} · Parcel LI ${sceneLandImpact.totalLi}/${sceneLandImpact.liBudget}`,
+                        true,
+                      );
+                    }
                     break;
                   case "edit":
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 访客模式禁止编辑物体");
+                      return;
+                    }
+                    if (ctx.targetId) setSelectedObjectId(ctx.targetId);
+                    setBuildFloaterOpen(true);
+                    break;
                   case "build":
                     if (!perms.allowCreateObjects) {
                       setInteractionNotice("🔒 访客模式禁止建造或编辑物体");
@@ -5119,8 +5155,90 @@ export function ViewerRuntime({
                   case "aboutLand":
                     showroomStore.setAboutLandOpen(true);
                     break;
-                }
-              }}
+                  case "goTo":
+                    if (ctx.worldPoint) setTeleportRequest({ x: ctx.worldPoint.x, z: ctx.worldPoint.z, nonce: Date.now() });
+                    else setInteractionNotice("无法定位目标 Avatar：缺少世界坐标。");
+                    break;
+                  case "im":
+                  case "call":
+                    openRightPanel("chat");
+                    showroomStore.setNearbyChatOpen(true);
+                    break;
+                  case "inviteGroup":
+                  case "giveCard":
+                    setSocialPanelOpen(true);
+                    setInteractionNotice(action === "inviteGroup" ? "已打开社交面板；群组邀请流程尚未接通。" : "已打开社交面板；名片发送流程尚未接通。");
+                    break;
+                  case "faceTowards":
+                    setAltZoomTarget(ctx.worldPoint ?? { x: avatarPosRef.current.x, y: avatarPosRef.current.y + 1.2, z: avatarPosRef.current.z });
+                    setSlCameraMode("alt-zoom");
+                    break;
+                  case "drop":
+                  case "detachAll":
+                    setSelfBodyEditorOpen(true);
+                    setAvatarStudioOpen(true);
+                    setInteractionNotice(action === "drop" ? "已打开穿戴管理；Drop 到地面的实际操作尚未接通。" : "已打开穿戴管理；请在此管理附着物，批量摘除仍待接通。");
+                    break;
+                  case "editPbr": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (ctx.targetType !== "object" || !target) {
+                      setInteractionNotice("PBR 材质编辑目前仅支持场景物体；附着物 PBR 编辑器尚未接通。");
+                      break;
+                    }
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
+                      setInteractionNotice("🔒 你没有权限修改这个物体的 PBR 材质。");
+                      break;
+                    }
+                    setSelectedObjectId(target.instanceId);
+                    setBuildFloaterOpen(true);
+                    setPbrEditRequest((value) => value + 1);
+                    setInteractionNotice(`已打开「${target.name}」的 PBR 材质编辑页。`);
+                    break;
+                  }
+                  case "open": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("无法打开物体内容：找不到这个场景物体。");
+                      break;
+                    }
+                    setSelectedObjectId(target.instanceId);
+                    setBuildFloaterOpen(true);
+                    setInventoryRequest((value) => value + 1);
+                    setInteractionNotice(`已打开「${target.name}」的内容物品树。`);
+                    break;
+                  }
+                  case "scriptInfo":
+                  case "gestures":
+                  case "textures":
+                  case "resetSkeleton":
+                  case "displayNormal":
+                  case "displayNever":
+                  case "displayFully":
+                  case "mute":
+                  case "muteVoice":
+                  case "muteText":
+                  case "muteParticle":
+                  case "buyPass":
+                  case "buyLand":
+                  case "pay":
+                  case "buy":
+                  case "report":
+                  case "freeze":
+                  case "eject":
+                  case "wear":
+                  case "attachHud":
+                  case "attachMenu":
+                  case "saveBackup":
+                  case "saveCollada":
+                  case "dumpXml":
+                  case "addFavorite":
+                  case "removeFavorite":
+                  case "showOriginal":
+                    setInteractionNotice(`「${action}」菜单入口已就位；对应的 SL 服务/对象能力尚未接通，本次未执行虚假操作。`);
+                    break;
+              }}}
               onDispatchMenuAction={(actionId: SlActionId) => {
                 const perms = showroomStore.getState().permissions;
                 switch (actionId) {
@@ -5725,6 +5843,13 @@ export function ViewerRuntime({
             }}
             onCreateSlPrim={handleCreateSlPrim}
             onImportSecondLifeXml={handleImportSecondLifeXml}
+            onImportOpenSimOar={(archive: OpenSimOarPackage) => {
+              if (archive.objectXmlFiles.length === 0) {
+                return { ok: false, error: "OAR 中没有可识别的场景对象 XML；地形与资产暂不支持自动应用。" };
+              }
+              const combinedXml = `<OpenSimOarObjects>${archive.objectXmlFiles.map((entry) => entry.text).join("\n")}</OpenSimOarObjects>`;
+              return handleImportSecondLifeXml(combinedXml, archive.fileName);
+            }}
             panoramaActive={slCameraMode === "alt-zoom"}
             onTogglePanorama={() => {
               if (slCameraMode === "alt-zoom") {
@@ -6008,6 +6133,7 @@ export function ViewerRuntime({
             open={buildFloaterOpen && showroomPerms.allowCreateObjects}
             uploadRequest={uploadRequest}
             inventoryRequest={inventoryRequest}
+            pbrEditRequest={pbrEditRequest}
             item={placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null}
             canUndo={historyMeta.canUndo}
             canRedo={historyMeta.canRedo}

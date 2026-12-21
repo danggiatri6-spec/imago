@@ -40,7 +40,7 @@ export interface SlDesktopShellProps {
   onTeleportBooth: (booth: ShowroomBooth) => void;
   onPieAction: (
     action: PieActionId,
-    ctx: { targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number } },
+    ctx: { targetType: string; targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean },
   ) => void;
   onDialogButton: (dialogId: string, objectId: string, channel: number, buttonLabel: string) => void;
   onSubmitNearbyChat: (rawText: string) => void;
@@ -358,10 +358,11 @@ export function SlDesktopShell({
                 setCurrentAppLanguage(next);
                 saveAppLanguage(next);
               }}
-              style={{ maxWidth: 94, padding: "3px 5px", background: "#17212b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 5 }}
+              style={{ maxWidth: 160, padding: "3px 5px", background: "#17212b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 5 }}
             >
-              <option value="en">English</option>
+              <option value="bi">简体中文 / English</option>
               <option value="zh-CN">简体中文</option>
+              <option value="en">English</option>
             </select>
 
             {(role === "creator" || landOwnerModeAvailable) && (

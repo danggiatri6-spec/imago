@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { AvatarGesturePreset } from "../../../types";
 import type { CanonicalBoneId } from "./avatarDriver";
+import { SL_INTERNAL_ANIMATIONS } from "./slInternalAnimations";
 
 export interface SlBvhJointChannel {
   boneId: CanonicalBoneId | null;
@@ -170,6 +171,7 @@ export function sampleSlBvhQuaternions(
   clip: ParsedSlBvhClip,
   elapsedSec: number,
   targetSpace: "sl-zup" | "bvh-yup" = "sl-zup",
+  looped = true,
 ): Partial<Record<CanonicalBoneId, THREE.Quaternion>> {
   const out: Partial<Record<CanonicalBoneId, THREE.Quaternion>> = {};
   if (clip.frames.length === 0) return out;
@@ -177,10 +179,20 @@ export function sampleSlBvhQuaternions(
   // SL BVH exports put a T-pose reference in frame 0; loop over frames [1..N-1]
   const startIdx = clip.frames.length > 2 ? 1 : 0;
   const loopLen = clip.frames.length - startIdx;
-  const rawFrame = (elapsedSec / clip.frameTime) % loopLen;
-  const f0 = startIdx + Math.floor(rawFrame);
-  const f1 = startIdx + ((Math.floor(rawFrame) + 1) % loopLen);
-  const frac = rawFrame - Math.floor(rawFrame);
+  if (!looped && elapsedSec >= clip.frameTime * loopLen) {
+    for (const joint of clip.joints) {
+      if (joint.boneId && joint.channelCount >= 3) out[joint.boneId] = new THREE.Quaternion();
+    }
+    return out;
+  }
+  const framePosition = Math.max(0, elapsedSec / clip.frameTime);
+  const rawFrame = looped ? framePosition % loopLen : Math.min(framePosition, loopLen - 1);
+  const frameIndex = Math.floor(rawFrame);
+  const f0 = startIdx + frameIndex;
+  const f1 = looped
+    ? startIdx + ((frameIndex + 1) % loopLen)
+    : Math.min(startIdx + frameIndex + 1, clip.frames.length - 1);
+  const frac = rawFrame - frameIndex;
 
   const row0 = clip.frames[f0];
   const row1 = clip.frames[f1];
@@ -218,20 +230,10 @@ export function sampleSlBvhQuaternions(
   return out;
 }
 
-export const SL_GESTURE_BVH_FILES: Partial<Record<AvatarGesturePreset, string>> = {
-  idle: "avatar_stand.bvh",
-  walk: "avatar_walk.bvh",
-  run: "avatar_run.bvh",
-  fly: "avatar_fly.bvh",
-  jump: "avatar_jump.bvh",
-  "jump-charge": "avatar_prejump.bvh",
-  sit: "avatar_sit.bvh",
-  bow: "avatar_bow.bvh",
-  dance: "avatar_dance1.bvh",
-  laugh: "avatar_laugh_short.bvh",
-  cheer: "avatar_jumpforjoy.bvh",
-  wave: "avatar_hello.bvh",
-};
+export const SL_GESTURE_BVH_FILES: Partial<Record<AvatarGesturePreset, string>> =
+  Object.fromEntries(
+    SL_INTERNAL_ANIMATIONS.map((animation) => [animation.gesture, animation.bvhFile]),
+  ) as Partial<Record<AvatarGesturePreset, string>>;
 
 const clipCache = new Map<string, ParsedSlBvhClip>();
 const inflightCache = new Map<string, Promise<ParsedSlBvhClip | null>>();
@@ -277,7 +279,7 @@ export function preloadSlBvhClip(gesture: AvatarGesturePreset): Promise<ParsedSl
 }
 
 export function preloadCoreSlAnimations(): void {
-  const core: AvatarGesturePreset[] = ["idle", "walk", "run", "fly", "jump", "sit", "wave", "dance"];
+  const core: AvatarGesturePreset[] = ["idle", "walk", "run", "fly", "jump", "sit", "wave", "dance", "crouch", "hover"];
   for (const g of core) {
     void preloadSlBvhClip(g);
   }

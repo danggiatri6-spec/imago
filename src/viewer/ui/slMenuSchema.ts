@@ -71,7 +71,16 @@ export interface SlMenuItemNode {
 }
 
 export function getMenuLabel(item: Pick<SlMenuItemNode, "label" | "labelZh">, uiLanguage?: string): string {
-  const isZh = (uiLanguage ?? "").toLowerCase().startsWith("zh");
+  const language = (uiLanguage ?? "").toLowerCase();
+  const isZh = language.startsWith("zh");
+  const isBi = language === "bi";
+  if (isBi) {
+    if (item.labelZh) return `${item.labelZh} / ${item.label}`;
+    const zh = item.label.match(/[\u4e00-\u9fa5][^\x00-\x7F]*/)?.[0]?.trim();
+    const en = item.label.replace(/[\u4e00-\u9fa5]+/g, "").replace(/\s+/g, " ").trim();
+    if (zh && en) return `${zh} / ${en}`;
+    return item.label;
+  }
   if (isZh && item.labelZh) return item.labelZh;
   if (isZh) {
     // Strip leading ASCII words when label is mixed like "Avatar 化身"
@@ -161,175 +170,176 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
 ] as const;
 
 export type PieActionId =
-  | "touch"
-  | "sit"
-  | "friend"
-  | "inspect"
-  | "zoom"
-  | "hud"
-  | "edit"
-  | "delete"
-  | "build"
-  | "terraform"
-  | "teleport"
-  | "appearance"
-  | "poseStand"
-  | "standUp"
-  | "snapshot"
-  | "aboutLand"
-  | "more"
-  | "takeCopy"
-  | "returnObject"
-  | "derender"
-  | "blacklist"
-  | "textureRefresh"
-  | "resetSkeleton"
-  | "editPbr"
-  | "saveBackup"
-  | "saveCollada"
-  | "dumpXml"
-  | "freeze"
-  | "eject"
-  | "detach"
-  | "myProfile"
-  | "friends"
-  | "groups"
-  | "hoverHeight"
-  | "editShape"
-  | "editSkin"
-  | "editClothing"
-  | "editAttachments";
+  | "touch" | "sit" | "sitSelf" | "friend" | "inspect" | "zoom" | "hud" | "edit" | "delete"
+  | "build" | "terraform" | "teleport" | "appearance" | "poseStand" | "standUp" | "snapshot"
+  | "aboutLand" | "more" | "takeCopy" | "returnObject" | "derender" | "blacklist"
+  | "textureRefresh" | "resetSkeleton" | "editPbr" | "saveBackup" | "saveCollada" | "dumpXml"
+  | "freeze" | "eject" | "detach" | "myProfile" | "friends" | "groups" | "hoverHeight"
+  | "editShape" | "editSkin" | "editClothing" | "editAttachments"
+  | "empty-1" | "empty-2" | "empty-3" | "empty-4" | "empty-5" | "empty-6" | "empty-7" | "empty-8"
+  | "takeOff" | "clothes" | "hudMenu" | "detachMenu" | "detachAll" | "drop" | "scriptInfo"
+  | "gestures" | "textures" | "mute" | "goTo" | "report" | "add" | "pay" | "im"
+  | "giveCard" | "inviteGroup" | "faceTowards" | "muteText" | "muteVoice" | "derenderMenu"
+  | "saveAs" | "inventory" | "showOriginal" | "addFavorite" | "removeFavorite"
+  | "display" | "displayNormal" | "displayNever" | "displayFully" | "resetMenu"
+  | "takeMenu" | "takeCopySeparate" | "takeCombined" | "takeSeparate" | "attachMenu"
+  | "attachHud" | "wear" | "open" | "buy" | "buyPass" | "buyLand" | "muteParticle"
+  | "call" | "muteParticleOwner";
 
 export interface PieSectorSpec {
   id: PieActionId;
   label: string;
   creatorOnly?: boolean;
+  separator?: boolean;
+  children?: PieSectorSpec[];
 }
 
-export function isPieSectorLocked(
-  sector: PieSectorSpec,
-  role: UserRole,
-  landOwnerModeActive = false,
-): boolean {
+const EMPTY = (id: PieActionId): PieSectorSpec => ({ id, label: "", separator: true });
+
+export function isPieSectorLocked(sector: PieSectorSpec, role: UserRole, landOwnerModeActive = false): boolean {
+  if (sector.separator) return true;
   if (!sector.creatorOnly || role === "creator") return false;
   return !(landOwnerModeActive && sector.id === "terraform");
 }
 
-/** Firestorm-style radial menus separated by hit target. */
-export type PieTargetType = "object" | "terrain" | "self" | "avatar_other" | "attachment_self";
+const sector = (id: PieActionId, label: string, children?: PieSectorSpec[], creatorOnly = false): PieSectorSpec => ({
+  id, label, ...(children ? { children } : {}), ...(creatorOnly ? { creatorOnly: true } : {}),
+});
+const blanks = (count: number): PieSectorSpec[] => Array.from({ length: count }, (_, i) => EMPTY(("empty-" + (i + 1)) as PieActionId));
 
-export function getPieSectors(targetType: PieTargetType): PieSectorSpec[] {
-  if (targetType === "object") {
-    return [
-      { id: "touch", label: "Touch" },
-      { id: "sit", label: "Sit Here" },
-      { id: "hud", label: "Take" },
-      { id: "zoom", label: "Zoom In" },
-      { id: "inspect", label: "Inspect" },
-      { id: "edit", label: "Edit", creatorOnly: true },
-      { id: "delete", label: "Delete", creatorOnly: true },
-      { id: "more", label: "More >" },
-    ];
-  }
-  if (targetType === "self") {
-    return [
-      { id: "appearance", label: "Appearance" },
-      { id: "sit", label: "Sit Down" },
-      { id: "resetSkeleton", label: "Reset Skeleton & Animations" },
-      { id: "myProfile", label: "My Profile" },
-      { id: "friends", label: "My Friends" },
-      { id: "groups", label: "My Groups" },
-      { id: "zoom", label: "Zoom In" },
-      { id: "inspect", label: "Inspect" },
-      { id: "textureRefresh", label: "Refresh Textures" },
-    ];
-  }
-  if (targetType === "avatar_other") {
-    return [
-      { id: "inspect", label: "Profile" },
-      { id: "friend", label: "Offer Friendship" },
-      { id: "zoom", label: "Zoom In" },
-      { id: "derender", label: "Derender" },
-      { id: "blacklist", label: "Blacklist" },
-      { id: "freeze", label: "Freeze", creatorOnly: true },
-      { id: "eject", label: "Eject", creatorOnly: true },
-      { id: "more", label: "More >" },
-    ];
-  }
-  if (targetType === "attachment_self") {
-    return [
-      { id: "detach", label: "Detach" },
-      { id: "edit", label: "Edit" },
-      { id: "touch", label: "Touch" },
-      { id: "appearance", label: "Appearance" },
-      { id: "resetSkeleton", label: "Reset Skeleton & Animations" },
-      { id: "myProfile", label: "My Profile" },
-      { id: "friends", label: "My Friends" },
-      { id: "groups", label: "My Groups" },
-      { id: "zoom", label: "Zoom In" },
-      { id: "inspect", label: "Inspect" },
-      { id: "textureRefresh", label: "Refresh Textures" },
-    ];
-  }
+const appearanceSectors: PieSectorSpec[] = [
+  sector("hoverHeight", "Hover Height"), sector("editShape", "Edit Shape"),
+  sector("editSkin", "Edit Skin"), sector("editClothing", "Clothing"),
+  sector("editAttachments", "Attachment"), ...blanks(3),
+];
+const clothesSectors: PieSectorSpec[] = [
+  sector("editClothing", "Shirt"), sector("editClothing", "Pants"), sector("editClothing", "Shoes"),
+  sector("editClothing", "Socks"), sector("editClothing", "Jacket"), sector("editClothing", "Gloves"),
+  sector("editClothing", "All Clothes"), sector("editClothing", "Tattoo"),
+];
+const detachSectors: PieSectorSpec[] = [
+  sector("detach", "Head"), sector("detach", "Chest"), sector("detach", "Left Hand"),
+  sector("detach", "Right Hand"), sector("detach", "Left Foot"), sector("detach", "Right Foot"),
+  sector("detach", "HUD"), sector("detachAll", "Detach All"),
+];
+const derenderSectors: PieSectorSpec[] = [sector("derender", "Temporary"), sector("blacklist", "Blacklist"), ...blanks(6)];
+const saveAsSectors: PieSectorSpec[] = [sector("saveBackup", "Backup"), sector("saveCollada", "Collada"), ...blanks(6)];
+const inventorySectors: PieSectorSpec[] = [
+  sector("addFavorite", "Add Favorite"), sector("removeFavorite", "Remove Favorite"),
+  sector("showOriginal", "Show Original"), ...blanks(5),
+];
+const displaySectors: PieSectorSpec[] = [
+  sector("displayNormal", "Normally"), sector("displayNever", "Never"), sector("displayFully", "Fully"), ...blanks(5),
+];
+const resetSectors: PieSectorSpec[] = [sector("resetSkeleton", "Skeleton"), sector("textureRefresh", "Tex Refresh"), ...blanks(6)];
+
+const avatarOtherMore: PieSectorSpec[] = [
+  sector("freeze", "Freeze", undefined, true), sector("giveCard", "Give Card"),
+  sector("inviteGroup", "Invite to Group"), sector("faceTowards", "Face Towards"),
+  sector("eject", "Eject", undefined, true), sector("derenderMenu", "Derender >", derenderSectors),
+  sector("more", "More >", [
+    sector("textures", "Textures"), sector("scriptInfo", "Script Info"), sector("call", "Call"),
+    sector("zoom", "Zoom In"), sector("textureRefresh", "Tex Refresh"),
+    sector("resetMenu", "Reset >", resetSectors), sector("display", "Display >", displaySectors), EMPTY("empty-1"),
+  ]),
+  EMPTY("empty-1"),
+];
+const objectMore: PieSectorSpec[] = [
+  sector("delete", "Delete", undefined, true), sector("wear", "Wear"), sector("takeCopy", "Take Copy"),
+  sector("attachHud", "Attach HUD >", [sector("wear", "Center 2"), sector("wear", "Top Right"), sector("wear", "Bottom"), ...blanks(5)]),
+  sector("attachMenu", "Attach >", [
+    sector("wear", "Head"), sector("wear", "Chest"), sector("wear", "Left Hand"), sector("wear", "Right Hand"),
+    sector("wear", "Left Foot"), sector("wear", "Right Foot"), sector("wear", "HUD"), sector("wear", "More…"),
+  ]),
+  sector("returnObject", "Return", undefined, true), sector("edit", "Edit", undefined, true),
+  sector("more", "More >", [
+    sector("resetMenu", "Reset >", resetSectors), sector("derenderMenu", "Derender >", derenderSectors),
+    sector("report", "Report"), sector("saveAs", "Save as >", saveAsSectors),
+    sector("display", "Display >", displaySectors), sector("scriptInfo", "Scripts / Script Info"),
+    sector("inspect", "Inspect"), EMPTY("empty-1"),
+  ]),
+];
+const attachmentSelfMore: PieSectorSpec[] = [
+  sector("textureRefresh", "Tex Refresh"), sector("scriptInfo", "Script Info"), sector("touch", "Touch"),
+  sector("derenderMenu", "Derender >", derenderSectors), sector("saveAs", "Save as >", saveAsSectors),
+  sector("inventory", "Inventory >", inventorySectors), sector("inspect", "Inspect", [sector("inspect", "Inspect"), sector("textures", "Textures"), ...blanks(6)]), sector("editPbr", "Edit PBR Material"),
+];
+
+export type PieTargetType = "object" | "terrain" | "self" | "avatar_other" | "attachment_self" | "attachment_other" | "mute_particle";
+export interface PieMenuState { isSitting?: boolean; }
+
+/** Eight fixed 45-degree slots; blank sectors preserve Firestorm direction memory. */
+export function getPieSectors(targetType: PieTargetType, state: PieMenuState = {}): PieSectorSpec[] {
+  const sitSector = state.isSitting
+    ? sector("standUp", "Stand Up")
+    : sector(targetType === "self" ? "sitSelf" : "sit", targetType === "self" ? "Sit Down" : "Sit Here");
+
+  if (targetType === "self") return [
+    sector("myProfile", "Profile"), sector("groups", "Groups"),
+    sector("takeOff", "Take Off >", [
+      sector("clothes", "Clothes >", clothesSectors),
+      sector("hudMenu", "HUD >", blanks(8)),
+      sector("detachMenu", "Detach >", detachSectors),
+      ...blanks(4), sector("detachAll", "Detach All"),
+    ]),
+    sitSector, sector("scriptInfo", "Script Info"), sector("gestures", "Gestures"),
+    sector("appearance", "Appearance >", appearanceSectors), sector("textures", "Textures"),
+  ];
+  if (targetType === "attachment_self") return [
+    sector("myProfile", "Profile"), sector("drop", "Drop"), sector("more", "More >", attachmentSelfMore),
+    sitSector, sector("detach", "Detach"), sector("gestures", "Gestures"),
+    sector("appearance", "Appearance >", appearanceSectors), sector("edit", "Edit", undefined, true),
+  ];
+  if (targetType === "avatar_other") return [
+    sector("inspect", "Profile"),
+    sector("mute", "Mute >", [sector("muteVoice", "Mute Voice"), sector("muteText", "Mute Text"), ...blanks(6)]),
+    sector("goTo", "Go to"), sector("report", "Report"),
+    sector("add", "Add >", [sector("friend", "As Friend"), sector("inviteGroup", "To Set"), ...blanks(6)]),
+    sector("pay", "Pay"), sector("more", "More >", avatarOtherMore), sector("im", "IM"),
+  ];
+  if (targetType === "attachment_other") return [
+    sector("inspect", "Profile"),
+    sector("mute", "Mute >", [sector("muteVoice", "Mute Voice"), sector("muteText", "Mute Text"), ...blanks(6)]),
+    sector("goTo", "Go to"), sector("report", "Report"),
+    sector("add", "Add >", [sector("friend", "As Friend"), sector("inviteGroup", "To Set"), ...blanks(6)]),
+    sector("pay", "Pay"),
+    sector("more", "More >", [
+      ...avatarOtherMore.slice(0, 5), sector("inspect", "Inspect"),
+      sector("derenderMenu", "Derender >", derenderSectors), EMPTY("empty-1"),
+    ]),
+    sector("im", "IM"),
+  ];
+  if (targetType === "object") return [
+    sector("open", "Open"), sector("build", "Create", undefined, true), sector("touch", "Touch"), sitSector,
+    sector("buy", "Buy"),
+    sector("takeMenu", "Take >", [
+      sector("hud", "Take"), sector("takeCopy", "Take Copy"), sector("takeCombined", "Take: Combined"),
+      sector("takeSeparate", "Take: Separately"), ...blanks(4),
+    ]),
+    sector("pay", "Pay"), sector("more", "More >", objectMore),
+  ];
+  if (targetType === "mute_particle") return [
+    sector("muteParticle", "Mute Particle Owner"), ...blanks(7),
+  ];
   return [
-    { id: "teleport", label: "Go Here" },
-    { id: "sit", label: "Sit Here" },
-    { id: "zoom", label: "Zoom In" },
-    { id: "aboutLand", label: "About Land" },
-    { id: "snapshot", label: "Snapshot" },
-    { id: "terraform", label: "Edit Terrain", creatorOnly: true },
-    { id: "build", label: "Create", creatorOnly: true },
-    { id: "more", label: "More >" },
+    sector("aboutLand", "About Land"), sector("build", "Create", undefined, true),
+    sector("teleport", "Go Here"), sector("sit", "Sit Here"), sector("muteParticle", "Mute Part. Own."),
+    sector("buyPass", "Buy Pass"), sector("terraform", "Edit Terrain", undefined, true),
+    sector("buyLand", "Buy This Land"),
   ];
 }
 
-/** Context-sensitive More submenu. Never show object inventory/export commands on avatars or land. */
 export function getPieMoreSectors(targetType: PieTargetType): PieSectorSpec[] {
-  if (targetType === "object") {
-    return [
-      { id: "hud", label: "Take" },
-      { id: "takeCopy", label: "Take Copy" },
-      { id: "returnObject", label: "Return", creatorOnly: true },
-      { id: "editPbr", label: "Edit PBR Material" },
-      { id: "textureRefresh", label: "Texture Refresh" },
-      { id: "saveBackup", label: "Save as Backup" },
-      { id: "saveCollada", label: "Save as Collada" },
-      { id: "dumpXml", label: "Dump XML" },
-    ];
+  return getPieSectors(targetType).find((item) => item.id === "more")?.children ?? [];
+}
+
+/** Resolve nested radial menus through a parent path; the schema supports up to four levels. */
+export function getPieSubmenuSectors(targetType: PieTargetType, path: readonly PieActionId[]): PieSectorSpec[] {
+  let sectors = getPieSectors(targetType);
+  for (const id of path) {
+    const parent = sectors.find((item) => item.id === id);
+    if (!parent?.children) return [];
+    sectors = parent.children;
   }
-  if (targetType === "attachment_self") {
-    return [
-      { id: "takeCopy", label: "Detach / Take Copy" },
-      { id: "textureRefresh", label: "Texture Refresh" },
-      { id: "resetSkeleton", label: "Reset Skeleton" },
-      { id: "editPbr", label: "Edit PBR Material" },
-      { id: "saveBackup", label: "Save as Backup" },
-      { id: "saveCollada", label: "Save as Collada" },
-      { id: "dumpXml", label: "Dump XML" },
-    ];
-  }
-  if (targetType === "self") {
-    return [
-      { id: "hoverHeight", label: "Hover Height" },
-      { id: "editShape", label: "Edit Shape" },
-      { id: "editSkin", label: "Edit Skin" },
-      { id: "editClothing", label: "Clothing" },
-      { id: "editAttachments", label: "Attachment" },
-    ];
-  }
-  if (targetType === "avatar_other") {
-    return [
-      { id: "inspect", label: "Profile" },
-      { id: "zoom", label: "Zoom In" },
-      { id: "derender", label: "Derender" },
-      { id: "blacklist", label: "Blacklist" },
-      { id: "freeze", label: "Freeze", creatorOnly: true },
-      { id: "eject", label: "Eject", creatorOnly: true },
-    ];
-  }
-  return [
-    { id: "aboutLand", label: "About Land" },
-    { id: "snapshot", label: "Snapshot" },
-    { id: "teleport", label: "Go Here" },
-  ];
+  return sectors;
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t } from "../i18n";
 import type { CustomSimRecord } from "../services/customSimsStore";
 import { recordSceneStorageUploadBytes } from "../services/sceneBillingStore";
 import {
@@ -158,9 +159,9 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
       >
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <div>
-            <h2 style={{ margin: "0 0 4px", fontSize: 16 }}>⚡ 双轨自适应渲染管线（桌面高配 / 移动流畅）</h2>
+            <h2 style={{ margin: "0 0 4px", fontSize: 16 }}>{t("⚡ 双轨自适应渲染管线（桌面高配 / 移动流畅）")}</h2>
             <p style={{ margin: 0, fontSize: 12, color: "#94a3b8" }}>
-              自动识别桌面与手机硬件，动态调节地形细分、草甸/竹林实例密度、阴影分辨率与 KTX2/Draco 硬件压缩。
+              {t("自动识别桌面与手机硬件，动态调节地形细分、草甸/竹林实例密度、阴影分辨率与 KTX2/Draco 硬件压缩。")}
             </p>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>

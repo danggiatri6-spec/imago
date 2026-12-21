@@ -170,7 +170,7 @@ export default function App() {
   useEffect(() => {
     setCurrentAppLanguage(language);
     saveAppLanguage(language);
-    document.documentElement.lang = language;
+    document.documentElement.lang = language === "en" ? "en" : "zh-CN";
   }, [language]);
   const handleCaptureWorldScreenshot = useCallback((worldId: string, dataUrl: string) => {
     setCapturedThumbs((prev) => ({ ...prev, [worldId]: dataUrl }));
@@ -589,12 +589,12 @@ export default function App() {
         <a className="brand" href="/" aria-label="InRealm home">
           <InRealmLogo size={28} tone="dark" />
         </a>
-        <nav aria-label={language === "zh-CN" ? "主导航" : "Main navigation"}>
-          <a href="#discover">{language === "zh-CN" ? "探索世界" : "Discover"}</a>
-          <a href="#sellers">{language === "zh-CN" ? "Second Life 卖家展厅" : "SL Sellers"}</a>
-          <a href="#creators">{language === "zh-CN" ? "创作者" : "Creators"}</a>
-          <a href="#about">{language === "zh-CN" ? "关于" : "About"}</a>
-          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>管理后台</button>}
+        <nav aria-label={t("Main navigation")}>
+          <a href="#discover">{t("Discover")}</a>
+          <a href="#sellers">{t("SL Sellers")}</a>
+          <a href="#creators">{t("Creators")}</a>
+          <a href="#about">{t("About")}</a>
+          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>{t("Admin Console")}</button>}
           <button
             type="button"
             className="primary"
@@ -612,25 +612,26 @@ export default function App() {
               }
             }}
           >
-            ✨ 创造
+            {t("✨ Create")}
           </button>
         </nav>
         <select
           className="filter language-select"
-          aria-label={language === "zh-CN" ? "界面语言" : "Interface language"}
+          aria-label={t("Interface language")}
           value={language}
           onChange={(event) => { const next = event.target.value as AppLanguage; setCurrentAppLanguage(next); setLanguage(next); }}
         >
-          <option value="en">English</option>
+          <option value="bi">简体中文 / English</option>
           <option value="zh-CN">简体中文</option>
+          <option value="en">English</option>
         </select>
         {sessionUser ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="muted">
-              {sessionUser.displayName} · {sessionUser.role === "admin" ? "管理员" : sessionUser.role === "creator" ? "创作者" : "探索者"}
+              {sessionUser.displayName} · {sessionUser.role === "admin" ? t("Admin") : sessionUser.role === "creator" ? t("Creators") : t("Explorer")}
             </span>
             <button type="button" className="connect" onClick={handleSignOut}>
-              退出登录
+              {t("Log out")}
             </button>
           </div>
         ) : (
@@ -772,7 +773,7 @@ export default function App() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("Search by name, tag, or description")}
           />
-          <div className="filters" aria-label={language === "zh-CN" ? "按类别筛选" : "Filter by category"}>
+          <div className="filters" aria-label={t("Filter by category")}>
             {WORLD_CATEGORIES.map((item) => (
               <button
                 type="button"
@@ -792,7 +793,7 @@ export default function App() {
                   onClick={() => setMyScenesOnly((v) => !v)}
                   aria-pressed={myScenesOnly}
                 >
-                  我的场景
+                  {t("My Scenes")}
                 </button>
                 <button
                   type="button"
@@ -800,7 +801,7 @@ export default function App() {
                   style={{ padding: "7px 14px", fontSize: 12 }}
                   onClick={() => setCreateSceneOpen(true)}
                 >
-                  + 创建新场景
+                  + {t("Create New Scene")}
                 </button>
               </>
             )}
@@ -811,9 +812,7 @@ export default function App() {
           <div className="api-notice" role="alert">
             <span>
               {allSpaces.length > 0
-                ? language === "zh-CN"
-                  ? "当前展示缓存世界列表，部分实时状态暂不可用。"
-                  : "Showing cached worlds; live directory status is temporarily unavailable."
+                ? t("Showing cached worlds; live directory status is temporarily unavailable.")
                 : apiErrorMessage ?? t("Could not load live worlds.")}
             </span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
@@ -823,7 +822,7 @@ export default function App() {
         )}
 
         <p className="muted" role="status">
-          {language === "zh-CN" ? `显示 ${filteredSpaces.length} 个世界` : `${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown`}
+          {language === "bi" ? `显示 ${filteredSpaces.length} 个世界 / ${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown` : language === "zh-CN" ? `显示 ${filteredSpaces.length} 个世界` : `${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown`}
         </p>
 
         <div className="space-grid" aria-live="polite">

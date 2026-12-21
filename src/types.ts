@@ -36,6 +36,8 @@ export type AvatarGesturePreset =
   | "pout"
   | "dance"
   | "sit"
+  | "crouch"
+  | "hover"
   | "jump-charge"
   | "jump"
   | "fly";
