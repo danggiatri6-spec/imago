@@ -20,12 +20,11 @@ import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
   loadRegisteredAccounts,
-  updateLocalAccountRole,
   type RegisteredAccountRecord,
 } from "../services/localAuthStore";
-import { isAdminRole, isSuperAdminRole, type TrustedSessionUser } from "../services/platformSession";
-import { fetchCurrentUser, loginAccount, logoutAccount } from "../services/worldApi";
-import { hydrateVaultFromIndexedDb } from "../services/localVaultSync";
+import type { TrustedSessionUser } from "../services/platformSession";
+import { fetchAdminUsers, fetchCurrentUser, loginAccount, logoutAccount, updateAdminUser, type AdminUserSummary } from "../services/worldApi";
+ 
 import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
@@ -40,6 +39,7 @@ type AdminTab = "sims" | "billing" | "pipeline" | "oar" | "accounts" | "backup";
 export function AdminConsoleApp() {
   const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(null);
   const [accounts, setAccounts] = useState<RegisteredAccountRecord[]>(() => loadRegisteredAccounts());
+  const [serverUsers, setServerUsers] = useState<AdminUserSummary[]>([]);
   const [authChecking, setAuthChecking] = useState(true);
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => loadCustomSims());
   const [activeTab, setActiveTab] = useState<AdminTab>("sims");
@@ -47,7 +47,7 @@ export function AdminConsoleApp() {
   const [storedOarArchives, setStoredOarArchives] = useState<StoredOpenSimOarSummary[]>([]);
 
   // Auth form state
-  const [authMode] = useState<"login">("login");
+ 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
@@ -122,6 +122,7 @@ export function AdminConsoleApp() {
         friendIds: [],
         authenticatedAtIso: new Date().toISOString(),
       });
+      void fetchAdminUsers().then(setServerUsers).catch((error) => setNotice(error instanceof Error ? error.message : "无法加载服务器账号列表"));
     }).catch(() => {
       if (alive) setAdminUser(null);
     }).finally(() => {
@@ -150,6 +151,7 @@ export function AdminConsoleApp() {
       });
       setPassword("");
       refreshAll();
+      setServerUsers(await fetchAdminUsers());
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : "管理员登录失败");
     }
@@ -1058,72 +1060,32 @@ export function AdminConsoleApp() {
             )}
 
             {activeTab === "accounts" && (
-              <section
-                style={{
-                  padding: 18,
-                  borderRadius: 14,
-                  background: "rgba(15, 23, 42, 0.82)",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                }}
-              >
-                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>{t("账号与角色权限管理")}</h2>
-                {accounts.length === 0 ? (
-                  <p style={{ fontSize: 13, color: "#94a3b8" }}>当前本地暂无已注册账号。</p>
+              <section style={{ padding: 18, borderRadius: 14, background: "rgba(15, 23, 42, 0.82)", border: "1px solid rgba(148, 163, 184, 0.22)" }}>
+                <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>{t("服务器账号与角色权限管理")}</h2>
+                <p style={{ color: "#94a3b8", fontSize: 12, lineHeight: 1.6 }}>
+                  此列表来自后端管理 API。浏览器旧账号备份中的角色字段不再具有权限效力；管理员身份不能通过本地数据创建或提升。
+                </p>
+                {serverUsers.length === 0 ? (
+                  <p style={{ fontSize: 13, color: "#94a3b8" }}>服务器当前没有可显示的账号，或账号列表尚未加载。</p>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {accounts.map((acc) => (
-                      <div
-                        key={acc.userId}
-                        style={{
-                          padding: "10px 12px",
-                          borderRadius: 10,
-                          background: "rgba(30, 41, 59, 0.72)",
-                          border: "1px solid rgba(148, 163, 184, 0.18)",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          flexWrap: "wrap",
-                          gap: 8,
-                        }}
-                      >
+                    {serverUsers.map((user) => (
+                      <div key={user.id} style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(30, 41, 59, 0.72)", border: "1px solid rgba(148, 163, 184, 0.18)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                         <div>
-                          <strong style={{ color: "#f8fafc" }}>{acc.displayName}</strong>
-                          <span style={{ marginLeft: 8, fontSize: 12, color: "#94a3b8" }}>
-                            {acc.handle} {acc.email ? `· ${acc.email}` : ""}
-                          </span>
+                          <strong style={{ color: "#f8fafc" }}>{user.displayName}</strong>
+                          <span style={{ marginLeft: 8, fontSize: 12, color: "#94a3b8" }}>{user.email} · {user.effectiveRole} · {user.accountStatus}</span>
                         </div>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          {(["member", "creator", "admin", "super_admin"] as const).map((r) => {
-                            const hasSuper = accounts.some((a) => a.role === "super_admin");
-                            const canAssignSuper = isSuperAdminRole(adminUser.role) || !hasSuper;
-                            const disabled = r === "super_admin" && !canAssignSuper;
-                            return (
-                              <button
-                                key={r}
-                                type="button"
-                                disabled={disabled}
-                                className={acc.role === r ? "filter active" : "filter"}
-                                style={{ fontSize: 11, padding: "4px 8px", opacity: disabled ? 0.45 : 1 }}
-                                onClick={() => {
-                                  const nextAccounts = updateLocalAccountRole(acc.userId, r);
-                                  setAccounts(nextAccounts);
-                                  if (acc.userId === adminUser.userId) {
-                                    const refreshed = loadTrustedSession();
-                                    setAdminUser(refreshed && isAdminRole(refreshed.role) ? refreshed : null);
-                                  }
-                                  setNotice(`已将「${acc.displayName}」的角色更新为 ${r}`);
-                                }}
-                              >
-                                {r === "super_admin"
-                                  ? "👑 超级管理员"
-                                  : r === "admin"
-                                    ? "🛡️ 管理员"
-                                    : r === "creator"
-                                      ? "✨ 创作者"
-                                      : "🧭 探索者"}
-                              </button>
-                            );
-                          })}
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {(["player", "creator"] as const).map((role) => (
+                            <button key={role} type="button" className={user.accountRole === role ? "filter active" : "filter"} style={{ fontSize: 11, padding: "4px 8px" }} disabled={user.accountRole === "admin"} onClick={async () => {
+                              try { await updateAdminUser(user.id, { role }); setServerUsers(await fetchAdminUsers()); setNotice(`已将「${user.displayName}」的服务器角色更新为 ${role}`); }
+                              catch (error) { setNotice(error instanceof Error ? error.message : "更新账号角色失败"); }
+                            }}>{role === "creator" ? "创作者" : "玩家"}</button>
+                          ))}
+                          <button type="button" className="filter" style={{ fontSize: 11, padding: "4px 8px" }} disabled={user.accountRole === "admin"} onClick={async () => {
+                            try { await updateAdminUser(user.id, { status: user.accountStatus === "active" ? "suspended" : "active" }); setServerUsers(await fetchAdminUsers()); setNotice(`已更新「${user.displayName}」的账号状态`); }
+                            catch (error) { setNotice(error instanceof Error ? error.message : "更新账号状态失败"); }
+                          }}>{user.accountStatus === "active" ? "暂停账号" : "恢复账号"}</button>
                         </div>
                       </div>
                     ))}
