@@ -720,6 +720,12 @@ const translations: Record<string, string> = {
   "Exit Land Owner Mode": "退出土地所有者模式",
   "Sky & Ocean": "天空与海洋",
   "Second Life Sellers": "Second Life 卖家展厅",
+  "Admin Console": "管理后台",
+  "Admin": "管理员",
+  "Explorer": "探索者",
+  "✨ Create": "✨ 创造",
+  "My Scenes": "我的场景",
+  "Create New Scene": "创建新场景",
 };
 
 const bilingualChineseOverrides: Record<string, string> = {
