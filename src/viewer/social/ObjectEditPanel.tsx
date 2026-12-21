@@ -855,8 +855,33 @@ export function ObjectEditPanel({
                 <option value="torus">环面 Torus</option>
                 <option value="tree">树形 Tree</option>
                 <option value="grass">草形 Grass</option>
+                <option value="sculpt">雕塑体 Sculpted</option>
                 <option value="cone">圆锥 Cone</option>
               </select>
+              {item?.slPrimShape === "sculpt" && (
+                <label style={{ display: "flex", flexDirection: "column", gap: 3, color: "#cbd5e1" }}>
+                  Sculpt Map（RGB PNG）
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={!item}
+                    style={{ ...SL_INPUT_STYLE, padding: 4 }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file || !file.type.startsWith("image/")) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          onUpdate({ slPrimParams: { ...primParams, sculptMapDataUrl: reader.result } });
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                      e.currentTarget.value = "";
+                    }}
+                  />
+                  <span style={{ fontSize: 9, opacity: 0.75 }}>读取 RGB 顶点映射，生成本地雕塑网格；当前为 Imago 预览格式，尚非 OpenSim Sculpt UUID 上传。</span>
+                </label>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
                 {primNumberField("Path Cut · Begin", "pathCutBegin", 0, 0.99, 0.01, 0)}
                 {primNumberField("Path Cut · End", "pathCutEnd", 0.01, 1, 0.01, 1)}
