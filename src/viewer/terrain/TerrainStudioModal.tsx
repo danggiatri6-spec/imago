@@ -40,7 +40,7 @@ export interface TerrainStudioModalProps {
 
 const STUDIO_STORAGE_PREFIX = "inrealm_terrain_studio_v1_";
 const MAX_HISTORY_STEPS = 30;
-const GRID_RES = 129; // Crisp macro working resolution for 256/512/1024m
+const GRID_RES = 512; // 512×512 procedural generation and preview heightfield
 
 const STAMP_LABELS: Array<{ id: TerrainStampKind; label: string; icon: string }> = [
   { id: "mountain", label: "主峰", icon: "⛰" },
@@ -86,7 +86,9 @@ export function TerrainStudioModal({
 
   const [viewMode, setViewMode] = useState<StudioViewMode>("split");
   const [preset, setPreset] = useState<TerrainPreset>(initialPreset);
-  const [seed, setSeed] = useState(42);
+  const [seed, setSeed] = useState(20261221);
+  const [islandCount, setIslandCount] = useState(8);
+  const [mountainRangeCount, setMountainRangeCount] = useState(3);
   const [oceanPreview, setOceanPreview] = useState(initialOceanEnabled);
   const [seaLevel, setSeaLevel] = useState(0);
   const [slopeThresholdDeg, setSlopeThresholdDeg] = useState(35);
@@ -119,7 +121,7 @@ export function TerrainStudioModal({
   const [renderTick, setRenderTick] = useState(0);
   const [waterSystem, setWaterSystem] = useState<SceneWaterSystemState>(() => loadSceneWaterSystem(simId));
 
-  const baselineRef = useRef<Float32Array>(buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, 42));
+  const baselineRef = useRef<Float32Array>(buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, 20261221, 8, 3));
   const heightsRef = useRef<Float32Array>(new Float32Array(baselineRef.current));
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
@@ -161,7 +163,7 @@ export function TerrainStudioModal({
   // Load persisted studio heightfield if present
   useEffect(() => {
     if (!open) return;
-    const base = buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, seed);
+    const base = buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, seed, islandCount, mountainRangeCount);
     baselineRef.current = base;
     try {
       const raw = window.localStorage.getItem(`${STUDIO_STORAGE_PREFIX}${simId}`);
@@ -183,7 +185,7 @@ export function TerrainStudioModal({
     redoRef.current = [];
     setHistoryMeta({ undo: 0, redo: 0 });
     setRenderTick((t) => t + 1);
-  }, [open, simId, terrainSize, initialPreset, seed]);
+  }, [open, simId, terrainSize, initialPreset, seed, islandCount, mountainRangeCount]);
 
   // Keyboard shortcuts: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y / [ / ] / Esc
   useEffect(() => {
@@ -645,7 +647,7 @@ export function TerrainStudioModal({
             放弃改动
           </button>
           <button type="button" className="primary" style={{ fontSize: 12, padding: "6px 14px" }} onClick={handleSaveAndClose}>
-            保存并退出
+            应用地形并保存
           </button>
         </div>
       </header>
@@ -668,35 +670,54 @@ export function TerrainStudioModal({
         >
           <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>1. 宏观生成与高度图</div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <select
-                className="filter"
-                value={preset}
-                onChange={(e) => setPreset(e.target.value as TerrainPreset)}
-                style={{ flex: 1, fontSize: 11 }}
-              >
-                <option value="island">海岛</option>
-                <option value="flat-sandbox">平坦沙盒</option>
-                <option value="coastal-bay">海岸港湾</option>
-                <option value="alpine-valley">山林峡谷</option>
-              </select>
-              <button
-                type="button"
-                className="filter"
-                style={{ fontSize: 11 }}
-                onClick={() => {
-                  pushSnapshot();
-                  const nextSeed = seed + 17;
-                  setSeed(nextSeed);
-                  const next = buildPresetHeightfield(GRID_RES, terrainSize, preset, nextSeed);
-                  baselineRef.current = new Float32Array(next);
-                  heightsRef.current = next;
-                  setStatusNotice(`已按「${preset}」重新生成地形`);
-                  setRenderTick((t) => t + 1);
-                }}
-              >
-                重生成
-              </button>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", gap: 6 }}>
+                <select
+                  className="filter"
+                  value={preset}
+                  onChange={(e) => setPreset(e.target.value as TerrainPreset)}
+                  style={{ flex: 1, fontSize: 11 }}
+                >
+                  <option value="archipelago">群岛 Archipelago</option>
+                  <option value="island">单体海岛</option>
+                  <option value="flat-sandbox">平坦沙盒</option>
+                  <option value="coastal-bay">海岸港湾</option>
+                  <option value="alpine-valley">山林峡谷</option>
+                </select>
+                <button
+                  type="button"
+                  className="primary"
+                  style={{ fontSize: 11 }}
+                  onClick={() => {
+                    pushSnapshot();
+                    const next = buildPresetHeightfield(GRID_RES, terrainSize, preset, seed, islandCount, mountainRangeCount);
+                    baselineRef.current = new Float32Array(next);
+                    heightsRef.current = next;
+                    setStatusNotice(`预览已生成：${preset} · Seed ${seed} · ${islandCount}岛 / ${mountainRangeCount}山脉 · ${GRID_RES}²`);
+                    setRenderTick((t) => t + 1);
+                  }}
+                >
+                  生成预览
+                </button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                <label style={{ fontSize: 11, color: "#cbd5e1" }}>
+                  世界种子
+                  <input className="filter" type="number" value={seed} onChange={(e) => setSeed(Math.max(0, Math.floor(Number(e.target.value) || 0)))} style={{ width: "100%", marginTop: 4 }} />
+                </label>
+                <label style={{ fontSize: 11, color: "#cbd5e1" }}>
+                  分辨率
+                  <input className="filter" value="512 × 512" readOnly style={{ width: "100%", marginTop: 4 }} />
+                </label>
+                <label style={{ fontSize: 11, color: "#cbd5e1" }}>
+                  海岛数量：{islandCount}
+                  <input type="range" min={1} max={20} value={islandCount} onChange={(e) => setIslandCount(Number(e.target.value))} style={{ width: "100%" }} />
+                </label>
+                <label style={{ fontSize: 11, color: "#cbd5e1" }}>
+                  山脉数量：{mountainRangeCount}
+                  <input type="range" min={0} max={8} value={mountainRangeCount} onChange={(e) => setMountainRangeCount(Number(e.target.value))} style={{ width: "100%" }} />
+                </label>
+              </div>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => importInputRef.current?.click()}>
