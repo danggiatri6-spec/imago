@@ -491,6 +491,7 @@ export function ObjectEditPanel({
               >
                 <option value="world">{t("世界")}</option>
                 <option value="local">{t("本地")}</option>
+                <option value="reference">{t("参考网格")}</option>
               </select>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, marginTop: 2 }}>
