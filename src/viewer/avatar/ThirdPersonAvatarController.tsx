@@ -104,7 +104,8 @@ export function ThirdPersonAvatarController({
   const verticalVelocityRef = useRef(0);
   const landingUntilRef = useRef(0);
   const [flightGesture, setFlightGesture] = useState<AvatarGesturePreset | null>(null);
-  const [standVariant, setStandVariant] = useState(0);\n  const nextStandAtRef = useRef(0);
+  const [standVariant, setStandVariant] = useState(0);
+  const nextStandAtRef = useRef(0);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
 
   const forwardVec = useRef(new THREE.Vector3());
@@ -166,6 +167,16 @@ export function ThirdPersonAvatarController({
     if (!active) return;
     const clampedDelta = Math.min(delta, 0.1);
     const input = inputRef.current;
+    if (locomotionGesture === "idle" && flightPhaseRef.current === "grounded") {
+      if (nextStandAtRef.current === 0) {
+        nextStandAtRef.current = _.clock.elapsedTime + 8 + Math.random() * 8;
+      } else if (_.clock.elapsedTime >= nextStandAtRef.current) {
+        setStandVariant((current) => chooseNextStandIndex(current));
+        nextStandAtRef.current = _.clock.elapsedTime + 8 + Math.random() * 8;
+      }
+    } else {
+      nextStandAtRef.current = _.clock.elapsedTime + 8 + Math.random() * 8;
+    }
 
     if (input.turnLeft) yawRef.current += TURN_SPEED * clampedDelta;
     if (input.turnRight) yawRef.current -= TURN_SPEED * clampedDelta;
@@ -303,6 +314,7 @@ export function ThirdPersonAvatarController({
         gesture={activeGesture}
         expression={expression}
         reducedMotion={reducedMotion}
+        standVariant={standVariant}
         onMetaLoaded={onMetaLoaded}
         onStateChange={onVrmStateChange}
         onVrmaStateChange={onVrmaStateChange}
