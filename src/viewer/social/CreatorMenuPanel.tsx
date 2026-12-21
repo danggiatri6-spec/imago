@@ -391,7 +391,7 @@ export function CreatorMenuPanel({
                     style={{ fontSize: 11, padding: "4px 8px" }}
                     onClick={() => onPlaceImportedAsset(asset)}
                   >
-                    摆放
+                    {t("Place")}
                   </button>
                   <button
                     type="button"
@@ -447,7 +447,7 @@ export function CreatorMenuPanel({
                     style={{ fontSize: 11, padding: "3px 7px" }}
                     onClick={() => onSelectPlacedObject(obj.instanceId)}
                   >
-                    编辑
+                    {t("Edit")}
                   </button>
                   <button
                     type="button"
@@ -455,7 +455,7 @@ export function CreatorMenuPanel({
                     style={{ fontSize: 11, padding: "3px 7px" }}
                     onClick={() => onRemovePlacedObject(obj.instanceId)}
                   >
-                    收回
+                    {t("Remove")}
                   </button>
                 </div>
               </div>
