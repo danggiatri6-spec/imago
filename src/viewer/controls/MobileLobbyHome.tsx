@@ -150,7 +150,7 @@ export function MobileLobbyHome({
           className="vrc-lobby-login-pill"
           onClick={() => onPlayEnterWorld()}
         >
-          进入 3D
+          {t("Enter 3D")}
         </button>
       </header>
 
@@ -167,7 +167,7 @@ export function MobileLobbyHome({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, opacity: 0.85 }}>
                 <strong>{t("Recent Messages (IM)")}</strong>
                 <button type="button" className="vrc-lobby-login-pill" style={{ padding: "3px 10px", fontSize: 11 }} onClick={() => setTab("messages")}>
-                  全部消息 {totalUnreadIm > 0 ? `(${totalUnreadIm})` : ""}
+                  {t("All messages")} {totalUnreadIm > 0 ? `(${totalUnreadIm})` : ""}
                 </button>
               </div>
               {imThreads.slice(0, 3).map((t) => (
@@ -403,7 +403,7 @@ export function MobileLobbyHome({
           onClick={() => setTab("home")}
         >
           <span className="vrc-lobby-nav-icon">🏠</span>
-          <small>{t("世界")}</small>
+          <small>{t("World")}</small>
         </button>
         <button
           type="button"
