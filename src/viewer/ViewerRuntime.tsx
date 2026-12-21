@@ -447,6 +447,7 @@ export function ViewerRuntime({
     waterLevelY: manifest.water?.levelY ?? DEFAULT_ENVIRONMENT_SETTINGS.waterLevelY,
     ...(initialPrefs?.envSettingsByWorld?.[worldId] ?? (worldId.startsWith("sim-") ? {} : (initialPrefs?.envSettings ?? {}))),
   }));
+  const waterModeBeforeHideRef = useRef<EnvironmentSettings["waterMode"]>(manifest.water?.mode ?? "ocean");
   const [envPanelOpen, setEnvPanelOpen] = useState(false);
   const [customEnvPresets, setCustomEnvPresets] = useState<SavedCustomEnvironmentPreset[]>(
     loadSavedEnvironmentPresets,
@@ -5397,10 +5398,16 @@ export function ViewerRuntime({
             onCreateLightObject={handleCreateLightObject}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
-            onChangeHideWater={(hidden) => setEnvSettings((previous) => ({
-              ...previous,
-              waterMode: hidden ? "off" : previous.waterMode === "off" ? (manifest.water?.mode ?? "ocean") : previous.waterMode,
-            }))}
+            onChangeHideWater={(hidden) => setEnvSettings((previous) => {
+              if (hidden) {
+                if (previous.waterMode !== "off") waterModeBeforeHideRef.current = previous.waterMode;
+                return { ...previous, waterMode: "off" };
+              }
+              return {
+                ...previous,
+                waterMode: previous.waterMode === "off" ? waterModeBeforeHideRef.current : previous.waterMode,
+              };
+            })}
             onOpenLandEditor={() => {
               setLandPanelOpen(true);
               setLandEditMode(true);
