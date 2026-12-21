@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
 import {
   getPieSectors,
@@ -59,6 +59,10 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
   const usePieMenu = useShowroomSelector((s) => s.usePieMenu);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [submenuPath, setSubmenuPath] = useState<PieActionId[]>([]);
+
+  useEffect(() => {
+    if (pieMenu.open) setSubmenuPath([]);
+  }, [pieMenu.open, pieMenu.targetId, pieMenu.targetType]);
 
   if (!pieMenu.open) return null;
 
