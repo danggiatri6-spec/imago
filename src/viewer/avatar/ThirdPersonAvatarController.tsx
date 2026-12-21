@@ -238,11 +238,9 @@ export function ThirdPersonAvatarController({
       landingUntilRef.current = Math.max(landingUntilRef.current, _.clock.elapsedTime + 0.45);
     }
     const nextFlightGesture: SlDefaultMotionState | null =
-      nextFlightPhase === "landing"
-        ? "land"
-        : landingUntilRef.current > _.clock.elapsedTime && !airborne
-          ? "soft-land"
-          : flightPhaseToDefaultMotion(nextFlightPhase);
+      nextFlightPhase === "landing" || (landingUntilRef.current > _.clock.elapsedTime && !airborne)
+        ? "soft-land"
+        : flightPhaseToDefaultMotion(nextFlightPhase);
     if (nextFlightGesture !== flightGesture) setFlightGesture(nextFlightGesture);
     if (!airborne && landingUntilRef.current <= _.clock.elapsedTime) {
       flightPhaseRef.current = "grounded";
