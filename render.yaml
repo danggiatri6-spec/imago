@@ -45,6 +45,11 @@ services:
         sync: false
       - key: IMAGO_S3_SECRET_ACCESS_KEY
         sync: false
+      # Required (fail-closed) for HMAC-SHA256 verification of X-InRealm-SL-* requests.
+      - key: IMAGO_INREALM_VIEWER_SECRET
+        sync: false
+      - key: IMAGO_INREALM_SHARE_URL
+        value: "https://inrealm.cc"
 
   - type: web
     name: imago-web
