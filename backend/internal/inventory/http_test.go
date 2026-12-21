@@ -45,3 +45,31 @@ func TestCanAttachToObject(t *testing.T) {
         t.Fatal("empty or invalid target object IDs must be rejected")
     }
 }
+
+
+func TestCanUpdateItemCannotUnlockNonModifiableItem(t *testing.T) {
+    item := Item{AllowModify: false, AllowCopy: true, AllowTransfer: true}
+    enabled := true
+    changedName := "Changed"
+    changedContent := "new content"
+    cases := []struct {
+        name string
+        input updateInput
+    }{
+        {name: "unlock modify", input: updateInput{AllowModify: &enabled}},
+        {name: "change copy permission", input: updateInput{AllowCopy: &enabled}},
+        {name: "change transfer permission", input: updateInput{AllowTransfer: &enabled}},
+        {name: "change name", input: updateInput{Name: &changedName}},
+        {name: "change content", input: updateInput{Content: &changedContent}},
+    }
+    for _, tc := range cases {
+        t.Run(tc.name, func(t *testing.T) {
+            if canUpdateItem(item, tc.input) {
+                t.Fatal("non-modifiable item accepted a protected update")
+            }
+        })
+    }
+    if !canUpdateItem(Item{AllowModify: true}, updateInput{AllowModify: &enabled}) {
+        t.Fatal("modifiable item should allow owner permission updates")
+    }
+}
