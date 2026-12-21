@@ -59,4 +59,12 @@ describe("shared EEP environment inheritance", () => {
     ];
     expect(interpolateDayCycle(frames, 1320).sunAzimuth).toBeCloseTo(0);
   });
+
+  it("interpolates hexadecimal environment colors", () => {
+    const frames = [
+      { id: "a", minute: 0, label: "A", settings: { sunColor: "#000000" } },
+      { id: "b", minute: 120, label: "B", settings: { sunColor: "#ffffff" } },
+    ];
+    expect(interpolateDayCycle(frames, 60).sunColor).toBe("#808080");
+  });
 });
