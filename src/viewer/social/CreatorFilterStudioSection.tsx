@@ -44,7 +44,7 @@ export function CreatorFilterStudioSection({
 }: CreatorFilterStudioSectionProps) {
   const [studioOpen, setStudioOpen] = useState(false);
   const [kind, setKind] = useState<CustomFilterKind>("world-shader");
-  const [name, setName] = useState("My Anime Airy Color Grade");
+  const [name, setName] = useState(() => t("My Anime Airy Color Grade"));
   const [price, setPrice] = useState(0);
   const [worldParams, setWorldParams] = useState<WorldShaderFilterParams>(() =>
     getWorldFilterTemplateParams("anime-clear"),
