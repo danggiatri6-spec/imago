@@ -53,3 +53,26 @@ export function subdivideSpaceParcel(spaceId: string, parcelId: string, options:
 export function joinSpaceParcels(spaceId: string, parcelId: string, otherParcelId: string, options: LandParcelApiOptions = {}): Promise<SpaceParcelsResponse> {
   return request<SpaceParcelsResponse>(`/spaces/${encodeURIComponent(spaceId)}/parcels/${encodeURIComponent(parcelId)}/join`, { ...options, method: "POST", body: { otherParcelId } });
 }
+
+export function addParcelAccessEntry(
+  spaceId: string,
+  parcelId: string,
+  userId: string,
+  accessType: "allow" | "ban",
+  reason = "",
+  options: LandParcelApiOptions = {},
+): Promise<SpaceParcelsResponse> {
+  return request<SpaceParcelsResponse>(`/spaces/${encodeURIComponent(spaceId)}/parcels/${encodeURIComponent(parcelId)}/access`, {
+    ...options, method: "POST", body: { userId, accessType, reason },
+  });
+}
+export function removeParcelAccessEntry(
+  spaceId: string,
+  parcelId: string,
+  userId: string,
+  options: LandParcelApiOptions = {},
+): Promise<SpaceParcelsResponse> {
+  return request<SpaceParcelsResponse>(`/spaces/${encodeURIComponent(spaceId)}/parcels/${encodeURIComponent(parcelId)}/access/${encodeURIComponent(userId)}`, {
+    ...options, method: "DELETE",
+  });
+}
