@@ -43,7 +43,8 @@ function parseTar(bytes: Uint8Array): Array<{ path: string; data: Uint8Array; ty
     if (header.every((b) => b === 0)) break;
     const name = readNullTerminated(header, 0, 100);
     const prefix = readNullTerminated(header, 345, 155);
-    const path = [prefix, name].filter(Boolean).join("/");
+    const rawPath = [prefix, name].filter(Boolean).join("/");
+    const path = rawPath.replace(/^\.\//, "");
     const size = readTarNumber(header, 124, 12);
     const type = String.fromCharCode(header[156] || 48);
     const dataStart = offset + TAR_BLOCK;
@@ -98,7 +99,7 @@ export async function readOpenSimOarFile(file: File): Promise<OpenSimOarPackage>
     .filter((entry) => /(^|\/)objects?\//i.test(entry.path) && entry.path.toLowerCase().endsWith(".xml"))
     .map((entry) => ({ path: entry.path, text: decodeUtf8(entry.data) }));
   const terrainFiles = tarEntries
-    .filter((entry) => /(^|\/)terrain\//i.test(entry.path) || /\.(r32|f32)$/i.test(entry.path))
+    .filter((entry) => /(^|\/)terrains?\//i.test(entry.path) || /\.(r32|f32)$/i.test(entry.path))
     .map((entry) => entry.path);
   const assetFiles = tarEntries
     .filter((entry) => /(^|\/)assets?\//i.test(entry.path))
