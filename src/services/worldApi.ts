@@ -65,18 +65,28 @@ export async function registerAccount(input: { email: string; password: string; 
 export async function loginAccount(email: string, password: string, options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { await authRequest<{ status: string }>("login", { email, password }, options); return fetchCurrentUser(options); }
 export async function logoutAccount(options: WorldApiRequestOptions = {}): Promise<void> { await authRequest<{ status: string }>("logout", {}, options); }
 export async function fetchCurrentUser(options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { return toSessionUser(await authRequest<BackendUser>("me", undefined, options)); }
-export async function fetchPublicWorlds(params: ListPublicWorldsParams = {}, options: WorldApiRequestOptions = {}): Promise<PaginatedWorldsResponse> {
-  const qs = new URLSearchParams({ visibility: "public" });
-  if (params.cursor) qs.set("cursor", params.cursor); if (params.limit) qs.set("limit", String(params.limit));
-  if (params.category && params.category !== "All") qs.set("category", params.category); if (params.search?.trim()) qs.set("search", params.search.trim());
-  const payload = await requestJson<{ data?: PaginatedWorldsResponse["data"]; nextCursor?: string | null }>(`/worlds?${qs.toString()}`, options);
-  return { data: Array.isArray(payload.data) ? payload.data : [], nextCursor: payload.nextCursor ?? null };
+// The Go backend currently exposes /api/v1/spaces (authenticated management)
+// and /api/v1/public/spaces/{slug} (single published-space lookup). It does not
+// expose the legacy /worlds, /creators, or /users/me/avatar catalogue contract.
+// Fail closed until a matching public discovery API is implemented; never turn
+// these missing endpoints into demo content in a configured production app.
+function unavailableCatalogueApi<T>(code: string, message: string): Promise<T> {
+  return Promise.reject(new WorldApiError({ statusCode: 501, code, message }));
 }
-export function fetchWorldDetail(id: string, options: WorldApiRequestOptions = {}): Promise<WorldDetail> { return requestJson<WorldDetail>(`/worlds/${encodeURIComponent(id)}`, options); }
-export async function fetchPublicCreators(options: WorldApiRequestOptions = {}): Promise<CreatorPublicSummary[]> { const payload = await requestJson<{ data?: CreatorPublicSummary[] }>("/creators", options); return Array.isArray(payload.data) ? payload.data : []; }
-export function fetchPublicCreator(id: string, options: WorldApiRequestOptions = {}): Promise<CreatorPublicSummary> { return requestJson<CreatorPublicSummary>(`/creators/${encodeURIComponent(id)}`, options); }
+
+export function fetchPublicWorlds(_params: ListPublicWorldsParams = {}, _options: WorldApiRequestOptions = {}): Promise<PaginatedWorldsResponse> {
+  return unavailableCatalogueApi("WORLD_CATALOGUE_NOT_IMPLEMENTED", "The server does not yet expose a public world catalogue. The browser will not substitute demo worlds.");
+}
+export function fetchWorldDetail(_id: string, _options: WorldApiRequestOptions = {}): Promise<WorldDetail> {
+  return unavailableCatalogueApi("WORLD_DETAIL_NOT_IMPLEMENTED", "The server does not yet expose the world scene-detail contract required by the viewer.");
+}
+export function fetchPublicCreators(_options: WorldApiRequestOptions = {}): Promise<CreatorPublicSummary[]> {
+  return unavailableCatalogueApi("CREATOR_DIRECTORY_NOT_IMPLEMENTED", "The server does not yet expose a public creator directory.");
+}
 export interface BoundAvatarProfile { id: string; ownerId: string; name: string; vrmAssetId?: string; vrmUrl?: string; vrmVersion?: "0.x" | "1.0" | "unknown"; thumbnailUrl?: string; }
-export async function fetchMyAvatar(options: WorldApiRequestOptions = {}): Promise<BoundAvatarProfile | null> { const payload = await requestJson<{ avatar?: BoundAvatarProfile | null }>("/users/me/avatar", options); return payload.avatar ?? null; }
+export function fetchMyAvatar(_options: WorldApiRequestOptions = {}): Promise<BoundAvatarProfile | null> {
+  return unavailableCatalogueApi("AVATAR_PROFILE_NOT_IMPLEMENTED", "The server does not yet expose the current user's avatar-profile endpoint.");
+}
 
 export interface AdminUserSummary {
   id: string; email: string; displayName: string; accountRole: "admin" | "creator" | "player";
