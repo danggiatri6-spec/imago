@@ -1179,6 +1179,8 @@ const translations: Record<string, string> = {
   "Direct Messages": "私聊",
   "Quick Menu Wings": "Quick Menu Wings",
   "Wings": "侧翼",
+  "WORLD Space": "WORLD 空间",
+  "Guest": "访客",
 };
 
 export function loadAppLanguage(): AppLanguage {
