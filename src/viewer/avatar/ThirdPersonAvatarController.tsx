@@ -21,6 +21,7 @@ import {
 } from "../physics/bounds";
 import type { AvatarAccessoryId, OutfitThemeId } from "./freeAvatarCatalogue";
 import { VrmAvatar } from "./VrmAvatar";
+import { flightPhaseToDefaultMotion, resolveSlFlightPhase } from "./core/slDefaultMotion";
 
 export interface ThirdPersonAvatarControllerProps {
   active: boolean;
@@ -44,7 +45,7 @@ export interface ThirdPersonAvatarControllerProps {
   onVrmaStateChange?: (state: AssetLoadState, clipName?: string, error?: string) => void;
 }
 
-type InputFlags = Record<Exclude<MovementAction, "interact">, boolean>;
+type InputFlags = Record<Exclude<MovementAction, "interact" | "flyUp" | "flyDown" | "toggleFly">, boolean>;
 
 function createEmptyInput(): InputFlags {
   return {
@@ -96,6 +97,11 @@ export function ThirdPersonAvatarController({
   const posRef = useRef<THREE.Vector3>(new THREE.Vector3(spawnPoint.x, spawnPoint.y, spawnPoint.z));
   const nearestRef = useRef<ScenePrimitiveSpec | null>(null);
   const [locomotionGesture, setLocomotionGesture] = useState<AvatarGesturePreset>("idle");
+  const flightEnabledRef = useRef(false);
+  const flightPhaseRef = useRef<import("./core/slDefaultMotion").SlFlightPhase>("grounded");
+  const verticalVelocityRef = useRef(0);
+  const landingUntilRef = useRef(0);
+  const [flightGesture, setFlightGesture] = useState<AvatarGesturePreset | null>(null);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
 
   const forwardVec = useRef(new THREE.Vector3());
@@ -118,17 +124,29 @@ export function ThirdPersonAvatarController({
         if (nearestRef.current) onInteract?.(nearestRef.current);
         return;
       }
+      if (action === "toggleFly") {
+        flightEnabledRef.current = !flightEnabledRef.current;
+        if (!flightEnabledRef.current && verticalVelocityRef.current > 0) verticalVelocityRef.current = 0;
+        return;
+      }
+      if (action === "flyUp" || action === "flyDown") {
+        event.preventDefault();
+        inputRef.current[action] = true;
+        return;
+      }
       inputRef.current[action] = true;
     };
 
     const handleKeyUp = (event: KeyboardEvent) => {
       const action = mapKeyCodeToAction(event.code);
-      if (!action || action === "interact") return;
+      if (!action || action === "interact" || action === "toggleFly") return;
       inputRef.current[action] = false;
     };
 
     const handleBlur = () => {
       inputRef.current = createEmptyInput();
+      flightEnabledRef.current = false;
+      verticalVelocityRef.current = 0;
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -176,10 +194,43 @@ export function ThirdPersonAvatarController({
       posRef.current.z = resolved.z;
     }
 
-    // Follow sculpted SL terrain elevation cleanly (wadeable in shallow water)
-    if (sampleGroundHeight) {
-      const groundY = Math.max(-0.55, sampleGroundHeight(posRef.current.x, posRef.current.z));
+    // SL flight: F toggles flight, Space ascends, C descends. Releasing the
+    // flight toggle applies gravity and transitions through a soft landing.
+    const groundY = sampleGroundHeight
+      ? Math.max(-0.55, sampleGroundHeight(posRef.current.x, posRef.current.z))
+      : spawnPoint.y;
+    if (flightEnabledRef.current) {
+      verticalVelocityRef.current = input.flyUp ? 2.8 : input.flyDown ? -2.8 : 0;
+      posRef.current.y += verticalVelocityRef.current * clampedDelta;
+    } else if (posRef.current.y > groundY + 0.025) {
+      verticalVelocityRef.current -= 9.8 * clampedDelta;
+      posRef.current.y = Math.max(groundY, posRef.current.y + verticalVelocityRef.current * clampedDelta);
+      if (posRef.current.y <= groundY + 0.001) verticalVelocityRef.current = 0;
+    } else {
       posRef.current.y += (groundY - posRef.current.y) * Math.min(1, clampedDelta * 14);
+      verticalVelocityRef.current = 0;
+    }
+
+    const airborne = flightEnabledRef.current || posRef.current.y > groundY + 0.04;
+    const nextFlightPhase = resolveSlFlightPhase({
+      airborne,
+      verticalVelocity: verticalVelocityRef.current,
+      verticalDisplacement: posRef.current.y - groundY,
+      horizontalSpeed: isMoving ? WALK_SPEED * (input.sprint ? SPRINT_MULTIPLIER : 1) : 0,
+      previousPhase: flightPhaseRef.current,
+    });
+    flightPhaseRef.current = nextFlightPhase;
+    if (nextFlightPhase === "landing") {
+      landingUntilRef.current = Math.max(landingUntilRef.current, _.clock.elapsedTime + 0.45);
+    }
+    const nextFlightGesture: AvatarGesturePreset | null =
+      nextFlightPhase === "landing" || (landingUntilRef.current > _.clock.elapsedTime && !airborne)
+        ? "soft-land"
+        : flightPhaseToDefaultMotion(nextFlightPhase) as AvatarGesturePreset | null;
+    if (nextFlightGesture !== flightGesture) setFlightGesture(nextFlightGesture);
+    if (!airborne && landingUntilRef.current <= _.clock.elapsedTime) {
+      flightPhaseRef.current = "grounded";
+      if (flightGesture !== null) setFlightGesture(null);
     }
 
     const nextLocomotion: AvatarGesturePreset = isMoving
@@ -223,7 +274,7 @@ export function ThirdPersonAvatarController({
   });
 
   const activeGesture: AvatarGesturePreset =
-    locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
+    flightGesture ?? (locomotionGesture !== "idle" ? locomotionGesture : manualGesture);
 
   return (
     <group
