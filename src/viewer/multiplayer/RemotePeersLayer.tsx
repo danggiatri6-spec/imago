@@ -111,11 +111,17 @@ export function RemotePeersLayer({
       (p) => p.spaceTier === spaceTier,
     );
     const rawCombined = [...liveCrossTab, ...animatedDemo];
+    const peerVisibility = showroomStore.getState();
     const combined = (
       spaceTier === "chatroom" && chatroomPolicy
         ? rawCombined.filter((p) => canEnterChatroom(chatroomPolicy, p.displayName).allowed)
         : rawCombined
-    ).slice(0, MAX_RENDERED_PEERS);
+    )
+      .filter((peer) =>
+        !peerVisibility.hiddenPeerIds.includes(peer.userId) &&
+        !peerVisibility.blacklistedPeerIds.includes(peer.userId)
+      )
+      .slice(0, MAX_RENDERED_PEERS);
 
     if (combined.length !== lastCountRef.current) {
       lastCountRef.current = combined.length;
