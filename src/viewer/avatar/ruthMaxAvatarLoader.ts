@@ -19,59 +19,10 @@ import {
   type AvatarStyleConfig,
 } from "./avatarStyleConverter";
 import { getOutfitTheme, type OutfitThemeId } from "./freeAvatarCatalogue";
+import { RUTH_MAX_GITHUB_REPO, RUTH_MAX_GITHUB_BRANCH, RUTH_MAX_GITHUB_URL, RUTH_MAX_LICENSE, RUTH_MAX_URI_PREFIX, RUTH_MAX_PRESETS, type RuthMaxPresetSpec, type RuthMaxVariant } from "./slAvatarCatalogue";
+export { RUTH_MAX_PRESETS } from "./slAvatarCatalogue";
+export type { RuthMaxPresetSpec, RuthMaxVariant } from "./slAvatarCatalogue";
 import { attachSLDualUvSystem, type SLDualUvController } from "./slDualUvSystem";
-
-export type RuthMaxVariant = "max" | "maxine" | "maxwell";
-
-export const RUTH_MAX_GITHUB_REPO = "RuthAndRoth/Max";
-export const RUTH_MAX_GITHUB_BRANCH = "master";
-export const RUTH_MAX_GITHUB_URL = "https://github.com/RuthAndRoth/Max";
-export const RUTH_MAX_LICENSE = "CC-BY-4.0 (RuthAndRoth Community / Linden Lab UV)";
-export const RUTH_MAX_URI_PREFIX = "ruth-max://";
-
-const REPO_TREE_API_URL = `https://api.github.com/repos/${RUTH_MAX_GITHUB_REPO}/git/trees/${RUTH_MAX_GITHUB_BRANCH}?recursive=1`;
-const REPO_TREE_CACHE_KEY = "world_ruth_max_repo_tree_v1";
-const REPO_TREE_TTL_MS = 12 * 60 * 60 * 1000;
-
-export interface RuthMaxPresetSpec {
-  id: RuthMaxVariant;
-  uri: string;
-  name: string;
-  labelZh: string;
-  description: string;
-  license: string;
-  repoUrl: string;
-}
-
-export const RUTH_MAX_PRESETS: readonly RuthMaxPresetSpec[] = [
-  {
-    id: "max",
-    uri: "ruth-max://max",
-    name: "RuthAndRoth Max",
-    labelZh: "RuthAndRoth Max (内置默认 · SL Bento 开源素体)",
-    description: "GitHub RuthAndRoth/Max 标准中性 SL Bento 网格与 BOM UV 骨架",
-    license: "CC-BY-4.0",
-    repoUrl: RUTH_MAX_GITHUB_URL,
-  },
-  {
-    id: "maxine",
-    uri: "ruth-max://maxine",
-    name: "RuthAndRoth Maxine",
-    labelZh: "RuthAndRoth Maxine (女性体态 · SL Bento)",
-    description: "RuthAndRoth/Max 女性形变体，兼容 SL BOM 皮肤与 Bento 动作",
-    license: "CC-BY-4.0",
-    repoUrl: RUTH_MAX_GITHUB_URL,
-  },
-  {
-    id: "maxwell",
-    uri: "ruth-max://maxwell",
-    name: "RuthAndRoth Maxwell",
-    labelZh: "RuthAndRoth Maxwell (男性体态 · SL Bento)",
-    description: "RuthAndRoth/Max 男性形变体，兼容 SL BOM 皮肤与 Bento 动作",
-    license: "CC-BY-4.0",
-    repoUrl: RUTH_MAX_GITHUB_URL,
-  },
-] as const;
 
 export function parseRuthMaxVariantFromUri(uri: string | null | undefined): RuthMaxVariant | null {
   if (!uri || !uri.startsWith(RUTH_MAX_URI_PREFIX)) return null;
