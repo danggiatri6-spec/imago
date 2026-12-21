@@ -16,6 +16,7 @@ import {
 } from "./objectTextureEngine";
 import type { SceneLandImpactReport } from "./sceneLandImpact";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
+import { hasOpenSimExportPermission, setOpenSimExportPermission } from "./slObjectFlags";
 import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
 import type {
   ObjectEditInteractionMode,
@@ -176,24 +177,7 @@ export function ObjectEditPanel({
     if (uploadRequest > 0 && slTab === "content") uploadInputRef.current?.click();
   }, [uploadRequest, slTab]);
   const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
-  const [selectFaceMode, setSelectFaceMode] = useState(false);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
-  const [stretchBothSides, setStretchBothSides] = useState(false);
-  const [stretchTextures, setStretchTextures] = useState(true);
-
-  // General tab local fields (SL parity)
-  const [clickAction, setClickAction] = useState("touch");
-  const [forSale, setForSale] = useState(false);
-  const [salePrice, setSalePrice] = useState("10");
-  const [showInSearch, setShowInSearch] = useState(false);
-  const [shareGroup, setShareGroup] = useState(false);
-  const [anyoneMove, setAnyoneMove] = useState(false);
-  const [anyoneCopy, setAnyoneCopy] = useState(false);
-
-  // Object tab Prim shape params (SL parity)
-
-  const [isTemporary, setIsTemporary] = useState(false);
-  const [isPhysical, setIsPhysical] = useState(false);
 
   // Texture tab local state (PBR Metallic vs Legacy)
   const [materialSystem, setMaterialSystem] = useState<SlMaterialSystem>("pbr");
@@ -246,7 +230,20 @@ export function ObjectEditPanel({
 
   const linkedParts: PlacedLinkPart[] = item?.linkedParts ?? [];
   const linkableTarget = item ? allObjects.find((o) => o.instanceId !== item.instanceId) : undefined;
-  const perms = item?.perms ?? { modify: true, copy: true, transfer: true };
+  const perms = item?.perms ?? { modify: true, copy: true, transfer: true, export: false };
+  const clickAction = item?.clickAction ?? "touch";
+  const forSale = Boolean(item?.forSale);
+  const salePrice = item?.salePrice ?? 10;
+  const showInSearch = Boolean(item?.showInSearch);
+  const shareGroup = Boolean(item?.shareGroup);
+  const anyoneMove = Boolean(item?.anyoneMove);
+  const anyoneCopy = Boolean(item?.anyoneCopy);
+  const anyoneExport = Boolean(item?.anyoneExport) || hasOpenSimExportPermission(item?.everyonePermMask);
+  const selectFaceMode = Boolean(item?.selectFaceMode);
+  const stretchBothSides = Boolean(item?.stretchBothSides);
+  const stretchTextures = item?.stretchTextures ?? true;
+  const isPhysical = Boolean(item?.isPhysical);
+  const isTemporary = Boolean(item?.isTemporary);
   const matLayers: ObjectMaterialLayers = item?.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
   const objLi = item && landImpactReport ? landImpactReport.byObjectId[item.instanceId]?.landImpact ?? 1 : 0;
 
@@ -421,7 +418,7 @@ export function ObjectEditPanel({
                 name="sl-edit-op"
                 checked={!selectFaceMode && slGizmoMode === "translate"}
                 onChange={() => {
-                  setSelectFaceMode(false);
+                  if (item) onUpdate({ selectFaceMode: false });
                   onChangeSlGizmoMode("translate");
                 }}
               />
@@ -457,7 +454,7 @@ export function ObjectEditPanel({
                 name="sl-edit-op"
                 checked={selectFaceMode}
                 onChange={() => {
-                  setSelectFaceMode(true);
+                  if (item) onUpdate({ selectFaceMode: true });
                   setSlTab("texture");
                 }}
               />
@@ -482,7 +479,8 @@ export function ObjectEditPanel({
               <input
                 type="checkbox"
                 checked={stretchBothSides}
-                onChange={(e) => setStretchBothSides(e.target.checked)}
+                disabled={!item}
+                onChange={(e) => onUpdate({ stretchBothSides: e.target.checked })}
               />
               <span>同時伸展兩側</span>
             </label>
@@ -490,7 +488,8 @@ export function ObjectEditPanel({
               <input
                 type="checkbox"
                 checked={stretchTextures}
-                onChange={(e) => setStretchTextures(e.target.checked)}
+                disabled={!item}
+                onChange={(e) => onUpdate({ stretchTextures: e.target.checked })}
               />
               <span>伸展材質</span>
             </label>
@@ -669,35 +668,37 @@ export function ObjectEditPanel({
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <span style={{ color: "#cbd5e1" }}>{t("InRealm Creators")}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input type="checkbox" checked={shareGroup} onChange={(e) => setShareGroup(e.target.checked)} />
+                  <input type="checkbox" checked={shareGroup} disabled={!item} onChange={(e) => onUpdate({ shareGroup: e.target.checked })} />
                   <span>{t("分享")}</span>
                 </label>
               </div>
               <span>{t("點按以：")}</span>
-              <select value={clickAction} onChange={(e) => setClickAction(e.target.value)} style={SL_DARK_INPUT_STYLE}>
+              <select value={clickAction} disabled={!item} onChange={(e) => onUpdate({ clickAction: e.target.value as NonNullable<PlacedWorldObject["clickAction"]> })} style={SL_DARK_INPUT_STYLE}>
+                <option value="ignore">忽略</option>
                 <option value="touch">{t("觸碰 (預設)")}</option>
                 <option value="sit">{t("坐下物件")}</option>
                 <option value="buy">{t("購買物件")}</option>
                 <option value="pay">{t("支付物件")}</option>
                 <option value="open">{t("打開內容")}</option>
+                <option value="zoom">縮放至物件</option>
               </select>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", borderTop: "1px solid #3f4754", paddingTop: 6 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={forSale} onChange={(e) => setForSale(e.target.checked)} />
+                <input type="checkbox" checked={forSale} disabled={!item} onChange={(e) => onUpdate({ forSale: e.target.checked })} />
                 <span>{t("出售中：")}</span>
               </label>
               <span>L$</span>
               <input
                 type="number"
                 style={{ ...SL_INPUT_STYLE, width: 58 }}
-                value={salePrice}
-                disabled={!forSale}
-                onChange={(e) => setSalePrice(e.target.value)}
+                value={String(salePrice)}
+                disabled={!item || !forSale}
+                onChange={(e) => onUpdate({ salePrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
               />
               <label style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
-                <input type="checkbox" checked={showInSearch} onChange={(e) => setShowInSearch(e.target.checked)} />
+                <input type="checkbox" checked={showInSearch} disabled={!item} onChange={(e) => onUpdate({ showInSearch: e.target.checked })} />
                 <span>{t("顯示在搜尋中")}</span>
               </label>
             </div>
@@ -711,14 +712,27 @@ export function ObjectEditPanel({
               <div style={{ color: "#9ca3af" }}>{t("任何人：")}</div>
               <div style={{ display: "flex", gap: 14 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input type="checkbox" checked={anyoneMove} onChange={(e) => setAnyoneMove(e.target.checked)} />
+                  <input type="checkbox" checked={anyoneMove} disabled={!item} onChange={(e) => onUpdate({ anyoneMove: e.target.checked })} />
                   <span>移動</span>
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input type="checkbox" checked={anyoneCopy} onChange={(e) => setAnyoneCopy(e.target.checked)} />
+                  <input type="checkbox" checked={anyoneCopy} disabled={!item} onChange={(e) => onUpdate({ anyoneCopy: e.target.checked })} />
                   <span>{t("複製")}</span>
                 </label>
               </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <input
+                  type="checkbox"
+                  checked={anyoneExport}
+                  disabled={!item}
+                  onChange={(e) => onUpdate({
+                    anyoneExport: e.target.checked,
+                    everyonePermMask: setOpenSimExportPermission(item?.everyonePermMask, e.target.checked),
+                  })}
+                />
+                <span>Export（OpenSim）</span>
+                <span style={{ color: "#94a3b8", fontSize: 9 }}>0x10000</span>
+              </label>
               <div style={{ color: "#9ca3af", marginTop: 2 }}>{t("下一個所有人：")}</div>
               <div style={{ display: "flex", gap: 12 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -763,11 +777,11 @@ export function ObjectEditPanel({
                 <span>{t("已鎖住")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={isPhysical} disabled={!item} onChange={(e) => setIsPhysical(e.target.checked)} />
+                <input type="checkbox" checked={isPhysical} disabled={!item} onChange={(e) => onUpdate({ isPhysical: e.target.checked })} />
                 <span>{t("物理性")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={isTemporary} onChange={(e) => setIsTemporary(e.target.checked)} />
+                <input type="checkbox" checked={isTemporary} disabled={!item} onChange={(e) => onUpdate({ isTemporary: e.target.checked })} />
                 <span>{t("暫時性")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
