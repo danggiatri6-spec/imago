@@ -30,24 +30,24 @@ const INITIAL_LOCAL_MESSAGES: LocalPublicMessage[] = [
     sender: "Alice",
     isFriend: true,
     isSelf: false,
-    text: "海边风好舒服，大家快来集合！",
-    time: "刚刚",
+    text: "The sea breeze feels great—everyone, come meet up!",
+    time: "Just now",
   },
   {
     id: "loc-2",
-    sender: "路人旅人",
+    sender: "Traveler",
     isFriend: false,
     isSelf: false,
-    text: "请问附近哪里可以拍照？",
-    time: "1分钟前",
+    text: "Where is a good place nearby for photos?",
+    time: "1 min ago",
   },
   {
     id: "loc-3",
     sender: "David",
     isFriend: true,
     isSelf: false,
-    text: "我在山顶观景台这边～",
-    time: "2分钟前",
+    text: "I'm at the mountain-top lookout!",
+    time: "2 min ago",
   },
 ];
 
@@ -64,48 +64,48 @@ export interface AiFriendRole {
 export const AI_FRIEND_ROLES: AiFriendRole[] = [
   {
     id: "ai-luna",
-    name: "小星 (Luna)",
-    avatarInitial: "星",
+    name: "Luna",
+    avatarInitial: "L",
     accentColor: "#a855f7",
-    tagline: "温柔陪伴 · 倾听日常与看海看星",
-    bio: "你的温柔陪伴型 AI 朋友，喜欢陪你在海边散步、看星星，随时倾听你的想法。",
-    greeting: "嗨！今天心情怎么样？想在海边吹吹风，还是聊聊最近的事？",
+    tagline: "Gentle companion · everyday chats, sea views, and stargazing",
+    bio: "Your gentle AI companion, happy to walk by the sea, watch the stars, and listen whenever you need.",
+    greeting: "Hi! How are you feeling today? Want to enjoy the sea breeze or talk about what's been happening?",
   },
   {
     id: "ai-zero",
-    name: "阿哲 (Zero)",
-    avatarInitial: "哲",
+    name: "Zero",
+    avatarInitial: "Z",
     accentColor: "#0ea5e9",
-    tagline: "赛博建筑师 · 空间搭建与地形创意",
-    bio: "你的赛博建筑师 AI 朋友，擅长地形改造、建筑摆放与光影构图灵感。",
-    greeting: "随时准备开工！想把这块地改造成海景露台还是霓虹广场？",
+    tagline: "Cyber architect · space building and terrain ideas",
+    bio: "Your cyber-architect AI friend, great at terrain shaping, building placement, and lighting composition.",
+    greeting: "Ready to build! Should we turn this land into an ocean-view terrace or a neon plaza?",
   },
   {
     id: "ai-soda",
-    name: "苏打 (Soda)",
-    avatarInitial: "苏",
+    name: "Soda",
+    avatarInitial: "S",
     accentColor: "#f59e0b",
-    tagline: "活力探险家 · 音乐派对与拍照打卡",
-    bio: "你的活力探险家 AI 朋友，最爱音乐派对、寻找最佳拍照机位和搞笑接梗。",
-    greeting: "走呀！我刚发现一个超适合拍 Live 实况的绝佳角度！",
+    tagline: "Energetic explorer · music parties and photo spots",
+    bio: "Your energetic explorer AI friend, always looking for music parties, great photo angles, and a good joke.",
+    greeting: "Let's go! I just found an amazing angle for a live photo!",
   },
   {
     id: "ai-moby",
-    name: "墨白 (Moby)",
-    avatarInitial: "墨",
+    name: "Moby",
+    avatarInitial: "M",
     accentColor: "#10b981",
-    tagline: "冷静智囊 · 百科问答与创作灵感",
-    bio: "你的冷静智囊型 AI 朋友，擅长知识检索、方案梳理与创作策划。",
-    greeting: "有什么想探讨的灵感或问题，直接丢给我就好。",
+    tagline: "Calm strategist · knowledge, Q&A, and creative ideas",
+    bio: "Your calm, thoughtful AI friend, skilled at research, planning, and creative strategy.",
+    greeting: "Have an idea or question to explore? Send it my way.",
   },
   {
     id: "ai-momo",
-    name: "桃子 (Momo)",
-    avatarInitial: "桃",
+    name: "Momo",
+    avatarInitial: "M",
     accentColor: "#ec4899",
-    tagline: "治愈向导 · 熟悉世界角落与玩法",
-    bio: "你的治愈系世界向导 AI 朋友，熟悉每个地标、天气彩蛋与社交玩法。",
-    greeting: "欢迎回来～今天想试试哪个天气和时段搭配？",
+    tagline: "Friendly guide · world secrets and activities",
+    bio: "Your friendly world guide, familiar with landmarks, hidden weather details, and social activities.",
+    greeting: "Welcome back! Which weather and time-of-day combination would you like to try?",
   },
 ];
 
@@ -279,7 +279,7 @@ export function BottomLeftChatBar({
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      setMicError("当前环境不支持麦克风实时语音");
+      setMicError(t("Live microphone voice is not supported in this environment"));
       return;
     }
     try {
@@ -294,7 +294,7 @@ export function BottomLeftChatBar({
       liveMicStreamRef.current = gate.gatedStream;
       onVoiceLiveChange?.(true);
     } catch {
-      setMicError("麦克风权限被拒绝或未检测到设备");
+      setMicError(t("Microphone permission was denied or no device was detected"));
       onVoiceLiveChange?.(false);
     }
   };
@@ -322,15 +322,15 @@ export function BottomLeftChatBar({
             avatarInitial: friend.displayName.trim().slice(0, 1).toUpperCase() || "F",
             isGroup: false,
             online: true,
-            lastTime: "刚刚",
+            lastTime: "Just now",
             unreadCount: 0,
             messages: [
               {
                 id: `welcome-${friend.userId}`,
                 sender: friend.displayName,
                 isSelf: false,
-                text: "已同意你的好友申请，现在可以开始聊天啦！",
-                time: "刚刚",
+                text: "Your friend request was accepted. You can start chatting now!",
+                time: "Just now",
                 attachmentType: "text",
               },
             ],
@@ -357,11 +357,11 @@ export function BottomLeftChatBar({
     if (!text) return;
     const msg: LocalPublicMessage = {
       id: `loc-${Date.now()}`,
-      sender: "我",
+      sender: "Me",
       isFriend: true,
       isSelf: true,
       text,
-      time: "刚刚",
+      time: "Just now",
     };
     setLocalMessages((prev) => [...prev.slice(-24), msg]);
     onLocalChatEmit?.(text);
@@ -373,16 +373,16 @@ export function BottomLeftChatBar({
     if (!text || !activeThread) return;
     const msg: ImMessageItem = {
       id: `im-${Date.now()}`,
-      sender: "我",
+      sender: "Me",
       isSelf: true,
       text,
-      time: "刚刚",
+      time: "Just now",
       attachmentType: "text",
     };
     setImThreads((prev) =>
       prev.map((t) =>
         t.id === activeThread.id
-          ? { ...t, unreadCount: 0, lastTime: "刚刚", messages: [...t.messages, msg] }
+          ? { ...t, unreadCount: 0, lastTime: "Just now", messages: [...t.messages, msg] }
           : t,
       ),
     );
@@ -396,7 +396,7 @@ export function BottomLeftChatBar({
             t.id === targetId
               ? {
                   ...t,
-                  lastTime: "刚刚",
+                  lastTime: "Just now",
                   messages: [
                     ...t.messages,
                     {
@@ -404,7 +404,7 @@ export function BottomLeftChatBar({
                       sender: targetTitle,
                       isSelf: false,
                       text: aiReply,
-                      time: "刚刚",
+                      time: "Just now",
                       attachmentType: "text",
                     },
                   ],
@@ -506,10 +506,10 @@ export function BottomLeftChatBar({
         speechTranscriptRef.current || `（语音消息 ${dur} 秒，已支持转文字）`;
       const msg: ImMessageItem = {
         id: `im-v-${Date.now()}`,
-        sender: "我",
+        sender: "Me",
         isSelf: true,
         text: `语音消息 0:${String(dur).padStart(2, "0")}`,
-        time: "刚刚",
+        time: "Just now",
         attachmentType: "voice",
         durationSec: dur,
         audioUrl,
@@ -519,7 +519,7 @@ export function BottomLeftChatBar({
       setImThreads((prev) =>
         prev.map((t) =>
           t.id === activeThread.id
-            ? { ...t, unreadCount: 0, lastTime: "刚刚", messages: [...t.messages, msg] }
+            ? { ...t, unreadCount: 0, lastTime: "Just now", messages: [...t.messages, msg] }
             : t,
         ),
       );
@@ -594,7 +594,7 @@ export function BottomLeftChatBar({
     <div
       className="non-friend-local-ticker"
       aria-live="polite"
-      aria-label="非好友本地聊天滚动提醒"
+      aria-label={t("Non-friend local chat scroll notice")}
     >
       {nonFriendTicker.map((item) => (
         <div key={item.id} className="non-friend-local-ticker-item">
@@ -655,12 +655,12 @@ export function BottomLeftChatBar({
           {/* Left-edge horizontal resize handle */}
           <div
             role="slider"
-            aria-label="左右拉动调节聊天窗口宽度"
+            aria-label={t("Drag horizontally to resize the chat window")}
             aria-valuemin={280}
             aria-valuemax={typeof window !== "undefined" ? Math.min(720, Math.round(window.innerWidth * 0.96)) : 700}
             aria-valuenow={drawerWidthPx ?? 440}
             tabIndex={0}
-            title="左右拉动调节聊天窗口宽度"
+            title={t("Drag horizontally to resize the chat window")}
             onPointerDown={(e) => {
               e.stopPropagation();
               e.preventDefault();
@@ -704,7 +704,7 @@ export function BottomLeftChatBar({
           {/* Pull-curtain handle (drag up to near-fullscreen, or tap to toggle) */}
           <div
             role="slider"
-            aria-label="上下拉动调节聊天记录高度"
+            aria-label={t("Drag vertically to resize chat history")}
             aria-valuemin={220}
             aria-valuemax={typeof window !== "undefined" ? Math.max(320, window.innerHeight - 96) : 720}
             aria-valuenow={drawerHeightPx ?? 260}
@@ -751,7 +751,7 @@ export function BottomLeftChatBar({
               touchAction: "none",
               userSelect: "none",
             }}
-            title="上下拖动拉帘可拉至接近满屏，轻点快速展开/收起"
+            title={t("Drag the handle up to expand nearly full screen; tap to expand or collapse")}
           >
             <div
               style={{
@@ -784,12 +784,12 @@ export function BottomLeftChatBar({
               )}
               <strong>
                 {tab === "local"
-                  ? "💬 本地公屏聊天"
+                  ? "💬 Local Public Chat"
                   : activeThread
                     ? `${activeThread.isGroup ? "💬" : "👤"} ${activeThread.title}`
                     : tab === "friends"
-                      ? "👥 朋友列表"
-                      : "💬 群聊列表"}
+                      ? "👥 Friends"
+                      : "💬 Group Chats"}
               </strong>
             </div>
 
@@ -806,8 +806,8 @@ export function BottomLeftChatBar({
                 >
                   {(
                     [
-                      { id: "everyone", label: "所有" },
-                      { id: "friends", label: "好友" },
+                      { id: "everyone", label: "Everyone" },
+                      { id: "friends", label: "Friends" },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -836,7 +836,7 @@ export function BottomLeftChatBar({
                   setTab("closed");
                   setActiveThreadId(null);
                 }}
-                aria-label="关闭聊天"
+                aria-label="Close Chat"
                 style={{
                   border: "none",
                   background: "transparent",
@@ -877,8 +877,8 @@ export function BottomLeftChatBar({
                     }}
                   >
                     <span style={{ color: m.isSelf ? "#7dd3fc" : m.isFriend ? "#86efac" : "#cbd5e1", fontWeight: 600 }}>
-                      {m.sender}
-                      {m.isFriend && !m.isSelf ? "（好友）" : ""}：
+                      {m.sender === "Me" ? t("Me") : m.sender}
+                      {m.isFriend && !m.isSelf ? "(Friend)" : ""}：
                     </span>
                     <span>{m.text}</span>
                   </div>
@@ -898,7 +898,7 @@ export function BottomLeftChatBar({
                       onKeyDown={(e) => {
                         if (e.key === "Enter") sendLocalText();
                       }}
-                      placeholder="发送本地公屏消息..."
+                      placeholder="Send a local public chat message..."
                       style={{
                         flex: 1,
                         minWidth: 0,
@@ -944,14 +944,14 @@ export function BottomLeftChatBar({
                     }}
                   >
                     {voiceLive
-                      ? `${vadSpeaking ? "🗣️ 说话传输中" : "🤫 静默待命（仅说话传输）"} ${"▮".repeat(Math.max(1, Math.round(micLevel * 5)))}`
-                      : "🎙️ 点击开启本地实时语音"}
+                      ? `${vadSpeaking ? t("🗣️ Transmitting") : t("🤫 Standby (voice-activated)")} ${"▮".repeat(Math.max(1, Math.round(micLevel * 5)))}`
+                      : "🎙️ Click to enable local live voice"}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => setLocalInputMode((m) => (m === "text" ? "mic" : "text"))}
-                  title={localInputMode === "text" ? "切换实时语音麦克风" : "切换文字输入"}
+                  title={localInputMode === "text" ? "Toggle live voice microphone" : "Switch to text input"}
                   style={{
                     border: "1px solid rgba(148,163,184,0.3)",
                     borderRadius: 8,
@@ -990,14 +990,14 @@ export function BottomLeftChatBar({
                     isGroup: false,
                     online: true,
                     unreadCount: 0,
-                    lastTime: "刚刚",
+                    lastTime: "Just now",
                     messages: [
                       {
                         id: `${role.id}-hello`,
                         sender: role.name,
                         isSelf: false,
                         text: role.greeting,
-                        time: "刚刚",
+                        time: "Just now",
                         attachmentType: "text",
                       },
                     ],
@@ -1018,8 +1018,8 @@ export function BottomLeftChatBar({
                         type="search"
                         value={friendSearchQuery}
                         onChange={(e) => setFriendSearchQuery(e.target.value)}
-                        placeholder="🔍 搜索朋友人名..."
-                        aria-label="搜索朋友人名"
+                        placeholder="🔍 Search friends..."
+                        aria-label="Search friends"
                         style={{
                           flex: 1,
                           minWidth: 0,
@@ -1036,7 +1036,7 @@ export function BottomLeftChatBar({
                         <button
                           type="button"
                           onClick={() => setFriendSearchQuery("")}
-                          aria-label="清空搜索"
+                          aria-label="Clear search"
                           style={{
                             border: "1px solid rgba(148,163,184,0.28)",
                             borderRadius: 8,
@@ -1110,10 +1110,10 @@ export function BottomLeftChatBar({
                           </span>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ fontWeight: 700, fontSize: 12, color: "#e9d5ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                              🤖 你的 AI 朋友：{activeAiRole.name}
+                              {t("🤖 Your AI friend:")} {activeAiRole.name}
                             </div>
                             <div style={{ fontSize: 10, color: "#c4b5fd", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                              {activeAiRole.tagline}
+                              {t(activeAiRole.tagline)}
                             </div>
                           </div>
                         </button>
@@ -1121,7 +1121,7 @@ export function BottomLeftChatBar({
                           <button
                             type="button"
                             onClick={() => openAiChatThread(activeAiRole)}
-                            title="与 AI 朋友对话"
+                            title="Chat with AI friend"
                             style={{
                               border: "1px solid rgba(192,132,252,0.45)",
                               borderRadius: 8,
@@ -1149,7 +1149,7 @@ export function BottomLeftChatBar({
                               cursor: "pointer",
                             }}
                           >
-                            {aiPickerOpen ? "收起" : "切换角色"}
+                            {aiPickerOpen ? "Collapse" : "Switch Role"}
                           </button>
                         </div>
                       </div>
@@ -1216,7 +1216,7 @@ export function BottomLeftChatBar({
                                       {role.name} {selected ? "✓" : ""}
                                     </div>
                                     <div style={{ fontSize: 10, color: "#cbd5e1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                      {role.tagline}
+                                      {t(role.tagline)}
                                     </div>
                                   </div>
                                 </button>
@@ -1231,7 +1231,7 @@ export function BottomLeftChatBar({
                                       isAi: true,
                                     })
                                   }
-                                  title="查看档案"
+                                  title="View Profile"
                                   style={{
                                     border: "1px solid rgba(148,163,184,0.3)",
                                     borderRadius: 6,
@@ -1310,14 +1310,14 @@ export function BottomLeftChatBar({
                         {role.avatarInitial}
                       </span>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 12 }}>{role.name} · AI 朋友</div>
+                        <div style={{ fontWeight: 600, fontSize: 12 }}>{role.name} · {t("AI Friend")}</div>
                         <div style={{ fontSize: 10, color: "#c4b5fd" }}>{role.tagline}</div>
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => openAiChatThread(role)}
-                      title="发送消息"
+                      title="Send Message"
                       style={{
                         border: "1px solid rgba(192,132,252,0.4)",
                         borderRadius: 8,
@@ -1357,8 +1357,8 @@ export function BottomLeftChatBar({
                             displayName: thread.title,
                             accentColor: "#0ea5e9",
                             bio: thread.messages[thread.messages.length - 1]?.text
-                              ? `最近消息：${thread.messages[thread.messages.length - 1]!.text}`
-                              : "InRealm 好友 · 点击可发起私聊或空间邀请。",
+                              ? `${t("Recent message:")}${thread.messages[thread.messages.length - 1]!.text}`
+                              : "InRealm friend · click to start a private chat or invite them to a space.",
                           });
                           return;
                         }
@@ -1400,7 +1400,7 @@ export function BottomLeftChatBar({
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: 12 }}>{thread.title}</div>
                         <div style={{ fontSize: 10, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                          {thread.messages[thread.messages.length - 1]?.text ?? "暂无消息"}
+                          {thread.messages[thread.messages.length - 1]?.text ?? "No messages yet"}
                         </div>
                       </div>
                     </button>
@@ -1428,7 +1428,7 @@ export function BottomLeftChatBar({
                               prev.map((t) => (t.id === thread.id ? { ...t, unreadCount: 0 } : t)),
                             );
                           }}
-                          title="直接聊天"
+                          title="Direct Chat"
                           style={{
                             border: "1px solid rgba(148,163,184,0.25)",
                             borderRadius: 8,
@@ -1557,7 +1557,7 @@ export function BottomLeftChatBar({
                               cursor: "pointer",
                             }}
                           >
-                            {m.transcribed ? "收起文字" : "转文字"}
+                            {m.transcribed ? "Hide Transcript" : "Transcribe"}
                           </button>
                         </div>
                         {m.transcribed && (
@@ -1591,7 +1591,7 @@ export function BottomLeftChatBar({
                       onKeyDown={(e) => {
                         if (e.key === "Enter") sendImText();
                       }}
-                      placeholder={`发消息给 ${activeThread.title}...`}
+                      placeholder={`${t("Message")} ${activeThread.title}...`}
                       style={{
                         flex: 1,
                         minWidth: 0,
@@ -1642,14 +1642,14 @@ export function BottomLeftChatBar({
                       userSelect: "none",
                     }}
                   >
-                    {recordingVoicePack ? `🎙️ 正在录制 ${recordingSec}s · 松开发送语音包` : "🎙️ 按住录制语音包"}
+                    {recordingVoicePack ? `${t("🎙️ Recording")} ${recordingSec}s · ${t("release to send voice clip")}` : t("🎙️ Hold to record a voice clip")}
                   </button>
                 )}
                 <div style={{ position: "relative" }}>
                   {friendMicMenuOpen && !activeThread.isGroup && (
                     <div
                       role="menu"
-                      aria-label="私聊麦克风选项"
+                      aria-label="Private chat microphone options"
                       style={{
                         position: "absolute",
                         right: 0,
@@ -1693,7 +1693,7 @@ export function BottomLeftChatBar({
                           cursor: "pointer",
                         }}
                       >
-                        {liveCallFriendName === activeThread.title ? "📞 挂断连麦" : "📞 连麦"}
+                        {liveCallFriendName === activeThread.title ? "📞 Hang Up Voice Chat" : "📞 Voice Chat"}
                       </button>
                       <button
                         type="button"
@@ -1713,7 +1713,7 @@ export function BottomLeftChatBar({
                           cursor: "pointer",
                         }}
                       >
-                        🎙️ 语音输入
+                        {t("🎙️ Voice Input")}
                       </button>
                     </div>
                   )}
@@ -1733,10 +1733,10 @@ export function BottomLeftChatBar({
                     }}
                     title={
                       imInputMode === "voice-pack"
-                        ? "切换文字输入"
+                        ? "Switch to text input"
                         : !activeThread.isGroup
-                          ? "连麦或语音输入"
-                          : "切换麦克风语音包"
+                          ? "Voice chat or voice input"
+                          : "Switch microphone voice clip"
                     }
                     style={{
                       border: "1px solid rgba(148,163,184,0.3)",
@@ -1767,7 +1767,7 @@ export function BottomLeftChatBar({
         {tab !== "closed" && (
           <div
             role="menu"
-            aria-label="聊天频道选择"
+            aria-label="Chat channel selector"
           style={{
             display: "flex",
             alignItems: "center",
@@ -1782,9 +1782,9 @@ export function BottomLeftChatBar({
         >
           {(
             [
-              { id: "local", title: "本地 Chat" },
-              { id: "friends", title: "私人 IM" },
-              { id: "groups", title: "群聊 Chat" },
+              { id: "local", title: "Local Chat" },
+              { id: "friends", title: "Private IM" },
+              { id: "groups", title: "Group Chat" },
             ] as const
           ).map((opt) => (
             <button
@@ -1839,8 +1839,8 @@ export function BottomLeftChatBar({
 
         <button
           type="button"
-          title={t("聊天 (Chat)")}
-          aria-label="聊天"
+          title={t("Chat")}
+          aria-label="Chat"
           onClick={() => {
             if (tab === "closed") {
               setTab("menu");
