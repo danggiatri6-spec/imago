@@ -111,8 +111,9 @@ describe("localAuthStore", () => {
     expect(reg.ok).toBe(true);
     saveUserPreferences(reg.user!.userId, { flycamSpeed: 12 });
 
-    const backup = JSON.parse(exportAccountAndWorldBackupJson()) as { accounts: unknown[]; preferencesByKey: Record<string, string> };
+    const backup = JSON.parse(exportAccountAndWorldBackupJson()) as { accounts: unknown[]; session: unknown; preferencesByKey: Record<string, string> };
     expect(backup.accounts).toEqual([]);
+    expect(backup.session).toBeNull();
 
     // Simulate a legacy backup supplied by an untrusted browser. Even a forged
     // super_admin role and password hash must not create a local identity.
