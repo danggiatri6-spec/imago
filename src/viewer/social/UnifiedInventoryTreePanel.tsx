@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { t } from "../../i18n";
+import { SlShapeEditorPanel, SlSkinEditorPanel } from "../avatar/SlShapeAndSkinEditor";
 import {
   createInventoryFolder,
   downloadUnifiedInventoryAsset,
@@ -26,6 +28,7 @@ export function UnifiedInventoryTreePanel() {
   const [downloadingId, setDownloadingId] = useState("");
   const [moveTarget, setMoveTarget] = useState("");
   const [error, setError] = useState("");
+  const [appearanceModal, setAppearanceModal] = useState<"shape" | "skin" | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -43,6 +46,15 @@ export function UnifiedInventoryTreePanel() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!appearanceModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAppearanceModal(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [appearanceModal]);
 
   const selected = folders.find((folder) => folder.id === selectedFolder) ?? null;
   const visibleFolders = useMemo(
@@ -124,12 +136,18 @@ export function UnifiedInventoryTreePanel() {
   }, [items]);
 
   return (
-    <section aria-label="统一库存" style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: 280 }}>
+    <section aria-label={t("Inventory")} style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: 280 }}>
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-        <button type="button" className="filter" onClick={() => setSelectedFolder(null)}>我的库存</button>
+        <button type="button" className="filter" onClick={() => setSelectedFolder(null)}>{t("Inventory")}</button>
         {selected && <span className="muted" style={{ fontSize: 11 }}> / {folderPath(selected, folders)}</span>}
         <span style={{ flex: 1 }} />
-        <button type="button" className="filter" onClick={() => void refresh()} disabled={loading}>刷新</button>
+        <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => setAppearanceModal("shape")}>
+          Edit Shape
+        </button>
+        <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => setAppearanceModal("skin")}>
+          Edit Skin
+        </button>
+        <button type="button" className="filter" onClick={() => void refresh()} disabled={loading}>{t("Refresh")}</button>
       </div>
       <input className="auth-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索名称或资产类型…" aria-label="搜索库存" />
       <div style={{ display: "flex", gap: 6 }}>
@@ -179,7 +197,55 @@ export function UnifiedInventoryTreePanel() {
           </div>
         </>
       )}
-      <p className="muted" style={{ fontSize: 10, marginTop: 4 }}>云端统一库存：脚本、记事卡与 InRealm 0-LI 装饰。系统文件夹按需初始化；资产仍保留原始权限记录。</p>
+      <p className="muted" style={{ fontSize: 10, marginTop: 4 }}>云端统一库存：脚本、记事卡、Shape、Skin 与 InRealm 0-LI 装饰。系统文件夹按需初始化；资产仍保留原始权限记录。</p>
+
+      {appearanceModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={appearanceModal === "shape" ? "Editing Shape" : "Editing Skin"}
+          onClick={() => setAppearanceModal(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1450,
+            background: "rgba(9, 10, 20, 0.52)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            style={{ width: "100%", maxWidth: 420, maxHeight: "90vh", overflowY: "auto", position: "relative" }}
+          >
+            <button
+              type="button"
+              onClick={() => setAppearanceModal(null)}
+              aria-label="关闭编辑窗口"
+              style={{
+                position: "absolute",
+                top: 8,
+                right: 8,
+                zIndex: 10,
+                width: 26,
+                height: 26,
+                borderRadius: 999,
+                border: "1px solid rgba(148,163,184,0.35)",
+                background: "#1e293b",
+                color: "#f8fafc",
+                cursor: "pointer",
+                fontSize: 14,
+                lineHeight: 1,
+              }}
+            >
+              ×
+            </button>
+            {appearanceModal === "shape" ? <SlShapeEditorPanel /> : <SlSkinEditorPanel />}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
