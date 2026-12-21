@@ -55,7 +55,7 @@ describe("interface language", () => {
     expect(translate("zh-CN", "Streaming Method")).toBe("推流方式");
     expect(translate("zh-CN", "Capture History")).toBe("本次拍摄记录");
     expect(translate("zh-CN", "Appearance…")).toBe("外观 Appearance…");
-    expect(translate("zh-CN", "Teleport Home")).toBe("传送回家 Teleport Home");
+    expect(translate("zh-CN", "Teleport Home")).toBe("传送回家");
     expect(translate("zh-CN", "🎨 Photo & World Filter Studio")).toBe("🎨 滤镜与世界滤镜工坊");
     expect(translate("zh-CN", "Explore Communities")).toBe("探索兴趣社群");
     expect(translate("zh-CN", "Inventory & Favorites")).toBe("随身物品 & 收藏");
