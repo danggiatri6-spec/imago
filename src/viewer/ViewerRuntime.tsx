@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
@@ -544,6 +545,7 @@ export function ViewerRuntime({
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [creatorPanelOpen, setCreatorPanelOpen] = useState(false);
+  const [landOwnerCreatorModeActive, setLandOwnerCreatorModeActive] = useState(false);
   const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
   const [uploadRequest, setUploadRequest] = useState(0);
   const [inventoryRequest, setInventoryRequest] = useState(0);
@@ -630,6 +632,16 @@ export function ViewerRuntime({
   const [worldVisibility] = useState<WorldVisibility>(() =>
     typeof window === "undefined" ? "public" : loadSyncedWorldVisibility(title),
   );
+
+  // Scene owners who enter the scoped Land Owner Creator Mode receive land tools only.
+  const currentSceneRecord = useMemo(
+    () => loadCustomSims().find((sim) => sim.id === worldId || sim.slug === worldId || `sim-${sim.slug}` === worldId) ?? null,
+    [worldId],
+  );
+  const isCurrentSceneOwner = Boolean(
+    currentSceneRecord && canManageScene(currentSceneRecord, trustedSession?.userId ?? sessionUserId, trustedSession?.role ?? null),
+  );
+  const canEditLand = showroomPerms.allowTerraform || (isCurrentSceneOwner && landOwnerCreatorModeActive);
   const [multiplayerEnabled, setMultiplayerEnabled] = useState(
     initialPrefs?.multiplayerEnabled ?? true,
   );
@@ -1713,7 +1725,7 @@ export function ViewerRuntime({
     } catch (error) {
       setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导出失败");
     }
-  }, []);
+  }, [canEditLand]);
 
   const handleExportOpenSimHeightmap = useCallback(() => {
     try {
@@ -1732,7 +1744,7 @@ export function ViewerRuntime({
   }, []);
 
   const handleImportRawHeightmap = useCallback(async (file: File) => {
-    if (!showroomStore.getState().permissions.allowTerraform) {
+    if (!canEditLand) {
       setInteractionNotice("🔒 当前角色没有地形编辑权限");
       return;
     }
@@ -3606,7 +3618,7 @@ export function ViewerRuntime({
               fogColor={atmosphere.fogColor}
               rainWetness={envSettings.weather === "heavy-rain" ? 1.0 : envSettings.weather === "light-rain" ? 0.65 : 0}
               rainGroundReflectivity={envSettings.rainGroundReflectivity ?? 0.85}
-              editMode={landEditMode && showroomPerms.allowTerraform}
+              editMode={landEditMode && canEditLand}
               tool={terraformTool}
               brushRadius={brushRadius}
               brushStrength={brushStrength}
@@ -4741,8 +4753,8 @@ export function ViewerRuntime({
                     }
                     break;
                   case "terraform":
-                    if (!perms.allowTerraform) {
-                      setInteractionNotice("🔒 访客模式禁止修改土地地形");
+                    if (!canEditLand) {
+                      setInteractionNotice(isCurrentSceneOwner ? "请先进入 Creator 模式中的土地拥有者模式。" : "🔒 只有 Creator 或土地拥有者可以修改地形。");
                       return;
                     }
                     setLandPanelOpen(true);
@@ -4896,7 +4908,18 @@ export function ViewerRuntime({
                     break;
                   case "build.creatorMode": {
                     if (!perms.allowCreateObjects) {
-                      setInteractionNotice("🔒 访客模式无权进入 Creator 模式");
+                      if (!isCurrentSceneOwner) {
+                        setInteractionNotice("🔒 只有 Creator 或当前土地拥有者可以进入 Creator 模式");
+                        return;
+                      }
+                      const nextOwnerMode = !landOwnerCreatorModeActive;
+                      setLandOwnerCreatorModeActive(nextOwnerMode);
+                      setLandPanelOpen(nextOwnerMode);
+                      setLandEditMode(false);
+                      setLandSelectMode(false);
+                      setInteractionNotice(nextOwnerMode
+                        ? "🏡 已进入土地拥有者 Creator 模式：仅开放本土地的地形、地块、贴图和水体编辑。"
+                        : "已退出土地拥有者 Creator 模式。");
                       return;
                     }
                     const nextActive = !showroomStore.getState().creatorModeActive;
@@ -4961,8 +4984,8 @@ export function ViewerRuntime({
                     setUploadRequest((request) => request + 1);
                     break;
                   case "build.terrain":
-                    if (!perms.allowTerraform) {
-                      setInteractionNotice("🔒 访客模式禁止修改土地地形");
+                    if (!canEditLand) {
+                      setInteractionNotice(isCurrentSceneOwner ? "请先进入 Creator 模式中的土地拥有者模式。" : "🔒 只有 Creator 或土地拥有者可以修改地形。");
                       return;
                     }
                     setLandPanelOpen(true);
@@ -5496,7 +5519,7 @@ export function ViewerRuntime({
           />
 
           <LandEditorPanel
-            open={landPanelOpen && showroomPerms.allowTerraform}
+            open={landPanelOpen && canEditLand}
             onOpenAdvancedStudio={() => {
               setLandEditMode(false);
               setLandSelectMode(false);
@@ -5508,7 +5531,7 @@ export function ViewerRuntime({
               setLandEditMode(false);
               setLandSelectMode(false);
             }}
-            editMode={landEditMode && showroomPerms.allowTerraform}
+            editMode={landEditMode && canEditLand}
             landSelectMode={landSelectMode}
             onToggleLandSelectMode={() => {
               const next = !landSelectMode;
@@ -5565,10 +5588,10 @@ export function ViewerRuntime({
           />
 
           <TerrainStudioModal
-            open={terrainStudioOpen && showroomPerms.allowTerraform}
+            open={terrainStudioOpen && canEditLand}
             onClose={() => setTerrainStudioOpen(false)}
-            simId={"imago-" + spaceTier}
-            simTitle={"Imago · " + spaceTier}
+            simId={worldId}
+            simTitle={title}
             terrainSize={activeTerrainSize}
             initialPreset="archipelago"
             initialOceanEnabled
