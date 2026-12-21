@@ -226,6 +226,7 @@ import {
   FavoritesAndSearchPanel,
   type SocialPanelTab,
 } from "./social/FavoritesAndSearchPanel";
+import { SlInventoryPanel } from "./inventory/SlInventoryPanel";
 import {
   canTeleportToChatroom,
   type ChatroomAccessPolicy,
