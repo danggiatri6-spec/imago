@@ -144,6 +144,7 @@ export interface PlacedWorldObject {
   stretchBothSides?: boolean;
   stretchTextures?: boolean;
   selectedFaceIndex?: number;
+  selectedFaceMaterials?: Record<number, Partial<ObjectMaterialLayers>>;
   glbUrl?: string;
   glbFileName?: string;
   glbSubMeshName?: string;
