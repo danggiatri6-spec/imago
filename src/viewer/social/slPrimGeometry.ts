@@ -321,17 +321,17 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
       const probe = points.get(outer[0]!)!;
       const parentCount = orderedLoops.slice(0, index).filter((candidate) => contains(candidate.loop, probe[0], probe[2])).length;
       if (parentCount % 2 !== 0) continue;
-      const holes = orderedLoops.slice(index + 1)
+      const holeLoops = orderedLoops.slice(index + 1)
         .filter((candidate) => {
           const childProbe = points.get(candidate.loop[0]!)!;
           return contains(outer, childProbe[0], childProbe[2]) &&
             orderedLoops.slice(index + 1, orderedLoops.indexOf(candidate)).every((middle) => !contains(middle.loop, childProbe[0], childProbe[2]));
         })
-        .map((candidate) => candidate.loop.map((key) => new THREE.Vector2(points.get(key)![0], points.get(key)![2])));
+        .map((candidate) => candidate.loop);
+      const holes = holeLoops.map((loop) => loop.map((key) => new THREE.Vector2(points.get(key)![0], points.get(key)![2])));
       const contour = outer.map((key) => new THREE.Vector2(points.get(key)![0], points.get(key)![2]));
       const triangles = THREE.ShapeUtils.triangulateShape(contour, holes);
-      const allLoops = [outer, ...orderedLoops.slice(index + 1).filter((candidate) => holes.some((hole) => hole[0]!.distanceTo(new THREE.Vector2(points.get(candidate.loop[0]!)![0], points.get(candidate.loop[0]!)![2])) < 1e-5)).map((candidate) => candidate.loop)];
-      const flattenedKeys = allLoops.flat();
+      const flattenedKeys = [outer, ...holeLoops].flat();
       for (const triangle of triangles) {
         const triPoints = triangle.map((vertexIndex) => {
           const key = flattenedKeys[vertexIndex]!;
