@@ -275,7 +275,7 @@ export function LandEditorPanel({
               style={{ width: "100%", marginTop: 8, fontSize: 12 }}
               onClick={onOpenAdvancedStudio}
             >
-              打开高级土地编辑器（程序化群岛）
+              {t("Open Advanced Land Editor (Procedural Archipelago")}
             </button>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button
@@ -284,7 +284,7 @@ export function LandEditorPanel({
                 style={{ flex: 1 }}
                 onClick={() => onGeneratePreset(preset, true)}
               >
-                随机种子重生
+                {t("Regenerate with Random Seed")}
               </button>
               <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportHeightmap}>
                 {t("Export Config JSON")}
@@ -292,10 +292,10 @@ export function LandEditorPanel({
             </div>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportRawHeightmap}>
-                导出 SL RAW
+                {t("Export SL RAW")}
               </button>
               <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportOpenSimHeightmap}>
-                导出 OpenSim R32
+                {t("Export OpenSim R32")}
               </button>
               <input
                 ref={rawInputRef}
@@ -309,7 +309,7 @@ export function LandEditorPanel({
                 }}
               />
               <button type="button" className="filter" style={{ flex: 1 }} onClick={() => rawInputRef.current?.click()}>
-                导入地形文件...
+                {t("Import Terrain File...")}
               </button>
             </div>
             <p className="muted" style={{ fontSize: 10, margin: "6px 0 0" }}>
@@ -322,7 +322,7 @@ export function LandEditorPanel({
       {tab === "textures" && (
         <>
           <div className="avatar-panel-section">
-            <p className="avatar-panel-label">{t("SL 4层高度自定义贴图 (Ground Textures)")}</p>
+            <p className="avatar-panel-label">{t("SL 4-Layer Elevation-Based Ground Textures")}</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {layers.map((layer) => (
                 <div
@@ -503,7 +503,7 @@ export function LandEditorPanel({
                 {landSelectMode ? t("Select Land: drag to select parcels…") : t("Select Land · Parcel Selection")}
               </button>
               <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={onJoinSelectedParcel}>
-                Join · 合并邻接地块
+                {t("Join · Merge Adjacent Parcels")}
               </button>
             </div>
             <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
@@ -579,7 +579,7 @@ export function LandEditorPanel({
                   {selectedParcel.forSale ? `${t("For Sale")} · ${selectedParcel.price} W$` : t("Not for Sale")}
                 </button>
                 <button type="button" className="filter" onClick={onSubdivideSelectedParcel}>
-                  {t("一分为二 (Subdivide)")}
+                  {t("Subdivide")}
                 </button>
               </div>
               <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>{t("Auto-return objects (minutes, 0 = off)")}</label>
@@ -632,10 +632,10 @@ export function LandEditorPanel({
                 />
                 <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                   <button type="button" className="filter" disabled={!onAddParcelAccess || !accessUserId} onClick={() => { onAddParcelAccess?.(selectedParcel.id, accessUserId, "allow", accessReason); }}>
-                    加入白名单
+                    {t("Add to Allowlist")}
                   </button>
                   <button type="button" className="filter" disabled={!onAddParcelAccess || !accessUserId} onClick={() => { onAddParcelAccess?.(selectedParcel.id, accessUserId, "ban", accessReason); }}>
-                    封禁用户
+                    {t("Ban User")}
                   </button>
                 </div>
                 <div style={{ display: "grid", gap: 5, marginTop: 8 }}>
@@ -691,7 +691,7 @@ export function LandEditorPanel({
               {t("A scene can contain a global ocean, multiple lakes at independent elevations, and spline rivers. Avatars automatically use the highest water surface at their position.")}
             </p>
             <label className="vrc-mob-toggle-row" style={{ marginBottom: 6 }}>
-              <span>{t("🌊 全局海面 (Global Ocean)")}</span>
+              <span>{t("🌊 Global Ocean")}</span>
               <input
                 type="checkbox"
                 checked={multiWater.oceanEnabled}
