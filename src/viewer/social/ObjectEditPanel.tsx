@@ -18,7 +18,7 @@ import {
   type ObjectMaterialLayers,
 } from "./objectTextureEngine";
 import type { SceneLandImpactReport } from "./sceneLandImpact";
-import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
+import type { SlPrimShape } from "./slXmlObjectImport";
 import { hasOpenSimExportPermission, setOpenSimExportPermission } from "./slObjectFlags";
 import { applyObjectInventoryPermissions, buildInventoryProjectZip, createInventoryProjectFiles, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, getCopyableObjectInventoryItems, isObjectInventoryItemCopyable, isObjectInventoryItemModifiable, scriptFileExtension } from "./objectInventory";
 import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
@@ -175,8 +175,6 @@ export function ObjectEditPanel({
   hideWater = false,
   onChangeHideWater,
   onOpenCreatorGlbPanel,
-  onImportLocalMesh,
-  onImportSecondLifeXml,
   onExportEntireSkyboxGlb,
   onRunInventoryScript,
   onStopInventoryScript,
