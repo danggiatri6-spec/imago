@@ -454,6 +454,17 @@ export function ObjectEditPanel({
     }
   };
 
+  const resetCurrentMaterial = () => {
+    if (!item) return;
+    if (selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (item.selectedFaceIndex ?? -1) >= 0) {
+      const next = { ...(item.selectedFaceMaterials ?? {}) };
+      delete next[item.selectedFaceIndex!];
+      onUpdate({ selectedFaceMaterials: next });
+    } else {
+      onUpdate({ materialLayers: DEFAULT_OBJECT_MATERIAL_LAYERS });
+    }
+  };
+
   const filteredContents = contentItems.filter((c) =>
     c.name.toLowerCase().includes(contentFilter.trim().toLowerCase()),
   );
@@ -1297,7 +1308,7 @@ export function ObjectEditPanel({
                       <button type="button" style={SL_BTN_STYLE} onClick={() => updateMatLayer({ repeat: 1, repeatU: 1, repeatV: 1 })}>
                         對齊
                       </button>
-                      <button type="button" style={SL_BTN_STYLE} onClick={() => onUpdate({ materialLayers: DEFAULT_OBJECT_MATERIAL_LAYERS })}>
+                      <button type="button" style={SL_BTN_STYLE} onClick={resetCurrentMaterial}>
                         移除
                       </button>
                     </div>
@@ -1319,15 +1330,10 @@ export function ObjectEditPanel({
                       key={preset.id}
                       type="button"
                       style={{ ...SL_BTN_STYLE, fontSize: 10, padding: "2px 6px" }}
-                      onClick={() =>
-                        onUpdate({
-                          accentHex: preset.accentHex,
-                          materialLayers: {
-                            ...matLayers,
-                            ...preset.layers,
-                          },
-                        })
-                      }
+                      onClick={() => {
+                        updateMatLayer(preset.layers);
+                        if (!selectFaceMode) onUpdate({ accentHex: preset.accentHex });
+                      }}
                     >
                       {preset.label}
                     </button>
@@ -1363,7 +1369,7 @@ export function ObjectEditPanel({
             )}
             {item && selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (
               <div style={{ display: "flex", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
-                <button type="button" style={SL_BTN_STYLE} onClick={() => setFaceMaterialClipboard({ ...(item.selectedFaceMaterials?.[item.selectedFaceIndex!] ?? {}) })}>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => setFaceMaterialClipboard({ ...baseMatLayers, ...(item.selectedFaceMaterials?.[item.selectedFaceIndex!] ?? {}) })}>
                   複製此面材質
                 </button>
                 <button
