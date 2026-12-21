@@ -60,6 +60,10 @@ Region geometry operations (bootstrap, subdivide, join) require the Region owner
 
 `IMAGO_INREALM_VIEWER_SECRET` must be held only by a trusted server-side Viewer bridge or relay. Never embed this shared secret in a downloadable public Viewer binary: anyone who extracts it can forge SL identity headers. The current HMAC header scheme is transitional and does not yet provide one-time nonce replay protection or independently prove a viewer's SL login identity. Do not treat it as a production-grade identity boundary for untrusted clients until the signer is moved behind a trusted relay and replay protection is deployed.
 
+## InRealm zero-registration inventory grants
+
+The SL identity HMAC authenticates a request only when its signer is held by a trusted server-side relay; it does not prove that the caller owns an asset or completed a purchase. The current repository does not yet implement a server-owned InRealm product catalog or verified checkout receipt ledger. Therefore `POST /api/v1/inrealm/guest-purchase` returns HTTP 503 for non-Admin callers, and `POST /api/v1/inrealm/inventory` permits manual grants only to Admins. This is intentional fail-closed behavior: client-supplied asset IDs, URLs, names, and permission flags must never mint inventory by themselves. The zero-registration player purchase flow must not be re-enabled until catalog ownership, server-generated asset delivery metadata, and idempotent verified purchase receipts are implemented and tested.
+
 ## Object inventory API
 
 - `GET /api/inventory?objectId=<id>`: list the signed-in user's items attached to one object.
