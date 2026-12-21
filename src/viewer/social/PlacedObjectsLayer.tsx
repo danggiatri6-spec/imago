@@ -392,10 +392,6 @@ function ObjectMeshBody({
 
     const applyLayerToMesh = (mesh: THREE.Mesh, layerCfg: Partial<typeof layers>) => {
       const merged = { ...layers, ...layerCfg };
-      const repU = Math.max(0.1, Math.min(32, merged.repeatU ?? merged.repeat ?? 1));
-      const repV = Math.max(0.1, Math.min(32, merged.repeatV ?? merged.repeat ?? 1));
-      const rotRad = ((merged.uvRotationDeg ?? 0) * Math.PI) / 180;
-
       if (!mesh.userData.__origMaterials) {
         mesh.userData.__origMaterials = Array.isArray(mesh.material)
           ? [...mesh.material]
@@ -406,7 +402,15 @@ function ObjectMeshBody({
         if (!origMat || !(origMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) return origMat;
         const faceLayer = item.selectedFaceMaterials?.[materialIndex];
         const effectiveLayer = faceLayer ? { ...merged, ...faceLayer } : merged;
+        const repU = Math.max(0.1, Math.min(32, effectiveLayer.repeatU ?? effectiveLayer.repeat ?? 1));
+        const repV = Math.max(0.1, Math.min(32, effectiveLayer.repeatV ?? effectiveLayer.repeat ?? 1));
+        const rotRad = ((effectiveLayer.uvRotationDeg ?? 0) * Math.PI) / 180;
         const std = origMat.clone() as THREE.MeshStandardMaterial;
+        std.roughness = effectiveLayer.roughness;
+        std.metalness = effectiveLayer.metalness;
+        std.opacity = effectiveLayer.opacity;
+        std.transparent = effectiveLayer.opacity < 0.99;
+        std.emissiveIntensity = effectiveLayer.emissiveIntensity;
         allocatedMaterials.push(std);
 
         const configureRepeat = (tex: THREE.Texture | null | undefined) => {
@@ -455,8 +459,9 @@ function ObjectMeshBody({
 
     const hasLinkparts = Boolean(item.linkpartMaterials && Object.keys(item.linkpartMaterials).length > 0);
     const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customEmissiveDataUrl);
+    const hasFaceOverrides = Object.keys(item.selectedFaceMaterials ?? {}).length > 0;
     const isCustomRepeat = (layers.repeatU ?? layers.repeat) !== 1 || (layers.repeatV ?? layers.repeat) !== 1;
-    if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || isCustomRepeat)) {
+    if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || hasFaceOverrides || isCustomRepeat)) {
       const timer = window.setTimeout(() => {
         grp.traverse((child) => {
           const mesh = child as THREE.Mesh;
@@ -465,7 +470,7 @@ function ObjectMeshBody({
           const partOverride = mesh.name && item.linkpartMaterials?.[mesh.name];
           if (partOverride) {
             applyLayerToMesh(mesh, partOverride);
-          } else if (hasCustomBase || isCustomRepeat) {
+          } else if (hasCustomBase || hasFaceOverrides || isCustomRepeat) {
             applyLayerToMesh(mesh, layers);
           }
         });
