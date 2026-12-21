@@ -217,13 +217,13 @@ export function InRealmControlPanel({
             }}
           />
           <strong style={{ fontSize: 13, letterSpacing: "0.01em" }}>
-            InRealm Controls {creatorModeEnabled ? "· 创造模式" : ""}
+            InRealm Controls {creatorModeEnabled ? `· ${t("Creator Mode")}` : ""}
           </strong>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label={t("关闭 InRealm Controls")}
+          aria-label={t("Close InRealm Controls")}
           style={{
             width: 24,
             height: 24,
@@ -718,7 +718,7 @@ export function InRealmControlPanel({
                       checked={exportIncludeTerrain}
                       onChange={(e) => setExportIncludeTerrain(e.target.checked)}
                     />
-                    <span>导出地面（仅导出 0 标高以上部分）</span>
+                    <span>{t("Export Ground (only above 0 elevation)")}</span>
                   </label>
                   <button
                     type="button"
