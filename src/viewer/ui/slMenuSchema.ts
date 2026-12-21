@@ -76,7 +76,7 @@ export function getMenuLabel(item: Pick<SlMenuItemNode, "label" | "labelZh">, ui
   const isBi = language === "bi";
   if (isBi) {
     if (item.labelZh) return `${item.labelZh} / ${item.label}`;
-    const zh = item.label.match(/[\u4e00-\u9fa5].*$/)?.[0]?.trim();
+    const zh = item.label.match(/[\u4e00-\u9fa5][^\x00-\x7F]*/)?.[0]?.trim();
     const en = item.label.replace(/[\u4e00-\u9fa5]+/g, "").replace(/\s+/g, " ").trim();
     if (zh && en) return `${zh} / ${en}`;
     return item.label;
