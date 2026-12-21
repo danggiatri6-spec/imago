@@ -289,7 +289,7 @@ func (h *Handler) authorizeManage(w http.ResponseWriter,r *http.Request,u auth.U
 func validateParcelSet(size int,parcels []Parcel)bool{
 	if !validRegionSize(size)||len(parcels)==0||len(parcels)>maxParcels{return false}
 	for i,p:=range parcels{
-		if strings.TrimSpace(p.Name)==""||len([]rune(strings.TrimSpace(p.Name)))>120||len([]rune(p.Owner))>120||p.Price<0||!validBounds(p.Bounds,size){return false}
+		if strings.TrimSpace(p.Name)==""||len([]rune(strings.TrimSpace(p.Name)))>120||len([]rune(p.Owner))>120||p.Price<0||p.AutoReturnMinutes<0||p.AutoReturnMinutes>43200||len(p.MediaURL)>2048||len(p.MusicURL)>2048||!validStreamURL(p.MediaURL)||!validStreamURL(p.MusicURL)||!validBounds(p.Bounds,size){return false}
 		for j:=0;j<i;j++{if overlaps(p.Bounds,parcels[j].Bounds){return false}}
 	}
 	return true
