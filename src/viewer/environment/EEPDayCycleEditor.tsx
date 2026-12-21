@@ -55,7 +55,7 @@ export interface EEPDayCycleEditorProps {
 export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvironment }: EEPDayCycleEditorProps) {
   const [frames, setFrames] = useState<EnvironmentKeyframe[]>(() => {
     try {
-      const parsed = JSON.parse(localStorage.getItem(CYCLE_KEY) || "null");
+      const parsed = JSON.parse(localStorage.getItem(`${CYCLE_KEY}.${scopeKey}`) || "null");
       return parsed ? validateDayCycle(parsed) : DEFAULT_DAY_CYCLE;
     } catch { return DEFAULT_DAY_CYCLE; }
   });
@@ -71,8 +71,8 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
 
   const selectedFrame = useMemo(() => frames.find((frame) => frame.id === selectedFrameId) ?? null, [frames, selectedFrameId]);
   useEffect(() => {
-    try { localStorage.setItem(CYCLE_KEY, JSON.stringify(frames)); } catch { /* storage can be unavailable */ }
-  }, [frames]);
+    try { localStorage.setItem(`${CYCLE_KEY}.${scopeKey}`, JSON.stringify(frames)); } catch { /* storage can be unavailable */ }
+  }, [frames, scopeKey]);
   useEffect(() => {
     if (!playing) return;
     const timer = window.setInterval(() => {
@@ -206,6 +206,31 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
             太阳高度
             <input type="range" min={-12} max={85} value={Number(selectedFrame.settings.sunElevation ?? env.sunElevation)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunElevation: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.sunElevation ?? env.sunElevation).toFixed(0)}°</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            太阳强度
+            <input type="range" min={0} max={4} step={0.05} value={Number(selectedFrame.settings.sunIntensity ?? env.sunIntensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { sunIntensity: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.sunIntensity ?? env.sunIntensity).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            环境光
+            <input type="range" min={0} max={2} step={0.05} value={Number(selectedFrame.settings.ambientIntensity ?? env.ambientIntensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { ambientIntensity: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.ambientIntensity ?? env.ambientIntensity).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            云层密度
+            <input type="range" min={0} max={1} step={0.01} value={Number(selectedFrame.settings.cloudDensity ?? env.cloudDensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { cloudDensity: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.cloudDensity ?? env.cloudDensity).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            星星密度
+            <input type="range" min={0} max={1} step={0.01} value={Number(selectedFrame.settings.starDensity ?? env.starDensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { starDensity: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.starDensity ?? env.starDensity).toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
+            海浪高度
+            <input type="range" min={0} max={2} step={0.02} value={Number(selectedFrame.settings.waveHeight ?? env.waveHeight)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { waveHeight: Number(event.target.value) } })} style={fieldStyle} />
+            <span>{Number(selectedFrame.settings.waveHeight ?? env.waveHeight).toFixed(2)}</span>
           </label>
           <button type="button" style={buttonStyle} onClick={() => updateFrame(selectedFrame.id, { settings: { ...env } })}>用当前环境覆盖此关键帧</button>
         </div>
