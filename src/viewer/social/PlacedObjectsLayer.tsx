@@ -1126,6 +1126,10 @@ export function PlacedObjectsLayer({
               onPointerDown={(e) => beginObjectPointerDown(e, item)}
               onClick={(e) => {
                 e.stopPropagation();
+                if (item.selectFaceMode && typeof e.faceIndex === "number") {
+                  onUpdateObject(item.instanceId, { selectedFaceIndex: e.faceIndex });
+                  return;
+                }
                 onObjectClick?.(item);
               }}
               onContextMenu={(e) => {
