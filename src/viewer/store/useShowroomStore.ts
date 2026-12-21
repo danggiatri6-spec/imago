@@ -86,7 +86,7 @@ export interface PieMenuContext {
   open: boolean;
   x: number;
   y: number;
-  targetType: "object" | "terrain" | "self";
+  targetType: "object" | "terrain" | "self" | "avatar_other" | "attachment_self";
   targetId?: string;
   targetName?: string;
   worldPoint?: { x: number; y: number; z: number };
