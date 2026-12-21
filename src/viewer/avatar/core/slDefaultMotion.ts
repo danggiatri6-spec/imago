@@ -126,3 +126,15 @@ export function resolveDefaultMotionPriority(
 ): SlAnimationPriority {
   return SL_DEFAULT_MOTION_PRIORITY[state];
 }
+
+/** State arbitration for the avatar's everyday default layer stack. */
+export function resolveDefaultAvatarGesture(
+  flight: SlDefaultMotionState | null,
+  manual: SlDefaultMotionState,
+  locomotion: SlDefaultMotionState,
+): SlDefaultMotionState {
+  if (flight) return flight;
+  if (manual === "sit" || manual === "talk") return manual;
+  if (locomotion !== "stand") return locomotion;
+  return manual;
+}
