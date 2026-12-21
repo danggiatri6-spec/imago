@@ -10,7 +10,7 @@ import (
 // expose owner IDs, draft spaces, occupancy-management controls, or project data.
 // Pagination uses the stable slug key so clients can browse without an offset scan.
 func (h *Handler) publicList(w http.ResponseWriter, r *http.Request) {
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	q := escapeLikeQuery(strings.TrimSpace(r.URL.Query().Get("q")))
 	if len([]rune(q)) > 80 {
 		fail(w, http.StatusBadRequest, "q must be 80 characters or fewer")
 		return
@@ -38,7 +38,7 @@ func (h *Handler) publicList(w http.ResponseWriter, r *http.Request) {
 		JOIN imago_users u ON u.id = s.owner_user_id
 		WHERE s.status = 'published'
 		  AND ($1 = '' OR s.slug > $1)
-		  AND ($2 = '' OR s.name ILIKE '%' || $2 || '%' OR s.slug ILIKE '%' || $2 || '%')
+		  AND ($2 = '' OR s.name ILIKE '%' || $2 || '%' ESCAPE '!' OR s.slug ILIKE '%' || $2 || '%' ESCAPE '!')
 		ORDER BY s.slug ASC
 		LIMIT $3
 	`, cursor, q, limit+1)
@@ -71,4 +71,10 @@ func (h *Handler) publicList(w http.ResponseWriter, r *http.Request) {
 		"spaces":     items,
 		"nextCursor": nextCursor,
 	})
+}
+
+func escapeLikeQuery(value string) string {
+	value = strings.ReplaceAll(value, "!", "!!")
+	value = strings.ReplaceAll(value, "%", "!%")
+	return strings.ReplaceAll(value, "_", "!_")
 }
