@@ -130,9 +130,6 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
       const c = Math.cos(twist), s = Math.sin(twist);
       x = sx * c - sz * s + shearX * (t - 0.5) + skew * (t - 0.5);
       z = sx * s + sz * c + shearY * (t - 0.5);
-        tri.length = 0;
-        break;
-      }
       tri.push([x, y, z]);
     }
     if (tri.length === 3) {
