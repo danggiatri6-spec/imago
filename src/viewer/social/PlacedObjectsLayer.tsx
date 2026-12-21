@@ -477,6 +477,19 @@ function ObjectMeshBody({
     const allocatedMaterials: THREE.Material[] = [];
     const allocatedGeometries: THREE.BufferGeometry[] = [];
 
+    const restoreOriginals = () => {
+      grp.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const originalMaterials = mesh.userData.__origMaterials as THREE.Material[] | undefined;
+        if (originalMaterials) {
+          mesh.material = mesh.userData.__origMaterialArray ? originalMaterials : originalMaterials[0]!;
+        }
+        const originalGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry | undefined;
+        if (originalGeometry) mesh.geometry = originalGeometry;
+      });
+    };
+
     const disposeAllocated = () => {
       for (const tex of allocatedTextures) {
         tex.dispose();
@@ -493,6 +506,7 @@ function ObjectMeshBody({
     const applyLayerToMesh = (mesh: THREE.Mesh, layerCfg: Partial<typeof layers>) => {
       const merged = { ...layers, ...layerCfg };
       if (!mesh.userData.__origMaterials) {
+        mesh.userData.__origMaterialArray = Array.isArray(mesh.material);
         mesh.userData.__origMaterials = Array.isArray(mesh.material)
           ? [...mesh.material]
           : [mesh.material];
@@ -610,10 +624,12 @@ function ObjectMeshBody({
       }, 150);
       return () => {
         window.clearTimeout(timer);
+        restoreOriginals();
         disposeAllocated();
       };
     }
     return () => {
+      restoreOriginals();
       disposeAllocated();
     };
   }, [item.objectKind, item.materialLayers, item.selectedFaceMaterials, item.linkpartMaterials, item.mappingType, item.materialSystem, layers]);
