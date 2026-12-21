@@ -1070,9 +1070,18 @@ export function ViewerRuntime({
       for (const instance of host.getScriptsForObject(previousId)) host.unregisterScript(instance.scriptId);
     }
     for (const object of placedObjects) {
-      const activeScriptIds = new Set((object.inventoryItems ?? [])
-        .filter((entry) => entry.kind === "script" && entry.language === "lsl" && entry.running)
-        .map((entry) => `${object.instanceId}:${entry.id}`));
+      const activeScripts = (object.inventoryItems ?? [])
+        .filter((entry) => entry.kind === "script" && entry.language === "lsl" && entry.running);
+      const activeScriptIds = new Set(activeScripts.map((entry) => `${object.instanceId}:${entry.id}`));
+      for (const entry of activeScripts) {
+        const scriptId = `${object.instanceId}:${entry.id}`;
+        if (host.getScript(scriptId)) continue;
+        try {
+          host.registerScript(scriptId, object.instanceId, entry.source ?? "");
+        } catch (error) {
+          console.warn("Could not restore LSL inventory script", entry.name, error);
+        }
+      }
       for (const instance of host.getScriptsForObject(object.instanceId)) {
         if (!activeScriptIds.has(instance.scriptId)) host.unregisterScript(instance.scriptId);
       }
