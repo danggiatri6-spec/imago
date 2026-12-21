@@ -1,0 +1,108 @@
+import type { ObjectInventoryItem, ObjectScriptLanguage } from "../viewer/social/favoritesAndSearch";
+
+export interface CloudInventoryRecord {
+  id: string;
+  ownerUserId: string;
+  objectId: string;
+  itemType: "script" | "notecard";
+  scriptLanguage: ObjectScriptLanguage;
+  name: string;
+  content: string;
+  allowCopy: boolean;
+  allowModify: boolean;
+  allowTransfer: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InventoryApiOptions {
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+}
+
+function apiUrl(path: string, baseUrl?: string): string {
+  let base = (baseUrl ?? (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim();
+  while (base.endsWith("/")) base = base.slice(0, -1);
+  if (!base) throw new Error("Imago 云端 API 尚未配置，物体内容无法同步到账户。");
+  return base + path;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, options: InventoryApiOptions = {}): Promise<T> {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const response = await fetchImpl(apiUrl(path, options.baseUrl), {
+    ...init,
+    credentials: "include",
+    headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
+  });
+  if (!response.ok) {
+    let message = "Imago 云端物体库存请求失败。";
+    try {
+      const body = await response.json() as { error?: string; message?: string };
+      message = body.error || body.message || message;
+    } catch { /* retain fallback */ }
+    throw new Error(message);
+  }
+  if (response.status === 204) return undefined as T;
+  return await response.json() as T;
+}
+
+function toLocalItem(record: CloudInventoryRecord): ObjectInventoryItem {
+  return {
+    id: record.id,
+    kind: record.itemType,
+    name: record.name,
+    ...(record.itemType === "script"
+      ? { language: record.scriptLanguage, source: record.content, running: false }
+      : { body: record.content }),
+    permissions: { copy: record.allowCopy, modify: record.allowModify, transfer: record.allowTransfer },
+    updatedAt: Date.parse(record.updatedAt) || Date.now(),
+  };
+}
+
+function toPayload(item: ObjectInventoryItem) {
+  return {
+    itemType: item.kind,
+    scriptLanguage: item.kind === "script" ? item.language ?? "lsl" : "lsl",
+    name: item.name,
+    content: item.kind === "script" ? item.source ?? "" : item.body ?? "",
+    allowCopy: item.permissions?.copy ?? true,
+    allowModify: item.permissions?.modify ?? true,
+    allowTransfer: item.permissions?.transfer ?? false,
+  };
+}
+
+export async function listObjectCloudInventory(objectId: string, options: InventoryApiOptions = {}): Promise<ObjectInventoryItem[]> {
+  const query = new URLSearchParams({ objectId });
+  const payload = await request<{ items?: CloudInventoryRecord[] }>(`/api/inventory?${query.toString()}`, {}, options);
+  return Array.isArray(payload.items) ? payload.items.map(toLocalItem) : [];
+}
+
+export async function createObjectCloudInventoryItem(objectId: string, item: ObjectInventoryItem, options: InventoryApiOptions = {}): Promise<ObjectInventoryItem> {
+  const record = await request<CloudInventoryRecord>("/api/inventory", {
+    method: "POST",
+    body: JSON.stringify({ ...toPayload(item), objectId }),
+  }, options);
+  return toLocalItem(record);
+}
+
+export async function updateObjectCloudInventoryItem(id: string, item: ObjectInventoryItem, options: InventoryApiOptions = {}): Promise<ObjectInventoryItem> {
+  const record = await request<CloudInventoryRecord>(`/api/inventory/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(toPayload(item)),
+  }, options);
+  return toLocalItem(record);
+}
+
+export async function deleteObjectCloudInventoryItem(id: string, options: InventoryApiOptions = {}): Promise<void> {
+  await request<void>(`/api/inventory/${encodeURIComponent(id)}`, { method: "DELETE" }, options);
+}
+
+export async function transferObjectCloudInventoryItem(id: string, recipientEmail: string, options: InventoryApiOptions = {}): Promise<{ item: ObjectInventoryItem; mode: "copy" | "move" }> {
+  const result = await request<{ item: CloudInventoryRecord; mode: "copy" | "move" }>(
+    `/api/inventory/${encodeURIComponent(id)}/transfer`,
+    { method: "POST", body: JSON.stringify({ recipientEmail }) },
+    options,
+  );
+  if (result.mode !== "copy" && result.mode !== "move") throw new Error("云端返回了未知的物品转移模式。");
+  return { item: toLocalItem(result.item), mode: result.mode };
+}
