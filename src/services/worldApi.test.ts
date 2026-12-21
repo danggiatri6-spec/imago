@@ -14,6 +14,15 @@ describe("worldApi service", () => {
       .rejects.toMatchObject({ name: "WorldApiError", statusCode: 501, code: "WORLD_DETAIL_NOT_IMPLEMENTED" } satisfies Partial<WorldApiError>);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("fails closed for missing creator and avatar endpoints", async () => {
+    const fetchMock = vi.fn();
+    const { fetchPublicCreators, fetchMyAvatar } = await import("./worldApi");
+    await expect(fetchPublicCreators({ baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch }))
+      .rejects.toMatchObject({ code: "CREATOR_DIRECTORY_NOT_IMPLEMENTED", statusCode: 501 });
+    await expect(fetchMyAvatar({ baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch }))
+      .rejects.toMatchObject({ code: "AVATAR_PROFILE_NOT_IMPLEMENTED", statusCode: 501 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it("registers against the backend auth route and reports that email verification is required", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 202, json: async () => ({ status: "verification_required", message: "Check your email to verify your account before signing in." }) });
     const result = await registerAccount({ email: "a@example.com", password: "correct horse battery staple", displayName: "Anna", role: "creator" }, { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
@@ -35,6 +44,16 @@ describe("worldApi service", () => {
     expect(user.role).toBe("visitor");
     expect((fetchMock.mock.calls[0] as [string, RequestInit])[0]).toBe("https://api.example.com/api/auth/login");
     expect((fetchMock.mock.calls[1] as [string, RequestInit])[0]).toBe("https://api.example.com/api/auth/me");
+  });
+  it("maps server-confirmed administrator role from the authenticated profile", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: "admin-1", email: "root@example.com", displayName: "Root", accountRole: "admin", effectiveRole: "admin" }),
+    });
+    const { fetchCurrentUser } = await import("./worldApi");
+    const user = await fetchCurrentUser({ baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(user).toMatchObject({ id: "admin-1", role: "admin", email: "root@example.com" });
   });
   it("logs out through the server cookie endpoint", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "signed_out" }) });
