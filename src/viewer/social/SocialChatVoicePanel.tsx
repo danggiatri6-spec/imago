@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../../i18n";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "./voiceActivityGate";
 import { BUILTIN_EXPRESSION_PACKS, type ExpressionPackItem } from "../avatar/expressionPackLibrary";
 import {
@@ -68,8 +69,8 @@ const INITIAL_MESSAGES: SocialChatMessage[] = [
     channel: "local",
     sender: "Seed-san",
     isSelf: false,
-    text: "欢迎来到 WORLD！可以直接输入聊天，或用 *向 @玛丽 走过去挥手* 触发 3D 动作。",
-    time: "刚刚",
+    text: "Welcome to WORLD! Type a message, or use *walk over to @Mary and wave* to trigger a 3D action.",
+    time: "Just now",
   },
 ];
 
@@ -121,15 +122,15 @@ export function SocialChatVoicePanel({
             avatarInitial: friend.displayName.trim().slice(0, 1).toUpperCase() || "F",
             isGroup: false,
             online: true,
-            lastTime: "刚刚",
+            lastTime: "Just now",
             unreadCount: 0,
             messages: [
               {
                 id: `welcome-${friend.userId}`,
                 sender: friend.displayName,
                 isSelf: false,
-                text: "已同意你的好友申请，现在可以开始聊天啦！",
-                time: "刚刚",
+                text: "Your friend request was accepted. You can start chatting now!",
+                time: "Just now",
                 attachmentType: "text",
               },
             ],
@@ -186,7 +187,7 @@ export function SocialChatVoicePanel({
       };
       setMessages((prev) => [...prev.slice(-60), full]);
       if (shouldEmitPublicScreenSubtitle(msg.channel, msg.isSelf, msg.isActionNarration) && msg.text) {
-        onLiveSubtitleChange?.(`我：${msg.text}`);
+        onLiveSubtitleChange?.(`${t("Me")}: ${msg.text}`);
         window.setTimeout(() => {
           onLiveSubtitleChange?.(null);
         }, Math.max(2000, chatboxCfg.durationSec * 1000));
@@ -203,18 +204,18 @@ export function SocialChatVoicePanel({
           t.id === activeImThread.id
             ? {
                 ...t,
-                lastTime: "刚刚",
+                lastTime: "Just now",
                 unreadCount: 0,
                 messages: [
                   ...t.messages,
-                  { id: `im-${Date.now().toString(36)}`, sender: "我", isSelf: true, text, time: "刚刚", attachmentType: "text" },
+                  { id: `im-${Date.now().toString(36)}`, sender: "Me", isSelf: true, text, time: "Just now", attachmentType: "text" },
                 ],
               }
             : t,
         ),
       );
     } else {
-      appendMessage({ channel: "local", sender: "我", isSelf: true, text });
+      appendMessage({ channel: "local", sender: "Me", isSelf: true, text });
     }
     onSendExpressionPack?.(pack);
     setShowStickerPicker(false);
@@ -231,11 +232,11 @@ export function SocialChatVoicePanel({
             t.id === activeImThread.id
               ? {
                   ...t,
-                  lastTime: "刚刚",
+                  lastTime: "Just now",
                   unreadCount: 0,
                   messages: [
                     ...t.messages,
-                    { id: `im-${Date.now().toString(36)}`, sender: "我", isSelf: true, text: clean, time: "刚刚", attachmentType: "text" },
+                    { id: `im-${Date.now().toString(36)}`, sender: "Me", isSelf: true, text: clean, time: "Just now", attachmentType: "text" },
                   ],
                 }
               : t,
@@ -247,7 +248,7 @@ export function SocialChatVoicePanel({
 
       appendMessage({
         channel: "local",
-        sender: "我",
+        sender: "Me",
         isSelf: true,
         text: clean.slice(0, 144),
       });
@@ -299,14 +300,14 @@ export function SocialChatVoicePanel({
   const toggleVoiceMic = useCallback(async () => {
     if (micActive) {
       stopVoiceMic();
-      setVoiceStatusNote("已断开语音连麦");
-      onNotice?.("🎙️ 已关闭空间语音连麦");
+      setVoiceStatusNote(t("Voice chat disconnected"));
+      onNotice?.(t("🎙️ Space voice chat closed"));
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
       setMicActive(true);
-      setVoiceStatusNote("预览模式：已开启语音状态");
-      onNotice?.("🎙️ 已开启空间语音连麦");
+      setVoiceStatusNote(t("Preview mode: voice status is on"));
+      onNotice?.(t("🎙️ Space voice chat started"));
       return;
     }
     try {
@@ -321,12 +322,12 @@ export function SocialChatVoicePanel({
       streamRef.current = gate.gatedStream;
       setMicActive(true);
       setMicMuted(false);
-      setVoiceStatusNote(`空间语音已连接（${spatialRangeM}m · 仅说话传输）`);
-      onNotice?.("🎙️ 空间语音连麦已开启（仅说话时传输）");
+      setVoiceStatusNote(`${t("Space voice connected")} (${spatialRangeM}m · ${t("voice-activated transmission only")})`);
+      onNotice?.(t("🎙️ Space voice chat started (voice-activated transmission only)"));
     } catch {
       setMicActive(true);
-      setVoiceStatusNote("未授权麦克风，已进入预览连麦模式");
-      onNotice?.("🎙️ 已进入预览连麦模式");
+      setVoiceStatusNote(t("Microphone permission denied; preview voice mode is active"));
+      onNotice?.(t("🎙️ Preview voice mode started"));
     }
   }, [micActive, stopVoiceMic, spatialRangeM, onNotice]);
 
@@ -354,12 +355,12 @@ export function SocialChatVoicePanel({
         streamRef.current = stream;
         setMicActive(true);
       } catch {
-        setVoiceStatusNote("无法获取麦克风权限");
+        setVoiceStatusNote(t("Microphone access is unavailable"));
         return;
       }
     }
     if (!stream || typeof MediaRecorder === "undefined") {
-      setVoiceStatusNote("当前浏览器不支持直接录制语音条");
+      setVoiceStatusNote(t("This browser does not support voice clip recording"));
       return;
     }
     try {
@@ -376,18 +377,18 @@ export function SocialChatVoicePanel({
         const dur = Math.max(1, Math.round((Date.now() - clipStartRef.current) / 1000));
         appendMessage({
           channel: "local",
-          sender: "我",
+          sender: "Me",
           isSelf: true,
-          text: `语音消息 (${dur}″)`,
+          text: `${t("Voice message")} (${dur}″)`,
           audioUrl,
           audioDurationSec: dur,
         });
       };
       rec.start();
       setRecordingClip(true);
-      setVoiceStatusNote("正在录音，再次点击发送…");
+      setVoiceStatusNote(t("Recording… click again to send"));
     } catch {
-      setVoiceStatusNote("语音录制启动失败");
+      setVoiceStatusNote(t("Failed to start voice recording"));
     }
   }, [recordingClip, appendMessage]);
 
@@ -405,7 +406,7 @@ export function SocialChatVoicePanel({
   return (
     <aside
       className={pureChatMode ? "pure-chat-screen" : "avatar-panel"}
-      aria-label="聊天面板"
+      aria-label="Chat Panel"
       style={pureChatMode ? undefined : { width: 440, minWidth: 320, maxWidth: "min(94vw, 700px)", resize: "horizontal", overflow: "auto", display: "flex", flexDirection: "column", gap: 8 }}
     >
       {/* Clean 1-row Header */}
@@ -418,17 +419,17 @@ export function SocialChatVoicePanel({
               style={{ fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
               onClick={onTogglePureChatMode}
             >
-              {t("← 返回 3D 模式")}
+              {t("← Return to 3D Mode")}
             </button>
           ) : (
-            <strong title="聊天">💬</strong>
+            <strong title={t("Chat")}>💬</strong>
           )}
           <button
             type="button"
             className={channel === "local" ? "filter active" : "filter"}
             style={{ fontSize: 13, padding: "3px 9px" }}
-            title="世界 Chatbox"
-            aria-label="世界 Chatbox"
+            title={t("World Chatbox")}
+            aria-label={t("World Chatbox")}
             onClick={() => setChannel("local")}
           >
             💬
@@ -437,8 +438,8 @@ export function SocialChatVoicePanel({
             type="button"
             className={isImTab ? "filter active" : "filter"}
             style={{ fontSize: 13, padding: "3px 9px" }}
-            title="私人 IM"
-            aria-label="私人 IM"
+            title={t("Private IM")}
+            aria-label={t("Private IM")}
             onClick={() => setChannel("im")}
           >
             ✉️{totalUnreadIm > 0 ? ` ${totalUnreadIm}` : ""}
@@ -451,21 +452,21 @@ export function SocialChatVoicePanel({
             className={micActive && !micMuted ? "primary" : "filter"}
             style={{ fontSize: 11, padding: "4px 8px" }}
             onClick={() => void toggleVoiceMic()}
-            title={micActive ? "关闭语音连麦" : "开启空间语音连麦"}
+            title={micActive ? t("Turn off voice chat") : t("Turn on spatial voice chat")}
           >
-            {micActive ? (micMuted ? "🔇" : vadOnlySpeak ? (vadSpeaking ? "🗣️ 传输中" : "🤫 待命") : "🎙️ 连麦中") : "🎙️"}
+            {micActive ? (micMuted ? "🔇" : vadOnlySpeak ? (vadSpeaking ? "🗣️ Transmitting" : "🤫 Standby") : "🎙️ Voice connected") : "🎙️"}
           </button>
           <button
             type="button"
             className={showSettings ? "filter active" : "filter"}
             style={{ fontSize: 11, padding: "4px 7px" }}
             onClick={() => setShowSettings((v) => !v)}
-            title="语音与聊天设置"
+            title={t("Voice & Chat Settings")}
           >
             ⚙️
           </button>
           {!pureChatMode && (
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭聊天面板">
+            <button type="button" className="icon-btn" onClick={onClose} aria-label={t("Close chat panel")}>
               ×
             </button>
           )}
@@ -490,9 +491,9 @@ export function SocialChatVoicePanel({
             <span className="muted">语音范围:</span>
             {(
               [
-                { id: "nearby", label: "附近" },
-                { id: "private", label: "私人" },
-                { id: "group", label: "群组" },
+                { id: "nearby", label: "Nearby" },
+                { id: "private", label: "Private" },
+                { id: "group", label: "Group" },
               ] as const
             ).map((vs) => (
               <button
@@ -502,7 +503,7 @@ export function SocialChatVoicePanel({
                 style={{ fontSize: 10, padding: "2px 7px" }}
                 onClick={() => setVoiceScope(vs.id)}
               >
-                {vs.label}
+                {t(vs.label)}
               </button>
             ))}
             {micActive && (
@@ -512,7 +513,7 @@ export function SocialChatVoicePanel({
                 style={{ fontSize: 10, padding: "2px 7px" }}
                 onClick={toggleMute}
               >
-                {micMuted ? "🔇 已静音" : "🔊 麦已开"}
+                {micMuted ? "🔇 Muted" : "🔊 Mic on"}
               </button>
             )}
             <button
@@ -521,7 +522,7 @@ export function SocialChatVoicePanel({
               style={{ fontSize: 10, padding: "2px 7px", marginLeft: "auto" }}
               onClick={() => void toggleRecordVoiceClip()}
             >
-              {recordingClip ? "⏹ 发送语音" : "⏺ 录语音"}
+              {recordingClip ? "⏹ Send voice clip" : "⏺ Record voice clip"}
             </button>
           </div>
 
@@ -559,7 +560,7 @@ export function SocialChatVoicePanel({
                 });
               }}
             >
-              {vadOnlySpeak ? "🗣️ 仅说话传输" : "🎙️ 麦克风常开"}
+              {vadOnlySpeak ? "🗣️ Voice-activated transmission" : "🎙️ Always-on microphone"}
             </button>
             {vadOnlySpeak && (
               <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10 }}>
@@ -582,7 +583,7 @@ export function SocialChatVoicePanel({
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-            <span className="muted">{t("3D 气泡:")}</span>
+            <span className="muted">{t("3D Chat Bubbles:")}</span>
             {(["everyone", "friends", "mine"] as const).map((vf) => (
               <button
                 key={vf}
@@ -591,7 +592,7 @@ export function SocialChatVoicePanel({
                 style={{ fontSize: 10, padding: "2px 6px" }}
                 onClick={() => setChatboxCfg((prev) => ({ ...prev, visibilityFilter: vf }))}
               >
-                {vf === "mine" ? "仅自己" : vf === "friends" ? "好友" : "所有人"}
+                {vf === "mine" ? "Only me" : vf === "friends" ? "Friends" : "Everyone"}
               </button>
             ))}
             <button
@@ -605,7 +606,7 @@ export function SocialChatVoicePanel({
                 }))
               }
             >
-              {chatboxCfg.position === "above-head" ? "头顶" : "前方"}
+              {chatboxCfg.position === "above-head" ? "Above head" : "In front"}
             </button>
           </div>
 
@@ -617,7 +618,7 @@ export function SocialChatVoicePanel({
                   checked={focusPartnerFace}
                   onChange={(e) => onToggleFocusPartnerFace(e.target.checked)}
                 />
-                👁️ 聚焦对方脸部
+                {t("👁️ Focus on partner's face")}
               </label>
             )}
             {onTogglePureChatMode && (
@@ -627,7 +628,7 @@ export function SocialChatVoicePanel({
                 style={{ fontSize: 10, padding: "2px 8px" }}
                 onClick={onTogglePureChatMode}
               >
-                {pureChatMode ? "🌐 返回 3D" : "📱 纯聊天省电"}
+                {pureChatMode ? "🌐 Return to 3D" : "📱 Low-power text chat"}
               </button>
             )}
           </div>
@@ -686,8 +687,8 @@ export function SocialChatVoicePanel({
           activeImThread.messages.map((m) => (
             <div key={m.id} className={m.isSelf ? "chat-bubble self" : "chat-bubble"}>
               <div className="chat-bubble-meta">
-                <strong>{m.sender}</strong>
-                <span>{m.time}</span>
+                <strong>{m.sender === "Me" ? t("Me") : m.sender}</strong>
+                <span>{t(m.time)}</span>
               </div>
               <div className="chat-bubble-text">{m.text}</div>
             </div>
@@ -709,8 +710,8 @@ export function SocialChatVoicePanel({
               }
             >
               <div className="chat-bubble-meta">
-                <strong>{msg.sender}</strong>
-                <span>{msg.time}</span>
+                <strong>{msg.sender === "Me" ? t("Me") : msg.sender}</strong>
+                <span>{t(msg.time)}</span>
               </div>
               {msg.isActionNarration ? (
                 <>
@@ -786,8 +787,8 @@ export function SocialChatVoicePanel({
           style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
           placeholder={
             isImTab
-              ? `私信 ${activeImThread.title}...`
-              : "输入消息，或 *动作* / @人物…"
+              ? `${t("Message")} ${activeImThread.title}...`
+              : t("Type a message, or *an action* / @someone…")
           }
           value={draft}
           onChange={(e) => {
@@ -802,7 +803,7 @@ export function SocialChatVoicePanel({
           className={showStickerPicker ? "filter active" : "filter"}
           style={{ fontSize: 14, padding: "4px 9px" }}
           onClick={() => setShowStickerPicker((v) => !v)}
-          title="发送表情包"
+          title={t("Send expression sticker")}
         >
           🎭
         </button>
