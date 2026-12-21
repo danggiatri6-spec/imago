@@ -61,6 +61,7 @@ const TOOLS: Array<{ id: TerraformTool; label: string }> = [
 ];
 
 const PRESETS: Array<{ id: TerrainPreset; label: string }> = [
+  { id: "archipelago", label: "程序化群岛" },
   { id: "island", label: "热带海岛" },
   { id: "coastal-bay", label: "海湾悬崖" },
   { id: "alpine-valley", label: "高山河谷" },
