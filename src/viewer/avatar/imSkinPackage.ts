@@ -105,8 +105,7 @@ export async function createImSkinPackage(
       throw new Error(`Unsupported or missing ${zone} Skin texture format.`);
     }
     if (file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("Each Skin texture must be between 1 byte and 20 MB.");
-    const dimensions = sharedInput ? { width: details.width, height: details.height } : await getImageDimensions(file);
-    const { width, height } = dimensions;
+    const { width, height } = details;
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 256 || height < 256 || width > 8192 || height > 8192) {
       throw new Error(`${zone} Skin texture dimensions are outside the supported range.`);
     }
@@ -141,13 +140,6 @@ export async function createImSkinPackage(
     { name: "manifest.json", data: encoder.encode(JSON.stringify(manifest, null, 2)) },
     ...Array.from(textureEntries, ([name, data]) => ({ name, data })),
   ]);
-}
-
-async function getImageDimensions(file: File): Promise<{ width: number; height: number }> {
-  const bitmap = await createImageBitmap(file);
-  const dimensions = { width: bitmap.width, height: bitmap.height };
-  bitmap.close();
-  return dimensions;
 }
 
 
