@@ -179,7 +179,7 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
                 style={{ fontSize: 10, padding: "3px 8px" }}
                 onClick={() => fileInputsRef.current[refKey]?.click()}
               >
-                上传
+                {t("Upload")}
               </button>
               {url && (
                 <button
