@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { createPlanarMappedGeometry } from "./PlacedObjectsLayer";
+import { createPlanarMappedGeometry } from "./planarUvMapping";
 
 describe("createPlanarMappedGeometry", () => {
   let geometries: THREE.BufferGeometry[] = [];
