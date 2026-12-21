@@ -177,14 +177,14 @@ export function SlSellersSection({
                 className="primary sl-seller-btn-main"
                 onClick={() => onEnterShowroom(seller.targetWorldId)}
               >
-                进入 3D 展厅 →
+                {t("Enter 3D Showroom →")}
               </button>
               <button
                 type="button"
                 className="filter"
                 onClick={() => onTryCreatorSandbox(seller.targetWorldId)}
               >
-                试做同款布展
+                {t("Create a Similar Showroom")}
               </button>
             </div>
           </article>
