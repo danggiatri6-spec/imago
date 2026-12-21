@@ -31,6 +31,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0015_imago_region_estate.sql`
 - `migrations/0016_imago_land_parcels.sql`
 - `migrations/0017_imago_about_land_media_return.sql`
+- `migrations/0018_imago_land_access_lists.sql`
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
@@ -44,9 +45,11 @@ The migration runner records applied filenames in `imago_schema_migrations`, ser
 - `POST /api/v1/spaces/{id}/parcels/bootstrap`: initialize parcel geometry once with `regionSizeM` and a non-overlapping parcel set (unclaimed land may remain outside assigned parcels). Region size must be 16–4096m and divisible by 4; bounds are centered around the region origin.
 - `PATCH /api/v1/spaces/{id}/parcels/{parcelId}`: update parcel name, owner label, sale status, price, permission flags, auto-return minutes, media URL, and music URL.
 - `POST /api/v1/spaces/{id}/parcels/{parcelId}/subdivide`: split the selected rectangle on the 4m grid; the smallest resulting parcel is 4m × 4m.
-- `POST /api/v1/spaces/{id}/parcels/{parcelId}/join`: join another parcel only when both share a complete edge and have identical owner, permissions, and sale settings.
+- `POST /api/v1/spaces/{id}/parcels/{parcelId}/join`: join another parcel only when both share a complete edge and have identical owner, permissions, sale, auto-return, media, and access-list settings.
+- `POST /api/v1/spaces/{id}/parcels/{parcelId}/access`: add or update a user in the parcel allow-list or ban list (maximum 500 entries).
+- `DELETE /api/v1/spaces/{id}/parcels/{parcelId}/access/{userId}`: remove a parcel access entry.
 
-Parcel writes require the Space owner, Admin, or an assigned Estate Manager. Geometry changes lock the parent Space row and run in a database transaction. Auto-return is persisted as a setting only; a simulator cleanup worker must enforce it. Media and music URLs are persisted but playback/parcel audio isolation still requires runtime integration. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
+Parcel writes require the Space owner, Admin, or an assigned Estate Manager. Geometry changes lock the parent Space row and run in a database transaction. Auto-return is persisted as a setting only; a simulator cleanup worker must enforce it. Media and music URLs are persisted but playback/parcel audio isolation still requires runtime integration. Access/ban entries are stored and displayed but must be enforced by the simulator admission layer before they become security boundaries. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
 
 ## Object inventory API
 
