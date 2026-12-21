@@ -17,6 +17,9 @@ type UnifiedItem struct {
     AssetURL string `json:"assetUrl,omitempty"`
     ThumbnailURL string `json:"thumbnailUrl,omitempty"`
     Category string `json:"category,omitempty"`
+    Format string `json:"format,omitempty"`
+    FileName string `json:"fileName,omitempty"`
+    Size int64 `json:"size,omitempty"`
     AllowCopy bool `json:"allowCopy"`
     AllowModify bool `json:"allowModify"`
     AllowTransfer bool `json:"allowTransfer"`
@@ -46,6 +49,20 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
         WHERE owner_user_id=$1 AND folder_id IS NULL
     `, u.ID)
     if err != nil { inventoryError(w, 500, "could not migrate legacy inventory items"); return }
+    _, err = tx.Exec(r.Context(), `
+        UPDATE imago_shapes SET folder_id = CASE
+            WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash')
+            ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='shapes') END
+        WHERE owner_user_id=$1 AND folder_id IS NULL
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not migrate Shape inventory items"); return }
+    _, err = tx.Exec(r.Context(), `
+        UPDATE imago_skins SET folder_id = CASE
+            WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash')
+            ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='skins') END
+        WHERE owner_user_id=$1 AND folder_id IS NULL
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not migrate Skin inventory items"); return }
     _, err = tx.Exec(r.Context(), `
         UPDATE imago_inrealm_owned_items SET folder_id = CASE
             WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash')
@@ -92,6 +109,43 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     }
     decorRows.Close()
     if err := decorRows.Err(); err != nil { inventoryError(w, 500, "could not read InRealm inventory"); return }
+
+    shapeRows, err := tx.Query(r.Context(), `
+        SELECT id::text, COALESCE(folder_id::text,''), name, format, file_name, byte_size,
+               deleted_at IS NOT NULL, created_at, updated_at
+        FROM imago_shapes WHERE owner_user_id=$1 ORDER BY updated_at DESC LIMIT 5000
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not list Shape inventory"); return }
+    for shapeRows.Next() {
+        var item UnifiedItem
+        if err := shapeRows.Scan(&item.ID, &item.FolderID, &item.Name, &item.Format, &item.FileName,
+            &item.Size, &item.IsTrashed, &item.CreatedAt, &item.UpdatedAt); err != nil {
+            shapeRows.Close(); inventoryError(w, 500, "could not read Shape inventory"); return
+        }
+        item.AssetType = "shape"
+        items = append(items, item)
+    }
+    shapeRows.Close()
+    if err := shapeRows.Err(); err != nil { inventoryError(w, 500, "could not read Shape inventory"); return }
+
+    skinRows, err := tx.Query(r.Context(), `
+        SELECT id, COALESCE(folder_id::text,''), name, mime_type, package_size,
+               deleted_at IS NOT NULL, created_at, updated_at
+        FROM imago_skins WHERE owner_user_id=$1 ORDER BY updated_at DESC LIMIT 5000
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not list Skin inventory"); return }
+    for skinRows.Next() {
+        var item UnifiedItem
+        if err := skinRows.Scan(&item.ID, &item.FolderID, &item.Name, &item.Category,
+            &item.Size, &item.IsTrashed, &item.CreatedAt, &item.UpdatedAt); err != nil {
+            skinRows.Close(); inventoryError(w, 500, "could not read Skin inventory"); return
+        }
+        item.AssetType = "skin"
+        items = append(items, item)
+    }
+    skinRows.Close()
+    if err := skinRows.Err(); err != nil { inventoryError(w, 500, "could not read Skin inventory"); return }
+
     if err := tx.Commit(r.Context()); err != nil { inventoryError(w, 500, "could not save inventory migration"); return }
     inventoryJSON(w, 200, map[string]any{"items": items})
 }
@@ -100,7 +154,9 @@ func (h *Handler) moveUnifiedItem(w http.ResponseWriter, r *http.Request) {
     u, ok := auth.UserFromContext(r.Context())
     if !ok { inventoryError(w, http.StatusUnauthorized, "authentication required"); return }
     assetType, id := r.PathValue("assetType"), r.PathValue("id")
-    if !isUUID(id) { inventoryError(w, 404, "inventory item not found"); return }
+    if assetType == "skin" {
+        if len(id) < 10 || len(id) > 80 || !strings.HasPrefix(id, "mh-custom-skin-") { inventoryError(w, 404, "inventory item not found"); return }
+    } else if !isUUID(id) { inventoryError(w, 404, "inventory item not found"); return }
     var in struct { FolderID string `json:"folderId"` }
     if !inventoryDecode(w, r, &in) { return }
     if !isUUID(in.FolderID) { inventoryError(w, 400, "valid folderId is required"); return }
@@ -120,6 +176,14 @@ func (h *Handler) moveUnifiedItem(w http.ResponseWriter, r *http.Request) {
     case "inrealm-decor":
         tag, err = h.DB.Exec(r.Context(), `UPDATE imago_inrealm_owned_items
             SET folder_id=$3, deleted_at=CASE WHEN $4 THEN COALESCE(deleted_at,now()) ELSE NULL END
+            WHERE id=$1 AND owner_user_id=$2`, id, u.ID, in.FolderID, trashed)
+    case "shape":
+        tag, err = h.DB.Exec(r.Context(), `UPDATE imago_shapes
+            SET folder_id=$3, deleted_at=CASE WHEN $4 THEN COALESCE(deleted_at,now()) ELSE NULL END, updated_at=now()
+            WHERE id=$1 AND owner_user_id=$2`, id, u.ID, in.FolderID, trashed)
+    case "skin":
+        tag, err = h.DB.Exec(r.Context(), `UPDATE imago_skins
+            SET folder_id=$3, deleted_at=CASE WHEN $4 THEN COALESCE(deleted_at,now()) ELSE NULL END, updated_at=now()
             WHERE id=$1 AND owner_user_id=$2`, id, u.ID, in.FolderID, trashed)
     default:
         inventoryError(w, 400, "unsupported inventory asset type"); return
