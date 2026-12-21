@@ -1643,7 +1643,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onTriggerExpressionPack(null)}
             >
-              Reset to Idle
+              {t("Reset to Idle")}
             </button>
           </div>
         </div>
@@ -1860,7 +1860,7 @@ export function CameraCapturePanel({
             </div>
 
             <div>
-              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>Aspect Ratio, Chroma-Key Background & Host Camera</p>
+              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>{t("Aspect Ratio, Chroma-Key Background & Host Camera")}</p>
               <div className="avatar-chip-row" style={{ marginBottom: 5 }}>
                 <button
                   type="button"
