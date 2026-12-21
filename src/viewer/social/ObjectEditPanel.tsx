@@ -305,6 +305,19 @@ export function ObjectEditPanel({
 
   const updateMatLayer = (patch: Partial<ObjectMaterialLayers>) => {
     if (!item) return;
+    if (selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (item.selectedFaceIndex ?? -1) >= 0) {
+      const faceIndex = item.selectedFaceIndex as number;
+      onUpdate({
+        selectedFaceMaterials: {
+          ...(item.selectedFaceMaterials ?? {}),
+          [faceIndex]: {
+            ...(item.selectedFaceMaterials?.[faceIndex] ?? {}),
+            ...patch,
+          },
+        },
+      });
+      return;
+    }
     onUpdate({ materialLayers: { ...matLayers, ...patch } });
   };
 
