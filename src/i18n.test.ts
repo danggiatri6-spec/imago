@@ -33,5 +33,10 @@ describe("interface language", () => {
     expect(translate("zh-CN", "Camera Mode")).toBe("视角模式");
     expect(translate("en", "视角模式")).toBe("Camera Mode");
     expect(translate("zh-CN", "Toggle always-run (walk 3.2 m/s, run 5.13 m/s)")).toBe("切换常驻跑步（步行 3.2 m/s，跑步 5.13 m/s）");
+    expect(translate("zh-CN", "Editing Shape")).toBe("编辑体型");
+    expect(translate("zh-CN", "OpenSim parameters")).toBe("OpenSim 参数");
+    expect(translate("zh-CN", "Head Size")).toBe("头大小");
+    expect(translate("en", "头大小")).toBe("Head Size");
+    expect(translate("zh-CN", "Pore and skin-surface normal detail")).toBe("毛孔 / 肌肤法线贴图");
   });
 });
