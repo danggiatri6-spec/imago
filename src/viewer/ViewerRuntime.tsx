@@ -5072,12 +5072,24 @@ export function ViewerRuntime({
                     setInteractionNotice(`已打开附着物管理，可摘下「${(ctx.targetName ?? "附着物").replace(/^My Attachment\s*·\s*/i, "")}」`);
                     break;
                   case "inspect":
-                    showroomStore.setAboutLandOpen(true);
-                    showroomStore.appendNearbyChat(
-                      "Inspect",
-                      `${ctx.targetName ?? title} · Parcel LI ${sceneLandImpact.totalLi}/${sceneLandImpact.liBudget}`,
-                      true,
-                    );
+                    if (ctx.targetType === "avatar_other" && ctx.targetId) {
+                      setSelectedPeerProfile({
+                        userId: ctx.targetId,
+                        displayName: ctx.targetName ?? "Avatar",
+                        accentColor: "#0ea5e9",
+                        position: [ctx.worldPoint?.x ?? 0, ctx.worldPoint?.y ?? 0, ctx.worldPoint?.z ?? 0],
+                        bio: "InRealm Avatar · 通过右键个人资料查看。",
+                      });
+                    } else if (ctx.targetType === "attachment_self" || ctx.targetType === "attachment_other") {
+                      setInteractionNotice("附着物 Inspect 菜单入口已就位；作者、品牌与来源详情面板尚未接通。");
+                    } else {
+                      showroomStore.setAboutLandOpen(true);
+                      showroomStore.appendNearbyChat(
+                        "Inspect",
+                        `${ctx.targetName ?? title} · Parcel LI ${sceneLandImpact.totalLi}/${sceneLandImpact.liBudget}`,
+                        true,
+                      );
+                    }
                     break;
                   case "edit":
                   case "build":
