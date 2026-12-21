@@ -211,6 +211,11 @@ export function ObjectEditPanel({
   const radToDegStr = (rad = 0) => (((rad * 180) / Math.PI + 360) % 360).toFixed(2);
 
   useEffect(() => {
+    setSelectedInventoryId(null);
+    setContentFilter("");
+  }, [item?.instanceId]);
+
+  useEffect(() => {
     const faceIndex = item?.selectedFaceIndex;
     setMediaUrlDraft(Number.isInteger(faceIndex) ? item?.mediaFaces?.[faceIndex as number]?.url ?? "" : "");
   }, [item?.instanceId, item?.selectedFaceIndex, item?.mediaFaces]);
@@ -1594,7 +1599,11 @@ export function ObjectEditPanel({
                     <button type="button" onClick={() => setSelectedInventoryId(entry.id)} style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", color: "#e5e7eb", background: "transparent", border: 0, cursor: "pointer", fontSize: 10 }}>
                       {entry.kind === "script" ? "📜" : "📝"} {entry.name}
                     </button>
-                    <button type="button" title="删除物品" onClick={() => { updateInventory(inventoryItems.filter((x) => x.id !== entry.id)); if (selectedInventoryId === entry.id) setSelectedInventoryId(null); }} style={{ color: "#fca5a5", background: "transparent", border: 0, cursor: "pointer" }}>×</button>
+                    <button type="button" title="删除物品" onClick={() => {
+                      if (entry.kind === "script" && entry.running && item) onStopInventoryScript?.(item.instanceId, entry);
+                      updateInventory(inventoryItems.filter((x) => x.id !== entry.id));
+                      if (selectedInventoryId === entry.id) setSelectedInventoryId(null);
+                    }} style={{ color: "#fca5a5", background: "transparent", border: 0, cursor: "pointer" }}>×</button>
                   </div>
                 ))}
               </div>
@@ -1608,11 +1617,22 @@ export function ObjectEditPanel({
                           const language = e.target.value as ObjectScriptLanguage;
                           const currentSource = selectedInventoryItem.source ?? "";
                           const knownTemplates = (["lsl", "lua", "mono-csharp"] as ObjectScriptLanguage[]).map(defaultScriptSource);
-                          updateSelectedInventory({ language, source: !currentSource.trim() || knownTemplates.includes(currentSource) ? defaultScriptSource(language) : currentSource });
+                          if (selectedInventoryItem.running && item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
+                          const extension = scriptFileExtension(language);
+                          const baseName = selectedInventoryItem.name.replace(/\\.[^.]+$/, "");
+                          updateSelectedInventory({
+                            language,
+                            name: `${baseName}.${extension}`,
+                            running: false,
+                            source: !currentSource.trim() || knownTemplates.includes(currentSource) ? defaultScriptSource(language) : currentSource,
+                          });
                         }}>
                           <option value="lsl">LSL</option><option value="lua">Lua</option><option value="mono-csharp">Mono / C#</option>
                         </select>
-                        <textarea aria-label="脚本源代码" spellCheck={false} value={selectedInventoryItem.source ?? ""} onChange={(e) => updateSelectedInventory({ source: e.target.value })} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
+                        <textarea aria-label="脚本源代码" spellCheck={false} value={selectedInventoryItem.source ?? ""} onChange={(e) => {
+                          if (selectedInventoryItem.running && item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
+                          updateSelectedInventory({ source: e.target.value, running: false });
+                        }} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
                           <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onRunInventoryScript || !!selectedInventoryItem.running} onClick={() => {
                             if (item && onRunInventoryScript?.(item.instanceId, selectedInventoryItem)) updateSelectedInventory({ running: true });
