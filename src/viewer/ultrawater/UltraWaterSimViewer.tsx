@@ -38,13 +38,13 @@ type ViewPresetId =
 
 const VIEW_PRESETS: Array<{ id: ViewPresetId; label: string }> = [
   { id: "avatar", label: "🚶 Avatar" },
-  { id: "breakers", label: "🌊 碎浪" },
-  { id: "surf-rock", label: "🪨 礁石" },
-  { id: "lagoon", label: "🏝️ 泻湖" },
-  { id: "golden-hour", label: "🌅 落日" },
-  { id: "underwater", label: "🤿 潜水" },
-  { id: "aerial", label: "🦅 航拍" },
-  { id: "open-ocean", label: "⛵ 远海" },
+  { id: "breakers", label: "🌊 Breaking Waves" },
+  { id: "surf-rock", label: "🪨 Rocky Reef" },
+  { id: "lagoon", label: "🏝️ Lagoon" },
+  { id: "golden-hour", label: "🌅 Golden Hour" },
+  { id: "underwater", label: "🤿 Underwater" },
+  { id: "aerial", label: "🦅 Aerial View" },
+  { id: "open-ocean", label: "⛵ Open Ocean" },
 ];
 
 const MENU_AUTO_HIDE_MS = 5000;
@@ -216,8 +216,8 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
   const [activeView, setActiveView] = useState<ViewPresetId>("avatar");
   const [windSpeed, setWindSpeed] = useState(11);
   const [sunElev, setSunElev] = useState(26);
-  const [fpsText, setFpsText] = useState("启动中…");
-  const [avatarStateText, setAvatarStateText] = useState("🏖️ 岸边漫步");
+  const [fpsText, setFpsText] = useState(t("Starting…"));
+  const [avatarStateText, setAvatarStateText] = useState(t("🏖️ Beach Walk"));
   const [menuVisible, setMenuVisible] = useState(true);
   const [initError, setInitError] = useState<string | null>(null);
 
@@ -274,13 +274,13 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
         preserveDrawingBuffer: false,
       });
     } catch (err) {
-      setInitError(err instanceof Error ? err.message : "WebGL2 渲染器初始化失败");
+      setInitError(err instanceof Error ? err.message : t("WebGL2 renderer initialization failed"));
       return;
     }
 
     const gl = renderer.getContext() as WebGL2RenderingContext | null;
     if (!gl || !(gl instanceof WebGL2RenderingContext)) {
-      setInitError("当前浏览器不支持 WebGL2，无法运行 Ultra-Water 4 级联 FFT 海洋。");
+      setInitError(t("This browser does not support WebGL2, so the Ultra-Water four-cascade FFT ocean cannot run."));
       renderer.dispose();
       return;
     }
@@ -819,12 +819,12 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
         lastAvatarMode = modeKey;
         setAvatarStateText(
           modeKey === "dive"
-            ? "🤿 深海潜泳"
+            ? t("🤿 Deep-Sea Swim")
             : modeKey === "swim"
-              ? "🏊 海面畅游"
+              ? t("🏊 Surface Swim")
               : modeKey === "wade"
-                ? "🌊 踏浪涉水"
-                : "🏖️ 岸边漫步",
+                ? t("🌊 Wading Through Waves")
+                : t("🏖️ Beach Walk"),
         );
       }
     }
@@ -1063,7 +1063,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
             <button
               type="button"
               className="filter"
-              aria-label="隐藏菜单"
+              aria-label={t("Hide Menu")}
               style={{ padding: "2px 6px", fontSize: 10 }}
               onClick={hideMenu}
             >
@@ -1188,7 +1188,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
           <div />
           <button
             type="button"
-            aria-label="前进"
+            aria-label={t("Move Forward")}
             style={{
               borderRadius: 8,
               border: "1px solid rgba(125,211,252,0.3)",
@@ -1207,7 +1207,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
           <div />
           <button
             type="button"
-            aria-label="左移"
+            aria-label={t("Move Left")}
             style={{
               borderRadius: 8,
               border: "1px solid rgba(125,211,252,0.3)",
@@ -1225,7 +1225,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
           </button>
           <button
             type="button"
-            aria-label="后退"
+            aria-label={t("Move Backward")}
             style={{
               borderRadius: 8,
               border: "1px solid rgba(125,211,252,0.3)",
@@ -1243,7 +1243,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
           </button>
           <button
             type="button"
-            aria-label="右移"
+            aria-label={t("Move Right")}
             style={{
               borderRadius: 8,
               border: "1px solid rgba(125,211,252,0.3)",
