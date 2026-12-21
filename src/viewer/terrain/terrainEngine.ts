@@ -94,6 +94,7 @@ export function generateTerrainHeightfield(
   preset: TerrainPreset = "island",
   seed = 42,
 ): Float32Array {
+  if (preset === "archipelago") return generateArchipelagoHeightfield(resolution, size, seed, 8, 3);
   const heights = new Float32Array(resolution * resolution);
   const half = size * 0.5;
 
