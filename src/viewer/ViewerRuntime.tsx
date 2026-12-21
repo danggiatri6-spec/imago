@@ -462,6 +462,11 @@ export function ViewerRuntime({
   const [flycamSpeed, setFlycamSpeed] = useState(initialPrefs?.flycamSpeed ?? 9.0);
   const [flycamSmoothing, setFlycamSmoothing] = useState(initialPrefs?.flycamSmoothing ?? 0.65);
   const [cameraPanelOpen, setCameraPanelOpen] = useState(false);
+  useEffect(() => {
+    const toggleCameraPanel = () => setCameraPanelOpen((open) => !open);
+    window.addEventListener("imago:toggle-camera-panel", toggleCameraPanel);
+    return () => window.removeEventListener("imago:toggle-camera-panel", toggleCameraPanel);
+  }, []);
 
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>(loadSavedQualityPreset);
   const [autoQualityAdapt] = useState<boolean>(true);
