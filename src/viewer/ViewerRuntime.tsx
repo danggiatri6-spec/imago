@@ -1483,9 +1483,9 @@ export function ViewerRuntime({
     let active = true;
     setCloudParcelsReady(false);
     const fallbackParcels = initialSpaceTier === "sandbox"
-      ? createSandboxParcel()
+      ? [createSandboxParcel()]
       : initialSpaceTier === "anna"
-        ? createAnnaParcel()
+        ? [createAnnaParcel()]
         : createDefaultParcels();
     setParcels(fallbackParcels);
     setSelectedParcelId(fallbackParcels[0]?.id ?? null);
@@ -1496,9 +1496,9 @@ export function ViewerRuntime({
         if (!active) return;
         if (result.parcels.length === 0 && result.regionSizeM === 0 && initialCreatorMode) {
           const seedParcels = initialSpaceTier === "sandbox"
-            ? createSandboxParcel()
+            ? [createSandboxParcel()]
             : initialSpaceTier === "anna"
-              ? createAnnaParcel()
+              ? [createAnnaParcel()]
               : createDefaultParcels();
           result = await bootstrapSpaceParcels(worldId, activeTerrainSize, seedParcels);
         }
