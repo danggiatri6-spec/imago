@@ -62,6 +62,8 @@ func main() {
 	default: log.Fatal("IMAGO_COOKIE_SAME_SITE must be Lax, Strict, or None")
 	}
 	if sameSite == http.SameSiteNoneMode && !cookieSecure { log.Fatal("SameSite=None requires IMAGO_COOKIE_SECURE=true") }
+	allowUnverifiedSLHeaders, err := parseAllowUnverifiedSLHeaders(os.Getenv("IMAGO_ENV"), os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS"))
+	if err != nil { log.Fatal(err) }
 	authService := &auth.Service{DB: db, CookieSecure: cookieSecure, CookieSameSite: sameSite, SessionTTL: 30*24*time.Hour, ResendAPIKey: os.Getenv("RESEND_API_KEY"), ResendFromEmail: os.Getenv("RESEND_FROM_EMAIL"), PublicAPIURL: os.Getenv("IMAGO_API_PUBLIC_URL"), PublicWebURL: os.Getenv("IMAGO_WEB_URL")}
 	authService.RegisterRoutes(mux)
 	projectHandler := &projects.Handler{DB: db}
@@ -86,7 +88,7 @@ func main() {
 	inrealmDecorHandler := &inrealmdecor.Handler{
 		DB:                       db,
 		ViewerSharedSecret:       strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET")),
-		AllowUnverifiedSLHeaders: strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true"),
+		AllowUnverifiedSLHeaders: allowUnverifiedSLHeaders,
 	}
 	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
 
@@ -112,6 +114,18 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil { log.Printf("shutdown: %v", err) }
+}
+
+
+func parseAllowUnverifiedSLHeaders(environment, setting string) (bool, error) {
+	enabled := strings.EqualFold(strings.TrimSpace(setting), "true")
+	if !enabled {
+		return false, nil
+	}
+	if !strings.EqualFold(strings.TrimSpace(environment), "development") {
+		return false, errors.New("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true is permitted only when IMAGO_ENV=development")
+	}
+	return true, nil
 }
 
 func env(key, fallback string) string {
