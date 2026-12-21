@@ -196,10 +196,12 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
       context.drawImage(image, 0, 0, width, height);
       const pixels = context.getImageData(0, 0, width, height).data;
       const positions: number[] = [];
+      const uvs: number[] = [];
       const indices: number[] = [];
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
           const offset = (y * width + x) * 4;
+          uvs.push(x / (width - 1), 1 - y / (height - 1));
           positions.push(
             (pixels[offset]! / 255 - 0.5),
             (pixels[offset + 1]! / 255 - 0.5),
@@ -216,6 +218,7 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
       }
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
       geometry.setIndex(indices);
       geometry.computeVertexNormals();
       geometry.computeBoundingBox();
