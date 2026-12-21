@@ -16,9 +16,11 @@ describe("worldApi service", () => {
   });
   it("fails closed for missing creator and avatar endpoints", async () => {
     const fetchMock = vi.fn();
-    const { fetchPublicCreators, fetchMyAvatar } = await import("./worldApi");
+    const { fetchPublicCreators, fetchPublicCreator, fetchMyAvatar } = await import("./worldApi");
     await expect(fetchPublicCreators({ baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch }))
       .rejects.toMatchObject({ code: "CREATOR_DIRECTORY_NOT_IMPLEMENTED", statusCode: 501 });
+    await expect(fetchPublicCreator("creator-1", { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch }))
+      .rejects.toMatchObject({ code: "CREATOR_PROFILE_NOT_IMPLEMENTED", statusCode: 501 });
     await expect(fetchMyAvatar({ baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch }))
       .rejects.toMatchObject({ code: "AVATAR_PROFILE_NOT_IMPLEMENTED", statusCode: 501 });
     expect(fetchMock).not.toHaveBeenCalled();
