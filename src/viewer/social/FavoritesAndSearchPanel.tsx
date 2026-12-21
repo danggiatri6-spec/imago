@@ -317,10 +317,10 @@ export function FavoritesAndSearchPanel({
                 {(
                   [
                     { id: "all", label: "All" },
-                    { id: "clothes", label: "📁 衣服" },
-                    { id: "hair", label: "📁 头发" },
-                    { id: "footwear", label: "📁 鞋袜" },
-                    { id: "accessories", label: "📁 配饰" },
+                    { id: "clothes", label: "📁 Clothes" },
+                    { id: "hair", label: "📁 Hair" },
+                    { id: "footwear", label: "📁 Footwear" },
+                    { id: "accessories", label: "📁 Accessories" },
                   ] as const
                 ).map((cf) => {
                   const count =
@@ -345,7 +345,7 @@ export function FavoritesAndSearchPanel({
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <p className="avatar-panel-label" style={{ margin: 0 }}>
-                  当前已穿戴 ({equippedAccessories.length + (!hasCustomVrm && baseOutfitEquipped ? 1 : 0)})
+                  {t("Currently Worn")} ({equippedAccessories.length + (!hasCustomVrm && baseOutfitEquipped ? 1 : 0)})
                 </p>
                 <button
                   type="button"
@@ -365,7 +365,7 @@ export function FavoritesAndSearchPanel({
                     style={{ fontSize: 11 }}
                     onClick={onToggleBaseOutfit}
                   >
-                    基础外衣 {baseOutfitEquipped ? "×" : "(Unequipped)"}
+                    {t("Base Outfit")} {baseOutfitEquipped ? "×" : `(${t("Unequipped")})`}
                   </button>
                 )}
                 {activeOutfitTheme !== "original" && (
@@ -375,7 +375,7 @@ export function FavoritesAndSearchPanel({
                     style={{ fontSize: 11 }}
                     onClick={() => onChangeOutfitTheme("original")}
                   >
-                    配色染色 ×
+                    {t("Outfit Theme")} ×
                   </button>
                 )}
                 {equippedAccessories.map((accId) => {
@@ -441,7 +441,7 @@ export function FavoritesAndSearchPanel({
                   setNewLandmarkName("");
                 }}
               >
-                + 收藏当前位置
+                {t("+ Save Current Location")}
               </button>
             </div>
           )}
@@ -690,7 +690,7 @@ export function FavoritesAndSearchPanel({
 
             {filteredFavorites.length === 0 && (
               <p className="muted" style={{ fontSize: 12, margin: "4px 0" }}>
-                该分类下暂无匹配收藏项。
+                {t("No matching favorites in this category.")}
               </p>
             )}
           </div>
@@ -713,7 +713,7 @@ export function FavoritesAndSearchPanel({
             <div className="avatar-panel-section" style={{ marginTop: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <p className="avatar-panel-label" style={{ margin: 0 }}>
-                  场景已摆放物品 ({placedObjects.length})
+                  {t("Objects Placed in Scene")} ({placedObjects.length})
                 </p>
                 <button
                   type="button"
@@ -750,7 +750,7 @@ export function FavoritesAndSearchPanel({
             style={{ width: "100%", padding: "7px 9px", fontSize: 12, marginBottom: 8 }}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t("搜索人物昵称 / @handle / 地点 / 城镇 / 标签...")}
+            placeholder={t("Search people by name, @handle, place, town, or tag...")}
             aria-label={t("Search people and places")}
           />
 
@@ -767,21 +767,21 @@ export function FavoritesAndSearchPanel({
               className={searchScope === "people" ? "filter active" : "filter"}
               onClick={() => setSearchScope("people")}
             >
-              人物 ({matchedPeople.length})
+              {t("People")} ({matchedPeople.length})
             </button>
             <button
               type="button"
               className={searchScope === "places" ? "filter active" : "filter"}
               onClick={() => setSearchScope("places")}
             >
-              地点 ({matchedPlaces.length})
+              {t("Places")} ({matchedPlaces.length})
             </button>
           </div>
 
           {/* People Results */}
           {matchedPeople.length > 0 && (
             <div className="avatar-panel-section">
-              <p className="avatar-panel-label">人物 ({matchedPeople.length})</p>
+              <p className="avatar-panel-label">{t("People")} ({matchedPeople.length})</p>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {matchedPeople.map((person) => (
                   <div key={person.id} className="avatar-panel-meta">
@@ -819,7 +819,7 @@ export function FavoritesAndSearchPanel({
                           )
                         }
                       >
-                        前往所在地点
+                        {t("Go to Location")}
                       </button>
                       <button
                         type="button"
@@ -827,7 +827,7 @@ export function FavoritesAndSearchPanel({
                         style={{ fontSize: 11 }}
                         onClick={() => onPreviewPersonAvatar(person)}
                       >
-                        试穿同款形象
+                        {t("Try This Avatar")}
                       </button>
                     </div>
                   </div>
@@ -840,7 +840,7 @@ export function FavoritesAndSearchPanel({
           {matchedPlaces.length > 0 && (
             <div className="avatar-panel-section">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4, flexWrap: "wrap" }}>
-                <p className="avatar-panel-label" style={{ margin: 0 }}>地点 ({matchedPlaces.length})</p>
+                <p className="avatar-panel-label" style={{ margin: 0 }}>{t("Places")} ({matchedPlaces.length})</p>
                 <div style={{ display: "flex", gap: 4 }}>
                   <button
                     type="button"
