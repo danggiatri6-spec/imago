@@ -425,6 +425,11 @@ function ObjectMeshBody({
       return {
         ...(face.customBaseDataUrl ? { map: configure(face.customBaseDataUrl, THREE.SRGBColorSpace), color: "#ffffff" } : {}),
         ...(face.customNormalDataUrl ? { normalMap: configure(face.customNormalDataUrl, THREE.NoColorSpace) } : {}),
+        ...(face.customOrmDataUrl ? {
+          aoMap: configure(face.customOrmDataUrl, THREE.NoColorSpace),
+          roughnessMap: configure(face.customOrmDataUrl, THREE.NoColorSpace),
+          metalnessMap: configure(face.customOrmDataUrl, THREE.NoColorSpace),
+        } : {}),
         ...(face.customEmissiveDataUrl ? { emissiveMap: configure(face.customEmissiveDataUrl, THREE.SRGBColorSpace) } : {}),
         ...(face.emissiveColor ? { emissive: face.emissiveColor } : {}),
         ...(face.normalScale !== undefined ? { normalScale: new THREE.Vector2(face.normalScale, face.normalScale) } : {}),
