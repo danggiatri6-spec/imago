@@ -47,7 +47,7 @@ function interpolateHexColor(a: string, b: string, t: number): string | null {
 }
 
 function wrapMinute(minute: number): number {
-  return ((Math.round(minute) % 1440) + 1440) % 1440;
+  return ((minute % 1440) + 1440) % 1440;
 }
 
 export function validateDayCycle(input: unknown): EnvironmentKeyframe[] {
@@ -62,7 +62,7 @@ export function validateDayCycle(input: unknown): EnvironmentKeyframe[] {
     if (typeof item.minute !== "number" || !Number.isFinite(item.minute)) throw new Error("关键帧时间无效");
     if (!item.settings || typeof item.settings !== "object" || Array.isArray(item.settings)) throw new Error("关键帧环境参数无效");
     ids.add(item.id);
-    return { id: item.id, minute: wrapMinute(item.minute), label: typeof item.label === "string" ? item.label.slice(0, 48) : `关键帧 ${index + 1}`, settings: item.settings };
+    return { id: item.id, minute: Math.round(wrapMinute(item.minute)), label: typeof item.label === "string" ? item.label.slice(0, 48) : `关键帧 ${index + 1}`, settings: item.settings };
   });
   frames.sort((a, b) => a.minute - b.minute);
   if (frames.some((frame, index) => index > 0 && frame.minute === frames[index - 1].minute)) {
