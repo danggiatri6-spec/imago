@@ -228,11 +228,13 @@ function MediaFace({ url, faceIndex }: { url: string; faceIndex: number }) {
 function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
   const fallbackGeometry = useMemo(() => {
     const base = buildParametricPrimGeometry(item.slPrimShape ?? "box", item.slPrimParams);
-    if (item.mappingType !== "planar") return base;
-    const mapped = createPlanarMappedGeometry(base);
+    const fallbackMapping = item.materialLayers?.mappingType ?? item.mappingType ?? "default";
+    const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
+    if (fallbackMapping !== "planar" && !hasPlanarFace) return base;
+    const mapped = createPlanarMappedGeometry(base, fallbackMapping, item.selectedFaceMaterials);
     base.dispose();
     return mapped;
-  }, [item.slPrimShape, item.slPrimParams, item.mappingType]);
+  }, [item.slPrimShape, item.slPrimParams, item.mappingType, item.materialLayers?.mappingType, item.selectedFaceMaterials]);
   const [sculptGeometry, setSculptGeometry] = useState<THREE.BufferGeometry | null>(null);
 
   useEffect(() => {
@@ -279,8 +281,10 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
       geometry.computeVertexNormals();
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
-      if (item.mappingType === "planar") {
-        const mapped = createPlanarMappedGeometry(geometry);
+      const fallbackMapping = item.materialLayers?.mappingType ?? item.mappingType ?? "default";
+      const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
+      if (fallbackMapping === "planar" || hasPlanarFace) {
+        const mapped = createPlanarMappedGeometry(geometry, fallbackMapping, item.selectedFaceMaterials);
         geometry.dispose();
         if (alive) setSculptGeometry(mapped);
         else mapped.dispose();
@@ -297,14 +301,14 @@ function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
     return () => {
       alive = false;
     };
-  }, [item.slPrimShape, item.slPrimParams?.sculptMapDataUrl, item.mappingType]);
+  }, [item.slPrimShape, item.slPrimParams?.sculptMapDataUrl, item.mappingType, item.materialLayers?.mappingType, item.selectedFaceMaterials]);
 
   useEffect(() => () => fallbackGeometry.dispose(), [fallbackGeometry]);
   useEffect(() => () => sculptGeometry?.dispose(), [sculptGeometry]);
   return <primitive object={sculptGeometry ?? fallbackGeometry} attach="geometry" />;
 }
 
-function SlXmlMeshGeometry({ data, mappingType }: { data: SlMeshGeometryData; mappingType?: "default" | "planar" }) {
+function SlXmlMeshGeometry({ data, mappingType, faceMappings }: { data: SlMeshGeometryData; mappingType?: "default" | "planar"; faceMappings?: PlacedWorldObject["selectedFaceMaterials"] }) {
   const geometry = useMemo(() => {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.Float32BufferAttribute(data.positions, 3));
@@ -335,13 +339,13 @@ function SlXmlMeshGeometry({ data, mappingType }: { data: SlMeshGeometryData; ma
         geom.translate(-center.x, -box.min.y, -center.z);
       }
     }
-    if (mappingType === "planar") {
-      const mapped = createPlanarMappedGeometry(geom);
+    if (mappingType === "planar" || Object.values(faceMappings ?? {}).some((face) => face.mappingType === "planar")) {
+      const mapped = createPlanarMappedGeometry(geom, mappingType ?? "default", faceMappings);
       geom.dispose();
       return mapped;
     }
     return geom;
-  }, [data, mappingType]);
+  }, [data, mappingType, faceMappings]);
 
   useEffect(() => {
     return () => {
@@ -529,8 +533,10 @@ function ObjectMeshBody({
       const origMats = mesh.userData.__origMaterials as THREE.Material[];
       if (!mesh.userData.__origGeometry) mesh.userData.__origGeometry = mesh.geometry;
       const sourceGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry;
-      if (item.mappingType === "planar") {
-        const mapped = createPlanarMappedGeometry(sourceGeometry);
+      const fallbackMapping = layers.mappingType ?? item.mappingType ?? "default";
+      const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
+      if (fallbackMapping === "planar" || hasPlanarFace) {
+        const mapped = createPlanarMappedGeometry(sourceGeometry, fallbackMapping, item.selectedFaceMaterials);
         mesh.geometry = mapped;
         allocatedGeometries.push(mapped);
       } else {
@@ -624,7 +630,7 @@ function ObjectMeshBody({
     const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customOrmDataUrl || layers.customEmissiveDataUrl);
     const hasFaceOverrides = Object.keys(item.selectedFaceMaterials ?? {}).length > 0;
     const isCustomRepeat = (layers.repeatU ?? layers.repeat) !== 1 || (layers.repeatV ?? layers.repeat) !== 1;
-    if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || hasFaceOverrides || isCustomRepeat || item.mappingType === "planar" || item.materialSystem === "legacy")) {
+    if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy")) {
       const timer = window.setTimeout(() => {
         grp.traverse((child) => {
           const mesh = child as THREE.Mesh;
@@ -633,7 +639,7 @@ function ObjectMeshBody({
           const partOverride = mesh.name && item.linkpartMaterials?.[mesh.name];
           if (partOverride) {
             applyLayerToMesh(mesh, partOverride);
-          } else if (hasCustomBase || hasFaceOverrides || isCustomRepeat || item.mappingType === "planar" || item.materialSystem === "legacy") {
+          } else if (hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy") {
             applyLayerToMesh(mesh, layers);
           }
         });
@@ -827,7 +833,7 @@ function ObjectMeshBody({
       {item.objectKind === "sl-prim" && (
         <mesh position={item.slMeshData ? [0, 0, 0] : [0, 0.5, 0]} castShadow receiveShadow>
           {item.slMeshData ? (
-            <SlXmlMeshGeometry data={item.slMeshData} mappingType={item.mappingType} />
+            <SlXmlMeshGeometry data={item.slMeshData} mappingType={item.materialLayers?.mappingType ?? item.mappingType} faceMappings={item.selectedFaceMaterials} />
           ) : (
             <ParametricPrimMesh item={item} />
           )}
