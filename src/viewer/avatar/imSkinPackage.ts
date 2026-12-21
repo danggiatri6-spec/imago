@@ -105,8 +105,8 @@ export async function createImSkinPackage(
       throw new Error(`Unsupported or missing ${zone} Skin texture format.`);
     }
     if (file.size < 1 || file.size > 20 * 1024 * 1024) throw new Error("Each Skin texture must be between 1 byte and 20 MB.");
-    const width = sharedInput ? details.width : await getImageWidth(file);
-    const height = sharedInput ? details.height : await getImageHeight(file);
+    const dimensions = sharedInput ? { width: details.width, height: details.height } : await getImageDimensions(file);
+    const { width, height } = dimensions;
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 256 || height < 256 || width > 8192 || height > 8192) {
       throw new Error(`${zone} Skin texture dimensions are outside the supported range.`);
     }
@@ -150,13 +150,6 @@ async function getImageDimensions(file: File): Promise<{ width: number; height: 
   return dimensions;
 }
 
-async function getImageWidth(file: File): Promise<number> {
-  return (await getImageDimensions(file)).width;
-}
-
-async function getImageHeight(file: File): Promise<number> {
-  return (await getImageDimensions(file)).height;
-}
 
 function read16(view: DataView, offset: number): number { return view.getUint16(offset, true); }
 function read32(view: DataView, offset: number): number { return view.getUint32(offset, true); }
