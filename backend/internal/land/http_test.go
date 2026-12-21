@@ -76,3 +76,13 @@ func TestParcelJoinRequiresIdenticalAccessLists(t *testing.T) {
 	b.AccessList=[]AccessEntry{{UserID:"user-1",AccessType:"allow"}}
 	if _,ok:=mergeAdjacent(a,b);!ok { t.Fatal("identical access lists should allow joining") }
 }
+
+func TestValidateParcelSetRejectsInvalidAboutLandValues(t *testing.T) {
+	flags:=Flags{AllowBuild:true,AllowFly:true,AllowScripts:true,PublicEntry:true}
+	p:=Parcel{Name:"Main",Owner:"owner",Bounds:Bounds{MinX:-16,MaxX:16,MinZ:-16,MaxZ:16},Flags:flags}
+	if !validateParcelSet(32,[]Parcel{p}) { t.Fatal("expected valid initial parcel") }
+	p.AutoReturnMinutes=43201
+	if validateParcelSet(32,[]Parcel{p}) { t.Fatal("must reject auto-return above maximum") }
+	p.AutoReturnMinutes=0;p.MediaURL="javascript:alert(1)"
+	if validateParcelSet(32,[]Parcel{p}) { t.Fatal("must reject unsafe media URLs") }
+}
