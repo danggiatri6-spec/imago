@@ -1799,23 +1799,6 @@ export function ViewerRuntime({
     }
     setVrmError("Imago 仅支持 SL Bento / RuthAndRoth 素体，不再加载 VRM 或 MakeHuman Avatar。");
     setInteractionNotice("已拒绝非 SL Bento Avatar；请选择 Ruth / Roth / Max 素体。");
-    return;
-    setFavorites((prev) => {
-      if (prev.some((i) => i.category === "body" && i.vrmUrl === url)) return prev;
-      const tail = url.split("/").pop()?.replace(/\.vrm$/i, "") || "自定义 VRM";
-      return [
-        {
-          id: `fav-body-url-${Date.now().toString(36)}`,
-          category: "body",
-          name: tail,
-          subtitle: "外部 URL VRM 身体",
-          vrmUrl: url,
-        },
-        ...prev,
-      ];
-    });
-    setSlCameraMode("follow");
-    setFollowPreset("front");
   }, []);
 
   const handleResetVrm = useCallback(() => {
