@@ -6,6 +6,7 @@ import {
   type GlbSubMeshInfo,
   type PlacedLinkPart,
   type PlacedWorldObject,
+  type SlPrimParams,
 } from "./favoritesAndSearch";
 import {
   BASE_LAYER_OPTIONS,
@@ -190,18 +191,7 @@ export function ObjectEditPanel({
   const [anyoneCopy, setAnyoneCopy] = useState(false);
 
   // Object tab Prim shape params (SL parity)
-  const [pathCutB, setPathCutB] = useState("0.000");
-  const [pathCutE, setPathCutE] = useState("1.000");
-  const [hollow, setHollow] = useState("0.0");
-  const [hollowShape, setHollowShape] = useState("default");
-  const [twistB, setTwistB] = useState("0");
-  const [twistE, setTwistE] = useState("0");
-  const [taperX, setTaperX] = useState("0.00");
-  const [taperY, setTaperY] = useState("0.00");
-  const [shearX, setShearX] = useState("0.00");
-  const [shearY, setShearY] = useState("0.00");
-  const [sliceB, setSliceB] = useState("0.000");
-  const [sliceE, setSliceE] = useState("1.000");
+
   const [isTemporary, setIsTemporary] = useState(false);
   const [isPhysical, setIsPhysical] = useState(false);
 
@@ -286,6 +276,35 @@ export function ObjectEditPanel({
     if (axis === "y") onUpdate({ rotationY: rad });
     if (axis === "z") onUpdate({ rotationZ: rad });
   };
+
+  const primParams = item?.slPrimParams ?? {};
+  type PrimNumericKey = Exclude<keyof SlPrimParams, "hollowShape" | "sculptType">;
+  const updatePrimParam = (key: PrimNumericKey, value: number) => {
+    if (!item || !Number.isFinite(value)) return;
+    onUpdate({ slPrimParams: { ...primParams, [key]: value } });
+  };
+  const primNumberField = (
+    label: string,
+    key: PrimNumericKey,
+    min: number,
+    max: number,
+    step: number,
+    fallback = 0,
+  ) => (
+    <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <span style={{ color: "#cbd5e1" }}>{label}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        disabled={!item}
+        style={SL_INPUT_STYLE}
+        value={primParams[key] ?? fallback}
+        onChange={(e) => updatePrimParam(key, Math.max(min, Math.min(max, Number(e.target.value))))}
+      />
+    </label>
+  );
 
   const updateMatLayer = (patch: Partial<ObjectMaterialLayers>) => {
     if (!item) return;
@@ -818,67 +837,58 @@ export function ObjectEditPanel({
               <select
                 value={item?.slPrimShape ?? "box"}
                 disabled={!item}
-                onChange={(e) => onUpdate({ slPrimShape: e.target.value as SlPrimShape })}
+                onChange={(e) => onUpdate({ slPrimShape: e.target.value as SlPrimShape, slMeshData: undefined })}
                 style={SL_DARK_INPUT_STYLE}
               >
-                <option value="box">{t("箱子 (Box)")}</option>
-                <option value="cylinder">{t("圓柱體 (Cylinder)")}</option>
-                <option value="sphere">{t("球體 (Sphere)")}</option>
-                <option value="torus">{t("環面 (Torus)")}</option>
-                <option value="cone">{t("圓錐體 (Cone)")}</option>
-                <option value="prism">{t("稜柱 (Prism)")}</option>
+                <option value="box">方块 Box</option>
+                <option value="cylinder">圆柱 Cylinder</option>
+                <option value="prism">三棱柱 Prism</option>
+                <option value="pyramid">四棱锥 Pyramid</option>
+                <option value="tetrahedron">四面体 Tetrahedron</option>
+                <option value="sphere">球体 Sphere</option>
+                <option value="hemi-sphere">半球 Hemi Sphere</option>
+                <option value="hemi-cylinder">半圆柱 Hemi Cylinder</option>
+                <option value="hemi-cone">半圆锥 Hemi Cone</option>
+                <option value="hemi-pyramid">半棱锥 Hemi Pyramid</option>
+                <option value="tube">管道 Tube</option>
+                <option value="ring">圆环 Ring</option>
+                <option value="torus">环面 Torus</option>
+                <option value="tree">树形 Tree</option>
+                <option value="grass">草形 Grass</option>
+                <option value="cone">圆锥 Cone</option>
               </select>
-
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("路徑切斷 (開始 / 結束)")}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
-                <span>B</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={pathCutB} onChange={(e) => setPathCutB(e.target.value)} />
-                <span>E</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={pathCutE} onChange={(e) => setPathCutE(e.target.value)} />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+                {primNumberField("Path Cut · Begin", "pathCutBegin", 0, 0.99, 0.01, 0)}
+                {primNumberField("Path Cut · End", "pathCutEnd", 0.01, 1, 0.01, 1)}
+                {primNumberField("Hollow (%)", "hollow", 0, 95, 1, 0)}
+                {primNumberField("Hole Size", "holeSize", 0, 0.95, 0.01, 0)}
+                {primNumberField("Twist · Begin°", "twistBegin", -360, 360, 1, 0)}
+                {primNumberField("Twist · End°", "twistEnd", -360, 360, 1, 0)}
+                {primNumberField("Taper X", "taperX", -1, 1, 0.01, 0)}
+                {primNumberField("Taper Y", "taperY", -1, 1, 0.01, 0)}
+                {primNumberField("Shear X", "shearX", -1, 1, 0.01, 0)}
+                {primNumberField("Shear Y", "shearY", -1, 1, 0.01, 0)}
+                {primNumberField("Slice · Begin", "sliceBegin", 0, 0.99, 0.01, 0)}
+                {primNumberField("Slice · End", "sliceEnd", 0.01, 1, 0.01, 1)}
+                {primNumberField("Skew", "skew", -1, 1, 0.01, 0)}
+                {primNumberField("Revolutions", "revolutions", 0.1, 4, 0.1, 1)}
+                {primNumberField("Radius Offset", "radiusOffset", -1, 1, 0.01, 0)}
               </div>
+              <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <span style={{ color: "#cbd5e1" }}>Hollow Shape</span>
+                <select
+                  value={primParams.hollowShape ?? "default"}
+                  disabled={!item}
+                  onChange={(e) => onUpdate({ slPrimParams: { ...primParams, hollowShape: e.target.value as NonNullable<SlPrimParams["hollowShape"]> } })}
+                  style={SL_DARK_INPUT_STYLE}
+                >
+                  <option value="default">Default</option>
+                  <option value="circle">Circle</option>
+                  <option value="square">Square</option>
+                  <option value="triangle">Triangle</option>
+                </select>
+              </label>
 
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("中空")}</div>
-              <input type="number" step={5} min={0} max={95} style={SL_INPUT_STYLE} value={hollow} onChange={(e) => setHollow(e.target.value)} />
-
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("中空形狀")}</div>
-              <select value={hollowShape} onChange={(e) => setHollowShape(e.target.value)} style={SL_DARK_INPUT_STYLE}>
-                <option value="default">{t("預設")}</option>
-                <option value="circle">{t("圓形")}</option>
-                <option value="square">{t("方形")}</option>
-                <option value="triangle">{t("三角形")}</option>
-              </select>
-
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("扭曲 (開始 / 結束)")}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
-                <span>B</span>
-                <input type="number" style={SL_INPUT_STYLE} value={twistB} onChange={(e) => setTwistB(e.target.value)} />
-                <span>E</span>
-                <input type="number" style={SL_INPUT_STYLE} value={twistE} onChange={(e) => setTwistE(e.target.value)} />
-              </div>
-
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("錐化")}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
-                <span>X</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={taperX} onChange={(e) => setTaperX(e.target.value)} />
-                <span>Y</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={taperY} onChange={(e) => setTaperY(e.target.value)} />
-              </div>
-
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>頂部斜推</div>
-              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
-                <span>X</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={shearX} onChange={(e) => setShearX(e.target.value)} />
-                <span>Y</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={shearY} onChange={(e) => setShearY(e.target.value)} />
-              </div>
-
-              <div style={{ fontSize: 10, color: "#cbd5e1" }}>{t("Slice (開始 / 結束)")}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "14px 1fr 14px 1fr", gap: 3, alignItems: "center" }}>
-                <span>B</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={sliceB} onChange={(e) => setSliceB(e.target.value)} />
-                <span>E</span>
-                <input type="number" step={0.05} style={SL_INPUT_STYLE} value={sliceE} onChange={(e) => setSliceE(e.target.value)} />
-              </div>
             </div>
           </div>
         )}
