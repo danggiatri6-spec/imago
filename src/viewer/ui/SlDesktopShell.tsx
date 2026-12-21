@@ -477,7 +477,7 @@ export function SlDesktopShell({
                 type="button"
                 className="fs-nav-icon-btn"
                 onClick={() => onDispatchMenuAction("world.copySlurl")}
-                title={t("Copy Imago SLURL")}
+                title={t("Copy Location URL")}
               >
                 🔗
               </button>

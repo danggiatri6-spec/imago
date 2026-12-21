@@ -125,6 +125,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
       { id: "world-map", label: "世界地图 World Map…", actionId: "world.map" },
       { id: "world-minimap", label: "小地图开关 Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
       { id: "world-about", label: "当前空间信息 Space Info", actionId: "world.aboutLand" },
+      { id: "world-copy-location", label: "复制位置链接 Copy Location URL", actionId: "world.copySlurl" },
       { id: "world-home", label: "传送回家 Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
     ],
   },

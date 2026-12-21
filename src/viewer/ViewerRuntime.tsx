@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
@@ -533,6 +534,14 @@ export function ViewerRuntime({
           ? "skybox-cloud"
           : null;
   const resolvedSpawnPoint = useMemo(() => {
+    // Deep-linked coordinates (?region=...&x=...&y=...&z=...) take priority over saved pose
+    // so players land directly in front of the shared item/location on first load.
+    if (typeof window !== "undefined" && window.location.search) {
+      const target = parseInRealmLocationParams(window.location.search);
+      if (target) {
+        return { x: target.x - 128, y: target.z - 24, z: target.y - 128 };
+      }
+    }
     const savedPose = initialPrefs?.lastAvatarPosByWorld?.[initialAvatarLocationKey];
     if (
       savedPose &&
