@@ -797,8 +797,27 @@ export function TerrainStudioModal({
             </div>
           </section>
 
+          <section style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 8, border: "1px solid rgba(56,189,248,0.28)", background: "rgba(56,189,248,0.06)" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#7dd3fc", letterSpacing: "0.04em" }}>2. 整体地形高度</div>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, color: "#cbd5e1", fontSize: 11 }}>
+              每次调整：{globalElevationStep.toFixed(1)} m
+              <input type="range" min={0.1} max={20} step={0.1} value={globalElevationStep} onChange={(e) => setGlobalElevationStep(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => handleGlobalElevation(1)}>
+                整体抬高 +{globalElevationStep.toFixed(1)} m
+              </button>
+              <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => handleGlobalElevation(-1)}>
+                整体降低 −{globalElevationStep.toFixed(1)} m
+              </button>
+            </div>
+            <span style={{ color: "#94a3b8", fontSize: 10, lineHeight: 1.5 }}>
+              对所有高度采样点统一加减，不改变海岛轮廓、山脉和地貌起伏；海平面保持不变。支持撤销 / 重做。
+            </span>
+          </section>
+
           <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>2. 区域与一键图章</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>3. 区域与一键图章</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               {STAMP_LABELS.map((s) => (
                 <button
@@ -837,7 +856,7 @@ export function TerrainStudioModal({
           </section>
 
           <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>3. 精细雕刻笔刷</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#94a3b8", letterSpacing: "0.06em" }}>4. 精细雕刻笔刷</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               {BRUSH_TOOLS.map((b) => (
                 <button
@@ -882,7 +901,7 @@ export function TerrainStudioModal({
                 style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "crosshair" }}
               />
               <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 11, color: "#94a3b8", background: "rgba(9,10,20,0.78)", padding: "4px 8px", borderRadius: 6 }}>
-                2D 俯视等高线 · 滚轮缩放 ({Math.round(zoom * 100)}%) · 右键拖拽平移
+                上帝视角 · 正上方俯视 · 滚轮缩放 ({Math.round(zoom * 100)}%) · 右键拖拽平移
               </span>
             </div>
           )}
@@ -892,6 +911,9 @@ export function TerrainStudioModal({
                 ref={canvas3DRef}
                 width={760}
                 height={760}
+                onWheel={(e) => {
+                  setZoom3D((z) => Math.max(0.65, Math.min(2.5, z * (e.deltaY < 0 ? 1.1 : 0.91))));
+                }}
                 onPointerDown={(e) => {
                   orbit3DRef.current = { startX: e.clientX, startY: e.clientY, baseYaw: yaw3D, basePitch: pitch3D };
                 }}
@@ -905,7 +927,7 @@ export function TerrainStudioModal({
                 style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "grab" }}
               />
               <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 11, color: "#94a3b8", background: "rgba(9,10,20,0.78)", padding: "4px 8px", borderRadius: 6 }}>
-                3D 上帝视角 · 拖拽自由旋转
+                3D 地貌效果 · 拖拽旋转 · 滚轮缩放
               </span>
             </div>
           )}
