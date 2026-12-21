@@ -539,6 +539,7 @@ export function SlCameraController({
         event.preventDefault();
       }
 
+      if (action === "toggleFly") return;
       if (action === "interact") {
         if (mode === "flycam") {
           inputRef.current.flyDown = true;
@@ -563,6 +564,7 @@ export function SlCameraController({
       }
       const action = mapKeyCodeToAction(event.code);
       if (!action) return;
+      if (action === "toggleFly") return;
       if (action === "interact") {
         inputRef.current.flyDown = false;
         return;
