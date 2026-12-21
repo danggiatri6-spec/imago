@@ -6701,37 +6701,12 @@ export function ViewerRuntime({
                 });
               }
               persistDeletedFavoriteId(id);
-              void deleteInventoryItemOnBackend(id).catch(() => {});
               if (removed && "makehumanId" in removed && removed.makehumanId) {
                 const mhId = removed.makehumanId;
                 setEquippedMakehumanIds((prev) => prev.filter((x) => x !== mhId));
               }
-              try {
-                const lmRaw = window.localStorage.getItem("world_custom_landmarks_v1");
-                if (lmRaw) {
-                  const lms = JSON.parse(lmRaw) as FavoriteItem[];
-                  if (Array.isArray(lms)) {
-                    window.localStorage.setItem(
-                      "world_custom_landmarks_v1",
-                      JSON.stringify(lms.filter((x) => x.id !== id)),
-                    );
-                  }
-                }
-                const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
-                if (takenRaw) {
-                  const taken = JSON.parse(takenRaw) as FavoriteItem[];
-                  if (Array.isArray(taken)) {
-                    window.localStorage.setItem(
-                      "imago_taken_objects_v1",
-                      JSON.stringify(taken.filter((x) => x.id !== id)),
-                    );
-                  }
-                }
-              } catch {
-                // ignore storage errors
-              }
               setFavorites((prev) => prev.filter((item) => item.id !== id));
-              setInteractionNotice(`已永久删除资源: ${removed?.name ?? id}`);
+              setInteractionNotice(`已移至 Trash：${removed?.name ?? id}`);
             }}
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
           />
@@ -6755,7 +6730,6 @@ export function ViewerRuntime({
                 return next;
               });
               persistDeletedFavoriteId(item.id);
-              void deleteInventoryItemOnBackend(item.id).catch(() => {});
               setFavorites((previous) => previous.filter((entry) => entry.id !== item.id));
             }}
             onRestoreTrash={(item) => {
@@ -6776,6 +6750,15 @@ export function ViewerRuntime({
                 try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
                 return next;
               });
+              void deleteInventoryItemOnBackend(id).catch(() => {});
+              try {
+                for (const key of ["world_custom_landmarks_v1", "imago_taken_objects_v1"]) {
+                  const raw = window.localStorage.getItem(key);
+                  if (!raw) continue;
+                  const parsed = JSON.parse(raw) as FavoriteItem[];
+                  if (Array.isArray(parsed)) window.localStorage.setItem(key, JSON.stringify(parsed.filter((item) => item.id !== id)));
+                }
+              } catch { /* storage */ }
             }}
             onApplyOutfit={(outfit) => {
               if (outfit.avatarUrl) {
