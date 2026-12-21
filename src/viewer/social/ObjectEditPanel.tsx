@@ -1509,10 +1509,10 @@ export function ObjectEditPanel({
                     </select>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
                       <button type="button" style={SL_BTN_STYLE} onClick={() => updateMatLayer({ repeat: 1, repeatU: 1, repeatV: 1 })}>
-                        對齊
+                        {t("Align")}
                       </button>
                       <button type="button" style={SL_BTN_STYLE} onClick={resetCurrentMaterial}>
-                        Remove
+                        {t("Remove")}
                       </button>
                     </div>
                   </div>
@@ -1737,7 +1737,7 @@ export function ObjectEditPanel({
                 </div>
               </div>
               <div style={{ color: "#9ca3af", fontSize: 10, marginBottom: 8 }}>Scripts and Notecards transferred to your account but not yet placed in an object appear here. Select an item to add it to the selected object.</div>
-              {inventoryCloudNotice && <div role="status" style={{ color: (inventoryCloudNotice.toLowerCase().includes("failed") || inventoryCloudNotice.toLowerCase().includes("error") || (inventoryCloudNotice.toLowerCase().includes("failed") || inventoryCloudNotice.toLowerCase().includes("error") || inventoryCloudNotice.includes("失败"))) ? "#fca5a5" : "#86efac", fontSize: 10, marginBottom: 8, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
+              {inventoryCloudNotice && <div role="status" style={{ color: (inventoryCloudNotice.toLowerCase().includes("failed") || inventoryCloudNotice.toLowerCase().includes("error") || inventoryCloudNotice.includes("失败")) ? "#fca5a5" : "#86efac", fontSize: 10, marginBottom: 8, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
               {accountInventoryLoading ? <div role="status" style={{ padding: 16, color: "#cbd5e1" }}>Loading account inventory…</div> : accountInventoryItems.length === 0 ? <div style={{ padding: 16, color: "#9ca3af", textAlign: "center" }}>Account inventory is empty.</div> : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   {accountInventoryItems.map((entry) => (
