@@ -246,7 +246,6 @@ export function SlCameraController({
   const jumpVelRef = useRef(0);
   const desktopFlyingRef = useRef(false);
   const wasFlyingRef = useRef(false);
-  const landingGestureUntilRef = useRef(0);
   const jumpChargeSecRef = useRef(0);
   const wasJumpChargingRef = useRef(false);
   const forwardLeapVelRef = useRef(0);
@@ -571,7 +570,7 @@ export function SlCameraController({
         inputRef.current.flyDown = false;
         return;
       }
-      if (action === "flyUp" || action === "flyDown" || action === "toggleFly") return;
+      if (action === "flyUp" || action === "flyDown") return;
       if (action === "forward") {
         pressedForwardCodesRef.current.delete(event.code);
         if (pressedForwardCodesRef.current.size === 0) {
