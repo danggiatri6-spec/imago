@@ -34,3 +34,11 @@ describe("VRM & VRMA Avatar utilities & procedural pose", () => {
     expect(midBlink).toBeLessThanOrEqual(1);
   });
 });
+
+describe("everyday idle stand variants", () => {
+  it("produces four distinct low-amplitude standing poses", () => {
+    const poses = [0, 1, 2, 3].map((variant) => computeProceduralPose("idle", 1.2, false, variant));
+    const signatures = poses.map((pose) => JSON.stringify(pose));
+    expect(new Set(signatures).size).toBe(4);
+  });
+});
