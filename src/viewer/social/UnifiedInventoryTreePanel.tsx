@@ -86,7 +86,10 @@ export function UnifiedInventoryTreePanel() {
   };
 
   const restoreItem = async (item: UnifiedInventoryRecord) => {
-    const key = item.assetType === "inrealm-decor" ? "inrealm-decor" : item.assetType === "object-script" ? "scripts" : "notecards";
+    const key = item.assetType === "inrealm-decor" ? "inrealm-decor"
+      : item.assetType === "shape" ? "shapes"
+      : item.assetType === "skin" ? "skins"
+      : item.assetType === "object-script" ? "scripts" : "notecards";
     const target = folders.find((folder) => folder.folderKey === key);
     if (target) await moveItem(item, target.id);
   };
@@ -125,10 +128,10 @@ export function UnifiedInventoryTreePanel() {
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
             {visibleItems.map((item) => (
               <article key={item.assetType + ":" + item.id} className="avatar-panel-meta" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span aria-hidden="true">{item.isTrashed ? "🗑️" : item.assetType === "inrealm-decor" ? "🪄" : item.assetType === "object-script" ? "📜" : "📝"}</span>
+                <span aria-hidden="true">{item.isTrashed ? "🗑️" : item.assetType === "inrealm-decor" ? "🪄" : item.assetType === "shape" ? "🧍" : item.assetType === "skin" ? "🎨" : item.assetType === "object-script" ? "📜" : "📝"}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <strong style={{ display: "block", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>{item.name}</strong>
-                  <span className="muted" style={{ fontSize: 10 }}>{item.assetType} · {item.isTrashed ? "回收站" : item.allowCopy ? "可复制" : "不可复制"}</span>
+                  <span className="muted" style={{ fontSize: 10 }}>{item.assetType}{item.format ? " · " + item.format.toUpperCase() : ""}{item.size ? " · " + (item.size / 1024 / 1024).toFixed(1) + " MB" : ""} · {item.isTrashed ? "回收站" : item.allowCopy ? "可复制" : "不可复制"}</span>
                 </span>
                 {item.assetUrl && <a href={item.assetUrl} target="_blank" rel="noreferrer" className="filter">查看资产</a>}
                 {item.isTrashed ? (
