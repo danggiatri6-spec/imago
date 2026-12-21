@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../../i18n";
 import {
   buildPhotoFilterCss,
   createDefaultPhotoFilterPreset,
@@ -43,7 +44,7 @@ export function CreatorFilterStudioSection({
 }: CreatorFilterStudioSectionProps) {
   const [studioOpen, setStudioOpen] = useState(false);
   const [kind, setKind] = useState<CustomFilterKind>("world-shader");
-  const [name, setName] = useState("我的 Anime 清透调色");
+  const [name, setName] = useState("My Anime Airy Color Grade");
   const [price, setPrice] = useState(0);
   const [worldParams, setWorldParams] = useState<WorldShaderFilterParams>(() =>
     getWorldFilterTemplateParams("anime-clear"),
@@ -89,7 +90,7 @@ export function CreatorFilterStudioSection({
     } else {
       onSelectPhotoPreset(preset.id);
     }
-    const msg = `✅ 已保存${kind === "world-shader" ? "世界滤镜" : "拍照滤镜"}「${preset.name}」`;
+    const msg = `✅ 已保存${kind === "world-shader" ? "World Filter" : "Photo Filter"}「${preset.name}」`;
     setStatusMsg(msg);
     onNotice?.(msg);
   };
@@ -98,10 +99,10 @@ export function CreatorFilterStudioSection({
     const code = encodeFilterShareCode(preset);
     try {
       await navigator.clipboard?.writeText(code);
-      setStatusMsg(`📋 已复制「${preset.name}」分享码（WF1:...）`);
+      setStatusMsg(`${t("📋 Copied share code for")} “${preset.name}” (WF1:...)`);
     } catch {
       setShareCodeInput(code);
-      setStatusMsg(`📋 已生成分享码，请在下方输入框复制`);
+      setStatusMsg(t("📋 Share code generated. Copy it from the field below."));
     }
   };
 
@@ -115,13 +116,13 @@ export function CreatorFilterStudioSection({
     a.click();
     document.body.removeChild(a);
     window.setTimeout(() => URL.revokeObjectURL(url), 2000);
-    setStatusMsg(`📦 已导出 ${a.download}`);
+    setStatusMsg(`${t("📦 Exported")} ${a.download}`);
   };
 
   const handleImportCode = () => {
     const decoded = decodeFilterShareCode(shareCodeInput);
     if (!decoded) {
-      setStatusMsg("⚠️ 分享码或 JSON 格式无效，请检查后重试");
+      setStatusMsg(t("⚠️ Invalid share code or JSON. Check it and try again."));
       return;
     }
     onSavePreset(decoded);
@@ -132,7 +133,7 @@ export function CreatorFilterStudioSection({
       onSelectPhotoPreset(decoded.id);
     }
     setShareCodeInput("");
-    const msg = `📥 已导入${decoded.kind === "world-shader" ? "世界滤镜" : "拍照滤镜"}「${decoded.name}」（作者：${decoded.creatorName}）`;
+    const msg = `📥 已导入${decoded.kind === "world-shader" ? "World Filter" : "Photo Filter"}「${decoded.name}」（作者：${decoded.creatorName}）`;
     setStatusMsg(msg);
     onNotice?.(msg);
   };
@@ -153,7 +154,7 @@ export function CreatorFilterStudioSection({
           }
         }}
       >
-        <span>🎨 滤镜与世界滤镜工坊 ({presets.length})</span>
+        <span>{t("🎨 Photo & World Filter Studio")} ({presets.length})</span>
         <span>{studioOpen ? "▲" : "▼"}</span>
       </button>
 
@@ -169,7 +170,7 @@ export function CreatorFilterStudioSection({
                 onLivePreviewWorldParams(worldParams);
               }}
             >
-              🌍 世界滤镜
+              {t("🌍 World Filter")}
             </button>
             <button
               type="button"
@@ -180,7 +181,7 @@ export function CreatorFilterStudioSection({
                 onLivePreviewWorldParams(null);
               }}
             >
-              📸 拍照滤镜
+              {t("📸 Photo Filter")}
             </button>
           </div>
 
@@ -191,7 +192,7 @@ export function CreatorFilterStudioSection({
               style={{ flex: 1, padding: "5px 8px", fontSize: 12 }}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="滤镜名称"
+              placeholder="Filter Name"
             />
             <input
               type="number"
@@ -201,15 +202,15 @@ export function CreatorFilterStudioSection({
               style={{ width: 82, padding: "5px 6px", fontSize: 11 }}
               value={price}
               onChange={(e) => setPrice(Math.max(0, Number(e.target.value) || 0))}
-              title="定价（0 为免费分享，>0 为商店定价预留）"
-              placeholder="¥ 定价"
+              title="Price (0 = free sharing; >0 reserved for store pricing)"
+              placeholder="Price (¥)"
             />
           </div>
 
           {kind === "world-shader" ? (
             <>
               <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "#cbd5e1" }}>
-                <span>从内置预设模板起步</span>
+                <span>{t("Start from a built-in preset")}</span>
                 <select
                   className="auth-input"
                   style={{ fontSize: 11, padding: "4px 6px" }}
@@ -262,11 +263,11 @@ export function CreatorFilterStudioSection({
                   <input type="range" min={0} max={0.15} step={0.01} value={worldParams.grain} onChange={(e) => updateWorldParam("grain", Number(e.target.value))} />
                 </label>
                 <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-                  <span>阴影色 ({Math.round(worldParams.shadowTintMix * 100)}%)</span>
+                  <span>{t("Shadow Tint")} ({Math.round(worldParams.shadowTintMix * 100)}%)</span>
                   <input type="color" value={worldParams.shadowTint} onChange={(e) => updateWorldParam("shadowTint", e.target.value)} />
                 </label>
                 <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
-                  <span>高光色 ({Math.round(worldParams.highlightTintMix * 100)}%)</span>
+                  <span>{t("Highlight Tint")} ({Math.round(worldParams.highlightTintMix * 100)}%)</span>
                   <input type="color" value={worldParams.highlightTint} onChange={(e) => updateWorldParam("highlightTint", e.target.value)} />
                 </label>
               </div>
@@ -320,7 +321,7 @@ export function CreatorFilterStudioSection({
               style={{ fontSize: 11, padding: "6px 8px" }}
               onClick={() => {
                 onLivePreviewWorldParams(null);
-                setStatusMsg("已恢复当前世界默认画面");
+                setStatusMsg("Restored the current world's default appearance");
               }}
             >
               结束预览
@@ -334,7 +335,7 @@ export function CreatorFilterStudioSection({
               style={{ flex: 1, fontSize: 11, padding: "5px 8px" }}
               value={shareCodeInput}
               onChange={(e) => setShareCodeInput(e.target.value)}
-              placeholder="粘贴 WF1:... 分享码或 JSON 导入"
+              placeholder="Paste a WF1:... share code or JSON to import"
             />
             <button type="button" className="filter" style={{ fontSize: 11, padding: "5px 8px" }} onClick={handleImportCode}>
               📥 导入
@@ -363,7 +364,7 @@ export function CreatorFilterStudioSection({
                         {p.kind === "world-shader" ? "🌍" : "📸"} {p.name}
                       </div>
                       <div className="muted" style={{ fontSize: 10 }}>
-                        {p.price > 0 ? `¥${p.price}` : "免费分享"} · {p.creatorName}
+                        {p.price > 0 ? `¥${p.price}` : "Free Share"} · {p.creatorName}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
@@ -380,14 +381,14 @@ export function CreatorFilterStudioSection({
                           }
                         }}
                       >
-                        {isActive ? "使用中" : "应用"}
+                        {isActive ? "In Use" : "Apply"}
                       </button>
                       <button
                         type="button"
                         className="filter"
                         style={{ fontSize: 10, padding: "3px 6px" }}
                         onClick={() => void handleCopyShareCode(p)}
-                        title="复制分享码"
+                        title="Copy Share Code"
                       >
                         分享
                       </button>
@@ -396,7 +397,7 @@ export function CreatorFilterStudioSection({
                         className="filter"
                         style={{ fontSize: 10, padding: "3px 6px" }}
                         onClick={() => handleExportJson(p)}
-                        title="导出 .worldfilter.json"
+                        title="Export .worldfilter.json"
                       >
                         JSON
                       </button>
@@ -405,7 +406,7 @@ export function CreatorFilterStudioSection({
                         className="filter"
                         style={{ fontSize: 10, padding: "3px 6px" }}
                         onClick={() => onDeletePreset(p.id)}
-                        title="删除"
+                        title="Delete"
                       >
                         ×
                       </button>
