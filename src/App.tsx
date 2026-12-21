@@ -594,7 +594,7 @@ export default function App() {
           <a href="#sellers">{t("SL Sellers")}</a>
           <a href="#creators">{t("Creators")}</a>
           <a href="#about">{t("About")}</a>
-          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>管理后台</button>}
+          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>{t("Admin Console")}</button>}
           <button
             type="button"
             className="primary"
@@ -612,7 +612,7 @@ export default function App() {
               }
             }}
           >
-            ✨ 创造
+            {t("✨ Create")}
           </button>
         </nav>
         <select
@@ -628,7 +628,7 @@ export default function App() {
         {sessionUser ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="muted">
-              {sessionUser.displayName} · {sessionUser.role === "admin" ? "管理员" : sessionUser.role === "creator" ? "创作者" : "探索者"}
+              {sessionUser.displayName} · {sessionUser.role === "admin" ? t("Admin") : sessionUser.role === "creator" ? t("Creators") : t("Explorer")}
             </span>
             <button type="button" className="connect" onClick={handleSignOut}>
               退出登录
@@ -793,7 +793,7 @@ export default function App() {
                   onClick={() => setMyScenesOnly((v) => !v)}
                   aria-pressed={myScenesOnly}
                 >
-                  我的场景
+                  {t("My Scenes")}
                 </button>
                 <button
                   type="button"
@@ -801,7 +801,7 @@ export default function App() {
                   style={{ padding: "7px 14px", fontSize: 12 }}
                   onClick={() => setCreateSceneOpen(true)}
                 >
-                  + 创建新场景
+                  + {t("Create New Scene")}
                 </button>
               </>
             )}

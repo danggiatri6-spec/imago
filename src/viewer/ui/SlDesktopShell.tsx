@@ -358,7 +358,7 @@ export function SlDesktopShell({
                 setCurrentAppLanguage(next);
                 saveAppLanguage(next);
               }}
-              style={{ maxWidth: 150, padding: "3px 5px", background: "#17212b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 5 }}
+              style={{ maxWidth: 160, padding: "3px 5px", background: "#17212b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 5 }}
             >
               <option value="bi">简体中文 / English</option>
               <option value="zh-CN">简体中文</option>
