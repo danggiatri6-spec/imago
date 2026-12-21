@@ -81,7 +81,7 @@ export interface SlFlightSample {
 }
 
 export function resolveSlFlightPhase(sample: SlFlightSample): SlFlightPhase {
-  const { airborne, verticalVelocity, verticalDisplacement, horizontalSpeed, previousPhase } = sample;
+  const { airborne, verticalVelocity, verticalDisplacement, previousPhase } = sample;
   if (!airborne) {
     if (previousPhase === "descending" || previousPhase === "ascending" || previousPhase === "takeoff") {
       return "landing";
