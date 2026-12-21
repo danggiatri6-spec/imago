@@ -196,6 +196,15 @@ export interface PieSectorSpec {
   creatorOnly?: boolean;
 }
 
+export function isPieSectorLocked(
+  sector: PieSectorSpec,
+  role: UserRole,
+  landOwnerModeActive = false,
+): boolean {
+  if (!sector.creatorOnly || role === "creator") return false;
+  return !(landOwnerModeActive && sector.id === "terraform");
+}
+
 /** Firestorm-style radial menus separated by hit target. */
 export type PieTargetType = "object" | "terrain" | "self" | "avatar_other" | "attachment_self";
 
