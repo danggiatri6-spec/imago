@@ -460,6 +460,21 @@ func (h *Handler) grantOwnedItem(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusCreated, out)
 }
 
+
+// canReadParcelInstances treats the parcel UUID as an identifier, never as a
+// bearer token. Public visitors need a published Space and publicEntry=true;
+// private access lists fail closed for SL guests whose Imago account cannot
+// be mapped to an entry.
+func canReadParcelInstances(actor actorIdentity, regionOwner, parcelOwner string, estateManager, spacePublished, publicEntry, hasAllowEntries, isAllowed, hasBanEntries, isBanned bool) bool {
+	privileged := actor.Role == "admin" ||
+		(actor.UserID != "" && (actor.UserID == regionOwner || actor.UserID == parcelOwner)) ||
+		estateManager
+	if privileged { return true }
+	if !spacePublished || !publicEntry || isBanned || (hasBanEntries && actor.UserID == "") { return false }
+	if hasAllowEntries && (actor.UserID == "" || !isAllowed) { return false }
+	return true
+}
+
 func (h *Handler) listParcelInstances(w http.ResponseWriter, r *http.Request) {
 	actor, ok := h.resolveActor(r)
 	if !ok { fail(w, 401, "Imago session or X-InRealm-SL-Avatar-UUID is required"); return }
@@ -467,6 +482,36 @@ func (h *Handler) listParcelInstances(w http.ResponseWriter, r *http.Request) {
 	if !isUUID(parcelUUID) { fail(w, 400, "valid parcelUuid is required"); return }
 	filterOwnedID := strings.TrimSpace(r.URL.Query().Get("ownedItemId"))
 	if filterOwnedID != "" && !isUUID(filterOwnedID) { fail(w, 400, "invalid ownedItemId filter"); return }
+
+	// A parcel UUID is not a read capability. Check the parent Space visibility,
+	// publicEntry flag, and account access lists before returning asset URLs.
+	var spaceStatus, regionOwner, parcelOwner string
+	var rawParcelFlags []byte
+	var estateManager, hasAllowEntries, isAllowed, hasBanEntries, isBanned bool
+	err := h.DB.QueryRow(r.Context(), `
+		SELECT s.status, s.owner_user_id::text,
+		       COALESCE(p.owner_user_id::text, s.owner_user_id::text), p.flags,
+		       EXISTS(SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$2::uuid),
+		       EXISTS(SELECT 1 FROM imago_land_access_entries a WHERE a.parcel_id=p.id AND a.access_type='allow'),
+		       EXISTS(SELECT 1 FROM imago_land_access_entries a WHERE a.parcel_id=p.id AND a.user_id=$2::uuid AND a.access_type='allow'),
+		       EXISTS(SELECT 1 FROM imago_land_access_entries a WHERE a.parcel_id=p.id AND a.access_type='ban'),
+		       EXISTS(SELECT 1 FROM imago_land_access_entries a WHERE a.parcel_id=p.id AND a.user_id=$2::uuid AND a.access_type='ban')
+		FROM imago_land_parcels p
+		JOIN imago_spaces s ON s.id=p.space_id
+		WHERE p.id=$1
+	`, parcelUUID, nullableUUIDParam(actor.UserID)).Scan(
+		&spaceStatus, &regionOwner, &parcelOwner, &rawParcelFlags,
+		&estateManager, &hasAllowEntries, &isAllowed, &hasBanEntries, &isBanned,
+	)
+	if errors.Is(err, pgx.ErrNoRows) { fail(w, 404, "parcel not found"); return }
+	if err != nil { fail(w, 500, "could not verify parcel visibility"); return }
+	var parcelFlags struct { PublicEntry *bool `json:"publicEntry"` }
+	if err := json.Unmarshal(rawParcelFlags, &parcelFlags); err != nil { fail(w, 500, "stored parcel flags are invalid"); return }
+	publicEntry := parcelFlags.PublicEntry == nil || *parcelFlags.PublicEntry
+	if !canReadParcelInstances(actor, regionOwner, parcelOwner, estateManager, spaceStatus == "published", publicEntry, hasAllowEntries, isAllowed, hasBanEntries, isBanned) {
+		fail(w, 404, "parcel not found")
+		return
+	}
 
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT i.id::text, i.parcel_uuid::text, i.region_name, i.owned_item_id::text,
