@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/cleanup"
 	"github.com/danggiatri6-spec/imago/backend/internal/admin"
 	"github.com/danggiatri6-spec/imago/backend/internal/projects"
 	"github.com/danggiatri6-spec/imago/backend/internal/shapes"
@@ -91,6 +92,9 @@ func main() {
 		AllowUnverifiedSLHeaders: allowUnverifiedSLHeaders,
 	}
 	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
+
+	cleanupWorker := cleanup.New(db)
+	go cleanupWorker.Run(ctx)
 
 	handler := http.Handler(mux)
 	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
