@@ -990,6 +990,7 @@ export function ViewerRuntime({
   ];
   });
   const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const [panoramaZoomRequest, setPanoramaZoomRequest] = useState<{ factor: number; resetPos?: { x: number; y: number; z: number }; nonce: number } | null>(null);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
@@ -1646,6 +1647,168 @@ export function ViewerRuntime({
       saveEnvironmentPresetsToStorage(updated);
       return updated;
     });
+  }, []);
+
+  const captureDepthMap = useCallback(async (): Promise<{ width: number; height: number; data: Uint8Array }> => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!renderer || !scene || !camera) throw new Error("3D 场景尚未就绪，无法生成深度图");
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const width = Math.max(1, Math.floor(size.x));
+    const height = Math.max(1, Math.floor(size.y));
+    const target = new THREE.WebGLRenderTarget(width, height, {
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide });
+    const previousTarget = renderer.getRenderTarget();
+    const previousOverride = scene.overrideMaterial;
+    const previousClearColor = renderer.getClearColor(new THREE.Color()).clone();
+    const previousClearAlpha = renderer.getClearAlpha();
+    try {
+      scene.overrideMaterial = depthMaterial;
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0xffffff, 1);
+      renderer.clear(true, true, true);
+      renderer.render(scene, camera);
+      const rgba = new Uint8Array(width * height * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, rgba);
+      const data = new Uint8Array(width * height);
+      for (let i = 0; i < data.length; i += 1) data[i] = rgba[i * 4];
+      return { width, height, data };
+    } finally {
+      scene.overrideMaterial = previousOverride;
+      renderer.setRenderTarget(previousTarget);
+      renderer.setClearColor(previousClearColor, previousClearAlpha);
+      renderer.clear(true, true, true);
+      target.dispose();
+      depthMaterial.dispose();
+    }
+  }, []);
+
+  const captureHighResolution = useCallback(async (width: number, height: number): Promise<Blob> => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!renderer || !scene || !camera) throw new Error("3D 场景尚未就绪，无法高清渲染");
+    const target = new THREE.WebGLRenderTarget(width, height, {
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    target.texture.colorSpace = THREE.SRGBColorSpace;
+    const previousTarget = renderer.getRenderTarget();
+    const previousViewport = renderer.getViewport(new THREE.Vector4());
+    const previousAspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : null;
+    try {
+      if (camera instanceof THREE.PerspectiveCamera) {
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+      renderer.setRenderTarget(target);
+      renderer.setViewport(0, 0, width, height);
+      renderer.clear(true, true, true);
+      renderer.render(scene, camera);
+      const pixels = new Uint8Array(width * height * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("无法创建高清快照画布");
+      const image = context.createImageData(width, height);
+      for (let y = 0; y < height; y += 1) {
+        const sourceStart = (height - 1 - y) * width * 4;
+        image.data.set(pixels.subarray(sourceStart, sourceStart + width * 4), y * width * 4);
+      }
+      context.putImageData(image, 0, 0);
+      return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("高清 PNG 编码失败")), "image/png"));
+    } finally {
+      if (camera instanceof THREE.PerspectiveCamera && previousAspect !== null) {
+        camera.aspect = previousAspect;
+        camera.updateProjectionMatrix();
+      }
+      renderer.setRenderTarget(previousTarget);
+      renderer.setViewport(previousViewport);
+      target.dispose();
+    }
+  }, []);
+
+  const captureEquirectangularPanorama = useCallback(async (faceSize: number): Promise<Blob> => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const sourceCamera = cameraRef.current;
+    if (!renderer || !scene || !sourceCamera) throw new Error("3D 场景尚未就绪，无法拍摄全景");
+    const size = Math.max(256, Math.min(2048, Math.floor(faceSize)));
+    const near = sourceCamera instanceof THREE.PerspectiveCamera ? sourceCamera.near : 0.1;
+    const far = sourceCamera instanceof THREE.PerspectiveCamera ? sourceCamera.far : 6000;
+    const cubeTarget = new THREE.WebGLCubeRenderTarget(size, {
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      generateMipmaps: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
+    const cubeCamera = new THREE.CubeCamera(near, far, cubeTarget);
+    cubeCamera.position.copy(sourceCamera.position);
+    cubeCamera.quaternion.copy(sourceCamera.quaternion);
+    cubeCamera.updateMatrixWorld(true);
+    const faces = Array.from({ length: 6 }, () => new Uint8Array(size * size * 4));
+    try {
+      cubeCamera.update(renderer, scene);
+      for (let face = 0; face < 6; face += 1) {
+        renderer.readRenderTargetPixels(cubeTarget, 0, 0, size, size, faces[face], face);
+      }
+      const width = size * 2;
+      const height = size;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("无法创建全景图画布");
+      const output = context.createImageData(width, height);
+      for (let y = 0; y < height; y += 1) {
+        const latitude = Math.PI * (0.5 - (y + 0.5) / height);
+        const cosLat = Math.cos(latitude);
+        for (let x = 0; x < width; x += 1) {
+          const longitude = 2 * Math.PI * ((x + 0.5) / width - 0.5);
+          const dx = Math.sin(longitude) * cosLat;
+          const dy = Math.sin(latitude);
+          const dz = Math.cos(longitude) * cosLat;
+          const ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+          let face = 0, sc = 0, tc = 0, major = 1;
+          if (ax >= ay && ax >= az) {
+            major = ax;
+            if (dx >= 0) { face = 0; sc = -dz; tc = -dy; }
+            else { face = 1; sc = dz; tc = -dy; }
+          } else if (ay >= ax && ay >= az) {
+            major = ay;
+            if (dy >= 0) { face = 2; sc = dx; tc = dz; }
+            else { face = 3; sc = dx; tc = -dz; }
+          } else {
+            major = az;
+            if (dz >= 0) { face = 4; sc = dx; tc = -dy; }
+            else { face = 5; sc = -dx; tc = -dy; }
+          }
+          const u = Math.max(0, Math.min(size - 1, Math.floor(((sc / major + 1) * 0.5) * size)));
+          const v = Math.max(0, Math.min(size - 1, Math.floor((1 - (tc / major + 1) * 0.5) * size)));
+          const source = (v * size + u) * 4;
+          const destination = (y * width + x) * 4;
+          output.data[destination] = faces[face][source];
+          output.data[destination + 1] = faces[face][source + 1];
+          output.data[destination + 2] = faces[face][source + 2];
+          output.data[destination + 3] = 255;
+        }
+      }
+      context.putImageData(output, 0, 0);
+      return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("全景图编码失败")), "image/jpeg", 0.94));
+    } finally {
+      cubeTarget.dispose();
+    }
   }, []);
 
   const handleGenerateTerrain = useCallback(
@@ -3442,6 +3605,7 @@ export function ViewerRuntime({
             onCreated={({ gl, scene, camera }) => {
               sceneRef.current = scene;
               cameraRef.current = camera;
+              rendererRef.current = gl;
               canvasEventsAbortRef.current?.abort();
               const eventController = new AbortController();
               canvasEventsAbortRef.current = eventController;
