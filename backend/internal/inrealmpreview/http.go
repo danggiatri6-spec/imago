@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
+	"strconv"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -27,6 +29,8 @@ const (
 	PreviewCooldownWindow    = 60 * time.Minute
 	maxManifestBytes         = 256 << 10 // 256 KiB
 	pruneIntervalSeconds     = 300
+	maxPreviewAttemptsPerIP  = 10
+	previewIPRateWindow      = time.Hour
 )
 
 var (
@@ -177,6 +181,41 @@ func (h *Handler) putPlacement(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+
+func previewClientIP(r *http.Request) (string, bool) {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err != nil { host = strings.TrimSpace(r.RemoteAddr) }
+	ip := net.ParseIP(host)
+	if ip == nil { return "", false }
+	return ip.String(), true
+}
+
+func (h *Handler) checkPreviewIPRateLimit(w http.ResponseWriter, r *http.Request, spaceID string) bool {
+	ip, ok := previewClientIP(r)
+	if !ok { fail(w, http.StatusBadRequest, "client address is unavailable"); return false }
+	key := sha256.Sum256([]byte("inrealm_preview\x00" + ip + "\x00" + spaceID))
+	var attempts int
+	var started time.Time
+	err := h.DB.QueryRow(r.Context(), `
+		INSERT INTO imago_auth_rate_limits(action, key_hash, window_started_at, attempts)
+		VALUES ('inrealm_preview', $1, now(), 1)
+		ON CONFLICT (action, key_hash) DO UPDATE SET
+			attempts = CASE WHEN imago_auth_rate_limits.window_started_at <= now() - make_interval(secs => $2::double precision) THEN 1 ELSE imago_auth_rate_limits.attempts + 1 END,
+			window_started_at = CASE WHEN imago_auth_rate_limits.window_started_at <= now() - make_interval(secs => $2::double precision) THEN now() ELSE imago_auth_rate_limits.window_started_at END,
+			updated_at = now()
+		RETURNING attempts, window_started_at
+	`, key[:], int64(previewIPRateWindow.Seconds())).Scan(&attempts, &started)
+	if err != nil { fail(w, http.StatusServiceUnavailable, "preview rate limit temporarily unavailable"); return false }
+	if attempts > maxPreviewAttemptsPerIP {
+		retry := int(time.Until(started.Add(previewIPRateWindow)).Seconds())
+		if retry < 1 { retry = 1 }
+		w.Header().Set("Retry-After", strconv.Itoa(retry))
+		respond(w, http.StatusTooManyRequests, map[string]any{"error": "preview rate limit reached for this network", "retryAfterSeconds": retry})
+		return false
+	}
+	return true
+}
+
 func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		SceneRef   string `json:"sceneRef"`
@@ -213,9 +252,17 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Enforce per-(space, avatar) cooldown so 10-minute ephemeral preview cannot be looped indefinitely.
+	if !h.checkPreviewIPRateLimit(w, r, spaceID) { return }
+
+	// Serialize the cooldown check and insert so concurrent requests cannot create duplicate sessions.
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil { fail(w, 500, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	if _, err := tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, spaceID+"|"+avatarUUID); err != nil {
+		fail(w, 500, "could not lock preview cooldown"); return
+	}
 	var lastCreated time.Time
-	err = h.DB.QueryRow(r.Context(), `
+	err = tx.QueryRow(r.Context(), `
 		SELECT created_at FROM imago_inrealm_preview_sessions
 		WHERE space_id=$1 AND viewer_subject=$2 AND created_at > now() - interval '60 minutes'
 		ORDER BY created_at DESC LIMIT 1
@@ -241,11 +288,12 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now().UTC()
 	expiresAt := now.Add(DefaultPreviewTTLSeconds * time.Second)
-	_, err = h.DB.Exec(r.Context(), `
+	_, err = tx.Exec(r.Context(), `
 		INSERT INTO imago_inrealm_preview_sessions(id, space_id, viewer_subject, token_hash, ttl_seconds, created_at, expires_at)
 		VALUES($1,$2,$3,$4,$5,$6,$7)
 	`, sessionID, spaceID, avatarUUID, tokenHash, DefaultPreviewTTLSeconds, now, expiresAt)
 	if err != nil { fail(w, 500, "could not create preview session"); return }
+	if err := tx.Commit(r.Context()); err != nil { fail(w, 500, "could not commit preview session"); return }
 
 	h.maybePruneExpired(r)
 
