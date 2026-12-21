@@ -179,3 +179,15 @@ export async function listUnifiedInventory(options: InventoryApiOptions = {}): P
   const payload = await request<{ items?: UnifiedInventoryRecord[] }>("/api/inventory/unified", {}, options);
   return Array.isArray(payload.items) ? payload.items : [];
 }
+
+export async function moveUnifiedInventoryItem(
+  assetType: UnifiedInventoryRecord["assetType"],
+  id: string,
+  folderId: string,
+  options: InventoryApiOptions = {},
+): Promise<void> {
+  await request<void>(`/api/inventory/unified/${encodeURIComponent(assetType)}/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ folderId }),
+  }, options);
+}
