@@ -2,7 +2,7 @@ name: Viewer CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/sl-camera-modifier-keys-reset]
   pull_request:
     branches: [main]
 
