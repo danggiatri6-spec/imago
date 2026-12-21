@@ -19,9 +19,7 @@ import { TerrainStudioModal } from "../viewer/terrain/TerrainStudioModal";
 import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
-  loadRegisteredAccounts,
-  type RegisteredAccountRecord,
-} from "../services/localAuthStore";
+ } from "../services/localAuthStore";
 import type { TrustedSessionUser } from "../services/platformSession";
 import { fetchAdminUsers, fetchCurrentUser, loginAccount, logoutAccount, updateAdminUser, type AdminUserSummary } from "../services/worldApi";
  
@@ -38,8 +36,7 @@ type AdminTab = "sims" | "billing" | "pipeline" | "oar" | "accounts" | "backup";
 
 export function AdminConsoleApp() {
   const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(null);
-  const [accounts, setAccounts] = useState<RegisteredAccountRecord[]>(() => loadRegisteredAccounts());
-  const [serverUsers, setServerUsers] = useState<AdminUserSummary[]>([]);
+   const [serverUsers, setServerUsers] = useState<AdminUserSummary[]>([]);
   const [authChecking, setAuthChecking] = useState(true);
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => loadCustomSims());
   const [activeTab, setActiveTab] = useState<AdminTab>("sims");
@@ -100,9 +97,7 @@ export function AdminConsoleApp() {
   }, [activeTab]);
 
   const refreshAll = () => {
-    // Legacy browser records are backup metadata only, never an auth source.
-    setAccounts(loadRegisteredAccounts());
-    setCustomSims(loadCustomSims());
+     setCustomSims(loadCustomSims());
   };
 
   useEffect(() => {
@@ -170,9 +165,9 @@ export function AdminConsoleApp() {
       skyboxAnchorZ: simKind === "skybox" ? skyboxAnchorZ : undefined,
       modelAssetUrl: simModelUrl,
       createdByUserId:
-        accounts.find((a) => a.userId === simOwnerUserId)?.userId ?? adminUser.userId,
+        serverUsers.find((a) => a.id === simOwnerUserId)?.id ?? adminUser.userId,
       createdByName:
-        accounts.find((a) => a.userId === simOwnerUserId)?.displayName ?? adminUser.displayName,
+        serverUsers.find((a) => a.id === simOwnerUserId)?.displayName ?? adminUser.displayName,
     });
     setSimTitle("");
     setSimDesc("");
@@ -310,9 +305,9 @@ export function AdminConsoleApp() {
           >
             {[
               { label: "已部署 Sim / Skybox", value: customSims.length, dot: "#4f46e5" },
-              { label: "注册账号总数", value: accounts.length, dot: "#10b981" },
+              { label: "注册账号总数", value: serverUsers.length, dot: "#10b981" },
               { label: "管理员账号", value: "服务器控制", dot: "#f59e0b" },
-              { label: "创作者账号", value: accounts.filter((a) => a.role === "creator").length, dot: "#64748b" },
+              { label: "创作者账号", value: serverUsers.filter((a) => a.accountRole === "creator").length, dot: "#64748b" },
             ].map((kpi) => (
               <div
                 key={kpi.label}
@@ -469,7 +464,7 @@ export function AdminConsoleApp() {
                   { id: "billing", label: "💰 空间与流量计费" },
                   { id: "pipeline", label: "🚀 渲染管线与高模资产 (GLB/KTX2)" },
                   { id: "oar", label: "🗺️ OpenSim OAR 导入 / Import" },
-                  { id: "accounts", label: `👥 账号与权限 (${accounts.length})` },
+                  { id: "accounts", label: `👥 账号与权限 (${serverUsers.length})` },
                   { id: "backup", label: "💾 备份与跨文件同步" },
                 ] as const
               ).map((tab) => (
@@ -657,9 +652,9 @@ export function AdminConsoleApp() {
                         aria-label="归属部署用户"
                       >
                         <option value="">当前管理员 ({adminUser.displayName})</option>
-                        {accounts.map((acc) => (
-                          <option key={acc.userId} value={acc.userId}>
-                            {acc.displayName} ({acc.handle} · {acc.role})
+                        {serverUsers.map((user) => (
+                          <option key={user.id} value={user.id}>
+                            {user.displayName} ({user.email} · {user.accountRole})
                           </option>
                         ))}
                       </select>
@@ -1244,9 +1239,9 @@ export function AdminConsoleApp() {
         currentUserId={adminUser?.userId ?? "system-admin"}
         currentUserName={adminUser?.displayName ?? "Admin"}
         isAdmin
-        ownerOptions={accounts.map((a) => ({
-          id: a.userId,
-          label: `${a.displayName} (${a.role})`,
+        ownerOptions={serverUsers.map((user) => ({
+          id: user.id,
+          label: `${user.displayName} (${user.accountRole})`,
         }))}
       />
       {editingTerrainSim && (
