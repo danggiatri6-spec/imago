@@ -231,6 +231,14 @@ export function generateArchipelagoHeightfield(
   return heights;
 }
 
+/** Applies a uniform elevation offset to every terrain sample, preserving its shape. */
+export function offsetTerrainHeightfield(heights: Float32Array, deltaMeters: number): Float32Array {
+  if (!Number.isFinite(deltaMeters)) throw new Error("Terrain elevation offset must be finite");
+  const shifted = new Float32Array(heights.length);
+  for (let i = 0; i < heights.length; i++) shifted[i] = heights[i] + deltaMeters;
+  return shifted;
+}
+
 /** Bilinearly resamples a square heightfield without changing its world-space bounds. */
 export function resampleTerrainHeightfield(
   source: Float32Array,
