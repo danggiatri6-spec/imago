@@ -116,7 +116,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 		skinError(w,502,"cloud storage upload failed"); return
 	}
 	var s Skin
-	err = h.DB.QueryRow(r.Context(), `INSERT INTO imago_skins(id,owner_user_id,name,mime_type,package_bytes,storage_key,package_size) VALUES($1,$2,$3,$4,NULL,$5,$6) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,mime_type=EXCLUDED.mime_type,package_bytes=NULL,storage_key=EXCLUDED.storage_key,package_size=EXCLUDED.package_size,updated_at=now() WHERE imago_skins.owner_user_id=EXCLUDED.owner_user_id RETURNING id,owner_user_id::text,name,mime_type,package_size,created_at,updated_at`,id,u.ID,name,mimeType,key,len(data)).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.MimeType,&s.PackageSize,&s.CreatedAt,&s.UpdatedAt)
+	err = h.DB.QueryRow(r.Context(), `INSERT INTO imago_skins(id,owner_user_id,name,mime_type,package_bytes,storage_key,package_size) VALUES($1,$2,$3,$4,NULL,$5,$6) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,mime_type=EXCLUDED.mime_type,package_bytes=NULL,storage_key=EXCLUDED.storage_key,package_size=EXCLUDED.package_size,folder_id=CASE WHEN imago_skins.deleted_at IS NOT NULL THEN NULL ELSE imago_skins.folder_id END,deleted_at=NULL,updated_at=now() WHERE imago_skins.owner_user_id=EXCLUDED.owner_user_id RETURNING id,owner_user_id::text,name,mime_type,package_size,created_at,updated_at`,id,u.ID,name,mimeType,key,len(data)).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.MimeType,&s.PackageSize,&s.CreatedAt,&s.UpdatedAt)
 	if errors.Is(err,pgx.ErrNoRows) {
 		_ = h.objectRequest(context.Background(), http.MethodDelete, key, nil, "")
 		skinError(w,409,"Skin id belongs to another account"); return
