@@ -40,6 +40,9 @@ export interface LandEditorPanelProps {
   onSelectParcel: (id: string) => void;
   onUpdateParcel: (id: string, patch: Partial<LandParcel>) => void;
   onSubdivideSelectedParcel: () => void;
+  onJoinSelectedParcel: () => void;
+  landSelectMode: boolean;
+  onToggleLandSelectMode: () => void;
   multiWater?: MultiWaterConfig;
   onUpdateMultiWater?: (next: MultiWaterConfig) => void;
 }
@@ -91,6 +94,9 @@ export function LandEditorPanel({
   onSelectParcel,
   onUpdateParcel,
   onSubdivideSelectedParcel,
+  onJoinSelectedParcel,
+  landSelectMode,
+  onToggleLandSelectMode,
   multiWater,
   onUpdateMultiWater,
 }: LandEditorPanelProps) {
@@ -445,6 +451,22 @@ export function LandEditorPanel({
               <span className="avatar-panel-label" style={{ margin: 0 }}>
                 {t("4m×4m 地块边界线")}
               </span>
+            <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+              <button
+                type="button"
+                className={landSelectMode ? "primary" : "filter"}
+                style={{ flex: 1, fontSize: 11 }}
+                onClick={onToggleLandSelectMode}
+              >
+                {landSelectMode ? "Select Land：拖拽框选中…" : "Select Land · 地块框选"}
+              </button>
+              <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={onJoinSelectedParcel}>
+                Join · 合并邻接地块
+              </button>
+            </div>
+            <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
+              框选会选中覆盖面积最大的现有地块；Join 仅合并整边相邻且所有者、权限和出售规则一致的地块。
+            </p>
               <button
                 type="button"
                 className={showParcels ? "filter active" : "filter"}
