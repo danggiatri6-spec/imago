@@ -43,5 +43,9 @@ describe("interface language", () => {
     expect(translate("zh-CN", "Wave Height")).toBe("海浪大小");
     expect(translate("en", "🌕 满月")).toBe("🌕 Full Moon");
     expect(translate("zh-CN", "Pore and skin-surface normal detail")).toBe("毛孔 / 肌肤法线贴图");
+    expect(translate("zh-CN", "Terrain Sculpting")).toBe("地形雕刻");
+    expect(translate("en", "地形雕刻")).toBe("Terrain Sculpting");
+    expect(translate("zh-CN", "Layered Water Bodies (Ocean + Lakes + Rivers)")).toBe("分层水体共存 (海面 + 湖泊 + 河流)");
+    expect(translate("zh-CN", "Explore Communities")).toBe("探索兴趣社群");
   });
 });
