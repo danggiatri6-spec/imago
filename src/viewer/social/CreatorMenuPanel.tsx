@@ -79,6 +79,7 @@ export function CreatorMenuPanel({
   onToggleCreatorMode,
   onCreateSlPrim,
   onImportSecondLifeXml,
+  onImportOpenSimOar,
   customFilterPresets = [],
   activeCustomWorldFilterId = null,
   activeCustomPhotoFilterId = null,
