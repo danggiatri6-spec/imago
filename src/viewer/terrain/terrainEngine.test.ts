@@ -35,8 +35,10 @@ describe("SL-style terrain engine", () => {
     expect(a).toHaveLength(512 * 512);
     expect(Array.from(a)).toEqual(Array.from(b));
     expect(Array.from(a)).not.toEqual(Array.from(differentSeed));
-    expect(Math.min(...a)).toBeLessThan(-7);
-    expect(Math.max(...a)).toBeGreaterThan(10);
+    const minHeight = a.reduce((min, value) => Math.min(min, value), Number.POSITIVE_INFINITY);
+    const maxHeight = a.reduce((max, value) => Math.max(max, value), Number.NEGATIVE_INFINITY);
+    expect(minHeight).toBeLessThan(-7);
+    expect(maxHeight).toBeGreaterThan(10);
     expect(Array.from(a).every(Number.isFinite)).toBe(true);
   });
 
