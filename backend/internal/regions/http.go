@@ -137,7 +137,9 @@ func (h *Handler) addManager(w http.ResponseWriter, r *http.Request) {
 	if !isUUID(in.UserID) || in.UserID == u.ID { fail(w, 400, "valid non-owner userId is required"); return }
 	tx, err := h.DB.Begin(r.Context()); if err != nil { fail(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), `SELECT id FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID); err != nil { fail(w, 404, "space not found"); return }
+	var ownerID string
+	if err = tx.QueryRow(r.Context(), `SELECT owner_user_id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID).Scan(&ownerID); err != nil { fail(w, 404, "space not found"); return }
+	if in.UserID == ownerID { fail(w, 400, "the Space owner cannot be assigned as a manager or banned"); return }
 	var exists bool
 	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status='active')`, in.UserID).Scan(&exists); err != nil || !exists { fail(w, 404, "manager account not found"); return }
 	var count int
@@ -169,7 +171,9 @@ func (h *Handler) addBan(w http.ResponseWriter, r *http.Request) {
 	if !isUUID(in.UserID) || in.UserID == u.ID || utf8.RuneCountInString(in.Reason) > 500 { fail(w, 400, "valid non-owner userId and a reason up to 500 characters are required"); return }
 	tx, err := h.DB.Begin(r.Context()); if err != nil { fail(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), `SELECT id FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID); err != nil { fail(w, 404, "space not found"); return }
+	var ownerID string
+	if err = tx.QueryRow(r.Context(), `SELECT owner_user_id::text FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID).Scan(&ownerID); err != nil { fail(w, 404, "space not found"); return }
+	if in.UserID == ownerID { fail(w, 400, "the Space owner cannot be assigned as a manager or banned"); return }
 	var exists bool
 	if err = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1)`, in.UserID).Scan(&exists); err != nil || !exists { fail(w, 404, "account to ban not found"); return }
 	var count int
