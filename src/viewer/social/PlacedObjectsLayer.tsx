@@ -2,7 +2,7 @@ import {
   DEFAULT_OBJECT_MATERIAL_LAYERS,
   buildSlGltfPbrTextures,
 } from "./objectTextureEngine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { Html, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -340,6 +340,8 @@ function ObjectMeshBody({
 }) {
   const glow = item.glow ?? 0.45;
   const scriptGroupRef = useRef<THREE.Group>(null);
+  const [glbLoadTick, setGlbLoadTick] = useState(0);
+  const handleGlbLoaded = useCallback(() => setGlbLoadTick((value) => value + 1), []);
   const layers = useMemo(
     () => ({ ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...(item.materialLayers ?? {}) }),
     [item.materialLayers],
@@ -653,7 +655,7 @@ function ObjectMeshBody({
       restoreOriginals();
       disposeAllocated();
     };
-  }, [item.objectKind, item.materialLayers, item.selectedFaceMaterials, item.linkpartMaterials, item.mappingType, item.materialSystem, layers]);
+  }, [item.objectKind, item.materialLayers, item.selectedFaceMaterials, item.linkpartMaterials, item.mappingType, item.materialSystem, layers, glbLoadTick]);
 
 
   // Apply GLB sub-mesh isolation (glbSubMeshName), hiddenSubMeshes, and subMeshTransforms
@@ -826,7 +828,7 @@ function ObjectMeshBody({
       )}
 
       {item.objectKind === "custom-glb" && item.glbUrl && (
-        <UniversalMeshModel url={item.glbUrl} fileName={item.glbFileName} accentHex={item.accentHex} />
+        <UniversalMeshModel url={item.glbUrl} fileName={item.glbFileName} accentHex={item.accentHex} onLoaded={handleGlbLoaded} />
       )}
 
       {item.objectKind === "sl-prim" && (
