@@ -4,9 +4,57 @@ import type { SlPrimShape } from "./slXmlObjectImport";
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
+function hollowExtrusionGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry {
+  const outer = new THREE.Shape();
+  if (shape === "cylinder") {
+    outer.absarc(0, 0, 0.5, 0, Math.PI * 2, false);
+  } else if (shape === "prism") {
+    outer.moveTo(0, 0.5);
+    outer.lineTo(-0.5, -0.5);
+    outer.lineTo(0.5, -0.5);
+    outer.closePath();
+  } else {
+    outer.moveTo(-0.5, -0.5);
+    outer.lineTo(0.5, -0.5);
+    outer.lineTo(0.5, 0.5);
+    outer.lineTo(-0.5, 0.5);
+    outer.closePath();
+  }
+  const inner = new THREE.Path();
+  const radius = Math.max(0.02, 0.5 * clamp(p.holeSize ?? (p.hollow ?? 0) / 100, 0, 0.95));
+  const kind = p.hollowShape ?? "circle";
+  if (kind === "square") {
+    inner.moveTo(-radius, -radius);
+    inner.lineTo(radius, -radius);
+    inner.lineTo(radius, radius);
+    inner.lineTo(-radius, radius);
+    inner.closePath();
+  } else if (kind === "triangle") {
+    inner.moveTo(0, radius);
+    inner.lineTo(-radius, -radius);
+    inner.lineTo(radius, -radius);
+    inner.closePath();
+  } else {
+    inner.absarc(0, 0, radius, 0, Math.PI * 2, true);
+  }
+  outer.holes.push(inner);
+  const geometry = new THREE.ExtrudeGeometry(outer, {
+    depth: 1,
+    bevelEnabled: false,
+    curveSegments: 32,
+    steps: 1,
+  });
+  geometry.rotateX(Math.PI / 2);
+  geometry.translate(0, 0.5, 0);
+  return geometry;
+}
+
 function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry {
   const radial = 32;
   const hole = clamp(p.holeSize ?? hollow, 0, 0.95);
+  if (hole > 0.001 && (shape === "box" || shape === "cylinder" || shape === "prism")) {
+    return hollowExtrusionGeometry(shape, p);
+  }
   if ((shape === "cylinder" || shape === "tube") && hole > 0.001) {
     const inner = Math.max(0.015, 0.5 * hole);
     return new THREE.LatheGeometry([
