@@ -1,4 +1,5 @@
 import { t } from "../../i18n";
+import { UnifiedInventoryTreePanel } from "./UnifiedInventoryTreePanel";
 import { useEffect, useState } from "react";
 import { SlShapeEditorPanel, SlSkinEditorPanel } from "../avatar/SlShapeAndSkinEditor";
 import {
@@ -110,6 +111,7 @@ export function FavoritesAndSearchPanel({
   requestedFavCategory,
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
+  const [showUnifiedInventory, setShowUnifiedInventory] = useState(true);
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "vrm" | "secondlife" | "skins">("all");
   const [bodySubTab, setBodySubTab] = useState<"avatars" | "shape" | "skin">("avatars");
   const [appearanceModal, setAppearanceModal] = useState<"shape" | "skin" | null>(null);
@@ -248,6 +250,11 @@ export function FavoritesAndSearchPanel({
 
       {activeTab === "favorites" ? (
         <>
+          <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
+            <button type="button" className={showUnifiedInventory ? "filter active" : "filter"} onClick={() => setShowUnifiedInventory(true)}>云端统一库存</button>
+            <button type="button" className={!showUnifiedInventory ? "filter active" : "filter"} onClick={() => setShowUnifiedInventory(false)}>本地收藏与外观</button>
+          </div>
+          {showUnifiedInventory ? <UnifiedInventoryTreePanel /> : <>
           {/* 5 Category Tabs: 身体 · 服饰 · 物体 · 地标 · 贴图 */}
           <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
             {FAVORITE_CATEGORY_META.map((cat) => {
@@ -928,6 +935,7 @@ export function FavoritesAndSearchPanel({
               未找到与 “{searchQuery}” 匹配的人物或地点。
             </p>
           )}
+          </>}
         </>
       )}
 
