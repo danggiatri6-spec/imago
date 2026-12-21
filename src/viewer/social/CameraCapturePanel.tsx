@@ -266,7 +266,80 @@ function pickSupportedVideoMime(): { mimeType: string; extension: string } {
   return { mimeType: "video/webm", extension: "webm" };
 }
 
+export interface DepthCaptureResult {
+  width: number;
+  height: number;
+  /** Normalized 8-bit linear depth, one byte per pixel. */
+  data: Uint8Array;
+}
+
+function downloadPhototoolBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function makeDepthPng(depth: DepthCaptureResult): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = depth.width;
+  canvas.height = depth.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.reject(new Error("无法创建深度图画布"));
+  const pixels = new Uint8ClampedArray(depth.width * depth.height * 4);
+  for (let i = 0; i < depth.data.length; i += 1) {
+    const value = depth.data[i];
+    const offset = i * 4;
+    pixels[offset] = value;
+    pixels[offset + 1] = value;
+    pixels[offset + 2] = value;
+    pixels[offset + 3] = 255;
+  }
+  ctx.putImageData(new ImageData(pixels, depth.width, depth.height), 0, 0);
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("深度图编码失败")), "image/png"));
+}
+
+function compositeDepthOfField(canvas: HTMLCanvasElement, depth: DepthCaptureResult, focus: number, blur: number) {
+  const blurred = document.createElement("canvas");
+  blurred.width = canvas.width;
+  blurred.height = canvas.height;
+  const blurredContext = blurred.getContext("2d");
+  const outputContext = canvas.getContext("2d");
+  if (!blurredContext || !outputContext) return;
+  blurredContext.filter = `blur(${Math.max(0, blur)}px)`;
+  blurredContext.drawImage(canvas, 0, 0);
+  blurredContext.filter = "none";
+  const mask = document.createElement("canvas");
+  mask.width = canvas.width;
+  mask.height = canvas.height;
+  const maskContext = mask.getContext("2d");
+  if (!maskContext) return;
+  const image = maskContext.createImageData(mask.width, mask.height);
+  for (let y = 0; y < mask.height; y += 1) {
+    const sy = Math.min(depth.height - 1, Math.floor((y / mask.height) * depth.height));
+    for (let x = 0; x < mask.width; x += 1) {
+      const sx = Math.min(depth.width - 1, Math.floor((x / mask.width) * depth.width));
+      const depthValue = depth.data[sy * depth.width + sx] / 255;
+      const alpha = Math.max(0, Math.min(210, Math.abs(depthValue - focus) * 520));
+      const offset = (y * mask.width + x) * 4;
+      image.data[offset] = 255;
+      image.data[offset + 1] = 255;
+      image.data[offset + 2] = 255;
+      image.data[offset + 3] = alpha;
+    }
+  }
+  maskContext.putImageData(image, 0, 0);
+  blurredContext.globalCompositeOperation = "destination-in";
+  blurredContext.drawImage(mask, 0, 0);
+  outputContext.drawImage(blurred, 0, 0);
+}
+
 export interface CameraCapturePanelProps {
+  onCaptureDepthMap?: () => Promise<DepthCaptureResult>;
+  onCapturePanorama?: (faceSize: number) => Promise<Blob>;
+  onCaptureHighResolution?: (width: number, height: number) => Promise<Blob>;
   open: boolean;
   isMobileLayout?: boolean;
   onClose: () => void;
@@ -314,8 +387,18 @@ export function CameraCapturePanel({
   followPreset = "rear",
   onChangeCameraAngle,
   onChangeCaptureMode,
+  onCaptureDepthMap,
+  onCapturePanorama,
+  onCaptureHighResolution,
 }: CameraCapturePanelProps) {
   const [mode, setMode] = useState<CaptureMode>("photo");
+  const [depthOfFieldEnabled, setDepthOfFieldEnabled] = useState(false);
+  const [focusDistance, setFocusDistance] = useState(0.5);
+  const [focusLocked, setFocusLocked] = useState(false);
+  const [blurAmount, setBlurAmount] = useState(12);
+  const [snapshotResolution, setSnapshotResolution] = useState<"native" | "2k" | "4k">("native");
+  const [panoramaFaceSize, setPanoramaFaceSize] = useState(1024);
+  const [depthBusy, setDepthBusy] = useState(false);
   const [mobileToolTray, setMobileToolTray] = useState<"filter" | "light" | "expr" | "settings" | null>(null);
   const [lightExpertOpen, setLightExpertOpen] = useState(false);
   const [savePreview, setSavePreview] = useState<{ item: CapturedMediaItem; dataUrl: string } | null>(null);
@@ -578,16 +661,18 @@ export function CameraCapturePanel({
       offscreen.height = canvas.height || 720;
       const ctx = offscreen.getContext("2d", { willReadFrequently: true });
       if (!ctx) throw new Error("2D canvas context unavailable");
-
       drawFilteredFrame(canvas, ctx, offscreen.width, offscreen.height, filterRef.current, watermarkRef.current);
-
+      if (depthOfFieldEnabled && onCaptureDepthMap) {
+        const depth = await onCaptureDepthMap();
+        compositeDepthOfField(offscreen, depth, focusDistance, blurAmount);
+      }
       const dataUrl = offscreen.toDataURL("image/png");
       const blob = await new Promise<Blob>((resolve, reject) => {
         offscreen.toBlob((b) => (b ? resolve(b) : reject(new Error("Failed to encode PNG"))), "image/png");
       });
       return { blob, url: URL.createObjectURL(blob), dataUrl };
     },
-    [drawFilteredFrame],
+    [drawFilteredFrame, depthOfFieldEnabled, onCaptureDepthMap, focusDistance, blurAmount],
   );
 
   const executePhotoCapture = useCallback(async () => {
