@@ -511,6 +511,8 @@ function ObjectMeshBody({
           ? new THREE.MeshPhongMaterial({
               color: item.accentHex, opacity: effectiveLayer.opacity, transparent: effectiveLayer.opacity < 0.99,
               specular: effectiveLayer.legacySpecularColor ?? "#777777", shininess: effectiveLayer.legacyShininess ?? 30,
+              map: (origMat as THREE.MeshStandardMaterial).map?.clone() ?? null,
+              emissiveMap: (origMat as THREE.MeshStandardMaterial).emissiveMap?.clone() ?? null,
               emissive: effectiveLayer.emissiveColor, emissiveIntensity: effectiveLayer.emissiveIntensity, side: THREE.DoubleSide,
             })
           : (origMat.clone() as THREE.MeshStandardMaterial);
