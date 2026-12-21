@@ -294,7 +294,7 @@ export function ThirdPersonAvatarController({
   const activeGesture = resolveDefaultAvatarGesture(
     flightGesture,
     manualGesture,
-    locomotionGesture === "idle" ? "stand" : locomotionGesture,
+    (locomotionGesture === "idle" ? "stand" : locomotionGesture) as import("./core/slDefaultMotion").SlDefaultMotionState,
   ) as AvatarGesturePreset;
 
   return (
