@@ -11,13 +11,13 @@ import {
 
 describe("Second Life viewer animation state catalog", () => {
   it("contains the current Viewer UUID catalogue with unique names and UUIDs", () => {
-    const names = new Set<string>();
+    const symbols = new Set<string>();
     const uuids = new Set<string>();
     for (const entry of SL_ANIMATION_STATE_CATALOG) {
-      expect(names.has(entry.name)).toBe(false);
+      expect(symbols.has(entry.viewerSymbol)).toBe(false);
       expect(uuids.has(entry.uuid.toLowerCase())).toBe(false);
       expect(entry.uuid).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i);
-      names.add(entry.name);
+      symbols.add(entry.viewerSymbol);
       uuids.add(entry.uuid.toLowerCase());
     }
     expect(SL_ANIMATION_STATE_CATALOG.length).toBeGreaterThanOrEqual(130);
