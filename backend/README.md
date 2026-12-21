@@ -32,6 +32,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0016_imago_land_parcels.sql`
 - `migrations/0017_imago_about_land_media_return.sql`
 - `migrations/0018_imago_land_access_lists.sql`
+- `migrations/0019_imago_parcel_users.sql`
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
@@ -49,7 +50,7 @@ The migration runner records applied filenames in `imago_schema_migrations`, ser
 - `POST /api/v1/spaces/{id}/parcels/{parcelId}/access`: add or update a user in the parcel allow-list or ban list (maximum 500 entries).
 - `DELETE /api/v1/spaces/{id}/parcels/{parcelId}/access/{userId}`: remove a parcel access entry.
 
-Parcel writes require the Space owner, Admin, or an assigned Estate Manager. Geometry changes lock the parent Space row and run in a database transaction. Auto-return is persisted as a setting only; a simulator cleanup worker must enforce it. Media and music URLs are persisted but playback/parcel audio isolation still requires runtime integration. Access/ban entries are stored and displayed but must be enforced by the simulator admission layer before they become security boundaries. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
+Region geometry operations (bootstrap, subdivide, join) require the Region owner, Admin, or an assigned Estate Manager. A Parcel can be assigned to a real Imago account through `ownerUserId`; that assigned Parcel user may update the Parcel's own About Land settings and access list, but cannot subdivide/join parcels, reassign the Parcel, or change Region settings. Only the Region owner/Admin/Estate Manager can assign or clear a Parcel user. Deleting an account clears its Parcel assignment. Geometry changes lock the parent Space row and run in a database transaction. Auto-return is persisted as a setting only; a simulator cleanup worker must enforce it. Media and music URLs are persisted but playback/parcel audio isolation still requires runtime integration. Access/ban entries are stored and displayed but must be enforced by the simulator admission layer before they become security boundaries. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
 
 ## Object inventory API
 
@@ -63,7 +64,7 @@ Parcel writes require the Space owner, Admin, or an assigned Estate Manager. Geo
 
 ## Region and Estate API (server-side foundation)
 
-A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. Parcel reads require authentication and are available to signed-in users for published Spaces; writes require the Space owner (Creator), Admin, or assigned Estate Manager. Estate Managers can manage region settings and the Estate Manager/Ban lists.
+A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. Parcel reads require authentication and are available to signed-in users for published Spaces. Region-level land operations require the Region owner (Creator), Admin, or assigned Estate Manager; an assigned Parcel user is scoped to that Parcel's own settings and access list. Estate Managers can manage region settings and the Estate Manager/Ban lists.
 
 - `GET /api/v1/spaces/{id}/region`: read settings, manager list, ban list, and any pending/running restart job.
 - `PATCH /api/v1/spaces/{id}/region`: update `disableFlying`, `disableScripts`, `disablePhysics`, `allowDamage`, exactly four `terrainLayers`, `terrainHeightRanges`, `covenantText`, and `covenantUrl`.
