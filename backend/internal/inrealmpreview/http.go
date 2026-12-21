@@ -323,6 +323,7 @@ func (h *Handler) maybePruneExpired(r *http.Request) {
 	prev := atomic.LoadInt64(&lastPruneUnix)
 	if nowUnix-prev >= pruneIntervalSeconds && atomic.CompareAndSwapInt64(&lastPruneUnix, prev, nowUnix) {
 		_, _ = h.DB.Exec(r.Context(), `DELETE FROM imago_inrealm_preview_sessions WHERE expires_at < now() - interval '2 hours'`)
+		_, _ = h.DB.Exec(r.Context(), `DELETE FROM imago_auth_rate_limits WHERE action='inrealm_preview' AND window_started_at < now() - interval '1 day'`)
 	}
 }
 
