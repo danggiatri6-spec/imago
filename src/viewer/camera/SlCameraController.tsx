@@ -404,11 +404,48 @@ export function SlCameraController({
       }
 
       if (event.code === "Escape") {
-        if (mode !== "follow") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          // Shift+Esc restores the default follow angle without changing camera mode.
+          followOrbitYawOffsetRef.current = 0;
+          followPitchRef.current = 0.14;
+          cameraPanRef.current.set(0, 0, 0);
+        } else {
+          // Esc restores the standard rear follow view.
           onChangeCameraModeRef.current("follow");
           followDistRef.current = 4.4;
           followOrbitYawOffsetRef.current = 0;
+          followPitchRef.current = 0.14;
+          cameraPanRef.current.set(0, 0, 0);
         }
+        return;
+      }
+
+      if (event.code === "KeyK" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent("imago:toggle-camera-panel"));
+        return;
+      }
+
+      if (event.code === "KeyF" && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        onChangeCameraModeRef.current(mode === "flycam" ? "follow" : "flycam");
+        return;
+      }
+
+      if (event.code === "Digit0" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        followDistRef.current = 4.4;
+        return;
+      }
+      if ((event.code === "Digit9" || event.code === "Numpad9") && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        followDistRef.current = Math.max(1.2, followDistRef.current - 0.5);
+        return;
+      }
+      if ((event.code === "Digit8" || event.code === "Numpad8") && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        followDistRef.current = Math.min(18, followDistRef.current + 0.5);
         return;
       }
 
