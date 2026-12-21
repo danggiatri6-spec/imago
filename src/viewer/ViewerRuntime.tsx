@@ -3623,6 +3623,8 @@ export function ViewerRuntime({
         if (isMobileLayout) return;
         if ((e.target as HTMLElement)?.tagName !== "CANVAS") return;
         e.preventDefault();
+        // Do not overwrite a self/attachment/other-avatar pie menu opened by R3F on the same event.
+        if ((e.nativeEvent as MouseEvent & { __inrealmPieHandled?: boolean }).__inrealmPieHandled) return;
         const selectedObj = selectedObjectId
           ? placedObjects.find((o) => o.instanceId === selectedObjectId)
           : null;

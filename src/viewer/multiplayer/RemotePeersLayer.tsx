@@ -186,6 +186,8 @@ export function RemotePeersLayer({
             onContextMenu={(e) => {
               e.stopPropagation();
               e.nativeEvent.preventDefault();
+              e.nativeEvent.stopPropagation();
+              (e.nativeEvent as MouseEvent & { __inrealmPieHandled?: boolean }).__inrealmPieHandled = true;
               const peer = renderedPeersRef.current[idx];
               if (!peer) return;
               showroomStore.openPieMenu({

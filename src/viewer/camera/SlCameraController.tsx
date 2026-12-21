@@ -1358,6 +1358,8 @@ export function SlCameraController({
         onContextMenu={(e) => {
           e.stopPropagation();
           e.nativeEvent.preventDefault();
+          e.nativeEvent.stopPropagation();
+          (e.nativeEvent as MouseEvent & { __inrealmPieHandled?: boolean }).__inrealmPieHandled = true;
           let node: THREE.Object3D | null = e.object;
           let attachmentNode: THREE.Object3D | null = null;
           while (node && node !== avatarGroupRef.current) {
