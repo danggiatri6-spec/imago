@@ -1096,7 +1096,7 @@ export function SlSkinEditorPanel() {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, paddingBottom: 4, borderBottom: "1px solid rgba(15,23,42,0.08)" }}>
             <label style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>
-              Roughness：{params.skinRoughness}
+              Roughness: {params.skinRoughness}
               <input
                 type="range"
                 min={0}
@@ -1107,7 +1107,7 @@ export function SlSkinEditorPanel() {
               />
             </label>
             <label style={{ fontSize: 10, color: "#0f172a", fontWeight: 600 }}>
-              Metallic：{params.skinMetallic}
+              Metallic: {params.skinMetallic}
               <input
                 type="range"
                 min={0}
