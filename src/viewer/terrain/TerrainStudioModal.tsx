@@ -623,7 +623,7 @@ export function TerrainStudioModal({
           opacity: 0.85,
         };
         setWaterSystem((prev) => ({ ...prev, lakes: [...prev.lakes, lake] }));
-        setStatusNotice(`已盖印Lakes并自动创建独立湖面（水位 ${lake.waterLevelY}m）`);
+        setStatusNotice(`${t("Stamped a lake and created an independent water surface")} (water level ${lake.waterLevelY}m)`);
       } else {
         setStatusNotice(`${t("Stamped")} ${t(STAMP_LABELS.find((s) => s.id === stampKind)?.label ?? stampKind)}`);
       }
@@ -829,7 +829,7 @@ export function TerrainStudioModal({
                   <option value="island">Single Island</option>
                   <option value="flat-sandbox">Flat Sandbox</option>
                   <option value="coastal-bay">Coastal Bay</option>
-                  <option value="alpine-valley">山林Canyon</option>
+                  <option value="alpine-valley">{t("Alpine Valley")}</option>
                 </select>
                 <button
                   type="button"
@@ -857,11 +857,11 @@ export function TerrainStudioModal({
                   <input className="filter" value="512 × 512" readOnly style={{ width: "100%", marginTop: 4 }} />
                 </label>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
-                  海islands数量：{islandCount}
+                  {t("Island Count:")} {islandCount}
                   <input type="range" min={1} max={20} value={islandCount} onChange={(e) => setIslandCount(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
-                  mountain ranges数量：{mountainRangeCount}
+                  {t("Mountain Range Count:")} {mountainRangeCount}
                   <input type="range" min={0} max={8} value={mountainRangeCount} onChange={(e) => setMountainRangeCount(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
               </div>
@@ -925,14 +925,14 @@ export function TerrainStudioModal({
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => handleGlobalElevation(1)}>
-                整体Raise +{globalElevationStep.toFixed(1)} m
+                {t("Raise Entire Terrain")} +{globalElevationStep.toFixed(1)} m
               </button>
               <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => handleGlobalElevation(-1)}>
-                整体Lower −{globalElevationStep.toFixed(1)} m
+                {t("Lower Entire Terrain")} −{globalElevationStep.toFixed(1)} m
               </button>
             </div>
             <span style={{ color: "#94a3b8", fontSize: 10, lineHeight: 1.5 }}>
-              对所有高度采样点统一加减，不改变海islands轮廓、mountain ranges和地貌起伏；海平面保持不变。支持Undo / Redo。
+              {t("Adjusts all height samples without changing island outlines, mountain ranges, or terrain features. Sea level remains unchanged. Undo and redo are supported.")}
             </span>
           </section>
 
@@ -1047,7 +1047,7 @@ export function TerrainStudioModal({
                 style={{ width: "100%", height: "100%", objectFit: "contain", cursor: "grab" }}
               />
               <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 11, color: "#94a3b8", background: "rgba(9,10,20,0.78)", padding: "4px 8px", borderRadius: 6 }}>
-                3D Terrain Preview · 拖拽旋转 · 滚轮缩放
+                {t("3D terrain preview · drag to rotate · scroll to zoom")}
               </span>
             </div>
           )}
@@ -1155,7 +1155,7 @@ export function TerrainStudioModal({
                       setRenderTick((t) => t + 1);
                     }}
                   >
-                    {op === "flatten" ? "一键Flatten" : op === "dig-lake" ? "Carve Lake" : op === "smooth" ? "Smooth" : "Reset预设"}
+                    {op === "flatten" ? t("Flatten") : op === "dig-lake" ? t("Carve Lake") : op === "smooth" ? t("Smooth") : t("Restore Baseline")}
                   </button>
                 ))}
               </div>
@@ -1164,7 +1164,7 @@ export function TerrainStudioModal({
 
           {toolMode === "spline" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong style={{ fontSize: 13 }}>Road / River Spline工具</strong>
+              <strong style={{ fontSize: 13 }}>{t("Road / River Spline Tool")}</strong>
               <div style={{ display: "flex", gap: 6 }}>
                 <button type="button" className={splineMode === "road" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("road")}>Flatten Road</button>
                 <button type="button" className={splineMode === "river" ? "filter active" : "filter"} style={{ flex: 1 }} onClick={() => setSplineMode("river")}>Carve River Channel</button>
@@ -1260,7 +1260,7 @@ export function TerrainStudioModal({
               Lakes {waterSystem.lakes.length} · Streams {waterSystem.streams.length} · Waterfalls {waterSystem.waterfalls.length}
             </div>
             <label style={{ fontSize: 11 }}>
-              Waterfalls自动检测Slope阈值：{waterSystem.waterfallSlopeThresholdDeg}°
+              {t("Waterfall Detection Slope Threshold:")} {waterSystem.waterfallSlopeThresholdDeg}°
               <input
                 type="range"
                 min={25}
@@ -1273,7 +1273,7 @@ export function TerrainStudioModal({
               />
             </label>
             <label style={{ fontSize: 11 }}>
-              Waterfalls最小Drop：{waterSystem.waterfallMinDropMeters.toFixed(1)}m
+              {t("Minimum Waterfall Drop:")} {waterSystem.waterfallMinDropMeters.toFixed(1)}m
               <input
                 type="range"
                 min={0.5}
