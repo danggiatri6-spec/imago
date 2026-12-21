@@ -1009,12 +1009,31 @@ export function applySlBentoPoseFrame(
       const motionTime = gesture === "hover-down" || gesture === "soft-land" ? -elapsedSec : elapsedSec;
       const bvhQuats = sampleSlBvhQuaternions(bvhClip, reducedMotion ? motionTime * 0.25 : motionTime, "sl-zup");
       const faceW = liveFace?.activeWeight ?? 0;
+      // The Z-up Collada path uses BVH clips, so procedural standVariant was
+      // previously skipped by this early-return branch. Apply a small additive
+      // local-space offset after the sampled stand clip to keep all four daily
+      // stand slots visible on both Z-up and Y-up rigs.
+      const standOffsets: Partial<Record<CanonicalBoneId, [number, number, number]>> =
+        gesture === "idle"
+          ? standVariant % 4 === 1
+            ? { spine: [0, 0.035, 0], head: [0, 0, -0.035], leftUpperArm: [ -0.035, 0, 0 ] }
+            : standVariant % 4 === 2
+              ? { spine: [0, 0, 0.035], chest: [0.018, 0, 0], rightUpperArm: [-0.025, 0, 0] }
+              : standVariant % 4 === 3
+                ? { spine: [0, -0.03, 0], head: [0, 0, 0.03], leftUpperLeg: [-0.025, 0, 0], rightUpperLeg: [0.025, 0, 0] }
+                : {};
       for (const [id, q] of Object.entries(bvhQuats) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
         if (id === "pelvis") continue;
         const bone = rig.bones[id];
         const rest = rig.restQuats[id];
         if (!bone || !rest) continue;
         _targetQuat.copy(rest).multiply(q);
+        const offset = standOffsets[id];
+        if (offset) {
+          _poseEuler.set(-offset[2], offset[0], offset[1], "ZXY");
+          _deltaQuat.setFromEuler(_poseEuler);
+          _targetQuat.multiply(_deltaQuat);
+        }
         if (id === "head" && faceW > 0.001 && liveFace) {
           _poseEuler.set(0, liveFace.headPitch * faceW, liveFace.headYaw * faceW, "ZXY");
           _deltaQuat.setFromEuler(_poseEuler);
