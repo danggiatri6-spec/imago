@@ -3463,3 +3463,12 @@ textarea:focus-visible,
     justify-content: center;
   }
 }
+
+
+/* Mobile accessibility: keep primary controls comfortably tappable. */
+@media (max-width: 760px) {
+  .mobile-fab { min-height: 44px; padding: 10px 16px; touch-action: manipulation; }
+  .mobile-fab-round { width: 48px; height: 48px; min-width: 48px; min-height: 48px; touch-action: manipulation; }
+  .mobile-dock-btn { min-height: 44px; touch-action: manipulation; }
+  .hud-btn, .filter, .primary, .connect { min-height: 44px; touch-action: manipulation; }
+}
