@@ -496,12 +496,27 @@ export function SlCameraController({
 
       const mode = cameraModeRef.current;
 
-      // PC: Shift + Left-Click Drag is reserved for 3D marquee box selection (do not orbit camera)
-      if (event.shiftKey && event.button === 0 && !event.altKey) {
+      // Middle mouse or Ctrl+Alt+Shift+Left drag pans the camera.
+      if (event.button === 1 || (event.button === 0 && event.ctrlKey && event.altKey && event.shiftKey)) {
+        if (mode === "alt-zoom") return; // OrbitControls handles native Alt-Zoom pan.
+        event.preventDefault();
+        draggingLookRef.current = true;
+        dragModeRef.current = "pan";
+        lastPointerRef.current = { x: event.clientX, y: event.clientY };
         return;
       }
+      // Ctrl+Alt+Left drag rotates the view independently of avatar heading.
+      if (event.button === 0 && event.ctrlKey && event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        draggingLookRef.current = true;
+        dragModeRef.current = "rotate";
+        lastPointerRef.current = { x: event.clientX, y: event.clientY };
+        return;
+      }
+      // Shift+plain left drag remains reserved for marquee selection.
+      if (event.shiftKey && event.button === 0 && !event.altKey && !event.ctrlKey) return;
 
-      // PC: Alt + Left-Click Drag changes camera angle smoothly (and picks Alt-Zoom target if hit)
+      // Alt+Left drag orbits and picks an Alt-Zoom focus target.
       if (event.altKey && event.button === 0) {
         event.preventDefault();
         const rect = dom.getBoundingClientRect();
@@ -523,6 +538,7 @@ export function SlCameraController({
           });
         }
         draggingLookRef.current = true;
+        dragModeRef.current = "orbit";
         lastPointerRef.current = { x: event.clientX, y: event.clientY };
         return;
       }
@@ -532,6 +548,7 @@ export function SlCameraController({
         (mode === "mouselook" || mode === "flycam" || mode === "follow" || mode === "alt-zoom")
       ) {
         draggingLookRef.current = true;
+        dragModeRef.current = "look";
         lastPointerRef.current = { x: event.clientX, y: event.clientY };
       }
     };
@@ -543,6 +560,22 @@ export function SlCameraController({
       lastPointerRef.current = { x: event.clientX, y: event.clientY };
 
       const mode = cameraModeRef.current;
+      if (dragModeRef.current === "pan") {
+        const panScale = Math.max(0.002, followDistRef.current * 0.0018);
+        cameraPanRef.current.x -= dx * panScale;
+        cameraPanRef.current.y += dy * panScale;
+        if (mode === "flycam") flyPosRef.current.copy(camera.position).add(cameraPanRef.current);
+        return;
+      }
+      if (dragModeRef.current === "rotate" || dragModeRef.current === "orbit") {
+        followOrbitYawOffsetRef.current -= dx * 0.0055;
+        followPitchRef.current = Math.max(-0.32, Math.min(1.05, followPitchRef.current + dy * 0.0035));
+        if (mode === "flycam") {
+          flyYawRef.current -= dx * 0.0042;
+          flyPitchRef.current = Math.max(-1.4, Math.min(1.4, flyPitchRef.current - dy * 0.0038));
+        }
+        return;
+      }
       if (mode === "mouselook") {
         yawRef.current -= dx * 0.0045;
         lookPitchRef.current = Math.max(-1.2, Math.min(1.2, lookPitchRef.current - dy * 0.004));
@@ -1038,12 +1071,14 @@ export function SlCameraController({
         followPitchRef.current,
       );
       desiredCamPos.current.set(pose.position.x, pose.position.y, pose.position.z);
+      desiredCamPos.current.add(cameraPanRef.current);
       if (enclosedBounds) {
         desiredCamPos.current.x = Math.max(enclosedBounds.minX, Math.min(enclosedBounds.maxX, desiredCamPos.current.x));
         desiredCamPos.current.y = Math.max(enclosedBounds.minY, Math.min(enclosedBounds.maxY, desiredCamPos.current.y));
         desiredCamPos.current.z = Math.max(enclosedBounds.minZ, Math.min(enclosedBounds.maxZ, desiredCamPos.current.z));
       }
       desiredTarget.current.set(pose.target.x, pose.target.y, pose.target.z);
+      desiredTarget.current.add(cameraPanRef.current);
 
       // Spring-Arm Camera Anti-Occlusion: pull camera forward if a wall/object blocks view of the avatar
       occlusionDirRef.current.subVectors(desiredCamPos.current, desiredTarget.current);
@@ -1106,6 +1141,8 @@ export function SlCameraController({
         );
         desiredTarget.current.set(scriptedShot.focus.x, scriptedShot.focus.y, scriptedShot.focus.z);
       }
+      desiredCamPos.current.add(cameraPanRef.current);
+      desiredTarget.current.add(cameraPanRef.current);
       const alpha = reducedMotion ? 1 : 1 - Math.exp(-(scriptedShot.lerpSpeed ?? 4.5) * dt);
       camera.position.lerp(desiredCamPos.current, alpha);
       camera.lookAt(desiredTarget.current);
