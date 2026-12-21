@@ -12,6 +12,7 @@ import {
 export interface LandEditorPanelProps {
   open: boolean;
   onClose: () => void;
+  onOpenAdvancedStudio: () => void;
   editMode: boolean;
   dimmedWhileEditing?: boolean;
   onToggleEditMode: () => void;
@@ -69,6 +70,7 @@ const PRESETS: Array<{ id: TerrainPreset; label: string }> = [
 export function LandEditorPanel({
   open,
   onClose,
+  onOpenAdvancedStudio,
   editMode,
   dimmedWhileEditing = false,
   onToggleEditMode,
@@ -254,6 +256,14 @@ export function LandEditorPanel({
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="primary"
+              style={{ width: "100%", marginTop: 8, fontSize: 12 }}
+              onClick={onOpenAdvancedStudio}
+            >
+              打开高级土地编辑器（程序化群岛）
+            </button>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button
                 type="button"
