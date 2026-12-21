@@ -174,7 +174,20 @@ export type PieActionId =
   | "poseStand"
   | "standUp"
   | "snapshot"
-  | "aboutLand";
+  | "aboutLand"
+  | "more"
+  | "takeCopy"
+  | "returnObject"
+  | "derender"
+  | "blacklist"
+  | "textureRefresh"
+  | "resetSkeleton"
+  | "editPbr"
+  | "saveBackup"
+  | "saveCollada"
+  | "dumpXml"
+  | "freeze"
+  | "eject";
 
 export interface PieSectorSpec {
   id: PieActionId;
@@ -182,8 +195,10 @@ export interface PieSectorSpec {
   creatorOnly?: boolean;
 }
 
-/** Authentic Firestorm 8-sector Radial Pie Menu (menu_pie_object / menu_pie_land / menu_pie_self) */
-export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSectorSpec[] {
+/** Firestorm-style radial menus separated by hit target. */
+export type PieTargetType = "object" | "terrain" | "self" | "avatar_other" | "attachment_self";
+
+export function getPieSectors(targetType: PieTargetType): PieSectorSpec[] {
   if (targetType === "object") {
     return [
       { id: "touch", label: "Touch" },
@@ -193,7 +208,7 @@ export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSec
       { id: "inspect", label: "Inspect" },
       { id: "edit", label: "Edit", creatorOnly: true },
       { id: "delete", label: "Delete", creatorOnly: true },
-      { id: "build", label: "More / Build", creatorOnly: true },
+      { id: "more", label: "More >" },
     ];
   }
   if (targetType === "self") {
@@ -202,10 +217,34 @@ export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSec
       { id: "poseStand", label: "Pose Stand" },
       { id: "standUp", label: "Stand Up" },
       { id: "snapshot", label: "Snapshot" },
-      { id: "zoom", label: "Reset Cam" },
+      { id: "zoom", label: "Reset View" },
       { id: "inspect", label: "Profile" },
       { id: "aboutLand", label: "About Land" },
-      { id: "build", label: "Build", creatorOnly: true },
+      { id: "more", label: "More >" },
+    ];
+  }
+  if (targetType === "avatar_other") {
+    return [
+      { id: "inspect", label: "Profile" },
+      { id: "sit", label: "Offer Friendship" },
+      { id: "zoom", label: "Zoom In" },
+      { id: "derender", label: "Derender" },
+      { id: "blacklist", label: "Blacklist" },
+      { id: "freeze", label: "Freeze", creatorOnly: true },
+      { id: "eject", label: "Eject", creatorOnly: true },
+      { id: "more", label: "More >" },
+    ];
+  }
+  if (targetType === "attachment_self") {
+    return [
+      { id: "appearance", label: "Edit Attachment" },
+      { id: "takeCopy", label: "Detach / Take Copy" },
+      { id: "textureRefresh", label: "Texture Refresh" },
+      { id: "resetSkeleton", label: "Reset Skeleton" },
+      { id: "editPbr", label: "Edit PBR Material" },
+      { id: "more", label: "More >" },
+      { id: "snapshot", label: "Snapshot" },
+      { id: "inspect", label: "Inspect" },
     ];
   }
   return [
@@ -216,6 +255,22 @@ export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSec
     { id: "snapshot", label: "Snapshot" },
     { id: "terraform", label: "Edit Terrain", creatorOnly: true },
     { id: "build", label: "Create", creatorOnly: true },
-    { id: "appearance", label: "Appearance" },
+    { id: "more", label: "More >" },
   ];
 }
+
+export const PIE_MORE_SECTORS: PieSectorSpec[] = [
+  { id: "hud", label: "Take" },
+  { id: "takeCopy", label: "Take Copy" },
+  { id: "returnObject", label: "Return", creatorOnly: true },
+  { id: "derender", label: "Derender" },
+  { id: "blacklist", label: "Blacklist" },
+  { id: "textureRefresh", label: "Texture Refresh" },
+  { id: "resetSkeleton", label: "Reset Skeleton" },
+  { id: "editPbr", label: "Edit PBR Material" },
+  { id: "saveBackup", label: "Save as Backup" },
+  { id: "saveCollada", label: "Save as Collada" },
+  { id: "dumpXml", label: "Dump XML" },
+  { id: "freeze", label: "Freeze", creatorOnly: true },
+  { id: "eject", label: "Eject", creatorOnly: true },
+];
