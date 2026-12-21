@@ -67,6 +67,22 @@ describe("slXmlObjectImport", () => {
     expect(res.objects[1].y).toBeCloseTo(1.5, 2);
   });
 
+  it("accepts the OpenSim 256m non-physical prim dimension limit", () => {
+    const xml = `
+      <llsd><array><map>
+        <key>Name</key><string>Large Prim</string>
+        <key>Position</key><array><real>128</real><real>128</real><real>20</real></array>
+        <key>Scale</key><array><real>300</real><real>257</real><real>256</real></array>
+        <key>PrimType</key><string>box</string>
+      </map></array></llsd>
+    `;
+    const res = parseSecondLifeXmlToObjects(xml, { x: 0, y: 0, z: 0 });
+    expect(res.ok).toBe(true);
+    expect(res.objects[0].scaleX).toBe(256);
+    expect(res.objects[0].scaleZ).toBe(256);
+    expect(res.objects[0].scaleY).toBe(256);
+  });
+
   it("rejects empty or invalid XML cleanly", () => {
     const res = parseSecondLifeXmlToObjects("not xml", { x: 0, y: 0, z: 0 });
     expect(res.ok).toBe(false);
