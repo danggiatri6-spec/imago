@@ -2,6 +2,7 @@ import { t } from "../../i18n";
 import { useState } from "react";
 import type { WaterMode } from "../../types";
 import { EEPDayCycleEditor } from "./EEPDayCycleEditor";
+import type { EepEnvironmentAsset } from "./dayCycle";
 import {
   ENVIRONMENT_MOOD_PRESETS,
   kelvinToSunHex,
@@ -23,6 +24,7 @@ export interface EnvironmentPanelProps {
   onApplyCustomPreset: (preset: SavedCustomEnvironmentPreset) => void;
   onDeleteCustomPreset: (id: string) => void;
   scopeKey?: string;
+  onSaveSharedEnvironment?: (scope: "region" | "parcel", asset: EepEnvironmentAsset) => Promise<void>;
 }
 
 type TimeOfDayId = "morning" | "noon" | "afternoon" | "night";
@@ -152,6 +154,7 @@ export function EnvironmentPanel({
   onApplyCustomPreset,
   onDeleteCustomPreset,
   scopeKey = "current-world",
+  onSaveSharedEnvironment,
 }: EnvironmentPanelProps) {
   const [presetNameInput, setPresetNameInput] = useState("");
   const [hiddenClassicIds, setHiddenClassicIds] = useState<EnvironmentMoodId[]>(() => loadHiddenClassicPresetIds());
@@ -311,7 +314,7 @@ export function EnvironmentPanel({
             fontSize: 12,
           }}
         >
-          {activeCat === "daycycle" && <EEPDayCycleEditor env={env} onUpdateEnv={onUpdateEnv} scopeKey={scopeKey} />}
+          {activeCat === "daycycle" && <EEPDayCycleEditor env={env} onUpdateEnv={onUpdateEnv} scopeKey={scopeKey} onSaveSharedEnvironment={onSaveSharedEnvironment} />}
 
           {activeCat === "tod" && (
             <>
