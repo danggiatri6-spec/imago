@@ -109,8 +109,21 @@ func (h *Handler) archive(w http.ResponseWriter,r *http.Request) {
 		return
 	}
 	if !canManage(u.EffectiveRole,p.OwnerUserID,u.ID){fail(w,404,"project not found");return}
-	_,err=h.DB.Exec(r.Context(),`UPDATE imago_projects SET status='deletion_pending',updated_at=now() WHERE id=$1`,p.ID)
+	jobID,err:=newUUID();if err!=nil{fail(w,500,"could not enqueue project cleanup");return}
+	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
+	var ownerID string
+	err=tx.QueryRow(r.Context(),`UPDATE imago_projects SET status='deletion_pending',updated_at=now() WHERE id=$1 AND status <> 'deletion_pending' RETURNING owner_user_id::text`,p.ID).Scan(&ownerID)
+	if errors.Is(err,pgx.ErrNoRows){fail(w,409,"project is already pending deletion");return}
 	if err!=nil{fail(w,500,"could not archive project");return}
+	_,err=tx.Exec(r.Context(),`
+		INSERT INTO imago_cleanup_jobs(id,owner_user_id,job_kind,project_id,status)
+		VALUES($1,$2,'project_cleanup',$3,'pending')
+		ON CONFLICT (project_id,job_kind)
+		WHERE project_id IS NOT NULL AND status IN ('pending','running','failed')
+		DO NOTHING
+	`,jobID,ownerID,p.ID)
+	if err!=nil{fail(w,500,"could not enqueue project cleanup");return}
+	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not archive project");return}
 	w.WriteHeader(http.StatusNoContent)
 }
 
