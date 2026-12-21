@@ -507,7 +507,7 @@ export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
     locationName: "高山峡谷观景台",
     locationX: -15,
     locationZ: -20,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
+    vrmUrl: "ruth-max://maxine",
     tags: ["摄影", "拍照", "运镜", "海斗", "kaito"],
   },
 ];
