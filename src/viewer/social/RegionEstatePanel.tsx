@@ -179,7 +179,7 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
         </header>
 
         <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 11, marginBottom: 10 }}>
-          选择已部署的 Space / Region
+          {t("Select a deployed Space / Region")}
           <select value={spaceId} onChange={(event) => setSpaceId(event.target.value)} style={{ background: "#252b35", color: "#f8fafc", border: "1px solid #4b5563", borderRadius: 4, padding: 7 }}>
             {spaces.length === 0 && <option value="">{t("No manageable Spaces")}</option>}
             {spaces.map((space) => <option key={space.id} value={space.id}>{space.name} · {space.slug} · {space.status}</option>)}
@@ -204,22 +204,22 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11 }}>
-                四层地形贴图配置 JSON
+                {t("Four-Layer Terrain Texture Configuration JSON")}
                 <textarea rows={7} value={terrainLayersText} onChange={(event) => setTerrainLayersText(event.target.value)} style={{ width: "100%", boxSizing: "border-box", background: "#0f141b", color: "#cbd5e1", border: "1px solid #475569", borderRadius: 4, padding: 7, fontFamily: "monospace", fontSize: 10 }} />
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11 }}>
-                地形高度阈值 JSON
+                {t("Terrain Elevation Thresholds JSON")}
                 <textarea rows={7} value={heightRangesText} onChange={(event) => setHeightRangesText(event.target.value)} style={{ width: "100%", boxSizing: "border-box", background: "#0f141b", color: "#cbd5e1", border: "1px solid #475569", borderRadius: 4, padding: 7, fontFamily: "monospace", fontSize: 10 }} />
               </label>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11 }}>
-                Covenant 条约 URL
+                {t("Covenant URL")}
                 <input value={settings.covenantUrl} onChange={(event) => setSettings((current) => current ? { ...current, covenantUrl: event.target.value } : current)} style={{ background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7 }} />
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11 }}>
-                Covenant 条约内容
+                {t("Covenant Text")}
                 <textarea rows={3} value={settings.covenantText} onChange={(event) => setSettings((current) => current ? { ...current, covenantText: event.target.value } : current)} style={{ background: "#0f141b", color: "#e5e7eb", border: "1px solid #475569", borderRadius: 4, padding: 7 }} />
               </label>
             </div>
@@ -255,7 +255,7 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
             </div>
 
             <div style={{ borderTop: "1px solid #374151", marginTop: 12, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <div style={{ fontSize: 10, color: "#94a3b8" }}>区域重启状态：{restartJob?.status ?? "No pending jobs"}</div>
+              <div style={{ fontSize: 10, color: "#94a3b8" }}>{t("Region restart status: ")}{restartJob?.status ?? "No pending jobs"}</div>
               <button type="button" style={panelButton} onClick={() => void queueRestart()}>{t("Queue Region Restart")}</button>
             </div>
           </>
