@@ -63,7 +63,7 @@ Parcel writes require the Space owner, Admin, or an assigned Estate Manager. Geo
 
 ## Region and Estate API (server-side foundation)
 
-A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. All endpoints below require an authenticated Space owner (Creator), Admin, or assigned Estate Manager. Estate Managers can manage region settings and the Estate Manager/Ban lists.
+A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. Parcel reads require authentication and are available to signed-in users for published Spaces; writes require the Space owner (Creator), Admin, or assigned Estate Manager. Estate Managers can manage region settings and the Estate Manager/Ban lists.
 
 - `GET /api/v1/spaces/{id}/region`: read settings, manager list, ban list, and any pending/running restart job.
 - `PATCH /api/v1/spaces/{id}/region`: update `disableFlying`, `disableScripts`, `disablePhysics`, `allowDamage`, exactly four `terrainLayers`, `terrainHeightRanges`, `covenantText`, and `covenantUrl`.
