@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { SlPrimParams } from "./favoritesAndSearch";
+import type { SlPrimParams } from "./favoritesAndSearch";\nimport type { SlPrimShape } from "./slXmlObjectImport";
 
 export type SlPrimShape =
   | "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism"
