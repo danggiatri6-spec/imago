@@ -112,7 +112,14 @@ export function interpolateDayCycle(framesInput: EnvironmentKeyframe[], minuteIn
   return result as Partial<EnvironmentSettings>;
 }
 
-export function createEepAsset(name: string, sky: Partial<EnvironmentSettings>, dayCycle: EnvironmentKeyframe[]): EepEnvironmentAsset {
+export function createEepAsset(name: string, settings: Partial<EnvironmentSettings>, dayCycle: EnvironmentKeyframe[]): EepEnvironmentAsset {
+  const sky = { ...settings };
+  delete sky.waterMode;
+  delete sky.waveHeight;
+  delete sky.waveSpeed;
+  delete sky.waterLevelY;
+  delete sky.waterOpacity;
+  delete sky.waterReflectivity;
   return {
     format: "imago-eep",
     version: 1,
@@ -120,12 +127,12 @@ export function createEepAsset(name: string, sky: Partial<EnvironmentSettings>, 
     createdAt: new Date().toISOString(),
     sky,
     water: {
-      waterMode: sky.waterMode ?? "ocean",
-      waveHeight: sky.waveHeight ?? 0.42,
-      waveSpeed: sky.waveSpeed ?? 1,
-      waterLevelY: sky.waterLevelY ?? -0.22,
-      waterOpacity: sky.waterOpacity ?? 0.88,
-      waterReflectivity: sky.waterReflectivity ?? 0.95,
+      waterMode: settings.waterMode ?? "ocean",
+      waveHeight: settings.waveHeight ?? 0.42,
+      waveSpeed: settings.waveSpeed ?? 1,
+      waterLevelY: settings.waterLevelY ?? -0.22,
+      waterOpacity: settings.waterOpacity ?? 0.88,
+      waterReflectivity: settings.waterReflectivity ?? 0.95,
     },
     dayCycle: validateDayCycle(dayCycle),
   };
