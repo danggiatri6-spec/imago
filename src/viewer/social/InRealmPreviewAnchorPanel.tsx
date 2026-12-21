@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { t } from "../../i18n";
 import {
   buildInRealmShareUrl,
   buildSlurl,
@@ -77,12 +78,12 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
 
   return (
     <div style={{ padding: 12, background: "#11161f", color: "#e5e7eb", borderRadius: 8, display: "grid", gap: 10 }}>
-      <div style={{ fontWeight: 600 }}>InRealm SL Viewer 空间锚点（10 分钟临时展示）</div>
+      <div style={{ fontWeight: 600 }}>{t("InRealm SL Viewer Space Anchor (10-minute temporary preview)")}</div>
       <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
         SL Region Name
         <input
           value={placement.regionName}
-          placeholder="例如 InRealmExpo"
+          placeholder="e.g. InRealmExpo"
           onChange={(e) => setPlacement((p) => ({ ...p, regionName: e.target.value }))}
           style={{ background: "#0b0f16", color: "#e5e7eb", border: "1px solid #334155", borderRadius: 4, padding: 6 }}
         />
@@ -117,7 +118,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
           />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
-          宽 X (m)
+          {t("Width X (m)")}
           <input
             type="number"
             min={1}
@@ -130,7 +131,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
           />
         </label>
         <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
-          深 Y (m)
+          {t("Depth Y (m)")}
           <input
             type="number"
             min={1}
@@ -149,7 +150,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
           checked={placement.previewEnabled}
           onChange={(e) => setPlacement((p) => ({ ...p, previewEnabled: e.target.checked }))}
         />
-        允许通过 inrealm.cc 发起 10 分钟临时预览
+        {t("Allow 10-minute temporary previews through inrealm.cc")}
       </label>
       <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
         <input
@@ -157,11 +158,11 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
           checked={placement.allowRelativeFallback}
           onChange={(e) => setPlacement((p) => ({ ...p, allowRelativeFallback: e.target.checked }))}
         />
-        不在目标 Region 时允许在玩家当前脚下试看
+        {t("Allow a preview at the player's current location when outside the target Region")}
       </label>
       <div style={{ fontSize: 12, color: "#94a3b8", display: "grid", gap: 4 }}>
-        <div>预览链接：<code>{shareUrl}</code></div>
-        {slurl && <div>SL 展位传送：<code>{slurl}</code></div>}
+        <div>{t("Preview URL:")} <code>{shareUrl}</code></div>
+        {slurl && <div>{t("SL booth teleport:")} <code>{slurl}</code></div>}
       </div>
       <button
         type="button"
@@ -169,7 +170,7 @@ export const InRealmPreviewAnchorPanel: React.FC<InRealmPreviewAnchorPanelProps>
         onClick={() => void handleSave()}
         style={{ background: "#0ea5e9", color: "#fff", border: "none", borderRadius: 6, padding: "8px 12px", cursor: "pointer" }}
       >
-        {saving ? "保存中..." : "保存空间锚点"}
+        {saving ? "Saving..." : "Save Space Anchor"}
       </button>
       {status && <div style={{ fontSize: 12, color: "#38bdf8" }}>{status}</div>}
     </div>
