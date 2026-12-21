@@ -6,6 +6,9 @@ import {
   createObjectInventoryItem,
   defaultScriptSource,
   filterObjectInventory,
+  getCopyableObjectInventoryItems,
+  isObjectInventoryItemCopyable,
+  isObjectInventoryItemModifiable,
   scriptFileExtension,
 } from "./objectInventory";
 
@@ -37,6 +40,18 @@ describe("object inventory", () => {
     expect(filterObjectInventory(items, "notecard")).toHaveLength(1);
     expect(filterObjectInventory(items, "  ")).toHaveLength(2);
     expect(items).toHaveLength(2);
+  });
+
+  it("enforces item copy and modify flags while preserving legacy records", () => {
+    const copyable = createObjectInventoryItem("script", 1, "copyable");
+    const noCopy = { ...createObjectInventoryItem("notecard", 1, "no-copy"), permissions: { copy: false, modify: true, transfer: false } };
+    const noModify = { ...createObjectInventoryItem("script", 2, "no-modify"), permissions: { copy: true, modify: false, transfer: false } };
+    const legacy = { id: "legacy", kind: "notecard" as const, name: "Legacy" };
+    expect(isObjectInventoryItemCopyable(noCopy)).toBe(false);
+    expect(isObjectInventoryItemModifiable(noModify)).toBe(false);
+    expect(isObjectInventoryItemCopyable(legacy)).toBe(true);
+    expect(isObjectInventoryItemModifiable(legacy)).toBe(true);
+    expect(getCopyableObjectInventoryItems([copyable, noCopy, noModify, legacy]).map((item) => item.id)).toEqual(["copyable", "no-modify", "legacy"]);
   });
 
   it("applies batch permissions to every item and returns updated records", () => {
