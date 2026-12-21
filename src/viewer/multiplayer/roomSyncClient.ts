@@ -147,7 +147,7 @@ export function createDemoRoomPeers(spaceTier: "chatroom" | "room" | "town" | "r
 /**
  * Dual-transport room sync client:
  * 1. Local zero-latency BroadcastChannel cross-tab sync (works offline & in standalone debug HTML)
- * 2. Optional NestJS backend REST (/api/v1/rooms/:roomId/sync) + SSE (/stream) live relay
+ * 2. Optional authenticated Imago Go API POST sync + cookie-authenticated SSE relay
  */
 export class RoomSyncClient {
   private channel: BroadcastChannel | null = null;
@@ -198,7 +198,7 @@ export class RoomSyncClient {
     if (this.apiBaseUrl && typeof EventSource !== "undefined") {
       try {
         const streamUrl = `${this.apiBaseUrl}/api/v1/rooms/${encodeURIComponent(this.roomName)}/stream`;
-        this.eventSource = new EventSource(streamUrl);
+        this.eventSource = new EventSource(streamUrl, { withCredentials: true });
         this.eventSource.onmessage = (ev: MessageEvent<string>) => {
           try {
             const snap = JSON.parse(ev.data) as ServerRoomSnapshot;
@@ -255,6 +255,7 @@ export class RoomSyncClient {
       void fetch(syncUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           userId: this.selfUserId,
           displayName,
