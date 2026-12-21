@@ -400,8 +400,10 @@ export function ObjectEditPanel({
     const link = document.createElement("a");
     link.href = url;
     link.download = (item.name || "material").replace(/[^a-z0-9-_]+/gi, "_") + ".material.gltf";
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const importGltfMaterialAsset = async (file: File) => {
