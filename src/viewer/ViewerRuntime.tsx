@@ -4885,11 +4885,11 @@ export function ViewerRuntime({
                       break;
                     }
                     if (pendingFriendIds.includes(peerId)) {
-                      setInteractionNotice(`⏳ 已向「${peerName}」发送好友申请，正在等待对方同意`);
+                      setInteractionNotice(`⏳ ${t("Friend request sent to")} ${peerName}. ${t("Waiting for approval.")}`);
                       break;
                     }
                     setPendingFriendIds((prev) => prev.includes(peerId) ? prev : [...prev, peerId]);
-                    setInteractionNotice(`📨 已向「${peerName}」发送好友申请，需对方同意后才会出现在好友列表`);
+                    setInteractionNotice(`📨 ${t("Friend request sent to")} ${peerName}. ${t("They will appear in your friends list after accepting.")}`);
                     break;
                   }
                   case "hud": {
@@ -5436,7 +5436,7 @@ export function ViewerRuntime({
                   savePublishedRecord(title, { publishedAtIso: nowIso, visibility: worldVisibility });
                   saveSyncedWorldVisibility(title, worldVisibility);
                   setPublishedAtIso(nowIso);
-                  setInteractionNotice(`世界「${title}」已通过检核并同步发布 (${worldVisibility})`);
+                  setInteractionNotice(`${t("World")} “${title}” ${t("passed validation and was published")} (${t(worldVisibility)})`);
                   setPublishModalOpen(false);
                 }}
               >
@@ -5807,7 +5807,7 @@ export function ViewerRuntime({
             sampleGroundHeight={sampleGroundHeight}
             onTeleportTo={(x, z) => {
               setTeleportRequest({ x, z, nonce: Date.now() });
-              setInteractionNotice(`🗺️ 已传送至 (${x.toFixed(1)}, ${z.toFixed(1)})`);
+              setInteractionNotice(`${t("🗺️ Teleported to")} (${x.toFixed(1)}, ${z.toFixed(1)})`);
             }}
           />
 
@@ -6001,28 +6001,28 @@ export function ViewerRuntime({
               const scriptId = `${objectId}:${entry.id}`;
               try {
                 lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
-                setInteractionNotice(`▶ 已启动物体「${placedObjectsRef.current.find((obj) => obj.instanceId === objectId)?.name ?? "Object"}」中的 LSL 脚本：${entry.name}`);
+                setInteractionNotice(`▶ ${t("Started LSL script")} ${entry.name} ${t("in object")} ${placedObjectsRef.current.find((obj) => obj.instanceId === objectId)?.name ?? "Object"}`);
                 return true;
               } catch (error) {
                 lslHostRef.current?.unregisterScript(scriptId);
-                setInteractionNotice(`LSL 脚本启动失败：${error instanceof Error ? error.message : String(error)}`);
+                setInteractionNotice(`${t("Failed to start LSL script:")} ${error instanceof Error ? error.message : String(error)}`);
                 return false;
               }
             }}
             onStopInventoryScript={(objectId, entry) => {
               lslHostRef.current?.unregisterScript(`${objectId}:${entry.id}`);
-              setInteractionNotice(`■ 已停止脚本：${entry.name}`);
+              setInteractionNotice(`■ ${t("Stopped script:")} ${entry.name}`);
             }}
             onResetInventoryScript={(objectId, entry) => {
               try {
                 const scriptId = `${objectId}:${entry.id}`;
                 lslHostRef.current?.unregisterScript(scriptId);
                 lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
-                setInteractionNotice(`↻ 已重置 LSL 脚本：${entry.name}`);
+                setInteractionNotice(`↻ ${t("Reset LSL script:")} ${entry.name}`);
                 return true;
               } catch (error) {
                 lslHostRef.current?.unregisterScript(`${objectId}:${entry.id}`);
-                setInteractionNotice(`LSL 脚本重置失败：${error instanceof Error ? error.message : String(error)}`);
+                setInteractionNotice(`${t("Failed to reset LSL script:")} ${error instanceof Error ? error.message : String(error)}`);
                 return false;
               }
             }}
@@ -6115,7 +6115,7 @@ export function ViewerRuntime({
               commitPlacedObjects((prev) => [...prev, copy]);
               setSelectedObjectId(copy.instanceId);
               setMultiSelectedIds([copy.instanceId]);
-              setInteractionNotice(`已复制物体: ${copy.name}`);
+              setInteractionNotice(`${t("Copied object:")} ${copy.name}`);
             }}
             onDelete={() => {
               if (!selectedObjectId) return;
@@ -6157,12 +6157,12 @@ export function ViewerRuntime({
             onTeleportSpaceTier={handleTeleportSpaceTier}
             onChangePrivacy={(next) => {
               setInstancePrivacy(next);
-              setInteractionNotice(`房间实例权限已切换为: ${next}`);
+              setInteractionNotice(`${t("Room instance privacy changed to:")} ${t(next)}`);
             }}
             onCopyInviteLink={() => {
               const link = `${window.location.origin}/#/instance/${spaceTier}-4821?privacy=${instancePrivacy}`;
               navigator.clipboard?.writeText(link).catch(() => {});
-              setInteractionNotice(`已复制邀请链接 (${instancePrivacy})`);
+              setInteractionNotice(`${t("Copied invitation link")} (${t(instancePrivacy)})`);
             }}
             onChangeMirrorMode={(next) => {
               setMirrorMode(next);
@@ -6236,7 +6236,7 @@ export function ViewerRuntime({
                     partnerName: peer.displayName,
                     nonce: Date.now(),
                   });
-                  setInteractionNotice(`🔒 已打开与「${peer.displayName}」的私聊，镜头已聚焦对方脸部`);
+                  setInteractionNotice(`🔒 ${t("Opened private chat with")} ${peer.displayName}. ${t("Camera is focused on their face.")}`);
                 },
               },
               {
@@ -6961,7 +6961,7 @@ export function ViewerRuntime({
                         partnerName: peer.displayName,
                         nonce: Date.now(),
                       });
-                      setInteractionNotice(`🔒 已打开与「${peer.displayName}」的私聊，镜头已聚焦对方脸部`);
+                      setInteractionNotice(`🔒 ${t("Opened private chat with")} ${peer.displayName}. ${t("Camera is focused on their face.")}`);
                     }}
                   >
                     ✉️
@@ -6975,7 +6975,7 @@ export function ViewerRuntime({
                     onClick={() => {
                       const peer = selectedPeerProfile;
                       setSelectedPeerProfile(null);
-                      setInteractionNotice(`📨 已向「${peer.displayName}」发送空间邀请`);
+                      setInteractionNotice(`📨 ${t("Sent a space invitation to")} ${peer.displayName}`);
                     }}
                   >
                     📨
@@ -7124,7 +7124,7 @@ export function ViewerRuntime({
             }}
             onChangeAvatarStyle={(style) => {
               setAvatarStyle((prev) => ({ ...prev, style }));
-              setInteractionNotice(`🎨 已切换 Avatar 画风：${style === "comic" ? "漫画卡通" : style === "semi-realistic" ? "半写实" : "写实皮肤"}`);
+              setInteractionNotice(`${t("🎨 Avatar style changed to:")} ${t(style === "comic" ? "Comic" : style === "semi-realistic" ? "Semi-realistic" : "Realistic Skin")}`);
             }}
             onEnterPureChat={() => {
               setMobileLobbyOpen(false);
@@ -7221,7 +7221,7 @@ export function ViewerRuntime({
             onClaimLandParcel={(id) => {
               const ownerName = trustedSession?.displayName ?? "访客";
               handleUpdateParcel(id, { owner: ownerName, forSale: false });
-              setInteractionNotice(`🏷️ 已认领土地，可在「地标 → 我的土地」中配置权限与传送`);
+              setInteractionNotice(t("🏷️ Land claimed. Configure permissions and teleport options in Landmarks → My Land."));
             }}
             safeModeEnabled={safetyShield.preset === "maximum"}
             personalSpaceBubble={safetyShield.personalSpaceBubble}
@@ -7260,7 +7260,7 @@ export function ViewerRuntime({
             onChangeWorldFilter={(worldFilter) => {
               handleUpdateEnv({ worldFilter });
               const label = worldFilter === "manga" ? "📖 日本漫画" : worldFilter === "manga-color" ? "🎨 彩色日漫" : "🌐 原画";
-              setInteractionNotice(`🎨 已切换世界滤镜：${label}`);
+              setInteractionNotice(`${t("🎨 World filter changed:")} ${t(label)}`);
             }}
             onSwitchToDesktop={() => {
               setIsMobileLayout(false);
@@ -7282,7 +7282,7 @@ export function ViewerRuntime({
             }}
             onChangeAvatarStyle={(style) => {
               setAvatarStyle((prev) => ({ ...prev, style }));
-              setInteractionNotice(`🎨 已切换 Avatar 画风：${style === "comic" ? "漫画卡通" : style === "semi-realistic" ? "半写实" : "写实皮肤"}`);
+              setInteractionNotice(`${t("🎨 Avatar style changed to:")} ${t(style === "comic" ? "Comic" : style === "semi-realistic" ? "Semi-realistic" : "Realistic Skin")}`);
             }}
             onBookmarkLandmark={() => {
               const tierLabel = spaceTier === "chatroom" ? "我的房间" : spaceTier === "room" ? "我的房间" : spaceTier === "town" ? "海滨城镇" : spaceTier === "residential" ? "住宅区" : spaceTier === "sandbox" ? "Sandbox 1024㎡" : spaceTier === "anna" ? "Anna 独立地块" : "私人海岛";
@@ -7389,7 +7389,7 @@ export function ViewerRuntime({
                   liveFaceStateRef.current = getExpressionPackPeakFrame(foundPack);
                   setAvatarExpression(foundPack.expressionPreset);
                   setAvatarGesture(foundPack.gesture);
-                  setInteractionNotice(`✨ 已应用表情包：${foundPack.name}`);
+                  setInteractionNotice(`${t("✨ Applied sticker:")} ${foundPack.name}`);
                 }
               }
             }}
@@ -7477,9 +7477,9 @@ export function ViewerRuntime({
               if (!found) return;
               if (found.landId === spaceTier) {
                 setFocusPartnerFace(true);
-                setInteractionNotice(`👁️ 已确认聊天对象「${found.name}」，镜头跟随对方脸部`);
+                setInteractionNotice(`👁️ ${t("Chat target confirmed:")} ${found.name}. ${t("Camera is following their face.")}`);
               } else {
-                setInteractionNotice(`💬 已确认聊天对象「${found.name}」（对方不在当前土地，保持当前视角）`);
+                setInteractionNotice(`💬 ${t("Chat target confirmed:")} ${found.name} (${t("they are not on this land; camera view unchanged")})`);
               }
             }}
             onLiveSubtitleChange={setLiveSubtitle}
