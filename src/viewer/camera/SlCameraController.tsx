@@ -85,6 +85,7 @@ export interface SlCameraControllerProps {
   avatarDisplayName?: string;
   overheadChatText?: string | null;
   onChangeCameraMode: (next: SlCameraMode) => void;
+  onChangeFollowPreset: (next: FollowPreset) => void;
   onAltZoomPick: (point: SceneVector3) => void;
   onProximityChange?: (target: ScenePrimitiveSpec | null) => void;
   onInteract?: (target: ScenePrimitiveSpec) => void;
@@ -200,6 +201,7 @@ export function SlCameraController({
   avatarDisplayName = "我",
   overheadChatText = null,
   onChangeCameraMode,
+  onChangeFollowPreset,
   onAltZoomPick,
   onProximityChange,
   onInteract,
@@ -272,6 +274,7 @@ export function SlCameraController({
   const followPresetRef = useRef(followPreset);
   const isSculptingRef = useRef(isSculpting);
   const onChangeCameraModeRef = useRef(onChangeCameraMode);
+  const onChangeFollowPresetRef = useRef(onChangeFollowPreset);
   const onAltZoomPickRef = useRef(onAltZoomPick);
   const onInteractRef = useRef(onInteract);
   const onStandUpRef = useRef(onStandUp);
@@ -289,6 +292,7 @@ export function SlCameraController({
   captureActiveRef.current = captureActive;
   isSculptingRef.current = isSculpting;
   onChangeCameraModeRef.current = onChangeCameraMode;
+  onChangeFollowPresetRef.current = onChangeFollowPreset;
   onAltZoomPickRef.current = onAltZoomPick;
   onInteractRef.current = onInteract;
   onStandUpRef.current = onStandUp;
@@ -410,9 +414,11 @@ export function SlCameraController({
           followOrbitYawOffsetRef.current = 0;
           followPitchRef.current = 0.14;
           cameraPanRef.current.set(0, 0, 0);
+          onChangeFollowPresetRef.current("rear");
         } else {
           // Esc restores the standard rear follow view.
           onChangeCameraModeRef.current("follow");
+          onChangeFollowPresetRef.current("rear");
           followDistRef.current = 4.4;
           followOrbitYawOffsetRef.current = 0;
           followPitchRef.current = 0.14;
