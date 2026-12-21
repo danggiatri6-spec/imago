@@ -130,4 +130,10 @@ describe("SL-style terrain engine", () => {
     expect(parcel.maxZ - parcel.minZ).toBe(1024);
     expect(parcel.flags.allowBuild).toBe(true);
   });
+
+  it("does not merge adjacent parcels with different shared EEP environments", () => {
+    const left = { ...createDefaultParcels()[0], minX: 0, maxX: 4, minZ: 0, maxZ: 4, environment: { name: "day" } };
+    const right = { ...left, id: "right", minX: 4, maxX: 8, environment: { name: "night" } };
+    expect(mergeAdjacentParcels(left, right)).toBeNull();
+  });
 });
