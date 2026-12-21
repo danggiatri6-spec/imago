@@ -226,10 +226,25 @@ func nullableUUIDParam(id string) any {
 
 // guestPurchase allows a verified InRealm SL Viewer request or Admin checkout
 // flow to deliver a 0-LI Imago item without requiring an Imago account.
+// canManuallyGrantOwnedItem is deliberately Admin-only. Viewer identity
+// signatures authenticate a caller but do not prove ownership of an asset or
+// payment/checkout entitlement. Creator and SL self-service grants must use a
+// server-owned catalog and verified receipt flow, which is not implemented yet.
+func canManuallyGrantOwnedItem(actor actorIdentity) bool {
+	return actor.Role == "admin"
+}
+
 func (h *Handler) guestPurchase(w http.ResponseWriter, r *http.Request) {
 	actor, ok := h.resolveActor(r)
-	if !ok || (actor.Role != "admin" && !actor.SLVerified && !h.AllowUnverifiedSLHeaders) {
+	if !ok {
 		fail(w, 401, "verified InRealm SL signature or Admin role is required")
+		return
+	}
+	// A signed identity is not a purchase receipt. Until a server-owned catalog
+	// and verified checkout entitlement exist, only Admin may manually mint an
+	// owned item. Never trust client-supplied asset metadata as proof of purchase.
+	if !canManuallyGrantOwnedItem(actor) {
+		fail(w, http.StatusServiceUnavailable, "catalog-backed guest checkout is not configured; no inventory item was granted")
 		return
 	}
 	var in struct {
@@ -380,6 +395,10 @@ func (h *Handler) listInventory(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) grantOwnedItem(w http.ResponseWriter, r *http.Request) {
 	actor, ok := h.resolveActor(r)
 	if !ok { fail(w, 401, "Imago session or X-InRealm-SL-Avatar-UUID is required"); return }
+	if !canManuallyGrantOwnedItem(actor) {
+		fail(w, http.StatusForbidden, "Admin role required for manual inventory grants")
+		return
+	}
 	var in struct {
 		SLAvatarUUID  string `json:"slAvatarUuid"`
 		SLUsername    string `json:"slUsername"`
