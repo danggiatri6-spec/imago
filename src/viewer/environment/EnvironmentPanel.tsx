@@ -186,12 +186,12 @@ export function EnvironmentPanel({
     angleDeg: number;
   }> = [
     { id: "daycycle", icon: "⏱️", label: "EEP 昼夜", angleDeg: -90 },
-    { id: "tod", icon: "🕒", label: "时段", angleDeg: -30 },
-    { id: "sun", icon: "☀️", label: "太阳", angleDeg: 30 },
-    { id: "weather", icon: "🌦️", label: "天气", angleDeg: 90 },
-    { id: "ocean", icon: "🌊", label: "海水", angleDeg: 150 },
-    { id: "moon", icon: "🌙", label: "星月", angleDeg: 210 },
-    { id: "filter", icon: "🎨", label: "氛围设置", angleDeg: 270 },
+    { id: "tod", icon: "🕒", label: "时段", angleDeg: -38 },
+    { id: "sun", icon: "☀️", label: "太阳", angleDeg: 14 },
+    { id: "weather", icon: "🌦️", label: "天气", angleDeg: 66 },
+    { id: "ocean", icon: "🌊", label: "海水", angleDeg: 118 },
+    { id: "moon", icon: "🌙", label: "星月", angleDeg: 170 },
+    { id: "filter", icon: "🎨", label: "氛围设置", angleDeg: 222 },
   ];
   const ringRadius = 52;
 
