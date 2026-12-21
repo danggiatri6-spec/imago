@@ -5490,6 +5490,7 @@ export function ViewerRuntime({
                 setInteractionNotice(`↻ 已重置 LSL 脚本：${entry.name}`);
                 return true;
               } catch (error) {
+                lslHostRef.current?.unregisterScript(`${objectId}:${entry.id}`);
                 setInteractionNotice(`LSL 脚本重置失败：${error instanceof Error ? error.message : String(error)}`);
                 return false;
               }
