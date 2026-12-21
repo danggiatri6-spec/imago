@@ -2548,6 +2548,15 @@ export function ViewerRuntime({
   const handleLinkObject = useCallback(
     (targetInstanceId: string) => {
       if (!selectedObjectId || selectedObjectId === targetInstanceId) return;
+      const rootNow = placedObjectsRef.current.find((o) => o.instanceId === selectedObjectId);
+      const targetNow = placedObjectsRef.current.find((o) => o.instanceId === targetInstanceId);
+      if (!rootNow || !targetNow) return;
+      const resultingPartCount =
+        1 + (rootNow.linkedParts?.length ?? 0) + 1 + (targetNow.linkedParts?.length ?? 0);
+      if (resultingPartCount > 512) {
+        setInteractionNotice("无法联结：OpenSim 风格 Linkset 上限为 512 个 Prim。");
+        return;
+      }
       setPlacedObjects((prev) => {
         const root = prev.find((o) => o.instanceId === selectedObjectId);
         const target = prev.find((o) => o.instanceId === targetInstanceId);
