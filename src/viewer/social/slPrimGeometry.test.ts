@@ -54,6 +54,15 @@ describe("buildParametricPrimGeometry", () => {
     hollow.dispose();
   });
 
+  it("preserves native prim face material groups through deformation", () => {
+    const geometry = buildParametricPrimGeometry("box");
+    const materialIndices = new Set(geometry.groups.map((group) => group.materialIndex));
+    expect(materialIndices.size).toBe(6);
+    expect([...materialIndices].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(geometry.groups.every((group) => group.count > 0 && group.count % 3 === 0)).toBe(true);
+    geometry.dispose();
+  });
+
   it("preserves UVs after parametric deformation", () => {
     const geometry = buildParametricPrimGeometry("cylinder", { twistBegin: -30, twistEnd: 30 });
     expect(geometry.getAttribute("uv")).toBeDefined();
