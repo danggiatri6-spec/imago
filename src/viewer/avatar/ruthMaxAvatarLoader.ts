@@ -870,7 +870,8 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     sourceLabel: `RuthAndRoth/Max (${variant} · Built-in SL Bento)`,
     variant,
     bones,
-    slBones: Object.fromEntries(slBoneMap),
+    slBones,
+    attachments,
     bentoBoneCount: slBoneMap.size,
     restQuats,
     anchors: {
@@ -887,6 +888,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     accentMaterials: [accentMat],
     dualUv,
     dispose: () => {
+      attachments.detachAll();
       dualUv.dispose();
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
