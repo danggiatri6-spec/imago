@@ -1604,7 +1604,7 @@ export function ViewerRuntime({
         }
       } catch (error) {
         if (!active) return;
-        if (initialCreatorMode) setInteractionNotice(error instanceof Error ? `云端地块载入失败：${error.message}` : "云端地块载入失败。");
+        if (initialCreatorMode) setInteractionNotice(error instanceof Error ? `${t("Cloud parcel load failed:")} ${error.message}` : t("Cloud parcel load failed."));
       }
     })();
     return () => { active = false; };
@@ -2080,7 +2080,7 @@ export function ViewerRuntime({
     void queued.then(() => {
       if (parcelSaveQueuesRef.current.get(id) === queued) setInteractionNotice("地块更改已保存到云端。");
     }).catch((error) => {
-      if (parcelSaveQueuesRef.current.get(id) === queued) setInteractionNotice(error instanceof Error ? `地块保存失败（本地更改仍保留）：${error.message}` : "地块保存失败，本地更改仍保留。");
+      if (parcelSaveQueuesRef.current.get(id) === queued) setInteractionNotice(error instanceof Error ? `${t("Parcel save failed (local changes are retained):")} ${error.message}` : t("Parcel save failed; local changes are retained."));
     }).finally(() => {
       if (parcelSaveQueuesRef.current.get(id) === queued) parcelSaveQueuesRef.current.delete(id);
     });
@@ -2096,7 +2096,7 @@ export function ViewerRuntime({
         setParcels(result.parcels);
         setSelectedParcelId(target.id);
         setInteractionNotice(`${t("Merged parcel in the cloud:")} ${candidate.name}`);
-      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块合并失败：${error.message}` : "地块合并失败。"));
+      }).catch((error) => setInteractionNotice(error instanceof Error ? `${t("Parcel merge failed:")} ${error.message}` : t("Parcel merge failed.")));
       return;
     }
     const merged = mergeAdjacentParcels(target, candidate);
@@ -2113,7 +2113,7 @@ export function ViewerRuntime({
     void addParcelAccessEntry(worldId, parcelId, userId, accessType, reason).then((result) => {
       setParcels(result.parcels);
       setInteractionNotice(accessType === "allow" ? "已更新地块访问白名单。" : "已更新地块封禁名单。");
-    }).catch((error) => setInteractionNotice(error instanceof Error ? `访问列表更新失败：${error.message}` : "访问列表更新失败。"));
+    }).catch((error) => setInteractionNotice(error instanceof Error ? `${t("Access list update failed:")} ${error.message}` : t("Access list update failed.")));
   }, [cloudParcelsReady, worldId]);
 
   const handleRemoveParcelAccess = useCallback((parcelId: string, userId: string) => {
@@ -2124,7 +2124,7 @@ export function ViewerRuntime({
     void removeParcelAccessEntry(worldId, parcelId, userId).then((result) => {
       setParcels(result.parcels);
       setInteractionNotice("已移除地块访问列表记录。");
-    }).catch((error) => setInteractionNotice(error instanceof Error ? `访问列表更新失败：${error.message}` : "访问列表更新失败。"));
+    }).catch((error) => setInteractionNotice(error instanceof Error ? `${t("Access list update failed:")} ${error.message}` : t("Access list update failed.")));
   }, [cloudParcelsReady, worldId]);
 
   const handleSelectLandArea = useCallback((bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
@@ -2156,7 +2156,7 @@ export function ViewerRuntime({
         setParcels(result.parcels);
         if (created) setSelectedParcelId(created.id);
         setInteractionNotice("地块已拆分并保存到云端。");
-      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块拆分失败：${error.message}` : "地块拆分失败。"));
+      }).catch((error) => setInteractionNotice(error instanceof Error ? `${t("Parcel subdivision failed:")} ${error.message}` : t("Parcel subdivision failed.")));
       return;
     }
     const nextId = `parcel-${Date.now().toString(36)}`;
