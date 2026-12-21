@@ -152,7 +152,7 @@ export function SlDesktopShell({
         if (showroomStore.getState().role === "creator" || landOwnerModeAvailable) {
           onDispatchMenuAction("build.creatorMode");
         } else {
-          showroomStore.appendNearbyChat("Imago", "Creator Mode requires Creator permission or ownership of this land.", true);
+          showroomStore.appendNearbyChat("InRealm", "Creator Mode requires Creator permission or ownership of this land.", true);
         }
       } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h") {
         e.preventDefault();
@@ -162,7 +162,7 @@ export function SlDesktopShell({
         if (showroomStore.getState().permissions.allowCreateObjects) {
           onDispatchMenuAction("build.open");
         } else {
-          showroomStore.appendNearbyChat("Imago", "Build is locked on this parcel (Player mode).", true);
+          showroomStore.appendNearbyChat("InRealm", "Build is locked on this parcel (Player mode).", true);
         }
       } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "h") {
         e.preventDefault();
@@ -262,7 +262,7 @@ export function SlDesktopShell({
         <header
           className="sl-menubar"
           role="menubar"
-          aria-label={t("Imago Firestorm Main Menu")}
+          aria-label={t("InRealm Main Menu")}
           onContextMenu={(e) => {
             e.preventDefault();
             setOpenTopMenu(null);
@@ -344,7 +344,7 @@ export function SlDesktopShell({
               </button>
             )}
 
-            <span className="fs-clock-chip" title={t("Imago Local Time")}>
+            <span className="fs-clock-chip" title={t("InRealm Local Time")}>
               {clockText}
             </span>
             <select
@@ -448,7 +448,7 @@ export function SlDesktopShell({
                 G
               </span>
               <select
-                aria-label={t("Current Imago Location SLURL")}
+                aria-label={t("Current InRealm Location URL")}
                 className="fs-location-select"
                 value={activeBoothId}
                 onChange={(e) => {
@@ -458,7 +458,7 @@ export function SlDesktopShell({
               >
                 {SHOWROOM_BOOTHS.map((b) => (
                   <option key={b.id} value={b.id}>
-                    imago://{worldTitle}/{b.name}
+                    {worldTitle} / {b.name}
                     {barPrefs.showCoordinates
                       ? ` (${Math.round(avatarCoords.x + 128)}, ${Math.round(avatarCoords.z + 128)}, ${Math.round(avatarCoords.y + 24)})`
                       : ""}

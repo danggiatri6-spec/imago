@@ -105,11 +105,39 @@ export function threeToSlQuaternion(
   return [x, -z, y, w];
 }
 
-export function buildSlurl(regionName: string, anchorPosition: [number, number, number]): string {
+export function buildSlurl(
+  regionName: string,
+  anchorPosition: [number, number, number],
+  baseUrl = "https://inrealm.cc",
+): string {
   const clean = regionName.trim();
   if (!clean) return "";
   const [x, y, z] = anchorPosition;
-  return `secondlife://${encodeURIComponent(clean)}/${x.toFixed(1)}/${y.toFixed(1)}/${z.toFixed(1)}`;
+  const origin = baseUrl.replace(/\/+$/, "");
+  const params = new URLSearchParams({
+    region: clean,
+    x: x.toFixed(1),
+    y: y.toFixed(1),
+    z: z.toFixed(1),
+  });
+  return `${origin}/?${params.toString()}`;
+}
+
+export function parseInRealmLocationParams(search: string): {
+  region: string;
+  x: number;
+  y: number;
+  z: number;
+} | null {
+  const params = new URLSearchParams(search);
+  const region = (params.get("region") ?? "").trim();
+  const x = Number(params.get("x"));
+  const y = Number(params.get("y"));
+  const z = Number(params.get("z"));
+  if (!region || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+    return null;
+  }
+  return { region, x, y, z };
 }
 
 export function buildInRealmShareUrl(slug: string, baseUrl = "https://inrealm.cc"): string {

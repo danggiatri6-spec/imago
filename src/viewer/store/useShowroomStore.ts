@@ -25,7 +25,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "skin-shape-hall",
     name: "Skin & Shape Hall",
-    slurl: "imago://Showroom/128/128/25",
+    slurl: "https://inrealm.cc/?region=Showroom&x=128&y=128&z=25",
     x: 0,
     y: 0,
     z: 4,
@@ -34,7 +34,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "landscape-park",
     name: "Trees & Landscape Park",
-    slurl: "imago://Showroom/180/96/24",
+    slurl: "https://inrealm.cc/?region=Showroom&x=180&y=96&z=24",
     x: 16,
     y: 0,
     z: -12,
@@ -43,7 +43,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "house-rezzer",
     name: "Model House Rezzer",
-    slurl: "imago://Showroom/84/164/25",
+    slurl: "https://inrealm.cc/?region=Showroom&x=84&y=164&z=25",
     x: -16,
     y: 0,
     z: -10,
@@ -52,7 +52,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "lsl-furniture",
     name: "LSL Furniture Lounge",
-    slurl: "imago://Showroom/142/178/25",
+    slurl: "https://inrealm.cc/?region=Showroom&x=142&y=178&z=25",
     x: 8,
     y: 0,
     z: 14,

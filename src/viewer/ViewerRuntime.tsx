@@ -5115,7 +5115,7 @@ export function ViewerRuntime({
                   case "world.teleportHome": {
                     showroomStore.setActiveBooth("skin-shape-hall");
                     setTeleportRequest({ x: resolvedSpawnPoint.x, z: resolvedSpawnPoint.z, nonce: Date.now() });
-                    showroomStore.appendNearbyChat("Imago", "Teleported Home.", true);
+                    showroomStore.appendNearbyChat("InRealm", "Teleported Home.", true);
                     setInteractionNotice("🏠 已传送回主出生点 (Home)");
                     break;
                   }
@@ -5125,10 +5125,17 @@ export function ViewerRuntime({
                     break;
                   }
                   case "world.copySlurl": {
-                    const slurl = `imago://${encodeURIComponent(title)}/${Math.round(avatarPosRef.current.x + 128)}/${Math.round(avatarPosRef.current.z + 128)}/${Math.round(avatarPosRef.current.y + 24)}`;
-                    navigator.clipboard?.writeText(slurl).catch(() => {});
-                    showroomStore.appendNearbyChat("SLURL", `Copied ${slurl}`, true);
-                    setInteractionNotice(`🔗 已复制 SLURL: ${slurl}`);
+                    const origin = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : "https://inrealm.cc/";
+                    const params = new URLSearchParams({
+                      region: title,
+                      x: String(Math.round(avatarPosRef.current.x + 128)),
+                      y: String(Math.round(avatarPosRef.current.z + 128)),
+                      z: String(Math.round(avatarPosRef.current.y + 24)),
+                    });
+                    const locationUrl = `${origin}?${params.toString()}`;
+                    navigator.clipboard?.writeText(locationUrl).catch(() => {});
+                    showroomStore.appendNearbyChat("Location", `Copied ${locationUrl}`, true);
+                    setInteractionNotice(`🔗 已复制位置链接: ${locationUrl}`);
                     break;
                   }
                   case "world.tp.skinHall":
@@ -5310,12 +5317,12 @@ export function ViewerRuntime({
                     break;
                   case "help.aboutImago":
                     showroomStore.appendNearbyChat(
-                      "About Imago",
-                      "Imago Viewer v0.3.0 · Firestorm-compatible PC UI · RuthAndRoth/Max SL Bento Default Avatar · Mesh Surface Walkability · Ultra-Water",
+                      "About InRealm",
+                      "InRealm Viewer v0.3.0 · Desktop 3D UI · Bento Default Avatar · Mesh Surface Walkability · Ultra-Water",
                       true,
                     );
                     showroomStore.setNearbyChatOpen(true);
-                    setInteractionNotice("🔥 Imago Viewer v0.3.0 (Firestorm UI · RuthAndRoth/Max)");
+                    setInteractionNotice("InRealm Viewer v0.3.0");
                     break;
                   case "help.shortcuts":
                   case "adv.shortcuts":
@@ -5328,7 +5335,7 @@ export function ViewerRuntime({
 
                     {landEditMode && (
             <div className="viewer-hint" role="status">
-              SL 地形雕刻中 ({terraformTool.toUpperCase()}) · 按住左键在地面拖拽雕刻（松开自动重算近岸海岸线浪花）
+              地形雕刻中 ({terraformTool.toUpperCase()}) · 按住左键在地面拖拽雕刻（松开自动重算近岸海岸线浪花）
             </div>
           )}
 
@@ -6034,7 +6041,7 @@ export function ViewerRuntime({
               setObjectEditMode(m);
               setInteractionNotice(
                 m === "sl"
-                  ? "已切换为 PC 端 SL 三轴 Gizmo 编辑模式（支持右键选中物体）"
+                  ? "已切换为 PC 端三轴 Gizmo 编辑模式（支持右键选中物体）"
                   : "已切换为移动端 90° 顶视图手势模式",
               );
             }}
@@ -7237,7 +7244,7 @@ export function ViewerRuntime({
             onSwitchToDesktop={() => {
               setIsMobileLayout(false);
               setObjectEditMode("sl");
-              setInteractionNotice("已切换回 💻 桌面端 SL 三轴模式");
+              setInteractionNotice("已切换回 💻 桌面端三轴模式");
             }}
             onQuickWave={() => {
               setAvatarGesture("wave");

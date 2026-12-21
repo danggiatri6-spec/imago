@@ -154,7 +154,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "Help 帮助",
     children: [
       { id: "help-shortcuts", label: "操作与快捷键 Controls & Shortcuts", actionId: "help.shortcuts" },
-      { id: "help-about", label: "关于 Imago About Imago", actionId: "help.aboutImago" },
+      { id: "help-about", label: "关于 InRealm About InRealm", actionId: "help.aboutImago" },
     ],
   },
 ] as const;

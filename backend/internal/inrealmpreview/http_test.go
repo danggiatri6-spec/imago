@@ -36,8 +36,8 @@ func TestValidatePlacementInputAndSLURL(t *testing.T) {
 	if msg := validatePlacementInput("InRealm Expo", "", [3]float64{300, 96, 24}, 0, [2]float64{32, 32}, nil); msg == "" {
 		t.Fatalf("expected out-of-bounds anchor X error")
 	}
-	slurl := buildSLURL("InRealm Expo", [3]float64{128.5, 96.0, 24.2})
-	if slurl != "secondlife://InRealm%20Expo/128.5/96.0/24.2" {
-		t.Fatalf("unexpected SLURL: %s", slurl)
+	slurl := buildSLURL("https://inrealm.cc", "InRealm Expo", [3]float64{128.5, 96.0, 24.2})
+	if slurl != "https://inrealm.cc/?region=InRealm+Expo&x=128.5&y=96.0&z=24.2" {
+		t.Fatalf("unexpected location URL: %s", slurl)
 	}
 }

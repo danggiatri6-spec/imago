@@ -686,12 +686,12 @@ export function InRealmControlPanel({
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
                 {onOpenBuildFloater && (
                   <button type="button" style={slMiniBtnStyle(true)} onClick={onOpenBuildFloater}>
-                    {t("✏️ SL Edit / Build")}
+                    {t("✏️ Edit / Build")}
                   </button>
                 )}
                 {onOpenCreatorGlbPanel && (
                   <button type="button" style={slMiniBtnStyle(false)} onClick={onOpenCreatorGlbPanel}>
-                    {t("📦 GLB / SL XML")}
+                    {t("📦 GLB / XML")}
                   </button>
                 )}
                 {onOpenObjectCatalog && (

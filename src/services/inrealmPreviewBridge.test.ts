@@ -23,9 +23,9 @@ describe("inrealmPreviewBridge", () => {
     expect(parseInRealmSceneRef("http://inrealm.cc/s/gallery")).toBeNull();
   });
 
-  it("builds SLURL and scene-pack v1 manifest with spatial anchor", () => {
+  it("builds openable HTTPS location URL and scene-pack v1 manifest with spatial anchor", () => {
     expect(buildSlurl("InRealm Expo", [128.5, 96, 24.2])).toBe(
-      "secondlife://InRealm%20Expo/128.5/96.0/24.2",
+      "https://inrealm.cc/?region=InRealm+Expo&x=128.5&y=96.0&z=24.2",
     );
     const manifest = buildInRealmScenePackManifest({
       spaceId: "space-1",

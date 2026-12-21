@@ -172,7 +172,7 @@ func (h *Handler) putPlacement(w http.ResponseWriter, r *http.Request) {
 		PreviewEnabled:        previewEnabled,
 		ScenePackManifest:     manifest,
 		ShareURL:              shareURL,
-		SLURL:                 buildSLURL(in.RegionName, in.AnchorPosition),
+		SLURL:                 buildSLURL(h.shareBase(), in.RegionName, in.AnchorPosition),
 		UpdatedAt:             &updatedAt,
 	})
 }
@@ -307,7 +307,7 @@ func (h *Handler) loadPlacement(r *http.Request, spaceID, slug string) (Placemen
 		return Placement{}, err
 	}
 	p.UpdatedAt = &updatedAt
-	p.SLURL = buildSLURL(p.RegionName, p.AnchorPosition)
+	p.SLURL = buildSLURL(h.shareBase(), p.RegionName, p.AnchorPosition)
 	return p, nil
 }
 
@@ -421,11 +421,21 @@ func validatePlacementInput(regionName, parcelUUID string, anchor [3]float64, ya
 	return ""
 }
 
-func buildSLURL(regionName string, anchor [3]float64) string {
-	if strings.TrimSpace(regionName) == "" {
+func buildSLURL(baseURL, regionName string, anchor [3]float64) string {
+	clean := strings.TrimSpace(regionName)
+	if clean == "" {
 		return ""
 	}
-	return fmt.Sprintf("secondlife://%s/%.1f/%.1f/%.1f", url.PathEscape(regionName), anchor[0], anchor[1], anchor[2])
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if base == "" {
+		base = "https://inrealm.cc"
+	}
+	q := url.Values{}
+	q.Set("region", clean)
+	q.Set("x", fmt.Sprintf("%.1f", anchor[0]))
+	q.Set("y", fmt.Sprintf("%.1f", anchor[1]))
+	q.Set("z", fmt.Sprintf("%.1f", anchor[2]))
+	return base + "/?" + q.Encode()
 }
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
