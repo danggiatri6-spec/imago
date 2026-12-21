@@ -873,7 +873,7 @@ export function EnvironmentPanel({
               {activeMoodMeta && (
                 <p className="muted" style={{ fontSize: 10, margin: 0 }}>
                   {activeMoodMeta.author ? `${t("Author")} ${activeMoodMeta.author}: ` : ""}
-                  {activeMoodMeta.note}
+                  {t(activeMoodMeta.note)}
                 </p>
               )}
               <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
