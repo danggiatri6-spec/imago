@@ -150,6 +150,7 @@ import {
   saveEnvironmentPresetsToStorage,
 } from "./environment/environmentConfig";
 import { EnvironmentPanel } from "./environment/EnvironmentPanel";
+import { interpolateDayCycle, parseEepAsset, type EepEnvironmentAsset } from "./environment/dayCycle";
 import { SHARED_WET_UNIFORMS } from "./environment/wetSurfaceMaterial";
 import { SkyAtmosphere } from "./environment/SkyAtmosphere";
 import { WATER_MODE_PRESETS } from "./environment/waterConfig";
@@ -172,6 +173,7 @@ import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
 import { TerrainStudioModal } from "./terrain/TerrainStudioModal";
 import { addParcelAccessEntry, bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, removeParcelAccessEntry, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
+import { fetchRegionEnvironment, updateRegionSettings } from "../services/regionEstateApi";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
@@ -454,6 +456,28 @@ export function ViewerRuntime({
     waterLevelY: manifest.water?.levelY ?? DEFAULT_ENVIRONMENT_SETTINGS.waterLevelY,
     ...(initialPrefs?.envSettingsByWorld?.[worldId] ?? (worldId.startsWith("sim-") ? {} : (initialPrefs?.envSettings ?? {}))),
   }));
+  const [regionSharedEnvironment, setRegionSharedEnvironment] = useState<EepEnvironmentAsset | null>(null);
+  useEffect(() => {
+    let active = true;
+    setRegionSharedEnvironment(null);
+    if (!isCloudSpaceId(worldId)) return () => { active = false; };
+    void fetchRegionEnvironment(worldId).then((raw) => {
+      if (!active || !raw.format) return;
+      try {
+        const asset = parseEepAsset(raw);
+        setRegionSharedEnvironment(asset);
+        const now = new Date();
+        const minute = now.getHours() * 60 + now.getMinutes();
+        setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, minute) }));
+      } catch {
+        // Older Region settings without an Imago EEP asset are ignored.
+      }
+    }).catch(() => {
+      // Offline or unpublished Space: keep the local environment.
+    });
+    return () => { active = false; };
+  }, [worldId]);
+
   const waterModeBeforeHideRef = useRef<EnvironmentSettings["waterMode"]>(manifest.water?.mode ?? "ocean");
   const [envPanelOpen, setEnvPanelOpen] = useState(false);
   const [customEnvPresets, setCustomEnvPresets] = useState<SavedCustomEnvironmentPreset[]>(
