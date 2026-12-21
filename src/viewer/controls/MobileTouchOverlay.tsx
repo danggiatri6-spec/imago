@@ -1068,7 +1068,7 @@ export function MobileTouchOverlay({
                       style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
                       onClick={() => setSettingsSection((prev) => (prev === "filter" ? null : "filter"))}
                     >
-                      <span>🎨 世界滤镜</span>
+                      <span>🎨 World Filters</span>
                       <span style={{ fontSize: 11, opacity: 0.8 }}>{settingsSection === "filter" ? "▲" : "▼"}</span>
                     </button>
                     {settingsSection === "filter" && (
@@ -1091,7 +1091,7 @@ export function MobileTouchOverlay({
                         </div>
                         {onChangeWorldFilterStrength && (
                           <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "#cbd5e1" }}>
-                            <span>🌍 世界风格化强度：{Math.round(worldFilterStrength * 100)}%</span>
+                            <span>🌍 World stylization strength: {Math.round(worldFilterStrength * 100)}%</span>
                             <input
                               type="range"
                               min={0}
@@ -1104,7 +1104,7 @@ export function MobileTouchOverlay({
                         )}
                         {onChangeAvatarFilterStrength && (
                           <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "#cbd5e1" }}>
-                            <span>🧍 人物风格化强度：{Math.round(avatarFilterStrength * 100)}%</span>
+                            <span>🧍 Avatar stylization strength: {Math.round(avatarFilterStrength * 100)}%</span>
                             <input
                               type="range"
                               min={0}
@@ -1129,7 +1129,7 @@ export function MobileTouchOverlay({
                       onSwitchToDesktop();
                     }}
                   >
-                    💻 切换回桌面端界面
+                    💻 Switch to desktop interface
                   </button>
                 )}
               </div>
@@ -1146,10 +1146,10 @@ export function MobileTouchOverlay({
                 aria-selected={menuState.quickTab === tab.id}
                 className={menuState.quickTab === tab.id ? "vrc-mob-qm-tab active" : "vrc-mob-qm-tab"}
                 onClick={() => handleQuickTabClick(tab.id)}
-                title={`${tab.label}（双击展开至主菜单）`}
+                title={`${t(tab.label)} (double-tap to open Main Menu)`}
               >
                 <span>{tab.icon}</span>
-                <small>{tab.label}</small>
+                <small>{t(tab.label)}</small>
               </button>
             ))}
           </div>
@@ -1161,14 +1161,14 @@ export function MobileTouchOverlay({
               className={voiceLive ? "vrc-mob-footer-btn active" : "vrc-mob-footer-btn"}
               onClick={() => openPanelAndClose("chat")}
             >
-              {voiceLive ? "🎙️ 麦克风开" : "🔇 麦克风"}
+              {voiceLive ? "🎙️ Microphone on" : "🔇 Microphone"}
             </button>
             <button
               type="button"
               className={controlsCfg.safeMode ? "vrc-mob-footer-btn warn" : "vrc-mob-footer-btn"}
               onClick={handleToggleSafeMode}
             >
-              {controlsCfg.safeMode ? "🛡️ 安全模式：开" : "🛡️ Safe Mode"}
+              {controlsCfg.safeMode ? "🛡️ Safety Mode: On" : "🛡️ Safe Mode"}
             </button>
           </div>
         </div>
@@ -1179,7 +1179,7 @@ export function MobileTouchOverlay({
         <div
           className="vrc-mob-radial-backdrop"
           role="dialog"
-          aria-label="Action Menu 圆形动作轮盘"
+          aria-label={t("Action Menu radial wheel")}
           onClick={(e) => {
             if (e.target === e.currentTarget) closeAllMenus();
           }}
@@ -1210,7 +1210,7 @@ export function MobileTouchOverlay({
             }}
           >
             <div className="vrc-mob-radial-title">
-              {menuState.actionSubmenu ? `Action · ${menuState.actionSubmenu.toUpperCase()}` : "Action 轮盘（滑动松手即触发）"}
+              {menuState.actionSubmenu ? `Action · ${menuState.actionSubmenu.toUpperCase()}` : t("Action Wheel (swipe and release to activate)")}
             </div>
             {activeWheelItems.map((item, idx) => {
               const angle = (idx / activeWheelItems.length) * Math.PI * 2 - Math.PI / 2;
@@ -1225,7 +1225,7 @@ export function MobileTouchOverlay({
                   onClick={() => executeActionWheelItem(item)}
                 >
                   <span className="vrc-mob-radial-icon">{item.icon}</span>
-                  <small>{item.label}</small>
+                  <small>{t(item.label)}</small>
                 </button>
               );
             })}
@@ -1240,7 +1240,7 @@ export function MobileTouchOverlay({
                 }
               }}
             >
-              {menuState.actionSubmenu ? "← 返回" : "× 关闭"}
+              {menuState.actionSubmenu ? "← Back" : "× Close"}
             </button>
           </div>
         </div>
@@ -1248,7 +1248,7 @@ export function MobileTouchOverlay({
 
       {/* Layer 3: VRChat Full-Screen Main Menu */}
       {menuState.layer === "main-menu" && !activePanel && (
-        <div className="vrc-mob-main-menu" role="dialog" aria-label="Main Menu 全屏主菜单">
+        <div className="vrc-mob-main-menu" role="dialog" aria-label={t("Main Menu")}>
           <div className="vrc-mob-mm-header">
             <div className="vrc-mob-qm-profile">
               <span className="hud-live-indicator" />
@@ -1257,14 +1257,14 @@ export function MobileTouchOverlay({
             </div>
             <div className="vrc-mob-qm-header-actions">
               <button type="button" className="vrc-mob-mini-btn" onClick={() => openPanelAndClose("search")}>
-                🔍 搜索
+                🔍 Search
               </button>
               <button
                 type="button"
                 className="vrc-mob-mini-btn"
                 onClick={() => setMenuState((prev) => ({ ...prev, layer: "quick-menu" }))}
               >
-                ⤡ 缩小
+                ⤡ Minimize
               </button>
               <button type="button" className="sl-minimap-close" onClick={closeAllMenus}>
                 ×
@@ -1289,13 +1289,13 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
-                      <strong style={{ fontSize: 12, color: "#f8fafc" }}>🔥 热力排行榜（含外部挂接服务器）</strong>
+                      <strong style={{ fontSize: 12, color: "#f8fafc" }}>🔥 Heat Leaderboard (including external servers)</strong>
                       <div style={{ display: "flex", gap: 4 }}>
                         {(
                           [
-                            { id: "romantic", label: "💘 浪漫热力" },
-                            { id: "friendship", label: "🤝 友谊热力" },
-                            { id: "local", label: "🏙️ 同城热力" },
+                            { id: "romantic", label: "💘 Romance Heat" },
+                            { id: "friendship", label: "🤝 Friendship Heat" },
+                            { id: "local", label: "🏙️ Local Heat" },
                           ] as const
                         ).map((tabItem) => (
                           <button
@@ -1338,7 +1338,7 @@ export function MobileTouchOverlay({
                               #{idx + 1} {place.name}
                             </div>
                             <div style={{ fontSize: 10, color: "#94a3b8" }}>
-                              {place.serverNode ?? "主星域节点"} · 👥 {place.onlineCount} 人在线
+                              {place.serverNode ?? t("Main Region Node")} · 👥 {place.onlineCount} {t("Online")}
                             </div>
                           </div>
                           <span style={{ fontSize: 11, fontWeight: 700, color: "#fda4af", flexShrink: 0 }}>
@@ -1360,11 +1360,11 @@ export function MobileTouchOverlay({
                       marginBottom: 10,
                     }}
                   >
-                    🔒 当前位于 Room / 私人岛屿：不进入世界地图与热力排行榜，也不进入世界搜索范围。
+                    🔒 Private rooms and islands are excluded from the world map, heat leaderboard, and world search.
                   </div>
                 )}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
-                  <span className="vrc-mob-muted">🌍 世界城镇与住宅区（点击直达）</span>
+                  <span className="vrc-mob-muted">🌍 Towns & Residential Areas (select to visit)</span>
                   <div style={{ display: "flex", gap: 4 }}>
                     <button
                       type="button"
@@ -1372,7 +1372,7 @@ export function MobileTouchOverlay({
                       style={{ fontSize: 10, padding: "2px 7px" }}
                       onClick={() => setDirectorySortMode("popularity")}
                     >
-                      按人气排序
+                      Sort by popularity
                     </button>
                     <button
                       type="button"
@@ -1380,7 +1380,7 @@ export function MobileTouchOverlay({
                       style={{ fontSize: 10, padding: "2px 7px" }}
                       onClick={() => setDirectorySortMode("heat")}
                     >
-                      按热力排序
+                      Sort by heat
                     </button>
                   </div>
                 </div>
@@ -1413,8 +1413,8 @@ export function MobileTouchOverlay({
                 </div>
                 <div className="vrc-mob-mm-grid" style={{ marginTop: 10 }}>
                   <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("favorites")}>
-                    <strong>★ 收藏世界与地标</strong>
-                    <small>快速传送至已收藏的私人世界与景点</small>
+                    <strong>★ Favorite Worlds & Landmarks</strong>
+                    <small>Quickly teleport to saved private worlds and landmarks</small>
                   </button>
                   <button
                     type="button"
@@ -1424,13 +1424,13 @@ export function MobileTouchOverlay({
                       onBookmarkLandmark?.();
                     }}
                   >
-                    <strong>📌 收藏当前位置</strong>
-                    <small>将 {placeTitle} 保存为快捷地标</small>
+                    <strong>📌 Bookmark Current Location</strong>
+                    <small>将 {placeTitle} Save as a quick landmark</small>
                   </button>
                 </div>
                 {favorites.length > 0 && (
                   <div style={{ marginTop: 12 }}>
-                    <div className="vrc-mob-muted" style={{ marginBottom: 6 }}>常用世界传送（点击直达）</div>
+                    <div className="vrc-mob-muted" style={{ marginBottom: 6 }}>Frequent Destinations (select to visit)</div>
                     <div className="vrc-mob-mm-grid">
                       {favorites.slice(0, 4).map((fav) => (
                         <button
@@ -1504,7 +1504,7 @@ export function MobileTouchOverlay({
                         className="vrc-mob-mini-btn"
                         onClick={() => setLandmarkSubView("menu")}
                       >
-                        ← 返回地标
+                        ← Back地标
                       </button>
                       <strong style={{ fontSize: 13 }}>🛋️ 我的房间</strong>
                     </div>
@@ -1630,7 +1630,7 @@ export function MobileTouchOverlay({
                           style={safeModeEnabled ? { background: "#b45309", color: "#fff" } : undefined}
                           onClick={() => onToggleSafeMode?.(!safeModeEnabled)}
                         >
-                          {safeModeEnabled ? "🛡️ 安全模式：开" : "🛡️ 安全模式：关"}
+                          {safeModeEnabled ? "🛡️ Safety Mode: On" : "🛡️ 安全模式：关"}
                         </button>
                         <button
                           type="button"
@@ -1688,7 +1688,7 @@ export function MobileTouchOverlay({
                         className="vrc-mob-mini-btn"
                         onClick={() => setLandmarkSubView("menu")}
                       >
-                        ← 返回地标
+                        ← Back地标
                       </button>
                       <strong style={{ fontSize: 13 }}>🏝️ 我的土地（{ownerDisplayName}）</strong>
                     </div>
@@ -1832,7 +1832,7 @@ export function MobileTouchOverlay({
                       className="vrc-mob-mini-btn"
                       onClick={() => setLandmarkSubView("menu")}
                     >
-                      ← 返回地标
+                      ← Back地标
                     </button>
                     <button
                       type="button"
@@ -1842,7 +1842,7 @@ export function MobileTouchOverlay({
                         onBookmarkLandmark?.();
                       }}
                     >
-                      📌 收藏当前位置
+                      📌 Bookmark Current Location
                     </button>
                   </div>
                   <div className="vrc-mob-mm-grid">
@@ -2147,7 +2147,7 @@ export function MobileTouchOverlay({
                 title={tab.englishLabel}
               >
                 <span>{tab.icon}</span>
-                <small>{tab.label}</small>
+                <small>{t(tab.englishLabel)}</small>
               </button>
             ))}
           </div>
@@ -2158,7 +2158,7 @@ export function MobileTouchOverlay({
       {!activePanel && menuState.layer === "closed" && speedSliderOpen && (
         <div
           role="dialog"
-          aria-label="移动速度调节"
+          aria-label={t("Movement Speed")}
           onPointerDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
           style={{
