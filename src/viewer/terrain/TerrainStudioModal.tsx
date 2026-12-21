@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
 import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
@@ -395,63 +396,174 @@ export function TerrainStudioModal({
     }
   }, [open, viewMode, renderTick, zoom, pan, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, regionSelection, regionShape, splinePoints, splineMode, waterSystem]);
 
-  // Render lightweight 3D God-View Projection Preview
+  // Render the editable heightfield with a real Three.js WebGL scene.
   useEffect(() => {
     if (!open || viewMode === "2d") return;
     const canvas = canvas3DRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.fillStyle = "#0b1120";
-    ctx.fillRect(0, 0, w, h);
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    } catch (error) {
+      setStatusNotice("当前浏览器无法初始化 WebGL，无法显示真实 3D 地形预览。");
+      return;
+    }
 
-    const step = 4; // 32x32 fast wireframe-shaded grid
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#9db9ca");
+    scene.fog = new THREE.Fog("#9db9ca", terrainSize * 1.8, terrainSize * 5.5);
+
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, terrainSize * 12);
     const heights = heightsRef.current;
-    const cosY = Math.cos(yaw3D);
-    const sinY = Math.sin(yaw3D);
-    const cosP = Math.cos(pitch3D);
-    const sinP = Math.sin(pitch3D);
-    const scale = Math.min(w, h) * 0.62 * zoom3D;
-    const hScale = 1 / Math.max(8, terrainSize * 0.14);
+    const positions = new Float32Array(GRID_RES * GRID_RES * 3);
+    const colors = new Float32Array(GRID_RES * GRID_RES * 3);
+    const indices: number[] = [];
+    let minHeight = Number.POSITIVE_INFINITY;
+    let maxHeight = Number.NEGATIVE_INFINITY;
+    let heightSum = 0;
 
-    const project = (ix: number, iz: number, elev: number) => {
-      const nx = ix / (GRID_RES - 1) - 0.5;
-      const nz = iz / (GRID_RES - 1) - 0.5;
-      const ny = elev * hScale;
-      const rx = nx * cosY - nz * sinY;
-      const rz = nx * sinY + nz * cosY;
-      const py = ny * cosP - rz * sinP;
-      const pz = ny * sinP + rz * cosP + 1.85;
-      const persp = scale / Math.max(0.4, pz);
-      return { x: w / 2 + rx * persp, y: h / 2 - py * persp };
-    };
-
-    for (let iz = 0; iz < GRID_RES - step; iz += step) {
-      for (let ix = 0; ix < GRID_RES - step; ix += step) {
-        const e00 = heights[iz * GRID_RES + ix];
-        const e10 = heights[iz * GRID_RES + ix + step];
-        const e11 = heights[(iz + step) * GRID_RES + ix + step];
-        const e01 = heights[(iz + step) * GRID_RES + ix];
-        const avg = (e00 + e10 + e11 + e01) / 4;
+    for (let iz = 0; iz < GRID_RES; iz++) {
+      for (let ix = 0; ix < GRID_RES; ix++) {
+        const index = iz * GRID_RES + ix;
+        const elevation = heights[index];
+        minHeight = Math.min(minHeight, elevation);
+        maxHeight = Math.max(maxHeight, elevation);
+        heightSum += elevation;
+        const offset = index * 3;
+        positions[offset] = (ix / (GRID_RES - 1) - 0.5) * terrainSize;
+        positions[offset + 1] = elevation;
+        positions[offset + 2] = (iz / (GRID_RES - 1) - 0.5) * terrainSize;
         const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
-        const [r, g, b] = heightColorRgb(avg, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
-        const p0 = project(ix, iz, oceanPreview ? Math.max(e00, seaLevel) : e00);
-        const p1 = project(ix + step, iz, oceanPreview ? Math.max(e10, seaLevel) : e10);
-        const p2 = project(ix + step, iz + step, oceanPreview ? Math.max(e11, seaLevel) : e11);
-        const p3 = project(ix, iz + step, oceanPreview ? Math.max(e01, seaLevel) : e01);
-        ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.lineTo(p3.x, p3.y);
-        ctx.closePath();
-        ctx.fill();
+        const [red, green, blue] = heightColorRgb(elevation, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
+        colors[offset] = red / 255;
+        colors[offset + 1] = green / 255;
+        colors[offset + 2] = blue / 255;
       }
     }
+
+    for (let iz = 0; iz < GRID_RES - 1; iz++) {
+      for (let ix = 0; ix < GRID_RES - 1; ix++) {
+        const a = iz * GRID_RES + ix;
+        const b = a + 1;
+        const c = a + GRID_RES;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const terrainGeometry = new THREE.BufferGeometry();
+    terrainGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    terrainGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    terrainGeometry.setIndex(indices);
+    terrainGeometry.computeVertexNormals();
+
+    const terrainMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const terrainMesh = new THREE.Mesh(terrainGeometry, terrainMaterial);
+    terrainMesh.castShadow = true;
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    // A translucent, reflective water plane makes coastlines and submerged areas legible.
+    let waterMesh: THREE.Mesh | null = null;
+    if (oceanPreview) {
+      const waterGeometry = new THREE.PlaneGeometry(terrainSize * 1.08, terrainSize * 1.08, 1, 1);
+      waterGeometry.rotateX(-Math.PI / 2);
+      const waterMaterial = new THREE.MeshPhysicalMaterial({
+        color: "#238db8",
+        roughness: 0.2,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.68,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.12,
+        depthWrite: false,
+      });
+      waterMesh = new THREE.Mesh(waterGeometry, waterMaterial);
+      waterMesh.position.y = seaLevel + 0.04;
+      waterMesh.receiveShadow = true;
+      scene.add(waterMesh);
+    }
+
+    const groundGeometry = new THREE.PlaneGeometry(terrainSize * 2.8, terrainSize * 2.8);
+    groundGeometry.rotateX(-Math.PI / 2);
+    const groundMaterial = new THREE.MeshStandardMaterial({ color: "#344653", roughness: 1 });
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.position.y = minHeight - Math.max(2, terrainSize * 0.015);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(terrainSize, Math.max(8, Math.round(terrainSize / 16)), "#b9d0dc", "#718997");
+    grid.position.y = minHeight - Math.max(1.5, terrainSize * 0.012);
+    const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
+    for (const material of gridMaterials) {
+      material.transparent = true;
+      material.opacity = 0.2;
+    }
+    scene.add(grid);
+
+    const hemisphere = new THREE.HemisphereLight("#e8f6ff", "#4b5946", 2.0);
+    scene.add(hemisphere);
+    const sun = new THREE.DirectionalLight("#fff2d8", 3.2);
+    sun.position.set(-terrainSize * 0.7, terrainSize * 1.25, terrainSize * 0.55);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -terrainSize;
+    sun.shadow.camera.right = terrainSize;
+    sun.shadow.camera.top = terrainSize;
+    sun.shadow.camera.bottom = -terrainSize;
+    sun.shadow.bias = -0.00015;
+    scene.add(sun);
+    sun.target.position.set(0, heightSum / heights.length, 0);
+    scene.add(sun.target);
+
+    const targetY = (minHeight + maxHeight) * 0.5;
+    const distance = terrainSize * 1.9 / zoom3D;
+    const horizontal = Math.cos(pitch3D) * distance;
+    camera.position.set(
+      Math.sin(yaw3D) * horizontal,
+      targetY + Math.sin(pitch3D) * distance,
+      Math.cos(yaw3D) * horizontal,
+    );
+    camera.lookAt(0, targetY, 0);
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const resize = () => {
+      const width = Math.max(1, canvas.clientWidth || canvas.width);
+      const height = Math.max(1, canvas.clientHeight || canvas.height);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+    };
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+    resizeObserver?.observe(canvas);
+    resize();
+    renderer.render(scene, camera);
+
+    return () => {
+      resizeObserver?.disconnect();
+      terrainGeometry.dispose();
+      terrainMaterial.dispose();
+      waterMesh?.geometry.dispose();
+      if (waterMesh?.material instanceof THREE.Material) waterMesh.material.dispose();
+      groundGeometry.dispose();
+      groundMaterial.dispose();
+      grid.geometry.dispose();
+      for (const material of gridMaterials) material.dispose();
+      renderer.dispose();
+    };
   }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize]);
 
   if (!open) return null;
