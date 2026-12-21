@@ -103,7 +103,8 @@ export function ThirdPersonAvatarController({
   const flightPhaseRef = useRef<import("./core/slDefaultMotion").SlFlightPhase>("grounded");
   const verticalVelocityRef = useRef(0);
   const landingUntilRef = useRef(0);
-  const [flightGesture, setFlightGesture] = useState<AvatarGesturePreset | null>(null);\n  const [standVariant, setStandVariant] = useState(0);\n  const nextStandAtRef = useRef(0);
+  const [flightGesture, setFlightGesture] = useState<AvatarGesturePreset | null>(null);
+  const [standVariant, setStandVariant] = useState(0);\n  const nextStandAtRef = useRef(0);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
 
   const forwardVec = useRef(new THREE.Vector3());
@@ -239,7 +240,11 @@ export function ThirdPersonAvatarController({
       ? input.sprint
         ? "run"
         : "walk"
-      : "idle";
+      : input.turnLeft
+        ? "turn-left"
+        : input.turnRight
+          ? "turn-right"
+          : "idle";
     if (nextLocomotion !== lastLocomotionRef.current) {
       lastLocomotionRef.current = nextLocomotion;
       setLocomotionGesture(nextLocomotion);
@@ -276,7 +281,12 @@ export function ThirdPersonAvatarController({
   });
 
   const activeGesture: AvatarGesturePreset =
-    flightGesture ?? (locomotionGesture !== "idle" ? locomotionGesture : manualGesture);
+    flightGesture ??
+    (manualGesture === "sit" || manualGesture === "talk"
+      ? manualGesture
+      : locomotionGesture !== "idle"
+        ? locomotionGesture
+        : manualGesture);
 
   return (
     <group
