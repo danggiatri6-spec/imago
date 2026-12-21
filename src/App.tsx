@@ -117,6 +117,7 @@ const DEMO_CREATORS: CreatorPublicSummary[] = [
 ];
 
 const apiEnabled = isApiConfigured();
+const DEMO_FALLBACK_WORLDS = apiEnabled ? [] : DEMO_WORLDS;
 
 function getInitials(name: string): string {
   return (
@@ -271,11 +272,11 @@ export default function App() {
     try {
       const [worldsResult, creatorsResult] = await Promise.all([
         fetchPublicWorlds({ limit: 12 }, { signal }),
-        fetchPublicCreators({ signal }).catch(() => DEMO_CREATORS),
+        fetchPublicCreators({ signal }),
       ]);
       setSpaces(worldsResult.data);
       setNextCursor(worldsResult.nextCursor);
-      setCreators(creatorsResult.length > 0 ? creatorsResult : DEMO_CREATORS);
+      setCreators(creatorsResult);
       setApiState("connected");
     } catch (error: unknown) {
       if (error instanceof Error && error.name === "AbortError") return;
@@ -409,7 +410,7 @@ export default function App() {
       const customMatch = customSims.find((item) => item.id === selectedSpace.id);
       const demo = customMatch
         ? customSimToWorldDetail(customMatch)
-        : (DEMO_WORLDS.find((item) => item.id === selectedSpace.id) ?? null);
+        : (DEMO_FALLBACK_WORLDS.find((item) => item.id === selectedSpace.id) ?? null);
       setWorldDetail(demo);
       setDetailState("idle");
       return;
@@ -497,7 +498,7 @@ export default function App() {
       initialRouteResolvedRef.current = true;
       return;
     }
-    const candidates = [...allSpaces, ...DEMO_WORLDS];
+    const candidates = [...allSpaces, ...DEMO_FALLBACK_WORLDS];
     const matched = candidates.find(
       (space) =>
         slugifySpaceName(space.title, space.id).toLowerCase() === targetSlug ||
@@ -550,7 +551,7 @@ export default function App() {
         setSelectedSpace(null);
         return;
       }
-      const candidates = [...allSpaces, ...DEMO_WORLDS];
+      const candidates = [...allSpaces, ...DEMO_FALLBACK_WORLDS];
       const matched = candidates.find(
         (space) =>
           slugifySpaceName(space.title, space.id).toLowerCase() === slug ||
@@ -604,7 +605,7 @@ export default function App() {
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
                 spaces[0] ??
-                DEMO_WORLDS[0];
+                DEMO_FALLBACK_WORLDS[0];
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(true);
@@ -683,7 +684,7 @@ export default function App() {
               const target =
                 allSpaces.find((w) => w.id === "demo-anna-island") ??
                 allSpaces[0] ??
-                DEMO_WORLDS[0];
+                DEMO_FALLBACK_WORLDS[0];
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(false);
@@ -703,7 +704,7 @@ export default function App() {
             <span className="ir-metric-label">活跃探索者</span>
           </div>
           <div className="ir-metric-card">
-            <span className="ir-metric-value">{Math.max(allSpaces.length, DEMO_WORLDS.length)}</span>
+            <span className="ir-metric-value">{(apiEnabled ? allSpaces.length : Math.max(allSpaces.length, DEMO_WORLDS.length))}</span>
             <span className="ir-metric-label">可直达 3D 世界</span>
           </div>
           <div className="ir-metric-card">
@@ -1143,8 +1144,8 @@ export default function App() {
         onEnterShowroom={(worldId) => {
           const target =
             allSpaces.find((w) => w.id === worldId) ??
-            DEMO_WORLDS.find((w) => w.id === worldId) ??
-            DEMO_WORLDS[0];
+            DEMO_FALLBACK_WORLDS.find((w) => w.id === worldId) ??
+            DEMO_FALLBACK_WORLDS[0];
           if (target) {
             setSelectedSpace(target);
             setEnterCreatorMode(false);
@@ -1154,8 +1155,8 @@ export default function App() {
         onTryCreatorSandbox={(worldId) => {
           const target =
             allSpaces.find((w) => w.id === worldId) ??
-            DEMO_WORLDS.find((w) => w.id === worldId) ??
-            DEMO_WORLDS[0];
+            DEMO_FALLBACK_WORLDS.find((w) => w.id === worldId) ??
+            DEMO_FALLBACK_WORLDS[0];
           if (target) {
             setSelectedSpace(target);
             setEnterCreatorMode(true);
@@ -1214,7 +1215,7 @@ export default function App() {
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
                 spaces[0] ??
-                DEMO_WORLDS[0];
+                DEMO_FALLBACK_WORLDS[0];
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(true);
