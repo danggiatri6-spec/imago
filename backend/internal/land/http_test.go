@@ -86,3 +86,31 @@ func TestValidateParcelSetRejectsInvalidAboutLandValues(t *testing.T) {
 	p.AutoReturnMinutes=0;p.MediaURL="javascript:alert(1)"
 	if validateParcelSet(32,[]Parcel{p}) { t.Fatal("must reject unsafe media URLs") }
 }
+
+func TestCanManageParcelRespectsRegionAndParcelOwnership(t *testing.T) {
+	regionOwner := auth.User{ID: "region-owner", EffectiveRole: "creator"}
+	parcelUser := auth.User{ID: "parcel-user", EffectiveRole: "player"}
+	other := auth.User{ID: "other-user", EffectiveRole: "creator"}
+	manager := auth.User{ID: "estate-manager", EffectiveRole: "player"}
+
+	if !canManageParcel(regionOwner, regionOwner.ID, parcelUser.ID, false) {
+		t.Fatal("Region owner must manage every Parcel")
+	}
+	if !canManageParcel(parcelUser, regionOwner.ID, parcelUser.ID, false) {
+		t.Fatal("assigned Parcel user must manage their Parcel")
+	}
+	if !canManageParcel(manager, regionOwner.ID, parcelUser.ID, true) {
+		t.Fatal("Estate Manager must manage Region parcels")
+	}
+	if canManageParcel(other, regionOwner.ID, parcelUser.ID, false) {
+		t.Fatal("unassigned account must not manage another Parcel")
+	}
+}
+
+func TestMergeAdjacentRequiresSameAssignedParcelUser(t *testing.T) {
+	base := Parcel{Owner: "same label", OwnerUserID: "user-a", Bounds: Bounds{MinX: 0, MaxX: 4, MinZ: 0, MaxZ: 4}}
+	other := Parcel{Owner: "same label", OwnerUserID: "user-b", Bounds: Bounds{MinX: 4, MaxX: 8, MinZ: 0, MaxZ: 4}}
+	if _, ok := mergeAdjacent(base, other); ok {
+		t.Fatal("parcels assigned to different accounts must not be joined")
+	}
+}
