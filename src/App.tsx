@@ -539,12 +539,12 @@ export default function App() {
         <a className="brand" href="/" aria-label="InRealm home">
           <InRealmLogo size={28} tone="dark" />
         </a>
-        <nav aria-label={language === "zh-CN" ? "主导航" : "Main navigation"}>
-          <a href="#discover">{language === "zh-CN" ? "探索世界" : "Discover"}</a>
-          <a href="#sellers">{language === "zh-CN" ? "Second Life 卖家展厅" : "SL Sellers"}</a>
-          <a href="#creators">{language === "zh-CN" ? "创作者" : "Creators"}</a>
-          <a href="#about">{language === "zh-CN" ? "关于" : "About"}</a>
-          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>管理后台</button>}
+        <nav aria-label={t("Main navigation")}>
+          <a href="#discover">{t("Discover")}</a>
+          <a href="#sellers">{t("SL Sellers")}</a>
+          <a href="#creators">{t("Creators")}</a>
+          <a href="#about">{t("About")}</a>
+          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>{t("Admin console")}</button>}
           <button
             type="button"
             className="primary"
@@ -567,7 +567,7 @@ export default function App() {
         </nav>
         <select
           className="filter language-select"
-          aria-label={language === "zh-CN" ? "界面语言" : "Interface language"}
+          aria-label={t("Interface language")}
           value={language}
           onChange={(event) => { const next = event.target.value as AppLanguage; setCurrentAppLanguage(next); setLanguage(next); }}
         >
@@ -577,7 +577,7 @@ export default function App() {
         {sessionUser ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="muted">
-              {sessionUser.displayName} · {sessionUser.role === "admin" ? "管理员" : sessionUser.role === "creator" ? "创作者" : "探索者"}
+              {sessionUser.displayName} · {sessionUser.role === "admin" ? "Administrator" : sessionUser.role === "creator" ? "Creator" : "Player"}
             </span>
             <button type="button" className="connect" onClick={handleSignOut}>
               退出登录
@@ -616,13 +616,13 @@ export default function App() {
       <section className="ir-hero" aria-labelledby="ir-hero-title" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <div className="ir-hero-pill">
           <span className="ir-hero-dot" aria-hidden="true" />
-          Second Life 卖家 3D 品牌展厅 · 网页直达试穿与实景看货
+          {t("Second Life seller 3D showrooms · Explore products and spaces right in your browser")}
         </div>
         <h1 id="ir-hero-title" className="ir-hero-title">
-          打开网页，直接走进 Second Life 卖家的 3D 品牌展厅
+          {t("Step inside Second Life seller showrooms")}
         </h1>
         <p className="ir-hero-subtitle">
-          免下载客户端，手机 / 电脑浏览器 360° 逛花草树木、房子建筑、皮肤与服饰；原生兼容 Roth/Ruth 骨骼与零脚本门窗、微风、四季换色交互。
+          {t("Explore landscapes, architecture, skins, and apparel in 360° on desktop or mobile—no client download required. Supports Ruth/Roth rigs and interactive, script-free scene details.")}
         </p>
         <div className="ir-hero-actions">
           <button
@@ -647,18 +647,18 @@ export default function App() {
             查看 Second Life 卖家展厅
           </a>
         </div>
-        <div className="ir-hero-metrics" aria-label="平台概览数据">
+        <div className="ir-hero-metrics" aria-label={t("Platform overview")}>
           <div className="ir-metric-card">
-            <span className="ir-metric-value">待接入</span>
-            <span className="ir-metric-label">活跃探索者数据</span>
+            <span className="ir-metric-value">{t("Coming soon")}</span>
+            <span className="ir-metric-label">{t("Active explorers")}</span>
           </div>
           <div className="ir-metric-card">
             <span className="ir-metric-value">{apiEnabled ? allSpaces.length : DEMO_WORLDS.length}</span>
-            <span className="ir-metric-label">目录中的 3D 世界</span>
+            <span className="ir-metric-label">{t("3D worlds in catalogue")}</span>
           </div>
           <div className="ir-metric-card">
-            <span className="ir-metric-value">待实测</span>
-            <span className="ir-metric-label">首屏加载耗时</span>
+            <span className="ir-metric-value">{t("Pending measurement")}</span>
+            <span className="ir-metric-label">{t("Initial load time")}</span>
           </div>
         </div>
       </section>
@@ -666,14 +666,14 @@ export default function App() {
       {showAdminPanel && sessionUser?.role === "admin" && (
         <section className="discover" aria-labelledby="admin-panel-title" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
           <div className="section-heading">
-            <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
-            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>刷新</button>
+            <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">{t("User management")}</h2></div>
+            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("Refresh")}</button>
           </div>
           {adminError && <div className="api-notice" role="alert">{adminError}</div>}
-          {adminLoading ? <p className="muted">正在加载用户…</p> : (
+          {adminLoading ? <p className="muted">{t("Loading users…")}</p> : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
-                <thead><tr><th style={{ padding: 10 }}>用户</th><th style={{ padding: 10 }}>角色</th><th style={{ padding: 10 }}>状态</th><th style={{ padding: 10 }}>试用 / 付费到期</th><th style={{ padding: 10 }}>操作</th></tr></thead>
+                <thead><tr><th style={{ padding: 10 }}>{t("User")}</th><th style={{ padding: 10 }}>{t("Role")}</th><th style={{ padding: 10 }}>{t("Status")}</th><th style={{ padding: 10 }}>{t("Trial / paid through")}</th><th style={{ padding: 10 }}>{t("Actions")}</th></tr></thead>
                 <tbody>{adminUsers.map((user) => (
                   <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
                     <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
@@ -682,15 +682,15 @@ export default function App() {
                     <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
                     <td style={{ padding: 10 }}>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
-                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
-                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
+                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "Set as Player" : "Set as Creator"}</button>}
+                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "Suspend" : "Reactivate"}</button>
+                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>{t("Revoke sessions")}</button>
                       </div>
                     </td>
                   </tr>
                 ))}</tbody>
               </table>
-              {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
+              {adminUsers.length === 0 && <p className="muted">{t("No users yet.")}</p>}
             </div>
           )}
         </section>
@@ -708,7 +708,7 @@ export default function App() {
               : apiState === "loading"
                 ? t("Connecting to WORLD API…")
                 : apiState === "error"
-                  ? t("目录暂不可用")
+                  ? t("Catalogue unavailable")
                   : t("Local preview catalogue")}
           </span>
         </div>
@@ -760,7 +760,7 @@ export default function App() {
 
         {apiState === "error" && (
           <div className="api-notice" role="status">
-            <span title={apiErrorMessage ?? undefined}>{t("线上世界目录暂时无法连接。目录恢复前不会展示演示数据冒充真实世界。")}</span>
+            <span title={apiErrorMessage ?? undefined}>{t("The live world catalogue is temporarily unavailable. Demo data will not be presented as real worlds while the service is offline.")}</span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
               {t("Retry")}
             </button>
@@ -768,7 +768,7 @@ export default function App() {
         )}
 
         <p className="muted" role="status">
-          {language === "zh-CN" ? `显示 ${filteredSpaces.length} 个世界` : `${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown`}
+          {t("Showing")} {filteredSpaces.length} {filteredSpaces.length === 1 ? t("world") : t("worlds")}
         </p>
 
         <div className="space-grid" aria-live="polite">
@@ -789,13 +789,13 @@ export default function App() {
                   <img
                     className="card-thumb"
                     src={capturedThumbs[space.id] ?? space.thumbnailUrl}
-                    alt={`${space.title} 3D 场景截图`}
+                    alt={`${space.title} 3D scene screenshot`}
                     onError={() =>
                       setFailedThumbIds((prev) => ({ ...prev, [space.id]: true }))
                     }
                   />
                   <span className="card-shot-badge">
-                    {t(capturedThumbs[space.id] ? "📸 实景截图" : "📸 3D 预览")}
+                    {t(capturedThumbs[space.id] ? "📸 Live screenshot" : "📸 3D preview")}
                   </span>
                 </div>
               ) : (
@@ -812,9 +812,9 @@ export default function App() {
                   {(() => {
                     const matchedSim = customSims.find((s) => s.id === space.id);
                     if (matchedSim && resolveEffectivePublishStatus(matchedSim) === "draft") {
-                      return "草稿 · 仅自己可见";
+                      return t("Draft · Private");
                     }
-                    return space.isDemo ? "官方世界" : "社区空间";
+                    return space.isDemo ? t("Official world") : t("Community space");
                   })()}
                 </span>
               </div>
@@ -858,7 +858,7 @@ export default function App() {
                         );
                       }}
                     >
-                      {isDraft ? "发布上线" : "下架回草稿"}
+                      {isDraft ? t("Publish") : t("Unpublish to draft")}
                     </button>
                   </div>
                 );
@@ -902,9 +902,9 @@ export default function App() {
           }}
         >
           <div style={{ fontSize: 40 }} aria-hidden="true">🚧</div>
-          <h2 style={{ margin: 0, fontSize: 22 }}>该场景正在布展中，暂未对外发布</h2>
+          <h2 style={{ margin: 0, fontSize: 22 }}>{t("This scene is still being prepared and is not publicly available.")}</h2>
           <p style={{ margin: 0, fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
-            当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。
+            {t("This scene is a draft. Only its creator and administrators can enter the editing space.")}
           </p>
           <button type="button" className="primary" onClick={handleGoHome}>
             返回大厅
@@ -922,7 +922,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleGoHome}
-            aria-label="返回 InRealm 首页"
+            aria-label={t("Back to InRealm home")}
             style={{
               position: "fixed",
               top: 12,
@@ -948,7 +948,7 @@ export default function App() {
           </button>
           <div className="immersive-canvas">
             <ImmersiveFallbackBoundary onBack={handleGoHome}>
-            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>正在加载 3D 引擎…</div>}>
+            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("Loading 3D engine…")}</div>}>
             <ViewerRuntime
               key={selectedSpace.id}
               worldId={selectedSpace.id}
@@ -1014,7 +1014,7 @@ export default function App() {
                 previewExpanded ? "world-detail-preview is-expanded" : "world-detail-preview"
               }
             >
-              <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>正在加载 3D 预览…</div>}>
+              <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("Loading 3D preview…")}</div>}>
               <ViewerRuntime
                 worldId={selectedSpace.id}
                 title={selectedSpace.title}
@@ -1089,8 +1089,8 @@ export default function App() {
         <div className="section-heading">
           <div>
             <p className="eyebrow">SELLER SHOWROOMS</p>
-            <h2 id="seller-directory-title">{t("卖家品牌展厅")}</h2>
-            <p className="muted">{t("真实卖家目录与展品数据接入后将在这里展示。当前不展示未经核实的品牌名称、展品数量或演示世界链接。")}</p>
+            <h2 id="seller-directory-title">{t("Seller brand showrooms")}</h2>
+            <p className="muted">{t("Verified seller profiles and product listings will appear here once connected. Unverified brand names, product counts, and demo links are intentionally omitted.")}</p>
           </div>
         </div>
       </section>
@@ -1108,7 +1108,7 @@ export default function App() {
         <div className="creator-grid">
           {creators.length === 0 && (
             <p className="empty-state" role="status">
-              {t("目前没有可验证的公开创作者资料。目录服务接通后会在这里显示真实创作者。")}
+              {t("No verified public creator profiles are available yet. Real creator profiles will appear here when the directory service is connected.")}
             </p>
           )}
           {creators.map((creator) => (
@@ -1158,7 +1158,7 @@ export default function App() {
               }
             }}
           >
-            {t("✨ 进入创造模式")} <span>→</span>
+            {t("✨ Enter Creator Mode")} <span>→</span>
           </button>
           <a className="filter" href="#discover">
             {t("Browse Live Worlds")} <span>↗</span>
@@ -1240,11 +1240,11 @@ export default function App() {
       )}
 
       {authModalOpen && (
-        <div className="auth-backdrop" role="dialog" aria-modal="true" aria-label={t("账号登录与注册")}>
+        <div className="auth-backdrop" role="dialog" aria-modal="true" aria-label={t("Account sign in and registration")}>
           <div className="auth-modal">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h3 style={{ margin: 0 }}>
-                {t(authMode === "login" ? "登录 WORLD" : "注册 WORLD 账号")}
+                {t(authMode === "login" ? "Sign in to WORLD" : "Create a WORLD account")}
               </h3>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
                 ×
@@ -1299,8 +1299,8 @@ export default function App() {
                         setAuthUsername(e.target.value);
                         if (authError) setAuthError(null);
                       }}
-                      placeholder={t("昵称（2–80 个字符）")}
-                      aria-label={t("昵称")}
+                      placeholder={t("Display name (2–80 characters)")}
+                      aria-label={t("Display name")}
                       autoComplete="nickname"
                       maxLength={80}
                     />
@@ -1310,8 +1310,8 @@ export default function App() {
                     className="auth-input"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
-                    placeholder={t("邮箱")}
-                    aria-label={t("邮箱")}
+                    placeholder={t("Email")}
+                    aria-label={t("Email")}
                     autoComplete="email"
                   />
                 </>
@@ -1321,8 +1321,8 @@ export default function App() {
                   className="auth-input"
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
-                  placeholder={t("邮箱")}
-                  aria-label={t("邮箱")}
+                  placeholder={t("Email")}
+                  aria-label={t("Email")}
                   autoComplete="email"
                 />
               )}
@@ -1332,8 +1332,8 @@ export default function App() {
                 className="auth-input"
                 value={authPassword}
                 onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder={t("密码（至少 12 位）")}
-                aria-label={t("密码")}
+                placeholder={t("Password (at least 12 characters)")}
+                aria-label={t("Password")}
                 autoComplete={authMode === "login" ? "current-password" : "new-password"}
               />
 
@@ -1344,8 +1344,8 @@ export default function App() {
                     className="auth-input"
                     value={authConfirmPassword}
                     onChange={(e) => setAuthConfirmPassword(e.target.value)}
-                    placeholder={t("确认密码")}
-                    aria-label={t("确认密码")}
+                    placeholder={t("Confirm password")}
+                    aria-label={t("Confirm password")}
                     autoComplete="new-password"
                   />
                   <div style={{ display: "flex", gap: 6 }}>
@@ -1355,7 +1355,7 @@ export default function App() {
                       style={{ flex: 1, fontSize: 12 }}
                       onClick={() => setAuthRole("creator")}
                     >
-                      ✨ 创作者身份
+                      {t("✨ Creator account")}
                     </button>
                     <button
                       type="button"
@@ -1363,7 +1363,7 @@ export default function App() {
                       style={{ flex: 1, fontSize: 12 }}
                       onClick={() => setAuthRole("member")}
                     >
-                      🧭 普通探索者
+                      {t("🧭 Player account")}
                     </button>
                   </div>
                 </>
@@ -1388,7 +1388,7 @@ export default function App() {
                 style={{ flex: 1 }}
                 disabled={authSubmitting}
               >
-                {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并发送验证邮件") }
+                {authSubmitting ? t("Processing…") : t(authMode === "login" ? "Sign in now" : "Register and send verification email") }
               </button>
               <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
                 取消
@@ -1407,7 +1407,7 @@ export default function App() {
               }}
             >
               <div style={{ fontSize: 11, color: "rgba(226, 232, 240, 0.72)", lineHeight: 1.45 }}>
-                {t("提示：每次从不同路径或新窗口打开独立 HTML 时，浏览器会隔离本地存储；可随时导出/恢复备份以保留账号与世界设置。")}
+                {t("Note: Browsers isolate local storage across separate paths or windows. Export and restore a backup at any time to keep your account and world settings.")}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button
