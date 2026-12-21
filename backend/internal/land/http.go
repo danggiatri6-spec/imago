@@ -176,7 +176,7 @@ func (h *Handler) subdivide(w http.ResponseWriter,r *http.Request) {
 		p.MaxZ=mid;second.MinZ=mid;second.Name=withSuffix(p.Name," (South)")
 	}
 	if err=saveGeometry(r,tx,p);err!=nil{fail(w,500,"could not save subdivided parcel");return}
-	if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_parcels(id,space_id,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,second.ID,spaceID,second.Name,second.Owner,second.MinX,second.MaxX,second.MinZ,second.MaxZ,second.ForSale,second.Price,mustJSON(second.Flags),second.AutoReturnMinutes,second.MediaURL,second.MusicURL);err!=nil{fail(w,500,"could not create second parcel");return}
+	if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_parcels(id,space_id,name,owner_label,min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,second.ID,spaceID,second.Name,second.Owner,second.MinX,second.MaxX,second.MinZ,second.MaxZ,second.ForSale,second.Price,mustJSON(second.Flags),second.AutoReturnMinutes,second.MediaURL,second.MusicURL);err!=nil{fail(w,500,"could not create second parcel");return}
 	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit subdivision");return}
 	h.list(w,r)
 }
