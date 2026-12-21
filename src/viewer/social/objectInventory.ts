@@ -51,10 +51,18 @@ export function filterObjectInventory(items: ObjectInventoryItem[], filter: stri
 
 export function applyObjectInventoryPermissions(
   items: ObjectInventoryItem[],
-  permissions: NonNullable<ObjectInventoryItem["permissions"]>,
+  permissions: Partial<NonNullable<ObjectInventoryItem["permissions"]>>,
 ): ObjectInventoryItem[] {
   const updatedAt = Date.now();
-  return items.map((item) => ({ ...item, permissions: { ...permissions }, updatedAt }));
+  return items.map((item) => ({
+    ...item,
+    permissions: {
+      copy: permissions.copy ?? item.permissions?.copy ?? true,
+      modify: permissions.modify ?? item.permissions?.modify ?? true,
+      transfer: permissions.transfer ?? item.permissions?.transfer ?? false,
+    },
+    updatedAt,
+  }));
 }
 
 export function scriptFileExtension(language: ObjectScriptLanguage | undefined): string {
