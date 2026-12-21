@@ -1,6 +1,5 @@
 const VAULT_DB_NAME = "world_persistent_vault_v1";
 const VAULT_STORE_NAME = "kv";
-const WINDOW_NAME_PREFIX = "__WORLD_VAULT_V1__:";
 
 const SYNCED_EXACT_KEYS = new Set([
   "world_registered_accounts_v1",
@@ -33,44 +32,10 @@ function openVaultDb(): Promise<IDBDatabase> {
   });
 }
 
-function readWindowNameVault(): Record<string, string> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.name || "";
-    if (!raw.startsWith(WINDOW_NAME_PREFIX)) return {};
-    const parsed = JSON.parse(raw.slice(WINDOW_NAME_PREFIX.length));
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeWindowNameVault(map: Record<string, string>): void {
-  if (typeof window === "undefined") return;
-  try {
-    // Keep window.name compact (< 512 KB) so reloads stay fast
-    const encoded = WINDOW_NAME_PREFIX + JSON.stringify(map);
-    if (encoded.length <= 512 * 1024) {
-      window.name = encoded;
-    }
-  } catch {
-    // ignore window.name errors
-  }
-}
-
 export function mirrorKeyToVault(key: string, value: string | null): void {
   if (typeof window === "undefined" || !isSyncedKey(key)) return;
 
-  // 1. Synchronous window.name mirror (survives reloads even in opaque iframe origins)
-  const current = readWindowNameVault();
-  if (value === null) {
-    delete current[key];
-  } else {
-    current[key] = value;
-  }
-  writeWindowNameVault(current);
-
-  // 2. Asynchronous IndexedDB mirror
+  // Same-origin IndexedDB mirror only (never mirror account/session data into window.name).
   void openVaultDb()
     .then((db) => {
       const tx = db.transaction(VAULT_STORE_NAME, "readwrite");
@@ -89,21 +54,8 @@ export function mirrorKeyToVault(key: string, value: string | null): void {
 }
 
 export function hydrateVaultSyncFromWindowName(): number {
-  if (typeof window === "undefined") return 0;
-  const map = readWindowNameVault();
-  let restored = 0;
-  for (const [k, v] of Object.entries(map)) {
-    if (!isSyncedKey(k) || typeof v !== "string") continue;
-    try {
-      if (window.localStorage.getItem(k) === null) {
-        window.localStorage.setItem(k, v);
-        restored += 1;
-      }
-    } catch {
-      // ignore
-    }
-  }
-  return restored;
+  // Disabled: window.name persists across cross-origin navigations and is unsafe for account/session hydration.
+  return 0;
 }
 
 export async function hydrateVaultFromIndexedDb(): Promise<number> {

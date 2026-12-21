@@ -10,6 +10,10 @@ import {
   createSandboxParcel,
   createDefaultParcels,
   generateTerrainHeightfield,
+  generateArchipelagoHeightfield,
+  resampleTerrainHeightfield,
+  offsetTerrainHeightfield,
+  mergeAdjacentParcels,
   sampleTerrainHeight,
   snapToSlParcelGrid,
 } from "./terrainEngine";
@@ -23,6 +27,40 @@ describe("SL-style terrain engine", () => {
     expect(a.length).toBe(33 * 33);
     expect(Array.from(a)).toEqual(Array.from(b));
     expect(Array.from(a)).not.toEqual(Array.from(c));
+  });
+
+  it("generates a reproducible 512x512 archipelago with the requested island and ridge counts", () => {
+    const a = generateArchipelagoHeightfield(512, 512, 20261221, 8, 3);
+    const b = generateArchipelagoHeightfield(512, 512, 20261221, 8, 3);
+    const differentSeed = generateArchipelagoHeightfield(512, 512, 20261222, 8, 3);
+    expect(a).toHaveLength(512 * 512);
+    expect(Array.from(a)).toEqual(Array.from(b));
+    expect(Array.from(a)).not.toEqual(Array.from(differentSeed));
+    const minHeight = a.reduce((min, value) => Math.min(min, value), Number.POSITIVE_INFINITY);
+    const maxHeight = a.reduce((max, value) => Math.max(max, value), Number.NEGATIVE_INFINITY);
+    expect(minHeight).toBeLessThan(-7);
+    expect(maxHeight).toBeGreaterThan(10);
+    expect(Array.from(a).every(Number.isFinite)).toBe(true);
+  });
+
+  it("raises or lowers the entire terrain uniformly without changing its relief", () => {
+    const source = new Float32Array([-8, -2, 0, 7.5, 18]);
+    const raised = offsetTerrainHeightfield(source, 12.5);
+    const lowered = offsetTerrainHeightfield(source, -3);
+    expect(Array.from(raised)).toEqual([4.5, 10.5, 12.5, 20, 30.5]);
+    expect(Array.from(lowered)).toEqual([-11, -5, -3, 4.5, 15]);
+    expect(raised[4] - raised[0]).toBeCloseTo(source[4] - source[0], 6);
+    expect(source).toEqual(new Float32Array([-8, -2, 0, 7.5, 18]));
+    expect(() => offsetTerrainHeightfield(source, Number.NaN)).toThrow();
+  });
+
+  it("resamples high-resolution terrain to the live viewer grid while preserving bounds", () => {
+    const source = generateArchipelagoHeightfield(33, 512, 20261221, 8, 3);
+    const downsampled = resampleTerrainHeightfield(source, 33, 97);
+    expect(downsampled).toHaveLength(97 * 97);
+    expect(downsampled[0]).toBeCloseTo(source[0], 5);
+    expect(downsampled[96 * 97 + 96]).toBeCloseTo(source[32 * 33 + 32], 5);
+    expect(() => resampleTerrainHeightfield(source, 32, 97)).toThrow();
   });
 
   it("raises, lowers, flattens, and reverts heights cleanly", () => {
@@ -56,6 +94,18 @@ describe("SL-style terrain engine", () => {
     expect(createDefaultParcels().length).toBeGreaterThanOrEqual(2);
   });
 
+
+  it("joins only parcels sharing a full edge with identical permissions and sale rules", () => {
+    const parcels = createDefaultParcels();
+    const west = { ...parcels[0], id: "west", minX: 0, maxX: 4, minZ: 0, maxZ: 8 };
+    const east = { ...parcels[0], id: "east", minX: 4, maxX: 8, minZ: 0, maxZ: 8 };
+    const merged = mergeAdjacentParcels(west, east);
+    expect(merged).toMatchObject({ minX: 0, maxX: 8, minZ: 0, maxZ: 8 });
+    expect(mergeAdjacentParcels(west, { ...east, minZ: 4 })).toBeNull();
+    expect(mergeAdjacentParcels(west, { ...east, flags: { ...east.flags, allowBuild: false } })).toBeNull();
+    expect(mergeAdjacentParcels(west, { ...east, owner: "another owner" })).toBeNull();
+  });
+
   it("supports the 512x512m Anna independent parcel with outer ocean bounds", () => {
     expect(ANNA_TERRAIN_SIZE).toBe(512);
     expect(ANNA_OCEAN_SIZE).toBeGreaterThan(ANNA_TERRAIN_SIZE);
@@ -79,5 +129,11 @@ describe("SL-style terrain engine", () => {
     expect(parcel.maxX - parcel.minX).toBe(1024);
     expect(parcel.maxZ - parcel.minZ).toBe(1024);
     expect(parcel.flags.allowBuild).toBe(true);
+  });
+
+  it("does not merge adjacent parcels with different shared EEP environments", () => {
+    const left = { ...createDefaultParcels()[0], minX: 0, maxX: 4, minZ: 0, maxZ: 4, environment: { name: "day" } };
+    const right = { ...left, id: "right", minX: 4, maxX: 8, environment: { name: "night" } };
+    expect(mergeAdjacentParcels(left, right)).toBeNull();
   });
 });

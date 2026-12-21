@@ -84,6 +84,40 @@ export interface SlMeshGeometryData {
   indices?: number[];
 }
 
+export interface SlPrimParams {
+  pathCutBegin?: number;
+  pathCutEnd?: number;
+  hollow?: number;
+  hollowShape?: "default" | "circle" | "square" | "triangle";
+  twistBegin?: number;
+  twistEnd?: number;
+  taperX?: number;
+  taperY?: number;
+  shearX?: number;
+  shearY?: number;
+  sliceBegin?: number;
+  sliceEnd?: number;
+  holeSize?: number;
+  skew?: number;
+  revolutions?: number;
+  radiusOffset?: number;
+  sculptType?: "none" | "sphere" | "torus" | "plane" | "cylinder";
+  sculptMapDataUrl?: string;
+}
+
+export type ObjectScriptLanguage = "lsl" | "lua" | "mono-csharp";
+export interface ObjectInventoryItem {
+  id: string;
+  kind: "script" | "notecard";
+  name: string;
+  source?: string;
+  body?: string;
+  language?: ObjectScriptLanguage;
+  running?: boolean;
+  permissions?: { copy: boolean; modify: boolean; transfer: boolean };
+  updatedAt?: number;
+}
+
 export interface PlacedWorldObject {
   instanceId: string;
   favoriteId: string;
@@ -108,6 +142,28 @@ export interface PlacedWorldObject {
   lightDistance?: number;
   scriptId?: "none" | "spin" | "hover" | "greeter";
   description?: string;
+  clickAction?: "ignore" | "touch" | "sit" | "buy" | "pay" | "open" | "zoom";
+  forSale?: boolean;
+  salePrice?: number;
+  showInSearch?: boolean;
+  shareGroup?: boolean;
+  anyoneMove?: boolean;
+  anyoneCopy?: boolean;
+  anyoneExport?: boolean;
+  everyonePermMask?: number;
+  isPhysical?: boolean;
+  isTemporary?: boolean;
+  /** Persisted material editor/render mode. */
+  materialSystem?: "pbr" | "legacy";
+  pbrChannel?: "complete" | "base" | "metalRough" | "emissive" | "normal";
+  mappingType?: "default" | "planar";
+  /** Web media surfaces keyed by SL face/material index. */
+  mediaFaces?: Record<number, { url: string; autoplay?: boolean; muted?: boolean }>;
+  selectFaceMode?: boolean;
+  stretchBothSides?: boolean;
+  stretchTextures?: boolean;
+  selectedFaceIndex?: number;
+  selectedFaceMaterials?: Record<number, Partial<ObjectMaterialLayers>>;
   glbUrl?: string;
   glbFileName?: string;
   glbSubMeshName?: string;
@@ -115,11 +171,14 @@ export interface PlacedWorldObject {
   subMeshTransforms?: Record<string, GlbSubMeshTransform>;
   ownerId?: string;
   slPrimShape?: SlPrimShape;
+  slPrimParams?: SlPrimParams;
   slMeshData?: SlMeshGeometryData;
-  perms?: { modify: boolean; copy: boolean; transfer: boolean };
+  perms?: { modify: boolean; copy: boolean; transfer: boolean; export?: boolean };
   materialLayers?: ObjectMaterialLayers;
   linkpartMaterials?: Record<string, Partial<ObjectMaterialLayers>>;
   linkedParts?: PlacedLinkPart[];
+  /** Persistent scripts and notecards contained by this object. */
+  inventoryItems?: ObjectInventoryItem[];
 }
 
 
@@ -145,6 +204,7 @@ export interface PlacedLinkPart {
   name: string;
   objectKind: PlaceableObjectKind;
   slPrimShape?: SlPrimShape;
+  slPrimParams?: SlPrimParams;
   accentHex: string;
   localX: number;
   localY: number;
@@ -232,7 +292,7 @@ export interface DirectoryPlace {
 export const FAVORITE_CATEGORY_META: Array<{ id: FavoriteCategory; label: string }> = [
   { id: "body", label: "身体" },
   { id: "clothing", label: "服饰" },
-  { id: "object", label: "物品" },
+  { id: "object", label: "物体" },
   { id: "landmark", label: "地标" },
   { id: "texture", label: "贴图" },
 ];
@@ -441,7 +501,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
     category: "texture",
     kind: "terrain",
     name: tex.label,
-    subtitle: "SL 地形高度层材质贴图 · 支持一键应用",
+    subtitle: "地形高度层材质贴图 · 支持一键应用",
     presetId: tex.id,
     swatchHex: textureSwatches[tex.id] ?? "#64748b",
   }));
@@ -571,7 +631,7 @@ export const DIRECTORY_PLACES: DirectoryPlace[] = [
   {
     id: "place-east-villa",
     name: "东岸海景私人土地",
-    subtitle: "SL 自由塑形与建筑沙盒 · 日落绝佳视角",
+    subtitle: "自由塑形与建筑沙盒 · 日落绝佳视角",
     spaceTier: "private-land",
     privacy: "Friends+",
     onlineCount: 6,
@@ -701,11 +761,22 @@ export const SL_PRIM_CATALOG: Array<{
   defaultColor: string;
 }> = [
   { shape: "box", label: "方块 Box", icon: "🧊", defaultColor: "#e2e8f0" },
-  { shape: "sphere", label: "圆球 Sphere", icon: "⚪", defaultColor: "#7dd3fc" },
   { shape: "cylinder", label: "圆柱 Cylinder", icon: "🛢️", defaultColor: "#fbbf24" },
-  { shape: "cone", label: "圆锥 Cone", icon: "🔺", defaultColor: "#f87171" },
-  { shape: "torus", label: "圆环 Torus", icon: "🍩", defaultColor: "#a78bfa" },
   { shape: "prism", label: "三棱柱 Prism", icon: "📐", defaultColor: "#6ee7b7" },
+  { shape: "pyramid", label: "四棱锥 Pyramid", icon: "🔺", defaultColor: "#f87171" },
+  { shape: "tetrahedron", label: "四面体 Tetrahedron", icon: "🔻", defaultColor: "#fb7185" },
+  { shape: "sphere", label: "球体 Sphere", icon: "⚪", defaultColor: "#7dd3fc" },
+  { shape: "hemi-sphere", label: "半球 Hemi Sphere", icon: "🌗", defaultColor: "#93c5fd" },
+  { shape: "hemi-cylinder", label: "半圆柱 Hemi Cylinder", icon: "◒", defaultColor: "#fcd34d" },
+  { shape: "hemi-cone", label: "半圆锥 Hemi Cone", icon: "🔻", defaultColor: "#fca5a5" },
+  { shape: "hemi-pyramid", label: "半棱锥 Hemi Pyramid", icon: "🔺", defaultColor: "#fdba74" },
+  { shape: "tube", label: "管道 Tube", icon: "🧪", defaultColor: "#a5b4fc" },
+  { shape: "ring", label: "圆环 Ring", icon: "⭕", defaultColor: "#c4b5fd" },
+  { shape: "torus", label: "环面 Torus", icon: "🍩", defaultColor: "#a78bfa" },
+  { shape: "tree", label: "树形 Tree", icon: "🌲", defaultColor: "#86efac" },
+  { shape: "grass", label: "草形 Grass", icon: "🌱", defaultColor: "#4ade80" },
+  { shape: "sculpt", label: "雕塑体 Sculpted", icon: "🗿", defaultColor: "#cbd5e1" },
+  { shape: "cone", label: "圆锥 Cone", icon: "🔺", defaultColor: "#fb923c" },
 ];
 
 function buildObjectMatrix(obj: {
@@ -755,6 +826,7 @@ export function linkObjectsIntoRoot(
       name: string;
       objectKind: PlaceableObjectKind;
       slPrimShape?: SlPrimShape;
+      slPrimParams?: SlPrimParams;
       accentHex: string;
       glow?: number;
       glbUrl?: string;
@@ -774,6 +846,7 @@ export function linkObjectsIntoRoot(
       name: child.name,
       objectKind: child.objectKind,
       slPrimShape: child.slPrimShape,
+      slPrimParams: child.slPrimParams,
       accentHex: child.accentHex,
       localX: Number(pos.x.toFixed(4)),
       localY: Number(pos.y.toFixed(4)),
@@ -829,6 +902,7 @@ function linkPartToWorldObject(
     name: part.name,
     objectKind: part.objectKind,
     slPrimShape: part.slPrimShape,
+    slPrimParams: part.slPrimParams,
     accentHex: part.accentHex,
     x: Number(pos.x.toFixed(3)),
     y: Number(pos.y.toFixed(3)),

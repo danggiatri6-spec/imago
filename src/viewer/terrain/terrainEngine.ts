@@ -1,4 +1,4 @@
-export type TerrainPreset = "island" | "coastal-bay" | "alpine-valley" | "flat-sandbox";
+export type TerrainPreset = "island" | "archipelago" | "coastal-bay" | "alpine-valley" | "flat-sandbox";
 
 export type TerraformTool = "raise" | "lower" | "flatten" | "smooth" | "roughen" | "revert";
 
@@ -10,10 +10,19 @@ export interface LandParcelFlags {
   publicEntry: boolean;
 }
 
+export interface LandParcelAccessEntry {
+  userId: string;
+  displayName: string;
+  accessType: "allow" | "ban";
+  reason: string;
+  createdAt: string;
+}
+
 export interface LandParcel {
   id: string;
   name: string;
   owner: string;
+  ownerUserId?: string;
   minX: number;
   maxX: number;
   minZ: number;
@@ -21,6 +30,11 @@ export interface LandParcel {
   forSale: boolean;
   price: number;
   flags: LandParcelFlags;
+  autoReturnMinutes?: number;
+  mediaUrl?: string;
+  musicUrl?: string;
+  environment?: Record<string, unknown>;
+  accessList?: LandParcelAccessEntry[];
 }
 
 export const TERRAIN_SIZE = 96;
@@ -81,6 +95,7 @@ export function generateTerrainHeightfield(
   preset: TerrainPreset = "island",
   seed = 42,
 ): Float32Array {
+  if (preset === "archipelago") return generateArchipelagoHeightfield(resolution, size, seed, 8, 3);
   const heights = new Float32Array(resolution * resolution);
   const half = size * 0.5;
 
@@ -124,6 +139,134 @@ export function generateTerrainHeightfield(
   }
 
   return heights;
+}
+
+/**
+ * Seeded archipelago generator. Island placement, coastlines and three-dimensional
+ * ridge chains are derived only from the seed and parameters (no Math.random).
+ */
+export function generateArchipelagoHeightfield(
+  resolution = 512,
+  size = 512,
+  seed = 20261221,
+  islandCount = 8,
+  mountainRangeCount = 3,
+): Float32Array {
+  const count = Math.max(1, Math.min(32, Math.floor(islandCount)));
+  const rangeCount = Math.max(0, Math.min(12, Math.floor(mountainRangeCount)));
+  const rand = (() => {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  })();
+  const phase = rand() * Math.PI * 2;
+  const islands = Array.from({ length: count }, (_, i) => {
+    const angle = phase + (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.18;
+    const orbit = size * (0.29 + (rand() - 0.5) * 0.025);
+    return {
+      x: Math.cos(angle) * orbit,
+      z: Math.sin(angle) * orbit,
+      rx: size * (0.078 + rand() * 0.025),
+      rz: size * (0.073 + rand() * 0.027),
+      rotation: rand() * Math.PI,
+    };
+  });
+  const ridges = Array.from({ length: rangeCount }, (_, i) => {
+    const island = islands[Math.min(count - 1, Math.floor((i * count) / Math.max(1, rangeCount)))];
+    return {
+      cx: island.x,
+      cz: island.z,
+      angle: phase + (i / Math.max(1, rangeCount)) * Math.PI + (rand() - 0.5) * 0.22,
+      halfLength: Math.max(island.rx, island.rz) * 1.25,
+    };
+  });
+  const heights = new Float32Array(resolution * resolution);
+  const half = size * 0.5;
+  const ridgeWidth = size * 0.026;
+
+  for (let iz = 0; iz < resolution; iz++) {
+    const z = (iz / (resolution - 1)) * size - half;
+    for (let ix = 0; ix < resolution; ix++) {
+      const x = (ix / (resolution - 1)) * size - half;
+      const broadNoise = (fbm2D(x * 0.025 + 17, z * 0.025 - 9, seed, 4) - 0.5) * 0.10;
+      let landMask = 0;
+      let islandNoise = 0;
+      for (const island of islands) {
+        const dx = x - island.x;
+        const dz = z - island.z;
+        const cr = Math.cos(island.rotation);
+        const sr = Math.sin(island.rotation);
+        const rx = (dx * cr - dz * sr) / island.rx;
+        const rz = (dx * sr + dz * cr) / island.rz;
+        const edgeNoise = (fbm2D(x * 0.055 + 3, z * 0.055 + 11, seed + 37, 3) - 0.5) * 0.16;
+        const radial = Math.hypot(rx, rz) + edgeNoise;
+        const mask = 1 - smoothstep(0.78, 1.12, radial);
+        if (mask > landMask) {
+          landMask = mask;
+          islandNoise = fbm2D(x * 0.075 - 4, z * 0.075 + 6, seed + 91, 3);
+        }
+      }
+
+      let h = -8 + landMask * (9.2 + islandNoise * 2.2 + broadNoise * 5);
+      if (landMask > 0.015 && rangeCount > 0) {
+        let ridge = 0;
+        for (const range of ridges) {
+          const dx = x - range.cx;
+          const dz = z - range.cz;
+          const distance = Math.abs(-Math.sin(range.angle) * dx + Math.cos(range.angle) * dz);
+          const along = Math.cos(range.angle) * dx + Math.sin(range.angle) * dz;
+          if (Math.abs(along) > range.halfLength) continue;
+          const ridgeNoise = 0.78 + 0.22 * fbm2D(along * 0.035 + 21, distance * 0.06, seed + 173, 3);
+          ridge = Math.max(ridge, Math.exp(-Math.pow(distance / ridgeWidth, 2)) * ridgeNoise);
+        }
+        h += ridge * landMask * 23;
+      }
+      heights[iz * resolution + ix] = Math.round(h * 100) / 100;
+    }
+  }
+  return heights;
+}
+
+/** Applies a uniform elevation offset to every terrain sample, preserving its shape. */
+export function offsetTerrainHeightfield(heights: Float32Array, deltaMeters: number): Float32Array {
+  if (!Number.isFinite(deltaMeters)) throw new Error("Terrain elevation offset must be finite");
+  const shifted = new Float32Array(heights.length);
+  for (let i = 0; i < heights.length; i++) shifted[i] = heights[i] + deltaMeters;
+  return shifted;
+}
+
+/** Bilinearly resamples a square heightfield without changing its world-space bounds. */
+export function resampleTerrainHeightfield(
+  source: Float32Array,
+  sourceResolution: number,
+  targetResolution: number,
+): Float32Array {
+  if (sourceResolution < 2 || targetResolution < 2 || source.length !== sourceResolution * sourceResolution) {
+    throw new Error("Invalid terrain heightfield dimensions");
+  }
+  if (sourceResolution === targetResolution) return new Float32Array(source);
+  const out = new Float32Array(targetResolution * targetResolution);
+  for (let z = 0; z < targetResolution; z++) {
+    const fz = (z / (targetResolution - 1)) * (sourceResolution - 1);
+    const z0 = Math.floor(fz);
+    const z1 = Math.min(sourceResolution - 1, z0 + 1);
+    const tz = fz - z0;
+    for (let x = 0; x < targetResolution; x++) {
+      const fx = (x / (targetResolution - 1)) * (sourceResolution - 1);
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(sourceResolution - 1, x0 + 1);
+      const tx = fx - x0;
+      const a = source[z0 * sourceResolution + x0] * (1 - tx) + source[z0 * sourceResolution + x1] * tx;
+      const b = source[z1 * sourceResolution + x0] * (1 - tx) + source[z1 * sourceResolution + x1] * tx;
+      out[z * targetResolution + x] = a * (1 - tz) + b * tz;
+    }
+  }
+  return out;
 }
 
 /**
@@ -397,4 +540,36 @@ export function createDefaultParcels(): LandParcel[] {
 
 export function snapToSlParcelGrid(value: number): number {
   return Math.round(value / SL_PARCEL_GRID_STEP) * SL_PARCEL_GRID_STEP;
+}
+
+
+/** Merge two parcels only when they share a complete edge and identical ownership/rules. */
+export function mergeAdjacentParcels(a: LandParcel, b: LandParcel): LandParcel | null {
+  const sameRules =
+    a.owner === b.owner &&
+    a.ownerUserId === b.ownerUserId &&
+    a.forSale === b.forSale &&
+    a.price === b.price &&
+    JSON.stringify(a.environment ?? {}) === JSON.stringify(b.environment ?? {}) &&
+    a.flags.allowBuild === b.flags.allowBuild &&
+    a.flags.allowFly === b.flags.allowFly &&
+    a.flags.allowScripts === b.flags.allowScripts &&
+    a.flags.safeZone === b.flags.safeZone &&
+    a.flags.publicEntry === b.flags.publicEntry;
+  if (!sameRules) return null;
+
+  const sameZSpan = a.minZ === b.minZ && a.maxZ === b.maxZ;
+  const sameXSpan = a.minX === b.minX && a.maxX === b.maxX;
+  const touchesX = sameZSpan && (a.maxX === b.minX || b.maxX === a.minX);
+  const touchesZ = sameXSpan && (a.maxZ === b.minZ || b.maxZ === a.minZ);
+  if (!touchesX && !touchesZ) return null;
+
+  return {
+    ...a,
+    name: a.name === b.name ? a.name : `${a.name} + ${b.name}`,
+    minX: Math.min(a.minX, b.minX),
+    maxX: Math.max(a.maxX, b.maxX),
+    minZ: Math.min(a.minZ, b.minZ),
+    maxZ: Math.max(a.maxZ, b.maxZ),
+  };
 }

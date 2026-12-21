@@ -143,6 +143,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 		if err != nil { skinError(w,502,"cloud storage download failed"); return }
 	}
 	w.Header().Set("Content-Type","application/vnd.imago.skin+zip")
+	w.Header().Set("X-Content-Type-Options","nosniff")
 	w.Header().Set("Content-Length",itoa(len(data)))
 	w.Header().Set("Content-Disposition",`attachment; filename="skin.imskin"`)
 	w.WriteHeader(http.StatusOK); _,_=w.Write(data)
@@ -156,13 +157,13 @@ func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 	err:=h.DB.QueryRow(r.Context(),`SELECT COALESCE(storage_key,'') FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID).Scan(&storageKey)
 	if errors.Is(err,pgx.ErrNoRows) { skinError(w,404,"Skin not found"); return }
 	if err!=nil { skinError(w,500,"could not load Skin"); return }
+	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID)
+	if err!=nil { skinError(w,500,"could not delete Skin"); return }
+	if tag.RowsAffected()==0 { skinError(w,404,"Skin not found"); return }
 	if storageKey != "" {
 		if !h.configured() { skinError(w,503,"cloud object storage is not configured"); return }
 		if err := h.objectRequest(r.Context(), http.MethodDelete, storageKey, nil, ""); err != nil { skinError(w,502,"cloud storage delete failed"); return }
 	}
-	tag,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_skins WHERE id=$1 AND owner_user_id=$2`,r.PathValue("id"),u.ID)
-	if err!=nil { skinError(w,500,"could not delete Skin"); return }
-	if tag.RowsAffected()==0 { skinError(w,404,"Skin not found"); return }
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -186,45 +187,73 @@ type packageManifest struct {
 	} `json:"texture"`
 }
 
+func allowedSkinTextureMime(path string) (string, bool) {
+	switch path {
+	case "textures/albedo.png", "textures/head.png", "textures/upper.png", "textures/lower.png":
+		return "image/png", true
+	case "textures/albedo.jpg", "textures/head.jpg", "textures/upper.jpg", "textures/lower.jpg":
+		return "image/jpeg", true
+	case "textures/albedo.webp", "textures/head.webp", "textures/upper.webp", "textures/lower.webp":
+		return "image/webp", true
+	default:
+		return "", false
+	}
+}
+
+func hasMatchingImageMagic(mimeType string, data []byte) bool {
+	switch mimeType {
+	case "image/png":
+		return len(data) >= 8 && string(data[:8]) == "\x89PNG\r\n\x1a\n"
+	case "image/jpeg":
+		return len(data) >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff
+	case "image/webp":
+		return len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP"
+	default:
+		return false
+	}
+}
+
 func validatePackage(data []byte,id,name,mimeType string) error {
 	zr,err:=zip.NewReader(bytes.NewReader(data),int64(len(data)))
-	if err!=nil || len(zr.File)!=2 { return errors.New("invalid .imskin archive") }
+	if err!=nil || len(zr.File)<2 || len(zr.File)>5 { return errors.New("invalid .imskin archive") }
 	var manifest packageManifest
-	var textureBytes []byte
+	textures:=make(map[string][]byte)
 	seenManifest:=false
 	for _,f:=range zr.File {
-		if f.Method!=zip.Store || f.UncompressedSize64>20<<20 { return errors.New("unsupported or oversized Skin archive entry") }
+		if (f.Method!=zip.Store && f.Method!=zip.Deflate) || f.UncompressedSize64>20<<20 { return errors.New("unsupported or oversized Skin archive entry") }
 		rc,err:=f.Open(); if err!=nil { return errors.New("could not read Skin archive") }
 		content,readErr:=io.ReadAll(io.LimitReader(rc,(20<<20)+1)); _=rc.Close()
 		if readErr!=nil || len(content)>20<<20 { return errors.New("invalid Skin archive entry") }
-		switch f.Name {
-		case "manifest.json":
+		if f.Name == "manifest.json" {
 			if seenManifest { return errors.New("duplicate Skin manifest") }
 			seenManifest=true
 			if json.Unmarshal(content,&manifest)!=nil { return errors.New("invalid Skin manifest") }
-		case "textures/albedo.png","textures/albedo.jpg","textures/albedo.webp":
-			if textureBytes!=nil { return errors.New("Skin must contain exactly one texture") }
-			textureBytes=content
-		default:
-			return errors.New("Skin archive contains an unexpected file")
+			continue
 		}
+		texMime, ok := allowedSkinTextureMime(f.Name)
+		if !ok { return errors.New("Skin archive contains an unexpected file") }
+		if _, dup := textures[f.Name]; dup { return errors.New("duplicate Skin texture entry") }
+		if !hasMatchingImageMagic(texMime, content) { return errors.New("Skin texture bytes do not match declared image format") }
+		textures[f.Name] = content
 	}
-	if !seenManifest || textureBytes==nil { return errors.New("Skin package must contain a manifest and one texture") }
+	if !seenManifest || len(textures)==0 { return errors.New("Skin package must contain a manifest and at least one texture") }
+	isMakeHuman := manifest.BodyCompatibility.Standard=="makehuman" && manifest.BodyCompatibility.UVStandard=="makehuman-base-uv-v1"
+	isSLBento := manifest.BodyCompatibility.Standard=="sl-bento" && (manifest.BodyCompatibility.UVStandard=="sl-classic-3zone" || manifest.BodyCompatibility.UVStandard=="sl-bento-uv-v1")
 	if manifest.Format!="imago.skin" || manifest.Version!=1 || manifest.AssetType!="skin" ||
-		manifest.ID!=id || manifest.Name!=name || manifest.BodyCompatibility.Standard!="makehuman" ||
-		manifest.BodyCompatibility.UVStandard!="makehuman-base-uv-v1" ||
+		manifest.ID!=id || manifest.Name!=name || (!isMakeHuman && !isSLBento) ||
 		manifest.BodyCompatibility.Policy!="exact-uv-match" {
-		return errors.New("Skin manifest or MakeHuman UV compatibility does not match")
+		return errors.New("Skin manifest or avatar UV compatibility does not match")
 	}
-	if manifest.Texture.Path!="textures/albedo.png" && manifest.Texture.Path!="textures/albedo.jpg" && manifest.Texture.Path!="textures/albedo.webp" {
-		return errors.New("unsupported Skin texture path")
+	if isMakeHuman && len(textures)!=1 {
+		return errors.New("MakeHuman Skin must contain exactly one texture")
 	}
-	if manifest.Texture.MimeType!=mimeType || manifest.Texture.Width<256 || manifest.Texture.Height<256 ||
+	primaryBytes, ok := textures[manifest.Texture.Path]
+	if !ok { return errors.New("unsupported or missing primary Skin texture path") }
+	expectedMime, ok := allowedSkinTextureMime(manifest.Texture.Path)
+	if !ok || manifest.Texture.MimeType!=mimeType || manifest.Texture.MimeType!=expectedMime ||
+		manifest.Texture.Width<256 || manifest.Texture.Height<256 ||
 		manifest.Texture.Width>8192 || manifest.Texture.Height>8192 ||
-		manifest.Texture.ByteSize!=int64(len(textureBytes)) || len(textureBytes)<1 ||
-		(manifest.Texture.MimeType=="image/png" && manifest.Texture.Path!="textures/albedo.png") ||
-		(manifest.Texture.MimeType=="image/jpeg" && manifest.Texture.Path!="textures/albedo.jpg") ||
-		(manifest.Texture.MimeType=="image/webp" && manifest.Texture.Path!="textures/albedo.webp") {
+		manifest.Texture.ByteSize!=int64(len(primaryBytes)) || len(primaryBytes)<1 {
 		return errors.New("Skin texture metadata does not match the stored texture")
 	}
 	return nil

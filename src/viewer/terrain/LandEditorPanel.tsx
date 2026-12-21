@@ -12,6 +12,9 @@ import {
 export interface LandEditorPanelProps {
   open: boolean;
   onClose: () => void;
+  onOpenAdvancedStudio: () => void;
+  ownerModeOnly?: boolean;
+  onExitOwnerMode?: () => void;
   editMode: boolean;
   dimmedWhileEditing?: boolean;
   onToggleEditMode: () => void;
@@ -25,6 +28,7 @@ export interface LandEditorPanelProps {
   onGeneratePreset: (preset: TerrainPreset, randomizeSeed?: boolean) => void;
   onExportHeightmap: () => void;
   onExportRawHeightmap: () => void;
+  onExportOpenSimHeightmap: () => void;
   onImportRawHeightmap: (file: File) => void;
   layers: TerrainTextureLayer[];
   elevationRanges: TerrainElevationRanges;
@@ -40,6 +44,11 @@ export interface LandEditorPanelProps {
   onSelectParcel: (id: string) => void;
   onUpdateParcel: (id: string, patch: Partial<LandParcel>) => void;
   onSubdivideSelectedParcel: () => void;
+  onJoinSelectedParcel: () => void;
+  onAddParcelAccess?: (parcelId: string, userId: string, accessType: "allow" | "ban", reason?: string) => void;
+  onRemoveParcelAccess?: (parcelId: string, userId: string) => void;
+  landSelectMode: boolean;
+  onToggleLandSelectMode: () => void;
   multiWater?: MultiWaterConfig;
   onUpdateMultiWater?: (next: MultiWaterConfig) => void;
 }
@@ -54,6 +63,7 @@ const TOOLS: Array<{ id: TerraformTool; label: string }> = [
 ];
 
 const PRESETS: Array<{ id: TerrainPreset; label: string }> = [
+  { id: "archipelago", label: "程序化群岛" },
   { id: "island", label: "热带海岛" },
   { id: "coastal-bay", label: "海湾悬崖" },
   { id: "alpine-valley", label: "高山河谷" },
@@ -63,6 +73,9 @@ const PRESETS: Array<{ id: TerrainPreset; label: string }> = [
 export function LandEditorPanel({
   open,
   onClose,
+  onOpenAdvancedStudio,
+  ownerModeOnly = false,
+  onExitOwnerMode,
   editMode,
   dimmedWhileEditing = false,
   onToggleEditMode,
@@ -76,6 +89,7 @@ export function LandEditorPanel({
   onGeneratePreset,
   onExportHeightmap,
   onExportRawHeightmap,
+  onExportOpenSimHeightmap,
   onImportRawHeightmap,
   layers,
   elevationRanges,
@@ -91,12 +105,19 @@ export function LandEditorPanel({
   onSelectParcel,
   onUpdateParcel,
   onSubdivideSelectedParcel,
+  onJoinSelectedParcel,
+  onAddParcelAccess,
+  onRemoveParcelAccess,
+  landSelectMode,
+  onToggleLandSelectMode,
   multiWater,
   onUpdateMultiWater,
 }: LandEditorPanelProps) {
   const [tab, setTab] = useState<"terrain" | "textures" | "parcel" | "water">("terrain");
   const uploadInputRefs = useRef<Array<HTMLInputElement | null>>([null, null, null, null]);
   const rawInputRef = useRef<HTMLInputElement | null>(null);
+  const [accessUserId, setAccessUserId] = useState("");
+  const [accessReason, setAccessReason] = useState("");
 
   if (!open) return null;
 
@@ -113,13 +134,21 @@ export function LandEditorPanel({
         pointerEvents: dimmedWhileEditing ? "none" : "auto",
         transition: "opacity 150ms ease",
       }}
-      aria-label="SL Land Generation, Ground Textures, and Terraforming Editor"
+      aria-label="Land Generation, Ground Textures, and Terraforming Editor"
     >
       <div className="avatar-panel-header">
-        <strong>{t("土地生成与编辑 (SL 模式)")}</strong>
-        <button type="button" className="filter" onClick={onClose} aria-label={t("Close land editor")}>
-          ×
-        </button>
+        <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <strong>{t("土地生成与编辑")}</strong>
+          {ownerModeOnly && <span className="muted" style={{ fontSize: 10 }}>🏡 土地拥有者 Creator 模式 · 仅管理当前土地</span>}
+        </div>
+        <div style={{ display: "flex", gap: 5 }}>
+          {ownerModeOnly && onExitOwnerMode && (
+            <button type="button" className="filter" onClick={onExitOwnerMode} style={{ fontSize: 10 }}>退出拥有者模式</button>
+          )}
+          <button type="button" className="filter" onClick={onClose} aria-label={t("Close land editor")}>
+            ×
+          </button>
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>
@@ -240,6 +269,14 @@ export function LandEditorPanel({
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="primary"
+              style={{ width: "100%", marginTop: 8, fontSize: 12 }}
+              onClick={onOpenAdvancedStudio}
+            >
+              打开高级土地编辑器（程序化群岛）
+            </button>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button
                 type="button"
@@ -255,12 +292,15 @@ export function LandEditorPanel({
             </div>
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
               <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportRawHeightmap}>
-                导出 RAW 地形...
+                导出 SL RAW
+              </button>
+              <button type="button" className="filter" style={{ flex: 1 }} onClick={onExportOpenSimHeightmap}>
+                导出 OpenSim R32
               </button>
               <input
                 ref={rawInputRef}
                 type="file"
-                accept=".raw,application/octet-stream"
+                accept=".raw,.r32,.f32,.ter,.png,.bmp,image/png,image/bmp,application/octet-stream"
                 style={{ display: "none" }}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -269,11 +309,11 @@ export function LandEditorPanel({
                 }}
               />
               <button type="button" className="filter" style={{ flex: 1 }} onClick={() => rawInputRef.current?.click()}>
-                上传 RAW 地形...
+                导入地形文件...
               </button>
             </div>
             <p className="muted" style={{ fontSize: 10, margin: "6px 0 0" }}>
-              SL RAW：256×256、16-bit little-endian。导入会替换当前地形高度。
+              支持 SL RAW（256×256、16-bit）、OpenSim .r32/.f32（little-endian float32）及 Terragen .ter、灰度 PNG/BMP。导入会替换当前地形高度。
             </p>
           </div>
         </>
@@ -453,6 +493,22 @@ export function LandEditorPanel({
                 {showParcels ? "显示中" : "已隐藏"}
               </button>
             </div>
+            <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+              <button
+                type="button"
+                className={landSelectMode ? "primary" : "filter"}
+                style={{ flex: 1, fontSize: 11 }}
+                onClick={onToggleLandSelectMode}
+              >
+                {landSelectMode ? "Select Land：拖拽框选中…" : "Select Land · 地块框选"}
+              </button>
+              <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={onJoinSelectedParcel}>
+                Join · 合并邻接地块
+              </button>
+            </div>
+            <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
+              框选会选中覆盖面积最大的现有地块；Join 仅合并整边相邻且所有者、权限和出售规则一致的地块。
+            </p>
           </div>
 
           <div className="avatar-panel-section">
@@ -487,6 +543,28 @@ export function LandEditorPanel({
                 onChange={(e) => onUpdateParcel(selectedParcel.id, { name: e.target.value })}
                 aria-label={t("Parcel name")}
               />
+              {!ownerModeOnly && (
+                <>
+                  <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>Parcel 使用者账户 UUID（仅 Region 管理者可分配）</label>
+                  <input
+                    key={"parcel-owner-" + selectedParcel.id}
+                    type="text"
+                    className="auth-input"
+                    defaultValue={selectedParcel.ownerUserId ?? ""}
+                    placeholder="输入 Imago 用户 UUID；留空表示未分配"
+                    aria-label="Parcel assigned user account UUID"
+                    onBlur={(e) => {
+                      const ownerUserId = e.currentTarget.value.trim();
+                      if (ownerUserId !== (selectedParcel.ownerUserId ?? "")) {
+                        onUpdateParcel(selectedParcel.id, { ownerUserId });
+                      }
+                    }}
+                  />
+                  <p className="muted" style={{ fontSize: 10, margin: "4px 0 8px" }}>
+                    分配后，该账户可管理本 Parcel 的地块属性和访问名单；Region 所有权及划区权仍属于 Region 创建者。
+                  </p>
+                </>
+              )}
               <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
                 <button
                   type="button"
@@ -503,6 +581,75 @@ export function LandEditorPanel({
                 <button type="button" className="filter" onClick={onSubdivideSelectedParcel}>
                   {t("一分为二 (Subdivide)")}
                 </button>
+              </div>
+              <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>自动返还物体（分钟，0 = 关闭）</label>
+              <input
+                type="number"
+                className="auth-input"
+                min={0}
+                max={43200}
+                step={1}
+                value={selectedParcel.autoReturnMinutes ?? 0}
+                onChange={(e) => onUpdateParcel(selectedParcel.id, { autoReturnMinutes: Math.max(0, Math.min(43200, Math.floor(Number(e.target.value) || 0))) })}
+                aria-label="Auto-return minutes"
+              />
+              <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>地块媒体 URL</label>
+              <input
+                type="url"
+                className="auth-input"
+                value={selectedParcel.mediaUrl ?? ""}
+                onChange={(e) => onUpdateParcel(selectedParcel.id, { mediaUrl: e.target.value })}
+                placeholder="https://example.com/media"
+                aria-label="Parcel media URL"
+              />
+              <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>地块音乐 / 声音流 URL</label>
+              <input
+                type="url"
+                className="auth-input"
+                value={selectedParcel.musicUrl ?? ""}
+                onChange={(e) => onUpdateParcel(selectedParcel.id, { musicUrl: e.target.value })}
+                placeholder="https://example.com/stream"
+                aria-label="Parcel music stream URL"
+              />
+              <div style={{ borderTop: "1px solid rgba(148,163,184,0.18)", marginTop: 10, paddingTop: 10 }}>
+                <p className="avatar-panel-label">访问白名单 / 封禁名单（使用账户 UUID）</p>
+                <input
+                  type="text"
+                  className="auth-input"
+                  value={accessUserId}
+                  onChange={(e) => setAccessUserId(e.target.value.trim())}
+                  placeholder="用户 UUID"
+                  aria-label="Parcel access user ID"
+                />
+                <input
+                  type="text"
+                  className="auth-input"
+                  style={{ marginTop: 5 }}
+                  value={accessReason}
+                  onChange={(e) => setAccessReason(e.target.value)}
+                  placeholder="备注（可选，最多 500 字）"
+                  aria-label="Parcel access reason"
+                />
+                <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                  <button type="button" className="filter" disabled={!onAddParcelAccess || !accessUserId} onClick={() => { onAddParcelAccess?.(selectedParcel.id, accessUserId, "allow", accessReason); }}>
+                    加入白名单
+                  </button>
+                  <button type="button" className="filter" disabled={!onAddParcelAccess || !accessUserId} onClick={() => { onAddParcelAccess?.(selectedParcel.id, accessUserId, "ban", accessReason); }}>
+                    封禁用户
+                  </button>
+                </div>
+                <div style={{ display: "grid", gap: 5, marginTop: 8 }}>
+                  {(selectedParcel.accessList ?? []).map((entry) => (
+                    <div key={entry.userId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 11 }}>
+                      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                        <strong>{entry.accessType === "allow" ? "允许" : "封禁"}</strong> · {entry.displayName || entry.userId}
+                        {entry.reason ? <span className="muted"> · {entry.reason}</span> : null}
+                      </span>
+                      <button type="button" className="filter" disabled={!onRemoveParcelAccess} onClick={() => onRemoveParcelAccess?.(selectedParcel.id, entry.userId)}>移除</button>
+                    </div>
+                  ))}
+                  {(selectedParcel.accessList ?? []).length === 0 && <p className="muted" style={{ fontSize: 11, margin: 0 }}>当前没有白名单或封禁记录。</p>}
+                </div>
               </div>
               <div className="avatar-chip-row">
                 {(

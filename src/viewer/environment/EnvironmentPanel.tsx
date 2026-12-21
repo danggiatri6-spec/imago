@@ -1,6 +1,8 @@
 import { t } from "../../i18n";
 import { useState } from "react";
 import type { WaterMode } from "../../types";
+import { EEPDayCycleEditor } from "./EEPDayCycleEditor";
+import type { EepEnvironmentAsset } from "./dayCycle";
 import {
   ENVIRONMENT_MOOD_PRESETS,
   kelvinToSunHex,
@@ -21,6 +23,8 @@ export interface EnvironmentPanelProps {
   onSaveCustomPreset: (name: string) => void;
   onApplyCustomPreset: (preset: SavedCustomEnvironmentPreset) => void;
   onDeleteCustomPreset: (id: string) => void;
+  scopeKey?: string;
+  onSaveSharedEnvironment?: (scope: "region" | "parcel", asset: EepEnvironmentAsset) => Promise<void>;
 }
 
 type TimeOfDayId = "morning" | "noon" | "afternoon" | "night";
@@ -149,6 +153,8 @@ export function EnvironmentPanel({
   onSaveCustomPreset,
   onApplyCustomPreset,
   onDeleteCustomPreset,
+  scopeKey = "current-world",
+  onSaveSharedEnvironment,
 }: EnvironmentPanelProps) {
   const [presetNameInput, setPresetNameInput] = useState("");
   const [hiddenClassicIds, setHiddenClassicIds] = useState<EnvironmentMoodId[]>(() => loadHiddenClassicPresetIds());
@@ -166,7 +172,7 @@ export function EnvironmentPanel({
         ? !env.sunEnabled
         : !sunEnabled;
 
-  const [activeCat, setActiveCat] = useState<"tod" | "sun" | "moon" | "weather" | "ocean" | "filter" | null>(null);
+  const [activeCat, setActiveCat] = useState<"daycycle" | "tod" | "sun" | "moon" | "weather" | "ocean" | "filter" | null>(null);
 
   if (!open) return null;
 
@@ -177,17 +183,18 @@ export function EnvironmentPanel({
   const activeTod = detectActiveTimeOfDay(env);
 
   const ringCats: Array<{
-    id: "tod" | "sun" | "moon" | "weather" | "ocean" | "filter";
+    id: "daycycle" | "tod" | "sun" | "moon" | "weather" | "ocean" | "filter";
     icon: string;
     label: string;
     angleDeg: number;
   }> = [
-    { id: "tod", icon: "🕒", label: "时段", angleDeg: -90 },
-    { id: "sun", icon: "☀️", label: "太阳", angleDeg: -30 },
-    { id: "weather", icon: "🌦️", label: "天气", angleDeg: 30 },
-    { id: "ocean", icon: "🌊", label: "海水", angleDeg: 90 },
-    { id: "moon", icon: "🌙", label: "星月", angleDeg: 150 },
-    { id: "filter", icon: "🎨", label: "氛围设置", angleDeg: 210 },
+    { id: "daycycle", icon: "⏱️", label: "EEP 昼夜", angleDeg: -90 },
+    { id: "tod", icon: "🕒", label: "时段", angleDeg: -38 },
+    { id: "sun", icon: "☀️", label: "太阳", angleDeg: 14 },
+    { id: "weather", icon: "🌦️", label: "天气", angleDeg: 66 },
+    { id: "ocean", icon: "🌊", label: "海水", angleDeg: 118 },
+    { id: "moon", icon: "🌙", label: "星月", angleDeg: 170 },
+    { id: "filter", icon: "🎨", label: "氛围设置", angleDeg: 222 },
   ];
   const ringRadius = 52;
 
@@ -307,6 +314,8 @@ export function EnvironmentPanel({
             fontSize: 12,
           }}
         >
+          {activeCat === "daycycle" && <EEPDayCycleEditor env={env} onUpdateEnv={onUpdateEnv} scopeKey={scopeKey} onSaveSharedEnvironment={onSaveSharedEnvironment} />}
+
           {activeCat === "tod" && (
             <>
               <div style={{ fontWeight: 700, fontSize: 12, color: "#67e8f9" }}>🕒 时段切换</div>

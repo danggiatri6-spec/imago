@@ -1,4 +1,6 @@
 import { t } from "../i18n";
+import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
+import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
@@ -69,6 +71,7 @@ import {
   parseSlChannelCommand,
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
+import { getCopyableObjectInventoryItems } from "./social/objectInventory";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -148,6 +151,7 @@ import {
   saveEnvironmentPresetsToStorage,
 } from "./environment/environmentConfig";
 import { EnvironmentPanel } from "./environment/EnvironmentPanel";
+import { interpolateDayCycle, parseEepAsset, resolveSharedEnvironment, type EepEnvironmentAsset } from "./environment/dayCycle";
 import { SHARED_WET_UNIFORMS } from "./environment/wetSurfaceMaterial";
 import { SkyAtmosphere } from "./environment/SkyAtmosphere";
 import { WATER_MODE_PRESETS } from "./environment/waterConfig";
@@ -168,7 +172,11 @@ import {
 } from "./runtime/quality";
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
+import { TerrainStudioModal } from "./terrain/TerrainStudioModal";
+import { addParcelAccessEntry, bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, removeParcelAccessEntry, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
+import { fetchRegionEnvironment, updateRegionSettings } from "../services/regionEstateApi";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
+import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -187,8 +195,10 @@ import {
   createSandboxParcel,
   createDefaultParcels,
   generateTerrainHeightfield,
+  mergeAdjacentParcels,
   type LandParcel,
   sampleTerrainHeight,
+  resampleTerrainHeightfield,
   snapToSlParcelGrid,
   TERRAIN_RESOLUTION,
   TERRAIN_SIZE,
@@ -447,6 +457,29 @@ export function ViewerRuntime({
     waterLevelY: manifest.water?.levelY ?? DEFAULT_ENVIRONMENT_SETTINGS.waterLevelY,
     ...(initialPrefs?.envSettingsByWorld?.[worldId] ?? (worldId.startsWith("sim-") ? {} : (initialPrefs?.envSettings ?? {}))),
   }));
+  const [regionSharedEnvironment, setRegionSharedEnvironment] = useState<EepEnvironmentAsset | null>(null);
+  useEffect(() => {
+    let active = true;
+    setRegionSharedEnvironment(null);
+    if (!isCloudSpaceId(worldId)) return () => { active = false; };
+    void fetchRegionEnvironment(worldId).then((raw) => {
+      if (!active || !raw.format) return;
+      try {
+        const asset = parseEepAsset(raw);
+        setRegionSharedEnvironment(asset);
+        const now = new Date();
+        const currentMinute = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
+        setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, currentMinute) }));
+      } catch {
+        // Older Region settings without an Imago EEP asset are ignored.
+      }
+    }).catch(() => {
+      // Offline or unpublished Space: keep the local environment.
+    });
+    return () => { active = false; };
+  }, [worldId]);
+
+  const waterModeBeforeHideRef = useRef<EnvironmentSettings["waterMode"]>(manifest.water?.mode ?? "ocean");
   const [envPanelOpen, setEnvPanelOpen] = useState(false);
   const [customEnvPresets, setCustomEnvPresets] = useState<SavedCustomEnvironmentPreset[]>(
     loadSavedEnvironmentPresets,
@@ -462,6 +495,19 @@ export function ViewerRuntime({
   const [flycamSpeed, setFlycamSpeed] = useState(initialPrefs?.flycamSpeed ?? 9.0);
   const [flycamSmoothing, setFlycamSmoothing] = useState(initialPrefs?.flycamSmoothing ?? 0.65);
   const [cameraPanelOpen, setCameraPanelOpen] = useState(false);
+  useEffect(() => {
+    const toggleCameraPanel = () => setCameraPanelOpen((open) => !open);
+    const resetCameraView = () => {
+      setSlCameraMode("follow");
+      setFollowPreset("rear");
+    };
+    window.addEventListener("imago:toggle-camera-panel", toggleCameraPanel);
+    window.addEventListener("imago:reset-camera-view", resetCameraView);
+    return () => {
+      window.removeEventListener("imago:toggle-camera-panel", toggleCameraPanel);
+      window.removeEventListener("imago:reset-camera-view", resetCameraView);
+    };
+  }, []);
 
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>(loadSavedQualityPreset);
   const [autoQualityAdapt] = useState<boolean>(true);
@@ -488,6 +534,14 @@ export function ViewerRuntime({
           ? "skybox-cloud"
           : null;
   const resolvedSpawnPoint = useMemo(() => {
+    // Deep-linked coordinates (?region=...&x=...&y=...&z=...) take priority over saved pose
+    // so players land directly in front of the shared item/location on first load.
+    if (typeof window !== "undefined" && window.location.search) {
+      const target = parseInRealmLocationParams(window.location.search);
+      if (target) {
+        return { x: target.x - 128, y: target.z - 24, z: target.y - 128 };
+      }
+    }
     const savedPose = initialPrefs?.lastAvatarPosByWorld?.[initialAvatarLocationKey];
     if (
       savedPose &&
@@ -524,8 +578,10 @@ export function ViewerRuntime({
   );
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [creatorPanelOpen, setCreatorPanelOpen] = useState(false);
+  const [landOwnerCreatorModeActive, setLandOwnerCreatorModeActive] = useState(false);
   const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
   const [uploadRequest, setUploadRequest] = useState(0);
+  const [inventoryRequest, setInventoryRequest] = useState(0);
   const [inRealmControlOpen, setInRealmControlOpen] = useState(false);
   const [inRealmActive, setInRealmActive] = useState(true);
   const [foamScale, setFoamScale] = useState(1.25);
@@ -609,6 +665,16 @@ export function ViewerRuntime({
   const [worldVisibility] = useState<WorldVisibility>(() =>
     typeof window === "undefined" ? "public" : loadSyncedWorldVisibility(title),
   );
+
+  // Scene owners who enter the scoped Land Owner Creator Mode receive land tools only.
+  const currentSceneRecord = useMemo(
+    () => loadCustomSims().find((sim) => sim.id === worldId || `sim-${sim.id}` === worldId || sim.slug === worldId || `sim-${sim.slug}` === worldId) ?? null,
+    [worldId],
+  );
+  const isCurrentSceneOwner = Boolean(
+    currentSceneRecord && canManageScene(currentSceneRecord, trustedSession?.userId ?? sessionUserId, trustedSession?.role ?? null),
+  );
+  const canEditLand = showroomPerms.allowTerraform || (isCurrentSceneOwner && landOwnerCreatorModeActive);
   const [multiplayerEnabled, setMultiplayerEnabled] = useState(
     initialPrefs?.multiplayerEnabled ?? true,
   );
@@ -957,6 +1023,7 @@ export function ViewerRuntime({
   ];
   });
   const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const [panoramaZoomRequest, setPanoramaZoomRequest] = useState<{ factor: number; resetPos?: { x: number; y: number; z: number }; nonce: number } | null>(null);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
@@ -971,6 +1038,7 @@ export function ViewerRuntime({
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
   const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
   lslPlacedObjectsRef.current = placedObjects;
+  const previousLslObjectIdsRef = useRef(new Set(placedObjects.map((object) => object.instanceId)));
   const lslHostRef = useRef<LslHostManager | null>(null);
   if (!lslHostRef.current) {
     lslHostRef.current = new LslHostManager({
@@ -1034,6 +1102,46 @@ export function ViewerRuntime({
     });
   }
   useEffect(() => {
+    for (const object of lslPlacedObjectsRef.current) {
+      for (const entry of object.inventoryItems ?? []) {
+        if (entry.kind !== "script" || entry.language !== "lsl" || !entry.running) continue;
+        try {
+          lslHostRef.current?.registerScript(`${object.instanceId}:${entry.id}`, object.instanceId, entry.source ?? "");
+        } catch (error) {
+          console.warn("Could not restore LSL script", entry.name, error);
+        }
+      }
+    }
+  }, []);
+  useEffect(() => {
+    const host = lslHostRef.current;
+    if (!host) return;
+    const currentIds = new Set(placedObjects.map((object) => object.instanceId));
+    for (const previousId of previousLslObjectIdsRef.current) {
+      if (currentIds.has(previousId)) continue;
+      for (const instance of host.getScriptsForObject(previousId)) host.unregisterScript(instance.scriptId);
+    }
+    for (const object of placedObjects) {
+      const activeScripts = (object.inventoryItems ?? [])
+        .filter((entry) => entry.kind === "script" && entry.language === "lsl" && entry.running);
+      const activeScriptIds = new Set(activeScripts.map((entry) => `${object.instanceId}:${entry.id}`));
+      for (const entry of activeScripts) {
+        const scriptId = `${object.instanceId}:${entry.id}`;
+        if (host.getScript(scriptId)) continue;
+        try {
+          host.registerScript(scriptId, object.instanceId, entry.source ?? "");
+        } catch (error) {
+          console.warn("Could not restore LSL inventory script", entry.name, error);
+        }
+      }
+      for (const instance of host.getScriptsForObject(object.instanceId)) {
+        if (!activeScriptIds.has(instance.scriptId)) host.unregisterScript(instance.scriptId);
+      }
+    }
+    previousLslObjectIdsRef.current = currentIds;
+  }, [placedObjects]);
+
+  useEffect(() => {
     return () => {
       lslHostRef.current?.dispose();
     };
@@ -1053,7 +1161,17 @@ export function ViewerRuntime({
     z: number;
     yaw?: number;
     nonce: number;
-  } | null>(null);
+  } | null>(() => {
+    if (typeof window === "undefined" || !window.location.search) return null;
+    const target = parseInRealmLocationParams(window.location.search);
+    if (!target || typeof target.yaw !== "number") return null;
+    return {
+      x: target.x - 128,
+      z: target.y - 128,
+      yaw: target.yaw,
+      nonce: 1,
+    };
+  });
 
   // Three-Tier Space Teleport (Room / Town / Private Land) + Interactive Mirror + 5-Tier Privacy & Safety Shield
   const [spacePanelOpen, setSpacePanelOpen] = useState(false);
@@ -1341,7 +1459,9 @@ export function ViewerRuntime({
 
   // SL-Style Land Generation, 4-Layer Ground Textures, Terraforming & Parcel Editing state
   const [landPanelOpen, setLandPanelOpen] = useState(false);
+  const [terrainStudioOpen, setTerrainStudioOpen] = useState(false);
   const [landEditMode, setLandEditMode] = useState(false);
+  const [landSelectMode, setLandSelectMode] = useState(false);
   const landEditModeRef = useRef(false);
   landEditModeRef.current = landEditMode;
   const pureChatModeRef = useRef(false);
@@ -1377,6 +1497,40 @@ export function ViewerRuntime({
   const [selectedParcelId, setSelectedParcelId] = useState<string | null>(() =>
     initialSpaceTier === "sandbox" ? "parcel-sandbox" : initialSpaceTier === "anna" ? "parcel-anna" : "parcel-harbor-plaza",
   );
+  const [cloudParcelsReady, setCloudParcelsReady] = useState(false);
+  const parcelSaveQueuesRef = useRef(new Map<string, Promise<void>>());
+
+  useEffect(() => {
+    let lastParcelId: string | null | undefined;
+    let lastMinute = -1;
+    const applyCurrentSharedEnvironment = () => {
+      const position = avatarPosRef.current;
+      const parcel = parcels.find((item) =>
+        position.x >= item.minX && position.x <= item.maxX &&
+        position.z >= item.minZ && position.z <= item.maxZ
+      );
+      const parcelId = parcel?.id ?? null;
+      const now = new Date();
+      const minute = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
+      const tick = now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds();
+      if (parcelId === lastParcelId && tick === lastMinute) return;
+      lastParcelId = parcelId;
+      lastMinute = tick;
+      const raw = parcel?.environment;
+      try {
+        const asset = resolveSharedEnvironment(raw, regionSharedEnvironment);
+        if (!asset) return;
+        setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, minute) }));
+      } catch {
+        // Invalid/legacy Parcel metadata must not interrupt the local environment.
+      }
+    };
+    applyCurrentSharedEnvironment();
+    const timer = window.setInterval(applyCurrentSharedEnvironment, 1000);
+    return () => window.clearInterval(timer);
+  }, [parcels, regionSharedEnvironment]);
+
+
 
   const initialHeights = useMemo(
     () =>
@@ -1416,6 +1570,48 @@ export function ViewerRuntime({
 
   const activeTerrainSize = spaceTier === "sandbox" ? SANDBOX_TERRAIN_SIZE : spaceTier === "anna" ? ANNA_TERRAIN_SIZE : TERRAIN_SIZE;
   const activeWaterSize = spaceTier === "sandbox" ? SANDBOX_OCEAN_SIZE : spaceTier === "anna" ? ANNA_OCEAN_SIZE : TERRAIN_SIZE;
+  useEffect(() => {
+    let active = true;
+    setCloudParcelsReady(false);
+    const fallbackParcels = initialSpaceTier === "sandbox"
+      ? [createSandboxParcel()]
+      : initialSpaceTier === "anna"
+        ? [createAnnaParcel()]
+        : createDefaultParcels();
+    setParcels(fallbackParcels);
+    setSelectedParcelId(fallbackParcels[0]?.id ?? null);
+    if (!isCloudSpaceId(worldId)) return () => { active = false; };
+    void (async () => {
+      try {
+        let result = await listSpaceParcels(worldId);
+        if (!active) return;
+        if (result.parcels.length === 0 && result.regionSizeM === 0 && initialCreatorMode) {
+          const seedParcels = initialSpaceTier === "sandbox"
+            ? [createSandboxParcel()]
+            : initialSpaceTier === "anna"
+              ? [createAnnaParcel()]
+              : createDefaultParcels();
+          result = await bootstrapSpaceParcels(worldId, activeTerrainSize, seedParcels);
+        }
+        if (!active) return;
+        if (result.regionSizeM > 0 && result.regionSizeM !== activeTerrainSize) {
+          setInteractionNotice(`云端地块尺寸为 ${result.regionSizeM}m，当前场景尺寸为 ${activeTerrainSize}m；为避免地块坐标错位，已暂停云端地块编辑。`);
+          return;
+        }
+        if (result.parcels.length > 0) {
+          setParcels(result.parcels);
+          setSelectedParcelId((current) => result.parcels.some((parcel) => parcel.id === current) ? current : result.parcels[0].id);
+          setCloudParcelsReady(true);
+          setInteractionNotice("已从云端载入持久化土地与地块设置。");
+        }
+      } catch (error) {
+        if (!active) return;
+        if (initialCreatorMode) setInteractionNotice(error instanceof Error ? `云端地块载入失败：${error.message}` : "云端地块载入失败。");
+      }
+    })();
+    return () => { active = false; };
+  }, [worldId, initialCreatorMode, initialSpaceTier, activeTerrainSize]);
+
   const isPonlaiScene = scenePreset === "ponlai" || worldId === "sim-ponlai";
   const isPonlaiSceneRef = useRef(isPonlaiScene);
   isPonlaiSceneRef.current = isPonlaiScene;
@@ -1528,6 +1724,192 @@ export function ViewerRuntime({
     });
   }, []);
 
+  const handleSaveSharedEnvironment = useCallback(async (
+    scope: "region" | "parcel",
+    asset: EepEnvironmentAsset,
+  ) => {
+    if (!isCloudSpaceId(worldId)) {
+      throw new Error("共享 EEP 环境需要已部署的云端 Space。");
+    }
+    const serialized = asset as unknown as Record<string, unknown>;
+    if (scope === "region") {
+      await updateRegionSettings(worldId, { environment: serialized });
+      setRegionSharedEnvironment(asset);
+      setInteractionNotice("已将 EEP 环境保存到云端 Region；进入该 Space 的访客会读取此环境。");
+      return;
+    }
+    if (!cloudParcelsReady) throw new Error("云端 Parcel 尚未载入，暂时不能发布地块环境。");
+    const position = avatarPosRef.current;
+    const parcel = parcels.find((item) =>
+      position.x >= item.minX && position.x <= item.maxX &&
+      position.z >= item.minZ && position.z <= item.maxZ
+    );
+    if (!parcel) throw new Error("当前角色不在任何 Parcel 边界内，无法发布地块环境。");
+    await updateSpaceParcel(worldId, parcel.id, { environment: serialized });
+    setParcels((prev) => prev.map((item) => item.id === parcel.id ? { ...item, environment: serialized } : item));
+    setInteractionNotice(`已将 EEP 环境保存到 Parcel「${parcel.name}」。`);
+  }, [worldId, cloudParcelsReady, parcels]);
+
+  const captureDepthMap = useCallback(async (): Promise<{ width: number; height: number; data: Uint8Array }> => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!renderer || !scene || !camera) throw new Error("3D 场景尚未就绪，无法生成深度图");
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const width = Math.max(1, Math.floor(size.x));
+    const height = Math.max(1, Math.floor(size.y));
+    const target = new THREE.WebGLRenderTarget(width, height, {
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide });
+    const previousTarget = renderer.getRenderTarget();
+    const previousOverride = scene.overrideMaterial;
+    const previousClearColor = renderer.getClearColor(new THREE.Color()).clone();
+    const previousClearAlpha = renderer.getClearAlpha();
+    try {
+      scene.overrideMaterial = depthMaterial;
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0xffffff, 1);
+      renderer.clear(true, true, true);
+      renderer.render(scene, camera);
+      const rgba = new Uint8Array(width * height * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, rgba);
+      const data = new Uint8Array(width * height);
+      for (let i = 0; i < data.length; i += 1) data[i] = rgba[i * 4];
+      return { width, height, data };
+    } finally {
+      scene.overrideMaterial = previousOverride;
+      renderer.setRenderTarget(previousTarget);
+      renderer.setClearColor(previousClearColor, previousClearAlpha);
+      target.dispose();
+      depthMaterial.dispose();
+    }
+  }, []);
+
+  const captureHighResolution = useCallback(async (width: number, height: number): Promise<Blob> => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!renderer || !scene || !camera) throw new Error("3D 场景尚未就绪，无法高清渲染");
+    const target = new THREE.WebGLRenderTarget(width, height, {
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: true,
+      stencilBuffer: false,
+    });
+    target.texture.colorSpace = THREE.SRGBColorSpace;
+    const previousTarget = renderer.getRenderTarget();
+    const previousViewport = renderer.getViewport(new THREE.Vector4());
+    const previousAspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : null;
+    try {
+      if (camera instanceof THREE.PerspectiveCamera) {
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+      renderer.setRenderTarget(target);
+      renderer.clear(true, true, true);
+      renderer.render(scene, camera);
+      const pixels = new Uint8Array(width * height * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("无法创建高清快照画布");
+      const image = context.createImageData(width, height);
+      for (let y = 0; y < height; y += 1) {
+        const sourceStart = (height - 1 - y) * width * 4;
+        image.data.set(pixels.subarray(sourceStart, sourceStart + width * 4), y * width * 4);
+      }
+      context.putImageData(image, 0, 0);
+      return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("高清 PNG 编码失败")), "image/png"));
+    } finally {
+      if (camera instanceof THREE.PerspectiveCamera && previousAspect !== null) {
+        camera.aspect = previousAspect;
+        camera.updateProjectionMatrix();
+      }
+      renderer.setRenderTarget(previousTarget);
+      renderer.setViewport(previousViewport);
+      target.dispose();
+    }
+  }, []);
+
+  const captureEquirectangularPanorama = useCallback(async (faceSize: number): Promise<Blob> => {
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const sourceCamera = cameraRef.current;
+    if (!renderer || !scene || !sourceCamera) throw new Error("3D 场景尚未就绪，无法拍摄全景");
+    const size = Math.max(256, Math.min(2048, Math.floor(faceSize)));
+    const near = sourceCamera instanceof THREE.PerspectiveCamera ? sourceCamera.near : 0.1;
+    const far = sourceCamera instanceof THREE.PerspectiveCamera ? sourceCamera.far : 6000;
+    const cubeTarget = new THREE.WebGLCubeRenderTarget(size, {
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      generateMipmaps: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
+    const cubeCamera = new THREE.CubeCamera(near, far, cubeTarget);
+    sourceCamera.getWorldPosition(cubeCamera.position);
+    sourceCamera.getWorldQuaternion(cubeCamera.quaternion);
+    cubeCamera.updateMatrixWorld(true);
+    const faces = Array.from({ length: 6 }, () => new Uint8Array(size * size * 4));
+    try {
+      cubeCamera.update(renderer, scene);
+      for (let face = 0; face < 6; face += 1) {
+        renderer.readRenderTargetPixels(cubeTarget, 0, 0, size, size, faces[face], face);
+      }
+      const width = size * 2;
+      const height = size;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("无法创建全景图画布");
+      const output = context.createImageData(width, height);
+      for (let y = 0; y < height; y += 1) {
+        const latitude = Math.PI * (0.5 - (y + 0.5) / height);
+        const cosLat = Math.cos(latitude);
+        for (let x = 0; x < width; x += 1) {
+          const longitude = 2 * Math.PI * ((x + 0.5) / width - 0.5);
+          const dx = Math.sin(longitude) * cosLat;
+          const dy = Math.sin(latitude);
+          const dz = Math.cos(longitude) * cosLat;
+          const ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+          let face = 0, sc = 0, tc = 0, major = 1;
+          if (ax >= ay && ax >= az) {
+            major = ax;
+            if (dx >= 0) { face = 0; sc = -dz; tc = -dy; }
+            else { face = 1; sc = dz; tc = -dy; }
+          } else if (ay >= ax && ay >= az) {
+            major = ay;
+            if (dy >= 0) { face = 2; sc = dx; tc = dz; }
+            else { face = 3; sc = dx; tc = -dz; }
+          } else {
+            major = az;
+            if (dz >= 0) { face = 4; sc = dx; tc = -dy; }
+            else { face = 5; sc = -dx; tc = -dy; }
+          }
+          const u = Math.max(0, Math.min(size - 1, Math.floor(((sc / major + 1) * 0.5) * size)));
+          const v = Math.max(0, Math.min(size - 1, Math.floor((1 - (tc / major + 1) * 0.5) * size)));
+          const source = (v * size + u) * 4;
+          const destination = (y * width + x) * 4;
+          output.data[destination] = faces[face][source];
+          output.data[destination + 1] = faces[face][source + 1];
+          output.data[destination + 2] = faces[face][source + 2];
+          output.data[destination + 3] = 255;
+        }
+      }
+      context.putImageData(output, 0, 0);
+      return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("全景图编码失败")), "image/jpeg", 0.94));
+    } finally {
+      cubeTarget.dispose();
+    }
+  }, []);
+
   const handleGenerateTerrain = useCallback(
     (nextPreset: TerrainPreset, randomizeSeed = false, sizeOverride?: number) => {
       const nextSeed = randomizeSeed ? Math.floor(Math.random() * 99999) : terrainSeed;
@@ -1607,22 +1989,49 @@ export function ViewerRuntime({
     }
   }, []);
 
+  const handleExportOpenSimHeightmap = useCallback(() => {
+    try {
+      const raw = encodeOpenSimFloatHeightmap(heightsRef.current, TERRAIN_RESOLUTION, 256);
+      const blob = new Blob([raw], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "terrain-256x256.r32";
+      a.click();
+      URL.revokeObjectURL(url);
+      setInteractionNotice("已导出 OpenSim R32 地形（256×256，float32 little-endian）。");
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? error.message : "OpenSim R32 导出失败");
+    }
+  }, []);
+
   const handleImportRawHeightmap = useCallback(async (file: File) => {
-    if (!showroomStore.getState().permissions.allowTerraform) {
+    if (!canEditLand) {
       setInteractionNotice("🔒 当前角色没有地形编辑权限");
       return;
     }
     try {
-      const buffer = await file.arrayBuffer();
-      const imported = decodeSlRawHeightmap(buffer, TERRAIN_RESOLUTION, SL_RAW_TERRAIN_RESOLUTION);
+      const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+      let imported: Float32Array;
+      if (extension === "raw") {
+        imported = decodeSlRawHeightmap(await file.arrayBuffer(), TERRAIN_RESOLUTION, SL_RAW_TERRAIN_RESOLUTION);
+      } else if (extension === "r32" || extension === "f32") {
+        imported = decodeOpenSimFloatHeightmap(await file.arrayBuffer(), TERRAIN_RESOLUTION);
+      } else if (extension === "png" || extension === "bmp") {
+        imported = await decodeImageHeightmap(file, TERRAIN_RESOLUTION);
+      } else if (extension === "ter") {
+        imported = decodeTerragenHeightmap(await file.arrayBuffer(), TERRAIN_RESOLUTION);
+      } else {
+        throw new Error("不支持的地形文件格式。");
+      }
       heightsRef.current = imported;
       baseHeightsRef.current = new Float32Array(imported);
       setTerrainRevision((revision) => revision + 1);
-      setInteractionNotice(`已导入 RAW 地形：${file.name}（256×256 → 当前地形分辨率）`);
+      setInteractionNotice(`已导入 ${extension.toUpperCase()} 地形：${file.name}（已重采样至当前地形分辨率）`);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导入失败");
     }
-  }, []);
+  }, [canEditLand]);
 
   const handleExportHeightmap = useCallback(() => {
     const payload = {
@@ -1653,44 +2062,110 @@ export function ViewerRuntime({
   }, [terrainPreset, terrainSeed, envSettings, elevationRanges, terrainLayers, parcels]);
 
   const handleUpdateParcel = useCallback((id: string, patch: Partial<LandParcel>) => {
-    setParcels((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-  }, []);
+    setParcels((prev) => prev.map((parcel) => parcel.id === id ? { ...parcel, ...patch } : parcel));
+    if (!cloudParcelsReady || !isCloudSpaceId(worldId)) return;
+    const previous = parcelSaveQueuesRef.current.get(id) ?? Promise.resolve();
+    const queued = previous.catch(() => undefined).then(async () => {
+      await updateSpaceParcel(worldId, id, patch);
+    });
+    parcelSaveQueuesRef.current.set(id, queued);
+    void queued.then(() => {
+      if (parcelSaveQueuesRef.current.get(id) === queued) setInteractionNotice("地块更改已保存到云端。");
+    }).catch((error) => {
+      if (parcelSaveQueuesRef.current.get(id) === queued) setInteractionNotice(error instanceof Error ? `地块保存失败（本地更改仍保留）：${error.message}` : "地块保存失败，本地更改仍保留。");
+    }).finally(() => {
+      if (parcelSaveQueuesRef.current.get(id) === queued) parcelSaveQueuesRef.current.delete(id);
+    });
+  }, [cloudParcelsReady, worldId]);
+
+  const handleJoinSelectedParcel = useCallback(() => {
+    const target = parcels.find((parcel) => parcel.id === selectedParcelId);
+    if (!target) { setInteractionNotice("请先选择要合并的地块。"); return; }
+    const candidate = parcels.find((parcel) => parcel.id !== target.id && mergeAdjacentParcels(target, parcel));
+    if (!candidate) { setInteractionNotice("没有可合并的整边相邻地块。只有所有者、权限和出售规则一致的地块才能合并。"); return; }
+    if (cloudParcelsReady && isCloudSpaceId(worldId)) {
+      void joinSpaceParcels(worldId, target.id, candidate.id).then((result) => {
+        setParcels(result.parcels);
+        setSelectedParcelId(target.id);
+        setInteractionNotice(`已在云端合并「${candidate.name}」。`);
+      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块合并失败：${error.message}` : "地块合并失败。"));
+      return;
+    }
+    const merged = mergeAdjacentParcels(target, candidate);
+    if (!merged) return;
+    setParcels((prev) => prev.filter((parcel) => parcel.id !== candidate.id).map((parcel) => parcel.id === target.id ? merged : parcel));
+    setInteractionNotice(`已合并地块「${candidate.name}」，新面积 ${(merged.maxX - merged.minX) * (merged.maxZ - merged.minZ)} m²。`);
+  }, [selectedParcelId, parcels, cloudParcelsReady, worldId]);
+
+  const handleAddParcelAccess = useCallback((parcelId: string, userId: string, accessType: "allow" | "ban", reason = "") => {
+    if (!cloudParcelsReady || !isCloudSpaceId(worldId)) {
+      setInteractionNotice("白名单和封禁列表需要已部署并完成云端初始化的 Space。");
+      return;
+    }
+    void addParcelAccessEntry(worldId, parcelId, userId, accessType, reason).then((result) => {
+      setParcels(result.parcels);
+      setInteractionNotice(accessType === "allow" ? "已更新地块访问白名单。" : "已更新地块封禁名单。");
+    }).catch((error) => setInteractionNotice(error instanceof Error ? `访问列表更新失败：${error.message}` : "访问列表更新失败。"));
+  }, [cloudParcelsReady, worldId]);
+
+  const handleRemoveParcelAccess = useCallback((parcelId: string, userId: string) => {
+    if (!cloudParcelsReady || !isCloudSpaceId(worldId)) {
+      setInteractionNotice("白名单和封禁列表需要已部署并完成云端初始化的 Space。");
+      return;
+    }
+    void removeParcelAccessEntry(worldId, parcelId, userId).then((result) => {
+      setParcels(result.parcels);
+      setInteractionNotice("已移除地块访问列表记录。");
+    }).catch((error) => setInteractionNotice(error instanceof Error ? `访问列表更新失败：${error.message}` : "访问列表更新失败。"));
+  }, [cloudParcelsReady, worldId]);
+
+  const handleSelectLandArea = useCallback((bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
+    const candidates = parcels.map((parcel) => {
+      const width = Math.max(0, Math.min(bounds.maxX, parcel.maxX) - Math.max(bounds.minX, parcel.minX));
+      const depth = Math.max(0, Math.min(bounds.maxZ, parcel.maxZ) - Math.max(bounds.minZ, parcel.minZ));
+      return { parcel, overlap: width * depth };
+    }).filter((entry) => entry.overlap > 0).sort((a, b) => b.overlap - a.overlap);
+    setLandSelectMode(false);
+    if (candidates.length === 0) {
+      setInteractionNotice("框选区域没有覆盖现有地块。");
+      return;
+    }
+    setSelectedParcelId(candidates[0].parcel.id);
+    setShowParcels(true);
+    setInteractionNotice(`已选择地块「${candidates[0].parcel.name}」（框选重叠面积最大）。`);
+  }, [parcels]);
 
   const handleSubdivideSelectedParcel = useCallback(() => {
-    setParcels((prev) => {
-      const target = prev.find((p) => p.id === selectedParcelId) ?? prev[0];
-      if (!target) return prev;
-      const width = target.maxX - target.minX;
-      const depth = target.maxZ - target.minZ;
-      if (width < 8 && depth < 8) {
-        setInteractionNotice("地块已达到 SL 最小 4m×4m 分割粒度");
-        return prev;
-      }
-      const nextId = `parcel-${Date.now().toString(36)}`;
-      if (width >= depth) {
-        const midX = snapToSlParcelGrid((target.minX + target.maxX) * 0.5);
-        const first: LandParcel = { ...target, maxX: midX };
-        const second: LandParcel = {
-          ...target,
-          id: nextId,
-          name: `${target.name} (East)`,
-          minX: midX,
-        };
-        setSelectedParcelId(nextId);
-        return [...prev.filter((p) => p.id !== target.id), first, second];
-      }
-      const midZ = snapToSlParcelGrid((target.minZ + target.maxZ) * 0.5);
-      const first: LandParcel = { ...target, maxZ: midZ };
-      const second: LandParcel = {
-        ...target,
-        id: nextId,
-        name: `${target.name} (South)`,
-        minZ: midZ,
-      };
+    const target = parcels.find((parcel) => parcel.id === selectedParcelId) ?? parcels[0];
+    if (!target) return;
+    const width = target.maxX - target.minX;
+    const depth = target.maxZ - target.minZ;
+    if (width < 8 && depth < 8) { setInteractionNotice("地块已达到 SL 最小 4m×4m 分割粒度"); return; }
+    if (cloudParcelsReady && isCloudSpaceId(worldId)) {
+      const existingIds = new Set(parcels.map((parcel) => parcel.id));
+      void subdivideSpaceParcel(worldId, target.id).then((result) => {
+        const created = result.parcels.find((parcel) => !existingIds.has(parcel.id));
+        setParcels(result.parcels);
+        if (created) setSelectedParcelId(created.id);
+        setInteractionNotice("地块已拆分并保存到云端。");
+      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块拆分失败：${error.message}` : "地块拆分失败。"));
+      return;
+    }
+    const nextId = `parcel-${Date.now().toString(36)}`;
+    if (width >= depth) {
+      const midX = snapToSlParcelGrid((target.minX + target.maxX) * 0.5);
+      const first: LandParcel = { ...target, maxX: midX };
+      const second: LandParcel = { ...target, id: nextId, name: `${target.name} (East)`, minX: midX };
       setSelectedParcelId(nextId);
-      return [...prev.filter((p) => p.id !== target.id), first, second];
-    });
-  }, [selectedParcelId]);
+      setParcels((prev) => [...prev.filter((parcel) => parcel.id !== target.id), first, second]);
+      return;
+    }
+    const midZ = snapToSlParcelGrid((target.minZ + target.maxZ) * 0.5);
+    const first: LandParcel = { ...target, maxZ: midZ };
+    const second: LandParcel = { ...target, id: nextId, name: `${target.name} (South)`, minZ: midZ };
+    setSelectedParcelId(nextId);
+    setParcels((prev) => [...prev.filter((parcel) => parcel.id !== target.id), first, second]);
+  }, [selectedParcelId, parcels, cloudParcelsReady, worldId]);
 
   useEffect(() => {
     if (defaultVrmUrl && !blobUrlRef.current) {
@@ -2217,47 +2692,64 @@ export function ViewerRuntime({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleUndo, handleRedo]);
 
-  // Hold Ctrl to temporarily switch the selected build object to rotate mode.
-  // Releasing Ctrl restores the user's previous gizmo tool.
-  const gizmoModeBeforeCtrlRef = useRef<SlGizmoMode | null>(null);
+  // SL build modifiers: Ctrl temporarily rotates; Ctrl+Shift temporarily scales.
+  // The previous tool is restored when modifiers are released or the window loses focus.
+  const gizmoModeBeforeModifierRef = useRef<SlGizmoMode | null>(null);
   const currentGizmoModeRef = useRef(slGizmoMode);
   currentGizmoModeRef.current = slGizmoMode;
   useEffect(() => {
-    const canRotateSelection = () =>
-      buildFloaterOpen && objectEditMode === "sl" && !topDownBuildActive && Boolean(selectedObjectId);
-
-    const handleCtrlDown = (event: KeyboardEvent) => {
-      if (event.key !== "Control" || event.repeat || !canRotateSelection()) return;
+    const canModify = () => buildFloaterOpen && objectEditMode === "sl" &&
+      !topDownBuildActive && Boolean(selectedObjectId) && !isGizmoDragging;
+    const typing = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-      if (gizmoModeBeforeCtrlRef.current === null) {
-        gizmoModeBeforeCtrlRef.current = currentGizmoModeRef.current;
+      return Boolean(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable));
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!canModify() || typing(event)) return;
+      if (event.key === "Control" || event.key === "Shift") {
+        if (event.ctrlKey && event.shiftKey) {
+          if (gizmoModeBeforeModifierRef.current === null) gizmoModeBeforeModifierRef.current = currentGizmoModeRef.current;
+          setSlGizmoMode("scale");
+        } else if (event.ctrlKey) {
+          if (gizmoModeBeforeModifierRef.current === null) gizmoModeBeforeModifierRef.current = currentGizmoModeRef.current;
+          setSlGizmoMode("rotate");
+        }
       }
-      setSlGizmoMode("rotate");
+      if (event.repeat) return;
+      if (event.key.toLowerCase() === "g" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        if (event.shiftKey) {
+          setSlGizmoSpace((space) => space === "reference" ? "world" : "reference");
+          setInteractionNotice("🧭 参考网格模式：以当前选中物体的局部轴向为参考");
+        } else {
+          setSlGridSnap((snap) => snap === null ? 0.25 : snap === 0.25 ? 0.5 : snap === 0.5 ? 1 : null);
+          setInteractionNotice("🧲 网格吸附：0.25m / 0.5m / 1m / 关闭循环切换");
+        }
+      }
     };
-
-    const restoreGizmoMode = () => {
-      const previousMode = gizmoModeBeforeCtrlRef.current;
-      if (previousMode === null) return;
-      gizmoModeBeforeCtrlRef.current = null;
-      setSlGizmoMode(previousMode);
+    const restoreMode = () => {
+      const previous = gizmoModeBeforeModifierRef.current;
+      if (previous === null) return;
+      gizmoModeBeforeModifierRef.current = null;
+      setSlGizmoMode(previous);
     };
-
     const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.key === "Control") restoreGizmoMode();
+      if (event.key === "Control" || event.key === "Shift") {
+        if (event.ctrlKey && event.shiftKey) setSlGizmoMode("scale");
+        else if (event.ctrlKey) setSlGizmoMode("rotate");
+        else restoreMode();
+      }
     };
-    const handleWindowBlur = () => restoreGizmoMode();
-
-    window.addEventListener("keydown", handleCtrlDown);
+    window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
-    window.addEventListener("blur", handleWindowBlur);
+    window.addEventListener("blur", restoreMode);
     return () => {
-      window.removeEventListener("keydown", handleCtrlDown);
+      window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
-      window.removeEventListener("blur", handleWindowBlur);
-      restoreGizmoMode();
+      window.removeEventListener("blur", restoreMode);
+      restoreMode();
     };
-  }, [buildFloaterOpen, objectEditMode, topDownBuildActive, selectedObjectId]);
+  }, [buildFloaterOpen, objectEditMode, topDownBuildActive, selectedObjectId, isGizmoDragging]);
 
   const handleCreateLightObject = useCallback(
     (kind: "point-light" | "spot-light" | "neon-strip") => {
@@ -2322,17 +2814,45 @@ export function ViewerRuntime({
     [commitPlacedObjects, multiSelectedIds, selectedObjectId],
   );
 
+  // Shift-dragging the SL transform gizmo creates an exact-position copy first.
+  // The selected original moves with the gizmo while the duplicate stays at the source location.
+  const handleGizmoDragDuplicate = useCallback(() => {
+    if (!selectedObjectId) return;
+    const source = placedObjectsRef.current.find((o) => o.instanceId === selectedObjectId);
+    const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
+    if (!source || source.locked || (!canModifyObjects && !source.anyoneCopy) || (source.perms?.copy === false && !source.anyoneCopy)) {
+      setInteractionNotice("⛔ 此物体不可复制：需要创建/修改权限或开放「任何人可复制」");
+      return;
+    }
+    const copy = {
+      ...source,
+      instanceId: `obj-drag-copy-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      linkedParts: source.linkedParts?.map((part) => ({ ...part })),
+      inventoryItems: source.inventoryItems ? getCopyableObjectInventoryItems(source.inventoryItems) : undefined,
+      subMeshTransforms: source.subMeshTransforms ? { ...source.subMeshTransforms } : undefined,
+    };
+    commitPlacedObjects((prev) => [...prev, copy]);
+    setInteractionNotice("📋 Shift 拖动：已原位复制，拖动当前对象即可分离");
+  }, [selectedObjectId, commitPlacedObjects]);
+
   const handleBatchDuplicate = useCallback(() => {
     const ids = multiSelectedIds.length > 0 ? multiSelectedIds : selectedObjectId ? [selectedObjectId] : [];
     if (ids.length === 0) return;
     const newIds: string[] = [];
     commitPlacedObjects((prev) => {
+      const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
       const copies = prev
-        .filter((o) => ids.includes(o.instanceId))
+        .filter((o) => ids.includes(o.instanceId) && !o.locked && (canModifyObjects || o.anyoneCopy) && (o.perms?.copy !== false || o.anyoneCopy))
         .map((o, idx) => {
           const newId = `obj-copy-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 5)}`;
           newIds.push(newId);
-          return { ...o, instanceId: newId, x: Number((o.x + 1.2).toFixed(2)), z: Number((o.z + 1.2).toFixed(2)) };
+          return {
+            ...o,
+            instanceId: newId,
+            x: Number((o.x + 1.2).toFixed(2)),
+            z: Number((o.z + 1.2).toFixed(2)),
+            inventoryItems: o.inventoryItems ? getCopyableObjectInventoryItems(o.inventoryItems) : undefined,
+          };
         });
       return [...prev, ...copies];
     });
@@ -2340,7 +2860,7 @@ export function ViewerRuntime({
       setSelectedObjectId(newIds[0]);
       setMultiSelectedIds(newIds);
     }
-    setInteractionNotice(`📋 已批量复制 ${ids.length} 个物体`);
+    setInteractionNotice(`📋 已批量复制 ${newIds.length} 个物体（未复制禁止复制的物品）`);
   }, [commitPlacedObjects, multiSelectedIds, selectedObjectId]);
 
   const handleBatchDelete = useCallback(() => {
@@ -2499,6 +3019,15 @@ export function ViewerRuntime({
   const handleLinkObject = useCallback(
     (targetInstanceId: string) => {
       if (!selectedObjectId || selectedObjectId === targetInstanceId) return;
+      const rootNow = placedObjectsRef.current.find((o) => o.instanceId === selectedObjectId);
+      const targetNow = placedObjectsRef.current.find((o) => o.instanceId === targetInstanceId);
+      if (!rootNow || !targetNow) return;
+      const resultingPartCount =
+        1 + (rootNow.linkedParts?.length ?? 0) + 1 + (targetNow.linkedParts?.length ?? 0);
+      if (resultingPartCount > 512) {
+        setInteractionNotice("无法联结：OpenSim 风格 Linkset 上限为 512 个 Prim。");
+        return;
+      }
       setPlacedObjects((prev) => {
         const root = prev.find((o) => o.instanceId === selectedObjectId);
         const target = prev.find((o) => o.instanceId === targetInstanceId);
@@ -2527,6 +3056,27 @@ export function ViewerRuntime({
     setSelectedLinkpartName(null);
     setInteractionNotice("⛓️‍💥 已解散 Linkset 为独立物体");
   }, [selectedObjectId]);
+
+  // SL linkset shortcuts: Ctrl+L links the active root to another selected object;
+  // Ctrl+Shift+L breaks the selected root's linkset apart.
+  useEffect(() => {
+    const onLinkShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "l") return;
+      if (!buildFloaterOpen || objectEditMode !== "sl" || !selectedObjectId || isGizmoDragging) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      event.preventDefault();
+      if (event.shiftKey) {
+        handleUnlinkAll();
+        return;
+      }
+      const targetId = multiSelectedIds.find((id) => id !== selectedObjectId);
+      if (targetId) handleLinkObject(targetId);
+      else setInteractionNotice("🔗 先用 Ctrl+点击多选两个对象，再按 Ctrl+L 联结");
+    };
+    window.addEventListener("keydown", onLinkShortcut);
+    return () => window.removeEventListener("keydown", onLinkShortcut);
+  }, [buildFloaterOpen, objectEditMode, selectedObjectId, isGizmoDragging, multiSelectedIds, handleLinkObject, handleUnlinkAll]);
 
   const handleUnlinkPart = useCallback(
     (partId: string) => {
@@ -3154,6 +3704,7 @@ export function ViewerRuntime({
             onCreated={({ gl, scene, camera }) => {
               sceneRef.current = scene;
               cameraRef.current = camera;
+              rendererRef.current = gl;
               canvasEventsAbortRef.current?.abort();
               const eventController = new AbortController();
               canvasEventsAbortRef.current = eventController;
@@ -3330,13 +3881,15 @@ export function ViewerRuntime({
               fogColor={atmosphere.fogColor}
               rainWetness={envSettings.weather === "heavy-rain" ? 1.0 : envSettings.weather === "light-rain" ? 0.65 : 0}
               rainGroundReflectivity={envSettings.rainGroundReflectivity ?? 0.85}
-              editMode={landEditMode && showroomPerms.allowTerraform}
+              editMode={landEditMode && canEditLand}
               tool={terraformTool}
               brushRadius={brushRadius}
               brushStrength={brushStrength}
               parcels={parcels}
               selectedParcelId={selectedParcelId}
               showParcels={showParcels}
+              landSelectMode={landSelectMode}
+              onSelectLandArea={handleSelectLandArea}
               onSculptStart={() => setIsSculpting(true)}
               onSculptEnd={() => {
                 setIsSculpting(false);
@@ -3650,6 +4203,7 @@ export function ViewerRuntime({
                 }
                 setSelectedLinkpartName(linkpartName ?? null);
               }}
+              onGizmoDuplicateStart={handleGizmoDragDuplicate}
               onGizmoDraggingChange={(dragging) => {
                 last3DObjectClickRef.current = performance.now();
                 if (dragging) {
@@ -3662,6 +4216,52 @@ export function ViewerRuntime({
               onScriptGreeterClick={(item) =>
                 setInteractionNotice(`💬 ${item.name} 脚本问候：欢迎来到 WORLD！`)
               }
+              onObjectClick={(item) => {
+                switch (item.clickAction ?? "touch") {
+                  case "ignore":
+                    return;
+                  case "touch": {
+                    const runningLslScripts = lslHostRef.current?.getScriptsForObject(item.instanceId) ?? [];
+                    if (runningLslScripts.length > 0) {
+                      const avatarPosition = avatarPosRef.current;
+                      lslHostRef.current?.dispatchTouch(
+                        item.instanceId,
+                        sessionUserId ?? "local-user",
+                        trustedSession?.displayName ?? "Visitor",
+                        [avatarPosition.x, avatarPosition.y, avatarPosition.z],
+                      );
+                      setInteractionNotice(`已触发 ${item.name} 的 ${runningLslScripts.length} 个 LSL 脚本`);
+                    } else if (item.scriptId === "greeter") {
+                      setInteractionNotice(`💬 ${item.name} 脚本问候：欢迎来到 WORLD！`);
+                    } else {
+                      setInteractionNotice(`已触碰物件：${item.name}`);
+                    }
+                    return;
+                  }
+                  case "sit":
+                    setInteractionNotice(`坐下目标：${item.name}。当前 Avatar 坐姿/座位锚点尚未接入。`);
+                    return;
+                  case "buy":
+                    setInteractionNotice(item.forSale
+                      ? `物件「${item.name}」标价 L${item.salePrice ?? 0}；交易结算尚未接入。`
+                      : `物件「${item.name}」当前未设置出售。`);
+                    return;
+                  case "pay":
+                    setInteractionNotice(`支付目标：${item.name}。付款服务尚未接入，未执行扣款。`);
+                    return;
+                  case "open":
+                    setSelectedObjectId(item.instanceId);
+                    setBuildFloaterOpen(true);
+                    setInventoryRequest((value) => value + 1);
+                    setInteractionNotice(`已打开物件内容：${item.name}`);
+                    return;
+                  case "zoom":
+                    setSelectedObjectId(item.instanceId);
+                    setAltZoomTarget({ x: item.x, y: item.y, z: item.z });
+                    setSlCameraMode("alt-zoom");
+                    return;
+                }
+              }}
               onToggleTopDownBuild={(id) => {
                 if (topDownBuildActive && selectedObjectId === id) {
                   setTopDownBuildActive(false);
@@ -3674,12 +4274,23 @@ export function ViewerRuntime({
                 }
               }}
               onUpdateObject={(id, patch) => {
-                if (!showroomStore.getState().permissions.allowModifyObjects) {
-                  setInteractionNotice("🔒 访客模式不可移动或修改展品物体");
+                const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
+                const target = placedObjectsRef.current.find((obj) => obj.instanceId === id);
+                const transformKeys = new Set(["x", "y", "z", "elevationOffset", "rotationX", "rotationY", "rotationZ", "scale", "scaleX", "scaleY", "scaleZ"]);
+                const isTransformOnlyPatch = Object.keys(patch).length > 0 && Object.keys(patch).every((key) => transformKeys.has(key));
+                if (!canModifyObjects && !(isTransformOnlyPatch && target?.anyoneMove && !target.locked)) {
+                  setInteractionNotice("🔒 当前账户不可修改此物体；只有开放「任何人可移动」的物体允许访客移动");
                   return;
                 }
+                const safePatch = { ...patch };
+                for (const key of ["scale", "scaleX", "scaleY", "scaleZ"] as const) {
+                  const value = safePatch[key];
+                  if (typeof value === "number") {
+                    safePatch[key] = Math.max(0.01, Math.min(256, value));
+                  }
+                }
                 setPlacedObjects((prev) =>
-                  prev.map((obj) => (obj.instanceId === id ? { ...obj, ...patch } : obj)),
+                  prev.map((obj) => (obj.instanceId === id ? { ...obj, ...safePatch } : obj)),
                 );
               }}
               onLiftModeChange={(lifting, elev) => {
@@ -3770,6 +4381,7 @@ export function ViewerRuntime({
                 setSlCameraMode(next);
                 setInteractionNotice(`视角切换: ${getSlCameraModeLabel(next, followPreset)}`);
               }}
+              onChangeFollowPreset={(preset) => setFollowPreset(preset)}
               onAltZoomPick={(pt) => {
                 setAltZoomTarget(pt);
                 setInteractionNotice(
@@ -4089,6 +4701,9 @@ export function ViewerRuntime({
             );
           })() : (
             <SlDesktopShell
+              landOwnerModeAvailable={isCurrentSceneOwner}
+              landOwnerModeActive={landOwnerCreatorModeActive}
+              mobileInputRef={mobileInputRef}
               worldTitle={title}
               avatarCoords={{
                 x: avatarPosRef.current.x,
@@ -4249,6 +4864,25 @@ export function ViewerRuntime({
                     );
                     setInteractionNotice(`🪑 已坐下并唤起 ${ctx.targetName ?? "LSL 家具"} 姿势菜单`);
                     break;
+                  case "friend": {
+                    const peerId = ctx.targetId;
+                    const peerName = ctx.targetName ?? "Avatar";
+                    if (!peerId) {
+                      setInteractionNotice("无法发送好友申请：未能识别 Avatar 账户。");
+                      break;
+                    }
+                    if (friendPeerIds.includes(peerId)) {
+                      setInteractionNotice(`「${peerName}」已经是你的好友。`);
+                      break;
+                    }
+                    if (pendingFriendIds.includes(peerId)) {
+                      setInteractionNotice(`⏳ 已向「${peerName}」发送好友申请，正在等待对方同意`);
+                      break;
+                    }
+                    setPendingFriendIds((prev) => prev.includes(peerId) ? prev : [...prev, peerId]);
+                    setInteractionNotice(`📨 已向「${peerName}」发送好友申请，需对方同意后才会出现在好友列表`);
+                    break;
+                  }
                   case "hud": {
                     const targetId = ctx.targetId;
                     const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
@@ -4293,6 +4927,77 @@ export function ViewerRuntime({
                     setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体`);
                     break;
                   }
+                  case "takeCopy": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("复制失败：找不到这个场景物体。");
+                      break;
+                    }
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
+                      setInteractionNotice("🔒 你没有权限复制这个物体。");
+                      break;
+                    }
+                    const inventoryItem: FavoriteObjectItem = {
+                      id: `taken-copy-${target.instanceId}-${Date.now()}`,
+                      category: "object",
+                      name: target.name,
+                      subtitle: "复制副本 · 我的物品",
+                      objectKind: target.objectKind,
+                      accentHex: target.accentHex,
+                      storedObject: { ...target, instanceId: `inventory-copy-${target.instanceId}-${Date.now()}` },
+                    };
+                    const takenObjects = [
+                      inventoryItem,
+                      ...favorites.filter(
+                        (item): item is FavoriteObjectItem =>
+                          item.category === "object" && (item.id.startsWith("taken-") || item.id.startsWith("taken-copy-")),
+                      ),
+                    ];
+                    try {
+                      window.localStorage.setItem("imago_taken_objects_v1", JSON.stringify(takenObjects));
+                    } catch {
+                      setInteractionNotice("复制失败：无法保存到本地库存，场景物体未受影响。");
+                      break;
+                    }
+                    setFavorites((prev) => [inventoryItem, ...prev.filter((item) => item.id !== inventoryItem.id)]);
+                    setInteractionNotice(`已复制「${target.name}」到 我的物品；场景中的原物体保持不变。`);
+                    break;
+                  }
+                  case "returnObject": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("退回失败：找不到这个场景物体。");
+                      break;
+                    }
+                    if (!perms.allowModifyObjects && String(showroomRole) !== "admin") {
+                      setInteractionNotice("🔒 只有土地管理者或管理员可以退回物体。");
+                      break;
+                    }
+                    setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
+                    setSelectedObjectId((current) => current === target.instanceId ? null : current);
+                    setInteractionNotice(`已退回「${target.name}」。`);
+                    break;
+                  }
+                  case "derender": {
+                    if (ctx.targetId) {
+                      showroomStore.derenderPeer(ctx.targetId);
+                      setInteractionNotice(`已隐藏 Avatar「${ctx.targetName ?? ctx.targetId}」，隐藏记录保存在本设备。`);
+                    } else {
+                      setInteractionNotice("无法隐藏：未能识别目标 Avatar。");
+                    }
+                    break;
+                  }
+                  case "blacklist": {
+                    if (ctx.targetId) {
+                      showroomStore.blacklistPeer(ctx.targetId);
+                      setInteractionNotice(`已屏蔽 Avatar「${ctx.targetName ?? ctx.targetId}」，并在本设备隐藏其显示。`);
+                    } else {
+                      setInteractionNotice("无法屏蔽：未能识别目标 Avatar。");
+                    }
+                    break;
+                  }
                   case "zoom":
                     setAltZoomTarget(
                       ctx.worldPoint ?? {
@@ -4332,8 +5037,8 @@ export function ViewerRuntime({
                     }
                     break;
                   case "terraform":
-                    if (!perms.allowTerraform) {
-                      setInteractionNotice("🔒 访客模式禁止修改土地地形");
+                    if (!canEditLand) {
+                      setInteractionNotice(isCurrentSceneOwner ? "请先进入 Creator 模式中的土地拥有者模式。" : "🔒 只有 Creator 或土地拥有者可以修改地形。");
                       return;
                     }
                     setLandPanelOpen(true);
@@ -4399,6 +5104,9 @@ export function ViewerRuntime({
                     setInteractionNotice(nextPose ? "🧍 已站上 Pose Stand（正面试衣视角）" : "已离开 Pose Stand");
                     break;
                   }
+                  case "me.movement.controls":
+                    window.dispatchEvent(new CustomEvent("imago:open-movement-controls"));
+                    break;
                   case "me.movement.walk":
                     setAvatarGesture("idle");
                     break;
@@ -4426,7 +5134,7 @@ export function ViewerRuntime({
                   case "world.teleportHome": {
                     showroomStore.setActiveBooth("skin-shape-hall");
                     setTeleportRequest({ x: resolvedSpawnPoint.x, z: resolvedSpawnPoint.z, nonce: Date.now() });
-                    showroomStore.appendNearbyChat("Imago", "Teleported Home.", true);
+                    showroomStore.appendNearbyChat("InRealm", "Teleported Home.", true);
                     setInteractionNotice("🏠 已传送回主出生点 (Home)");
                     break;
                   }
@@ -4436,10 +5144,17 @@ export function ViewerRuntime({
                     break;
                   }
                   case "world.copySlurl": {
-                    const slurl = `imago://${encodeURIComponent(title)}/${Math.round(avatarPosRef.current.x + 128)}/${Math.round(avatarPosRef.current.z + 128)}/${Math.round(avatarPosRef.current.y + 24)}`;
-                    navigator.clipboard?.writeText(slurl).catch(() => {});
-                    showroomStore.appendNearbyChat("SLURL", `Copied ${slurl}`, true);
-                    setInteractionNotice(`🔗 已复制 SLURL: ${slurl}`);
+                    const origin = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : "https://inrealm.cc/";
+                    const params = new URLSearchParams({
+                      region: title,
+                      x: String(Math.round(avatarPosRef.current.x + 128)),
+                      y: String(Math.round(avatarPosRef.current.z + 128)),
+                      z: String(Math.round(avatarPosRef.current.y + 24)),
+                    });
+                    const locationUrl = `${origin}?${params.toString()}`;
+                    navigator.clipboard?.writeText(locationUrl).catch(() => {});
+                    showroomStore.appendNearbyChat("Location", `Copied ${locationUrl}`, true);
+                    setInteractionNotice(`🔗 已复制位置链接: ${locationUrl}`);
                     break;
                   }
                   case "world.tp.skinHall":
@@ -4484,7 +5199,18 @@ export function ViewerRuntime({
                     break;
                   case "build.creatorMode": {
                     if (!perms.allowCreateObjects) {
-                      setInteractionNotice("🔒 访客模式无权进入 Creator 模式");
+                      if (!isCurrentSceneOwner) {
+                        setInteractionNotice("🔒 只有 Creator 或当前土地拥有者可以进入 Creator 模式");
+                        return;
+                      }
+                      const nextOwnerMode = !landOwnerCreatorModeActive;
+                      setLandOwnerCreatorModeActive(nextOwnerMode);
+                      setLandPanelOpen(nextOwnerMode);
+                      setLandEditMode(false);
+                      setLandSelectMode(false);
+                      setInteractionNotice(nextOwnerMode
+                        ? "🏡 已进入土地拥有者 Creator 模式：仅开放本土地的地形、地块、贴图和水体编辑。"
+                        : "已退出土地拥有者 Creator 模式。");
                       return;
                     }
                     const nextActive = !showroomStore.getState().creatorModeActive;
@@ -4549,8 +5275,8 @@ export function ViewerRuntime({
                     setUploadRequest((request) => request + 1);
                     break;
                   case "build.terrain":
-                    if (!perms.allowTerraform) {
-                      setInteractionNotice("🔒 访客模式禁止修改土地地形");
+                    if (!canEditLand) {
+                      setInteractionNotice(isCurrentSceneOwner ? "请先进入 Creator 模式中的土地拥有者模式。" : "🔒 只有 Creator 或土地拥有者可以修改地形。");
                       return;
                     }
                     setLandPanelOpen(true);
@@ -4610,12 +5336,12 @@ export function ViewerRuntime({
                     break;
                   case "help.aboutImago":
                     showroomStore.appendNearbyChat(
-                      "About Imago",
-                      "Imago Viewer v0.3.0 · Firestorm-compatible PC UI · RuthAndRoth/Max SL Bento Default Avatar · Mesh Surface Walkability · Ultra-Water",
+                      "About InRealm",
+                      "InRealm Viewer v0.3.0 · Desktop 3D UI · Bento Default Avatar · Mesh Surface Walkability · Ultra-Water",
                       true,
                     );
                     showroomStore.setNearbyChatOpen(true);
-                    setInteractionNotice("🔥 Imago Viewer v0.3.0 (Firestorm UI · RuthAndRoth/Max)");
+                    setInteractionNotice("InRealm Viewer v0.3.0");
                     break;
                   case "help.shortcuts":
                   case "adv.shortcuts":
@@ -4628,7 +5354,7 @@ export function ViewerRuntime({
 
                     {landEditMode && (
             <div className="viewer-hint" role="status">
-              SL 地形雕刻中 ({terraformTool.toUpperCase()}) · 按住左键在地面拖拽雕刻（松开自动重算近岸海岸线浪花）
+              地形雕刻中 ({terraformTool.toUpperCase()}) · 按住左键在地面拖拽雕刻（松开自动重算近岸海岸线浪花）
             </div>
           )}
 
@@ -5084,14 +5810,28 @@ export function ViewerRuntime({
           />
 
           <LandEditorPanel
-            open={landPanelOpen && showroomPerms.allowTerraform}
+            open={landPanelOpen && canEditLand}
+            onOpenAdvancedStudio={() => {
+              setLandEditMode(false);
+              setLandSelectMode(false);
+              setTerrainStudioOpen(true);
+            }}
             dimmedWhileEditing={landEditMode && (isSculpting || landCanvasTouching)}
             onClose={() => {
               setLandPanelOpen(false);
               setLandEditMode(false);
+              setLandSelectMode(false);
             }}
-            editMode={landEditMode && showroomPerms.allowTerraform}
+            editMode={landEditMode && canEditLand}
+            landSelectMode={landSelectMode}
+            onToggleLandSelectMode={() => {
+              const next = !landSelectMode;
+              setLandSelectMode(next);
+              if (next) setLandEditMode(false);
+              setInteractionNotice(next ? "Select Land：在地形上拖拽框选地块。" : "已退出地块框选。");
+            }}
             onToggleEditMode={() => {
+              setLandSelectMode(false);
               const next = !landEditMode;
               setLandEditMode(next);
               if (next) {
@@ -5101,6 +5841,7 @@ export function ViewerRuntime({
             }}
             tool={terraformTool}
             onChangeTool={(nextTool) => {
+              setLandSelectMode(false);
               setTerraformTool(nextTool);
               setLandEditMode(true);
               setAltZoomTarget(manifest.cameraTarget);
@@ -5114,6 +5855,7 @@ export function ViewerRuntime({
             onGeneratePreset={handleGenerateTerrain}
             onExportHeightmap={handleExportHeightmap}
             onExportRawHeightmap={handleExportRawHeightmap}
+            onExportOpenSimHeightmap={handleExportOpenSimHeightmap}
             onImportRawHeightmap={handleImportRawHeightmap}
             layers={terrainLayers}
             elevationRanges={elevationRanges}
@@ -5128,9 +5870,43 @@ export function ViewerRuntime({
             selectedParcelId={selectedParcelId}
             onSelectParcel={setSelectedParcelId}
             onUpdateParcel={handleUpdateParcel}
+            ownerModeOnly={!showroomPerms.allowTerraform && landOwnerCreatorModeActive}
+            onExitOwnerMode={() => {
+              setLandOwnerCreatorModeActive(false);
+              setLandPanelOpen(false);
+              setLandEditMode(false);
+              setLandSelectMode(false);
+              setTerrainStudioOpen(false);
+              setInteractionNotice("已退出土地拥有者 Creator 模式。");
+            }}
             onSubdivideSelectedParcel={handleSubdivideSelectedParcel}
+            onJoinSelectedParcel={handleJoinSelectedParcel}
+            onAddParcelAccess={cloudParcelsReady ? handleAddParcelAccess : undefined}
+            onRemoveParcelAccess={cloudParcelsReady ? handleRemoveParcelAccess : undefined}
             multiWater={multiWater}
             onUpdateMultiWater={setMultiWater}
+          />
+
+          <TerrainStudioModal
+            open={terrainStudioOpen && canEditLand}
+            onClose={() => setTerrainStudioOpen(false)}
+            simId={worldId}
+            simTitle={title}
+            terrainSize={activeTerrainSize}
+            initialPreset={currentSceneRecord?.terrainPreset ?? initialTerrainPreset ?? "archipelago"}
+            initialOceanEnabled={currentSceneRecord?.oceanEnabled ?? true}
+            onSave={(studioHeights, studioResolution, seaLevel, generation) => {
+              const liveHeights = resampleTerrainHeightfield(studioHeights, studioResolution, TERRAIN_RESOLUTION);
+              heightsRef.current = liveHeights;
+              baseHeightsRef.current = new Float32Array(liveHeights);
+              setTerrainPreset(generation?.preset ?? "archipelago");
+              setTerrainSeed(generation?.seed ?? 20261221);
+              setTerrainRevision((revision) => revision + 1);
+              setEnvSettings((prev) => ({ ...prev, waterLevelY: seaLevel }));
+              setInteractionNotice(
+                "已应用程序化地形：" + (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) + " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) + "山脉；512×512 高度图已保存，并重采样到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
+              );
+            }}
           />
 
           <EnvironmentPanel
@@ -5143,6 +5919,8 @@ export function ViewerRuntime({
             onSaveCustomPreset={handleSaveCustomEnvPreset}
             onApplyCustomPreset={handleApplyCustomEnvPreset}
             onDeleteCustomPreset={handleDeleteCustomEnvPreset}
+            scopeKey={worldId}
+            onSaveSharedEnvironment={handleSaveSharedEnvironment}
           />
 
           <CameraControlsPanel
@@ -5182,6 +5960,7 @@ export function ViewerRuntime({
           <ObjectEditPanel
             open={buildFloaterOpen && showroomPerms.allowCreateObjects}
             uploadRequest={uploadRequest}
+            inventoryRequest={inventoryRequest}
             item={placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null}
             canUndo={historyMeta.canUndo}
             canRedo={historyMeta.canRedo}
@@ -5195,12 +5974,56 @@ export function ViewerRuntime({
             landImpactReport={sceneLandImpact}
             onCreateLightObject={handleCreateLightObject}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
+            hideWater={envSettings.waterMode === "off"}
+            onChangeHideWater={(hidden) => setEnvSettings((previous) => {
+              if (hidden) {
+                if (previous.waterMode !== "off") waterModeBeforeHideRef.current = previous.waterMode;
+                return { ...previous, waterMode: "off" };
+              }
+              return {
+                ...previous,
+                waterMode: previous.waterMode === "off" ? waterModeBeforeHideRef.current : previous.waterMode,
+              };
+            })}
             onOpenLandEditor={() => {
               setLandPanelOpen(true);
               setLandEditMode(true);
             }}
             onImportLocalMesh={handleImportLocalGlb}
             onImportSecondLifeXml={handleImportSecondLifeXml}
+            onRunInventoryScript={(objectId, entry) => {
+              if (entry.kind !== "script" || entry.language !== "lsl") {
+                setInteractionNotice("当前只支持运行 LSL；Lua 与 Mono/C# 执行器尚未接入。");
+                return false;
+              }
+              const scriptId = `${objectId}:${entry.id}`;
+              try {
+                lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
+                setInteractionNotice(`▶ 已启动物体「${placedObjectsRef.current.find((obj) => obj.instanceId === objectId)?.name ?? "Object"}」中的 LSL 脚本：${entry.name}`);
+                return true;
+              } catch (error) {
+                lslHostRef.current?.unregisterScript(scriptId);
+                setInteractionNotice(`LSL 脚本启动失败：${error instanceof Error ? error.message : String(error)}`);
+                return false;
+              }
+            }}
+            onStopInventoryScript={(objectId, entry) => {
+              lslHostRef.current?.unregisterScript(`${objectId}:${entry.id}`);
+              setInteractionNotice(`■ 已停止脚本：${entry.name}`);
+            }}
+            onResetInventoryScript={(objectId, entry) => {
+              try {
+                const scriptId = `${objectId}:${entry.id}`;
+                lslHostRef.current?.unregisterScript(scriptId);
+                lslHostRef.current?.registerScript(scriptId, objectId, entry.source ?? "");
+                setInteractionNotice(`↻ 已重置 LSL 脚本：${entry.name}`);
+                return true;
+              } catch (error) {
+                lslHostRef.current?.unregisterScript(`${objectId}:${entry.id}`);
+                setInteractionNotice(`LSL 脚本重置失败：${error instanceof Error ? error.message : String(error)}`);
+                return false;
+              }
+            }}
             onOpenCreatorGlbPanel={() => openRightPanel("creator")}
             onExportEntireSkyboxGlb={async (includeTerrain: boolean) => {
               if (!sceneRef.current) {
@@ -5237,7 +6060,7 @@ export function ViewerRuntime({
               setObjectEditMode(m);
               setInteractionNotice(
                 m === "sl"
-                  ? "已切换为 PC 端 SL 三轴 Gizmo 编辑模式（支持右键选中物体）"
+                  ? "已切换为 PC 端三轴 Gizmo 编辑模式（支持右键选中物体）"
                   : "已切换为移动端 90° 顶视图手势模式",
               );
             }}
@@ -5276,10 +6099,16 @@ export function ViewerRuntime({
             onDuplicate={() => {
               const target = placedObjects.find((o) => o.instanceId === selectedObjectId);
               if (!target) return;
+              const canModifyObjects = showroomStore.getState().permissions.allowModifyObjects;
+              if (target.locked || (!canModifyObjects && !target.anyoneCopy) || (target.perms?.copy === false && !target.anyoneCopy)) {
+                setInteractionNotice("⛔ 此物体不可复制：需要创建/修改权限或开放「任何人可复制」");
+                return;
+              }
               const copy: PlacedWorldObject = {
                 ...target,
                 instanceId: `obj-${Date.now().toString(36)}`,
                 x: Math.min(44, target.x + 1.8),
+                inventoryItems: target.inventoryItems ? getCopyableObjectInventoryItems(target.inventoryItems) : undefined,
               };
               commitPlacedObjects((prev) => [...prev, copy]);
               setSelectedObjectId(copy.instanceId);
@@ -6434,7 +7263,7 @@ export function ViewerRuntime({
             onSwitchToDesktop={() => {
               setIsMobileLayout(false);
               setObjectEditMode("sl");
-              setInteractionNotice("已切换回 💻 桌面端 SL 三轴模式");
+              setInteractionNotice("已切换回 💻 桌面端三轴模式");
             }}
             onQuickWave={() => {
               setAvatarGesture("wave");
@@ -6535,6 +7364,9 @@ export function ViewerRuntime({
             }}
             onClose={() => setCapturePanelOpen(false)}
             canvasContainerRef={canvasContainerRef}
+            onCaptureDepthMap={captureDepthMap}
+            onCapturePanorama={captureEquirectangularPanorama}
+            onCaptureHighResolution={captureHighResolution}
             spaceTier={spaceTier}
             getAvatarCoords={() => ({
               x: avatarPosRef.current.x,

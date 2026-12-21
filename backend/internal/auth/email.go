@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -37,7 +38,7 @@ func (s *Service) sendVerificationEmail(ctx context.Context, email, token string
 		"to": []string{email},
 		"subject": "Verify your Imago account",
 		"text": "Verify your Imago account using this one-time link (valid for 24 hours): " + verifyURL,
-		"html": fmt.Sprintf("<p>Welcome to Imago.</p><p><a href=\"%s\">Verify your email address</a></p><p>This one-time link expires in 24 hours.</p>", verifyURL),
+		"html": fmt.Sprintf("<p>Welcome to Imago.</p><p><a href=\"%s\">Verify your email address</a></p><p>This one-time link expires in 24 hours.</p>", html.EscapeString(verifyURL)),
 	}
 	body, err := json.Marshal(payload)
 	if err != nil { return err }
@@ -73,6 +74,7 @@ func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil { http.Error(w, "Invalid verification request.", http.StatusBadRequest); return }
 	token := strings.TrimSpace(r.FormValue("token"))
 	if len(token) != 64 { s.redirectVerification(w, r, false); return }
+	if _, err := hex.DecodeString(token); err != nil { s.redirectVerification(w, r, false); return }
 	sum := sha256.Sum256([]byte(token))
 	tx, err := s.DB.Begin(r.Context())
 	if err != nil { writeError(w, 500, "database unavailable"); return }

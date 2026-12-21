@@ -36,8 +36,8 @@ export interface LslTranspileResult {
 }
 
 const UNSUPPORTED_LSL_APIS: Array<{ api: string; reason: string }> = [
-  { api: "llGiveMoney", reason: "涉及支付交易，请改用展品 SL Marketplace 外链购买按钮" },
-  { api: "llRequestPermissions", reason: "SL 权限系统在浏览器零脚本模式下不适用" },
+  { api: "llGiveMoney", reason: "涉及支付交易，请改用展品外部商城外链购买按钮" },
+  { api: "llRequestPermissions", reason: "权限系统在浏览器零脚本模式下不适用" },
   { api: "llInstantMessage", reason: "外部私信不在展厅沙盒中执行" },
   { api: "llHTTPRequest", reason: "出于安全与隐私保护，禁止展品直连第三方外部服务器" },
   { api: "llRezObject", reason: "请改为在 InRealm 场景中预先摆放展品" },

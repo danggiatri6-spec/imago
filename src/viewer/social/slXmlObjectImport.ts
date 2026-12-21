@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import type { PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
 
-export type SlPrimShape = "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism";
+export type SlPrimShape =
+  | "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism"
+  | "pyramid" | "tetrahedron" | "hemi-sphere" | "hemi-cylinder"
+  | "hemi-cone" | "hemi-pyramid" | "tube" | "ring" | "tree" | "grass" | "sculpt";
 
 export interface SlXmlImportResult {
   ok: boolean;
@@ -269,8 +272,19 @@ function quatOrEulerToEuler(nums: number[]): [number, number, number] {
 function resolveSlShape(rawShape: string | null, pathCurve: number, profileCurve: number): SlPrimShape {
   const s = (rawShape ?? "").trim().toLowerCase();
   if (s === "sphere" || s === "ball") return "sphere";
+  if (s === "pyramid") return "pyramid";
+  if (s === "tetrahedron") return "tetrahedron";
+  if (s === "hemi-sphere" || s === "hemisphere") return "hemi-sphere";
+  if (s === "hemi-cylinder") return "hemi-cylinder";
+  if (s === "hemi-cone") return "hemi-cone";
+  if (s === "hemi-pyramid") return "hemi-pyramid";
+  if (s === "tree") return "tree";
+  if (s === "grass") return "grass";
+  if (s === "sculpt" || s === "sculpted") return "sculpt";
   if (s === "cylinder") return "cylinder";
-  if (s === "torus" || s === "ring" || s === "tube") return "torus";
+  if (s === "torus") return "torus";
+  if (s === "ring") return "ring";
+  if (s === "tube") return "tube";
   if (s === "cone") return "cone";
   if (s === "prism") return "prism";
   if (s === "box" || s === "cube") return "box";
@@ -855,9 +869,10 @@ export function parseSecondLifeXmlToObjects(
     const dx = Number((part.isRelativeOffset ? part.pos[0] : part.pos[0] - rootPos[0]).toFixed(2));
     const dz = Number((part.isRelativeOffset ? part.pos[1] : part.pos[1] - rootPos[1]).toFixed(2));
     const dy = Number((part.isRelativeOffset ? part.pos[2] : part.pos[2] - rootPos[2]).toFixed(2));
-    const sx = Number(Math.max(0.05, Math.min(64, part.scale[0])).toFixed(2));
-    const sz = Number(Math.max(0.05, Math.min(64, part.scale[1])).toFixed(2));
-    const sy = Number(Math.max(0.05, Math.min(64, part.scale[2])).toFixed(2));
+    // OpenSim non-physical prim dimensions default to a 256 m maximum.
+    const sx = Number(Math.max(0.01, Math.min(256, part.scale[0])).toFixed(2));
+    const sz = Number(Math.max(0.01, Math.min(256, part.scale[1])).toFixed(2));
+    const sy = Number(Math.max(0.01, Math.min(256, part.scale[2])).toFixed(2));
     const avgScale = Number(((sx + sy + sz) / 3).toFixed(2));
 
     if (part.meshUrl) {

@@ -154,8 +154,9 @@ func (h *Handler) publicGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	u, ok := requireProducer(w, r)
+	u, ok := auth.UserFromContext(r.Context())
 	if !ok {
+		fail(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
 	query := `
@@ -167,9 +168,22 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		query = `
 			SELECT s.id::text, s.owner_user_id::text, COALESCE(u.display_name, ''), s.name, s.slug, s.status, s.li_used, s.li_capacity, s.created_at, s.updated_at
 			FROM imago_spaces s JOIN imago_users u ON u.id = s.owner_user_id
-			WHERE s.owner_user_id = $1 AND s.status <> 'deletion_pending'
+			WHERE (s.owner_user_id = $1 AND s.status <> 'deletion_pending')
+			   OR s.status = 'published'
+			   OR (s.status <> 'deletion_pending' AND EXISTS (SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$1))
 			ORDER BY s.updated_at DESC LIMIT 200`
 		args = append(args, u.ID)
+	} else if u.EffectiveRole == "player" {
+		query = `
+			SELECT s.id::text, s.owner_user_id::text, COALESCE(u.display_name, ''), s.name, s.slug, s.status, s.li_used, s.li_capacity, s.created_at, s.updated_at
+			FROM imago_spaces s JOIN imago_users u ON u.id = s.owner_user_id
+			WHERE EXISTS (SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$1)
+			  AND s.status <> 'deletion_pending'
+			ORDER BY s.updated_at DESC LIMIT 200`
+		args = append(args, u.ID)
+	} else if u.EffectiveRole != "admin" {
+		fail(w, http.StatusForbidden, "Creator, Admin, or assigned Estate Manager role required")
+		return
 	}
 	rows, err := h.DB.Query(r.Context(), query, args...)
 	if err != nil {
@@ -258,7 +272,12 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		h.respondLookupError(w, err)
 		return
 	}
-	if !canViewSpace(u.EffectiveRole, s.OwnerUserID, u.ID, s.Status) {
+	var isEstateManager bool
+	if err := h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_estate_managers WHERE space_id=$1 AND user_id=$2)`, s.ID, u.ID).Scan(&isEstateManager); err != nil {
+		fail(w, http.StatusInternalServerError, "could not verify Estate Manager access")
+		return
+	}
+	if !canViewSpace(u.EffectiveRole, s.OwnerUserID, u.ID, s.Status) && (!isEstateManager || s.Status == "deletion_pending") {
 		fail(w, http.StatusNotFound, "space not found")
 		return
 	}
@@ -305,6 +324,10 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if in.LiCapacity != nil {
+		if u.EffectiveRole != "admin" {
+			fail(w, http.StatusForbidden, "only platform admins may change space liCapacity")
+			return
+		}
 		capacity = *in.LiCapacity
 		if !validCapacity(capacity) {
 			fail(w, http.StatusBadRequest, "liCapacity must be between 1 and 5000000")
@@ -370,6 +393,10 @@ func (h *Handler) archive(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) recordUsage(w http.ResponseWriter, r *http.Request) {
 	u, ok := requireProducer(w, r)
 	if !ok {
+		return
+	}
+	if u.EffectiveRole != "admin" {
+		fail(w, http.StatusForbidden, "only platform admins or server-side asset accounting may record space usage")
 		return
 	}
 	var in struct {

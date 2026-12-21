@@ -2,17 +2,19 @@ import {
   DEFAULT_OBJECT_MATERIAL_LAYERS,
   buildSlGltfPbrTextures,
 } from "./objectTextureEngine";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { TransformControls } from "@react-three/drei";
+import { Html, TransformControls } from "@react-three/drei";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { UniversalMeshModel } from "../assets/UniversalMeshModel";
 import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
+import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
+import { createPlanarMappedGeometry } from "./planarUvMapping";
 
 export type ObjectEditInteractionMode = "sl" | "mobile-topdown";
 export type SlGizmoMode = "translate" | "rotate" | "scale";
-export type SlGizmoSpace = "world" | "local";
+export type SlGizmoSpace = "world" | "local" | "reference";
 
 const sharedCustomTextureLoader = new THREE.TextureLoader();
 const customBaseTextureCache = new Map<string, THREE.Texture>();
@@ -109,6 +111,11 @@ function LinkPartNode({
   useEffect(() => () => { pbrTex?.dispose(); }, [pbrTex]);
 
   const shape = part.slPrimShape ?? "box";
+  const primGeometry = useMemo(
+    () => buildParametricPrimGeometry(shape, part.slPrimParams),
+    [shape, part.slPrimParams],
+  );
+  useEffect(() => () => primGeometry.dispose(), [primGeometry]);
   const baseScale = part.scale ?? 1;
   const sx = part.scaleX ?? baseScale;
   const sy = part.scaleY ?? baseScale;
@@ -138,12 +145,7 @@ function LinkPartNode({
         <UniversalMeshModel url={part.glbUrl} fileName={part.glbFileName} accentHex={part.accentHex} />
       ) : (
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
-          {shape === "sphere" && <sphereGeometry args={[0.5, 24, 18]} />}
-          {shape === "cylinder" && <cylinderGeometry args={[0.5, 0.5, 1, 24]} />}
-          {shape === "torus" && <torusGeometry args={[0.42, 0.16, 16, 32]} />}
-          {shape === "cone" && <coneGeometry args={[0.5, 1, 24]} />}
-          {shape === "prism" && <cylinderGeometry args={[0.5, 0.5, 1, 3]} />}
-          {shape === "box" && <boxGeometry args={[1, 1, 1]} />}
+          <primitive object={primGeometry} attach="geometry" />
           <meshStandardMaterial
             color={pbrTex ? "#ffffff" : part.accentHex}
             map={pbrTex?.baseColorMap ?? null}
@@ -168,7 +170,116 @@ function LinkPartNode({
   );
 }
 
-function SlXmlMeshGeometry({ data }: { data: SlMeshGeometryData }) {
+function MediaFace({ url, faceIndex }: { url: string; faceIndex: number }) {
+  let safeUrl: string;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return null;
+    safeUrl = parsed.href;
+  } catch {
+    return null;
+  }
+  const transforms: Array<{ position: [number, number, number]; rotation: [number, number, number] }> = [
+    { position: [0.501, 0, 0], rotation: [0, Math.PI / 2, 0] },
+    { position: [-0.501, 0, 0], rotation: [0, -Math.PI / 2, 0] },
+    { position: [0, 0.501, 0], rotation: [-Math.PI / 2, 0, 0] },
+    { position: [0, -0.501, 0], rotation: [Math.PI / 2, 0, 0] },
+    { position: [0, 0, 0.501], rotation: [0, 0, 0] },
+    { position: [0, 0, -0.501], rotation: [0, Math.PI, 0] },
+  ];
+  const transform = transforms[faceIndex] ?? transforms[4]!;
+  return <Html position={transform.position} rotation={transform.rotation} transform occlude distanceFactor={1.4}
+    style={{ width: "512px", height: "320px", pointerEvents: "auto", overflow: "hidden", background: "#111" }}>
+    <iframe src={safeUrl} title="Object media surface" sandbox="allow-scripts allow-forms allow-pointer-lock"
+      referrerPolicy="no-referrer" allow="autoplay; fullscreen"
+      style={{ width: "100%", height: "100%", border: 0, background: "#111" }} />
+  </Html>;
+}
+
+function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
+  const fallbackGeometry = useMemo(() => {
+    const base = buildParametricPrimGeometry(item.slPrimShape ?? "box", item.slPrimParams);
+    const fallbackMapping = item.materialLayers?.mappingType ?? item.mappingType ?? "default";
+    const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
+    if (fallbackMapping !== "planar" && !hasPlanarFace) return base;
+    const mapped = createPlanarMappedGeometry(base, fallbackMapping, item.selectedFaceMaterials);
+    base.dispose();
+    return mapped;
+  }, [item.slPrimShape, item.slPrimParams, item.mappingType, item.materialLayers?.mappingType, item.selectedFaceMaterials]);
+  const [sculptGeometry, setSculptGeometry] = useState<THREE.BufferGeometry | null>(null);
+
+  useEffect(() => {
+    const dataUrl = item.slPrimParams?.sculptMapDataUrl;
+    if (item.slPrimShape !== "sculpt" || !dataUrl) {
+      setSculptGeometry(null);
+      return;
+    }
+    let alive = true;
+    const image = new Image();
+    image.onload = () => {
+      if (!alive) return;
+      const canvas = document.createElement("canvas");
+      const width = Math.max(2, Math.min(64, image.naturalWidth));
+      const height = Math.max(2, Math.min(64, image.naturalHeight));
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return;
+      context.drawImage(image, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height).data;
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const offset = (y * width + x) * 4;
+          uvs.push(x / (width - 1), 1 - y / (height - 1));
+          positions.push(
+            (pixels[offset]! / 255 - 0.5),
+            (pixels[offset + 1]! / 255 - 0.5),
+            (pixels[offset + 2]! / 255 - 0.5),
+          );
+        }
+      }
+      const indices = buildSculptGridIndices(
+        width,
+        height,
+        item.slPrimParams?.sculptType ?? "plane",
+      );
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      const fallbackMapping = item.materialLayers?.mappingType ?? item.mappingType ?? "default";
+      const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
+      if (fallbackMapping === "planar" || hasPlanarFace) {
+        const mapped = createPlanarMappedGeometry(geometry, fallbackMapping, item.selectedFaceMaterials);
+        geometry.dispose();
+        if (alive) setSculptGeometry(mapped);
+        else mapped.dispose();
+      } else if (alive) {
+        setSculptGeometry(geometry);
+      } else {
+        geometry.dispose();
+      }
+    };
+    image.onerror = () => {
+      if (alive) setSculptGeometry(null);
+    };
+    image.src = dataUrl;
+    return () => {
+      alive = false;
+    };
+  }, [item.slPrimShape, item.slPrimParams?.sculptMapDataUrl, item.mappingType, item.materialLayers?.mappingType, item.selectedFaceMaterials]);
+
+  useEffect(() => () => fallbackGeometry.dispose(), [fallbackGeometry]);
+  useEffect(() => () => sculptGeometry?.dispose(), [sculptGeometry]);
+  return <primitive object={sculptGeometry ?? fallbackGeometry} attach="geometry" />;
+}
+
+function SlXmlMeshGeometry({ data, mappingType, faceMappings }: { data: SlMeshGeometryData; mappingType?: "default" | "planar"; faceMappings?: PlacedWorldObject["selectedFaceMaterials"] }) {
   const geometry = useMemo(() => {
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.Float32BufferAttribute(data.positions, 3));
@@ -199,8 +310,13 @@ function SlXmlMeshGeometry({ data }: { data: SlMeshGeometryData }) {
         geom.translate(-center.x, -box.min.y, -center.z);
       }
     }
+    if (mappingType === "planar" || Object.values(faceMappings ?? {}).some((face) => face.mappingType === "planar")) {
+      const mapped = createPlanarMappedGeometry(geom, mappingType ?? "default", faceMappings);
+      geom.dispose();
+      return mapped;
+    }
     return geom;
-  }, [data]);
+  }, [data, mappingType, faceMappings]);
 
   useEffect(() => {
     return () => {
@@ -224,6 +340,8 @@ function ObjectMeshBody({
 }) {
   const glow = item.glow ?? 0.45;
   const scriptGroupRef = useRef<THREE.Group>(null);
+  const [glbLoadTick, setGlbLoadTick] = useState(0);
+  const handleGlbLoaded = useCallback(() => setGlbLoadTick((value) => value + 1), []);
   const layers = useMemo(
     () => ({ ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...(item.materialLayers ?? {}) }),
     [item.materialLayers],
@@ -268,7 +386,7 @@ function ObjectMeshBody({
       layers.emissivePattern !== "none" ||
       Boolean(customImgs.base || customImgs.normal || customImgs.orm || customImgs.emissive);
     if (!hasCustomOrPattern) return null;
-    return buildSlGltfPbrTextures(item.accentHex, layers, customImgs);
+    return buildSlGltfPbrTextures(layers.baseColorHex ?? item.accentHex, layers, customImgs);
   }, [item.accentHex, layers, customImgs]);
 
   useEffect(() => {
@@ -282,8 +400,51 @@ function ObjectMeshBody({
     [layers.normalScale],
   );
 
+  const faceMaterialProps = useMemo(() => {
+    const created: THREE.Texture[] = [];
+    const props = Array.from({ length: 6 }, (_, faceIndex) => {
+      const face = item.selectedFaceMaterials?.[faceIndex];
+      if (!face) return {};
+      const repeatU = Math.max(0.1, Math.min(32, face.repeatU ?? face.repeat ?? layers.repeatU ?? layers.repeat ?? 1));
+      const repeatV = Math.max(0.1, Math.min(32, face.repeatV ?? face.repeat ?? layers.repeatV ?? layers.repeat ?? 1));
+      const rotation = THREE.MathUtils.degToRad(face.uvRotationDeg ?? layers.uvRotationDeg);
+      const offsetU = face.uvOffsetU ?? layers.uvOffsetU ?? 0;
+      const offsetV = face.uvOffsetV ?? layers.uvOffsetV ?? 0;
+      const configure = (url: string | undefined, colorSpace: THREE.ColorSpace) => {
+        if (!url) return null;
+        const texture = getOrLoadCachedCustomTexture(url, colorSpace);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(repeatU, repeatV);
+        texture.offset.set(offsetU, offsetV);
+        texture.rotation = rotation;
+        texture.center.set(0.5, 0.5);
+        created.push(texture);
+        return texture;
+      };
+      return {
+        ...(face.customBaseDataUrl ? { map: configure(face.customBaseDataUrl, THREE.SRGBColorSpace), color: "#ffffff" } : {}),
+        ...(face.customNormalDataUrl ? { normalMap: configure(face.customNormalDataUrl, THREE.NoColorSpace) } : {}),
+        ...(face.customOrmDataUrl ? {
+          aoMap: configure(face.customOrmDataUrl, THREE.NoColorSpace),
+          roughnessMap: configure(face.customOrmDataUrl, THREE.NoColorSpace),
+          metalnessMap: configure(face.customOrmDataUrl, THREE.NoColorSpace),
+        } : {}),
+        ...(face.customEmissiveDataUrl ? { emissiveMap: configure(face.customEmissiveDataUrl, THREE.SRGBColorSpace) } : {}),
+        ...(face.emissiveColor ? { emissive: face.emissiveColor } : {}),
+        ...(face.normalScale !== undefined ? { normalScale: new THREE.Vector2(face.normalScale, face.normalScale) } : {}),
+        ...(face.aoIntensity !== undefined ? { aoMapIntensity: face.aoIntensity } : {}),
+      };
+    });
+    return { props, textures: created };
+  }, [item.selectedFaceMaterials, layers.repeat, layers.repeatU, layers.repeatV, layers.uvRotationDeg, layers.uvOffsetU, layers.uvOffsetV]);
+
+  useEffect(() => () => {
+    faceMaterialProps.textures.forEach((texture) => texture.dispose());
+  }, [faceMaterialProps]);
+
   const matProps = {
-    color: pbrTex ? (customImgs.base ? item.accentHex : "#ffffff") : item.accentHex,
+    color: pbrTex ? (customImgs.base ? (layers.baseColorHex ?? item.accentHex) : "#ffffff") : (layers.baseColorHex ?? item.accentHex),
     map: pbrTex?.baseColorMap ?? null,
     normalMap: pbrTex?.normalMap ?? null,
     normalScale: normalScaleVec,
@@ -306,6 +467,21 @@ function ObjectMeshBody({
     if (!grp) return;
     const allocatedTextures: THREE.Texture[] = [];
     const allocatedMaterials: THREE.Material[] = [];
+    const allocatedGeometries: THREE.BufferGeometry[] = [];
+    const allocatedPbrBundles: Array<{ dispose: () => void }> = [];
+
+    const restoreOriginals = () => {
+      grp.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const originalMaterials = mesh.userData.__origMaterials as THREE.Material[] | undefined;
+        if (originalMaterials) {
+          mesh.material = mesh.userData.__origMaterialArray ? originalMaterials : originalMaterials[0]!;
+        }
+        const originalGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry | undefined;
+        if (originalGeometry) mesh.geometry = originalGeometry;
+      });
+    };
 
     const disposeAllocated = () => {
       for (const tex of allocatedTextures) {
@@ -316,23 +492,57 @@ function ObjectMeshBody({
         mat.dispose();
       }
       allocatedMaterials.length = 0;
+      for (const geometry of allocatedGeometries) geometry.dispose();
+      allocatedGeometries.length = 0;
+      for (const bundle of allocatedPbrBundles) bundle.dispose();
+      allocatedPbrBundles.length = 0;
     };
 
     const applyLayerToMesh = (mesh: THREE.Mesh, layerCfg: Partial<typeof layers>) => {
       const merged = { ...layers, ...layerCfg };
-      const repU = Math.max(0.1, Math.min(32, merged.repeatU ?? merged.repeat ?? 1));
-      const repV = Math.max(0.1, Math.min(32, merged.repeatV ?? merged.repeat ?? 1));
-      const rotRad = ((merged.uvRotationDeg ?? 0) * Math.PI) / 180;
-
       if (!mesh.userData.__origMaterials) {
+        mesh.userData.__origMaterialArray = Array.isArray(mesh.material);
         mesh.userData.__origMaterials = Array.isArray(mesh.material)
           ? [...mesh.material]
           : [mesh.material];
       }
       const origMats = mesh.userData.__origMaterials as THREE.Material[];
-      const nextMats = origMats.map((origMat) => {
-        if (!origMat || !(origMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) return origMat;
-        const std = origMat.clone() as THREE.MeshStandardMaterial;
+      if (!mesh.userData.__origGeometry) mesh.userData.__origGeometry = mesh.geometry;
+      const sourceGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry;
+      const fallbackMapping = layers.mappingType ?? item.mappingType ?? "default";
+      const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
+      if (fallbackMapping === "planar" || hasPlanarFace) {
+        const mapped = createPlanarMappedGeometry(sourceGeometry, fallbackMapping, item.selectedFaceMaterials);
+        mesh.geometry = mapped;
+        allocatedGeometries.push(mapped);
+      } else {
+        mesh.geometry = sourceGeometry;
+      }
+      const nextMats = origMats.map((origMat, materialIndex) => {
+        if (!origMat || (!(origMat as THREE.MeshStandardMaterial).isMeshStandardMaterial && !(origMat as THREE.MeshPhongMaterial).isMeshPhongMaterial)) return origMat;
+        const faceLayer = item.selectedFaceMaterials?.[materialIndex];
+        const effectiveLayer = faceLayer ? { ...merged, ...faceLayer } : merged;
+        const repU = Math.max(0.1, Math.min(32, effectiveLayer.repeatU ?? effectiveLayer.repeat ?? 1));
+        const repV = Math.max(0.1, Math.min(32, effectiveLayer.repeatV ?? effectiveLayer.repeat ?? 1));
+        const rotRad = ((effectiveLayer.uvRotationDeg ?? 0) * Math.PI) / 180;
+        const legacy = item.materialSystem === "legacy";
+        const std = legacy
+          ? new THREE.MeshPhongMaterial({
+              color: effectiveLayer.baseColorHex ?? item.accentHex, opacity: effectiveLayer.opacity, transparent: effectiveLayer.opacity < 0.99,
+              specular: effectiveLayer.legacySpecularColor ?? "#777777", shininess: effectiveLayer.legacyShininess ?? 30,
+              map: (origMat as THREE.MeshStandardMaterial).map?.clone() ?? null,
+              emissiveMap: (origMat as THREE.MeshStandardMaterial).emissiveMap?.clone() ?? null,
+              emissive: effectiveLayer.emissiveColor, emissiveIntensity: effectiveLayer.emissiveIntensity, side: THREE.DoubleSide,
+            })
+          : (origMat.clone() as THREE.MeshStandardMaterial);
+        if (!legacy) {
+          if (effectiveLayer.baseColorHex) std.color.set(effectiveLayer.baseColorHex);
+          (std as THREE.MeshStandardMaterial).roughness = effectiveLayer.roughness;
+          (std as THREE.MeshStandardMaterial).metalness = effectiveLayer.metalness;
+          (std as THREE.MeshStandardMaterial).opacity = effectiveLayer.opacity;
+          (std as THREE.MeshStandardMaterial).transparent = effectiveLayer.opacity < 0.99;
+          (std as THREE.MeshStandardMaterial).emissiveIntensity = effectiveLayer.emissiveIntensity;
+        }
         allocatedMaterials.push(std);
 
         const configureRepeat = (tex: THREE.Texture | null | undefined) => {
@@ -340,35 +550,73 @@ function ObjectMeshBody({
           tex.wrapS = THREE.RepeatWrapping;
           tex.wrapT = THREE.RepeatWrapping;
           tex.repeat.set(repU, repV);
+          tex.offset.set(effectiveLayer.uvOffsetU ?? 0, effectiveLayer.uvOffsetV ?? 0);
           tex.rotation = rotRad;
           tex.center.set(0.5, 0.5);
           tex.needsUpdate = true;
         };
-        if (merged.customBaseDataUrl) {
-          const t = getOrLoadCachedCustomTexture(merged.customBaseDataUrl, THREE.SRGBColorSpace);
+        if (legacy) {
+          if (std.map) { allocatedTextures.push(std.map); configureRepeat(std.map); }
+          if (std.emissiveMap) { allocatedTextures.push(std.emissiveMap); configureRepeat(std.emissiveMap); }
+        }
+        const generatedPbr = effectiveLayer.baseLayer !== "solid" || effectiveLayer.emissivePattern !== "none"
+          ? buildSlGltfPbrTextures(effectiveLayer.baseColorHex ?? item.accentHex, effectiveLayer)
+          : null;
+        if (generatedPbr) {
+          allocatedPbrBundles.push(generatedPbr);
+          if (!effectiveLayer.customBaseDataUrl) {
+            std.map = generatedPbr.baseColorMap;
+            std.color.set("#ffffff");
+            configureRepeat(generatedPbr.baseColorMap);
+          }
+          if (!legacy) {
+            const pbrMaterial = std as THREE.MeshStandardMaterial;
+            pbrMaterial.normalMap = generatedPbr.normalMap;
+            pbrMaterial.aoMap = generatedPbr.ormMap;
+            pbrMaterial.roughnessMap = generatedPbr.ormMap;
+            pbrMaterial.metalnessMap = generatedPbr.ormMap;
+            configureRepeat(generatedPbr.normalMap);
+            configureRepeat(generatedPbr.ormMap);
+          }
+          if (!effectiveLayer.customEmissiveDataUrl && generatedPbr.emissiveMap) {
+            std.emissiveMap = generatedPbr.emissiveMap;
+            configureRepeat(generatedPbr.emissiveMap);
+          }
+        }
+        if (effectiveLayer.customBaseDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customBaseDataUrl, THREE.SRGBColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
           std.map = t;
-          std.color.set("#ffffff");
-        } else if (std.map) {
+          std.color.set(effectiveLayer.baseColorHex ?? item.accentHex);
+        } else if (std.map && !legacy && !generatedPbr) {
           const clonedMap = std.map.clone();
           allocatedTextures.push(clonedMap);
           configureRepeat(clonedMap);
           std.map = clonedMap;
         }
-        if (merged.customNormalDataUrl) {
-          const t = getOrLoadCachedCustomTexture(merged.customNormalDataUrl, THREE.NoColorSpace);
+        if (!legacy && effectiveLayer.customNormalDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customNormalDataUrl, THREE.NoColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
-          std.normalMap = t;
-        } else if (std.normalMap) {
-          const clonedNorm = std.normalMap.clone();
+          (std as THREE.MeshStandardMaterial).normalMap = t;
+        } else if (!legacy && (std as THREE.MeshStandardMaterial).normalMap) {
+          const clonedNorm = (std as THREE.MeshStandardMaterial).normalMap!.clone();
           allocatedTextures.push(clonedNorm);
           configureRepeat(clonedNorm);
-          std.normalMap = clonedNorm;
+          (std as THREE.MeshStandardMaterial).normalMap = clonedNorm;
         }
-        if (merged.customEmissiveDataUrl) {
-          const t = getOrLoadCachedCustomTexture(merged.customEmissiveDataUrl, THREE.SRGBColorSpace);
+        if (!legacy && effectiveLayer.customOrmDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customOrmDataUrl, THREE.NoColorSpace);
+          allocatedTextures.push(t);
+          configureRepeat(t);
+          const pbrMaterial = std as THREE.MeshStandardMaterial;
+          pbrMaterial.aoMap = t;
+          pbrMaterial.roughnessMap = t;
+          pbrMaterial.metalnessMap = t;
+        }
+        if (effectiveLayer.customEmissiveDataUrl) {
+          const t = getOrLoadCachedCustomTexture(effectiveLayer.customEmissiveDataUrl, THREE.SRGBColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
           std.emissiveMap = t;
@@ -380,9 +628,11 @@ function ObjectMeshBody({
     };
 
     const hasLinkparts = Boolean(item.linkpartMaterials && Object.keys(item.linkpartMaterials).length > 0);
-    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customEmissiveDataUrl);
+    const hasMaterialOverrides = Boolean(item.materialLayers && Object.keys(item.materialLayers).length > 0);
+    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customOrmDataUrl || layers.customEmissiveDataUrl);
+    const hasFaceOverrides = Object.keys(item.selectedFaceMaterials ?? {}).length > 0;
     const isCustomRepeat = (layers.repeatU ?? layers.repeat) !== 1 || (layers.repeatV ?? layers.repeat) !== 1;
-    if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || isCustomRepeat)) {
+    if (item.objectKind === "custom-glb" && (hasLinkparts || hasMaterialOverrides || hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy")) {
       const timer = window.setTimeout(() => {
         grp.traverse((child) => {
           const mesh = child as THREE.Mesh;
@@ -391,20 +641,22 @@ function ObjectMeshBody({
           const partOverride = mesh.name && item.linkpartMaterials?.[mesh.name];
           if (partOverride) {
             applyLayerToMesh(mesh, partOverride);
-          } else if (hasCustomBase || isCustomRepeat) {
+          } else if (hasMaterialOverrides || hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy") {
             applyLayerToMesh(mesh, layers);
           }
         });
       }, 150);
       return () => {
         window.clearTimeout(timer);
+        restoreOriginals();
         disposeAllocated();
       };
     }
     return () => {
+      restoreOriginals();
       disposeAllocated();
     };
-  }, [item.objectKind, item.materialLayers, item.linkpartMaterials, layers]);
+  }, [item.objectKind, item.materialLayers, item.selectedFaceMaterials, item.linkpartMaterials, item.mappingType, item.materialSystem, layers, glbLoadTick]);
 
 
   // Apply GLB sub-mesh isolation (glbSubMeshName), hiddenSubMeshes, and subMeshTransforms
@@ -577,24 +829,41 @@ function ObjectMeshBody({
       )}
 
       {item.objectKind === "custom-glb" && item.glbUrl && (
-        <UniversalMeshModel url={item.glbUrl} fileName={item.glbFileName} accentHex={item.accentHex} />
+        <UniversalMeshModel url={item.glbUrl} fileName={item.glbFileName} accentHex={item.accentHex} onLoaded={handleGlbLoaded} />
       )}
 
       {item.objectKind === "sl-prim" && (
         <mesh position={item.slMeshData ? [0, 0, 0] : [0, 0.5, 0]} castShadow receiveShadow>
           {item.slMeshData ? (
-            <SlXmlMeshGeometry data={item.slMeshData} />
+            <SlXmlMeshGeometry data={item.slMeshData} mappingType={item.materialLayers?.mappingType ?? item.mappingType} faceMappings={item.selectedFaceMaterials} />
           ) : (
-            <>
-              {(item.slPrimShape ?? "box") === "sphere" && <sphereGeometry args={[0.5, 24, 18]} />}
-              {(item.slPrimShape ?? "box") === "cylinder" && <cylinderGeometry args={[0.5, 0.5, 1, 24]} />}
-              {(item.slPrimShape ?? "box") === "torus" && <torusGeometry args={[0.42, 0.16, 16, 32]} />}
-              {(item.slPrimShape ?? "box") === "cone" && <coneGeometry args={[0.5, 1, 24]} />}
-              {(item.slPrimShape ?? "box") === "prism" && <cylinderGeometry args={[0.5, 0.5, 1, 3]} />}
-              {(item.slPrimShape ?? "box") === "box" && <boxGeometry args={[1, 1, 1]} />}
-            </>
+            <ParametricPrimMesh item={item} />
           )}
-          <meshStandardMaterial {...matProps} />
+          {!item.slMeshData && (item.slPrimShape ?? "box") === "box" && Object.entries(item.mediaFaces ?? {}).map(([faceKey, media]) => (
+            <MediaFace key={faceKey} faceIndex={Number(faceKey)} url={media.url} />
+          ))}
+          {Array.from({ length: 6 }, (_, faceIndex) => {
+            const faceLayer = item.selectedFaceMaterials?.[faceIndex];
+            const faceOpacity = faceLayer?.opacity ?? layers.opacity;
+            return item.materialSystem === "legacy" ? (
+                <meshPhongMaterial key={faceIndex}
+                  color={faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex}
+                  map={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ?? pbrTex?.baseColorMap ?? null}
+                  emissiveMap={(faceMaterialProps.props[faceIndex] as { emissiveMap?: THREE.Texture }).emissiveMap ?? null}
+                  opacity={faceOpacity} transparent={faceOpacity < 0.99}
+                  specular={faceLayer?.legacySpecularColor ?? layers.legacySpecularColor ?? "#777777"}
+                  shininess={faceLayer?.legacyShininess ?? layers.legacyShininess ?? 30}
+                  emissive={faceLayer?.emissiveColor ?? layers.emissiveColor}
+                  emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity}
+                  side={THREE.DoubleSide} />
+              ) : (
+                <meshStandardMaterial key={faceIndex} {...matProps} {...faceMaterialProps.props[faceIndex]}
+                  color={faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex}
+                  roughness={faceLayer?.roughness ?? layers.roughness} metalness={faceLayer?.metalness ?? layers.metalness}
+                  opacity={faceOpacity} transparent={faceOpacity < 0.99}
+                  emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity} side={THREE.DoubleSide} />
+              );
+          })}
         </mesh>
       )}
 
@@ -715,7 +984,9 @@ export interface PlacedObjectsLayerProps {
   onUpdateObject: (instanceId: string, patch: Partial<PlacedWorldObject>) => void;
   onLiftModeChange: (lifting: boolean, elevationMeters?: number) => void;
   onGizmoDraggingChange: (dragging: boolean) => void;
+  onGizmoDuplicateStart?: () => void;
   onScriptGreeterClick?: (item: PlacedWorldObject) => void;
+  onObjectClick?: (item: PlacedWorldObject) => void;
   onDiscoveredGlbSubMeshes?: (instanceId: string, subMeshes: GlbSubMeshInfo[]) => void;
 }
 
@@ -736,7 +1007,9 @@ export function PlacedObjectsLayer({
   onUpdateObject,
   onLiftModeChange,
   onGizmoDraggingChange,
+  onGizmoDuplicateStart,
   onScriptGreeterClick,
+  onObjectClick,
   onDiscoveredGlbSubMeshes,
 }: PlacedObjectsLayerProps) {
   const { camera, gl } = useThree();
@@ -907,8 +1180,12 @@ export function PlacedObjectsLayer({
   }, [selectedObjectId, objects, onDiscoveredGlbSubMeshes]);
 
   const beginObjectPointerDown = (event: ThreeEvent<PointerEvent>, item: PlacedWorldObject) => {
-    // Shift + Left-Click drag is handled by the viewport marquee box selection
+    // Shift + click on an object adds it to the current selection.
+    // Marquee selection remains available when starting a drag on empty canvas.
     if (event.nativeEvent.shiftKey && event.nativeEvent.button === 0 && !event.nativeEvent.altKey) {
+      // Stop R3F bubbling so the canvas-level miss handler cannot clear the additive selection.
+      event.stopPropagation();
+      onSelectObject(item.instanceId, selectedLinkpartName ?? undefined, true);
       return;
     }
 
@@ -1044,8 +1321,21 @@ export function PlacedObjectsLayer({
               rotation={[item.rotationX ?? 0, item.rotationY, item.rotationZ ?? 0]}
               scale={[sx, sy, sz]}
               name={`Placed_${item.instanceId}`}
-              userData={{ walkable: item.walkable !== false }}
+              userData={{
+                walkable: item.walkable !== false,
+                isPhysical: Boolean(item.isPhysical),
+                isTemporary: Boolean(item.isTemporary),
+                clickAction: item.clickAction ?? "touch",
+              }}
               onPointerDown={(e) => beginObjectPointerDown(e, item)}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (item.selectFaceMode && typeof e.face?.materialIndex === "number") {
+                  onUpdateObject(item.instanceId, { selectedFaceIndex: e.face.materialIndex });
+                  return;
+                }
+                onObjectClick?.(item);
+              }}
               onContextMenu={(e) => {
                 e.stopPropagation();
                 e.nativeEvent.preventDefault();
@@ -1133,11 +1423,14 @@ export function PlacedObjectsLayer({
         <TransformControls
           object={selectedGroup}
           mode={slGizmoMode}
-          space={slGizmoSpace}
+          space={slGizmoSpace === "reference" ? "local" : slGizmoSpace}
           translationSnap={slGridSnap}
           rotationSnap={slGridSnap ? Math.PI / 12 : null}
           scaleSnap={slGridSnap ? 0.1 : null}
-          onMouseDown={() => onGizmoDraggingChange(true)}
+          onMouseDown={(event) => {
+            if (event instanceof MouseEvent && event.shiftKey) onGizmoDuplicateStart?.();
+            onGizmoDraggingChange(true);
+          }}
           onMouseUp={() => {
             onGizmoDraggingChange(false);
             const pos = selectedGroup.position;
@@ -1185,13 +1478,30 @@ export function PlacedObjectsLayer({
               onUpdateObject(selectedObj.instanceId, { linkedParts: updatedParts });
               return;
             }
-            const cx = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.x));
-            const cz = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.z));
-            const gy = Math.max(-0.5, sampleGroundHeight(cx, cz));
-            const cy = Math.max(gy, Math.min(4096, pos.y));
             const nextSx = Number(Math.max(0.1, Math.min(20, scl.x)).toFixed(2));
             const nextSy = Number(Math.max(0.1, Math.min(20, scl.y)).toFixed(2));
             const nextSz = Number(Math.max(0.1, Math.min(20, scl.z)).toFixed(2));
+            const oldSx = selectedObj.scaleX ?? selectedObj.scale ?? 1;
+            const oldSy = selectedObj.scaleY ?? selectedObj.scale ?? 1;
+            const oldSz = selectedObj.scaleZ ?? selectedObj.scale ?? 1;
+            const anchorOffset = selectedObj.stretchBothSides
+              ? new THREE.Vector3()
+              : new THREE.Vector3((nextSx - oldSx) * 0.5, (nextSy - oldSy) * 0.5, (nextSz - oldSz) * 0.5)
+                  .applyQuaternion(selectedGroup.quaternion);
+            const cx = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.x + anchorOffset.x));
+            const cz = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.z + anchorOffset.z));
+            const gy = Math.max(-0.5, sampleGroundHeight(cx, cz));
+            const cy = Math.max(gy, Math.min(4096, pos.y + anchorOffset.y));
+            const sourceMaterialLayers = selectedObj.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
+            // When texture stretching is enabled, leave the current material layers untouched.
+            // When disabled, rescale repeats from a fully typed default/material layer object.
+            const materialLayers = selectedObj.stretchTextures
+              ? undefined
+              : {
+                  ...sourceMaterialLayers,
+                  repeatU: Math.max(0.1, Math.min(32, (sourceMaterialLayers.repeatU ?? sourceMaterialLayers.repeat ?? 1) * nextSx / Math.max(0.01, oldSx))),
+                  repeatV: Math.max(0.1, Math.min(32, (sourceMaterialLayers.repeatV ?? sourceMaterialLayers.repeat ?? 1) * nextSz / Math.max(0.01, oldSz))),
+                };
             onUpdateObject(selectedObj.instanceId, {
               x: Number(cx.toFixed(2)),
               y: Number(cy.toFixed(2)),
@@ -1204,6 +1514,7 @@ export function PlacedObjectsLayer({
               scaleY: nextSy,
               scaleZ: nextSz,
               scale: Number(((nextSx + nextSy + nextSz) / 3).toFixed(2)),
+              ...(materialLayers ? { materialLayers } : {}),
             });
           }}
         />

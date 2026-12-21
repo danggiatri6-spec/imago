@@ -266,7 +266,80 @@ function pickSupportedVideoMime(): { mimeType: string; extension: string } {
   return { mimeType: "video/webm", extension: "webm" };
 }
 
+export interface DepthCaptureResult {
+  width: number;
+  height: number;
+  /** Normalized 8-bit linear depth, one byte per pixel. */
+  data: Uint8Array;
+}
+
+function downloadPhototoolBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function makeDepthPng(depth: DepthCaptureResult): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = depth.width;
+  canvas.height = depth.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.reject(new Error("无法创建深度图画布"));
+  const pixels = new Uint8ClampedArray(depth.width * depth.height * 4);
+  for (let i = 0; i < depth.data.length; i += 1) {
+    const value = depth.data[i];
+    const offset = i * 4;
+    pixels[offset] = value;
+    pixels[offset + 1] = value;
+    pixels[offset + 2] = value;
+    pixels[offset + 3] = 255;
+  }
+  ctx.putImageData(new ImageData(pixels, depth.width, depth.height), 0, 0);
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("深度图编码失败")), "image/png"));
+}
+
+function compositeDepthOfField(canvas: HTMLCanvasElement, depth: DepthCaptureResult, focus: number, blur: number) {
+  const blurred = document.createElement("canvas");
+  blurred.width = canvas.width;
+  blurred.height = canvas.height;
+  const blurredContext = blurred.getContext("2d");
+  const outputContext = canvas.getContext("2d");
+  if (!blurredContext || !outputContext) return;
+  blurredContext.filter = `blur(${Math.max(0, blur)}px)`;
+  blurredContext.drawImage(canvas, 0, 0);
+  blurredContext.filter = "none";
+  const mask = document.createElement("canvas");
+  mask.width = canvas.width;
+  mask.height = canvas.height;
+  const maskContext = mask.getContext("2d");
+  if (!maskContext) return;
+  const image = maskContext.createImageData(mask.width, mask.height);
+  for (let y = 0; y < mask.height; y += 1) {
+    const sy = Math.min(depth.height - 1, Math.floor((y / mask.height) * depth.height));
+    for (let x = 0; x < mask.width; x += 1) {
+      const sx = Math.min(depth.width - 1, Math.floor((x / mask.width) * depth.width));
+      const depthValue = depth.data[sy * depth.width + sx] / 255;
+      const alpha = Math.max(0, Math.min(210, Math.abs(depthValue - focus) * 520));
+      const offset = (y * mask.width + x) * 4;
+      image.data[offset] = 255;
+      image.data[offset + 1] = 255;
+      image.data[offset + 2] = 255;
+      image.data[offset + 3] = alpha;
+    }
+  }
+  maskContext.putImageData(image, 0, 0);
+  blurredContext.globalCompositeOperation = "destination-in";
+  blurredContext.drawImage(mask, 0, 0);
+  outputContext.drawImage(blurred, 0, 0);
+}
+
 export interface CameraCapturePanelProps {
+  onCaptureDepthMap?: () => Promise<DepthCaptureResult>;
+  onCapturePanorama?: (faceSize: number) => Promise<Blob>;
+  onCaptureHighResolution?: (width: number, height: number) => Promise<Blob>;
   open: boolean;
   isMobileLayout?: boolean;
   onClose: () => void;
@@ -314,8 +387,18 @@ export function CameraCapturePanel({
   followPreset = "rear",
   onChangeCameraAngle,
   onChangeCaptureMode,
+  onCaptureDepthMap,
+  onCapturePanorama,
+  onCaptureHighResolution,
 }: CameraCapturePanelProps) {
   const [mode, setMode] = useState<CaptureMode>("photo");
+  const [depthOfFieldEnabled, setDepthOfFieldEnabled] = useState(false);
+  const [focusDistance, setFocusDistance] = useState(0.5);
+  const [focusLocked, setFocusLocked] = useState(false);
+  const [blurAmount, setBlurAmount] = useState(12);
+  const [snapshotResolution, setSnapshotResolution] = useState<"native" | "2k" | "4k">("native");
+  const [panoramaFaceSize, setPanoramaFaceSize] = useState(1024);
+  const [depthBusy, setDepthBusy] = useState(false);
   const [mobileToolTray, setMobileToolTray] = useState<"filter" | "light" | "expr" | "settings" | null>(null);
   const [lightExpertOpen, setLightExpertOpen] = useState(false);
   const [savePreview, setSavePreview] = useState<{ item: CapturedMediaItem; dataUrl: string } | null>(null);
@@ -578,16 +661,18 @@ export function CameraCapturePanel({
       offscreen.height = canvas.height || 720;
       const ctx = offscreen.getContext("2d", { willReadFrequently: true });
       if (!ctx) throw new Error("2D canvas context unavailable");
-
       drawFilteredFrame(canvas, ctx, offscreen.width, offscreen.height, filterRef.current, watermarkRef.current);
-
+      if (depthOfFieldEnabled && onCaptureDepthMap) {
+        const depth = await onCaptureDepthMap();
+        compositeDepthOfField(offscreen, depth, focusDistance, blurAmount);
+      }
       const dataUrl = offscreen.toDataURL("image/png");
       const blob = await new Promise<Blob>((resolve, reject) => {
         offscreen.toBlob((b) => (b ? resolve(b) : reject(new Error("Failed to encode PNG"))), "image/png");
       });
       return { blob, url: URL.createObjectURL(blob), dataUrl };
     },
-    [drawFilteredFrame],
+    [drawFilteredFrame, depthOfFieldEnabled, onCaptureDepthMap, focusDistance, blurAmount],
   );
 
   const executePhotoCapture = useCallback(async () => {
@@ -621,6 +706,116 @@ export function CameraCapturePanel({
       onStatusNotice("拍照失败，请重试");
     }
   }, [getAvatarCoords, getWebglCanvas, isMobileLayout, onShutterFlash, onStatusNotice, renderSnapshotBlob, spaceTier]);
+
+  const exportDepthMap = useCallback(async () => {
+    if (!onCaptureDepthMap) {
+      onStatusNotice("当前场景尚未提供深度渲染接口");
+      return;
+    }
+    setDepthBusy(true);
+    try {
+      const depth = await onCaptureDepthMap();
+      const blob = await makeDepthPng(depth);
+      downloadPhototoolBlob(blob, `imago-depth-${Date.now()}.png`);
+      onStatusNotice("已导出深度通道 PNG");
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "深度图导出失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [onCaptureDepthMap, onStatusNotice]);
+
+  const lockCenterFocus = useCallback(async () => {
+    if (!onCaptureDepthMap) return;
+    setDepthBusy(true);
+    try {
+      const depth = await onCaptureDepthMap();
+      const center = depth.data[Math.floor(depth.height / 2) * depth.width + Math.floor(depth.width / 2)] ?? 128;
+      setFocusDistance(center / 255);
+      setFocusLocked(true);
+      setDepthOfFieldEnabled(true);
+      onStatusNotice("已锁定画面中心焦点");
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "焦点锁定失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [onCaptureDepthMap, onStatusNotice]);
+
+  useEffect(() => {
+    const onPhototoolsShortcut = (event: KeyboardEvent) => {
+      if (!open || mode !== "photo") return;
+      if (!event.altKey || !event.shiftKey || event.code !== "KeyX") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.isContentEditable || target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT") return;
+      event.preventDefault();
+      if (depthOfFieldEnabled) {
+        setDepthOfFieldEnabled(false);
+        setFocusLocked(false);
+      } else {
+        void lockCenterFocus();
+      }
+    };
+    window.addEventListener("keydown", onPhototoolsShortcut);
+    return () => window.removeEventListener("keydown", onPhototoolsShortcut);
+  }, [depthOfFieldEnabled, lockCenterFocus, open, mode]);
+
+  const exportPanorama = useCallback(async () => {
+    if (!onCapturePanorama) {
+      onStatusNotice("当前场景尚未提供全景渲染接口");
+      return;
+    }
+    setDepthBusy(true);
+    try {
+      const blob = await onCapturePanorama(panoramaFaceSize);
+      downloadPhototoolBlob(blob, `imago-panorama-360-${Date.now()}.jpg`);
+      onStatusNotice("已导出 360° 等距柱状全景图");
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "全景图导出失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [onCapturePanorama, onStatusNotice, panoramaFaceSize]);
+
+  const exportHighResolution = useCallback(async () => {
+    if (!onCaptureHighResolution) {
+      onStatusNotice("当前场景尚未提供高分辨率重渲染接口");
+      return;
+    }
+    const canvas = getWebglCanvas();
+    if (!canvas) return;
+    const aspect = (canvas.width || 16) / Math.max(1, canvas.height || 9);
+    const width = snapshotResolution === "4k" ? 3840 : 2560;
+    const height = Math.max(1, Math.round(width / aspect));
+    setDepthBusy(true);
+    try {
+      const rawBlob = await onCaptureHighResolution(width, height);
+      const bitmap = await createImageBitmap(rawBlob);
+      const sourceCanvas = document.createElement("canvas");
+      sourceCanvas.width = width;
+      sourceCanvas.height = height;
+      const sourceContext = sourceCanvas.getContext("2d");
+      const outputCanvas = document.createElement("canvas");
+      outputCanvas.width = width;
+      outputCanvas.height = height;
+      const outputContext = outputCanvas.getContext("2d", { willReadFrequently: true });
+      if (!sourceContext || !outputContext) throw new Error("无法创建高清照片处理画布");
+      sourceContext.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+      drawFilteredFrame(sourceCanvas, outputContext, width, height, filterRef.current, watermarkRef.current);
+      if (depthOfFieldEnabled && onCaptureDepthMap) {
+        const depth = await onCaptureDepthMap();
+        compositeDepthOfField(outputCanvas, depth, focusDistance, blurAmount);
+      }
+      const blob = await new Promise<Blob>((resolve, reject) => outputCanvas.toBlob((value) => value ? resolve(value) : reject(new Error("高清照片编码失败")), "image/png"));
+      downloadPhototoolBlob(blob, `imago-snapshot-${width}x${height}-${Date.now()}.png`);
+      onStatusNotice(`已导出 ${width}×${height} 高清快照`);
+    } catch (error) {
+      onStatusNotice(error instanceof Error ? error.message : "高清快照导出失败");
+    } finally {
+      setDepthBusy(false);
+    }
+  }, [getWebglCanvas, onCaptureHighResolution, onCaptureDepthMap, onStatusNotice, snapshotResolution, drawFilteredFrame, depthOfFieldEnabled, focusDistance, blurAmount]);
 
   const stopRecording = useCallback(() => {
     if (recIntervalRef.current) {
@@ -1330,6 +1525,53 @@ export function CameraCapturePanel({
           {broadcastConfig.active ? `🔴 ${formatDuration(liveElapsedSec)}` : "📡"}
         </button>
       </div>
+
+      {mode === "photo" && !isMobileLayout && (
+        <div className="avatar-panel-section" style={{ display: "grid", gap: 8 }}>
+          <p className="avatar-panel-label">📷 Phototools / Snapshot</p>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 11 }}>
+            <input type="checkbox" checked={depthOfFieldEnabled} onChange={(event) => setDepthOfFieldEnabled(event.target.checked)} disabled={!onCaptureDepthMap} />
+            DoF 景深（Alt+Shift+X）
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "74px 1fr auto", gap: 6, alignItems: "center", fontSize: 11 }}>
+            焦点距离
+            <input type="range" min={0} max={1} step={0.01} value={focusDistance} onChange={(event) => { setFocusDistance(Number(event.target.value)); setFocusLocked(false); }} disabled={!onCaptureDepthMap} />
+            <span>{focusDistance.toFixed(2)}</span>
+          </label>
+          <label style={{ display: "grid", gridTemplateColumns: "74px 1fr auto", gap: 6, alignItems: "center", fontSize: 11 }}>
+            景深模糊
+            <input type="range" min={0} max={28} step={1} value={blurAmount} onChange={(event) => setBlurAmount(Number(event.target.value))} />
+            <span>{blurAmount}px</span>
+          </label>
+          <div className="avatar-chip-row">
+            <button type="button" className="filter" onClick={() => void lockCenterFocus()} disabled={!onCaptureDepthMap || depthBusy}>⌖ {focusLocked ? "焦点已锁定" : "锁定中心焦点"}</button>
+            <button type="button" className="filter" onClick={() => void exportDepthMap()} disabled={!onCaptureDepthMap || depthBusy}>导出 Depth 图</button>
+          </div>
+          <div className="avatar-chip-row" style={{ alignItems: "center" }}>
+            <label style={{ fontSize: 11 }}>快照尺寸</label>
+            <select value={snapshotResolution} onChange={(event) => setSnapshotResolution(event.target.value as "native" | "2k" | "4k")} style={{ flex: 1, minWidth: 0 }}>
+              <option value="native">当前窗口</option>
+              <option value="2k">2K 宽边 2560px</option>
+              <option value="4k">4K 宽边 3840px</option>
+            </select>
+            <button type="button" className="filter active" onClick={() => void exportHighResolution()} disabled={snapshotResolution === "native" || !onCaptureHighResolution || depthBusy}>高清导出</button>
+          </div>
+          <div className="avatar-chip-row" style={{ alignItems: "center" }}>
+            <label style={{ fontSize: 11 }}>全景立方体面</label>
+            <select value={panoramaFaceSize} onChange={(event) => setPanoramaFaceSize(Number(event.target.value))}>
+              <option value={512}>512</option>
+              <option value={1024}>1024</option>
+              <option value={2048}>2048</option>
+            </select>
+            <button type="button" className="filter" onClick={() => void exportPanorama()} disabled={!onCapturePanorama || depthBusy}>360° 全景</button>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 10, color: "#94a3b8" }}>
+            <input type="checkbox" checked disabled readOnly />
+            隐藏 UI / HUD（截图直接取 3D 渲染画布，不包含面板与 HUD）
+          </label>
+          {depthBusy && <span role="status" style={{ fontSize: 10, color: "#67e8f9" }}>正在渲染 / 编码…</span>}
+        </div>
+      )}
 
       {/* Quick Camera Angle Controls (main viewport can be dragged/zoomed without closing this menu) */}
       {onChangeCameraAngle && (

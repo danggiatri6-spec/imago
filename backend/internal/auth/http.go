@@ -165,7 +165,36 @@ func (s *Service) Require(next http.Handler) http.Handler {
 		if err != nil { writeError(w, 500, "database unavailable"); return }
 		if u.AccountStatus != "active" { writeError(w, 403, "account suspended"); return }
 		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
-		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1`, sum[:])
+		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < now() - interval '5 minutes')`, sum[:])
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, u)))
+	})
+}
+
+// Optional populates the authenticated Imago user in context when a valid
+// session cookie is present, but allows unauthenticated requests (such as
+// InRealm SL Viewer requests authenticated by SL Avatar UUID) to continue.
+func (s *Service) Optional(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie(cookieName)
+		if err != nil || c.Value == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		sum := sha256.Sum256([]byte(c.Value))
+		var u User
+		var trialEnd, paidUntil *time.Time
+		err = s.DB.QueryRow(r.Context(), `
+			SELECT u.id::text,u.email,u.display_name,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
+			FROM imago_sessions s
+			JOIN imago_users u ON u.id=s.user_id
+			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
+			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
+		`, sum[:]).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AccountRole, &u.AccountStatus, &trialEnd, &paidUntil)
+		if err != nil || u.AccountStatus != "active" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, u)))
 	})
 }

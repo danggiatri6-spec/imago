@@ -24,6 +24,57 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0007_imago_spaces_occupancy.sql`
 - `migrations/0008_imago_skins_object_storage.sql`
 - `migrations/0009_imago_auth_rate_limits.sql` and `migrations/0010_imago_email_verification.sql`
+- `migrations/0011_imago_cleanup_queue_hardening.sql`
+- `migrations/0012_imago_inventory.sql`
+- `migrations/0013_imago_inventory_script_language.sql`
+- `migrations/0014_imago_inventory_object_binding.sql`
+- `migrations/0015_imago_region_estate.sql`
+- `migrations/0016_imago_land_parcels.sql`
+- `migrations/0017_imago_about_land_media_return.sql`
+- `migrations/0018_imago_land_access_lists.sql`
+- `migrations/0019_imago_parcel_users.sql`
+
+For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
+
+    IMAGO_DATABASE_URL="postgres://..." /app/imago-migrate
+
+The migration runner records applied filenames in `imago_schema_migrations`, serializes concurrent runs with a PostgreSQL advisory lock, and skips migrations already applied. Parcel persistence, auto-return/media metadata, and parcel allow/ban lists require migrations `0016` through `0018`; apply them before opening the cloud About Land controls.
+
+## Parcel / About Land API
+
+- `GET /api/v1/spaces/{id}/parcels`: read the persistent 4m-grid parcel map for a published Space or a Space the caller manages.
+- `POST /api/v1/spaces/{id}/parcels/bootstrap`: initialize parcel geometry once with `regionSizeM` and a non-overlapping parcel set (unclaimed land may remain outside assigned parcels). Region size must be 16–4096m and divisible by 4; bounds are centered around the region origin.
+- `PATCH /api/v1/spaces/{id}/parcels/{parcelId}`: update parcel name, owner label, sale status, price, permission flags, auto-return minutes, media URL, and music URL.
+- `POST /api/v1/spaces/{id}/parcels/{parcelId}/subdivide`: split the selected rectangle on the 4m grid; the smallest resulting parcel is 4m × 4m.
+- `POST /api/v1/spaces/{id}/parcels/{parcelId}/join`: join another parcel only when both share a complete edge and have identical owner, permissions, sale, auto-return, media, and access-list settings.
+- `POST /api/v1/spaces/{id}/parcels/{parcelId}/access`: add or update a user in the parcel allow-list or ban list (maximum 500 entries).
+- `DELETE /api/v1/spaces/{id}/parcels/{parcelId}/access/{userId}`: remove a parcel access entry.
+
+Region geometry operations (bootstrap, subdivide, join) require the Region owner, Admin, or an assigned Estate Manager. A Parcel can be assigned to a real Imago account through `ownerUserId`; that assigned Parcel user may update the Parcel's own About Land settings and access list, but cannot subdivide/join parcels, reassign the Parcel, or change Region settings. Only the Region owner/Admin/Estate Manager can assign or clear a Parcel user. Deleting an account clears its Parcel assignment. Geometry changes lock the parent Space row and run in a database transaction. Auto-return is persisted as a setting only; a simulator cleanup worker must enforce it. Media and music URLs are persisted but playback/parcel audio isolation still requires runtime integration. Access/ban entries are stored and displayed but must be enforced by the simulator admission layer before they become security boundaries. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
+
+## Object inventory API
+
+- `GET /api/inventory?objectId=<id>`: list the signed-in user's items attached to one object.
+- `GET /api/inventory?scope=account`: list account-level items that are not attached to an object (including received transfers).
+- `POST /api/inventory`: create an object-bound or account-level item. Mutations require an authenticated Creator or Admin.
+- `POST /api/inventory/{id}/attach`: attach an account-level item to an object owned by the signed-in account; the item ID and permissions are retained.
+- `POST /api/inventory/{id}/transfer`: transfer an item to another active account. Copy permission determines whether the sender keeps the original or the item is moved.
+- `PATCH` and `DELETE /api/inventory/{id}`: update or remove an owned item, subject to its Modify permission.
+
+
+## Region and Estate API (server-side foundation)
+
+A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. Parcel reads require authentication and are available to signed-in users for published Spaces. Region-level land operations require the Region owner (Creator), Admin, or assigned Estate Manager; an assigned Parcel user is scoped to that Parcel's own settings and access list. Estate Managers can manage region settings and the Estate Manager/Ban lists.
+
+- `GET /api/v1/spaces/{id}/region`: read settings, manager list, ban list, and any pending/running restart job.
+- `PATCH /api/v1/spaces/{id}/region`: update `disableFlying`, `disableScripts`, `disablePhysics`, `allowDamage`, exactly four `terrainLayers`, `terrainHeightRanges`, `covenantText`, and `covenantUrl`.
+- `POST /api/v1/spaces/{id}/region/managers` with `{"userId":"..." }`: add an existing account as Estate Manager (maximum 20; assigned managers may manage region settings.
+- `DELETE /api/v1/spaces/{id}/region/managers/{userId}`: remove an Estate Manager.
+- `POST /api/v1/spaces/{id}/region/bans` with `{"userId":"...","reason":"..." }`: add an existing account to the Estate Ban list (maximum 500).
+- `DELETE /api/v1/spaces/{id}/region/bans/{userId}`: remove an Estate Ban.
+- `POST /api/v1/spaces/{id}/region/restart`: enqueue a durable restart request and return HTTP 202.
+
+The restart endpoint only queues work. A region runtime worker, execution state transitions, and actual simulator restart are not implemented yet; a pending job must not be presented as a completed restart. These settings APIs also do not yet enforce movement, scripts, physics, damage, bans, or manager powers inside a live simulation. They are the persistent control-plane foundation, not a complete OpenSim simulator.
 
 ## Authentication API
 

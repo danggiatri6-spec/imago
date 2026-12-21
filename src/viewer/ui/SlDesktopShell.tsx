@@ -18,9 +18,13 @@ import {
 } from "./slMenuSchema";
 import { SlPieMenu } from "./SlPieMenu";
 import { SlDialogModal } from "./SlDialogModal";
+import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
+import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
+import type { MutableRefObject } from "react";
 
 export interface SlDesktopShellProps {
   worldTitle: string;
+  mobileInputRef: MutableRefObject<MobileTouchInputState>;
   avatarCoords: { x: number; y: number; z: number };
   landImpactUsed: number;
   landImpactBudget: number;
@@ -42,6 +46,8 @@ export interface SlDesktopShellProps {
   onSubmitNearbyChat: (rawText: string) => void;
   onApplyHudSwatch: (objectId: string, swatchId: string, label: string, colorHex?: string) => void;
   onPersonalLightingChange: (enabled: boolean, intensity: number, azimuth: number) => void;
+  landOwnerModeAvailable?: boolean;
+  landOwnerModeActive?: boolean;
 }
 
 function formatClock(): string {
@@ -51,6 +57,7 @@ function formatClock(): string {
 
 export function SlDesktopShell({
   worldTitle,
+  mobileInputRef,
   avatarCoords,
   landImpactUsed,
   landImpactBudget,
@@ -69,6 +76,8 @@ export function SlDesktopShell({
   onSubmitNearbyChat,
   onApplyHudSwatch,
   onPersonalLightingChange,
+  landOwnerModeAvailable = false,
+  landOwnerModeActive = false,
 }: SlDesktopShellProps) {
   const [uiLanguage, setUiLanguage] = useState<AppLanguage>(() => getCurrentAppLanguage());
   const role = useShowroomSelector((s) => s.role);
@@ -96,6 +105,7 @@ export function SlDesktopShell({
   const nearbyChatHistory = useShowroomSelector((s) => s.nearbyChatHistory);
 
   const [openTopMenu, setOpenTopMenu] = useState<string | null>(null);
+  const [movementControlsOpen, setMovementControlsOpen] = useState(false);
   const [topBarCtxMenu, setTopBarCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const [chatDraft, setChatDraft] = useState("");
   const [navSearchDraft, setNavSearchDraft] = useState("");
@@ -125,6 +135,12 @@ export function SlDesktopShell({
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const openMovementControls = () => setMovementControlsOpen(true);
+    window.addEventListener("imago:open-movement-controls", openMovementControls);
+    return () => window.removeEventListener("imago:open-movement-controls", openMovementControls);
+  }, []);
+
   // Classic Firestorm / SL keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -133,10 +149,10 @@ export function SlDesktopShell({
 
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "c") {
         e.preventDefault();
-        if (showroomStore.getState().role === "creator") {
+        if (showroomStore.getState().role === "creator" || landOwnerModeAvailable) {
           onDispatchMenuAction("build.creatorMode");
         } else {
-          showroomStore.appendNearbyChat("Imago", "Creator Mode requires Creator permission.", true);
+          showroomStore.appendNearbyChat("InRealm", "Creator Mode requires Creator permission or ownership of this land.", true);
         }
       } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h") {
         e.preventDefault();
@@ -146,7 +162,7 @@ export function SlDesktopShell({
         if (showroomStore.getState().permissions.allowCreateObjects) {
           onDispatchMenuAction("build.open");
         } else {
-          showroomStore.appendNearbyChat("Imago", "Build is locked on this parcel (Player mode).", true);
+          showroomStore.appendNearbyChat("InRealm", "Build is locked on this parcel (Player mode).", true);
         }
       } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "h") {
         e.preventDefault();
@@ -236,13 +252,17 @@ export function SlDesktopShell({
 
   return (
     <div className="sl-desktop-shell">
+      {movementControlsOpen && <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 1200 }}>
+        <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label="关闭移动控制" style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>✕ 关闭</button>
+        <DesktopRightJoystick mobileInputRef={mobileInputRef} />
+      </div>}
       {/* ================= FIRESTORM TOP STACK (Row 1 + Row 2 Nav + Row 3 Favorites + Creator Mode) ================= */}
       <div className="fs-top-stack">
         {/* Row 1: Authentic Firestorm Menu Bar + Right Status Bar */}
         <header
           className="sl-menubar"
           role="menubar"
-          aria-label={t("Imago Firestorm Main Menu")}
+          aria-label={t("InRealm Main Menu")}
           onContextMenu={(e) => {
             e.preventDefault();
             setOpenTopMenu(null);
@@ -324,7 +344,7 @@ export function SlDesktopShell({
               </button>
             )}
 
-            <span className="fs-clock-chip" title={t("Imago Local Time")}>
+            <span className="fs-clock-chip" title={t("InRealm Local Time")}>
               {clockText}
             </span>
             <select
@@ -344,14 +364,16 @@ export function SlDesktopShell({
               <option value="zh-CN">简体中文</option>
             </select>
 
-            {role === "creator" && (
+            {(role === "creator" || landOwnerModeAvailable) && (
               <button
                 type="button"
-                className={creatorModeActive ? "sl-creator-mode-pill active" : "sl-creator-mode-pill"}
+                className={(role === "creator" ? creatorModeActive : landOwnerModeActive) ? "sl-creator-mode-pill active" : "sl-creator-mode-pill"}
                 onClick={() => onDispatchMenuAction("build.creatorMode")}
-                title={t("Toggle Dedicated Creator Mode Workspace (Ctrl+Shift+C)")}
+                title={t("Toggle Creator Mode (Ctrl+Shift+C)")}
               >
-                {t(creatorModeActive ? "⚡ Creator Mode: ON" : "🛠️ Creator Mode")}
+                {role === "creator"
+                  ? t(creatorModeActive ? "⚡ Creator Mode: ON" : "🛠️ Creator Mode")
+                  : t(landOwnerModeActive ? "🏡 Land Owner Mode: ON" : "🏡 Land Owner Creator Mode")}
               </button>
             )}
 
@@ -426,7 +448,7 @@ export function SlDesktopShell({
                 G
               </span>
               <select
-                aria-label={t("Current Imago Location SLURL")}
+                aria-label={t("Current InRealm Location URL")}
                 className="fs-location-select"
                 value={activeBoothId}
                 onChange={(e) => {
@@ -436,7 +458,7 @@ export function SlDesktopShell({
               >
                 {SHOWROOM_BOOTHS.map((b) => (
                   <option key={b.id} value={b.id}>
-                    imago://{worldTitle}/{b.name}
+                    {worldTitle} / {b.name}
                     {barPrefs.showCoordinates
                       ? ` (${Math.round(avatarCoords.x + 128)}, ${Math.round(avatarCoords.z + 128)}, ${Math.round(avatarCoords.y + 24)})`
                       : ""}
@@ -455,7 +477,7 @@ export function SlDesktopShell({
                 type="button"
                 className="fs-nav-icon-btn"
                 onClick={() => onDispatchMenuAction("world.copySlurl")}
-                title={t("Copy Imago SLURL")}
+                title={t("Copy Location URL")}
               >
                 🔗
               </button>
@@ -500,6 +522,21 @@ export function SlDesktopShell({
           </div>
         )}
 
+        {role === "player" && landOwnerModeActive && (
+          <div className="sl-creator-workspace-bar" role="toolbar" aria-label={t("Land Owner Creator Mode")}>
+            <span className="sl-creator-ws-tag">{t("🏡 LAND OWNER MODE")}</span>
+            <div className="sl-creator-ws-group">
+              <button type="button" className="sl-ws-btn" onClick={() => onDispatchMenuAction("build.terrain")}>
+                {t("Land / Terrain Editor")}
+              </button>
+            </div>
+            <div className="sl-creator-ws-right">
+              <button type="button" className="sl-ws-exit" onClick={() => onDispatchMenuAction("build.creatorMode")}>
+                {t("Exit Land Owner Mode")}
+              </button>
+            </div>
+          </div>
+        )}
         {/* Dedicated Creator Mode Workspace Strip (Creator Only) */}
         {role === "creator" && creatorModeActive && (
           <div className="sl-creator-workspace-bar" role="toolbar" aria-label={t("Imago Creator Mode Workspace")}>
@@ -670,7 +707,7 @@ export function SlDesktopShell({
 
       {/* ================= FLOATING FIRESTORM WINDOWS ================= */}
       <SlDialogModal onSelectButton={onDialogButton} />
-      <SlPieMenu onAction={onPieAction} />
+      <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} />
 
       {statsBarOpen && (
         <aside
@@ -1125,16 +1162,18 @@ export function SlDesktopShell({
           </button>
           <button
             type="button"
-            disabled={!permissions.allowTerraform}
-            className={permissions.allowTerraform ? "sl-dock-chip creator" : "sl-dock-chip locked"}
-            onClick={() => onDispatchMenuAction("build.terrain")}
+            disabled={!permissions.allowTerraform && !landOwnerModeAvailable}
+            className={permissions.allowTerraform || landOwnerModeAvailable ? "sl-dock-chip creator" : "sl-dock-chip locked"}
+            onClick={() => onDispatchMenuAction(role === "player" && !landOwnerModeActive ? "build.creatorMode" : "build.terrain")}
             title={
               permissions.allowTerraform
                 ? "Land / Terrain Editor (Ctrl+5)"
-                : "Terrain editing locked (Creator permission required)"
+                : landOwnerModeAvailable
+                  ? "Enter Land Owner Creator Mode to edit this land"
+                  : "Terrain editing locked (Creator permission required)"
             }
           >
-            {permissions.allowTerraform ? "Land" : "Land 🔒"}
+            {permissions.allowTerraform ? "Land" : landOwnerModeAvailable ? (landOwnerModeActive ? "Land" : "Land Owner") : "Land 🔒"}
           </button>
           <button
             type="button"

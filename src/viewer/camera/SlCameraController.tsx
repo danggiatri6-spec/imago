@@ -11,7 +11,7 @@ import type {
   VrmMetaSummary,
   WorldBounds,
 } from "../../types";
-import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
+import { classifyVrmWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type VrmNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
 import { VrmAvatar } from "../avatar/VrmAvatar";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
@@ -85,6 +85,7 @@ export interface SlCameraControllerProps {
   avatarDisplayName?: string;
   overheadChatText?: string | null;
   onChangeCameraMode: (next: SlCameraMode) => void;
+  onChangeFollowPreset: (next: FollowPreset) => void;
   onAltZoomPick: (point: SceneVector3) => void;
   onProximityChange?: (target: ScenePrimitiveSpec | null) => void;
   onInteract?: (target: ScenePrimitiveSpec) => void;
@@ -118,8 +119,9 @@ function createEmptyInput(): InputFlags {
   };
 }
 
-const WALK_SPEED = 2.1;
-const SPRINT_MULTIPLIER = 1.75;
+const WALK_SPEED = 3.2;
+const SPRINT_SPEED = 5.13;
+const SPRINT_MULTIPLIER = SPRINT_SPEED / WALK_SPEED;
 const TURN_SPEED = 2.0;
 
 /**
@@ -199,6 +201,7 @@ export function SlCameraController({
   avatarDisplayName = "我",
   overheadChatText = null,
   onChangeCameraMode,
+  onChangeFollowPreset,
   onAltZoomPick,
   onProximityChange,
   onInteract,
@@ -213,6 +216,21 @@ export function SlCameraController({
   panoramaZoomRequest = null,
 }: SlCameraControllerProps) {
   const { camera, gl, scene } = useThree();
+
+  // Close-up avatar inspection needs a much smaller near plane; otherwise the
+  // camera clips shoe/skin geometry when OrbitControls moves inside 1 metre.
+  useEffect(() => {
+    const perspectiveCamera = camera as THREE.PerspectiveCamera;
+    const previousNear = perspectiveCamera.near;
+    if (cameraMode === "alt-zoom") {
+      perspectiveCamera.near = Math.min(previousNear, 0.01);
+      perspectiveCamera.updateProjectionMatrix();
+    }
+    return () => {
+      perspectiveCamera.near = previousNear;
+      perspectiveCamera.updateProjectionMatrix();
+    };
+  }, [camera, cameraMode]);
   const avatarGroupRef = useRef<THREE.Group>(null);
   const inputRef = useRef<InputFlags>(createEmptyInput());
   const pressedForwardCodesRef = useRef<Set<string>>(new Set());
@@ -234,6 +252,8 @@ export function SlCameraController({
   const followPitchRef = useRef(0.14);
   const followOrbitYawOffsetRef = useRef(0);
   const draggingLookRef = useRef(false);
+  const dragModeRef = useRef<"orbit" | "rotate" | "pan" | "look">("look");
+  const cameraPanRef = useRef(new THREE.Vector3());
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const raycasterRef = useRef(new THREE.Raycaster());
   const occlusionRaycasterRef = useRef(new THREE.Raycaster());
@@ -269,8 +289,10 @@ export function SlCameraController({
   const followPresetRef = useRef(followPreset);
   const isSculptingRef = useRef(isSculpting);
   const onChangeCameraModeRef = useRef(onChangeCameraMode);
+  const onChangeFollowPresetRef = useRef(onChangeFollowPreset);
   const onAltZoomPickRef = useRef(onAltZoomPick);
   const onInteractRef = useRef(onInteract);
+  const onStandUpRef = useRef(onStandUp);
 
   cameraModeRef.current = cameraMode;
   followPresetRef.current = followPreset;
@@ -279,11 +301,16 @@ export function SlCameraController({
     followPitchRef.current = followPreset === "free" ? 0.14 : 0;
   }, [followPreset]);
   const captureActiveRef = useRef(captureActive);
+  const persistentRunRef = useRef(false);
+  const moveLockRef = useRef(false);
+  const keyboardSitRef = useRef(false);
   captureActiveRef.current = captureActive;
   isSculptingRef.current = isSculpting;
   onChangeCameraModeRef.current = onChangeCameraMode;
+  onChangeFollowPresetRef.current = onChangeFollowPreset;
   onAltZoomPickRef.current = onAltZoomPick;
   onInteractRef.current = onInteract;
+  onStandUpRef.current = onStandUp;
 
   // Handle instant teleport from Landmarks, Local Map, Search, or Three-Tier Space Switch
   useEffect(() => {
@@ -354,6 +381,68 @@ export function SlCameraController({
 
       const mode = cameraModeRef.current;
 
+      // Quick local-avatar inspection targets while Alt-Zoom is active.
+      // Keys 1-5 focus head, upper body, waist, feet/shoes, and full avatar.
+      if (mode === "alt-zoom" && /^Digit[1-5]$/.test(event.code)) {
+        event.preventDefault();
+        const root = avatarGroupRef.current;
+        if (root) {
+          const heights: Record<string, number> = {
+            Digit1: 1.52,
+            Digit2: 1.18,
+            Digit3: 0.88,
+            Digit4: 0.075,
+            Digit5: 0.88,
+          };
+          const target = root.localToWorld(new THREE.Vector3(0, heights[event.code], 0));
+          onAltZoomPickRef.current({ x: target.x, y: target.y, z: target.z });
+          if (event.code === "Digit5") {
+            const offset = camera.position.clone().sub(target).normalize().multiplyScalar(2.8);
+            camera.position.copy(target).add(offset);
+          } else if (event.code === "Digit4") {
+            const offset = camera.position.clone().sub(target).normalize().multiplyScalar(0.48);
+            camera.position.copy(target).add(offset);
+          }
+          orbitControlsRef.current?.update();
+        }
+        return;
+      }
+
+      // SL-compatible movement state shortcuts. Keep these ahead of plain key mappings.
+      if (event.code === "KeyR" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        persistentRunRef.current = !persistentRunRef.current;
+        inputRef.current.sprint = persistentRunRef.current;
+        return;
+      }
+      if (event.code === "Home" && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        const nextFly = !(mobileInputRef?.current.flying ?? desktopFlyingRef.current);
+        desktopFlyingRef.current = nextFly;
+        if (mobileInputRef?.current) mobileInputRef.current.flying = nextFly;
+        return;
+      }
+      if (event.code === "KeyS" && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        keyboardSitRef.current = !keyboardSitRef.current;
+        if (!keyboardSitRef.current) onStandUpRef.current?.();
+        return;
+      }
+      if (event.code === "KeyS" && event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        keyboardSitRef.current = true;
+        return;
+      }
+      if (event.code === "KeyP" && event.ctrlKey && event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        moveLockRef.current = !moveLockRef.current;
+        inputRef.current.forward = false;
+        inputRef.current.backward = false;
+        inputRef.current.left = false;
+        inputRef.current.right = false;
+        return;
+      }
+
       if (event.code === "KeyM" && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
         onChangeCameraModeRef.current(mode === "mouselook" ? "follow" : "mouselook");
@@ -361,11 +450,50 @@ export function SlCameraController({
       }
 
       if (event.code === "Escape") {
-        if (mode !== "follow") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          // Shift+Esc restores the default follow angle without changing camera mode.
+          followOrbitYawOffsetRef.current = 0;
+          followPitchRef.current = 0.14;
+          cameraPanRef.current.set(0, 0, 0);
+          onChangeFollowPresetRef.current("rear");
+        } else {
+          // Esc restores the standard rear follow view.
           onChangeCameraModeRef.current("follow");
+          onChangeFollowPresetRef.current("rear");
           followDistRef.current = 4.4;
           followOrbitYawOffsetRef.current = 0;
+          followPitchRef.current = 0.14;
+          cameraPanRef.current.set(0, 0, 0);
         }
+        return;
+      }
+
+      if (event.code === "KeyK" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent("imago:toggle-camera-panel"));
+        return;
+      }
+
+      if (event.code === "KeyF" && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        onChangeCameraModeRef.current(mode === "flycam" ? "follow" : "flycam");
+        return;
+      }
+
+      if (event.code === "Digit0" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        followDistRef.current = 4.4;
+        return;
+      }
+      if ((event.code === "Digit9" || event.code === "Numpad9") && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        followDistRef.current = Math.max(1.2, followDistRef.current - 0.5);
+        return;
+      }
+      if ((event.code === "Digit8" || event.code === "Numpad8") && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        event.preventDefault();
+        followDistRef.current = Math.min(18, followDistRef.current + 0.5);
         return;
       }
 
@@ -482,6 +610,32 @@ export function SlCameraController({
   useEffect(() => {
     const dom = gl.domElement;
 
+    const handleDoubleClickTeleport = (event: MouseEvent) => {
+      if (isSculptingRef.current || cameraModeRef.current === "flycam") return;
+      const rect = dom.getBoundingClientRect();
+      pointerNdcRef.current.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycasterRef.current.setFromCamera(pointerNdcRef.current, camera);
+      raycasterRef.current.camera = camera;
+      const hit = raycasterRef.current.intersectObjects(scene.children, true)
+        .find((item) => item.distance > 0.1 && item.object.name !== "WorldSkyDome");
+      if (!hit) return;
+      const x = hit.point.x;
+      const z = hit.point.z;
+      const terrainY = sampleGroundHeight ? Math.max(-0.55, sampleGroundHeight(x, z)) : 0;
+      if (walkableMeshesRef.current.length === 0) walkableMeshesRef.current = collectWalkableMeshes(scene);
+      const meshHit = sampleWalkableMeshGround(walkableMeshesRef.current, x, 400, z);
+      const y = meshHit ? Math.max(terrainY, meshHit.y) : terrainY;
+      posRef.current.set(x, y, z);
+      jumpHeightRef.current = 0;
+      jumpVelRef.current = 0;
+      avatarPosRef.current.copy(posRef.current);
+      if (avatarGroupRef.current) avatarGroupRef.current.position.copy(posRef.current);
+      keyboardSitRef.current = false;
+    };
+
     const handlePointerDown = (event: PointerEvent) => {
       // Blur any focused HUD button/slider/input so keyboard movement always works immediately
       if (
@@ -496,12 +650,27 @@ export function SlCameraController({
 
       const mode = cameraModeRef.current;
 
-      // PC: Shift + Left-Click Drag is reserved for 3D marquee box selection (do not orbit camera)
-      if (event.shiftKey && event.button === 0 && !event.altKey) {
+      // Middle mouse or Ctrl+Alt+Shift+Left drag pans the camera.
+      if (event.button === 1 || (event.button === 0 && event.ctrlKey && event.altKey && event.shiftKey)) {
+        if (mode === "alt-zoom") return; // OrbitControls handles native Alt-Zoom pan.
+        event.preventDefault();
+        draggingLookRef.current = true;
+        dragModeRef.current = "pan";
+        lastPointerRef.current = { x: event.clientX, y: event.clientY };
         return;
       }
+      // Ctrl+Alt+Left drag rotates the view independently of avatar heading.
+      if (event.button === 0 && event.ctrlKey && event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        draggingLookRef.current = true;
+        dragModeRef.current = "rotate";
+        lastPointerRef.current = { x: event.clientX, y: event.clientY };
+        return;
+      }
+      // Shift+plain left drag remains reserved for marquee selection.
+      if (event.shiftKey && event.button === 0 && !event.altKey && !event.ctrlKey) return;
 
-      // PC: Alt + Left-Click Drag changes camera angle smoothly (and picks Alt-Zoom target if hit)
+      // Alt+Left drag orbits and picks an Alt-Zoom focus target.
       if (event.altKey && event.button === 0) {
         event.preventDefault();
         const rect = dom.getBoundingClientRect();
@@ -523,6 +692,7 @@ export function SlCameraController({
           });
         }
         draggingLookRef.current = true;
+        dragModeRef.current = "orbit";
         lastPointerRef.current = { x: event.clientX, y: event.clientY };
         return;
       }
@@ -532,6 +702,7 @@ export function SlCameraController({
         (mode === "mouselook" || mode === "flycam" || mode === "follow" || mode === "alt-zoom")
       ) {
         draggingLookRef.current = true;
+        dragModeRef.current = "look";
         lastPointerRef.current = { x: event.clientX, y: event.clientY };
       }
     };
@@ -543,6 +714,26 @@ export function SlCameraController({
       lastPointerRef.current = { x: event.clientX, y: event.clientY };
 
       const mode = cameraModeRef.current;
+      if (dragModeRef.current === "pan") {
+        const panScale = Math.max(0.002, followDistRef.current * 0.0018);
+        if (mode === "flycam") {
+          flyPosRef.current.x -= dx * panScale;
+          flyPosRef.current.y += dy * panScale;
+        } else {
+          cameraPanRef.current.x -= dx * panScale;
+          cameraPanRef.current.y += dy * panScale;
+        }
+        return;
+      }
+      if (dragModeRef.current === "rotate" || dragModeRef.current === "orbit") {
+        followOrbitYawOffsetRef.current -= dx * 0.0055;
+        followPitchRef.current = Math.max(-0.32, Math.min(1.05, followPitchRef.current + dy * 0.0035));
+        if (mode === "flycam") {
+          flyYawRef.current -= dx * 0.0042;
+          flyPitchRef.current = Math.max(-1.4, Math.min(1.4, flyPitchRef.current - dy * 0.0038));
+        }
+        return;
+      }
       if (mode === "mouselook") {
         yawRef.current -= dx * 0.0045;
         lookPitchRef.current = Math.max(-1.2, Math.min(1.2, lookPitchRef.current - dy * 0.004));
@@ -640,6 +831,7 @@ export function SlCameraController({
     };
 
     dom.addEventListener("pointerdown", handlePointerDown);
+    dom.addEventListener("dblclick", handleDoubleClickTeleport);
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     dom.addEventListener("wheel", handleWheel, { passive: false });
@@ -649,6 +841,7 @@ export function SlCameraController({
     dom.addEventListener("touchcancel", handleTouchEnd, { passive: true });
     return () => {
       dom.removeEventListener("pointerdown", handlePointerDown);
+      dom.removeEventListener("dblclick", handleDoubleClickTeleport);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       dom.removeEventListener("wheel", handleWheel);
@@ -738,7 +931,7 @@ export function SlCameraController({
         }
       }
 
-      const autoSprint = false;
+      const autoSprint = persistentRunRef.current;
 
       sceneColliderTimerRef.current += dt;
       if (walkableMeshesRef.current.length === 0 || sceneCollidersRef.current.length === 0 || sceneColliderTimerRef.current >= 0.45) {
@@ -749,7 +942,7 @@ export function SlCameraController({
         walkableMeshesRef.current = collectWalkableMeshes(scene);
       }
       isMoving = moveVec.current.lengthSq() > 0;
-      if (isMoving) {
+      if (isMoving && !moveLockRef.current && !keyboardSitRef.current) {
         moveVec.current.normalize();
         const isSprinting = input.sprint || forwardDoubleTapRef.current.isSprinting() || Boolean(mobileInputRef?.current.sprint) || autoSprint;
         const rawCurGroundY = sampleGroundHeight ? sampleGroundHeight(posRef.current.x, posRef.current.z) : 0;
@@ -1038,12 +1231,14 @@ export function SlCameraController({
         followPitchRef.current,
       );
       desiredCamPos.current.set(pose.position.x, pose.position.y, pose.position.z);
+      desiredCamPos.current.add(cameraPanRef.current);
       if (enclosedBounds) {
         desiredCamPos.current.x = Math.max(enclosedBounds.minX, Math.min(enclosedBounds.maxX, desiredCamPos.current.x));
         desiredCamPos.current.y = Math.max(enclosedBounds.minY, Math.min(enclosedBounds.maxY, desiredCamPos.current.y));
         desiredCamPos.current.z = Math.max(enclosedBounds.minZ, Math.min(enclosedBounds.maxZ, desiredCamPos.current.z));
       }
       desiredTarget.current.set(pose.target.x, pose.target.y, pose.target.z);
+      desiredTarget.current.add(cameraPanRef.current);
 
       // Spring-Arm Camera Anti-Occlusion: pull camera forward if a wall/object blocks view of the avatar
       occlusionDirRef.current.subVectors(desiredCamPos.current, desiredTarget.current);
@@ -1106,6 +1301,8 @@ export function SlCameraController({
         );
         desiredTarget.current.set(scriptedShot.focus.x, scriptedShot.focus.y, scriptedShot.focus.z);
       }
+      desiredCamPos.current.add(cameraPanRef.current);
+      desiredTarget.current.add(cameraPanRef.current);
       const alpha = reducedMotion ? 1 : 1 - Math.exp(-(scriptedShot.lerpSpeed ?? 4.5) * dt);
       camera.position.lerp(desiredCamPos.current, alpha);
       camera.lookAt(desiredTarget.current);
@@ -1150,7 +1347,7 @@ export function SlCameraController({
   });
 
   const activeGesture: AvatarGesturePreset =
-    locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
+    keyboardSitRef.current ? "sit" : locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
 
   return (
     <>
@@ -1158,6 +1355,36 @@ export function SlCameraController({
         ref={avatarGroupRef}
         position={[spawnPoint.x, spawnPoint.y, spawnPoint.z]}
         name="PlayerAvatarRoot"
+        onContextMenu={(e) => {
+          e.stopPropagation();
+          e.nativeEvent.preventDefault();
+          let node: THREE.Object3D | null = e.object;
+          let attachmentNode: THREE.Object3D | null = null;
+          while (node && node !== avatarGroupRef.current) {
+            const isGeneratedAttachment = node.name.startsWith("WorldAccessory_");
+            const isNativeAttachment =
+              Boolean(node.userData?.__worldWearableId) &&
+              classifyVrmWearableMesh(node.name) === "accessory";
+            if (isGeneratedAttachment || isNativeAttachment) {
+              attachmentNode = node;
+              break;
+            }
+            node = node.parent;
+          }
+          const attachmentId = attachmentNode
+            ? String(attachmentNode.userData?.__worldWearableId ?? attachmentNode.name)
+            : undefined;
+          showroomStore.openPieMenu({
+            x: e.nativeEvent.clientX,
+            y: e.nativeEvent.clientY,
+            targetType: attachmentNode ? "attachment_self" : "self",
+            targetId: attachmentNode ? `self-attachment:${attachmentId}` : "self",
+            targetName: attachmentNode
+              ? `My Attachment · ${attachmentNode.name.replace(/^WorldAccessory_/, "")}`
+              : avatarDisplayName || "My Avatar",
+            worldPoint: { x: posRef.current.x, y: posRef.current.y, z: posRef.current.z },
+          });
+        }}
       >
         {personalSpaceBubble && (
           <group name="PersonalSpaceBubble">
@@ -1286,10 +1513,11 @@ export function SlCameraController({
             enabled={!isSculpting}
             enableZoom
             enablePan
-            zoomSpeed={1.25}
+            zoomSpeed={1.45}
             target={[altZoomTarget.x, altZoomTarget.y, altZoomTarget.z]}
-            maxPolarAngle={Math.PI / 2 - 0.02}
-            minDistance={1.0}
+            minPolarAngle={0.02}
+            maxPolarAngle={Math.PI - 0.02}
+            minDistance={0.06}
             maxDistance={1400}
           />
           {/* Subtle focus reticle ring at Alt-Zoom target */}

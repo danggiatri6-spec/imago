@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
+import { showroomStore } from "../store/useShowroomStore";
 import * as THREE from "three";
 import { canEnterChatroom, type ChatroomAccessPolicy } from "../social/chatroomAccess";
 import {
@@ -110,11 +111,17 @@ export function RemotePeersLayer({
       (p) => p.spaceTier === spaceTier,
     );
     const rawCombined = [...liveCrossTab, ...animatedDemo];
+    const peerVisibility = showroomStore.getState();
     const combined = (
       spaceTier === "chatroom" && chatroomPolicy
         ? rawCombined.filter((p) => canEnterChatroom(chatroomPolicy, p.displayName).allowed)
         : rawCombined
-    ).slice(0, MAX_RENDERED_PEERS);
+    )
+      .filter((peer) =>
+        !peerVisibility.hiddenPeerIds.includes(peer.userId) &&
+        !peerVisibility.blacklistedPeerIds.includes(peer.userId)
+      )
+      .slice(0, MAX_RENDERED_PEERS);
 
     if (combined.length !== lastCountRef.current) {
       lastCountRef.current = combined.length;
@@ -175,6 +182,20 @@ export function RemotePeersLayer({
               e.stopPropagation();
               const peer = renderedPeersRef.current[idx];
               if (peer) onPeerSelect?.(peer);
+            }}
+            onContextMenu={(e) => {
+              e.stopPropagation();
+              e.nativeEvent.preventDefault();
+              const peer = renderedPeersRef.current[idx];
+              if (!peer) return;
+              showroomStore.openPieMenu({
+                x: e.nativeEvent.clientX,
+                y: e.nativeEvent.clientY,
+                targetType: "avatar_other",
+                targetId: peer.userId,
+                targetName: peer.displayName,
+                worldPoint: { x: peer.position[0], y: peer.position[1], z: peer.position[2] },
+              });
             }}
             onPointerOver={(e) => {
               e.stopPropagation();

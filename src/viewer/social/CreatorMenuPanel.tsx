@@ -10,6 +10,7 @@ import { SL_PRIM_CATALOG, type PlacedWorldObject } from "./favoritesAndSearch";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "../environment/customFilterPresets";
 import { CreatorFilterStudioSection } from "./CreatorFilterStudioSection";
+import { RegionEstatePanel } from "./RegionEstatePanel";
 
 export interface CreatorMenuPanelProps {
   open: boolean;
@@ -95,6 +96,7 @@ export function CreatorMenuPanel({
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
+  const [regionEstateOpen, setRegionEstateOpen] = useState(false);
 
   if (!open) return null;
 
@@ -131,6 +133,16 @@ export function CreatorMenuPanel({
 
 
 
+      <div className="avatar-panel-section">
+        <button type="button" className="filter" style={{ width: "100%", textAlign: "left", padding: "8px 10px" }} onClick={() => setRegionEstateOpen(true)}>
+          🏛️ Region & Estate 管理
+        </button>
+        <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
+          管理已部署 Space 的区域规则、四层地形配置、领地管理员、封禁名单与重启请求。
+        </p>
+      </div>
+      <RegionEstatePanel open={regionEstateOpen} onClose={() => setRegionEstateOpen(false)} />
+
       {/* Creator Mode Switch */}
       {onToggleCreatorMode && (
         <div
@@ -149,8 +161,8 @@ export function CreatorMenuPanel({
               </div>
               <div className="muted" style={{ fontSize: 10, marginTop: 2 }}>
                 {creatorModeEnabled
-                  ? "已开启：支持全景缩放、多格式 Mesh 与 SL XML 导入"
-                  : "已关闭：开启后可使用全景、Mesh 与 Second Life XML 导入"}
+                  ? "已开启：支持全景缩放、多格式 Mesh 与 XML 导入"
+                  : "已关闭：开启后可使用全景、Mesh 与 XML 导入"}
               </div>
             </div>
             <button
@@ -238,7 +250,7 @@ export function CreatorMenuPanel({
       {/* Second Life XML Object Import */}
       {onImportSecondLifeXml && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("🧱 Second Life 物体 XML 导入 (.xml)")}</p>
+          <p className="avatar-panel-label">{t("🧱 物体 XML 导入 (.xml)")}</p>
           <input
             ref={xmlInputRef}
             type="file"
@@ -252,7 +264,7 @@ export function CreatorMenuPanel({
               const res = onImportSecondLifeXml(text, file.name);
               setSlXmlStatus(
                 res.ok
-                  ? `✅ 已从 ${file.name} 导入 ${res.count ?? 1} 个 SL 物体`
+                  ? `✅ 已从 ${file.name} 导入 ${res.count ?? 1} 个物体`
                   : `❌ ${res.error ?? "XML 解析失败"}`,
               );
             }}
@@ -264,7 +276,7 @@ export function CreatorMenuPanel({
               style={{ flex: 1, fontSize: 11 }}
               onClick={() => xmlInputRef.current?.click()}
             >
-              📄 选择 SL .xml 文件导入
+              📄 选择 .xml 文件导入
             </button>
           </div>
           <textarea
@@ -273,7 +285,7 @@ export function CreatorMenuPanel({
             style={{ width: "100%", padding: "6px 8px", fontSize: 11, resize: "vertical" }}
             value={slXmlText}
             onChange={(e) => setSlXmlText(e.target.value)}
-            placeholder="或直接粘贴 Second Life <llsd> / <SceneObjectGroup> XML..."
+            placeholder="或直接粘贴 <llsd> / <SceneObjectGroup> XML..."
           />
           <button
             type="button"
@@ -282,7 +294,7 @@ export function CreatorMenuPanel({
             onClick={() => {
               const res = onImportSecondLifeXml(slXmlText, "粘贴 XML");
               if (res.ok) {
-                setSlXmlStatus(`✅ 已导入 ${res.count ?? 1} 个 Second Life 物体`);
+                setSlXmlStatus(`✅ 已导入 ${res.count ?? 1} 个物体`);
                 setSlXmlText("");
               } else {
                 setSlXmlStatus(`❌ ${res.error ?? "XML 解析失败"}`);

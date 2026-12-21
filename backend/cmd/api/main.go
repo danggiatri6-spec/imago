@@ -19,6 +19,11 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/shapes"
 	"github.com/danggiatri6-spec/imago/backend/internal/skins"
 	"github.com/danggiatri6-spec/imago/backend/internal/spaces"
+	"github.com/danggiatri6-spec/imago/backend/internal/inventory"
+	"github.com/danggiatri6-spec/imago/backend/internal/land"
+	"github.com/danggiatri6-spec/imago/backend/internal/regions"
+	"github.com/danggiatri6-spec/imago/backend/internal/inrealmpreview"
+	"github.com/danggiatri6-spec/imago/backend/internal/inrealmdecor"
 )
 
 func main() {
@@ -68,8 +73,22 @@ func main() {
 	spaceHandler, err := spaces.NewHandler(db)
 	if err != nil { log.Fatalf("billing configuration: %v", err) }
 	spaceHandler.RegisterRoutes(mux, authService.Require)
+	inventoryHandler := &inventory.Handler{DB: db}
+	inventoryHandler.RegisterRoutes(mux, authService.Require)
+	regionHandler := &regions.Handler{DB: db}
+	regionHandler.RegisterRoutes(mux, authService.Require)
+	landHandler := &land.Handler{DB: db}
+	landHandler.RegisterRoutes(mux, authService.Require)
 	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
 	adminHandler.RegisterRoutes(mux, authService.Require)
+	inrealmPreviewHandler := &inrealmpreview.Handler{DB: db, PublicShareURL: env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc")}
+	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require)
+	inrealmDecorHandler := &inrealmdecor.Handler{
+		DB:                       db,
+		ViewerSharedSecret:       strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET")),
+		AllowUnverifiedSLHeaders: strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true"),
+	}
+	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
 
 	handler := http.Handler(mux)
 	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
@@ -114,7 +133,7 @@ func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 		}
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token, X-InRealm-SL-Avatar-UUID, X-InRealm-SL-Username, X-InRealm-SL-Timestamp, X-InRealm-SL-Signature")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return

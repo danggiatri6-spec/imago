@@ -7,6 +7,7 @@ export type SlActionId =
   | "me.appearance.myOutfit"
   | "me.appearance.hover"
   | "me.appearance.poseStand"
+  | "me.movement.controls"
   | "me.movement.walk"
   | "me.movement.fly"
   | "me.movement.sitOrStand"
@@ -101,6 +102,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     children: [
       { id: "av-profile", label: "个人资料 Profile", actionId: "me.profile" },
       { id: "av-shape", label: "外观 Appearance…", actionId: "me.appearance.shape" },
+      { id: "av-movement", label: "移动控制 Movement Controls…", actionId: "me.movement.controls" },
       { id: "av-camera", label: "相机控制 Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
       { id: "av-prefs", label: "偏好设置 Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },
     ],
@@ -123,6 +125,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
       { id: "world-map", label: "世界地图 World Map…", actionId: "world.map" },
       { id: "world-minimap", label: "小地图开关 Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
       { id: "world-about", label: "当前空间信息 Space Info", actionId: "world.aboutLand" },
+      { id: "world-copy-location", label: "复制位置链接 Copy Location URL", actionId: "world.copySlurl" },
       { id: "world-home", label: "传送回家 Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
     ],
   },
@@ -152,7 +155,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "Help 帮助",
     children: [
       { id: "help-shortcuts", label: "操作与快捷键 Controls & Shortcuts", actionId: "help.shortcuts" },
-      { id: "help-about", label: "关于 Imago About Imago", actionId: "help.aboutImago" },
+      { id: "help-about", label: "关于 InRealm About InRealm", actionId: "help.aboutImago" },
     ],
   },
 ] as const;
@@ -160,6 +163,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
 export type PieActionId =
   | "touch"
   | "sit"
+  | "friend"
   | "inspect"
   | "zoom"
   | "hud"
@@ -172,7 +176,20 @@ export type PieActionId =
   | "poseStand"
   | "standUp"
   | "snapshot"
-  | "aboutLand";
+  | "aboutLand"
+  | "more"
+  | "takeCopy"
+  | "returnObject"
+  | "derender"
+  | "blacklist"
+  | "textureRefresh"
+  | "resetSkeleton"
+  | "editPbr"
+  | "saveBackup"
+  | "saveCollada"
+  | "dumpXml"
+  | "freeze"
+  | "eject";
 
 export interface PieSectorSpec {
   id: PieActionId;
@@ -180,8 +197,19 @@ export interface PieSectorSpec {
   creatorOnly?: boolean;
 }
 
-/** Authentic Firestorm 8-sector Radial Pie Menu (menu_pie_object / menu_pie_land / menu_pie_self) */
-export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSectorSpec[] {
+export function isPieSectorLocked(
+  sector: PieSectorSpec,
+  role: UserRole,
+  landOwnerModeActive = false,
+): boolean {
+  if (!sector.creatorOnly || role === "creator") return false;
+  return !(landOwnerModeActive && sector.id === "terraform");
+}
+
+/** Firestorm-style radial menus separated by hit target. */
+export type PieTargetType = "object" | "terrain" | "self" | "avatar_other" | "attachment_self";
+
+export function getPieSectors(targetType: PieTargetType): PieSectorSpec[] {
   if (targetType === "object") {
     return [
       { id: "touch", label: "Touch" },
@@ -191,7 +219,7 @@ export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSec
       { id: "inspect", label: "Inspect" },
       { id: "edit", label: "Edit", creatorOnly: true },
       { id: "delete", label: "Delete", creatorOnly: true },
-      { id: "build", label: "More / Build", creatorOnly: true },
+      { id: "more", label: "More >" },
     ];
   }
   if (targetType === "self") {
@@ -200,10 +228,34 @@ export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSec
       { id: "poseStand", label: "Pose Stand" },
       { id: "standUp", label: "Stand Up" },
       { id: "snapshot", label: "Snapshot" },
-      { id: "zoom", label: "Reset Cam" },
+      { id: "zoom", label: "Reset View" },
       { id: "inspect", label: "Profile" },
       { id: "aboutLand", label: "About Land" },
-      { id: "build", label: "Build", creatorOnly: true },
+      { id: "more", label: "More >" },
+    ];
+  }
+  if (targetType === "avatar_other") {
+    return [
+      { id: "inspect", label: "Profile" },
+      { id: "friend", label: "Offer Friendship" },
+      { id: "zoom", label: "Zoom In" },
+      { id: "derender", label: "Derender" },
+      { id: "blacklist", label: "Blacklist" },
+      { id: "freeze", label: "Freeze", creatorOnly: true },
+      { id: "eject", label: "Eject", creatorOnly: true },
+      { id: "more", label: "More >" },
+    ];
+  }
+  if (targetType === "attachment_self") {
+    return [
+      { id: "appearance", label: "Edit Attachment" },
+      { id: "takeCopy", label: "Detach / Take Copy" },
+      { id: "textureRefresh", label: "Texture Refresh" },
+      { id: "resetSkeleton", label: "Reset Skeleton" },
+      { id: "editPbr", label: "Edit PBR Material" },
+      { id: "more", label: "More >" },
+      { id: "snapshot", label: "Snapshot" },
+      { id: "inspect", label: "Inspect" },
     ];
   }
   return [
@@ -214,6 +266,56 @@ export function getPieSectors(targetType: "object" | "terrain" | "self"): PieSec
     { id: "snapshot", label: "Snapshot" },
     { id: "terraform", label: "Edit Terrain", creatorOnly: true },
     { id: "build", label: "Create", creatorOnly: true },
-    { id: "appearance", label: "Appearance" },
+    { id: "more", label: "More >" },
+  ];
+}
+
+/** Context-sensitive More submenu. Never show object inventory/export commands on avatars or land. */
+export function getPieMoreSectors(targetType: PieTargetType): PieSectorSpec[] {
+  if (targetType === "object") {
+    return [
+      { id: "hud", label: "Take" },
+      { id: "takeCopy", label: "Take Copy" },
+      { id: "returnObject", label: "Return", creatorOnly: true },
+      { id: "editPbr", label: "Edit PBR Material" },
+      { id: "textureRefresh", label: "Texture Refresh" },
+      { id: "saveBackup", label: "Save as Backup" },
+      { id: "saveCollada", label: "Save as Collada" },
+      { id: "dumpXml", label: "Dump XML" },
+    ];
+  }
+  if (targetType === "attachment_self") {
+    return [
+      { id: "takeCopy", label: "Detach / Take Copy" },
+      { id: "textureRefresh", label: "Texture Refresh" },
+      { id: "resetSkeleton", label: "Reset Skeleton" },
+      { id: "editPbr", label: "Edit PBR Material" },
+      { id: "saveBackup", label: "Save as Backup" },
+      { id: "saveCollada", label: "Save as Collada" },
+      { id: "dumpXml", label: "Dump XML" },
+    ];
+  }
+  if (targetType === "self") {
+    return [
+      { id: "resetSkeleton", label: "Reset Skeleton" },
+      { id: "snapshot", label: "Snapshot" },
+      { id: "appearance", label: "Appearance" },
+      { id: "zoom", label: "Reset View" },
+    ];
+  }
+  if (targetType === "avatar_other") {
+    return [
+      { id: "inspect", label: "Profile" },
+      { id: "zoom", label: "Zoom In" },
+      { id: "derender", label: "Derender" },
+      { id: "blacklist", label: "Blacklist" },
+      { id: "freeze", label: "Freeze", creatorOnly: true },
+      { id: "eject", label: "Eject", creatorOnly: true },
+    ];
+  }
+  return [
+    { id: "aboutLand", label: "About Land" },
+    { id: "snapshot", label: "Snapshot" },
+    { id: "teleport", label: "Go Here" },
   ];
 }

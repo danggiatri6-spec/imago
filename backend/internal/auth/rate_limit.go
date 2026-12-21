@@ -4,8 +4,13 @@ import (
 	"crypto/sha256"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
+
+const rateLimitPruneInterval = 10 * time.Minute
+
+var lastRateLimitPruneUnix int64
 
 // checkRateLimit stores only a one-way hash of the normalized account key.
 // It deliberately does not trust proxy-supplied client IP headers.
@@ -32,8 +37,14 @@ func (s *Service) checkRateLimit(w http.ResponseWriter, r *http.Request, action,
 		writeError(w, http.StatusServiceUnavailable, "authentication temporarily unavailable")
 		return false
 	}
-	// Prune expired keys so random-email attempts cannot grow the table forever.
-	_, _ = s.DB.Exec(r.Context(), `DELETE FROM imago_auth_rate_limits WHERE window_started_at < now() - interval '1 day'`)
+	// Prune expired keys at most once per interval so high-volume auth requests
+	// do not trigger a full-table delete on every call.
+	nowUnix := time.Now().Unix()
+	prev := atomic.LoadInt64(&lastRateLimitPruneUnix)
+	if nowUnix-prev >= int64(rateLimitPruneInterval.Seconds()) &&
+		atomic.CompareAndSwapInt64(&lastRateLimitPruneUnix, prev, nowUnix) {
+		_, _ = s.DB.Exec(r.Context(), `DELETE FROM imago_auth_rate_limits WHERE window_started_at < now() - interval '1 day'`)
+	}
 	if attempts > limit {
 		retry := int(time.Until(started.Add(window)).Seconds())
 		if retry < 1 { retry = 1 }

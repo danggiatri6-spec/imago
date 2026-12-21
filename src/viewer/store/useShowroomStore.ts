@@ -25,7 +25,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "skin-shape-hall",
     name: "Skin & Shape Hall",
-    slurl: "imago://Showroom/128/128/25",
+    slurl: "https://inrealm.cc/?region=Showroom&x=128&y=128&z=25",
     x: 0,
     y: 0,
     z: 4,
@@ -34,7 +34,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "landscape-park",
     name: "Trees & Landscape Park",
-    slurl: "imago://Showroom/180/96/24",
+    slurl: "https://inrealm.cc/?region=Showroom&x=180&y=96&z=24",
     x: 16,
     y: 0,
     z: -12,
@@ -43,7 +43,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "house-rezzer",
     name: "Model House Rezzer",
-    slurl: "imago://Showroom/84/164/25",
+    slurl: "https://inrealm.cc/?region=Showroom&x=84&y=164&z=25",
     x: -16,
     y: 0,
     z: -10,
@@ -52,7 +52,7 @@ export const SHOWROOM_BOOTHS: readonly ShowroomBooth[] = [
   {
     id: "lsl-furniture",
     name: "LSL Furniture Lounge",
-    slurl: "imago://Showroom/142/178/25",
+    slurl: "https://inrealm.cc/?region=Showroom&x=142&y=178&z=25",
     x: 8,
     y: 0,
     z: 14,
@@ -86,7 +86,7 @@ export interface PieMenuContext {
   open: boolean;
   x: number;
   y: number;
-  targetType: "object" | "terrain" | "self";
+  targetType: "object" | "terrain" | "self" | "avatar_other" | "attachment_self";
   targetId?: string;
   targetName?: string;
   worldPoint?: { x: number; y: number; z: number };
@@ -153,6 +153,8 @@ export interface ShowroomState {
   pieMenu: PieMenuContext;
   activeCreatorHud: CreatorHudState | null;
   nearbyChatHistory: NearbyChatEntry[];
+  hiddenPeerIds: string[];
+  blacklistedPeerIds: string[];
 }
 
 export function resolveParcelPermissions(role: UserRole): ParcelPermissions {
@@ -166,6 +168,24 @@ export function resolveParcelPermissions(role: UserRole): ParcelPermissions {
     allowOtherScripts: true,
     allowSit: true,
   };
+}
+
+function readPeerIdList(key: string): string[] {
+  try {
+    if (typeof window === "undefined") return [];
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistPeerIdList(key: string, ids: string[]): void {
+  try {
+    if (typeof window !== "undefined") window.localStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    // Keep the in-memory visibility state even when browser storage is unavailable.
+  }
 }
 
 function nowStamp(): string {
@@ -206,6 +226,8 @@ let state: ShowroomState = {
   activeDialog: null,
   pieMenu: { open: false, x: 0, y: 0, targetType: "terrain" },
   activeCreatorHud: null,
+  hiddenPeerIds: readPeerIdList("imago_hidden_peers_v1"),
+  blacklistedPeerIds: readPeerIdList("imago_blacklisted_peers_v1"),
   nearbyChatHistory: [
     {
       id: "sys-welcome",
@@ -372,6 +394,34 @@ export const showroomStore = {
   },
   setActiveCreatorHud(activeCreatorHud: CreatorHudState | null) {
     state = { ...state, activeCreatorHud };
+    emitChange();
+  },
+  derenderPeer(userId: string) {
+    if (!userId || state.hiddenPeerIds.includes(userId)) return;
+    const hiddenPeerIds = [...state.hiddenPeerIds, userId];
+    state = { ...state, hiddenPeerIds };
+    persistPeerIdList("imago_hidden_peers_v1", hiddenPeerIds);
+    emitChange();
+  },
+  blacklistPeer(userId: string) {
+    if (!userId) return;
+    const blacklistedPeerIds = state.blacklistedPeerIds.includes(userId)
+      ? state.blacklistedPeerIds
+      : [...state.blacklistedPeerIds, userId];
+    const hiddenPeerIds = state.hiddenPeerIds.includes(userId)
+      ? state.hiddenPeerIds
+      : [...state.hiddenPeerIds, userId];
+    state = { ...state, hiddenPeerIds, blacklistedPeerIds };
+    persistPeerIdList("imago_hidden_peers_v1", hiddenPeerIds);
+    persistPeerIdList("imago_blacklisted_peers_v1", blacklistedPeerIds);
+    emitChange();
+  },
+  unblacklistPeer(userId: string) {
+    const blacklistedPeerIds = state.blacklistedPeerIds.filter((id) => id !== userId);
+    const hiddenPeerIds = state.hiddenPeerIds.filter((id) => id !== userId);
+    state = { ...state, hiddenPeerIds, blacklistedPeerIds };
+    persistPeerIdList("imago_hidden_peers_v1", hiddenPeerIds);
+    persistPeerIdList("imago_blacklisted_peers_v1", blacklistedPeerIds);
     emitChange();
   },
   appendNearbyChat(sender: string, text: string, isSystem = false) {
