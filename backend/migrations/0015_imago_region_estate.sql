@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS imago_region_settings (
     disable_scripts BOOLEAN NOT NULL DEFAULT false,
     disable_physics BOOLEAN NOT NULL DEFAULT false,
     allow_damage BOOLEAN NOT NULL DEFAULT false,
-    terrain_layers JSONB NOT NULL DEFAULT '[]'::jsonb,
-    terrain_height_ranges JSONB NOT NULL DEFAULT '{}'::jsonb,
+    terrain_layers JSONB NOT NULL DEFAULT '[{"index":0,"name":"高度层 1","preset":"sand","customUrl":null,"tileScale":0.22},{"index":1,"name":"高度层 2","preset":"grass","customUrl":null,"tileScale":0.20},{"index":2,"name":"高度层 3","preset":"rock","customUrl":null,"tileScale":0.16},{"index":3,"name":"高度层 4","preset":"snow","customUrl":null,"tileScale":0.18}]'::jsonb,
+    terrain_height_ranges JSONB NOT NULL DEFAULT '{"level1To2":0.45,"level2To3":2.35,"level3To4":4.6,"blendWidth":1.15}'::jsonb,
     covenant_text TEXT NOT NULL DEFAULT '',
     covenant_url TEXT NOT NULL DEFAULT '',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
