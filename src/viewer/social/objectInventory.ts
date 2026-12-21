@@ -164,10 +164,11 @@ export function createInventoryProjectFiles(objectName: string, items: ObjectInv
   for (const item of items) {
     const extension = item.kind === "script" ? scriptFileExtension(item.language) : "txt";
     const base = item.name.replace(/\.[^.]+$/, "").replace(/[^a-z0-9._-]+/gi, "_") || (item.kind === "script" ? "Script" : "Notecard");
-    let filename = base + "." + extension;
+    const folder = item.kind === "script" ? "Scripts" : "Notecards";
+    let filename = folder + "/" + base + "." + extension;
     let suffix = 2;
     while (usedPaths.has(filename.toLowerCase())) {
-      filename = base + "_" + suffix + "." + extension;
+      filename = folder + "/" + base + "_" + suffix + "." + extension;
       suffix += 1;
     }
     usedPaths.add(filename.toLowerCase());
