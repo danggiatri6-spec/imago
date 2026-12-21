@@ -1642,6 +1642,11 @@ const translations: Record<string, string> = {
   " exhibits": " 件展品",
   "Enter 3D Showroom →": "进入 3D 展厅 →",
   "Create a Similar Showroom": "试做同款布展",
+  "Premium mini showroom / single-item flower garden": "精品小展厅 / 单品花房",
+  "Medium garden / standalone home showcase": "中型花园 / 独栋住宅展区",
+  "Standard Second Life Sim size": "标准 Second Life Sim 尺寸",
+  "Large estate / multi-building showcase": "大型庄园 / 多建筑展区",
+  "Huge sandbox / public plaza": "超大沙盒 / 公共广场",
 };
 
 export function loadAppLanguage(): AppLanguage {
