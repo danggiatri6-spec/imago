@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { useState } from "react";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
-import { getPieSectors, PIE_MORE_SECTORS, type PieActionId } from "./slMenuSchema";
+import { getPieSectors, getPieMoreSectors, type PieActionId } from "./slMenuSchema";
 
 export interface SlPieMenuProps {
   onAction: (action: PieActionId, context: { targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number } }) => void;
@@ -54,7 +54,7 @@ export function SlPieMenu({ onAction }: SlPieMenuProps) {
   const sectors = submenu === "appearance"
     ? APPEARANCE_SUB_SECTORS.map((s) => ({ id: s.id as PieActionId, label: s.label, creatorOnly: s.creatorOnly, mappedAction: s.action }))
     : submenu === "more"
-      ? PIE_MORE_SECTORS.map((s) => ({ ...s, mappedAction: s.id }))
+      ? getPieMoreSectors(pieMenu.targetType).map((s) => ({ ...s, mappedAction: s.id }))
       : baseSectors.map((s) => ({ ...s, mappedAction: s.id }));
   const safeX =
     typeof window !== "undefined"
