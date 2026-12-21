@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   attachAccountCloudInventoryItem,
+  createInventoryFolder,
   createObjectCloudInventoryItem,
   deleteObjectCloudInventoryItem,
   listAccountCloudInventory,
   listObjectCloudInventory,
+  listInventoryFolders,
+  listUnifiedInventory,
+  moveUnifiedInventoryItem,
   transferObjectCloudInventoryItem,
   updateObjectCloudInventoryItem,
 } from "./inventoryCloudApi";
@@ -120,5 +124,19 @@ describe("unified inventory API", () => {
     expect(folder).toMatchObject({ id: "child", parentId: "objects", name: "My Props" });
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ name: "My Props", parentId: "objects" });
+  });
+});
+
+describe("unified inventory move API", () => {
+  it("moves and restores a unified asset through its typed endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+    await moveUnifiedInventoryItem("inrealm-decor", "decor-id", "trash-folder", {
+      baseUrl: "https://api.example.test",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.example.test/api/inventory/unified/inrealm-decor/decor-id");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ folderId: "trash-folder" });
   });
 });
