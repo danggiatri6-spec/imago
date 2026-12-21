@@ -140,6 +140,12 @@ export interface PlacedWorldObject {
   everyonePermMask?: number;
   isPhysical?: boolean;
   isTemporary?: boolean;
+  /** Persisted material editor/render mode. */
+  materialSystem?: "pbr" | "legacy";
+  pbrChannel?: "complete" | "base" | "metalRough" | "emissive" | "normal";
+  mappingType?: "default" | "planar";
+  /** Web media surfaces keyed by SL face/material index. */
+  mediaFaces?: Record<number, { url: string; autoplay?: boolean; muted?: boolean }>;
   selectFaceMode?: boolean;
   stretchBothSides?: boolean;
   stretchTextures?: boolean;
