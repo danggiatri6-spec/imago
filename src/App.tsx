@@ -451,7 +451,7 @@ export default function App() {
       initialRouteResolvedRef.current = true;
       return;
     }
-    const candidates = [...allSpaces, ...DEMO_WORLDS];
+    const candidates = apiEnabled ? allSpaces : [...allSpaces, ...DEMO_WORLDS];
     const matched = candidates.find(
       (space) =>
         slugifySpaceName(space.title, space.id).toLowerCase() === targetSlug ||
@@ -698,7 +698,7 @@ export default function App() {
               : apiState === "loading"
                 ? t("Connecting to WORLD API…")
                 : apiState === "error"
-                  ? t("API unavailable")
+                  ? t("目录暂不可用")
                   : t("Local preview catalogue")}
           </span>
         </div>
@@ -1096,6 +1096,11 @@ export default function App() {
           </span>
         </div>
         <div className="creator-grid">
+          {creators.length === 0 && (
+            <p className="empty-state" role="status">
+              {t("目前没有可验证的公开创作者资料。目录服务接通后会在这里显示真实创作者。")}
+            </p>
+          )}
           {creators.map((creator) => (
             <button
               type="button"
@@ -1135,7 +1140,7 @@ export default function App() {
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
                 spaces[0] ??
-                DEMO_WORLDS[0];
+                (!apiEnabled ? DEMO_WORLDS[0] : undefined);
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(true);
