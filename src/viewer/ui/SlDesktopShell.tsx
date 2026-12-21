@@ -707,7 +707,7 @@ export function SlDesktopShell({
 
       {/* ================= FLOATING FIRESTORM WINDOWS ================= */}
       <SlDialogModal onSelectButton={onDialogButton} />
-      <SlPieMenu onAction={onPieAction} />
+      <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} />
 
       {statsBarOpen && (
         <aside
