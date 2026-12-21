@@ -44,7 +44,7 @@ describe("Firestorm-compatible fixed eight-sector menus", () => {
     expect(more.some((item) => item.id !== "more" && top.has(item.id))).toBe(false);
     expect(more.map((item) => item.id)).toContain("derenderMenu");
     expect(more.map((item) => item.id)).toContain("more");
-    expect(getPieSubmenuSectors("avatar_other", ["more", "display"])).toHaveLength(8);
+    expect(getPieSubmenuSectors("avatar_other", ["more", "more", "display"])).toHaveLength(8);
   });
 
   it("keeps object Take and More commands separate and supports Open / Wear / Buy", () => {
@@ -54,8 +54,8 @@ describe("Firestorm-compatible fixed eight-sector menus", () => {
     expect(top).toContain("takeMenu");
     const more = getPieMoreSectors("object").map((item) => item.id);
     expect(more).toContain("wear");
-    expect(more).toContain("derenderMenu");
     expect(more).not.toContain("hud");
+    expect(getPieSubmenuSectors("object", ["more", "more"]).map((item) => item.id)).toContain("derenderMenu");
   });
 
   it("matches the eight land commands and keeps particle muting as a separate target", () => {
