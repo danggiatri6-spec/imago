@@ -19,7 +19,7 @@ import {
 import type { SceneLandImpactReport } from "./sceneLandImpact";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
 import { hasOpenSimExportPermission, setOpenSimExportPermission } from "./slObjectFlags";
-import { applyObjectInventoryPermissions, buildInventoryProjectZip, createInventoryProjectFiles, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, scriptFileExtension } from "./objectInventory";
+import { applyObjectInventoryPermissions, buildInventoryProjectZip, createInventoryProjectFiles, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, getCopyableObjectInventoryItems, isObjectInventoryItemModifiable, scriptFileExtension } from "./objectInventory";
 import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
 import type {
   ObjectEditInteractionMode,
@@ -502,8 +502,8 @@ export function ObjectEditPanel({
   const selectedInventoryItem = inventoryItems.find((entry) => entry.id === selectedInventoryId) ?? null;
   const filteredContents = filterObjectInventory(inventoryItems, contentFilter);
   const canModifyObjectInventory = item?.perms?.modify !== false;
-  const canEditSelectedInventory = !!selectedInventoryItem && selectedInventoryItem.permissions?.modify !== false;
-  const copyableInventoryItems = inventoryItems.filter((entry) => entry.permissions?.copy !== false);
+  const canEditSelectedInventory = !!selectedInventoryItem && isObjectInventoryItemModifiable(selectedInventoryItem);
+  const copyableInventoryItems = getCopyableObjectInventoryItems(inventoryItems);
   const updateInventory = (next: ObjectInventoryItem[], systemUpdate = false) => {
     if (!canModifyObjectInventory && !systemUpdate) return;
     onUpdate({ inventoryItems: next });
@@ -526,7 +526,7 @@ export function ObjectEditPanel({
     );
   };
   const downloadSelectedScript = () => {
-    if (!selectedInventoryItem || selectedInventoryItem.kind !== "script" || selectedInventoryItem.permissions?.copy === false) return;
+    if (!selectedInventoryItem || selectedInventoryItem.kind !== "script" || !getCopyableObjectInventoryItems([selectedInventoryItem]).length) return;
     const extension = scriptFileExtension(selectedInventoryItem.language);
     const blob = new Blob([selectedInventoryItem.source ?? ""], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
