@@ -7,7 +7,7 @@ import {
   OUTFIT_THEMES,
   type OutfitThemeId,
 } from "../avatar/freeAvatarCatalogue";
-import { RUTH_MAX_PRESETS } from "../avatar/ruthMaxAvatarLoader";
+import { RUTH_MAX_PRESETS } from "../avatar/slAvatarCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
 
