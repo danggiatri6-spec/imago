@@ -42,6 +42,8 @@ export interface LandEditorPanelProps {
   onUpdateParcel: (id: string, patch: Partial<LandParcel>) => void;
   onSubdivideSelectedParcel: () => void;
   onJoinSelectedParcel: () => void;
+  onAddParcelAccess?: (parcelId: string, userId: string, accessType: "allow" | "ban", reason?: string) => void;
+  onRemoveParcelAccess?: (parcelId: string, userId: string) => void;
   landSelectMode: boolean;
   onToggleLandSelectMode: () => void;
   multiWater?: MultiWaterConfig;
@@ -97,6 +99,8 @@ export function LandEditorPanel({
   onUpdateParcel,
   onSubdivideSelectedParcel,
   onJoinSelectedParcel,
+  onAddParcelAccess,
+  onRemoveParcelAccess,
   landSelectMode,
   onToggleLandSelectMode,
   multiWater,
@@ -105,6 +109,8 @@ export function LandEditorPanel({
   const [tab, setTab] = useState<"terrain" | "textures" | "parcel" | "water">("terrain");
   const uploadInputRefs = useRef<Array<HTMLInputElement | null>>([null, null, null, null]);
   const rawInputRef = useRef<HTMLInputElement | null>(null);
+  const [accessUserId, setAccessUserId] = useState("");
+  const [accessReason, setAccessReason] = useState("");
 
   if (!open) return null;
 
@@ -560,6 +566,46 @@ export function LandEditorPanel({
                 placeholder="https://example.com/stream"
                 aria-label="Parcel music stream URL"
               />
+              <div style={{ borderTop: "1px solid rgba(148,163,184,0.18)", marginTop: 10, paddingTop: 10 }}>
+                <p className="avatar-panel-label">访问白名单 / 封禁名单（使用账户 UUID）</p>
+                <input
+                  type="text"
+                  className="auth-input"
+                  value={accessUserId}
+                  onChange={(e) => setAccessUserId(e.target.value.trim())}
+                  placeholder="用户 UUID"
+                  aria-label="Parcel access user ID"
+                />
+                <input
+                  type="text"
+                  className="auth-input"
+                  style={{ marginTop: 5 }}
+                  value={accessReason}
+                  onChange={(e) => setAccessReason(e.target.value)}
+                  placeholder="备注（可选，最多 500 字）"
+                  aria-label="Parcel access reason"
+                />
+                <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                  <button type="button" className="filter" disabled={!onAddParcelAccess || !accessUserId} onClick={() => { onAddParcelAccess?.(selectedParcel.id, accessUserId, "allow", accessReason); }}>
+                    加入白名单
+                  </button>
+                  <button type="button" className="filter" disabled={!onAddParcelAccess || !accessUserId} onClick={() => { onAddParcelAccess?.(selectedParcel.id, accessUserId, "ban", accessReason); }}>
+                    封禁用户
+                  </button>
+                </div>
+                <div style={{ display: "grid", gap: 5, marginTop: 8 }}>
+                  {(selectedParcel.accessList ?? []).map((entry) => (
+                    <div key={entry.userId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 11 }}>
+                      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                        <strong>{entry.accessType === "allow" ? "允许" : "封禁"}</strong> · {entry.displayName || entry.userId}
+                        {entry.reason ? <span className="muted"> · {entry.reason}</span> : null}
+                      </span>
+                      <button type="button" className="filter" disabled={!onRemoveParcelAccess} onClick={() => onRemoveParcelAccess?.(selectedParcel.id, entry.userId)}>移除</button>
+                    </div>
+                  ))}
+                  {(selectedParcel.accessList ?? []).length === 0 && <p className="muted" style={{ fontSize: 11, margin: 0 }}>当前没有白名单或封禁记录。</p>}
+                </div>
+              </div>
               <div className="avatar-chip-row">
                 {(
                   [
