@@ -463,7 +463,7 @@ export function TerrainStudioModal({
     const terrainGeometry = new THREE.BufferGeometry();
     terrainGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     terrainGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    terrainGeometry.setIndex(indices);
+    terrainGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
     terrainGeometry.computeVertexNormals();
 
     const terrainMaterial = new THREE.MeshStandardMaterial({
