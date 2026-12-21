@@ -69,7 +69,7 @@ export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
   {
     id: "base-female-avatar",
     name: "Base Female Avatar",
-    labelZh: "基础女性身体素体",
+    labelZh: "Base Female Avatar",
     vrmVersion: "1.0",
     license: "CC-BY-4.0",
     url: "ruth-max://maxine",
@@ -77,7 +77,7 @@ export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
   {
     id: "base-male-avatar",
     name: "Base Male Avatar",
-    labelZh: "基础男性身体素体",
+    labelZh: "Base Male Avatar",
     vrmVersion: "1.0",
     license: "CC-BY-4.0",
     url: "ruth-max://maxwell",
@@ -87,7 +87,7 @@ export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
 export const OUTFIT_THEMES: OutfitThemePreset[] = [
   {
     id: "original",
-    label: "默认外观",
+    label: "Default",
     primaryColor: "#1b2a22",
     accentColor: "#38bdf8",
     vrmTintHex: null,
