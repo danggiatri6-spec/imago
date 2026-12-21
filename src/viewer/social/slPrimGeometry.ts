@@ -1,0 +1,101 @@
+import * as THREE from "three";
+import type { SlPrimParams } from "./favoritesAndSearch";
+
+export type SlPrimShape =
+  | "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism"
+  | "pyramid" | "tetrahedron" | "hemi-sphere" | "hemi-cylinder"
+  | "hemi-cone" | "hemi-pyramid" | "tube" | "ring" | "tree" | "grass";
+
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry {
+  const radial = Math.round(clamp(p.revolutions ?? 24, 3, 96));
+  const hollow = clamp((p.hollow ?? 0) / 100, 0, 0.95);
+  const hole = clamp(p.holeSize ?? hollow, 0, 0.95);
+  if ((shape === "cylinder" || shape === "tube") && hole > 0.001) {
+    const inner = Math.max(0.015, 0.5 * hole);
+    return new THREE.LatheGeometry([
+      new THREE.Vector2(0.5, -0.5), new THREE.Vector2(0.5, 0.5),
+      new THREE.Vector2(inner, 0.5), new THREE.Vector2(inner, -0.5),
+    ], radial);
+  }
+  switch (shape) {
+    case "box": return new THREE.BoxGeometry(1, 1, 1, 8, 8, 8);
+    case "sphere": return new THREE.SphereGeometry(0.5, radial, Math.max(8, Math.floor(radial * 0.7)));
+    case "hemi-sphere": return new THREE.SphereGeometry(0.5, radial, Math.max(8, Math.floor(radial * 0.7)), 0, Math.PI * 2, 0, Math.PI / 2);
+    case "cylinder": return new THREE.CylinderGeometry(0.5, 0.5, 1, radial, 12, false);
+    case "tube": return new THREE.CylinderGeometry(0.5, 0.5, 1, radial, 12, true);
+    case "cone": return new THREE.ConeGeometry(0.5, 1, radial, 12);
+    case "hemi-cylinder": return new THREE.CylinderGeometry(0.5, 0.5, 0.5, radial, 8, false);
+    case "hemi-cone": return new THREE.ConeGeometry(0.5, 0.5, radial, 8);
+    case "prism": return new THREE.CylinderGeometry(0.5, 0.5, 1, 3, 8);
+    case "pyramid":
+    case "hemi-pyramid": return new THREE.ConeGeometry(0.5, shape === "pyramid" ? 1 : 0.5, 4, 1);
+    case "tetrahedron": return new THREE.TetrahedronGeometry(0.62, 0);
+    case "torus":
+    case "ring": return new THREE.TorusGeometry(0.34, shape === "ring" ? 0.12 : 0.16, 12, radial);
+    case "tree": return new THREE.ConeGeometry(0.48, 1, 7, 4);
+    case "grass": return new THREE.ConeGeometry(0.32, 1, 3, 3);
+  }
+}
+
+export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimParams): THREE.BufferGeometry {
+  const p: SlPrimParams = params ?? {};
+  const geometry = baseGeometry(shape, p).toNonIndexed();
+  const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
+  const pathB = clamp(p.pathCutBegin ?? 0, 0, 0.99);
+  const pathE = clamp(p.pathCutEnd ?? 1, pathB + 0.01, 1);
+  const sliceB = clamp(p.sliceBegin ?? 0, 0, 0.99);
+  const sliceE = clamp(p.sliceEnd ?? 1, sliceB + 0.01, 1);
+  const twistB = THREE.MathUtils.degToRad(clamp(p.twistBegin ?? 0, -360, 360));
+  const twistE = THREE.MathUtils.degToRad(clamp(p.twistEnd ?? 0, -360, 360));
+  const taperX = clamp(p.taperX ?? 0, -1, 1);
+  const taperY = clamp(p.taperY ?? 0, -1, 1);
+  const shearX = clamp(p.shearX ?? 0, -1, 1);
+  const shearY = clamp(p.shearY ?? 0, -1, 1);
+  const skew = clamp(p.skew ?? 0, -1, 1);
+  const radiusOffset = clamp(p.radiusOffset ?? 0, -1, 1);
+  const revolutions = clamp(p.revolutions ?? 1, 0.1, 4);
+  const hollowRatio = clamp(p.hollow ?? 0, 0, 95) / 100;
+  const holeSize = clamp(p.holeSize ?? hollowRatio, 0, 0.95);
+  const keep: number[] = [];
+
+  for (let i = 0; i < pos.count; i += 3) {
+    const tri: Array<[number, number, number]> = [];
+    for (let j = 0; j < 3; j++) {
+      const k = i + j;
+      let x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k);
+      const yn = clamp(y + 0.5, 0, 1);
+      const theta = Math.atan2(z, x);
+      const angle01 = ((theta / (Math.PI * 2)) + 1) % 1;
+      if (yn < pathB || yn > pathE || (angle01 < sliceB && angle01 > sliceE)) {
+        tri.length = 0;
+        break;
+      }
+      const t = yn;
+      const twist = twistB + (twistE - twistB) * t + (t - 0.5) * revolutions * Math.PI * 2;
+      const taper = Math.max(0.02, 1 + (t - 0.5) * 2 * (taperX + taperY) * 0.5);
+      const radialScale = Math.max(0.02, 1 + radiusOffset * (t - 0.5) * 2);
+      const sx = x * taper * radialScale;
+      const sz = z * taper * radialScale;
+      const c = Math.cos(twist), s = Math.sin(twist);
+      x = sx * c - sz * s + shearX * (t - 0.5) + skew * (t - 0.5);
+      z = sx * s + sz * c + shearY * (t - 0.5);
+      if (holeSize > 0 && Math.hypot(x, z) < holeSize * 0.5 && (shape === "box" || shape === "sphere" || shape === "prism" || shape === "pyramid")) {
+        tri.length = 0;
+        break;
+      }
+      tri.push([x, y, z]);
+    }
+    if (tri.length === 3) {
+      for (const v of tri) keep.push(...v);
+    }
+  }
+
+  const result = new THREE.BufferGeometry();
+  result.setAttribute("position", new THREE.Float32BufferAttribute(keep, 3));
+  result.computeVertexNormals();
+  result.computeBoundingBox();
+  result.computeBoundingSphere();
+  return result;
+}
