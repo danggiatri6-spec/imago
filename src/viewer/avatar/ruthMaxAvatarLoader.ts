@@ -19,7 +19,7 @@ import {
   type AvatarStyleConfig,
 } from "./avatarStyleConverter";
 import { getOutfitTheme, type OutfitThemeId } from "./freeAvatarCatalogue";
-import { RUTH_MAX_GITHUB_REPO, RUTH_MAX_GITHUB_BRANCH, RUTH_MAX_GITHUB_URL, RUTH_MAX_LICENSE, RUTH_MAX_URI_PREFIX, RUTH_MAX_PRESETS, type RuthMaxPresetSpec, type RuthMaxVariant } from "./slAvatarCatalogue";
+import { RUTH_MAX_GITHUB_REPO, RUTH_MAX_GITHUB_BRANCH, RUTH_MAX_URI_PREFIX, type RuthMaxVariant } from "./slAvatarCatalogue";
 export { RUTH_MAX_PRESETS } from "./slAvatarCatalogue";
 export type { RuthMaxPresetSpec, RuthMaxVariant } from "./slAvatarCatalogue";
 import { attachSLDualUvSystem, type SLDualUvController } from "./slDualUvSystem";
