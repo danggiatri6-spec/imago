@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { UniversalMeshModel } from "../assets/UniversalMeshModel";
 import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
+import { buildParametricPrimGeometry } from "./slPrimGeometry";
 
 export type ObjectEditInteractionMode = "sl" | "mobile-topdown";
 export type SlGizmoMode = "translate" | "rotate" | "scale";
@@ -166,6 +167,15 @@ function LinkPartNode({
       )}
     </group>
   );
+}
+
+function ParametricPrimMesh({ item }: { item: PlacedWorldObject }) {
+  const geometry = useMemo(
+    () => buildParametricPrimGeometry(item.slPrimShape ?? "box", item.slPrimParams),
+    [item.slPrimShape, item.slPrimParams],
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <primitive object={geometry} attach="geometry" />;
 }
 
 function SlXmlMeshGeometry({ data }: { data: SlMeshGeometryData }) {
@@ -585,16 +595,9 @@ function ObjectMeshBody({
           {item.slMeshData ? (
             <SlXmlMeshGeometry data={item.slMeshData} />
           ) : (
-            <>
-              {(item.slPrimShape ?? "box") === "sphere" && <sphereGeometry args={[0.5, 24, 18]} />}
-              {(item.slPrimShape ?? "box") === "cylinder" && <cylinderGeometry args={[0.5, 0.5, 1, 24]} />}
-              {(item.slPrimShape ?? "box") === "torus" && <torusGeometry args={[0.42, 0.16, 16, 32]} />}
-              {(item.slPrimShape ?? "box") === "cone" && <coneGeometry args={[0.5, 1, 24]} />}
-              {(item.slPrimShape ?? "box") === "prism" && <cylinderGeometry args={[0.5, 0.5, 1, 3]} />}
-              {(item.slPrimShape ?? "box") === "box" && <boxGeometry args={[1, 1, 1]} />}
-            </>
+            <ParametricPrimMesh item={item} />
           )}
-          <meshStandardMaterial {...matProps} />
+          <meshStandardMaterial {...matProps} side={THREE.DoubleSide} />
         </mesh>
       )}
 
