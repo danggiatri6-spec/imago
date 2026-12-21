@@ -81,8 +81,8 @@ func main() {
 	landHandler.RegisterRoutes(mux, authService.Require)
 	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
 	adminHandler.RegisterRoutes(mux, authService.Require)
-	inrealmPreviewHandler := &inrealmpreview.Handler{DB: db, PublicShareURL: env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc")}
-	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require)
+	inrealmPreviewHandler := &inrealmpreview.Handler{DB: db, PublicShareURL: env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc"), ViewerSharedSecret: strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))}
+	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require, authService.Optional)
 	inrealmDecorHandler := &inrealmdecor.Handler{
 		DB:                       db,
 		ViewerSharedSecret:       strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET")),
