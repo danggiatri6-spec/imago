@@ -52,7 +52,8 @@ Until a proper public catalogue, scene-detail, creator-directory, and avatar-pro
 1. Implement a public published-space catalogue with search/pagination and a viewer-compatible scene manifest response.
 2. Implement public creator directory and authenticated avatar-profile endpoints, or remove their frontend features until those endpoints exist.
 3. Move Sim/Skybox administration, billing rates/usage, pipeline assets, and OAR archive operations from browser-local stores to server-backed endpoints. The current admin console still contains legacy local-data tools; server authentication protects entry, but local-only actions are not a substitute for persistent server administration.
-4. Add end-to-end tests proving non-admin sessions receive 403 from every admin route and admin UI cannot be entered with forged localStorage values.
+4. Investigate the missing `0021` migration. The current runner applies existing filenames in sorted order and does not enforce contiguous numbering; do not invent a no-op `0021` until Git history and the production migration ledger establish whether a deleted migration must be restored.
+5. Add end-to-end tests proving non-admin sessions receive 403 from every admin route and admin UI cannot be entered with forged localStorage values.
 
 ## Verification notes
 
