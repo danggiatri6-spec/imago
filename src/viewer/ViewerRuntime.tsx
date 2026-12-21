@@ -4855,7 +4855,7 @@ export function ViewerRuntime({
                   setInteractionNotice(`🏠 已切换展品外观：${swatch.label}`);
                 }
               }}
-              onPieAction={(action: PieActionId, ctx) => {
+              onPieAction={(action: PieActionId, ctx: { targetType: string; targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean }) => {
                 const perms = showroomStore.getState().permissions;
                 switch (action) {
                   case "touch": {
@@ -4880,6 +4880,10 @@ export function ViewerRuntime({
                     }
                     break;
                   }
+                  case "sitSelf":
+                    setAvatarGesture("sit");
+                    setInteractionNotice("🪑 已坐下；再次打开自己的环形菜单可选择 Stand Up。");
+                    break;
                   case "sit":
                     setAvatarGesture("idle");
                     showroomStore.openSlDialog(
@@ -4909,7 +4913,9 @@ export function ViewerRuntime({
                     setInteractionNotice(`📨 已向「${peerName}」发送好友申请，需对方同意后才会出现在好友列表`);
                     break;
                   }
-                  case "hud": {
+                  case "hud":
+                  case "takeCombined":
+                  case "takeSeparate": {
                     const targetId = ctx.targetId;
                     const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
                     if (!target) {
@@ -5007,6 +5013,10 @@ export function ViewerRuntime({
                     break;
                   }
                   case "derender": {
+                    if (ctx.targetType !== "avatar_other") {
+                      setInteractionNotice("单件物体/附着物的本地 Derender 尚未接通；未更改场景内容。");
+                      break;
+                    }
                     if (ctx.targetId) {
                       showroomStore.derenderPeer(ctx.targetId);
                       setInteractionNotice(`已隐藏 Avatar「${ctx.targetName ?? ctx.targetId}」，隐藏记录保存在本设备。`);
@@ -5016,6 +5026,10 @@ export function ViewerRuntime({
                     break;
                   }
                   case "blacklist": {
+                    if (ctx.targetType !== "avatar_other") {
+                      setInteractionNotice("当前只支持屏蔽 Avatar，不会把附着物或场景物体误当作用户屏蔽。");
+                      break;
+                    }
                     if (ctx.targetId) {
                       showroomStore.blacklistPeer(ctx.targetId);
                       setInteractionNotice(`已屏蔽 Avatar「${ctx.targetName ?? ctx.targetId}」，并在本设备隐藏其显示。`);
@@ -5120,7 +5134,61 @@ export function ViewerRuntime({
                   case "aboutLand":
                     showroomStore.setAboutLandOpen(true);
                     break;
-                }
+                  case "goTo":
+                    if (ctx.worldPoint) setTeleportRequest({ x: ctx.worldPoint.x, z: ctx.worldPoint.z, nonce: Date.now() });
+                    else setInteractionNotice("无法定位目标 Avatar：缺少世界坐标。");
+                    break;
+                  case "im":
+                  case "call":
+                    openRightPanel("chat");
+                    showroomStore.setNearbyChatOpen(true);
+                    break;
+                  case "inviteGroup":
+                  case "giveCard":
+                    setSocialPanelOpen(true);
+                    setInteractionNotice(action === "inviteGroup" ? "已打开社交面板；群组邀请流程尚未接通。" : "已打开社交面板；名片发送流程尚未接通。");
+                    break;
+                  case "faceTowards":
+                    setAltZoomTarget(ctx.worldPoint ?? { x: avatarPosRef.current.x, y: avatarPosRef.current.y + 1.2, z: avatarPosRef.current.z });
+                    setSlCameraMode("alt-zoom");
+                    break;
+                  case "drop":
+                  case "detachAll":
+                    setSelfBodyEditorOpen(true);
+                    setAvatarStudioOpen(true);
+                    setInteractionNotice(action === "drop" ? "已打开穿戴管理；Drop 到地面的实际操作尚未接通。" : "已打开穿戴管理；请在此管理附着物，批量摘除仍待接通。");
+                    break;
+                  case "scriptInfo":
+                  case "gestures":
+                  case "textures":
+                  case "resetSkeleton":
+                  case "displayNormal":
+                  case "displayNever":
+                  case "displayFully":
+                  case "mute":
+                  case "muteVoice":
+                  case "muteText":
+                  case "muteParticle":
+                  case "buyPass":
+                  case "buyLand":
+                  case "pay":
+                  case "buy":
+                  case "report":
+                  case "freeze":
+                  case "eject":
+                  case "open":
+                  case "wear":
+                  case "attachHud":
+                  case "attachMenu":
+                  case "editPbr":
+                  case "saveBackup":
+                  case "saveCollada":
+                  case "dumpXml":
+                  case "addFavorite":
+                  case "removeFavorite":
+                  case "showOriginal":
+                    setInteractionNotice(`「${action}」菜单入口已就位；对应的 SL 服务/对象能力尚未接通，本次未执行虚假操作。`);
+                    break;
               }}
               onDispatchMenuAction={(actionId: SlActionId) => {
                 const perms = showroomStore.getState().permissions;
