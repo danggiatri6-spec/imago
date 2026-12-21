@@ -257,15 +257,15 @@ export function SocialChatVoicePanel({
         setShowMentionMenu(false);
       }
 
-      if (clean.includes("你好") || clean.includes("大家好") || clean.includes("合影")) {
+      if (clean.includes("你好") || clean.includes("大家好") || clean.includes("合影") || /\b(hello|hi|photo|group photo)\b/i.test(clean)) {
         window.setTimeout(() => {
           appendMessage({
             channel: "local",
             sender: "Seed-san",
             isSelf: false,
-            text: clean.includes("合影")
-              ? "好呀！我站好姿势啦，点击「拍照」就可以拍哦 ✨"
-              : `你好呀！欢迎在 ${spaceLabel} 一起聊天～`,
+            text: clean.includes("合影") || /\b(photo|group photo)\b/i.test(clean)
+              ? t("Sure! I will pose—tap Photo to take the picture ✨")
+              : `${t("Hello! Welcome to")} ${spaceLabel}. ${t("Let us chat together!")}` ,
           });
         }, 700);
       }
@@ -488,7 +488,7 @@ export function SocialChatVoicePanel({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-            <span className="muted">语音范围:</span>
+            <span className="muted">{t("Voice range:")}</span>
             {(
               [
                 { id: "nearby", label: "Nearby" },
@@ -528,7 +528,7 @@ export function SocialChatVoicePanel({
 
           {micActive && (
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span className="muted">音量</span>
+              <span className="muted">{t("Volume")}</span>
               <div className="voice-meter-track">
                 <div
                   className="voice-meter-fill"
@@ -564,7 +564,7 @@ export function SocialChatVoicePanel({
             </button>
             {vadOnlySpeak && (
               <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10 }}>
-                <span className="muted">灵敏度 {vadSensitivity}%</span>
+                <span className="muted">{t("Sensitivity")} {vadSensitivity}%</span>
                 <input
                   type="range"
                   min={10}
@@ -635,7 +635,7 @@ export function SocialChatVoicePanel({
 
           {!pureChatMode && chatTargets.some((t) => t.kind === "avatar") && (
             <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-              <span className="muted">聊天对象:</span>
+              <span className="muted">{t("Chat with:")}</span>
               {chatTargets
                 .filter((t) => t.kind === "avatar")
                 .slice(0, 3)
