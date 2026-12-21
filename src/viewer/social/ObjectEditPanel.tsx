@@ -34,6 +34,7 @@ type SlMaterialSystem = "pbr" | "legacy";
 export interface ObjectEditPanelProps {
   open?: boolean;
   uploadRequest?: number;
+  inventoryRequest?: number;
   item: PlacedWorldObject | null;
   interactionMode: ObjectEditInteractionMode;
   slGizmoMode: SlGizmoMode;
@@ -134,6 +135,7 @@ const SL_PANEL_BG: React.CSSProperties = {
 export function ObjectEditPanel({
   open = false,
   uploadRequest = 0,
+  inventoryRequest = 0,
   item,
   interactionMode,
   slGizmoMode,
@@ -183,8 +185,8 @@ export function ObjectEditPanel({
   const [slTab, setSlTab] = useState<SlEditTab>("object");
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
-    if (uploadRequest > 0) setSlTab("content");
-  }, [uploadRequest]);
+    if (uploadRequest > 0 || inventoryRequest > 0) setSlTab("content");
+  }, [uploadRequest, inventoryRequest]);
   useEffect(() => {
     if (uploadRequest > 0 && slTab === "content") uploadInputRef.current?.click();
   }, [uploadRequest, slTab]);
