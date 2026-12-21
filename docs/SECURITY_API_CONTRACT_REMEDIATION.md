@@ -14,6 +14,10 @@ This remediation is being prepared on `security/p0-admin-auth-api-contract`, bas
 - Legacy browser account data is not used for authorization. Exported backups contain an empty legacy account list, and imports ignore legacy account credentials.
 - The bootstrap endpoint remains server-side only: `POST /api/admin/bootstrap` requires the secret `IMAGO_ADMIN_BOOTSTRAP_TOKEN` in `X-Imago-Bootstrap-Token`. Do not put that token in browser code, localStorage, or a public frontend environment variable. The endpoint is one-time and closes after the first admin exists.
 
+## P1 — unverified SL identity headers
+
+`IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true` bypasses signature validation when no viewer shared secret is configured. Startup now rejects this setting unless `IMAGO_ENV=development`. The default environment is `production`, so an unset environment variable is fail-closed. Production/staging must use the HMAC-signed SL identity headers and a configured `IMAGO_INREALM_VIEWER_SECRET`.
+
 ## API contract findings
 
 The Go backend currently registers these relevant routes:
