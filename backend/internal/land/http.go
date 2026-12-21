@@ -164,7 +164,7 @@ func (h *Handler) bootstrap(w http.ResponseWriter,r *http.Request) {
 	if _,err=tx.Exec(r.Context(),`INSERT INTO imago_space_land_settings(space_id,region_size_m) VALUES($1,$2)`,spaceID,in.RegionSizeM);err!=nil{fail(w,500,"could not initialize parcel settings");return}
 	for _,p:=range in.Parcels {
 		id,e:=newUUID();if e!=nil{fail(w,500,"could not allocate parcel id");return}
-		if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_parcels(id,space_id,name,owner_label,owner_user_id,min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url) VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,id,spaceID,strings.TrimSpace(p.Name),p.Owner,p.OwnerUserID,p.MinX,p.MaxX,p.MinZ,p.MaxZ,p.ForSale,p.Price,mustJSON(p.Flags),p.AutoReturnMinutes,p.MediaURL,p.MusicURL);err!=nil{fail(w,500,"could not save initial parcels");return}
+		if _,err=tx.Exec(r.Context(),`INSERT INTO imago_land_parcels(id,space_id,name,owner_label,owner_user_id,min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,environment) VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,id,spaceID,strings.TrimSpace(p.Name),p.Owner,p.OwnerUserID,p.MinX,p.MaxX,p.MinZ,p.MaxZ,p.ForSale,p.Price,mustJSON(p.Flags),p.AutoReturnMinutes,p.MediaURL,p.MusicURL,nullableParcelJSON(p.Environment));err!=nil{fail(w,500,"could not save initial parcels");return}
 	}
 	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit parcel bootstrap");return}
 	h.list(w,r)
