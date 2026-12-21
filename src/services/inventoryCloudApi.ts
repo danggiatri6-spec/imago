@@ -183,6 +183,33 @@ export async function listUnifiedInventory(options: InventoryApiOptions = {}): P
   return Array.isArray(payload.items) ? payload.items : [];
 }
 
+export async function downloadUnifiedInventoryAsset(
+  item: UnifiedInventoryRecord,
+  options: InventoryApiOptions = {},
+): Promise<Blob> {
+  const path = item.assetType === "shape"
+    ? `/api/shapes/${encodeURIComponent(item.id)}/file`
+    : item.assetType === "skin"
+      ? `/api/skins/${encodeURIComponent(item.id)}/file`
+      : null;
+  if (!path) throw new Error("该库存类型不支持文件下载。");
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const response = await fetchImpl(apiUrl(path, options.baseUrl), {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/octet-stream" },
+  });
+  if (!response.ok) {
+    let message = "无法下载云端资产。";
+    try {
+      const body = await response.json() as { error?: string; message?: string };
+      message = body.error || body.message || message;
+    } catch { /* keep fallback */ }
+    throw new Error(message);
+  }
+  return response.blob();
+}
+
 export async function moveUnifiedInventoryItem(
   assetType: UnifiedInventoryRecord["assetType"],
   id: string,
