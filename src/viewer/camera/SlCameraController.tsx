@@ -548,6 +548,7 @@ export function SlCameraController({
         }
         return;
       }
+      if (action === "flyUp" || action === "flyDown" || action === "toggleFly") return;
       if (action === "forward") {
         pressedForwardCodesRef.current.add(event.code);
         forwardDoubleTapRef.current.onForwardKeyDown(performance.now(), event.repeat);
@@ -569,6 +570,7 @@ export function SlCameraController({
         inputRef.current.flyDown = false;
         return;
       }
+      if (action === "flyUp" || action === "flyDown" || action === "toggleFly") return;
       if (action === "forward") {
         pressedForwardCodesRef.current.delete(event.code);
         if (pressedForwardCodesRef.current.size === 0) {
