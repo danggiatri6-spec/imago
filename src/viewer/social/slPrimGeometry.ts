@@ -4,6 +4,25 @@ import type { SlPrimShape } from "./slXmlObjectImport";
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
+function hollowCrossSectionPoints(shape: SlPrimShape, p: SlPrimParams): { outer: THREE.Vector2[]; holes: THREE.Vector2[][] } {
+  const outer = shape === "cylinder"
+    ? Array.from({ length: 32 }, (_, i) => new THREE.Vector2(Math.cos((i / 32) * Math.PI * 2) * 0.5, Math.sin((i / 32) * Math.PI * 2) * 0.5))
+    : shape === "prism"
+      ? [new THREE.Vector2(0, 0.5), new THREE.Vector2(-0.5, -0.5), new THREE.Vector2(0.5, -0.5)]
+      : [new THREE.Vector2(-0.5, -0.5), new THREE.Vector2(0.5, -0.5), new THREE.Vector2(0.5, 0.5), new THREE.Vector2(-0.5, 0.5)];
+  const radius = Math.max(0.02, 0.5 * clamp(Math.max(p.holeSize ?? 0, (p.hollow ?? 0) / 100), 0, 0.95));
+  const kind = p.hollowShape ?? "circle";
+  const hole = kind === "square"
+    ? [new THREE.Vector2(-radius, -radius), new THREE.Vector2(radius, -radius), new THREE.Vector2(radius, radius), new THREE.Vector2(-radius, radius)]
+    : kind === "triangle"
+      ? [new THREE.Vector2(0, radius), new THREE.Vector2(-radius, -radius), new THREE.Vector2(radius, -radius)]
+      : Array.from({ length: 32 }, (_, i) => {
+          const angle = -(i / 32) * Math.PI * 2;
+          return new THREE.Vector2(Math.cos(angle) * radius, Math.sin(angle) * radius);
+        });
+  return { outer, holes: [hole] };
+}
+
 function hollowExtrusionGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry {
   const outer = new THREE.Shape();
   if (shape === "cylinder") {
@@ -130,6 +149,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
   const shearY = clamp(p.shearY ?? 0, -1, 1);
   const skew = clamp(p.skew ?? 0, -1, 1);
   const radiusOffset = clamp(p.radiusOffset ?? 0, -1, 1);
+  const hollowPathCaps = clamp(Math.max(p.holeSize ?? 0, (p.hollow ?? 0) / 100), 0, 0.95) > 0.001 && (shape === "box" || shape === "cylinder" || shape === "prism");
 
   const keep: number[] = [];
   const keepUvs: number[] = [];
@@ -234,7 +254,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
 
     // Record the clipped surface perimeter on each path plane. These segments
     // are stitched into closed contours and triangulated as real cap faces.
-    for (const boundary of [pathB, pathE]) {
+    if (!hollowPathCaps) for (const boundary of [pathB, pathE]) {
       const segments = pathCapSegments.get(boundary) ?? [];
       for (let edge = 0; edge < polygon.length; edge++) {
         const current = polygon[edge]!;
@@ -346,6 +366,42 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
           const point = triPoints[corner]!;
           keep.push(point[0], point[1], point[2]);
           keepUvs.push(point[0] + 0.5, point[2] + 0.5);
+        }
+        const previousGroup = outputGroups[outputGroups.length - 1];
+        if (previousGroup && previousGroup.materialIndex === 0 && previousGroup.start + previousGroup.count === outputStart) {
+          previousGroup.count += 3;
+        } else {
+          outputGroups.push({ start: outputStart, count: 3, materialIndex: 0 });
+        }
+      }
+    }
+  }
+
+  if (hollowPathCaps) {
+    const { outer, holes } = hollowCrossSectionPoints(shape, p);
+    const triangles = THREE.ShapeUtils.triangulateShape(outer.map((point) => point.clone()), holes.map((hole) => hole.map((point) => point.clone())));
+    const flattened = [outer, ...holes].flat();
+    for (const boundary of [pathB, pathE]) {
+      for (const triangle of triangles) {
+        const triPoints = triangle.map((index) => flattened[index]!);
+        const transformed = triPoints.map((point) => transformVertex({
+          x: point.x,
+          y: 0.5 - boundary,
+          z: point.y,
+          u: point.x + 0.5,
+          v: point.y + 0.5,
+          path: boundary,
+          slice: 0,
+        }));
+        const ab = new THREE.Vector3().subVectors(new THREE.Vector3(...transformed[1]!), new THREE.Vector3(...transformed[0]!));
+        const ac = new THREE.Vector3().subVectors(new THREE.Vector3(...transformed[2]!), new THREE.Vector3(...transformed[0]!));
+        const normalY = ab.cross(ac).y;
+        const order = boundary === pathB ? (normalY > 0 ? [0, 2, 1] : [0, 1, 2]) : (normalY < 0 ? [0, 2, 1] : [0, 1, 2]);
+        const outputStart = keep.length / 3;
+        for (const corner of order) {
+          const point = transformed[corner]!;
+          keep.push(point[0], point[1], point[2]);
+          keepUvs.push(triPoints[corner]!.x + 0.5, triPoints[corner]!.y + 0.5);
         }
         const previousGroup = outputGroups[outputGroups.length - 1];
         if (previousGroup && previousGroup.materialIndex === 0 && previousGroup.start + previousGroup.count === outputStart) {
