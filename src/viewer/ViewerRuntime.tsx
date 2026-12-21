@@ -652,7 +652,7 @@ export function ViewerRuntime({
     const clamped = Math.min(480, Math.max(1, Math.round(minutes)));
     setAutoExited(false);
     setAutoExitRemainingSec(clamped * 60);
-    setInteractionNotice(`⏱️ 已设定 ${clamped} 分钟后自动退出`);
+    setInteractionNotice(`${t("⏱️ Auto-exit in")} ${clamped} ${t("minutes")}`);
   };
   const [webglError, setWebglError] = useState<string | null>(null);
   const [canvasResetKey, setCanvasResetKey] = useState(0);
@@ -718,7 +718,7 @@ export function ViewerRuntime({
     const skin = await saveCustomMakeHumanSkin(file, name);
     registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
     setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
-    setInteractionNotice(`已保存 Skin：${skin.name}。它已写入 Imago 云端账户；尚未自动穿戴。`);
+    setInteractionNotice(`${t("Saved Skin:")} ${skin.name}. ${t("It was added to your Imago cloud account and has not been worn automatically.")}`);
   };
   const handleImportMakeHumanSkin = async (file: File) => {
     try {
@@ -727,9 +727,9 @@ export function ViewerRuntime({
       setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
       setEquippedMakehumanIds((previous) => [...previous.filter((id) => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
       if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-      setInteractionNotice(`已导入并穿戴 Skin：${skin.name}`);
+      setInteractionNotice(`${t("Imported and wore Skin:")} ${skin.name}`);
     } catch (error) {
-      setInteractionNotice(error instanceof Error ? `Skin 导入失败：${error.message}` : "Skin 导入失败。");
+      setInteractionNotice(error instanceof Error ? `${t("Skin import failed:")} ${error.message}` : t("Skin import failed."));
     }
   };
   const handleWearMakeHumanSkin = (id: string) => {
@@ -737,7 +737,7 @@ export function ViewerRuntime({
     if (!skin) return;
     setEquippedMakehumanIds((previous) => [...previous.filter((itemId) => getMakeHumanEntryById(itemId)?.category !== "skins"), id]);
     if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-    setInteractionNotice("已穿戴 Skin：" + skin.name);
+    setInteractionNotice(`${t("Wearing Skin:")} ${skin.name}`);
   };
   const handleExportMakeHumanSkin = async (id: string) => {
     try {
@@ -753,7 +753,7 @@ export function ViewerRuntime({
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setInteractionNotice("已导出 .imskin Skin 文件。");
     } catch (error) {
-      setInteractionNotice(error instanceof Error ? `Skin 导出失败：${error.message}` : "Skin 导出失败。");
+      setInteractionNotice(error instanceof Error ? `${t("Skin export failed:")} ${error.message}` : t("Skin export failed."));
     }
   };
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
@@ -1593,7 +1593,7 @@ export function ViewerRuntime({
         }
         if (!active) return;
         if (result.regionSizeM > 0 && result.regionSizeM !== activeTerrainSize) {
-          setInteractionNotice(`云端地块尺寸为 ${result.regionSizeM}m，当前场景尺寸为 ${activeTerrainSize}m；为避免地块坐标错位，已暂停云端地块编辑。`);
+          setInteractionNotice(`${t("Cloud parcel size is")} ${result.regionSizeM}m; ${t("the current scene size is")} ${activeTerrainSize}m. ${t("Cloud parcel editing was paused to prevent coordinate misalignment.")}`);
           return;
         }
         if (result.parcels.length > 0) {
@@ -1664,7 +1664,7 @@ export function ViewerRuntime({
       sunEnabled: preset.defaults.sunEnabled ?? !isNight,
       moonEnabled: preset.defaults.moonEnabled ?? isNight,
     }));
-    setInteractionNotice(`已切换环境氛围: ${preset.label}`);
+    setInteractionNotice(`${t("Environment mood changed to:")} ${t(preset.label)}`);
   }, []);
 
   const handleUpdateEnv = useCallback((patch: Partial<EnvironmentSettings>) => {
@@ -1700,7 +1700,7 @@ export function ViewerRuntime({
         saveEnvironmentPresetsToStorage(updated);
         return updated;
       });
-      setInteractionNotice(`已保存自定义环境预设: ${name}`);
+      setInteractionNotice(`${t("Saved custom environment preset:")} ${name}`);
     },
     [customEnvPresets.length, envSettings],
   );
@@ -1711,7 +1711,7 @@ export function ViewerRuntime({
       return;
     }
     setEnvSettings({ ...preset.settings });
-    setInteractionNotice(`已应用我的环境预设: ${preset.name}`);
+    setInteractionNotice(`${t("Applied my environment preset:")} ${preset.name}`);
   }, []);
 
   const handleDeleteCustomEnvPreset = useCallback((id: string) => {
@@ -1745,7 +1745,7 @@ export function ViewerRuntime({
     if (!parcel) throw new Error("当前角色不在任何 Parcel 边界内，无法发布地块环境。");
     await updateSpaceParcel(worldId, parcel.id, { environment: serialized });
     setParcels((prev) => prev.map((item) => item.id === parcel.id ? { ...item, environment: serialized } : item));
-    setInteractionNotice(`已将 EEP 环境保存到 Parcel「${parcel.name}」。`);
+    setInteractionNotice(`${t("Saved the EEP environment to Parcel")} “${parcel.name}”.`);
   }, [worldId, cloudParcelsReady, parcels]);
 
   const captureDepthMap = useCallback(async (): Promise<{ width: number; height: number; data: Uint8Array }> => {
@@ -1933,7 +1933,7 @@ export function ViewerRuntime({
       setTerrainPreset(nextPreset);
       setTerrainSeed(nextSeed);
       setTerrainRevision((r) => r + 1);
-      setInteractionNotice(`已生成 SL 地形预设: ${nextPreset} (${targetSize}×${targetSize}m, Seed #${nextSeed})`);
+      setInteractionNotice(`${t("Generated SL terrain preset:")} ${t(nextPreset)} (${targetSize}×${targetSize}m, Seed #${nextSeed})`);
     },
     [terrainSeed],
   );
@@ -1962,7 +1962,7 @@ export function ViewerRuntime({
     setTerrainLayers((prev) =>
       prev.map((layer) => (layer.index === index ? { ...layer, customUrl: blobUrl } : layer)),
     );
-    setInteractionNotice(`已为高度层 ${index + 1} 加载自定义贴图: ${file.name}`);
+    setInteractionNotice(`${t("Loaded custom texture for elevation layer")} ${index + 1}: ${file.name}`);
   }, []);
 
   const handleClearLayerCustomTexture = useCallback((index: 0 | 1 | 2 | 3) => {
@@ -2035,7 +2035,7 @@ export function ViewerRuntime({
       heightsRef.current = imported;
       baseHeightsRef.current = new Float32Array(imported);
       setTerrainRevision((revision) => revision + 1);
-      setInteractionNotice(`已导入 ${extension.toUpperCase()} 地形：${file.name}（已重采样至当前地形分辨率）`);
+      setInteractionNotice(`${t("Imported")} ${extension.toUpperCase()} ${t("terrain:")} ${file.name} (${t("resampled to the current terrain resolution")})`);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导入失败");
     }
@@ -2095,14 +2095,14 @@ export function ViewerRuntime({
       void joinSpaceParcels(worldId, target.id, candidate.id).then((result) => {
         setParcels(result.parcels);
         setSelectedParcelId(target.id);
-        setInteractionNotice(`已在云端合并「${candidate.name}」。`);
+        setInteractionNotice(`${t("Merged parcel in the cloud:")} ${candidate.name}`);
       }).catch((error) => setInteractionNotice(error instanceof Error ? `地块合并失败：${error.message}` : "地块合并失败。"));
       return;
     }
     const merged = mergeAdjacentParcels(target, candidate);
     if (!merged) return;
     setParcels((prev) => prev.filter((parcel) => parcel.id !== candidate.id).map((parcel) => parcel.id === target.id ? merged : parcel));
-    setInteractionNotice(`已合并地块「${candidate.name}」，新面积 ${(merged.maxX - merged.minX) * (merged.maxZ - merged.minZ)} m²。`);
+    setInteractionNotice(`${t("Merged parcel")} ${candidate.name}; ${t("new area:")} ${(merged.maxX - merged.minX) * (merged.maxZ - merged.minZ)} m².`);
   }, [selectedParcelId, parcels, cloudParcelsReady, worldId]);
 
   const handleAddParcelAccess = useCallback((parcelId: string, userId: string, accessType: "allow" | "ban", reason = "") => {
@@ -2140,7 +2140,7 @@ export function ViewerRuntime({
     }
     setSelectedParcelId(candidates[0].parcel.id);
     setShowParcels(true);
-    setInteractionNotice(`已选择地块「${candidates[0].parcel.name}」（框选重叠面积最大）。`);
+    setInteractionNotice(`${t("Selected parcel")} ${candidates[0].parcel.name} (${t("largest overlap with selection")}).`);
   }, [parcels]);
 
   const handleSubdivideSelectedParcel = useCallback(() => {
@@ -2534,7 +2534,7 @@ export function ViewerRuntime({
       }
       setTeleportRequest({ x, z, yaw, nonce: Date.now() });
       setSlCameraMode("follow");
-      setInteractionNotice(`已传送至: ${label}`);
+      setInteractionNotice(`${t("Teleported to:")} ${label}`);
     },
     [spaceTier, terrainPreset, handleGenerateTerrain, chatroomPolicy],
   );
@@ -2621,7 +2621,7 @@ export function ViewerRuntime({
           };
       setPlacedObjects((prev) => [...prev, { ...placed, scale: 1, elevationOffset: 0 }]);
       setSelectedObjectId(placed.instanceId);
-      setInteractionNotice(`已摆放「${item.name}」· 双击可进 90° 顶视图建造，长按 0.3 秒上下升降`);
+      setInteractionNotice(`${t("Placed")} ${item.name}. ${t("Double-click for 90° top-down building; hold 0.3s to raise or lower.")}`);
     },
     [placedObjects.length, sampleGroundHeight],
   );
@@ -2637,7 +2637,7 @@ export function ViewerRuntime({
       const placed = { ...createPlacedGlbObject(asset, { x: rx, y: ry, z: rz }), ownerId: trustedSession?.userId };
       setPlacedObjects((prev) => [...prev, placed]);
       setSelectedObjectId(placed.instanceId);
-      setInteractionNotice(`🧩 已摆放 GLB 模型「${asset.name}」· 可直接拖拽或调节缩放旋转`);
+      setInteractionNotice(`${t("🧩 Placed GLB model")} ${asset.name}. ${t("Drag it or adjust scale and rotation.")}`);
     },
     [placedObjects.length, sampleGroundHeight],
   );
@@ -2788,7 +2788,7 @@ export function ViewerRuntime({
       setSelectedObjectId(placed.instanceId);
       setMultiSelectedIds([placed.instanceId]);
       setBuildFloaterOpen(true);
-      setInteractionNotice(`💡 已添加「${placed.name}」，可在 Features 标签调节亮度与颜色`);
+      setInteractionNotice(`${t("💡 Added")} ${placed.name}. ${t("Adjust brightness and color in the Features tab.")}`);
     },
     [commitPlacedObjects, placedObjects.length, sampleGroundHeight, trustedSession?.userId],
   );
@@ -2817,7 +2817,7 @@ export function ViewerRuntime({
           return { ...o, y: anchor.y, elevationOffset: anchor.elevationOffset };
         });
       });
-      setInteractionNotice(`📐 已对 ${ids.length} 个选中物体执行对齐 (${mode.toUpperCase()})`);
+      setInteractionNotice(`${t("📐 Aligned")} ${ids.length} ${t("selected objects")} (${mode.toUpperCase()})`);
     },
     [commitPlacedObjects, multiSelectedIds, selectedObjectId],
   );
@@ -2868,7 +2868,7 @@ export function ViewerRuntime({
       setSelectedObjectId(newIds[0]);
       setMultiSelectedIds(newIds);
     }
-    setInteractionNotice(`📋 已批量复制 ${newIds.length} 个物体（未复制禁止复制的物品）`);
+    setInteractionNotice(`${t("📋 Duplicated")} ${newIds.length} ${t("objects in a batch (no-copy objects were skipped).")}`);
   }, [commitPlacedObjects, multiSelectedIds, selectedObjectId]);
 
   const handleBatchDelete = useCallback(() => {
@@ -2877,7 +2877,7 @@ export function ViewerRuntime({
     commitPlacedObjects((prev) => prev.filter((o) => !ids.includes(o.instanceId)));
     setSelectedObjectId(null);
     setMultiSelectedIds([]);
-    setInteractionNotice(`🗑️ 已批量删除 ${ids.length} 个物体`);
+    setInteractionNotice(`${t("🗑️ Deleted")} ${ids.length} ${t("objects in a batch.")}`);
   }, [commitPlacedObjects, multiSelectedIds, selectedObjectId]);
 
   const handleSurfaceSnap = useCallback(() => {
@@ -2914,7 +2914,7 @@ export function ViewerRuntime({
           : o,
       ),
     );
-    setInteractionNotice(`🧲 已吸附到下方最近表面 (Y=${finalY.toFixed(2)}m)`);
+    setInteractionNotice(`${t("🧲 Snapped to the nearest surface below")} (Y=${finalY.toFixed(2)}m)`);
   }, [commitPlacedObjects, placedObjects, sampleGroundHeight, selectedObjectId]);
 
   const handleDiscoveredGlbSubMeshes = useCallback(
@@ -2951,7 +2951,7 @@ export function ViewerRuntime({
         ];
       });
       setSelectedLinkpartName(null);
-      setInteractionNotice(`⛓️‍💥 已将「${meta?.displayName ?? meshName}」拆出为独立物体`);
+      setInteractionNotice(`${t("⛓️‍💥 Detached")} ${meta?.displayName ?? meshName} ${t("as a separate object.")}`);
     },
     [selectedObjectId, glbSubMeshesById],
   );
@@ -2987,7 +2987,7 @@ export function ViewerRuntime({
       ];
     });
     setSelectedLinkpartName(null);
-    setInteractionNotice(`⛓️‍💥 已将 GLB 解散为 ${subs.length} 个独立物体`);
+    setInteractionNotice(`${t("⛓️‍💥 Split GLB into")} ${subs.length} ${t("separate objects.")}`);
   }, [selectedObjectId, glbSubMeshesById]);
 
   const handleCreateSlPrim = useCallback(
@@ -3019,7 +3019,7 @@ export function ViewerRuntime({
       setPlacedObjects((prev) => [...prev, newObj]);
       setSelectedObjectId(newObj.instanceId);
       setSelectedLinkpartName(null);
-      setInteractionNotice(`🧱 已创建 SL 原语：${meta.label}，已自动选中可编辑`);
+      setInteractionNotice(`${t("🧱 Created SL primitive:")} ${t(meta.label)}. ${t("Selected for editing.")}`);
     },
     [sampleGroundHeight, trustedSession?.userId],
   );
@@ -3224,7 +3224,7 @@ export function ViewerRuntime({
         setSocialPanelOpen(true);
         setRequestedFavCategory("landmark");
       }
-      setInteractionNotice(`已创建地标「${name}」，并自动添加到 ★ 收藏夹 → 地标`);
+      setInteractionNotice(`${t("Created landmark")} ${name} ${t("and added it to Favorites → Landmarks.")}`);
     },
     [spaceTier, terrainPreset],
   );
@@ -3244,7 +3244,7 @@ export function ViewerRuntime({
       },
       ...prev,
     ]);
-    setInteractionNotice(`已收藏地点到地标: ${place.name}`);
+    setInteractionNotice(`${t("Saved place as a landmark:")} ${place.name}`);
   }, []);
 
   const handleApplyFavoriteBody = useCallback(
@@ -3255,7 +3255,7 @@ export function ViewerRuntime({
           const withoutSkins = prev.filter((id) => getMakeHumanEntryById(id)?.category !== "skins");
           return prev.includes(mhId) ? withoutSkins : [...withoutSkins, mhId];
         });
-        setInteractionNotice(`已更换 MakeHuman 皮肤贴图: ${item.name}`);
+        setInteractionNotice(`${t("Changed MakeHuman skin texture:")} ${item.name}`);
         if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) {
           handleSelectVrmUrl("makehuman://mh-base-body");
         }
@@ -3314,7 +3314,7 @@ export function ViewerRuntime({
     (person: DirectoryPerson) => {
       if (person.vrmUrl) {
         handleSelectVrmUrl(person.vrmUrl);
-        setInteractionNotice(`已试穿 ${person.name} 同款 VRM 形象`);
+        setInteractionNotice(`${t("Tried on the same VRM avatar as")} ${person.name}`);
       }
     },
     [handleSelectVrmUrl],
@@ -3463,14 +3463,14 @@ export function ViewerRuntime({
         if (mergeAdditive) {
           setMultiSelectedIds((prev) => {
             const next = Array.from(new Set([...prev, ...hits]));
-            setInteractionNotice(`已增量框选 ${next.length} 个物件`);
+            setInteractionNotice(`${t("Added")} ${next.length} ${t("objects to the selection.")}`);
             return next;
           });
           setSelectedObjectId((prev) => prev ?? hits[0]!);
         } else {
           setMultiSelectedIds(hits);
           setSelectedObjectId(hits[0]!);
-          setInteractionNotice(`已框选 ${hits.length} 个物件`);
+          setInteractionNotice(`${t("Selected")} ${hits.length} ${t("objects.")}`);
         }
         setBuildFloaterOpen(true);
       } else if (!mergeAdditive) {
@@ -3531,7 +3531,7 @@ export function ViewerRuntime({
       }
       return next;
     });
-    setInteractionNotice(`✅「${peer.displayName}」已同意你的好友申请，已出现在好友列表`);
+    setInteractionNotice(`✅ ${peer.displayName} ${t("accepted your friend request and was added to your friends list.")}`);
   };
 
   const handleFriendAction = (peer: { userId: string; displayName: string }) => {
@@ -3554,17 +3554,17 @@ export function ViewerRuntime({
         }
         return next;
       });
-      setInteractionNotice(`已取消与「${peer.displayName}」的好友关系`);
+      setInteractionNotice(`${t("Removed")} ${peer.displayName} ${t("from your friends list.")}`);
       return;
     }
 
     if (pendingFriendIds.includes(peer.userId)) {
-      setInteractionNotice(`⏳ 已向「${peer.displayName}」发送好友申请，正在等待对方同意`);
+      setInteractionNotice(`⏳ ${t("Friend request sent to")} ${peer.displayName}. ${t("Waiting for approval.")}`);
       return;
     }
 
     setPendingFriendIds((prev) => [...prev, peer.userId]);
-    setInteractionNotice(`📨 已向「${peer.displayName}」发送好友申请，需对方同意后才会出现在好友列表`);
+    setInteractionNotice(`📨 ${t("Friend request sent to")} ${peer.displayName}. ${t("They will appear in your friends list after accepting.")}`);
   };
 
   return (
@@ -3644,7 +3644,7 @@ export function ViewerRuntime({
         const found = favorites.find((f) => f.id === favId && f.category === "object");
         if (found && found.category === "object") {
           handleRezObject(found);
-          setInteractionNotice(`已拖入放置物品：${found.name}`);
+          setInteractionNotice(`${t("Dragged into scene:")} ${found.name}`);
         }
       }}
     >
@@ -4124,7 +4124,7 @@ export function ViewerRuntime({
                 }
                 setTeleportRequest({ x: seat.x, z: seat.z, yaw: seat.yaw, nonce: Date.now() });
                 setAvatarGesture("sit");
-                setInteractionNotice(`🪑 已坐在「${seat.label}」上（移动或再次点击即可站起）`);
+                setInteractionNotice(`${t("🪑 Seated on")} ${t(seat.label)}. ${t("Move or click again to stand up.")}`);
               }}
             />
 
@@ -4222,7 +4222,7 @@ export function ViewerRuntime({
                 setIsGizmoDragging(dragging);
               }}
               onScriptGreeterClick={(item) =>
-                setInteractionNotice(`💬 ${item.name} 脚本问候：欢迎来到 WORLD！`)
+                setInteractionNotice(`💬 ${item.name} ${t("script greeting: Welcome to WORLD!")}`)
               }
               onObjectClick={(item) => {
                 switch (item.clickAction ?? "touch") {
@@ -4238,16 +4238,16 @@ export function ViewerRuntime({
                         trustedSession?.displayName ?? "Visitor",
                         [avatarPosition.x, avatarPosition.y, avatarPosition.z],
                       );
-                      setInteractionNotice(`已触发 ${item.name} 的 ${runningLslScripts.length} 个 LSL 脚本`);
+                      setInteractionNotice(`${t("Triggered")} ${runningLslScripts.length} ${t("LSL scripts on")} ${item.name}`);
                     } else if (item.scriptId === "greeter") {
-                      setInteractionNotice(`💬 ${item.name} 脚本问候：欢迎来到 WORLD！`);
+                      setInteractionNotice(`💬 ${item.name} ${t("script greeting: Welcome to WORLD!")}`);
                     } else {
-                      setInteractionNotice(`已触碰物件：${item.name}`);
+                      setInteractionNotice(`${t("Touched object:")} ${item.name}`);
                     }
                     return;
                   }
                   case "sit":
-                    setInteractionNotice(`坐下目标：${item.name}。当前 Avatar 坐姿/座位锚点尚未接入。`);
+                    setInteractionNotice(`${t("Sit target:")} ${item.name}. ${t("Avatar sitting poses and seat anchors are not connected yet.")}`);
                     return;
                   case "buy":
                     setInteractionNotice(item.forSale
@@ -4255,13 +4255,13 @@ export function ViewerRuntime({
                       : `物件「${item.name}」当前未设置出售。`);
                     return;
                   case "pay":
-                    setInteractionNotice(`支付目标：${item.name}。付款服务尚未接入，未执行扣款。`);
+                    setInteractionNotice(`${t("Payment target:")} ${item.name}. ${t("Payment service is not connected; no charge was made.")}`);
                     return;
                   case "open":
                     setSelectedObjectId(item.instanceId);
                     setBuildFloaterOpen(true);
                     setInventoryRequest((value) => value + 1);
-                    setInteractionNotice(`已打开物件内容：${item.name}`);
+                    setInteractionNotice(`${t("Opened object contents:")} ${item.name}`);
                     return;
                   case "zoom":
                     setSelectedObjectId(item.instanceId);
@@ -4304,7 +4304,7 @@ export function ViewerRuntime({
               onLiftModeChange={(lifting, elev) => {
                 setIsLiftingObject(lifting);
                 if (lifting && typeof elev === "number") {
-                  setInteractionNotice(`升降模式（镜头微倾 52°）· 离地高度 ${elev.toFixed(2)} m`);
+                  setInteractionNotice(`${t("Raise/lower mode (camera tilt 52°) · height above ground:")} ${elev.toFixed(2)} m`);
                 }
               }}
             />
@@ -4387,7 +4387,7 @@ export function ViewerRuntime({
               overheadChatText={liveSubtitle ? liveSubtitle.replace(/^(?:💬\s*)?我：/, "") : null}
               onChangeCameraMode={(next) => {
                 setSlCameraMode(next);
-                setInteractionNotice(`视角切换: ${getSlCameraModeLabel(next, followPreset)}`);
+                setInteractionNotice(`${t("Camera mode:")} ${t(getSlCameraModeLabel(next, followPreset))}`);
               }}
               onChangeFollowPreset={(preset) => setFollowPreset(preset)}
               onAltZoomPick={(pt) => {
@@ -4735,7 +4735,7 @@ export function ViewerRuntime({
                 showroomStore.setActiveBooth(booth.id);
                 setTeleportRequest({ x: booth.x, z: booth.z, nonce: Date.now() });
                 showroomStore.appendNearbyChat("Teleport", `Arrived at ${booth.name} (${booth.slurl})`, true);
-                setInteractionNotice(`📍 已传送至展区：${booth.name}`);
+                setInteractionNotice(`${t("📍 Teleported to exhibit:")} ${booth.name}`);
               }}
               onPersonalLightingChange={(enabled, intensity, azimuth) => {
                 setStudioLighting((prev) => ({
@@ -4795,7 +4795,7 @@ export function ViewerRuntime({
                   );
                 }
                 showroomStore.appendNearbyChat("Creator HUD", `Applied material swatch: ${label}`, true);
-                setInteractionNotice(`🎨 已应用展品材质预设：${label}`);
+                setInteractionNotice(`${t("🎨 Applied exhibit material preset:")} ${t(label)}`);
               }}
               onDialogButton={(_dialogId, objectId, channel, buttonLabel) => {
                 showroomStore.appendNearbyChat("llDialog", `[Ch ${channel}] Selected "${buttonLabel}"`, true);
@@ -4808,7 +4808,7 @@ export function ViewerRuntime({
                 const pose = DEFAULT_AVSITTER_POSES.find((p) => p.label === buttonLabel);
                 if (pose) {
                   setAvatarGesture(pose.gesture);
-                  setInteractionNotice(`🪑 AVsitter 姿势已切换：${pose.label}`);
+                  setInteractionNotice(`${t("🪑 AVsitter pose changed:")} ${t(pose.label)}`);
                   return;
                 }
                 if (buttonLabel === "Stand Up") {
@@ -4835,7 +4835,7 @@ export function ViewerRuntime({
                   setPlacedObjects((prev) =>
                     prev.map((o) => (o.instanceId === objectId ? { ...o, color: swatch.colorHex } : o)),
                   );
-                  setInteractionNotice(`🏠 已切换展品外观：${swatch.label}`);
+                  setInteractionNotice(`${t("🏠 Exhibit appearance changed:")} ${t(swatch.label)}`);
                 }
               }}
               onPieAction={(action: PieActionId, ctx) => {
@@ -4871,7 +4871,7 @@ export function ViewerRuntime({
                         objectName: ctx.targetName ?? "LSL Lounge Seat",
                       }),
                     );
-                    setInteractionNotice(`🪑 已坐下并唤起 ${ctx.targetName ?? "LSL 家具"} 姿势菜单`);
+                    setInteractionNotice(`${t("🪑 Seated and opened the pose menu for")} ${ctx.targetName ?? t("LSL furniture")}`);
                     break;
                   case "friend": {
                     const peerId = ctx.targetId;
@@ -4881,7 +4881,7 @@ export function ViewerRuntime({
                       break;
                     }
                     if (friendPeerIds.includes(peerId)) {
-                      setInteractionNotice(`「${peerName}」已经是你的好友。`);
+                      setInteractionNotice(`${peerName} ${t("is already your friend.")}`);
                       break;
                     }
                     if (pendingFriendIds.includes(peerId)) {
@@ -4933,7 +4933,7 @@ export function ViewerRuntime({
                     ]);
                     setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
                     setSelectedObjectId(null);
-                    setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体`);
+                    setInteractionNotice(`${t("Took")} ${target.name} ${t("and stored it in My Items → Objects.")}`);
                     break;
                   }
                   case "takeCopy": {
@@ -4970,7 +4970,7 @@ export function ViewerRuntime({
                       break;
                     }
                     setFavorites((prev) => [inventoryItem, ...prev.filter((item) => item.id !== inventoryItem.id)]);
-                    setInteractionNotice(`已复制「${target.name}」到 我的物品；场景中的原物体保持不变。`);
+                    setInteractionNotice(`${t("Copied")} ${target.name} ${t("to My Items. The original scene object is unchanged.")}`);
                     break;
                   }
                   case "returnObject": {
@@ -4986,13 +4986,13 @@ export function ViewerRuntime({
                     }
                     setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
                     setSelectedObjectId((current) => current === target.instanceId ? null : current);
-                    setInteractionNotice(`已退回「${target.name}」。`);
+                    setInteractionNotice(`${t("Returned")} ${target.name}.`);
                     break;
                   }
                   case "derender": {
                     if (ctx.targetId) {
                       showroomStore.derenderPeer(ctx.targetId);
-                      setInteractionNotice(`已隐藏 Avatar「${ctx.targetName ?? ctx.targetId}」，隐藏记录保存在本设备。`);
+                      setInteractionNotice(`${t("Hidden Avatar")} ${ctx.targetName ?? ctx.targetId}. ${t("The hidden list is stored on this device.")}`);
                     } else {
                       setInteractionNotice("无法隐藏：未能识别目标 Avatar。");
                     }
@@ -5001,7 +5001,7 @@ export function ViewerRuntime({
                   case "blacklist": {
                     if (ctx.targetId) {
                       showroomStore.blacklistPeer(ctx.targetId);
-                      setInteractionNotice(`已屏蔽 Avatar「${ctx.targetName ?? ctx.targetId}」，并在本设备隐藏其显示。`);
+                      setInteractionNotice(`${t("Blocked Avatar")} ${ctx.targetName ?? ctx.targetId} ${t("and hid them on this device.")}`);
                     } else {
                       setInteractionNotice("无法屏蔽：未能识别目标 Avatar。");
                     }
@@ -5156,7 +5156,7 @@ export function ViewerRuntime({
                     const slurl = `imago://${encodeURIComponent(title)}/${Math.round(avatarPosRef.current.x + 128)}/${Math.round(avatarPosRef.current.z + 128)}/${Math.round(avatarPosRef.current.y + 24)}`;
                     navigator.clipboard?.writeText(slurl).catch(() => {});
                     showroomStore.appendNearbyChat("SLURL", `Copied ${slurl}`, true);
-                    setInteractionNotice(`🔗 已复制 SLURL: ${slurl}`);
+                    setInteractionNotice(`${t("🔗 Copied SLURL:")} ${slurl}`);
                     break;
                   }
                   case "world.tp.skinHall":
@@ -6166,7 +6166,7 @@ export function ViewerRuntime({
             }}
             onChangeMirrorMode={(next) => {
               setMirrorMode(next);
-              setInteractionNotice(`互动落地镜已设为: ${next.toUpperCase()}`);
+              setInteractionNotice(`${t("Interactive mirror quality set to:")} ${t(next.toUpperCase())}`);
             }}
             onFocusMirrorView={() => {
               const mx = spaceTier === "private-land" ? 18 : 0;
@@ -7537,7 +7537,7 @@ export function ViewerRuntime({
             onSavePlaceAsLandmark={handleSavePlaceAsLandmark}
             onApplyTexture={(layerIdx, presetId, label) => {
               handleUpdateLayerPreset(layerIdx, presetId);
-              setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
+              setInteractionNotice(`${t("Applied texture")} ${label} ${t("to terrain elevation layer")} L${layerIdx + 1}`);
             }}
             onRemoveFavorite={(id) => {
               persistDeletedFavoriteId(id);
@@ -7572,7 +7572,7 @@ export function ViewerRuntime({
                 // ignore storage errors
               }
               setFavorites((prev) => prev.filter((item) => item.id !== id));
-              setInteractionNotice(`已永久删除资源: ${removed?.name ?? id}`);
+              setInteractionNotice(`${t("Permanently deleted asset:")} ${removed?.name ?? id}`);
             }}
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
           />
