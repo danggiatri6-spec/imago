@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../i18n";
 import {
   SIM_SIZE_QUOTA_TABLE,
   createCustomSim,
@@ -29,19 +30,19 @@ export interface CreateSceneModalProps {
 const SIZE_OPTIONS: CustomSimSizeMeters[] = [64, 128, 256, 512, 1024];
 
 const TERRAIN_OPTIONS: Array<{ value: TerrainPreset; label: string }> = [
-  { value: "flat-sandbox", label: "平坦沙盒（适合自由布展）" },
-  { value: "island", label: "海岛（适合海岸别墅/景观）" },
-  { value: "coastal-bay", label: "海岸港湾" },
-  { value: "alpine-valley", label: "山林高地" },
+  { value: "flat-sandbox", label: "Flat Sandbox (ideal for flexible layouts)" },
+  { value: "island", label: "Island (ideal for coastal villas and landscapes)" },
+  { value: "coastal-bay", label: "Coastal Bay" },
+  { value: "alpine-valley", label: "Mountain Forest Highlands" },
 ];
 
 const PRESET_OPTIONS: Array<{ value: CustomSimScenePreset; label: string }> = [
-  { value: "default", label: "标准展厅 / 景观模板" },
-  { value: "ponlai", label: "蓬莱风动竹林与碧海" },
-  { value: "ultrawater", label: "Ultra-Water 4级联海洋" },
-  { value: "skybox-golden", label: "日落云海 Skybox" },
-  { value: "skybox-aurora", label: "极光银河 Skybox" },
-  { value: "skybox-cloud", label: "晴空云庭 Skybox" },
+  { value: "default", label: "Standard Showroom / Landscape Template" },
+  { value: "ponlai", label: "Penglai Wind-Swept Bamboo Forest & Azure Sea" },
+  { value: "ultrawater", label: "Ultra-Water 4-Tier Cascade Ocean" },
+  { value: "skybox-golden", label: "Golden Sunset Cloud Sea Skybox" },
+  { value: "skybox-aurora", label: "Aurora Galaxy Skybox" },
+  { value: "skybox-cloud", label: "Clear-Sky Cloud Court Skybox" },
 ];
 
 export function CreateSceneModal({
@@ -91,7 +92,7 @@ export function CreateSceneModal({
     e.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setError("请输入场景名称");
+      setError("Please enter a scene name");
       return;
     }
 
@@ -171,17 +172,17 @@ export function CreateSceneModal({
               + 创建新场景
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
-              独立短链预览：<code style={{ color: "#38bdf8" }}>/s/{slugPreview}</code>
-              {!isAdmin && ` · 免费试用期 ${trialDays} 天`}
+              {t("Shareable link preview:")}<code style={{ color: "#38bdf8" }}>/s/{slugPreview}</code>
+              {!isAdmin && ` · ${t("Free trial")} ${trialDays} ${t("days")}`}
             </p>
           </div>
-          <button type="button" className="filter" onClick={onClose} aria-label="关闭弹窗">
+          <button type="button" className="filter" onClick={onClose} aria-label="Close dialog">
             ×
           </button>
         </div>
 
         <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-          <span style={{ fontWeight: 600 }}>场景名称（必填）</span>
+          <span style={{ fontWeight: 600 }}>{t("Scene Name (required)")}</span>
           <input
             type="text"
             className="auth-input"
@@ -190,27 +191,27 @@ export function CreateSceneModal({
               setTitle(e.target.value);
               setError(null);
             }}
-            placeholder="例如：Sylvan Spring Garden"
+            placeholder={t("e.g. Sylvan Spring Garden")}
             style={{ padding: "10px 12px", borderRadius: 10 }}
             autoFocus
           />
         </label>
 
         <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-          <span style={{ fontWeight: 600 }}>场景简介（可选）</span>
+          <span style={{ fontWeight: 600 }}>{t("Scene Description (optional)")}</span>
           <textarea
             className="auth-input"
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="展示在探索大厅与世界详情卡片中…"
+            placeholder="Shown in the Discover lobby and world detail cards…"
             style={{ padding: "10px 12px", borderRadius: 10, resize: "vertical" }}
           />
         </label>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>场景类型</span>
+            <span style={{ fontWeight: 600 }}>{t("Scene Type")}</span>
             <div style={{ display: "flex", gap: 6 }}>
               <button
                 type="button"
@@ -240,7 +241,7 @@ export function CreateSceneModal({
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>是否需要海洋环绕（必填）</span>
+            <span style={{ fontWeight: 600 }}>{t("Ocean Surround (required)")}</span>
             <div style={{ display: "flex", gap: 6 }}>
               <button
                 type="button"
@@ -263,7 +264,7 @@ export function CreateSceneModal({
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-          <span style={{ fontWeight: 600 }}>土地面积（必填单选）</span>
+          <span style={{ fontWeight: 600 }}>{t("Land Area (select one)")}</span>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(92px, 1fr))", gap: 6 }}>
             {SIZE_OPTIONS.map((size) => {
               const locked = size === 1024 && !isAdmin;
@@ -283,7 +284,7 @@ export function CreateSceneModal({
                     opacity: locked ? 0.45 : 1,
                     cursor: locked ? "not-allowed" : "pointer",
                   }}
-                  title={locked ? "1024×1024㎡ 仅限 Admin 创建" : `${info.hint} · 默认 ${info.liQuota} LI`}
+                  title={locked ? t("1024×1024㎡ only available to Admins") : `${t(info.hint)} · ${t("Default quota")} ${info.liQuota} LI`}
                   onClick={() => setSizeMeters(size)}
                 >
                   <strong style={{ fontSize: 12 }}>{size}×{size}</strong>
@@ -293,13 +294,13 @@ export function CreateSceneModal({
             })}
           </div>
           <span style={{ fontSize: 11, color: "#94a3b8" }}>
-            当前档位：{SIM_SIZE_QUOTA_TABLE[sizeMeters].hint}（默认配额 {SIM_SIZE_QUOTA_TABLE[sizeMeters].liQuota.toLocaleString()} LI）
+            {t("Current tier:")} {t(SIM_SIZE_QUOTA_TABLE[sizeMeters].hint)} ({t("Default quota")} {SIM_SIZE_QUOTA_TABLE[sizeMeters].liQuota.toLocaleString()} LI)
           </span>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>初始地形</span>
+            <span style={{ fontWeight: 600 }}>{t("Initial Terrain")}</span>
             <select
               className="filter"
               value={terrainPreset}
@@ -308,14 +309,14 @@ export function CreateSceneModal({
             >
               {TERRAIN_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.label)}
                 </option>
               ))}
             </select>
           </label>
 
           <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>展厅模板</span>
+            <span style={{ fontWeight: 600 }}>{t("Showroom Template")}</span>
             <select
               className="filter"
               value={scenePreset}
@@ -324,7 +325,7 @@ export function CreateSceneModal({
             >
               {PRESET_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.label)}
                 </option>
               ))}
             </select>
@@ -333,7 +334,7 @@ export function CreateSceneModal({
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>创建后状态</span>
+            <span style={{ fontWeight: 600 }}>{t("After Creation")}</span>
             <div style={{ display: "flex", gap: 6 }}>
               <button
                 type="button"
@@ -355,13 +356,13 @@ export function CreateSceneModal({
           </div>
 
           <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>庄园分组 ID（可选）</span>
+            <span style={{ fontWeight: 600 }}>{t("Estate Group ID (optional)")}</span>
             <input
               type="text"
               className="auth-input"
               value={estateGroupId}
               onChange={(e) => setEstateGroupId(e.target.value)}
-              placeholder="例如：sylvan-estate"
+              placeholder="e.g. sylvan-estate"
               style={{ padding: "8px 10px", borderRadius: 10 }}
             />
           </label>
@@ -369,7 +370,7 @@ export function CreateSceneModal({
 
         {publishStatus === "draft" && (
           <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>定时发布时间（可选）</span>
+            <span style={{ fontWeight: 600 }}>{t("Scheduled Publish Time (optional)")}</span>
             <input
               type="datetime-local"
               className="auth-input"
@@ -382,7 +383,7 @@ export function CreateSceneModal({
 
         {isAdmin && ownerOptions.length > 0 && (
           <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <span style={{ fontWeight: 600 }}>归属人（仅 Admin 可选）</span>
+            <span style={{ fontWeight: 600 }}>{t("Owner (Admin only)")}</span>
             <select
               className="filter"
               value={ownerId}
