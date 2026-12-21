@@ -550,6 +550,7 @@ export function mergeAdjacentParcels(a: LandParcel, b: LandParcel): LandParcel |
     a.ownerUserId === b.ownerUserId &&
     a.forSale === b.forSale &&
     a.price === b.price &&
+    JSON.stringify(a.environment ?? {}) === JSON.stringify(b.environment ?? {}) &&
     a.flags.allowBuild === b.flags.allowBuild &&
     a.flags.allowFly === b.flags.allowFly &&
     a.flags.allowScripts === b.flags.allowScripts &&
