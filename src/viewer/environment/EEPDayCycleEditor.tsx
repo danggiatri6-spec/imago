@@ -84,6 +84,10 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey }: EEPDayCycleEdi
   }, [frames, minute, onUpdateEnv, playing]);
 
   const updateFrame = (id: string, patch: Partial<EnvironmentKeyframe>) => {
+    if (patch.minute !== undefined && frames.some((frame) => frame.id !== id && frame.minute === patch.minute)) {
+      setMessage("该时刻已有关键帧，请选择其他时间");
+      return;
+    }
     setFrames((prev) => prev.map((frame) => frame.id === id ? { ...frame, ...patch, settings: { ...frame.settings, ...(patch.settings ?? {}) } } : frame));
   };
 
