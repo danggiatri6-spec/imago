@@ -88,7 +88,7 @@ export function resolveSlFlightPhase(sample: SlFlightSample): SlFlightPhase {
     }
     return "grounded";
   }
-  if (verticalVelocity > 0.35) {
+  if (verticalVelocity > 0.35 || (previousPhase === "grounded" && verticalDisplacement > 0.08)) {
     return previousPhase === "grounded" ? "takeoff" : "ascending";
   }
   if (verticalVelocity < -0.35) return "descending";
