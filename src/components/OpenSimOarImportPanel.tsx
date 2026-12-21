@@ -19,6 +19,7 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [downloadUrl, setDownloadUrl] = useState("");
 
   const inspect = async (nextFile: File | null) => {
     setFile(nextFile);
@@ -35,6 +36,35 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleDownloadFromUrl = async () => {
+    const raw = downloadUrl.trim();
+    if (!raw) { setError("请输入 OAR 下载链接。"); return; }
+    setBusy(true); setError(null); setDone(null); setFile(null); setArchive(null);
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("只支持 HTTP 或 HTTPS 下载链接。");
+      if (parsed.username || parsed.password) throw new Error("下载链接不能包含嵌入式用户名或密码。");
+      const response = await fetch(parsed.toString(), { method: "GET", mode: "cors", credentials: "omit", redirect: "follow" });
+      if (!response.ok) throw new Error(`下载失败：HTTP ${response.status} ${response.statusText}`);
+      const declaredLength = Number(response.headers.get("content-length") || 0);
+      if (declaredLength > 512 * 1024 * 1024) throw new Error("OAR 文件超过 512 MB 的浏览器导入上限。");
+      if (!response.body) throw new Error("下载服务器未提供可读取的文件流。");
+      const reader = response.body.getReader(); const chunks: Uint8Array[] = []; let total = 0;
+      while (true) {
+        const { done: streamDone, value } = await reader.read();
+        if (streamDone) break;
+        if (value) { total += value.byteLength; if (total > 512 * 1024 * 1024) { await reader.cancel(); throw new Error("OAR 文件超过 512 MB 的浏览器导入上限。"); } chunks.push(value); }
+      }
+      if (total === 0) throw new Error("下载结果为空。");
+      const pathName = decodeURIComponent(parsed.pathname.split("/").pop() || "region.oar").replace(/[\\/]/g, "_");
+      const fileName = /\.(oar|tar|gz)$/i.test(pathName) ? pathName : `${pathName}.oar`;
+      const downloaded = new File(chunks, fileName, { type: response.headers.get("content-type") || "application/gzip", lastModified: Date.now() });
+      await inspect(downloaded);
+    } catch (cause) {
+      setError(cause instanceof TypeError ? "无法读取该下载链接。常见原因是文件服务器未开放 CORS 跨域访问；请开放当前站点的 GET 跨域读取，或改用本地文件上传。" : cause instanceof Error ? cause.message : "通过链接下载 OAR 失败。");
+    } finally { setBusy(false); }
   };
 
   const handleImport = async () => {
@@ -79,6 +109,14 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
         onClick={() => inputRef.current?.click()}>
         📂 {file ? "更换 OAR 文件 / Choose another OAR" : "选择 OpenSim OAR 文件 / Choose OAR (.oar)"}
       </button>
+      {mode === "admin" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: 10, borderRadius: 9, background: "rgba(15,23,42,.38)", border: "1px solid rgba(148,163,184,.18)" }}>
+          <label htmlFor="admin-oar-download-url" style={{ fontSize: 11, color: "#cbd5e1" }}>或粘贴 OAR 下载链接 / Or import from URL</label>
+          <input id="admin-oar-download-url" type="url" value={downloadUrl} onChange={(event) => setDownloadUrl(event.target.value)} placeholder="https://example.com/region.oar" disabled={busy} style={{ width: "100%", boxSizing: "border-box", minHeight: 38, padding: "8px 10px", borderRadius: 7, border: "1px solid rgba(148,163,184,.35)", background: "rgba(15,23,42,.8)", color: "#f8fafc", fontSize: 11 }} />
+          <button type="button" className="filter" disabled={busy || !downloadUrl.trim()} onClick={() => void handleDownloadFromUrl()} style={{ width: "100%", fontSize: 11 }}>⬇️ 下载并检查 OAR / Download & inspect</button>
+          <p className="muted" style={{ fontSize: 9, margin: 0, lineHeight: 1.45 }}>链接服务器必须允许当前站点通过 CORS 读取文件；仅支持公开可直接下载的 HTTP(S) 链接，不会提交浏览器登录凭据。</p>
+        </div>
+      )}
       {file && <div className="muted" style={{ fontSize: 11 }}>{file.name} · {formatBytes(file.size)}</div>}
       {busy && <p className="muted" role="status" style={{ fontSize: 11 }}>正在检查 / 导入 OAR…</p>}
       {error && <p role="alert" style={{ color: "#fca5a5", fontSize: 11, margin: 0 }}>{error}</p>}
