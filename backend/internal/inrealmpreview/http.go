@@ -1,6 +1,7 @@
 package inrealmpreview
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -40,8 +41,9 @@ var (
 )
 
 type Handler struct {
-	DB             *pgxpool.Pool
-	PublicShareURL string // defaults to "https://inrealm.cc"
+	DB                 *pgxpool.Pool
+	PublicShareURL     string // defaults to "https://inrealm.cc"
+	ViewerSharedSecret string // verifies SL Viewer identity headers when configured
 }
 
 type Placement struct {
@@ -77,10 +79,10 @@ type PreviewSceneRef struct {
 	SLURL    string `json:"slurl"`
 }
 
-func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) http.Handler) {
+func (h *Handler) RegisterRoutes(mux *http.ServeMux, require, optionalAuth func(http.Handler) http.Handler) {
 	mux.Handle("GET /api/v1/spaces/{id}/inrealm-placement", require(http.HandlerFunc(h.getPlacement)))
 	mux.Handle("PUT /api/v1/spaces/{id}/inrealm-placement", require(http.HandlerFunc(h.putPlacement)))
-	mux.HandleFunc("POST /api/v1/inrealm/preview-sessions", h.createPreviewSession)
+	mux.Handle("POST /api/v1/inrealm/preview-sessions", optionalAuth(http.HandlerFunc(h.createPreviewSession)))
 }
 
 func (h *Handler) shareBase() string {
@@ -216,7 +218,67 @@ func (h *Handler) checkPreviewIPRateLimit(w http.ResponseWriter, r *http.Request
 	return true
 }
 
+
+// verifiedSLViewerIdentity verifies the same request-signing contract used by
+// the InRealm decor API. The request body is restored for the JSON decoder.
+func verifiedSLViewerIdentity(r *http.Request, secret string) (avatarUUID string, hasHeaders, verified bool) {
+	avatarUUID = strings.ToLower(strings.TrimSpace(r.Header.Get("X-InRealm-SL-Avatar-UUID")))
+	username := normalizePreviewSLUsername(r.Header.Get("X-InRealm-SL-Username"))
+	tsStr := strings.TrimSpace(r.Header.Get("X-InRealm-SL-Timestamp"))
+	sig := strings.ToLower(strings.TrimSpace(r.Header.Get("X-InRealm-SL-Signature")))
+	hasHeaders = avatarUUID != "" || username != "" || tsStr != "" || sig != ""
+	if !hasHeaders || secret == "" || !isUUID(avatarUUID) || tsStr == "" || sig == "" {
+		return avatarUUID, hasHeaders, false
+	}
+	ts, err := strconv.ParseInt(tsStr, 10, 64)
+	if err != nil { return avatarUUID, true, false }
+	delta := time.Now().Unix() - ts
+	if delta < -300 || delta > 300 { return avatarUUID, true, false }
+	body, err := io.ReadAll(io.LimitReader(r.Body, 16<<10))
+	if err != nil { return avatarUUID, true, false }
+	r.Body = io.NopCloser(strings.NewReader(string(body)))
+	sum := sha256.Sum256(body)
+	payload := r.Method + "|" + r.URL.Path + "|" + hex.EncodeToString(sum[:]) + "|" + avatarUUID + "|" + username + "|" + tsStr
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(payload))
+	expected := hex.EncodeToString(mac.Sum(nil))
+	return avatarUUID, true, hmac.Equal([]byte(sig), []byte(expected))
+}
+
+func normalizePreviewSLUsername(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" { return "" }
+	parts := strings.Fields(s)
+	if len(parts) >= 2 { return parts[0] + "." + parts[1] }
+	s = parts[0]
+	if !strings.Contains(s, ".") { return s + ".resident" }
+	return s
+}
+
+// previewViewerSubject avoids trusting a caller-supplied avatar UUID. Verified
+// SL identities and authenticated Imago accounts get stable per-user cooldowns;
+// anonymous browser previews are scoped to a hash of the peer IP and scene.
+func previewViewerSubject(r *http.Request, spaceID, slAvatarUUID string, slVerified bool) (string, bool) {
+	if slVerified { return "sl:" + slAvatarUUID, true }
+	if u, ok := auth.UserFromContext(r.Context()); ok && u.ID != "" {
+		return "user:" + u.ID, true
+	}
+	ip, ok := previewClientIP(r)
+	if !ok { return "", false }
+	sum := sha256.Sum256([]byte("inrealm_preview_subject\\x00" + spaceID + "\\x00" + ip))
+	return "ip:" + hex.EncodeToString(sum[:]), true
+}
+
 func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
+	// Verify signed SL identity before decoding: the HMAC covers the exact raw
+	// request body. Browser callers may still preview anonymously, but their
+	// client-supplied avatarUuid is never used as an authenticated identity.
+	slAvatarUUID, hasSLHeaders, slVerified := verifiedSLViewerIdentity(r, h.ViewerSharedSecret)
+	if hasSLHeaders && !slVerified {
+		fail(w, http.StatusUnauthorized, "invalid or expired SL Viewer identity signature")
+		return
+	}
+
 	var in struct {
 		SceneRef   string `json:"sceneRef"`
 		AvatarUUID string `json:"avatarUuid"`
@@ -226,8 +288,12 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 	slug, err := parseAllowedInRealmSceneRef(in.SceneRef)
 	if err != nil { fail(w, 400, err.Error()); return }
 
-	avatarUUID := strings.TrimSpace(in.AvatarUUID)
-	if !isUUID(avatarUUID) { fail(w, 400, "valid avatarUuid is required"); return }
+	avatarUUID := strings.ToLower(strings.TrimSpace(in.AvatarUUID))
+	if avatarUUID != "" && !isUUID(avatarUUID) { fail(w, 400, "avatarUuid must be a valid UUID when supplied"); return }
+	if slVerified && avatarUUID != "" && avatarUUID != slAvatarUUID {
+		fail(w, http.StatusForbidden, "avatarUuid does not match the signed SL Viewer identity")
+		return
+	}
 
 	var spaceID, title, status string
 	err = h.DB.QueryRow(r.Context(), `
@@ -258,7 +324,11 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 	tx, err := h.DB.Begin(r.Context())
 	if err != nil { fail(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
-	if _, err := tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, spaceID+"|"+avatarUUID); err != nil {
+	subject, ok := previewViewerSubject(r, spaceID, slAvatarUUID, slVerified)
+	if !ok { fail(w, http.StatusBadRequest, "client address is unavailable for anonymous preview"); return }
+	// The subject is derived from a verified SL signature, an authenticated
+	// Imago session, or the network peer. Never key cooldowns by body.avatarUuid.
+	if _, err := tx.Exec(r.Context(), `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, spaceID+"|"+subject); err != nil {
 		fail(w, 500, "could not lock preview cooldown"); return
 	}
 	var lastCreated time.Time
@@ -266,7 +336,7 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 		SELECT created_at FROM imago_inrealm_preview_sessions
 		WHERE space_id=$1 AND viewer_subject=$2 AND created_at > now() - interval '60 minutes'
 		ORDER BY created_at DESC LIMIT 1
-	`, spaceID, avatarUUID).Scan(&lastCreated)
+	`, spaceID, subject).Scan(&lastCreated)
 	if err == nil {
 		retrySec := int(time.Until(lastCreated.Add(PreviewCooldownWindow)).Seconds())
 		if retrySec < 1 { retrySec = 1 }
@@ -291,7 +361,7 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 	_, err = tx.Exec(r.Context(), `
 		INSERT INTO imago_inrealm_preview_sessions(id, space_id, viewer_subject, token_hash, ttl_seconds, created_at, expires_at)
 		VALUES($1,$2,$3,$4,$5,$6,$7)
-	`, sessionID, spaceID, avatarUUID, tokenHash, DefaultPreviewTTLSeconds, now, expiresAt)
+	`, sessionID, spaceID, subject, tokenHash, DefaultPreviewTTLSeconds, now, expiresAt)
 	if err != nil { fail(w, 500, "could not create preview session"); return }
 	if err := tx.Commit(r.Context()); err != nil { fail(w, 500, "could not commit preview session"); return }
 
