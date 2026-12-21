@@ -114,7 +114,6 @@ export function SlInventoryPanel({
   const renderItem = (item: FavoriteItem) => {
     const body = item.category === "body" ? item : null;
     const clothing = item.category === "clothing" ? item : null;
-    const canWear = Boolean(body || clothing);
     return (
       <div key={item.id} className="avatar-panel-meta" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -124,7 +123,7 @@ export function SlInventoryPanel({
         <div style={{ display: "flex", gap: 4 }}>
           {body && <button className="filter active" type="button" onClick={() => { recordRecent(item.id); onWearBody(body); }}>Wear</button>}
           {clothing && <button className="filter active" type="button" onClick={() => { recordRecent(item.id); onWearClothing(clothing); }}>Add</button>}
-          {canWear && <button className="filter" type="button" onClick={() => onTrashItem(item)} title="Move to Trash">×</button>}
+          <button className="filter" type="button" onClick={() => onTrashItem(item)} title="Move to Trash">×</button>
         </div>
       </div>
     );
