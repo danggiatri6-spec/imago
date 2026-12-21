@@ -744,6 +744,7 @@ export function CameraCapturePanel({
 
   useEffect(() => {
     const onPhototoolsShortcut = (event: KeyboardEvent) => {
+      if (!open || mode !== "photo") return;
       if (!event.altKey || !event.shiftKey || event.code !== "KeyX") return;
       const target = event.target as HTMLElement | null;
       if (target?.isContentEditable || target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT") return;
@@ -757,7 +758,7 @@ export function CameraCapturePanel({
     };
     window.addEventListener("keydown", onPhototoolsShortcut);
     return () => window.removeEventListener("keydown", onPhototoolsShortcut);
-  }, [depthOfFieldEnabled, lockCenterFocus]);
+  }, [depthOfFieldEnabled, lockCenterFocus, open, mode]);
 
   const exportPanorama = useCallback(async () => {
     if (!onCapturePanorama) {
