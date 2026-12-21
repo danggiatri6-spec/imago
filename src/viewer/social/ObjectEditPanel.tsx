@@ -1464,6 +1464,14 @@ export function ObjectEditPanel({
                 value={(matLayers.repeatV ?? matLayers.repeat ?? 1).toFixed(2)}
                 onChange={(e) => updateMatLayer({ repeatV: Math.max(0.1, Number(e.target.value) || 1) })}
               />
+              <span>偏移 U</span>
+              <input type="number" step={0.01} disabled={!item} style={SL_INPUT_STYLE} value={(matLayers.uvOffsetU ?? 0).toFixed(2)} onChange={(e) => updateMatLayer({ uvOffsetU: Number(e.target.value) || 0 })} />
+              <span>偏移 V</span>
+              <input type="number" step={0.01} disabled={!item} style={SL_INPUT_STYLE} value={(matLayers.uvOffsetV ?? 0).toFixed(2)} onChange={(e) => updateMatLayer({ uvOffsetV: Number(e.target.value) || 0 })} />
+              <span>旋轉角度</span>
+              <input type="number" min={0} max={360} step={1} disabled={!item} style={SL_INPUT_STYLE} value={matLayers.uvRotationDeg.toFixed(1)} onChange={(e) => updateMatLayer({ uvRotationDeg: ((Number(e.target.value) % 360) + 360) % 360 })} />
+              <span>貼圖對齊</span>
+              <button type="button" style={SL_BTN_STYLE} disabled={!item} onClick={() => updateMatLayer({ repeat: 1, repeatU: 1, repeatV: 1, uvOffsetU: 0, uvOffsetV: 0, uvRotationDeg: 0 })}>重設 UV 對齊</button>
               <span>金屬度</span>
               <input
                 type="number"
