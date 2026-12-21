@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   attachAccountCloudInventoryItem,
   createInventoryFolder,
+  downloadUnifiedInventoryAsset,
   createObjectCloudInventoryItem,
   deleteObjectCloudInventoryItem,
   listAccountCloudInventory,
@@ -128,6 +129,22 @@ describe("unified inventory API", () => {
     expect(folder).toMatchObject({ id: "child", parentId: "objects", name: "My Props" });
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(String(init.body))).toEqual({ name: "My Props", parentId: "objects" });
+  });
+});
+
+describe("unified inventory asset downloads", () => {
+  it("downloads private Shape and Skin files with the authenticated session", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: async () => new Blob(["asset"]) });
+    const options = { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch };
+    const shape = await downloadUnifiedInventoryAsset({ id: "shape-id", assetType: "shape", name: "Avatar", allowCopy: true, allowModify: true, allowTransfer: false, isTrashed: false, createdAt: "", updatedAt: "" }, options);
+    expect(await shape.text()).toBe("asset");
+    const skin = await downloadUnifiedInventoryAsset({ id: "mh-custom-skin-123456", assetType: "skin", name: "Skin", allowCopy: true, allowModify: true, allowTransfer: false, isTrashed: false, createdAt: "", updatedAt: "" }, options);
+    expect(await skin.text()).toBe("asset");
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "https://api.example.test/api/shapes/shape-id/file",
+      "https://api.example.test/api/skins/mh-custom-skin-123456/file",
+    ]);
+    expect((fetchMock.mock.calls[0]?.[1] as RequestInit).credentials).toBe("include");
   });
 });
 
