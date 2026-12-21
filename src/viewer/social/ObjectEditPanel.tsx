@@ -68,6 +68,8 @@ export interface ObjectEditPanelProps {
   landImpactReport?: SceneLandImpactReport | null;
   onOpenLandEditor?: () => void;
   onOpenSkyOceanPanel?: () => void;
+  hideWater?: boolean;
+  onChangeHideWater?: (hidden: boolean) => void;
   onOpenCreatorGlbPanel?: () => void;
   onImportLocalMesh?: (file: File, companions?: ObjCompanionAssets) => void;
   onImportSecondLifeXml?: (xmlText: string, sourceName?: string) => { ok: boolean; count?: number; error?: string };
@@ -161,6 +163,8 @@ export function ObjectEditPanel({
   landImpactReport = null,
   onOpenLandEditor,
   onOpenSkyOceanPanel,
+  hideWater = false,
+  onChangeHideWater,
   onOpenCreatorGlbPanel,
   onImportLocalMesh,
   onImportSecondLifeXml,
@@ -180,6 +184,7 @@ export function ObjectEditPanel({
 
   // Face-material clipboard is intentionally transient; applied face materials are persisted on the object.
   const [faceMaterialClipboard, setFaceMaterialClipboard] = useState<Partial<ObjectMaterialLayers> | null>(null);
+  const [mediaUrlDraft, setMediaUrlDraft] = useState("");
 
   // Content tab local state
   const [contentFilter, setContentFilter] = useState("");
@@ -192,6 +197,11 @@ export function ObjectEditPanel({
   const [rotDraft, setRotDraft] = useState({ x: "0.00", y: "0.00", z: "0.00" });
 
   const radToDegStr = (rad = 0) => (((rad * 180) / Math.PI + 360) % 360).toFixed(2);
+
+  useEffect(() => {
+    const faceIndex = item?.selectedFaceIndex;
+    setMediaUrlDraft(Number.isInteger(faceIndex) ? item?.mediaFaces?.[faceIndex as number]?.url ?? "" : "");
+  }, [item?.instanceId, item?.selectedFaceIndex, item?.mediaFaces]);
 
   useEffect(() => {
     if (!item) return;
@@ -1096,7 +1106,7 @@ export function ObjectEditPanel({
                 <span>全亮</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={Boolean(item?.hideWater)} disabled={!item} onChange={(e) => onUpdate({ hideWater: e.target.checked } as Partial<PlacedWorldObject)} />
+                <input type="checkbox" checked={hideWater} onChange={(e) => onChangeHideWater?.(e.target.checked)} />
                 <span>{t("Hide water")}</span>
               </label>
             </div>
@@ -1200,6 +1210,31 @@ export function ObjectEditPanel({
               )}
             </div>
 
+            {item && selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
+                <input type="url" style={SL_DARK_INPUT_STYLE} placeholder="https://example.com/media" value={mediaUrlDraft}
+                  onChange={(e) => setMediaUrlDraft(e.target.value)} aria-label="MOAP media URL" />
+                <button type="button" style={SL_BTN_STYLE} onClick={() => {
+                  try {
+                    const parsed = new URL(mediaUrlDraft.trim());
+                    if (parsed.protocol !== "https:") throw new Error("HTTPS required");
+                    const faceIndex = item.selectedFaceIndex!;
+                    onUpdate({ mediaFaces: { ...(item.mediaFaces ?? {}), [faceIndex]: { url: parsed.href, autoplay: true, muted: true } } });
+                  } catch {
+                    window.alert("媒体地址必须是有效的 HTTPS URL。");
+                  }
+                }}>设置网页面</button>
+                <button type="button" style={SL_BTN_STYLE} onClick={() => {
+                  const next = { ...(item.mediaFaces ?? {}) };
+                  delete next[item.selectedFaceIndex!];
+                  onUpdate({ mediaFaces: next });
+                  setMediaUrlDraft("");
+                }}>移除</button>
+                <span style={{ gridColumn: "1 / -1", color: "#94a3b8", fontSize: 10 }}>
+                  MOAP 目前支持 SL Box 六面预览；网站必须允许被 iframe 嵌入，媒体运行在受限 sandbox 中。
+                </span>
+              </div>
+            )}
             {item && selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (
               <div style={{ display: "flex", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
                 <button type="button" style={SL_BTN_STYLE} onClick={() => setFaceMaterialClipboard({ ...(item.selectedFaceMaterials?.[item.selectedFaceIndex!] ?? {}) })}>
