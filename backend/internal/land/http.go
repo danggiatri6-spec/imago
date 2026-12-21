@@ -289,7 +289,7 @@ func (h *Handler) authorizeParcelManage(w http.ResponseWriter,r *http.Request,u 
 	if errors.Is(err,pgx.ErrNoRows)||(err==nil&&status=="deletion_pending"){fail(w,404,"parcel not found");return "",false,false}
 	if err!=nil{fail(w,500,"could not load Parcel");return "",false,false}
 	regionManager:=u.EffectiveRole=="admin"||regionOwner==u.ID||estateManager
-	if !regionManager&&parcelOwner!=u.ID{fail(w,404,"parcel not found");return "",false,false}
+	if !canManageParcel(u,regionOwner,parcelOwner,estateManager){fail(w,404,"parcel not found");return "",false,false}
 	return id,regionManager,true
 }
 func (h *Handler) authorizeManage(w http.ResponseWriter,r *http.Request,u auth.User)(string,bool){
@@ -336,6 +336,7 @@ func sameAccessList(a,b []AccessEntry)bool{
 	return true
 }
 func canManage(u auth.User,owner string,manager bool)bool{return u.EffectiveRole=="admin"||(owner!=""&&owner==u.ID)||manager}
+func canManageParcel(u auth.User,regionOwner,parcelOwner string,estateManager bool)bool{return canManage(u,regionOwner,estateManager)||(parcelOwner!=""&&parcelOwner==u.ID)}
 func loadAccessList(ctx context.Context,tx pgx.Tx,parcelID string)([]AccessEntry,error){
 	rows,err:=tx.Query(ctx,`SELECT a.user_id::text,COALESCE(u.display_name,''),a.access_type,a.reason,a.created_at FROM imago_land_access_entries a JOIN imago_users u ON u.id=a.user_id WHERE a.parcel_id=$1 ORDER BY a.created_at`,parcelID)
 	if err!=nil{return nil,err}
