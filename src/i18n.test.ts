@@ -46,6 +46,8 @@ describe("interface language", () => {
     expect(translate("zh-CN", "Terrain Sculpting")).toBe("地形雕刻");
     expect(translate("en", "地形雕刻")).toBe("Terrain Sculpting");
     expect(translate("zh-CN", "Layered Water Bodies (Ocean + Lakes + Rivers)")).toBe("分层水体共存 (海面 + 湖泊 + 河流)");
+    expect(translate("zh-CN", "Terrain preview generated:")).toBe("预览已生成：");
+    expect(translate("zh-CN", "Raise Entire Terrain")).toBe("整体抬高");
     expect(translate("zh-CN", "Explore Communities")).toBe("探索兴趣社群");
     expect(translate("zh-CN", "Inventory & Favorites")).toBe("库存 / 收藏夹 (Inventory)");
     expect(translate("zh-CN", "Bayfront Main Plaza (Public Town)")).toBe("海湾主广场 (公开城镇)");
