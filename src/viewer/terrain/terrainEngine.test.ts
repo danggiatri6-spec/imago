@@ -12,6 +12,7 @@ import {
   generateTerrainHeightfield,
   generateArchipelagoHeightfield,
   resampleTerrainHeightfield,
+  offsetTerrainHeightfield,
   mergeAdjacentParcels,
   sampleTerrainHeight,
   snapToSlParcelGrid,
@@ -40,6 +41,17 @@ describe("SL-style terrain engine", () => {
     expect(minHeight).toBeLessThan(-7);
     expect(maxHeight).toBeGreaterThan(10);
     expect(Array.from(a).every(Number.isFinite)).toBe(true);
+  });
+
+  it("raises or lowers the entire terrain uniformly without changing its relief", () => {
+    const source = new Float32Array([-8, -2, 0, 7.5, 18]);
+    const raised = offsetTerrainHeightfield(source, 12.5);
+    const lowered = offsetTerrainHeightfield(source, -3);
+    expect(Array.from(raised)).toEqual([4.5, 10.5, 12.5, 20, 30.5]);
+    expect(Array.from(lowered)).toEqual([-11, -5, -3, 4.5, 15]);
+    expect(raised[4] - raised[0]).toBeCloseTo(source[4] - source[0], 6);
+    expect(source).toEqual(new Float32Array([-8, -2, 0, 7.5, 18]));
+    expect(() => offsetTerrainHeightfield(source, Number.NaN)).toThrow();
   });
 
   it("resamples high-resolution terrain to the live viewer grid while preserving bounds", () => {
