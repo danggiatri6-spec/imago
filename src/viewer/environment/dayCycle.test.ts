@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DAY_CYCLE, interpolateDayCycle, parseEepAsset, createEepAsset, validateDayCycle, resolveSharedEnvironment } from "./dayCycle";
+import { DEFAULT_DAY_CYCLE, interpolateDayCycle, parseEepAsset, createEepAsset, validateDayCycle, resolveSharedEnvironment, resolveSharedEnvironment } from "./dayCycle";
 
 describe("EEP day cycle", () => {
   it("interpolates numeric sky parameters between keyframes", () => {
@@ -68,5 +68,12 @@ describe("shared EEP environment inheritance", () => {
       { id: "b", minute: 120, label: "B", settings: { sunColor: "#ffffff" } },
     ];
     expect(interpolateDayCycle(frames, 60).sunColor).toBe("#808080");
+  });
+
+  it("prefers a valid Parcel override and falls back to Region EEP", () => {
+    const region = createEepAsset("Region", { sunElevation: 12 }, DEFAULT_DAY_CYCLE);
+    const parcel = createEepAsset("Parcel", { sunElevation: 55 }, DEFAULT_DAY_CYCLE);
+    expect(resolveSharedEnvironment(parcel, region)?.name).toBe("Parcel");
+    expect(resolveSharedEnvironment({ format: "imago-eep", version: 99 }, region)?.name).toBe("Region");
   });
 });
