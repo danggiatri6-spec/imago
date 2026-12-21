@@ -88,3 +88,37 @@ describe("inventoryCloudApi", () => {
     await expect(listObjectCloudInventory("object-1", { baseUrl: "" })).rejects.toThrow("API 尚未配置");
   });
 });
+
+
+describe("unified inventory API", () => {
+  it("loads the tree and merges account and InRealm asset types", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ folders: [{ id: "f1", folderKey: "objects", name: "Objects", isSystem: true, sortOrder: 30 }] }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ items: [
+        { id: "s1", folderId: "f2", assetType: "object-script", name: "door", allowCopy: true, allowModify: true, allowTransfer: false, isTrashed: false, createdAt: "2026-12-21T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" },
+        { id: "d1", folderId: "f3", assetType: "inrealm-decor", name: "lamp", assetUrl: "https://assets.example/lamp.glb", allowCopy: true, allowModify: false, allowTransfer: false, isTrashed: false, createdAt: "2026-12-21T00:00:00Z", updatedAt: "2026-12-21T00:00:00Z" },
+      ] }) });
+    const options = { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch };
+    const folders = await listInventoryFolders(options);
+    const items = await listUnifiedInventory(options);
+    expect(folders[0]).toMatchObject({ id: "f1", name: "Objects" });
+    expect(items.map((item) => item.assetType)).toEqual(["object-script", "inrealm-decor"]);
+    expect(items[1].assetUrl).toBe("https://assets.example/lamp.glb");
+    expect((fetchMock.mock.calls[0]?.[0])).toBe("https://api.example.test/api/inventory/folders");
+    expect((fetchMock.mock.calls[1]?.[0])).toBe("https://api.example.test/api/inventory/unified");
+  });
+
+  it("creates a nested custom folder using its parent ID", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 201,
+      json: async () => ({ id: "child", parentId: "objects", folderKey: "custom:child", name: "My Props", isSystem: false, sortOrder: 0 }),
+    });
+    const folder = await createInventoryFolder("My Props", "objects", {
+      baseUrl: "https://api.example.test",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(folder).toMatchObject({ id: "child", parentId: "objects", name: "My Props" });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ name: "My Props", parentId: "objects" });
+  });
+});
