@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addEstateManager,
+  fetchRegionEnvironment,
   fetchRegionSettings,
   listManagedSpaces,
   requestRegionRestart,
@@ -48,5 +49,17 @@ describe("Region and Estate API", () => {
     const restart = await requestRegionRestart("space-1", options);
     expect(restart.job.status).toBe("pending");
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "POST", credentials: "include" });
+  });
+
+  it("loads and publishes shared Region EEP assets", async () => {
+    const asset = { format: "imago-eep", version: 1, name: "Shared sky", sky: {}, water: {}, dayCycle: [{ id: "a" }, { id: "b" }] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ environment: asset }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ settings: { environment: asset } }) });
+    const options = { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch };
+    expect(await fetchRegionEnvironment("space-1", options)).toEqual(asset);
+    await updateRegionSettings("space-1", { environment: asset }, options);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/api/v1/spaces/space-1/environment");
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ environment: asset });
   });
 });
