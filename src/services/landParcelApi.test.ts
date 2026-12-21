@@ -48,6 +48,7 @@ describe("land parcel API", () => {
     await subdivideSpaceParcel(spaceId, parcel.id, options);
     await joinSpaceParcels(spaceId, parcel.id, "123e4567-e89b-42d3-a456-426614174002", options);
     expect(fetchMock.mock.calls.map(call => (call[1] as RequestInit).method)).toEqual(["POST", "PATCH", "POST", "POST"]);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({ name: "Renamed", autoReturnMinutes: 60, mediaUrl: "https://media.example.test", musicUrl: "https://stream.example.test" });
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ regionSizeM: 32, parcels: [parcel] });
     expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({ otherParcelId: "123e4567-e89b-42d3-a456-426614174002" });
   });
