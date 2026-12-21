@@ -531,6 +531,35 @@ export function LandEditorPanel({
                   {t("一分为二 (Subdivide)")}
                 </button>
               </div>
+              <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>自动返还物体（分钟，0 = 关闭）</label>
+              <input
+                type="number"
+                className="auth-input"
+                min={0}
+                max={43200}
+                step={1}
+                value={selectedParcel.autoReturnMinutes ?? 0}
+                onChange={(e) => onUpdateParcel(selectedParcel.id, { autoReturnMinutes: Math.max(0, Math.min(43200, Math.floor(Number(e.target.value) || 0))) })}
+                aria-label="Auto-return minutes"
+              />
+              <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>地块媒体 URL</label>
+              <input
+                type="url"
+                className="auth-input"
+                value={selectedParcel.mediaUrl ?? ""}
+                onChange={(e) => onUpdateParcel(selectedParcel.id, { mediaUrl: e.target.value })}
+                placeholder="https://example.com/media"
+                aria-label="Parcel media URL"
+              />
+              <label className="avatar-panel-label" style={{ display: "block", marginTop: 8 }}>地块音乐 / 声音流 URL</label>
+              <input
+                type="url"
+                className="auth-input"
+                value={selectedParcel.musicUrl ?? ""}
+                onChange={(e) => onUpdateParcel(selectedParcel.id, { musicUrl: e.target.value })}
+                placeholder="https://example.com/stream"
+                aria-label="Parcel music stream URL"
+              />
               <div className="avatar-chip-row">
                 {(
                   [
