@@ -181,6 +181,22 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
     return output;
   };
 
+  const pathCapSegments = new Map<number, Array<[[number, number, number], [number, number, number]]>>();
+  const transformVertex = (vertex: ClipVertex): [number, number, number] => {
+    const t = vertex.path;
+    const twist = twistB + (twistE - twistB) * t;
+    const taperScaleX = Math.max(0.02, 1 + (t - 0.5) * 2 * taperX);
+    const taperScaleY = Math.max(0.02, 1 + (t - 0.5) * 2 * taperY);
+    const radialScale = Math.max(0.02, 1 + radiusOffset * (t - 0.5) * 2);
+    const sx = vertex.x * taperScaleX * radialScale;
+    const sz = vertex.z * taperScaleY * radialScale;
+    const cos = Math.cos(twist), sin = Math.sin(twist);
+    return [
+      sx * cos - sz * sin + shearX * (t - 0.5) + skew * (t - 0.5),
+      vertex.y,
+      sx * sin + sz * cos + shearY * (t - 0.5),
+    ];
+  };
   for (let i = 0; i < pos.count; i += 3) {
     const vertices: ClipVertex[] = [];
     const angles: number[] = [];
@@ -216,22 +232,27 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
     polygon = clipPolygon(polygon, "slice", sliceE, false);
     if (polygon.length < 3) continue;
 
+    // Record the clipped surface perimeter on each path plane. These segments
+    // are stitched into closed contours and triangulated as real cap faces.
+    for (const boundary of [pathB, pathE]) {
+      const segments = pathCapSegments.get(boundary) ?? [];
+      for (let edge = 0; edge < polygon.length; edge++) {
+        const current = polygon[edge]!;
+        const next = polygon[(edge + 1) % polygon.length]!;
+        if (Math.abs(current.path - boundary) < 1e-6 && Math.abs(next.path - boundary) < 1e-6) {
+          segments.push([transformVertex(current), transformVertex(next)]);
+        }
+      }
+      pathCapSegments.set(boundary, segments);
+    }
+
     const materialIndex = sourceMaterialIndexAt(i);
     for (let fan = 1; fan < polygon.length - 1; fan++) {
       const tri = [polygon[0]!, polygon[fan]!, polygon[fan + 1]!];
       const outputStart = keep.length / 3;
       for (const vertex of tri) {
-        const t = vertex.path;
-        const twist = twistB + (twistE - twistB) * t;
-        const taperScaleX = Math.max(0.02, 1 + (t - 0.5) * 2 * taperX);
-        const taperScaleY = Math.max(0.02, 1 + (t - 0.5) * 2 * taperY);
-        const radialScale = Math.max(0.02, 1 + radiusOffset * (t - 0.5) * 2);
-        const sx = vertex.x * taperScaleX * radialScale;
-        const sz = vertex.z * taperScaleY * radialScale;
-        const cos = Math.cos(twist), sin = Math.sin(twist);
-        const x = sx * cos - sz * sin + shearX * (t - 0.5) + skew * (t - 0.5);
-        const z = sx * sin + sz * cos + shearY * (t - 0.5);
-        keep.push(x, vertex.y, z);
+        const [x, y, z] = transformVertex(vertex);
+        keep.push(x, y, z);
         keepUvs.push(vertex.u, vertex.v);
       }
       const previous = outputGroups[outputGroups.length - 1];
@@ -239,6 +260,65 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
         previous.count += 3;
       } else {
         outputGroups.push({ start: outputStart, count: 3, materialIndex });
+      }
+    }
+  }
+
+  // Close both PathCut ends. Each cap contour is assembled from boundary
+  // segments contributed by adjacent source triangles, then triangulated.
+  for (const [boundary, segments] of pathCapSegments) {
+    const pointKey = (point: [number, number, number]) => `${point[0].toFixed(5)},${point[2].toFixed(5)}`;
+    const points = new Map<string, [number, number, number]>();
+    const adjacency = new Map<string, string[]>();
+    for (const [a, b] of segments) {
+      const ka = pointKey(a), kb = pointKey(b);
+      if (ka === kb) continue;
+      points.set(ka, a); points.set(kb, b);
+      adjacency.set(ka, [...(adjacency.get(ka) ?? []), kb]);
+      adjacency.set(kb, [...(adjacency.get(kb) ?? []), ka]);
+    }
+    const usedEdges = new Set<string>();
+    const edgeKey = (a: string, b: string) => a < b ? `${a}|${b}` : `${b}|${a}`;
+    for (const [start, neighbors] of adjacency) {
+      for (const first of neighbors) {
+        if (usedEdges.has(edgeKey(start, first))) continue;
+        const loop = [start];
+        let previous = start, current = first;
+        usedEdges.add(edgeKey(previous, current));
+        let guard = 0;
+        while (current !== start && guard++ < segments.length + 4) {
+          loop.push(current);
+          const next = (adjacency.get(current) ?? []).find((candidate) => candidate !== previous && !usedEdges.has(edgeKey(current, candidate)));
+          if (!next) break;
+          previous = current;
+          current = next;
+          usedEdges.add(edgeKey(previous, current));
+        }
+        if (current !== start || loop.length < 3) continue;
+        const contour = loop.map((key) => {
+          const point = points.get(key)!;
+          return new THREE.Vector2(point[0], point[2]);
+        });
+        const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+        for (const triangle of triangles) {
+          const triPoints = triangle.map((index) => points.get(loop[index]!)!);
+          const ab = new THREE.Vector3().subVectors(new THREE.Vector3(...triPoints[1]!), new THREE.Vector3(...triPoints[0]!));
+          const ac = new THREE.Vector3().subVectors(new THREE.Vector3(...triPoints[2]!), new THREE.Vector3(...triPoints[0]!));
+          const normalY = ab.cross(ac).y;
+          const ordered = boundary === pathB ? (normalY > 0 ? [0, 2, 1] : [0, 1, 2]) : (normalY < 0 ? [0, 2, 1] : [0, 1, 2]);
+          const outputStart = keep.length / 3;
+          for (const index of ordered) {
+            const point = triPoints[index]!;
+            keep.push(point[0], point[1], point[2]);
+            keepUvs.push(point[0] + 0.5, point[2] + 0.5);
+          }
+          const previousGroup = outputGroups[outputGroups.length - 1];
+          if (previousGroup && previousGroup.materialIndex === 0 && previousGroup.start + previousGroup.count === outputStart) {
+            previousGroup.count += 3;
+          } else {
+            outputGroups.push({ start: outputStart, count: 3, materialIndex: 0 });
+          }
+        }
       }
     }
   }
