@@ -21,7 +21,7 @@ import {
 } from "../physics/bounds";
 import type { AvatarAccessoryId, OutfitThemeId } from "./freeAvatarCatalogue";
 import { VrmAvatar } from "./VrmAvatar";
-import { chooseNextStandIndex, flightPhaseToDefaultMotion, resolveDefaultAvatarGesture, resolveSlFlightPhase } from "./core/slDefaultMotion";
+import { chooseNextStandIndex, flightPhaseToDefaultMotion, resolveDefaultAvatarGesture, resolveSlFlightPhase, type SlDefaultMotionState } from "./core/slDefaultMotion";
 
 export interface ThirdPersonAvatarControllerProps {
   active: boolean;
@@ -103,7 +103,7 @@ export function ThirdPersonAvatarController({
   const flightPhaseRef = useRef<import("./core/slDefaultMotion").SlFlightPhase>("grounded");
   const verticalVelocityRef = useRef(0);
   const landingUntilRef = useRef(0);
-  const [flightGesture, setFlightGesture] = useState<AvatarGesturePreset | null>(null);
+  const [flightGesture, setFlightGesture] = useState<SlDefaultMotionState | null>(null);
   const [standVariant, setStandVariant] = useState(0);
   const nextStandAtRef = useRef(0);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
@@ -237,10 +237,10 @@ export function ThirdPersonAvatarController({
     if (nextFlightPhase === "landing") {
       landingUntilRef.current = Math.max(landingUntilRef.current, _.clock.elapsedTime + 0.45);
     }
-    const nextFlightGesture: AvatarGesturePreset | null =
+    const nextFlightGesture: SlDefaultMotionState | null =
       nextFlightPhase === "landing" || (landingUntilRef.current > _.clock.elapsedTime && !airborne)
         ? "soft-land"
-        : flightPhaseToDefaultMotion(nextFlightPhase) as AvatarGesturePreset | null;
+        : flightPhaseToDefaultMotion(nextFlightPhase);
     if (nextFlightGesture !== flightGesture) setFlightGesture(nextFlightGesture);
     if (!airborne && landingUntilRef.current <= _.clock.elapsedTime) {
       flightPhaseRef.current = "grounded";
@@ -294,7 +294,7 @@ export function ThirdPersonAvatarController({
   const activeGesture = resolveDefaultAvatarGesture(
     flightGesture,
     manualGesture,
-    (locomotionGesture === "idle" ? "stand" : locomotionGesture) as import("./core/slDefaultMotion").SlDefaultMotionState,
+    (locomotionGesture === "idle" ? "stand" : locomotionGesture) as SlDefaultMotionState,
   ) as AvatarGesturePreset;
 
   return (
