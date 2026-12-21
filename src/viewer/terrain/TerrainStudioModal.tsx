@@ -170,6 +170,14 @@ export function TerrainStudioModal({
       if (raw) {
         const parsed = JSON.parse(raw) as { heights?: number[]; seaLevel?: number; preset?: TerrainPreset; seed?: number; islandCount?: number; mountainRangeCount?: number };
         if (Array.isArray(parsed.heights) && parsed.heights.length === GRID_RES * GRID_RES) {
+          baselineRef.current = buildPresetHeightfield(
+            GRID_RES,
+            terrainSize,
+            parsed.preset ?? initialPreset,
+            parsed.seed ?? seed,
+            parsed.islandCount ?? 8,
+            parsed.mountainRangeCount ?? 3,
+          );
           heightsRef.current = Float32Array.from(parsed.heights);
           if (typeof parsed.seaLevel === "number") setSeaLevel(parsed.seaLevel);
           if (parsed.preset) setPreset(parsed.preset);
