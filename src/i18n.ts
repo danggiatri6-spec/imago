@@ -807,7 +807,6 @@ const translations: Record<string, string> = {
   "Click to unequip this item": "点击卸下此部件",
   "Click to equip this item": "点击重新穿上",
   "3D Clothing": "3D 服装穿戴 / 卸下",
-  "Unequipped": "(已卸下)",
   "Headwear and back accessories (click to equip or unequip)": "头饰与背饰 (点击穿戴/卸下)",
   "Handheld props (bound to left or right hand)": "手持道具 (左手/右手骨骼绑定)",
   "Outfit color theme": "服装配色换装",
