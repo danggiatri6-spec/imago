@@ -204,13 +204,11 @@ func (h *Handler) authorizeManage(w http.ResponseWriter,r *http.Request,u auth.U
 
 func validateParcelSet(size int,parcels []Parcel)bool{
 	if !validRegionSize(size)||len(parcels)==0||len(parcels)>maxParcels{return false}
-	half:=float64(size)/2;area:=0.0
 	for i,p:=range parcels{
 		if strings.TrimSpace(p.Name)==""||len([]rune(strings.TrimSpace(p.Name)))>120||len([]rune(p.Owner))>120||p.Price<0||!validBounds(p.Bounds,size){return false}
-		area+=(p.MaxX-p.MinX)*(p.MaxZ-p.MinZ)
 		for j:=0;j<i;j++{if overlaps(p.Bounds,parcels[j].Bounds){return false}}
 	}
-	return math.Abs(area-float64(size*size))<0.001&&half>0
+	return true
 }
 func validBounds(b Bounds,size int)bool{
 	half:=float64(size)/2
