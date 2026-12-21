@@ -4102,6 +4102,7 @@ export function ViewerRuntime({
             );
           })() : (
             <SlDesktopShell
+              mobileInputRef={mobileInputRef}
               worldTitle={title}
               avatarCoords={{
                 x: avatarPosRef.current.x,
@@ -4412,6 +4413,9 @@ export function ViewerRuntime({
                     setInteractionNotice(nextPose ? "🧍 已站上 Pose Stand（正面试衣视角）" : "已离开 Pose Stand");
                     break;
                   }
+                  case "me.movement.controls":
+                    window.dispatchEvent(new CustomEvent("imago:open-movement-controls"));
+                    break;
                   case "me.movement.walk":
                     setAvatarGesture("idle");
                     break;
