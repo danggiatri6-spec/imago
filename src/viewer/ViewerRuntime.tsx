@@ -1492,23 +1492,24 @@ export function ViewerRuntime({
       );
       const parcelId = parcel?.id ?? null;
       const now = new Date();
-      const minute = now.getHours() * 60 + now.getMinutes();
-      if (parcelId === lastParcelId && minute === lastMinute) return;
+      const minute = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
+      const tick = now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds();
+      if (parcelId === lastParcelId && tick === lastMinute) return;
       lastParcelId = parcelId;
-      lastMinute = minute;
+      lastMinute = tick;
       const raw = parcel?.environment;
       try {
         const asset = resolveSharedEnvironment(raw, regionSharedEnvironment);
         if (!asset) return;
         const now = new Date();
-        const minute = now.getHours() * 60 + now.getMinutes();
+        const minute = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
         setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, minute) }));
       } catch {
         // Invalid/legacy Parcel metadata must not interrupt the local environment.
       }
     };
     applyCurrentSharedEnvironment();
-    const timer = window.setInterval(applyCurrentSharedEnvironment, 750);
+    const timer = window.setInterval(applyCurrentSharedEnvironment, 1000);
     return () => window.clearInterval(timer);
   }, [parcels, regionSharedEnvironment]);
 
