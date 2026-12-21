@@ -613,7 +613,7 @@ export default function App() {
         )}
       </header>
 
-      <section className="ir-hero" aria-labelledby="ir-hero-title" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+      <section className="ir-hero" aria-labelledby="ir-hero-title" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <div className="ir-hero-pill">
           <span className="ir-hero-dot" aria-hidden="true" />
           Second Life 卖家 3D 品牌展厅 · 网页直达试穿与实景看货
@@ -664,7 +664,7 @@ export default function App() {
       </section>
 
       {showAdminPanel && sessionUser?.role === "admin" && (
-        <section className="discover" aria-labelledby="admin-panel-title" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+        <section className="discover" aria-labelledby="admin-panel-title" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
           <div className="section-heading">
             <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">用户管理</h2></div>
             <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>刷新</button>
@@ -696,7 +696,7 @@ export default function App() {
         </section>
       )}
 
-      <section className="discover" id="discover" aria-busy={apiState === "loading"} inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+      <section className="discover" id="discover" aria-busy={apiState === "loading"} data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">{t("THE UNIVERSE")}</p>
@@ -1085,7 +1085,7 @@ export default function App() {
         </section>
       )}
 
-      <section className="creator-section" id="sellers" aria-labelledby="seller-directory-title" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+      <section className="creator-section" id="sellers" aria-labelledby="seller-directory-title" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">SELLER SHOWROOMS</p>
@@ -1095,7 +1095,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="creator-section" id="creators" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+      <section className="creator-section" id="creators" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">{t("THE PEOPLE BEHIND THE WORLDS")}</p>
@@ -1132,7 +1132,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="creator-cta" id="creator-studio" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+      <section className="creator-cta" id="creator-studio" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <div>
           <p className="eyebrow">{t("MAKE SOMETHING THAT LASTS")}</p>
           <h2>{t("Your world starts here.")}</h2>
@@ -1166,7 +1166,7 @@ export default function App() {
         </div>
       </section>
 
-      <footer id="about" inert={enteredPreview} aria-hidden={enteredPreview || undefined}>
+      <footer id="about" data-lobby-interactive="" aria-hidden={enteredPreview || undefined}>
         <span className="brand">
           WORLD<span>.</span>
         </span>
