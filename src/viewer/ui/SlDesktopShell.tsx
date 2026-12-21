@@ -241,6 +241,10 @@ export function SlDesktopShell({
 
   return (
     <div className="sl-desktop-shell">
+      {movementControlsOpen && <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 1200 }}>
+        <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label="关闭移动控制" style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>✕ 关闭</button>
+        <DesktopRightJoystick mobileInputRef={mobileInputRef} />
+      </div>}
       {/* ================= FIRESTORM TOP STACK (Row 1 + Row 2 Nav + Row 3 Favorites + Creator Mode) ================= */}
       <div className="fs-top-stack">
         {/* Row 1: Authentic Firestorm Menu Bar + Right Status Bar */}
