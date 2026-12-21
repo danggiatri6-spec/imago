@@ -44,7 +44,7 @@ export function listSpaceParcels(spaceId: string, options: LandParcelApiOptions 
 export function bootstrapSpaceParcels(spaceId: string, regionSizeM: number, parcels: LandParcel[], options: LandParcelApiOptions = {}): Promise<SpaceParcelsResponse> {
   return request<SpaceParcelsResponse>(`/spaces/${encodeURIComponent(spaceId)}/parcels/bootstrap`, { ...options, method: "POST", body: { regionSizeM, parcels } });
 }
-export function updateSpaceParcel(spaceId: string, parcelId: string, changes: Partial<Pick<LandParcel, "name" | "owner" | "forSale" | "price" | "flags">>, options: LandParcelApiOptions = {}): Promise<LandParcel> {
+export function updateSpaceParcel(spaceId: string, parcelId: string, changes: Partial<Pick<LandParcel, "name" | "owner" | "forSale" | "price" | "flags" | "autoReturnMinutes" | "mediaUrl" | "musicUrl">>, options: LandParcelApiOptions = {}): Promise<LandParcel> {
   return request<LandParcel>(`/spaces/${encodeURIComponent(spaceId)}/parcels/${encodeURIComponent(parcelId)}`, { ...options, method: "PATCH", body: changes });
 }
 export function subdivideSpaceParcel(spaceId: string, parcelId: string, options: LandParcelApiOptions = {}): Promise<SpaceParcelsResponse> {
