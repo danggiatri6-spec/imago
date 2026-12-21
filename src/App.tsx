@@ -749,7 +749,7 @@ export default function App() {
 
         {apiState === "error" && (
           <div className="api-notice" role="status">
-            <span>{t("线上世界目录暂时无法连接。目录恢复前不会展示演示数据冒充真实世界。")}</span>
+            <span title={apiErrorMessage ?? undefined}>{t("线上世界目录暂时无法连接。目录恢复前不会展示演示数据冒充真实世界。")}</span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
               {t("Retry")}
             </button>
