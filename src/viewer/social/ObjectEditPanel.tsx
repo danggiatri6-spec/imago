@@ -19,7 +19,7 @@ import {
 import type { SceneLandImpactReport } from "./sceneLandImpact";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
 import { hasOpenSimExportPermission, setOpenSimExportPermission } from "./slObjectFlags";
-import { applyObjectInventoryPermissions, buildInventoryProjectZip, createInventoryProjectFiles, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, getCopyableObjectInventoryItems, isObjectInventoryItemModifiable, scriptFileExtension } from "./objectInventory";
+import { applyObjectInventoryPermissions, buildInventoryProjectZip, createInventoryProjectFiles, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, getCopyableObjectInventoryItems, isObjectInventoryItemCopyable, isObjectInventoryItemModifiable, scriptFileExtension } from "./objectInventory";
 import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
 import type {
   ObjectEditInteractionMode,
@@ -526,7 +526,7 @@ export function ObjectEditPanel({
     );
   };
   const downloadSelectedScript = () => {
-    if (!selectedInventoryItem || selectedInventoryItem.kind !== "script" || !getCopyableObjectInventoryItems([selectedInventoryItem]).length) return;
+    if (!selectedInventoryItem || selectedInventoryItem.kind !== "script" || !isObjectInventoryItemCopyable(selectedInventoryItem)) return;
     const extension = scriptFileExtension(selectedInventoryItem.language);
     const blob = new Blob([selectedInventoryItem.source ?? ""], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
