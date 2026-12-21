@@ -682,6 +682,14 @@ export function ViewerRuntime({
     }
   };
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [inventoryTrash, setInventoryTrash] = useState<FavoriteItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("imago_sl_inventory_trash_v1");
+      const parsed = raw ? JSON.parse(raw) as FavoriteItem[] : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  });
   const [socialPanelTab, setSocialPanelTab] = useState<SocialPanelTab>("favorites");
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() => {
     const defaults = createDefaultFavorites();
@@ -1952,13 +1960,14 @@ export function ViewerRuntime({
     }
     setChatPanelOpen(false);
     setSocialPanelOpen(false);
+    setInventoryOpen(false);
     if (!landEditModeRef.current) setLandPanelOpen(false);
     setPublishModalOpen(false);
     setCreateLandmarkOpen(false);
     setShortcutsOpen(false);
   };
 
-  const openRightPanel = (panel: "env" | "camera" | "space" | "favorites" | "search" | "capture" | "chat" | "creator") => {
+  const openRightPanel = (panel: "env" | "camera" | "space" | "favorites" | "search" | "capture" | "chat" | "creator" | "inventory") => {
     const perms = showroomStore.getState().permissions;
     if (panel === "env" && !perms.allowEditEnvironment) {
       setInteractionNotice("🔒 海洋与天空编辑仅限 Creator 权限");
@@ -1974,6 +1983,7 @@ export function ViewerRuntime({
     setCapturePanelOpen((o) => (panel === "capture" ? !o : false));
     setChatPanelOpen((o) => (panel === "chat" ? !o : false));
     setCreatorPanelOpen((o) => (panel === "creator" ? !o : false));
+    setInventoryOpen((o) => (panel === "inventory" ? !o : false));
     if (panel === "favorites" || panel === "search") {
       setSocialPanelOpen((prev) => (prev && socialPanelTab === panel ? false : true));
       setSocialPanelTab(panel);
@@ -4538,7 +4548,7 @@ export function ViewerRuntime({
                     showroomStore.setAboutLandOpen(true);
                     break;
                   case "content.inventory":
-                    openRightPanel("favorites");
+                    openRightPanel("inventory");
                     break;
                   case "content.worn":
                     setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
@@ -6715,6 +6725,60 @@ export function ViewerRuntime({
               setInteractionNotice(`已永久删除资源: ${removed?.name ?? id}`);
             }}
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
+          />
+
+          <SlInventoryPanel
+            open={inventoryOpen}
+            onClose={() => setInventoryOpen(false)}
+            items={favorites}
+            trashItems={inventoryTrash}
+            activeAvatarUrl={vrmUrl}
+            activeOutfitTheme={outfitTheme}
+            baseOutfitEquipped={baseOutfitEquipped}
+            onWearBody={handleApplyFavoriteBody}
+            onWearClothing={handleApplyFavoriteClothing}
+            onToggleBaseOutfit={handleToggleBaseOutfit}
+            onChangeOutfitTheme={setOutfitTheme}
+            onTrashItem={(item) => {
+              setInventoryTrash((previous) => {
+                const next = [item, ...previous.filter((entry) => entry.id !== item.id)].slice(0, 500);
+                try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                return next;
+              });
+              persistDeletedFavoriteId(item.id);
+              void deleteInventoryItemOnBackend(item.id).catch(() => {});
+              setFavorites((previous) => previous.filter((entry) => entry.id !== item.id));
+            }}
+            onRestoreTrash={(item) => {
+              setInventoryTrash((previous) => {
+                const next = previous.filter((entry) => entry.id !== item.id);
+                try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                return next;
+              });
+              try {
+                const deleted = loadDeletedInventoryIds();
+                void deleted;
+                const ids = loadDeletedFavoriteIds().filter((id) => id !== item.id);
+                window.localStorage.setItem("imago_deleted_favorite_ids_v1", JSON.stringify(ids));
+              } catch { /* storage */ }
+              setFavorites((previous) => previous.some((entry) => entry.id === item.id) ? previous : [item, ...previous]);
+            }}
+            onPurgeTrash={(id) => {
+              setInventoryTrash((previous) => {
+                const next = previous.filter((entry) => entry.id !== id);
+                try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                return next;
+              });
+            }}
+            onApplyOutfit={(outfit) => {
+              if (outfit.avatarUrl) {
+                const body = favorites.find((item): item is FavoriteBodyItem => item.category === "body" && item.vrmUrl === outfit.avatarUrl);
+                if (body) handleApplyFavoriteBody(body);
+              }
+              setOutfitTheme(outfit.theme);
+              if (outfit.baseOutfit !== baseOutfitEquipped) handleToggleBaseOutfit();
+              setInteractionNotice(`已穿戴 Outfit：${outfit.name}`);
+            }}
           />
 
           <div className="viewer-hud-bottom" aria-label="Render performance metrics">
