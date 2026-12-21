@@ -63,7 +63,7 @@ export const STUDIO_LIGHTING_PRESETS: Record<
   { label: string; settings: StudioLightingSettings }
 > = {
   off: {
-    label: "关闭",
+    label: "Off",
     settings: {
       preset: "off",
       enabled: false,
@@ -75,7 +75,7 @@ export const STUDIO_LIGHTING_PRESETS: Record<
     },
   },
   "soft-beauty": {
-    label: "✨ 奶油美颜",
+    label: "✨ Creamy Beauty",
     settings: {
       preset: "soft-beauty",
       enabled: true,
@@ -87,7 +87,7 @@ export const STUDIO_LIGHTING_PRESETS: Record<
     },
   },
   "natural-fill": {
-    label: "☀️ 自然补光",
+    label: "☀️ Natural Fill Light",
     settings: {
       preset: "natural-fill",
       enabled: true,
@@ -99,7 +99,7 @@ export const STUDIO_LIGHTING_PRESETS: Record<
     },
   },
   "sunset-rim": {
-    label: "🌅 夕阳逆光",
+    label: "🌅 Sunset Rim Light",
     settings: {
       preset: "sunset-rim",
       enabled: true,
@@ -111,7 +111,7 @@ export const STUDIO_LIGHTING_PRESETS: Record<
     },
   },
   "cyber-neon": {
-    label: "💜 赛博霓虹",
+    label: "💜 Cyber Neon",
     settings: {
       preset: "cyber-neon",
       enabled: true,
@@ -144,13 +144,13 @@ export interface CapturedMediaItem {
 }
 
 export const PHOTO_FILTERS: Array<{ id: PhotoFilterId; label: string; cssFilter: string }> = [
-  { id: "none", label: "原片", cssFilter: "none" },
-  { id: "airy", label: "清透日系", cssFilter: "brightness(1.12) contrast(0.94) saturate(1.22)" },
-  { id: "ghibli", label: "宫崎骏", cssFilter: "brightness(1.08) contrast(0.95) saturate(1.32) sepia(0.08) hue-rotate(-4deg)" },
-  { id: "semi-realistic", label: "半写实", cssFilter: "brightness(0.98) contrast(1.18) saturate(0.92)" },
-  { id: "warm-film", label: "胶片暖阳", cssFilter: "sepia(0.36) contrast(1.12) saturate(1.28) brightness(1.04)" },
-  { id: "cyber", label: "赛博霓虹", cssFilter: "contrast(1.25) saturate(1.65) hue-rotate(-18deg)" },
-  { id: "mono", label: "黑白电影", cssFilter: "grayscale(1) contrast(1.24)" },
+  { id: "none", label: "Original", cssFilter: "none" },
+  { id: "airy", label: "Airy Japanese", cssFilter: "brightness(1.12) contrast(0.94) saturate(1.22)" },
+  { id: "ghibli", label: "Ghibli", cssFilter: "brightness(1.08) contrast(0.95) saturate(1.32) sepia(0.08) hue-rotate(-4deg)" },
+  { id: "semi-realistic", label: "Semi-realistic", cssFilter: "brightness(0.98) contrast(1.18) saturate(0.92)" },
+  { id: "warm-film", label: "Warm Film", cssFilter: "sepia(0.36) contrast(1.12) saturate(1.28) brightness(1.04)" },
+  { id: "cyber", label: "Cyber Neon", cssFilter: "contrast(1.25) saturate(1.65) hue-rotate(-18deg)" },
+  { id: "mono", label: "Black & White Cinema", cssFilter: "grayscale(1) contrast(1.24)" },
 ];
 
 export function getCaptureFilterCss(filterId: PhotoFilterId): string {
@@ -239,13 +239,13 @@ function applyPixelFilter(ctx: CanvasRenderingContext2D, width: number, height: 
 }
 
 const SPACE_LABELS: Record<SpaceTierId, string> = {
-  chatroom: "私有 Chatroom",
-  room: "Room 个人海景房",
-  town: "Town 海滨城镇广场",
-  residential: "Residential 住宅区",
-  "private-land": "Private Land 私人海岛",
-  anna: "Anna 独立地块 (512×512㎡)",
-  sandbox: "Sandbox 沙盒 (1024×1024㎡)",
+  chatroom: "Private Chatroom",
+  room: "Room · Private Ocean-view Room",
+  town: "Town · Seaside Town Plaza",
+  residential: "Residential Area",
+  "private-land": "Private Land · Private Island",
+  anna: "Anna Private Parcel (512×512㎡)",
+  sandbox: "Sandbox (1024×1024㎡)",
 };
 
 function pickSupportedVideoMime(): { mimeType: string; extension: string } {
@@ -469,10 +469,10 @@ export function CameraCapturePanel({
 
   const getPlatformLabel = () =>
     broadcastConfig.platform === "douyin"
-      ? "抖音"
+      ? t("Douyin")
       : broadcastConfig.platform === "xiaohongshu"
-        ? "小红书"
-        : "自定义 RTMP";
+        ? t("Xiaohongshu")
+        : t("Custom RTMP");
 
   const syncObsSceneAndSettings = async (): Promise<ObsWebSocketClient | null> => {
     setObsTelemetry({
@@ -498,14 +498,14 @@ export function CameraCapturePanel({
         platform: broadcastConfig.platform,
       });
       const msg = broadcastConfig.rtmpUrl.trim()
-        ? `🟢 已连接本机 OBS！已同步「WORLD 3D 直播画面」(${broadcastConfig.aspect}) 及${getPlatformLabel()}推流地址`
-        : `🟢 已连接本机 OBS！已同步「WORLD 3D 直播画面」(${broadcastConfig.aspect})，填入 RTMP 即可一键开播`;
+        ? `${t("🟢 Connected to local OBS. Synced WORLD 3D broadcast scene")} (${broadcastConfig.aspect}) ${t("and streaming destination")} ${getPlatformLabel()}`
+        : `${t("🟢 Connected to local OBS. Synced WORLD 3D broadcast scene")} (${broadcastConfig.aspect}). ${t("Enter an RTMP destination to start streaming.")}`;
       setObsTelemetry({ state: "connected", kbSent: 0, durationMs: 0, message: msg });
       onStatusNotice(msg);
       return client;
     } catch (err) {
-      const reason = err instanceof Error ? err.message : "无法连接本机 OBS";
-      const msg = `⚠️ ${reason}（请在 OBS 顶部菜单「工具 → WebSocket 服务器设置」开启服务；若在 HTTPS 预览页，请下载到本地浏览器打开）`;
+      const reason = err instanceof Error ? err.message : t("Unable to connect to local OBS");
+      const msg = `⚠️ ${reason} (${t("Enable the service in OBS Tools → WebSocket Server Settings. For HTTPS previews, open the app in a local browser.")})`;
       setObsTelemetry({ state: "error", kbSent: 0, durationMs: 0, message: msg });
       onStatusNotice(msg);
       return null;
@@ -527,7 +527,7 @@ export function CameraCapturePanel({
       setRelayTelemetry({ state: "idle", sessionId: null, kbSent: 0, chunksSent: 0, message: "" });
       setObsTelemetry({ state: "idle", kbSent: 0, durationMs: 0, message: "" });
       onChangeBroadcastConfig({ ...broadcastConfig, active: false, cleanHud: false });
-      onStatusNotice("■ 直播已结束");
+      onStatusNotice(t("■ Live stream ended"));
       return;
     }
 
@@ -537,13 +537,13 @@ export function CameraCapturePanel({
       try {
         await client.startStream();
         const label = getPlatformLabel();
-        const msg = `🟢 已驱动本机 OBS 开始推流至${label}（${broadcastConfig.aspect} · ${broadcastConfig.fps}fps）`;
+        const msg = `${t("🟢 Local OBS is now streaming to")} ${label} (${broadcastConfig.aspect} · ${broadcastConfig.fps}fps)`;
         setObsTelemetry({ state: "streaming", kbSent: 0, durationMs: 0, message: msg });
         client.startStatusPolling(label, (t) => setObsTelemetry(t));
         onChangeBroadcastConfig({ ...broadcastConfig, active: true });
         onStatusNotice(msg);
       } catch (err) {
-        const reason = err instanceof Error ? err.message : "OBS 推流启动失败";
+        const reason = err instanceof Error ? err.message : t("OBS stream failed to start");
         const msg = `⚠️ ${reason}`;
         setObsTelemetry({ state: "error", kbSent: 0, durationMs: 0, message: msg });
         onStatusNotice(msg);
@@ -573,9 +573,9 @@ export function CameraCapturePanel({
     const urlStr = buildObsBrowserSourceUrl();
     try {
       await navigator.clipboard?.writeText(urlStr);
-      onStatusNotice("🔗 已复制 OBS / 抖音直播伴侣浏览器源链接（自动隐藏 HUD）");
+      onStatusNotice(t("🔗 Copied OBS / Douyin browser source URL (HUD auto-hidden)"));
     } catch {
-      onStatusNotice(`浏览器源链接：${urlStr}`);
+      onStatusNotice(`${t("Browser source URL:")} ${urlStr}`);
     }
   };
 
@@ -632,7 +632,7 @@ export function CameraCapturePanel({
 
       if (withWatermark) {
         const coords = getAvatarCoords();
-        const label = `WORLD · ${SPACE_LABELS[spaceTier]} · (${coords.x.toFixed(1)}, ${coords.z.toFixed(1)})`;
+        const label = `WORLD · ${t(SPACE_LABELS[spaceTier])} · (${coords.x.toFixed(1)}, ${coords.z.toFixed(1)})`;
         const pad = Math.max(10, Math.round(width * 0.014));
         const fontSize = Math.max(12, Math.round(width * 0.014));
         dstCtx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
@@ -678,20 +678,20 @@ export function CameraCapturePanel({
   const executePhotoCapture = useCallback(async () => {
     const canvas = getWebglCanvas();
     if (!canvas) {
-      onStatusNotice("未检测到 3D 画面，请稍后再试");
+      onStatusNotice(t("No 3D image detected. Please try again shortly."));
       return;
     }
     try {
       onShutterFlash?.();
       const { blob, url, dataUrl } = await renderSnapshotBlob(canvas);
       const coords = getAvatarCoords();
-      const filterLabel = PHOTO_FILTERS.find((f) => f.id === filterRef.current)?.label ?? "原片";
+      const filterLabel = t(PHOTO_FILTERS.find((f) => f.id === filterRef.current)?.label ?? "Original");
       const item: CapturedMediaItem = {
         id: `cap-photo-${Date.now().toString(36)}`,
         kind: "photo",
-        title: `WORLD 照片 (${filterLabel}) · ${SPACE_LABELS[spaceTier]}`,
+        title: `WORLD 照片 (${filterLabel}) · ${t(SPACE_LABELS[spaceTier])}`,
         createdAt: new Date().toLocaleTimeString(),
-        spaceLabel: SPACE_LABELS[spaceTier],
+        spaceLabel: t(SPACE_LABELS[spaceTier]),
         coordsLabel: `(${coords.x.toFixed(1)}, ${coords.z.toFixed(1)})`,
         url,
         blob,
@@ -701,15 +701,15 @@ export function CameraCapturePanel({
       setGallery((prev) => [item, ...prev]);
       setSelectedId(item.id);
       setSavePreview({ item, dataUrl });
-      onStatusNotice(`📷 拍照完成（滤镜：${filterLabel}）！`);
+      onStatusNotice(`${t("📷 Photo captured (filter:")} ${filterLabel})!`);
     } catch {
-      onStatusNotice("拍照失败，请重试");
+      onStatusNotice(t("Photo capture failed. Please try again."));
     }
   }, [getAvatarCoords, getWebglCanvas, isMobileLayout, onShutterFlash, onStatusNotice, renderSnapshotBlob, spaceTier]);
 
   const exportDepthMap = useCallback(async () => {
     if (!onCaptureDepthMap) {
-      onStatusNotice("当前场景尚未提供深度渲染接口");
+      onStatusNotice(t("This scene does not provide a depth-rendering interface."));
       return;
     }
     setDepthBusy(true);
@@ -717,9 +717,9 @@ export function CameraCapturePanel({
       const depth = await onCaptureDepthMap();
       const blob = await makeDepthPng(depth);
       downloadPhototoolBlob(blob, `imago-depth-${Date.now()}.png`);
-      onStatusNotice("已导出深度通道 PNG");
+      onStatusNotice(t("Depth-channel PNG exported."));
     } catch (error) {
-      onStatusNotice(error instanceof Error ? error.message : "深度图导出失败");
+      onStatusNotice(error instanceof Error ? error.message : t("Depth map export failed."));
     } finally {
       setDepthBusy(false);
     }
@@ -734,9 +734,9 @@ export function CameraCapturePanel({
       setFocusDistance(center / 255);
       setFocusLocked(true);
       setDepthOfFieldEnabled(true);
-      onStatusNotice("已锁定画面中心焦点");
+      onStatusNotice(t("Center focus locked."));
     } catch (error) {
-      onStatusNotice(error instanceof Error ? error.message : "焦点锁定失败");
+      onStatusNotice(error instanceof Error ? error.message : t("Failed to lock focus."));
     } finally {
       setDepthBusy(false);
     }
@@ -762,16 +762,16 @@ export function CameraCapturePanel({
 
   const exportPanorama = useCallback(async () => {
     if (!onCapturePanorama) {
-      onStatusNotice("当前场景尚未提供全景渲染接口");
+      onStatusNotice(t("This scene does not provide a panorama-rendering interface."));
       return;
     }
     setDepthBusy(true);
     try {
       const blob = await onCapturePanorama(panoramaFaceSize);
       downloadPhototoolBlob(blob, `imago-panorama-360-${Date.now()}.jpg`);
-      onStatusNotice("已导出 360° 等距柱状全景图");
+      onStatusNotice(t("Exported 360° equirectangular panorama."));
     } catch (error) {
-      onStatusNotice(error instanceof Error ? error.message : "全景图导出失败");
+      onStatusNotice(error instanceof Error ? error.message : t("Panorama export failed."));
     } finally {
       setDepthBusy(false);
     }
@@ -779,7 +779,7 @@ export function CameraCapturePanel({
 
   const exportHighResolution = useCallback(async () => {
     if (!onCaptureHighResolution) {
-      onStatusNotice("当前场景尚未提供高分辨率重渲染接口");
+      onStatusNotice(t("This scene does not provide high-resolution rendering."));
       return;
     }
     const canvas = getWebglCanvas();
@@ -799,7 +799,7 @@ export function CameraCapturePanel({
       outputCanvas.width = width;
       outputCanvas.height = height;
       const outputContext = outputCanvas.getContext("2d", { willReadFrequently: true });
-      if (!sourceContext || !outputContext) throw new Error("无法创建高清照片处理画布");
+      if (!sourceContext || !outputContext) throw new Error(t("Unable to create the high-resolution photo canvas."));
       sourceContext.drawImage(bitmap, 0, 0, width, height);
       bitmap.close();
       drawFilteredFrame(sourceCanvas, outputContext, width, height, filterRef.current, watermarkRef.current);
@@ -809,9 +809,9 @@ export function CameraCapturePanel({
       }
       const blob = await new Promise<Blob>((resolve, reject) => outputCanvas.toBlob((value) => value ? resolve(value) : reject(new Error("高清照片编码失败")), "image/png"));
       downloadPhototoolBlob(blob, `imago-snapshot-${width}x${height}-${Date.now()}.png`);
-      onStatusNotice(`已导出 ${width}×${height} 高清快照`);
+      onStatusNotice(`${t("Exported high-resolution snapshot:")} ${width}×${height}`);
     } catch (error) {
-      onStatusNotice(error instanceof Error ? error.message : "高清快照导出失败");
+      onStatusNotice(error instanceof Error ? error.message : t("High-resolution snapshot export failed."));
     } finally {
       setDepthBusy(false);
     }
@@ -841,7 +841,7 @@ export function CameraCapturePanel({
     async (kind: "live" | "video") => {
       const webglCanvas = getWebglCanvas();
       if (!webglCanvas || typeof MediaRecorder === "undefined") {
-        onStatusNotice("当前浏览器不支持视频录制，已为你改为拍摄带滤镜高清照片");
+        onStatusNotice(t("This browser does not support video recording. Switched to filtered high-resolution photo capture."));
         void executePhotoCapture();
         return;
       }
@@ -901,16 +901,16 @@ export function CameraCapturePanel({
           const url = URL.createObjectURL(blob);
           const durationSec = Math.max(1, Number(((Date.now() - startedAt) / 1000).toFixed(1)));
           const coords = getAvatarCoords();
-          const filterLabel = PHOTO_FILTERS.find((f) => f.id === filterRef.current)?.label ?? "原片";
+          const filterLabel = t(PHOTO_FILTERS.find((f) => f.id === filterRef.current)?.label ?? "Original");
           const item: CapturedMediaItem = {
             id: `cap-${kind}-${Date.now().toString(36)}`,
             kind,
             title:
               kind === "live"
-                ? `WORLD Live (${filterLabel}) · ${SPACE_LABELS[spaceTier]}`
-                : `WORLD 视频 (${filterLabel}) · ${SPACE_LABELS[spaceTier]}`,
+                ? `WORLD Live (${filterLabel}) · ${t(SPACE_LABELS[spaceTier])}`
+                : `WORLD Video (${filterLabel}) · ${t(SPACE_LABELS[spaceTier])}`,
             createdAt: new Date().toLocaleTimeString(),
-            spaceLabel: SPACE_LABELS[spaceTier],
+            spaceLabel: t(SPACE_LABELS[spaceTier]),
             coordsLabel: `(${coords.x.toFixed(1)}, ${coords.z.toFixed(1)})`,
             url,
             blob,
@@ -924,8 +924,8 @@ export function CameraCapturePanel({
           setSavePreview({ item, dataUrl: url });
           onStatusNotice(
             kind === "live"
-              ? `✨ 3 秒 Live 实况图已生成（滤镜：${filterLabel}）！`
-              : `🎬 视频录制完成（${durationSec}s · 滤镜：${filterLabel}）！`,
+              ? `✨ 3 秒 Live 实况图已生成（Filters：${filterLabel}）！`
+              : `🎬 Video录制完成（${durationSec}s · Filters：${filterLabel}）！`,
           );
         };
 
@@ -944,7 +944,7 @@ export function CameraCapturePanel({
       } catch {
         setIsRecording(false);
         onRecordingStateChange?.({ active: false, mode: kind, seconds: 0 });
-        onStatusNotice("录制启动失败，请确认浏览器允许画面录制");
+        onStatusNotice(t("Recording failed to start. Check that your browser allows screen capture."));
       }
     },
     [
@@ -994,7 +994,7 @@ export function CameraCapturePanel({
             (!navigator.canShare || navigator.canShare({ files: [file] }))
           ) {
             await navigator.share({ title: item.title, files: [file] });
-            onStatusNotice("✅ 请在系统弹窗中选择「保存图片 / 存入相册」");
+            onStatusNotice(t("✅ Choose Save Image / Add to Photos in the system dialog."));
             return;
           }
         } catch (err) {
@@ -1014,9 +1014,9 @@ export function CameraCapturePanel({
       }, 1500);
 
       if (isMobileLayout) {
-        onStatusNotice("⬇️ 已发送下载请求（若当前内置预览窗口拦截下载，请在系统浏览器中打开）");
+        onStatusNotice(t("⬇️ Download requested. If the preview window blocks it, open the app in your system browser."));
       } else {
-        onStatusNotice(`⬇️ 已开始下载：${filename}`);
+        onStatusNotice(`${t("⬇️ Download started:")} ${filename}`);
       }
     },
     [isMobileLayout, onStatusNotice],
@@ -1026,7 +1026,7 @@ export function CameraCapturePanel({
     async (item: CapturedMediaItem) => {
       const shareUrl = `${window.location.origin}${window.location.pathname}#/worlds/demo-creator-plaza?space=${spaceTier}`;
       const shareText = `我在 WORLD「${item.spaceLabel}」坐标 ${item.coordsLabel} 拍摄了${
-        item.kind === "photo" ? "一张照片" : item.kind === "live" ? "一张 Live 实况图" : "一段 3D 视频"
+        item.kind === "photo" ? "一张照片" : item.kind === "live" ? "一张 Live 实况图" : "一段 3D Video"
       }，快来一起逛逛！ ${shareUrl}`;
 
       try {
@@ -1037,8 +1037,8 @@ export function CameraCapturePanel({
           (!navigator.canShare || navigator.canShare({ files: [file] }))
         ) {
           await navigator.share({ title: item.title, text: shareText, files: [file] });
-          setShareFeedback("已唤起系统一键分享面板！");
-          onStatusNotice("🔗 已通过系统分享发送作品");
+          setShareFeedback(t("Opened the system share panel."));
+          onStatusNotice(t("🔗 Shared the capture using the system share panel."));
           return;
         }
       } catch {
@@ -1049,18 +1049,18 @@ export function CameraCapturePanel({
       try {
         if (item.kind === "photo" && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
           await navigator.clipboard.write([new ClipboardItem({ "image/png": item.blob })]);
-          copiedNote = "已将带滤镜原图复制到剪贴板，可直接粘贴分享！";
+          copiedNote = t("Filtered original copied to clipboard. Paste it to share!");
         } else if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(shareText);
-          copiedNote = "已复制分享文案与传送链接，并自动保存作品文件";
+          copiedNote = t("Copied the share text and teleport link; the capture was also saved.");
           handleDownload(item);
         }
       } catch {
         handleDownload(item);
-        copiedNote = "已自动下载带滤镜作品文件，可直接发送给好友分享";
+        copiedNote = t("Downloaded the filtered capture. You can send it directly to friends.");
       }
 
-      const finalMsg = copiedNote || "已准备分享文件并触发下载";
+      const finalMsg = copiedNote || t("Share file prepared and download started.");
       setShareFeedback(finalMsg);
       onStatusNotice(`🔗 ${finalMsg}`);
     },
@@ -1160,23 +1160,23 @@ export function CameraCapturePanel({
     const isActiveLiveOrRec = isRecording || (mode === "stream" && broadcastConfig.active);
 
     return (
-      <div className="dy-cam-overlay" aria-label="抖音风格移动端拍摄面板">
+      <div className="dy-cam-overlay" aria-label="Douyin-style mobile camera panel">
         {/* Top-Right Exit Capture Button */}
         <div className="dy-cam-top-right" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
-          <button type="button" className="dy-cam-exit-pill" onClick={onClose} aria-label="退出拍摄">
+          <button type="button" className="dy-cam-exit-pill" onClick={onClose} aria-label="Exit Camera">
             × 退出
           </button>
         </div>
 
         {/* Right Vertical Translucent Effect & Settings Rail */}
-        <div className="dy-cam-right-rail" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} aria-label="拍摄效果与设置">
+        <div className="dy-cam-right-rail" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} aria-label="Capture Effects & Settings">
           <button
             type="button"
             className={mobileToolTray === "filter" ? "dy-cam-rail-btn active" : "dy-cam-rail-btn"}
             onClick={() => toggleTray("filter")}
           >
             <span>🎨</span>
-            <small>滤镜</small>
+            <small>Filters</small>
           </button>
           <button
             type="button"
@@ -1184,7 +1184,7 @@ export function CameraCapturePanel({
             onClick={() => toggleTray("light")}
           >
             <span>💡</span>
-            <small>补光</small>
+            <small>Fill Light</small>
           </button>
           <button
             type="button"
@@ -1192,7 +1192,7 @@ export function CameraCapturePanel({
             onClick={() => toggleTray("expr")}
           >
             <span>🎭</span>
-            <small>表情</small>
+            <small>Expressions</small>
           </button>
           <button
             type="button"
@@ -1200,13 +1200,13 @@ export function CameraCapturePanel({
             onClick={() => toggleTray("settings")}
           >
             <span>⚙️</span>
-            <small>设置</small>
+            <small>Settings</small>
           </button>
         </div>
 
         {/* Translucent Option Tray Directly Above Shutter */}
         {mobileToolTray && (
-          <div className="dy-cam-tray" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} role="region" aria-label="当前效果选项">
+          <div className="dy-cam-tray" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} role="region" aria-label="Current Effect Options">
             {mobileToolTray === "filter" && (
               <div className="dy-cam-tray-row">
                 {PHOTO_FILTERS.map((f) => (
@@ -1216,7 +1216,7 @@ export function CameraCapturePanel({
                     className={activeFilterId === f.id ? "dy-cam-tray-chip active" : "dy-cam-tray-chip"}
                     onClick={() => onChangeFilterId(f.id)}
                   >
-                    {f.label}
+                    {t(f.label)}
                   </button>
                 ))}
               </div>
@@ -1235,7 +1235,7 @@ export function CameraCapturePanel({
                         onChangeStudioLighting({ ...STUDIO_LIGHTING_PRESETS[pid].settings });
                       }}
                     >
-                      {STUDIO_LIGHTING_PRESETS[pid].label}
+                      {t(STUDIO_LIGHTING_PRESETS[pid].label)}
                     </button>
                   ))}
                   <button
@@ -1248,7 +1248,7 @@ export function CameraCapturePanel({
                       }
                     }}
                   >
-                    🎛️ 专家模式
+                    🎛️ Expert Mode
                   </button>
                 </div>
                 {lightExpertOpen && (
@@ -1264,7 +1264,7 @@ export function CameraCapturePanel({
                     }}
                   >
                     <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <span>主光强度: {studioLighting.keyIntensity.toFixed(1)}</span>
+                      <span>Key Light Intensity: {studioLighting.keyIntensity.toFixed(1)}</span>
                       <input
                         type="range"
                         min={0}
@@ -1281,7 +1281,7 @@ export function CameraCapturePanel({
                       />
                     </label>
                     <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <span>轮廓光: {studioLighting.rimIntensity.toFixed(1)}</span>
+                      <span>Rim Light: {studioLighting.rimIntensity.toFixed(1)}</span>
                       <input
                         type="range"
                         min={0}
@@ -1298,7 +1298,7 @@ export function CameraCapturePanel({
                       />
                     </label>
                     <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <span>打光角度: {Math.round(studioLighting.angleDeg)}°</span>
+                      <span>Lighting Angle: {Math.round(studioLighting.angleDeg)}°</span>
                       <input
                         type="range"
                         min={0}
@@ -1316,7 +1316,7 @@ export function CameraCapturePanel({
                     </label>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                       <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <span>主色</span>
+                        <span>Key Color</span>
                         <input
                           type="color"
                           value={studioLighting.keyColor}
@@ -1327,7 +1327,7 @@ export function CameraCapturePanel({
                         />
                       </label>
                       <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <span>轮廓</span>
+                        <span>Rim Color</span>
                         <input
                           type="color"
                           value={studioLighting.rimColor}
@@ -1350,7 +1350,7 @@ export function CameraCapturePanel({
                   className="dy-cam-tray-chip"
                   onClick={() => onTriggerExpressionPack(null)}
                 >
-                  🔄 复位待机
+                  🔄 Reset to Idle
                 </button>
                 {BUILTIN_EXPRESSION_PACKS.map((pack) => (
                   <button
@@ -1372,14 +1372,14 @@ export function CameraCapturePanel({
                   className={timerEnabled ? "dy-cam-tray-chip active" : "dy-cam-tray-chip"}
                   onClick={() => setTimerEnabled((v) => !v)}
                 >
-                  ⏱️ 3s倒计时 {timerEnabled ? "开" : "关"}
+                  ⏱️ 3s Timer {timerEnabled ? "On" : "Off"}
                 </button>
                 <button
                   type="button"
                   className={includeWatermark ? "dy-cam-tray-chip active" : "dy-cam-tray-chip"}
                   onClick={() => setIncludeWatermark((v) => !v)}
                 >
-                  🏷️ 水印 {includeWatermark ? "开" : "关"}
+                  🏷️ Watermark {includeWatermark ? "On" : "Off"}
                 </button>
                 {onChangeBroadcastConfig && (
                   <>
@@ -1402,7 +1402,7 @@ export function CameraCapturePanel({
                         onChangeBroadcastConfig({ ...broadcastConfig, showSafeZone: !broadcastConfig.showSafeZone })
                       }
                     >
-                      🟩 安全框
+                      🟩 Safe Area
                     </button>
                     <button
                       type="button"
@@ -1413,7 +1413,7 @@ export function CameraCapturePanel({
                         onChangeBroadcastConfig({ ...broadcastConfig, backdrop: next });
                       }}
                     >
-                      🎬 {broadcastConfig.backdrop === "world" ? "实景" : broadcastConfig.backdrop === "chroma-green" ? "绿幕" : "蓝幕"}
+                      🎬 {broadcastConfig.backdrop === "world" ? "World" : broadcastConfig.backdrop === "chroma-green" ? "Green Screen" : "Blue Screen"}
                     </button>
                   </>
                 )}
@@ -1441,7 +1441,7 @@ export function CameraCapturePanel({
               onPointerDown={(e) => e.stopPropagation()}
               onTouchStart={(e) => e.stopPropagation()}
               onClick={handleMobileShutter}
-              aria-label="快门拍摄"
+              aria-label="Capture Photo"
             >
               <span className="dy-cam-shutter-inner" />
             </button>
@@ -1450,15 +1450,15 @@ export function CameraCapturePanel({
           <div
             className="dy-cam-modes"
             role="tablist"
-            aria-label="拍摄模式选择"
+            aria-label="Capture Mode Selector"
             onPointerDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
           >
             {(
               [
-                { id: "video", icon: "🎬", label: "视频" },
-                { id: "photo", icon: "📸", label: "拍照" },
-                { id: "stream", icon: "📡", label: "直播" },
+                { id: "video", icon: "🎬", label: "Video" },
+                { id: "photo", icon: "📸", label: "Photo" },
+                { id: "stream", icon: "📡", label: "Live Stream" },
               ] as const
             ).map((tab) => (
               <button
@@ -1486,7 +1486,7 @@ export function CameraCapturePanel({
   return (
     <aside className="avatar-panel" aria-label={t("Photo, Live Photo, Video Capture & One-Click Share")}>
       <div className="avatar-panel-header">
-        <strong>📸 拍照 · 视频 · 直播</strong>
+        <strong>📸 Photo · Video · Live Stream</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close capture panel")}>
           ×
         </button>
@@ -1499,8 +1499,8 @@ export function CameraCapturePanel({
           className={mode === "photo" ? "filter active" : "filter"}
           onClick={() => selectMode("photo")}
           disabled={isRecording}
-          title="拍照"
-          aria-label="拍照"
+          title="Photo"
+          aria-label="Photo"
         >
           📸
         </button>
@@ -1509,8 +1509,8 @@ export function CameraCapturePanel({
           className={mode === "video" ? "filter active" : "filter"}
           onClick={() => selectMode("video")}
           disabled={isRecording}
-          title="视频"
-          aria-label="视频"
+          title="Video"
+          aria-label="Video"
         >
           🎬
         </button>
@@ -1519,8 +1519,8 @@ export function CameraCapturePanel({
           className={mode === "stream" || broadcastConfig.active ? "filter active" : "filter"}
           onClick={() => selectMode("stream")}
           disabled={isRecording}
-          title="直播"
-          aria-label="直播"
+          title="Live Stream"
+          aria-label="Live Stream"
         >
           {broadcastConfig.active ? `🔴 ${formatDuration(liveElapsedSec)}` : "📡"}
         </button>
@@ -1531,52 +1531,52 @@ export function CameraCapturePanel({
           <p className="avatar-panel-label">📷 Phototools / Snapshot</p>
           <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 11 }}>
             <input type="checkbox" checked={depthOfFieldEnabled} onChange={(event) => setDepthOfFieldEnabled(event.target.checked)} disabled={!onCaptureDepthMap} />
-            DoF 景深（Alt+Shift+X）
+            Depth of Field (Alt+Shift+X)
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "74px 1fr auto", gap: 6, alignItems: "center", fontSize: 11 }}>
-            焦点距离
+            Focus Distance
             <input type="range" min={0} max={1} step={0.01} value={focusDistance} onChange={(event) => { setFocusDistance(Number(event.target.value)); setFocusLocked(false); }} disabled={!onCaptureDepthMap} />
             <span>{focusDistance.toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "74px 1fr auto", gap: 6, alignItems: "center", fontSize: 11 }}>
-            景深模糊
+            Depth Blur
             <input type="range" min={0} max={28} step={1} value={blurAmount} onChange={(event) => setBlurAmount(Number(event.target.value))} />
             <span>{blurAmount}px</span>
           </label>
           <div className="avatar-chip-row">
-            <button type="button" className="filter" onClick={() => void lockCenterFocus()} disabled={!onCaptureDepthMap || depthBusy}>⌖ {focusLocked ? "焦点已锁定" : "锁定中心焦点"}</button>
-            <button type="button" className="filter" onClick={() => void exportDepthMap()} disabled={!onCaptureDepthMap || depthBusy}>导出 Depth 图</button>
+            <button type="button" className="filter" onClick={() => void lockCenterFocus()} disabled={!onCaptureDepthMap || depthBusy}>⌖ {focusLocked ? "Focus Locked" : "Lock Center Focus"}</button>
+            <button type="button" className="filter" onClick={() => void exportDepthMap()} disabled={!onCaptureDepthMap || depthBusy}>Export Depth Map</button>
           </div>
           <div className="avatar-chip-row" style={{ alignItems: "center" }}>
-            <label style={{ fontSize: 11 }}>快照尺寸</label>
+            <label style={{ fontSize: 11 }}>Snapshot Size</label>
             <select value={snapshotResolution} onChange={(event) => setSnapshotResolution(event.target.value as "native" | "2k" | "4k")} style={{ flex: 1, minWidth: 0 }}>
-              <option value="native">当前窗口</option>
-              <option value="2k">2K 宽边 2560px</option>
-              <option value="4k">4K 宽边 3840px</option>
+              <option value="native">Current Window</option>
+              <option value="2k">2K long edge · 2560px</option>
+              <option value="4k">4K long edge · 3840px</option>
             </select>
-            <button type="button" className="filter active" onClick={() => void exportHighResolution()} disabled={snapshotResolution === "native" || !onCaptureHighResolution || depthBusy}>高清导出</button>
+            <button type="button" className="filter active" onClick={() => void exportHighResolution()} disabled={snapshotResolution === "native" || !onCaptureHighResolution || depthBusy}>Export High Resolution</button>
           </div>
           <div className="avatar-chip-row" style={{ alignItems: "center" }}>
-            <label style={{ fontSize: 11 }}>全景立方体面</label>
+            <label style={{ fontSize: 11 }}>Panorama Cube Face</label>
             <select value={panoramaFaceSize} onChange={(event) => setPanoramaFaceSize(Number(event.target.value))}>
               <option value={512}>512</option>
               <option value={1024}>1024</option>
               <option value={2048}>2048</option>
             </select>
-            <button type="button" className="filter" onClick={() => void exportPanorama()} disabled={!onCapturePanorama || depthBusy}>360° 全景</button>
+            <button type="button" className="filter" onClick={() => void exportPanorama()} disabled={!onCapturePanorama || depthBusy}>360° Panorama</button>
           </div>
           <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 10, color: "#94a3b8" }}>
             <input type="checkbox" checked disabled readOnly />
-            隐藏 UI / HUD（截图直接取 3D 渲染画布，不包含面板与 HUD）
+            Hide UI / HUD (captures the 3D canvas without panels or HUD)
           </label>
-          {depthBusy && <span role="status" style={{ fontSize: 10, color: "#67e8f9" }}>正在渲染 / 编码…</span>}
+          {depthBusy && <span role="status" style={{ fontSize: 10, color: "#67e8f9" }}>Rendering / encoding…</span>}
         </div>
       )}
 
       {/* Quick Camera Angle Controls (main viewport can be dragged/zoomed without closing this menu) */}
       {onChangeCameraAngle && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">🎥 机位镜头（可直接拖拽主画面转镜头 · 滚轮缩放）</p>
+          <p className="avatar-panel-label">🎥 Camera Angles (drag the viewport to look around · scroll to zoom)</p>
           <div className="avatar-chip-row">
             <button
               type="button"
@@ -1584,7 +1584,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onChangeCameraAngle("follow", "front")}
             >
-              正面近景
+              Front Close-up
             </button>
             <button
               type="button"
@@ -1592,7 +1592,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onChangeCameraAngle("follow", "side")}
             >
-              侧视机位
+              Side View
             </button>
             <button
               type="button"
@@ -1600,7 +1600,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onChangeCameraAngle("follow", "rear")}
             >
-              后视跟随
+              Rear Follow
             </button>
             <button
               type="button"
@@ -1608,7 +1608,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onChangeCameraAngle("follow", "free")}
             >
-              自由视角
+              Free View
             </button>
             <button
               type="button"
@@ -1616,7 +1616,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onChangeCameraAngle("mouselook")}
             >
-              第一人称
+              First Person
             </button>
           </div>
         </div>
@@ -1625,7 +1625,7 @@ export function CameraCapturePanel({
       {/* Quick Expression Pack Freeze Strip for Photo/Live/Video */}
       {onTriggerExpressionPack && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">🎭 快捷表情配拍（点击定格）</p>
+          <p className="avatar-panel-label">🎭 快捷Expressions配拍（点击定格）</p>
           <div className="avatar-chip-row">
             {BUILTIN_EXPRESSION_PACKS.slice(0, 6).map((pack) => (
               <button
@@ -1645,7 +1645,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onTriggerExpressionPack(null)}
             >
-              复位待机
+              Reset to Idle
             </button>
           </div>
         </div>
@@ -1654,7 +1654,7 @@ export function CameraCapturePanel({
       {/* Studio Portrait Lighting Rig (Key + Fill + Rim around Avatar) */}
       {onChangeStudioLighting && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("💡 人像影棚打光系统（拍照 / Live / 视频 / 直播实时生效）")}</p>
+          <p className="avatar-panel-label">{t("💡 人像影棚打光系统（Photo / Live / Video / Live Stream实时生效）")}</p>
           <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
             {(Object.keys(STUDIO_LIGHTING_PRESETS) as StudioLightingPresetId[]).map((pid) => (
               <button
@@ -1664,14 +1664,14 @@ export function CameraCapturePanel({
                 style={{ fontSize: 11 }}
                 onClick={() => onChangeStudioLighting({ ...STUDIO_LIGHTING_PRESETS[pid].settings })}
               >
-                {STUDIO_LIGHTING_PRESETS[pid].label}
+                {t(STUDIO_LIGHTING_PRESETS[pid].label)}
               </button>
             ))}
           </div>
           {studioLighting.enabled && (
             <div style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 11 }}>
               <label>
-                主面光强度: {studioLighting.keyIntensity.toFixed(1)}
+                Key Light Intensity: {studioLighting.keyIntensity.toFixed(1)}
                 <input
                   type="range"
                   min={0}
@@ -1685,7 +1685,7 @@ export function CameraCapturePanel({
                 />
               </label>
               <label>
-                轮廓背光强度: {studioLighting.rimIntensity.toFixed(1)}
+                Rim Color背光强度: {studioLighting.rimIntensity.toFixed(1)}
                 <input
                   type="range"
                   min={0}
@@ -1699,7 +1699,7 @@ export function CameraCapturePanel({
                 />
               </label>
               <label>
-                灯位水平角度: {Math.round(studioLighting.angleDeg)}°
+                Light Horizontal Angle: {Math.round(studioLighting.angleDeg)}°
                 <input
                   type="range"
                   min={0}
@@ -1714,7 +1714,7 @@ export function CameraCapturePanel({
               </label>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  主光色温
+                  Key Light Color
                   <input
                     type="color"
                     value={studioLighting.keyColor}
@@ -1725,7 +1725,7 @@ export function CameraCapturePanel({
                   />
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  轮廓光色温
+                  Rim Color光色温
                   <input
                     type="color"
                     value={studioLighting.rimColor}
@@ -1743,7 +1743,7 @@ export function CameraCapturePanel({
 
       {/* Shared Live Filter Bar (applies to LIVE 3D viewport + Photo + Live + Video!) */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("实时画面与成片滤镜（拍照/Live/视频/直播同步生效）")}</p>
+        <p className="avatar-panel-label">{t("实时画面与成片Filters（Photo/Live/Video/Live Stream同步生效）")}</p>
         <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
           {PHOTO_FILTERS.map((f) => (
             <button
@@ -1753,7 +1753,7 @@ export function CameraCapturePanel({
               style={{ fontSize: 11 }}
               onClick={() => onChangeFilterId(f.id)}
             >
-              {f.label}
+              {t(f.label)}
             </button>
           ))}
         </div>
@@ -1764,7 +1764,7 @@ export function CameraCapturePanel({
               checked={includeWatermark}
               onChange={(e) => setIncludeWatermark(e.target.checked)}
             />
-            打卡坐标水印
+            Add Location Watermark
           </label>
           {mode === "photo" && (
             <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
@@ -1773,7 +1773,7 @@ export function CameraCapturePanel({
                 checked={timerEnabled}
                 onChange={(e) => setTimerEnabled(e.target.checked)}
               />
-              3 秒定时自拍
+              3-Second Self-Timer
             </label>
           )}
         </div>
@@ -1790,10 +1790,10 @@ export function CameraCapturePanel({
             onClick={triggerPhoto}
           >
             {isRecording && recordingMode === "live"
-              ? `✨ LIVE 录制中… ${recordingSeconds.toFixed(1)}s / 3.0s`
+              ? `✨ Recording LIVE… ${recordingSeconds.toFixed(1)}s / 3.0s`
               : timerEnabled
-                ? "⏱️ 3 秒倒计时拍 Live 照"
-                : "📸 拍摄 Live 照片"}
+                ? "⏱️ Take Live Photo in 3 Seconds"
+                : "📸 Capture Live Photo"}
           </button>
         )}
         {mode === "video" &&
@@ -1804,7 +1804,7 @@ export function CameraCapturePanel({
               style={{ width: "100%", padding: "8px 12px", fontSize: 13 }}
               onClick={() => void startCanvasRecording("video")}
             >
-              ● 开始录制视频（实时带滤镜）
+              ● On始录制Video（实时带Filters）
             </button>
           ) : (
             <button
@@ -1820,19 +1820,19 @@ export function CameraCapturePanel({
               }}
               onClick={stopRecording}
             >
-              ■ 停止录制 ({recordingSeconds.toFixed(1)}s)
+              ■ Stop Recording ({recordingSeconds.toFixed(1)}s)
             </button>
           ))}
         {mode === "stream" && onChangeBroadcastConfig && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div>
-              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>目标直播平台</p>
+              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>目标Live Stream平台</p>
               <div className="avatar-chip-row">
                 {(
                   [
-                    ["douyin", "🎵 抖音"],
-                    ["xiaohongshu", "📕 小红书"],
-                    ["rtmp", "📡 通用 RTMP"],
+                    ["douyin", "🎵 Douyin"],
+                    ["xiaohongshu", "📕 Xiaohongshu"],
+                    ["rtmp", "📡 Generic RTMP"],
                   ] as const
                 ).map(([pid, label]) => (
                   <button
@@ -1854,15 +1854,15 @@ export function CameraCapturePanel({
               </div>
               <p className="muted" style={{ fontSize: 10, margin: "4px 0 0" }}>
                 {broadcastConfig.platform === "douyin"
-                  ? "推荐：进入「纯净直播画面」，用抖音直播伴侣添加窗口/浏览器源即可开播（无需申请 API）"
+                  ? "推荐：进入「纯净Live Stream画面」，用抖音Live Stream伴侣添加窗口/浏览器源即可On播（无需申请 API）"
                   : broadcastConfig.platform === "xiaohongshu"
-                    ? "推荐：9:16 竖屏，可配合 OBS 或下方填入小红书 PC 推流地址与推流码开播"
-                    : "支持 OBS / SRS / MediaMTX 自定义 RTMP 推流地址与推流码"}
+                    ? "推荐：9:16 竖屏，可配合 OBS 或下方填入小红书 PC 推流地址与推流码On播"
+                    : "Supports custom RTMP URLs and stream keys for OBS, SRS, and MediaMTX."}
               </p>
             </div>
 
             <div>
-              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>画幅、抠像背景与主播机位</p>
+              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>Aspect Ratio, Chroma-Key Background & Host Camera</p>
               <div className="avatar-chip-row" style={{ marginBottom: 5 }}>
                 <button
                   type="button"
@@ -1870,7 +1870,7 @@ export function CameraCapturePanel({
                   style={{ fontSize: 11 }}
                   onClick={() => onChangeBroadcastConfig({ ...broadcastConfig, aspect: "9:16" })}
                 >
-                  📱 9:16 竖屏
+                  📱 9:16 Portrait
                 </button>
                 <button
                   type="button"
@@ -1878,7 +1878,7 @@ export function CameraCapturePanel({
                   style={{ fontSize: 11 }}
                   onClick={() => onChangeBroadcastConfig({ ...broadcastConfig, aspect: "16:9" })}
                 >
-                  🖥️ 16:9 横屏
+                  🖥️ 16:9 Landscape
                 </button>
                 {onApplyAnchorFrontCamera && (
                   <button
@@ -1887,16 +1887,16 @@ export function CameraCapturePanel({
                     style={{ fontSize: 11 }}
                     onClick={onApplyAnchorFrontCamera}
                   >
-                    👤 主播正面机位
+                    👤 Host Front Camera
                   </button>
                 )}
               </div>
               <div className="avatar-chip-row" style={{ marginBottom: 5 }}>
                 {(
                   [
-                    ["world", "🌄 3D 实景"],
-                    ["chroma-green", "🟩 绿幕抠像"],
-                    ["chroma-blue", "🟦 蓝幕抠像"],
+                    ["world", "🌄 3D World"],
+                    ["chroma-green", "🟩 Green Screen抠像"],
+                    ["chroma-blue", "🟦 Blue Screen抠像"],
                   ] as const
                 ).map(([bid, label]) => (
                   <button
@@ -1998,7 +1998,7 @@ export function CameraCapturePanel({
                     🔌 连接本机 OBS 并一键同步 3D 场景与推流码
                   </button>
                   <p className="muted" style={{ fontSize: 10, margin: 0 }}>
-                    {t("在 OBS 顶部「工具 → WebSocket 服务器设置」勾选「开启 WebSocket 服务器」后即可直连")}
+                    {t("在 OBS 顶部「工具 → WebSocket 服务器Settings」勾选「On启 WebSocket 服务器」后即可直连")}
                   </p>
                 </>
               ) : (
@@ -2021,7 +2021,7 @@ export function CameraCapturePanel({
                         onChangeBroadcastConfig({ ...broadcastConfig, includeMic: e.target.checked })
                       }
                     />
-                    🎙️ 直播采集麦克风声音（关闭时自动补 44.1kHz 静音轨防小红书黑屏）
+                    🎙️ Live Stream采集麦克风声音（Off闭时自动补 44.1kHz 静音轨防小红书黑屏）
                   </label>
                 </>
               )}
@@ -2059,7 +2059,7 @@ export function CameraCapturePanel({
                 onClick={() => {
                   onChangeBroadcastConfig({ ...broadcastConfig, cleanHud: true });
                   onClose();
-                  onStatusNotice("🎬 已进入纯净直播画面（隐藏所有菜单），点击右上角可退出");
+                  onStatusNotice("🎬 已进入纯净Live Stream画面（隐藏所有菜单），点击右上角可退出");
                 }}
               >
                 🎬 纯净无 HUD 画面
@@ -2120,8 +2120,8 @@ export function CameraCapturePanel({
               onClick={() => void toggleLiveBroadcast()}
             >
               {broadcastConfig.active
-                ? `■ 结束直播 (${formatDuration(liveElapsedSec)})`
-                : "🔴 开启直播模式"}
+                ? `■ 结束Live Stream (${formatDuration(liveElapsedSec)})`
+                : "🔴 On启Live Stream模式"}
             </button>
           </div>
         )}
