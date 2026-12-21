@@ -287,7 +287,7 @@ function makeDepthPng(depth: DepthCaptureResult): Promise<Blob> {
   canvas.width = depth.width;
   canvas.height = depth.height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return Promise.reject(new Error("无法创建深度图画布"));
+  if (!ctx) return Promise.reject(new Error(t("Unable to create the depth-map canvas.")));
   const pixels = new Uint8ClampedArray(depth.width * depth.height * 4);
   for (let i = 0; i < depth.data.length; i += 1) {
     const value = depth.data[i];
@@ -298,7 +298,7 @@ function makeDepthPng(depth: DepthCaptureResult): Promise<Blob> {
     pixels[offset + 3] = 255;
   }
   ctx.putImageData(new ImageData(pixels, depth.width, depth.height), 0, 0);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("深度图编码失败")), "image/png"));
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(t("Depth-map encoding failed."))), "image/png"));
 }
 
 function compositeDepthOfField(canvas: HTMLCanvasElement, depth: DepthCaptureResult, focus: number, blur: number) {
@@ -479,7 +479,7 @@ export function CameraCapturePanel({
       state: "connecting",
       kbSent: 0,
       durationMs: 0,
-      message: `正在连接本机 OBS (${broadcastConfig.obsUrl || "ws://127.0.0.1:4455"})…`,
+      message: `${t("Connecting to local OBS")} (${broadcastConfig.obsUrl || "ws://127.0.0.1:4455"})…`,
     });
     const client = obsClientRef.current ?? new ObsWebSocketClient();
     obsClientRef.current = client;
@@ -689,7 +689,7 @@ export function CameraCapturePanel({
       const item: CapturedMediaItem = {
         id: `cap-photo-${Date.now().toString(36)}`,
         kind: "photo",
-        title: `WORLD 照片 (${filterLabel}) · ${t(SPACE_LABELS[spaceTier])}`,
+        title: `${t("WORLD Photo")} (${filterLabel}) · ${t(SPACE_LABELS[spaceTier])}`,
         createdAt: new Date().toLocaleTimeString(),
         spaceLabel: t(SPACE_LABELS[spaceTier]),
         coordsLabel: `(${coords.x.toFixed(1)}, ${coords.z.toFixed(1)})`,
@@ -807,7 +807,7 @@ export function CameraCapturePanel({
         const depth = await onCaptureDepthMap();
         compositeDepthOfField(outputCanvas, depth, focusDistance, blurAmount);
       }
-      const blob = await new Promise<Blob>((resolve, reject) => outputCanvas.toBlob((value) => value ? resolve(value) : reject(new Error("高清照片编码失败")), "image/png"));
+      const blob = await new Promise<Blob>((resolve, reject) => outputCanvas.toBlob((value) => value ? resolve(value) : reject(new Error(t("High-resolution photo encoding failed."))), "image/png"));
       downloadPhototoolBlob(blob, `imago-snapshot-${width}x${height}-${Date.now()}.png`);
       onStatusNotice(`${t("Exported high-resolution snapshot:")} ${width}×${height}`);
     } catch (error) {
@@ -924,8 +924,8 @@ export function CameraCapturePanel({
           setSavePreview({ item, dataUrl: url });
           onStatusNotice(
             kind === "live"
-              ? `✨ 3 秒 Live 实况图已生成（Filters：${filterLabel}）！`
-              : `🎬 Video录制完成（${durationSec}s · Filters：${filterLabel}）！`,
+              ? `${t("✨ 3-second Live photo created (filter:")} ${filterLabel})!`
+              : `${t("🎬 Video recording complete")} (${durationSec}s · ${t("filter:")} ${filterLabel})!`,
           );
         };
 
@@ -1129,14 +1129,14 @@ export function CameraCapturePanel({
           className="dy-cam-tray-chip active"
           onClick={() => void handleDownload(savePreview.item, savePreview.dataUrl)}
         >
-          💾 保存
+          {t("💾 Save")}
         </button>
         <button
           type="button"
           className="dy-cam-tray-chip"
           onClick={() => setSavePreview(null)}
         >
-          ↩️ 返回
+          {t("↩️ Back")}
         </button>
       </div>
     </div>
@@ -1164,7 +1164,7 @@ export function CameraCapturePanel({
         {/* Top-Right Exit Capture Button */}
         <div className="dy-cam-top-right" onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
           <button type="button" className="dy-cam-exit-pill" onClick={onClose} aria-label="Exit Camera">
-            × 退出
+            {t("× Exit")}
           </button>
         </div>
 
@@ -1625,7 +1625,7 @@ export function CameraCapturePanel({
       {/* Quick Expression Pack Freeze Strip for Photo/Live/Video */}
       {onTriggerExpressionPack && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">🎭 快捷Expressions配拍（点击定格）</p>
+          <p className="avatar-panel-label">{t("🎭 Quick Expression Capture (click to freeze)")}</p>
           <div className="avatar-chip-row">
             {BUILTIN_EXPRESSION_PACKS.slice(0, 6).map((pack) => (
               <button
@@ -1654,7 +1654,7 @@ export function CameraCapturePanel({
       {/* Studio Portrait Lighting Rig (Key + Fill + Rim around Avatar) */}
       {onChangeStudioLighting && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("💡 人像影棚打光系统（Photo / Live / Video / Live Stream实时生效）")}</p>
+          <p className="avatar-panel-label">{t("💡 Portrait Studio Lighting (applies to photos, Live, video, and streaming)")}</p>
           <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
             {(Object.keys(STUDIO_LIGHTING_PRESETS) as StudioLightingPresetId[]).map((pid) => (
               <button
@@ -1685,7 +1685,7 @@ export function CameraCapturePanel({
                 />
               </label>
               <label>
-                Rim Color背光强度: {studioLighting.rimIntensity.toFixed(1)}
+                {t("Rim Light Intensity:")} {studioLighting.rimIntensity.toFixed(1)}
                 <input
                   type="range"
                   min={0}
@@ -1725,7 +1725,7 @@ export function CameraCapturePanel({
                   />
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  Rim Color光色温
+                  {t("Rim Light Color")}
                   <input
                     type="color"
                     value={studioLighting.rimColor}
@@ -1743,7 +1743,7 @@ export function CameraCapturePanel({
 
       {/* Shared Live Filter Bar (applies to LIVE 3D viewport + Photo + Live + Video!) */}
       <div className="avatar-panel-section">
-        <p className="avatar-panel-label">{t("实时画面与成片Filters（Photo/Live/Video/Live Stream同步生效）")}</p>
+        <p className="avatar-panel-label">{t("Live Preview & Capture Filters (shared by photos, Live, video, and streaming)")}</p>
         <div className="avatar-chip-row" style={{ marginBottom: 6 }}>
           {PHOTO_FILTERS.map((f) => (
             <button
@@ -1804,7 +1804,7 @@ export function CameraCapturePanel({
               style={{ width: "100%", padding: "8px 12px", fontSize: 13 }}
               onClick={() => void startCanvasRecording("video")}
             >
-              ● On始录制Video（实时带Filters）
+              {t("● Start Video Recording (with Live Filters)")}
             </button>
           ) : (
             <button
@@ -1826,7 +1826,7 @@ export function CameraCapturePanel({
         {mode === "stream" && onChangeBroadcastConfig && (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div>
-              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>目标Live Stream平台</p>
+              <p className="avatar-panel-label" style={{ marginBottom: 4 }}>{t("Streaming Platform")}</p>
               <div className="avatar-chip-row">
                 {(
                   [
@@ -1854,10 +1854,10 @@ export function CameraCapturePanel({
               </div>
               <p className="muted" style={{ fontSize: 10, margin: "4px 0 0" }}>
                 {broadcastConfig.platform === "douyin"
-                  ? "推荐：进入「纯净Live Stream画面」，用抖音Live Stream伴侣添加窗口/浏览器源即可On播（无需申请 API）"
+                  ? t("Recommended: switch to Clean Broadcast View and add a window/browser source in Douyin Live Companion (no API required).")
                   : broadcastConfig.platform === "xiaohongshu"
-                    ? "推荐：9:16 竖屏，可配合 OBS 或下方填入小红书 PC 推流地址与推流码On播"
-                    : "Supports custom RTMP URLs and stream keys for OBS, SRS, and MediaMTX."}
+                    ? t("Recommended: use 9:16 portrait mode with OBS, or enter your Xiaohongshu PC stream URL and key below.")
+                    : t("Supports custom RTMP URLs and stream keys for OBS, SRS, and MediaMTX.")}
               </p>
             </div>
 
@@ -1895,8 +1895,8 @@ export function CameraCapturePanel({
                 {(
                   [
                     ["world", "🌄 3D World"],
-                    ["chroma-green", "🟩 Green Screen抠像"],
-                    ["chroma-blue", "🟦 Blue Screen抠像"],
+                    ["chroma-green", "🟩 Green Screen"],
+                    ["chroma-blue", "🟦 Blue Screen"],
                   ] as const
                 ).map(([bid, label]) => (
                   <button
@@ -1918,13 +1918,13 @@ export function CameraCapturePanel({
                     onChangeBroadcastConfig({ ...broadcastConfig, showSafeZone: e.target.checked })
                   }
                 />
-                显示抖音/小红书安全区参考框（防评论与礼物挡脸）
+                {t("Show Douyin / Xiaohongshu safe-area guides (keep comments and gifts away from the face)")}
               </label>
             </div>
 
 
             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <p className="avatar-panel-label" style={{ margin: 0 }}>推流方式</p>
+              <p className="avatar-panel-label" style={{ margin: 0 }}>{t("Streaming Method")}</p>
               <div className="avatar-chip-row">
                 <button
                   type="button"
@@ -1932,7 +1932,7 @@ export function CameraCapturePanel({
                   style={{ fontSize: 11 }}
                   onClick={() => onChangeBroadcastConfig({ ...broadcastConfig, streamEngine: "obs" })}
                 >
-                  🎬 直连本机 OBS（免后端）
+                  {t("🎬 Connect directly to local OBS (no backend)")}
                 </button>
                 <button
                   type="button"
@@ -1940,7 +1940,7 @@ export function CameraCapturePanel({
                   style={{ fontSize: 11 }}
                   onClick={() => onChangeBroadcastConfig({ ...broadcastConfig, streamEngine: "relay" })}
                 >
-                  ⚡ 转发后端直推
+                  {t("⚡ Relay through backend")}
                 </button>
               </div>
 
@@ -1948,7 +1948,7 @@ export function CameraCapturePanel({
                 type="text"
                 className="auth-input"
                 style={{ padding: "5px 8px", fontSize: 11 }}
-                placeholder="RTMP 服务器地址，如 rtmp://push.xiaohongshu.com/live"
+                placeholder={t("RTMP server URL, e.g. rtmp://push.example.com/live")}
                 value={broadcastConfig.rtmpUrl}
                 onChange={(e) =>
                   onChangeBroadcastConfig({ ...broadcastConfig, rtmpUrl: e.target.value })
@@ -1958,7 +1958,7 @@ export function CameraCapturePanel({
                 type="password"
                 className="auth-input"
                 style={{ padding: "5px 8px", fontSize: 11 }}
-                placeholder="推流码 (Stream Key)"
+                placeholder={t("Stream Key")}
                 value={broadcastConfig.streamKey}
                 onChange={(e) =>
                   onChangeBroadcastConfig({ ...broadcastConfig, streamKey: e.target.value })
@@ -1972,7 +1972,7 @@ export function CameraCapturePanel({
                       type="text"
                       className="auth-input"
                       style={{ flex: 1, padding: "5px 8px", fontSize: 11 }}
-                      placeholder="OBS WebSocket 地址（默认 ws://127.0.0.1:4455）"
+                      placeholder={t("OBS WebSocket URL (default ws://127.0.0.1:4455)")}
                       value={broadcastConfig.obsUrl}
                       onChange={(e) =>
                         onChangeBroadcastConfig({ ...broadcastConfig, obsUrl: e.target.value })
@@ -1982,7 +1982,7 @@ export function CameraCapturePanel({
                       type="password"
                       className="auth-input"
                       style={{ width: 96, padding: "5px 8px", fontSize: 11 }}
-                      placeholder="OBS 密码"
+                      placeholder={t("OBS Password")}
                       value={broadcastConfig.obsPassword}
                       onChange={(e) =>
                         onChangeBroadcastConfig({ ...broadcastConfig, obsPassword: e.target.value })
@@ -1995,10 +1995,10 @@ export function CameraCapturePanel({
                     style={{ width: "100%", fontSize: 11, padding: "5px 8px" }}
                     onClick={() => void syncObsSceneAndSettings()}
                   >
-                    🔌 连接本机 OBS 并一键同步 3D 场景与推流码
+                    {t("🔌 Connect to local OBS and sync the 3D scene and stream key")}
                   </button>
                   <p className="muted" style={{ fontSize: 10, margin: 0 }}>
-                    {t("在 OBS 顶部「工具 → WebSocket 服务器Settings」勾选「On启 WebSocket 服务器」后即可直连")}
+                    {t("In OBS, open Tools → WebSocket Server Settings and enable the WebSocket server to connect directly.")}
                   </p>
                 </>
               ) : (
@@ -2007,7 +2007,7 @@ export function CameraCapturePanel({
                     type="text"
                     className="auth-input"
                     style={{ padding: "5px 8px", fontSize: 11 }}
-                    placeholder="RTMP 转推后端地址（如 http://localhost:3001）"
+                    placeholder={t("RTMP relay backend URL (e.g. http://localhost:3001)")}
                     value={broadcastConfig.relayApiBase}
                     onChange={(e) =>
                       onChangeBroadcastConfig({ ...broadcastConfig, relayApiBase: e.target.value })
@@ -2021,7 +2021,7 @@ export function CameraCapturePanel({
                         onChangeBroadcastConfig({ ...broadcastConfig, includeMic: e.target.checked })
                       }
                     />
-                    🎙️ Live Stream采集麦克风声音（Off闭时自动补 44.1kHz 静音轨防小红书黑屏）
+                    {t("🎙️ Include microphone audio (when off, a silent 44.1 kHz track is added to prevent Xiaohongshu black screens)")}
                   </label>
                 </>
               )}
@@ -2059,10 +2059,10 @@ export function CameraCapturePanel({
                 onClick={() => {
                   onChangeBroadcastConfig({ ...broadcastConfig, cleanHud: true });
                   onClose();
-                  onStatusNotice("🎬 已进入纯净Live Stream画面（隐藏所有菜单），点击右上角可退出");
+                  onStatusNotice(t("🎬 Clean broadcast view enabled (all menus hidden). Use the top-right button to exit."));
                 }}
               >
-                🎬 纯净无 HUD 画面
+                {t("🎬 Clean Broadcast View (No HUD)")}
               </button>
               <button
                 type="button"
@@ -2070,7 +2070,7 @@ export function CameraCapturePanel({
                 style={{ flex: 1, fontSize: 11, padding: "6px 8px" }}
                 onClick={() => void copyObsSourceUrl()}
               >
-                🔗 复制 OBS 源链接
+                {t("🔗 Copy OBS Source URL")}
               </button>
             </div>
 
@@ -2120,8 +2120,8 @@ export function CameraCapturePanel({
               onClick={() => void toggleLiveBroadcast()}
             >
               {broadcastConfig.active
-                ? `■ 结束Live Stream (${formatDuration(liveElapsedSec)})`
-                : "🔴 On启Live Stream模式"}
+                ? `■ ${t("End Live Stream")} (${formatDuration(liveElapsedSec)})`
+                : t("🔴 Start Live Stream")}
             </button>
           </div>
         )}
@@ -2132,7 +2132,7 @@ export function CameraCapturePanel({
         <div className="avatar-panel-section">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
             <p className="avatar-panel-label" style={{ margin: 0 }}>
-              成片预览 · {activeItem.title}
+              {t("Capture Preview")} · {activeItem.title}
             </p>
             <span className="muted" style={{ fontSize: 10 }}>
               {activeItem.createdAt}
@@ -2195,7 +2195,7 @@ export function CameraCapturePanel({
               style={{ flex: 1, fontSize: 12, padding: "6px 10px" }}
               onClick={() => void handleOneClickShare(activeItem)}
             >
-              🔗 一键分享
+              {t("🔗 Share")}
             </button>
             <button
               type="button"
@@ -2203,14 +2203,14 @@ export function CameraCapturePanel({
               style={{ fontSize: 12 }}
               onClick={() => void handleDownload(activeItem)}
             >
-              ⬇️ 下载
+              {t("⬇️ Download")}
             </button>
             <button
               type="button"
               className="filter"
               style={{ fontSize: 12 }}
               onClick={() => handleDeleteItem(activeItem)}
-              title="删除该作品"
+              title={t("Delete this capture")}
             >
               🗑️
             </button>
@@ -2223,7 +2223,7 @@ export function CameraCapturePanel({
 
       {gallery.length > 1 && (
         <div className="avatar-panel-section">
-          <p className="avatar-panel-label">本次拍摄记录 ({gallery.length})</p>
+          <p className="avatar-panel-label">{t("Capture History")} ({gallery.length})</p>
           <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
             {gallery.map((item) => (
               <button
