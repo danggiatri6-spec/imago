@@ -1725,7 +1725,7 @@ export function ViewerRuntime({
     } catch (error) {
       setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导出失败");
     }
-  }, [canEditLand]);
+  }, []);
 
   const handleExportOpenSimHeightmap = useCallback(() => {
     try {
@@ -1769,7 +1769,7 @@ export function ViewerRuntime({
     } catch (error) {
       setInteractionNotice(error instanceof Error ? error.message : "RAW 地形导入失败");
     }
-  }, []);
+  }, [canEditLand]);
 
   const handleExportHeightmap = useCallback(() => {
     const payload = {
@@ -5579,6 +5579,15 @@ export function ViewerRuntime({
             selectedParcelId={selectedParcelId}
             onSelectParcel={setSelectedParcelId}
             onUpdateParcel={handleUpdateParcel}
+            ownerModeOnly={!showroomPerms.allowTerraform && landOwnerCreatorModeActive}
+            onExitOwnerMode={() => {
+              setLandOwnerCreatorModeActive(false);
+              setLandPanelOpen(false);
+              setLandEditMode(false);
+              setLandSelectMode(false);
+              setTerrainStudioOpen(false);
+              setInteractionNotice("已退出土地拥有者 Creator 模式。");
+            }}
             onSubdivideSelectedParcel={handleSubdivideSelectedParcel}
             onJoinSelectedParcel={handleJoinSelectedParcel}
             onAddParcelAccess={cloudParcelsReady ? handleAddParcelAccess : undefined}
