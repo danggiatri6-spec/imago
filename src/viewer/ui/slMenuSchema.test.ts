@@ -25,12 +25,22 @@ describe("context-aware SL pie menus", () => {
   });
 
   it("provides attachment maintenance actions separately from the self avatar menu", () => {
-    const attachmentIds = getPieMoreSectors("attachment_self").map((item) => item.id);
-    expect(attachmentIds).toContain("textureRefresh");
+    const attachmentIds = getPieSectors("attachment_self").map((item) => item.id);
+    expect(attachmentIds).toContain("detach");
+    expect(attachmentIds).toContain("edit");
+    expect(attachmentIds).toContain("touch");
+    expect(attachmentIds).toContain("appearance");
     expect(attachmentIds).toContain("resetSkeleton");
-    expect(attachmentIds).toContain("editPbr");
-    expect(getPieSectors("attachment_self").map((item) => item.id)).toContain("appearance");
-    expect(getPieMoreSectors("self").map((item) => item.id)).toContain("resetSkeleton");
+    expect(attachmentIds).toContain("textureRefresh");
+    expect(getPieMoreSectors("attachment_self").map((item) => item.id)).toContain("editPbr");
+    expect(getPieSectors("self").map((item) => item.id)).toContain("resetSkeleton");
+    expect(getPieMoreSectors("self").map((item) => item.id)).toEqual([
+      "hoverHeight",
+      "editShape",
+      "editSkin",
+      "editClothing",
+      "editAttachments",
+    ]);
   });
 
   it("does not expose object take/export actions from terrain menus", () => {
