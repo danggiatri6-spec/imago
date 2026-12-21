@@ -110,6 +110,11 @@ function LinkPartNode({
   useEffect(() => () => { pbrTex?.dispose(); }, [pbrTex]);
 
   const shape = part.slPrimShape ?? "box";
+  const primGeometry = useMemo(
+    () => buildParametricPrimGeometry(shape, part.slPrimParams),
+    [shape, part.slPrimParams],
+  );
+  useEffect(() => () => primGeometry.dispose(), [primGeometry]);
   const baseScale = part.scale ?? 1;
   const sx = part.scaleX ?? baseScale;
   const sy = part.scaleY ?? baseScale;
@@ -139,12 +144,7 @@ function LinkPartNode({
         <UniversalMeshModel url={part.glbUrl} fileName={part.glbFileName} accentHex={part.accentHex} />
       ) : (
         <mesh position={[0, 0.5, 0]} castShadow receiveShadow>
-          {shape === "sphere" && <sphereGeometry args={[0.5, 24, 18]} />}
-          {shape === "cylinder" && <cylinderGeometry args={[0.5, 0.5, 1, 24]} />}
-          {shape === "torus" && <torusGeometry args={[0.42, 0.16, 16, 32]} />}
-          {shape === "cone" && <coneGeometry args={[0.5, 1, 24]} />}
-          {shape === "prism" && <cylinderGeometry args={[0.5, 0.5, 1, 3]} />}
-          {shape === "box" && <boxGeometry args={[1, 1, 1]} />}
+          <primitive object={primGeometry} attach="geometry" />
           <meshStandardMaterial
             color={pbrTex ? "#ffffff" : part.accentHex}
             map={pbrTex?.baseColorMap ?? null}
