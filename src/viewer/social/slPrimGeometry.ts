@@ -107,6 +107,13 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
 
   const keep: number[] = [];
   const keepUvs: number[] = [];
+  const outputGroups: Array<{ start: number; count: number; materialIndex: number }> = [];
+  const sourceGroups = geometry.groups;
+
+  const sourceMaterialIndexAt = (vertexOffset: number): number => {
+    const group = sourceGroups.find((g) => vertexOffset >= g.start && vertexOffset < g.start + g.count);
+    return group?.materialIndex ?? 0;
+  };
 
   for (let i = 0; i < pos.count; i += 3) {
     const tri: Array<[number, number, number]> = [];
@@ -133,15 +140,26 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
       tri.push([x, y, z]);
     }
     if (tri.length === 3) {
+      const materialIndex = sourceMaterialIndexAt(i);
+      const outputStart = keep.length / 3;
       for (let j = 0; j < 3; j++) {
         keep.push(...tri[j]!);
         if (uv) keepUvs.push(uv.getX(i + j), uv.getY(i + j));
+      }
+      const previous = outputGroups[outputGroups.length - 1];
+      if (previous && previous.materialIndex === materialIndex && previous.start + previous.count === outputStart) {
+        previous.count += 3;
+      } else {
+        outputGroups.push({ start: outputStart, count: 3, materialIndex });
       }
     }
   }
 
   const result = new THREE.BufferGeometry();
   result.setAttribute("position", new THREE.Float32BufferAttribute(keep, 3));
+  for (const group of outputGroups) {
+    result.addGroup(group.start, group.count, group.materialIndex);
+  }
   if (keepUvs.length === (keep.length / 3) * 2) {
     result.setAttribute("uv", new THREE.Float32BufferAttribute(keepUvs, 2));
   }
