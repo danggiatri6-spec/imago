@@ -2351,6 +2351,25 @@ export function ViewerRuntime({
     [commitPlacedObjects, multiSelectedIds, selectedObjectId],
   );
 
+  // Shift-dragging the SL transform gizmo creates an exact-position copy first.
+  // The selected original moves with the gizmo while the duplicate stays at the source location.
+  const handleGizmoDragDuplicate = useCallback(() => {
+    if (!selectedObjectId) return;
+    const source = placedObjectsRef.current.find((o) => o.instanceId === selectedObjectId);
+    if (!source || source.locked || source.perms?.copy === false) {
+      setInteractionNotice("⛔ 此物体不可复制");
+      return;
+    }
+    const copy = {
+      ...source,
+      instanceId: `obj-drag-copy-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      linkedParts: source.linkedParts?.map((part) => ({ ...part })),
+      subMeshTransforms: source.subMeshTransforms ? { ...source.subMeshTransforms } : undefined,
+    };
+    commitPlacedObjects((prev) => [...prev, copy]);
+    setInteractionNotice("📋 Shift 拖动：已原位复制，拖动当前对象即可分离");
+  }, [selectedObjectId, commitPlacedObjects]);
+
   const handleBatchDuplicate = useCallback(() => {
     const ids = multiSelectedIds.length > 0 ? multiSelectedIds : selectedObjectId ? [selectedObjectId] : [];
     if (ids.length === 0) return;
@@ -3700,6 +3719,7 @@ export function ViewerRuntime({
                 }
                 setSelectedLinkpartName(linkpartName ?? null);
               }}
+              onGizmoDuplicateStart={handleGizmoDragDuplicate}
               onGizmoDraggingChange={(dragging) => {
                 last3DObjectClickRef.current = performance.now();
                 if (dragging) {
