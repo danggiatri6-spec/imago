@@ -217,7 +217,7 @@ export const InRealmDecorEditPanel: React.FC<InRealmDecorEditPanelProps> = ({
             cursor: "pointer",
           }}
         >
-          收回当前
+          {t("Return Current")}
         </button>
       </div>
 
