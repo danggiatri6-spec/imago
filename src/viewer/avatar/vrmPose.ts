@@ -99,16 +99,18 @@ export function computeProceduralPose(
     };
   }
 
-  if (gesture === "fly") {
-    const flap = Math.sin(elapsedSec * 3.8) * 0.12 * motionScale;
+  if (gesture === "fly" || gesture === "fly-slow" || gesture === "hover-up" || gesture === "hover-down") {
+    const directionalHover = gesture === "hover-up" || gesture === "hover-down";
+    const verticalPitch = gesture === "hover-up" ? -0.24 : gesture === "hover-down" ? 0.2 : 0;
+    const flap = Math.sin(elapsedSec * (gesture === "fly-slow" ? 2.1 : 3.8)) * (gesture === "fly-slow" ? 0.05 : 0.12) * motionScale;
     const hover = Math.sin(elapsedSec * 2.6) * 0.06 * motionScale;
     return {
-      spine: { x: 0.08 + breath, y: 0, z: 0 },
-      chest: { x: 0.06, y: 0, z: 0 },
+      spine: { x: 0.08 + breath + verticalPitch, y: 0, z: 0 },
+      chest: { x: 0.06 + verticalPitch * 0.35, y: 0, z: 0 },
       // Tilt head up so character looks forward while body is parallel to the ground
       head: { x: -0.78 - verticalPitch * 0.3, y: 0, z: 0 },
-      leftUpperArm: { x: 0.42, y: 0, z: 0.48 + flap },
-      rightUpperArm: { x: 0.42, y: 0, z: -0.48 - flap },
+      leftUpperArm: { x: directionalHover ? 0.32 : 0.42, y: 0, z: 0.48 + flap },
+      rightUpperArm: { x: directionalHover ? 0.32 : 0.42, y: 0, z: -0.48 - flap },
       leftLowerArm: { x: -0.18, y: 0, z: 0 },
       rightLowerArm: { x: -0.18, y: 0, z: 0 },
       leftUpperLeg: { x: 0.08 + hover, y: 0, z: 0 },
