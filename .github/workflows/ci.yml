@@ -2,7 +2,7 @@ name: Viewer CI
 
 on:
   push:
-    branches: [main, feat/sl-camera-modifier-keys-reset]
+    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools]
   pull_request:
     branches: [main]
 
