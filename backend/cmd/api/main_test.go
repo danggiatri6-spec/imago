@@ -44,3 +44,27 @@ func TestCORSMiddlewareRejectsUnlistedOrigin(t *testing.T) {
 		t.Fatalf("expected 403 for unlisted origin, got %d", res.Code)
 	}
 }
+
+func TestUnverifiedSLHeadersAreDevelopmentOnly(t *testing.T) {
+	cases := []struct {
+		name string
+		env string
+		raw string
+		want bool
+		wantErr bool
+	}{
+		{name: "disabled by default", env: "production", raw: "", want: false},
+		{name: "false remains disabled", env: "production", raw: "false", want: false},
+		{name: "development opt-in", env: "development", raw: "true", want: true},
+		{name: "production rejects bypass", env: "production", raw: "true", wantErr: true},
+		{name: "staging rejects bypass", env: "staging", raw: "true", wantErr: true},
+		{name: "unknown environment rejects bypass", env: "", raw: "true", wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseAllowUnverifiedSLHeaders(tc.env, tc.raw)
+			if (err != nil) != tc.wantErr { t.Fatalf("error=%v wantErr=%v", err, tc.wantErr) }
+			if err == nil && got != tc.want { t.Fatalf("got=%v want=%v", got, tc.want) }
+		})
+	}
+}
