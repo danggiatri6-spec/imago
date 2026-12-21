@@ -20,6 +20,7 @@ export interface GltfModelProps {
   anisotropyCap?: number;
   onStateChange?: (state: AssetLoadState, progress?: number, error?: string) => void;
   onDecodeReport?: (report: GltfDecodeReport) => void;
+  onSceneLoaded?: () => void;
 }
 
 export function GltfModel({
@@ -29,6 +30,7 @@ export function GltfModel({
   anisotropyCap = 4,
   onStateChange,
   onDecodeReport,
+  onSceneLoaded,
 }: GltfModelProps) {
   const { gl } = useThree();
   const [scene, setScene] = useState<THREE.Group | null>(null);
@@ -76,6 +78,7 @@ export function GltfModel({
 
           loadedGroup = gltf.scene;
           setScene(gltf.scene);
+          onSceneLoaded?.();
           onStateChange?.("loaded", 100);
         },
         (parseError) => {
@@ -128,7 +131,7 @@ export function GltfModel({
       }
       setScene(null);
     };
-  }, [url, worldId, walkable, gl, anisotropyCap, onStateChange, onDecodeReport]);
+  }, [url, worldId, walkable, gl, anisotropyCap, onStateChange, onDecodeReport, onSceneLoaded]);
 
   if (!scene) return null;
   return <primitive object={scene} />;
