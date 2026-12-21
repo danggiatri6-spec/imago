@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_DAY_CYCLE, interpolateDayCycle, parseEepAsset, createEepAsset, validateDayCycle } from "./dayCycle";
+import { DEFAULT_DAY_CYCLE, interpolateDayCycle, parseEepAsset, createEepAsset, validateDayCycle, resolveSharedEnvironment } from "./dayCycle";
 
 describe("EEP day cycle", () => {
   it("interpolates numeric sky parameters between keyframes", () => {
@@ -27,5 +27,28 @@ describe("EEP day cycle", () => {
     expect(parsed.sky.sunElevation).toBe(42);
     expect(parsed.water.waterLevelY).toBe(3);
     expect(parsed.dayCycle).toHaveLength(DEFAULT_DAY_CYCLE.length);
+  });
+});
+
+
+describe("shared EEP environment inheritance", () => {
+  const region = createEepAsset("Region", { sunElevation: 35 }, DEFAULT_DAY_CYCLE);
+  const parcel = createEepAsset("Parcel", { sunElevation: 5 }, DEFAULT_DAY_CYCLE);
+
+  it("inherits the Region environment when Parcel storage contains its empty-object default", () => {
+    expect(resolveSharedEnvironment({}, region)).toEqual(region);
+    expect(resolveSharedEnvironment(null, region)).toEqual(region);
+  });
+
+  it("uses a valid Parcel override ahead of the Region environment", () => {
+    expect(resolveSharedEnvironment(parcel, region)).toEqual(parcel);
+  });
+
+  it("falls back to the Region environment when a Parcel override is malformed", () => {
+    expect(resolveSharedEnvironment({ format: "imago-eep", version: 1, sky: {}, water: {}, dayCycle: [] }, region)).toEqual(region);
+  });
+
+  it("returns null when neither scope has a valid environment", () => {
+    expect(resolveSharedEnvironment({}, null)).toBeNull();
   });
 });
