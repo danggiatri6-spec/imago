@@ -19,6 +19,7 @@ import {
 import type { SceneLandImpactReport } from "./sceneLandImpact";
 import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
 import { hasOpenSimExportPermission, setOpenSimExportPermission } from "./slObjectFlags";
+import { applyObjectInventoryPermissions, createObjectInventoryItem, defaultScriptSource, filterObjectInventory, scriptFileExtension } from "./objectInventory";
 import type { ObjCompanionAssets } from "../assets/UniversalMeshModel";
 import type {
   ObjectEditInteractionMode,
@@ -29,31 +30,6 @@ import type {
 type SlEditTab = "general" | "object" | "features" | "texture" | "content";
 type SlPrimaryTool = "focus" | "move" | "edit" | "create" | "land";
 type SlMaterialSystem = "pbr" | "legacy";
-
-function defaultScriptSource(language: ObjectScriptLanguage): string {
-  if (language === "lua") return `function on_start()
-  print("Hello, world!")
-end
-`;
-  if (language === "mono-csharp") return `using System;
-
-public class ObjectScript
-{
-    public void OnStart()
-    {
-        Console.WriteLine("Hello, world!");
-    }
-}
-`;
-  return `default
-{
-    state_entry()
-    {
-        llOwnerSay("Hello, world!");
-    }
-}
-`;
-}
 
 export interface ObjectEditPanelProps {
   open?: boolean;
@@ -507,18 +483,13 @@ export function ObjectEditPanel({
 
   const inventoryItems = item?.inventoryItems ?? [];
   const selectedInventoryItem = inventoryItems.find((entry) => entry.id === selectedInventoryId) ?? null;
-  const filteredContents = inventoryItems.filter((entry) =>
-    entry.name.toLowerCase().includes(contentFilter.trim().toLowerCase()) ||
-    entry.kind.includes(contentFilter.trim().toLowerCase()),
-  );
+  const filteredContents = filterObjectInventory(inventoryItems, contentFilter);
   const updateInventory = (next: ObjectInventoryItem[]) => onUpdate({ inventoryItems: next });
   const addInventoryItem = (kind: "script" | "notecard") => {
     if (!item) return;
     const index = inventoryItems.filter((entry) => entry.kind === kind).length + 1;
     const id = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const entry: ObjectInventoryItem = kind === "script"
-      ? { id, kind, name: `New Script ${index}.lsl`, language: "lsl", source: defaultScriptSource("lsl"), running: false, permissions: { copy: true, modify: true, transfer: false }, updatedAt: Date.now() }
-      : { id, kind, name: `New Notecard ${index}`, body: "", permissions: { copy: true, modify: true, transfer: false }, updatedAt: Date.now() };
+    const entry = createObjectInventoryItem(kind, index, id);
     updateInventory([...inventoryItems, entry]);
     setSelectedInventoryId(id);
   };
@@ -528,7 +499,7 @@ export function ObjectEditPanel({
   };
   const downloadSelectedScript = () => {
     if (!selectedInventoryItem || selectedInventoryItem.kind !== "script") return;
-    const extension = selectedInventoryItem.language === "lua" ? "lua" : selectedInventoryItem.language === "mono-csharp" ? "cs" : "lsl";
+    const extension = scriptFileExtension(selectedInventoryItem.language);
     const blob = new Blob([selectedInventoryItem.source ?? ""], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -540,11 +511,9 @@ export function ObjectEditPanel({
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const applyBatchInventoryPermissions = () => {
-    updateInventory(inventoryItems.map((entry) => ({
-      ...entry,
-      permissions: { copy: batchCopyPermission, modify: batchModifyPermission, transfer: batchTransferPermission },
-      updatedAt: Date.now(),
-    })));
+    updateInventory(applyObjectInventoryPermissions(inventoryItems, {
+      copy: batchCopyPermission, modify: batchModifyPermission, transfer: batchTransferPermission,
+    }));
   };
 
   return (
