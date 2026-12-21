@@ -36,6 +36,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0020_imago_shared_environment.sql`
 - `migrations/0022_imago_inrealm_preview_anchors.sql`
 - `migrations/0023_imago_inrealm_decor_inventory.sql`
+- `migrations/0024_imago_preview_ip_rate_limits.sql`
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
@@ -76,6 +77,8 @@ A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate
 - `POST /api/v1/spaces/{id}/region/bans` with `{"userId":"...","reason":"..." }`: add an existing account to the Estate Ban list (maximum 500).
 - `DELETE /api/v1/spaces/{id}/region/bans/{userId}`: remove an Estate Ban.
 - `POST /api/v1/spaces/{id}/region/restart`: enqueue a durable restart request and return HTTP 202.
+
+Public InRealm preview creation is limited to 10 requests per immediate peer IP and Space per hour, in addition to a 60-minute per-Space/per-avatar cooldown. Only a SHA-256 key is persisted for the IP-based throttle; forwarded client-IP headers are deliberately not trusted. If the API is deployed behind a reverse proxy, ensure the Go server's `RemoteAddr` is the actual client peer or configure an authenticated trusted-proxy layer before relying on per-IP fairness.
 
 The restart endpoint only queues work. A region runtime worker, execution state transitions, and actual simulator restart are not implemented yet; a pending job must not be presented as a completed restart. These settings APIs also do not yet enforce movement, scripts, physics, damage, bans, or manager powers inside a live simulation. They are the persistent control-plane foundation, not a complete OpenSim simulator.
 
