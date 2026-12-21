@@ -69,3 +69,35 @@ func TestCanBuildOnParcelHonorsFlagsAndAccessLists(t *testing.T) {
 		})
 	}
 }
+
+func TestCanReadParcelInstancesEnforcesVisibilityAndAccessLists(t *testing.T) {
+	guest := actorIdentity{SLAvatarUUID: "11111111-1111-4111-8111-111111111111"}
+	account := actorIdentity{UserID: "22222222-2222-4222-8222-222222222222"}
+	admin := actorIdentity{Role: "admin"}
+	cases := []struct {
+		name string
+		actor actorIdentity
+		regionOwner, parcelOwner string
+		manager, published, publicEntry, hasAllow, allowed, hasBan, banned bool
+		want bool
+	}{
+		{name: "published public parcel accepts guest", actor: guest, published: true, publicEntry: true, want: true},
+		{name: "unpublished parcel hides from guest", actor: guest, publicEntry: true, want: false},
+		{name: "private entry parcel hides from guest", actor: guest, published: true, want: false},
+		{name: "allow-list rejects unmapped guest", actor: guest, published: true, publicEntry: true, hasAllow: true, want: false},
+		{name: "ban-list rejects unmapped guest", actor: guest, published: true, publicEntry: true, hasBan: true, want: false},
+		{name: "listed account can read", actor: account, published: true, publicEntry: true, hasAllow: true, allowed: true, want: true},
+		{name: "unlisted account cannot read", actor: account, published: true, publicEntry: true, hasAllow: true, want: false},
+		{name: "banned account cannot read", actor: account, published: true, publicEntry: true, hasBan: true, banned: true, want: false},
+		{name: "region owner can read private parcel", actor: account, regionOwner: account.UserID, want: true},
+		{name: "parcel owner can read unpublished parcel", actor: account, parcelOwner: account.UserID, want: true},
+		{name: "estate manager can read private parcel", actor: account, manager: true, want: true},
+		{name: "admin can read private parcel", actor: admin, want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := canReadParcelInstances(tc.actor, tc.regionOwner, tc.parcelOwner, tc.manager, tc.published, tc.publicEntry, tc.hasAllow, tc.allowed, tc.hasBan, tc.banned)
+			if got != tc.want { t.Fatalf("canReadParcelInstances() = %v, want %v", got, tc.want) }
+		})
+	}
+}
