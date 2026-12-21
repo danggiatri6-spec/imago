@@ -462,8 +462,8 @@ export function FavoritesAndSearchPanel({
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>{item.name}</div>
-                        <div className="muted" style={{ fontSize: 11, color: "#475569" }}>{item.subtitle}</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: "#0f172a" }}>{t(item.name)}</div>
+                        <div className="muted" style={{ fontSize: 11, color: "#475569" }}>{t(item.subtitle)}</div>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
@@ -652,8 +652,8 @@ export function FavoritesAndSearchPanel({
                       }}
                     />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600 }}>{texItem.name}</div>
-                      <div className="muted" style={{ fontSize: 11 }}>{texItem.subtitle}</div>
+                      <div style={{ fontSize: 12, fontWeight: 600 }}>{t(texItem.name)}</div>
+                      <div className="muted" style={{ fontSize: 11 }}>{t(texItem.subtitle)}</div>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
@@ -804,7 +804,7 @@ export function FavoritesAndSearchPanel({
                       </span>
                     </div>
                     <div className="muted" style={{ fontSize: 11, margin: "2px 0 6px" }}>
-                      {person.role} · {t("at")} {person.locationName}
+                      {t(person.role)} · {t("at")} {t(person.locationName)}
                     </div>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
@@ -887,13 +887,13 @@ export function FavoritesAndSearchPanel({
                   return (
                     <div key={place.id} className="avatar-panel-meta">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <strong style={{ fontSize: 12 }}>{place.name}</strong>
+                        <strong style={{ fontSize: 12 }}>{t(place.name)}</strong>
                         <span className="muted" style={{ fontSize: 10 }}>
                           👥 {place.onlineCount} · 🔥 {getPlaceHeatScore(place, placeHeatKind)}
                         </span>
                       </div>
                       <div className="muted" style={{ fontSize: 11, margin: "2px 0 6px" }}>
-                        {t(SPACE_TIER_LABELS[place.spaceTier])} · {place.subtitle}
+                        {t(SPACE_TIER_LABELS[place.spaceTier])} · {t(place.subtitle)}
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
                         <button
