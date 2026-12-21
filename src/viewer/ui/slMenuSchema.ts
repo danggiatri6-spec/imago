@@ -162,6 +162,7 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
 export type PieActionId =
   | "touch"
   | "sit"
+  | "friend"
   | "inspect"
   | "zoom"
   | "hud"
@@ -226,7 +227,7 @@ export function getPieSectors(targetType: PieTargetType): PieSectorSpec[] {
   if (targetType === "avatar_other") {
     return [
       { id: "inspect", label: "Profile" },
-      { id: "sit", label: "Offer Friendship" },
+      { id: "friend", label: "Offer Friendship" },
       { id: "zoom", label: "Zoom In" },
       { id: "derender", label: "Derender" },
       { id: "blacklist", label: "Blacklist" },
