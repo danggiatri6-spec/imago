@@ -5604,8 +5604,8 @@ export function ViewerRuntime({
             simId={worldId}
             simTitle={title}
             terrainSize={activeTerrainSize}
-            initialPreset="archipelago"
-            initialOceanEnabled
+            initialPreset={currentSceneRecord?.terrainPreset ?? initialTerrainPreset ?? "archipelago"}
+            initialOceanEnabled={currentSceneRecord?.oceanEnabled ?? true}
             onSave={(studioHeights, studioResolution, seaLevel, generation) => {
               const liveHeights = resampleTerrainHeightfield(studioHeights, studioResolution, TERRAIN_RESOLUTION);
               heightsRef.current = liveHeights;
