@@ -60,7 +60,10 @@ export function OpenSimOarImportPanel({ mode, targetLabel, onImport }: OpenSimOa
       if (total === 0) throw new Error("下载结果为空。");
       const pathName = decodeURIComponent(parsed.pathname.split("/").pop() || "region.oar").replace(/[\\/]/g, "_");
       const fileName = /\.(oar|tar|gz)$/i.test(pathName) ? pathName : `${pathName}.oar`;
-      const downloaded = new File(chunks, fileName, { type: response.headers.get("content-type") || "application/gzip", lastModified: Date.now() });
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      const downloaded = new File([bytes.buffer], fileName, { type: response.headers.get("content-type") || "application/gzip", lastModified: Date.now() });
       await inspect(downloaded);
     } catch (cause) {
       setError(cause instanceof TypeError ? "无法读取该下载链接。常见原因是文件服务器未开放 CORS 跨域访问；请开放当前站点的 GET 跨域读取，或改用本地文件上传。" : cause instanceof Error ? cause.message : "通过链接下载 OAR 失败。");
