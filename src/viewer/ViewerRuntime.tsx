@@ -79,6 +79,7 @@ import {
   type AvatarStyleConfig,
 } from "./avatar/avatarStyleConverter";
 import { SocialChatVoicePanel } from "./social/SocialChatVoicePanel";
+import type { OpenSimOarPackage } from "./social/openSimOarImport";
 import { resolveChatFaceFocusTarget, type ChatPartnerTarget } from "./social/chatFocusPolicy";
 import {
   MobileTouchOverlay,
@@ -5842,6 +5843,13 @@ export function ViewerRuntime({
             }}
             onCreateSlPrim={handleCreateSlPrim}
             onImportSecondLifeXml={handleImportSecondLifeXml}
+            onImportOpenSimOar={(archive: OpenSimOarPackage) => {
+              if (archive.objectXmlFiles.length === 0) {
+                return { ok: false, error: "OAR 中没有可识别的场景对象 XML；地形与资产暂不支持自动应用。" };
+              }
+              const combinedXml = `<OpenSimOarObjects>${archive.objectXmlFiles.map((entry) => entry.text).join("\\n")}</OpenSimOarObjects>`;
+              return handleImportSecondLifeXml(combinedXml, archive.fileName);
+            }}
             panoramaActive={slCameraMode === "alt-zoom"}
             onTogglePanorama={() => {
               if (slCameraMode === "alt-zoom") {
