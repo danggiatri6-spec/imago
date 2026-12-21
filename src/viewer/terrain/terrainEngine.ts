@@ -21,6 +21,9 @@ export interface LandParcel {
   forSale: boolean;
   price: number;
   flags: LandParcelFlags;
+  autoReturnMinutes?: number;
+  mediaUrl?: string;
+  musicUrl?: string;
 }
 
 export const TERRAIN_SIZE = 96;
