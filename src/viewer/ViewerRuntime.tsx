@@ -1683,7 +1683,6 @@ export function ViewerRuntime({
       scene.overrideMaterial = previousOverride;
       renderer.setRenderTarget(previousTarget);
       renderer.setClearColor(previousClearColor, previousClearAlpha);
-      renderer.clear(true, true, true);
       target.dispose();
       depthMaterial.dispose();
     }
@@ -1710,7 +1709,6 @@ export function ViewerRuntime({
         camera.updateProjectionMatrix();
       }
       renderer.setRenderTarget(target);
-      renderer.setViewport(0, 0, width, height);
       renderer.clear(true, true, true);
       renderer.render(scene, camera);
       const pixels = new Uint8Array(width * height * 4);
