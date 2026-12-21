@@ -169,6 +169,7 @@ import {
 } from "./runtime/quality";
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
+import { TerrainStudioModal } from "./terrain/TerrainStudioModal";
 import { addParcelAccessEntry, bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, removeParcelAccessEntry, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
@@ -193,6 +194,7 @@ import {
   mergeAdjacentParcels,
   type LandParcel,
   sampleTerrainHeight,
+  resampleTerrainHeightfield,
   snapToSlParcelGrid,
   TERRAIN_RESOLUTION,
   TERRAIN_SIZE,
@@ -1401,6 +1403,7 @@ export function ViewerRuntime({
 
   // SL-Style Land Generation, 4-Layer Ground Textures, Terraforming & Parcel Editing state
   const [landPanelOpen, setLandPanelOpen] = useState(false);
+  const [terrainStudioOpen, setTerrainStudioOpen] = useState(false);
   const [landEditMode, setLandEditMode] = useState(false);
   const [landSelectMode, setLandSelectMode] = useState(false);
   const landEditModeRef = useRef(false);
@@ -5494,6 +5497,11 @@ export function ViewerRuntime({
 
           <LandEditorPanel
             open={landPanelOpen && showroomPerms.allowTerraform}
+            onOpenAdvancedStudio={() => {
+              setLandEditMode(false);
+              setLandSelectMode(false);
+              setTerrainStudioOpen(true);
+            }}
             dimmedWhileEditing={landEditMode && (isSculpting || landCanvasTouching)}
             onClose={() => {
               setLandPanelOpen(false);
@@ -5554,6 +5562,28 @@ export function ViewerRuntime({
             onRemoveParcelAccess={cloudParcelsReady ? handleRemoveParcelAccess : undefined}
             multiWater={multiWater}
             onUpdateMultiWater={setMultiWater}
+          />
+
+          <TerrainStudioModal
+            open={terrainStudioOpen && showroomPerms.allowTerraform}
+            onClose={() => setTerrainStudioOpen(false)}
+            simId={"imago-" + spaceTier}
+            simTitle={"Imago · " + spaceTier}
+            terrainSize={activeTerrainSize}
+            initialPreset="archipelago"
+            initialOceanEnabled
+            onSave={(studioHeights, studioResolution, seaLevel) => {
+              const liveHeights = resampleTerrainHeightfield(studioHeights, studioResolution, TERRAIN_RESOLUTION);
+              heightsRef.current = liveHeights;
+              baseHeightsRef.current = new Float32Array(liveHeights);
+              setTerrainPreset("archipelago");
+              setTerrainSeed(20261221);
+              setTerrainRevision((revision) => revision + 1);
+              setEnvSettings((prev) => ({ ...prev, waterLevelY: seaLevel }));
+              setInteractionNotice(
+                "已应用程序化群岛地形：512×512 生成高度图已保存，并重采样到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
+              );
+            }}
           />
 
           <EnvironmentPanel
