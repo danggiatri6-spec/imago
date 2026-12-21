@@ -6,7 +6,6 @@ const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(ma
 
 function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry {
   const radial = 32;
-  const hollow = clamp((p.hollow ?? 0) / 100, 0, 0.95);
   const hole = clamp(p.holeSize ?? hollow, 0, 0.95);
   if ((shape === "cylinder" || shape === "tube") && hole > 0.001) {
     const inner = Math.max(0.015, 0.5 * hole);
@@ -32,6 +31,7 @@ function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry
     case "ring": return new THREE.TorusGeometry(0.34, shape === "ring" ? 0.12 : 0.16, 12, radial);
     case "tree": return new THREE.ConeGeometry(0.48, 1, 7, 4);
     case "grass": return new THREE.ConeGeometry(0.32, 1, 3, 3);
+    case "sculpt": return new THREE.SphereGeometry(0.5, radial, 24);
   }
 }
 
