@@ -684,6 +684,7 @@ export function ViewerRuntime({
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
   const [inventoryTrash, setInventoryTrash] = useState<FavoriteItem[]>(() => {
+    if (typeof window === "undefined") return [];
     try {
       const raw = window.localStorage.getItem("imago_sl_inventory_trash_v1");
       const parsed = raw ? JSON.parse(raw) as FavoriteItem[] : [];
@@ -6690,9 +6691,16 @@ export function ViewerRuntime({
               setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
             }}
             onRemoveFavorite={(id) => {
+              const removed = favorites.find((item) => item.id === id);
+              if (removed) {
+                setInventoryTrash((previous) => {
+                  const next = [removed, ...previous.filter((entry) => entry.id !== id)].slice(0, 500);
+                  try { window.localStorage.setItem("imago_sl_inventory_trash_v1", JSON.stringify(next)); } catch { /* quota */ }
+                  return next;
+                });
+              }
               persistDeletedFavoriteId(id);
               void deleteInventoryItemOnBackend(id).catch(() => {});
-              const removed = favorites.find((item) => item.id === id);
               if (removed && "makehumanId" in removed && removed.makehumanId) {
                 const mhId = removed.makehumanId;
                 setEquippedMakehumanIds((prev) => prev.filter((x) => x !== mhId));
@@ -6756,8 +6764,6 @@ export function ViewerRuntime({
                 return next;
               });
               try {
-                const deleted = loadDeletedInventoryIds();
-                void deleted;
                 const ids = loadDeletedFavoriteIds().filter((id) => id !== item.id);
                 window.localStorage.setItem("imago_deleted_favorite_ids_v1", JSON.stringify(ids));
               } catch { /* storage */ }
