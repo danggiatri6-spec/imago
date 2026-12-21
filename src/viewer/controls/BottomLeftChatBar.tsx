@@ -878,9 +878,9 @@ export function BottomLeftChatBar({
                   >
                     <span style={{ color: m.isSelf ? "#7dd3fc" : m.isFriend ? "#86efac" : "#cbd5e1", fontWeight: 600 }}>
                       {m.sender === "Me" ? t("Me") : m.sender}
-                      {m.isFriend && !m.isSelf ? "(Friend)" : ""}：
+                      {m.isFriend && !m.isSelf ? `(${t("Friend")})` : ""}：
                     </span>
-                    <span>{m.text}</span>
+                    <span>{t(m.text)}</span>
                   </div>
                 ))}
               </div>
@@ -1357,7 +1357,7 @@ export function BottomLeftChatBar({
                             displayName: thread.title,
                             accentColor: "#0ea5e9",
                             bio: thread.messages[thread.messages.length - 1]?.text
-                              ? `${t("Recent message:")}${thread.messages[thread.messages.length - 1]!.text}`
+                              ? `${t("Recent message:")}${t(thread.messages[thread.messages.length - 1]!.text)}`
                               : "InRealm friend · click to start a private chat or invite them to a space.",
                           });
                           return;
@@ -1400,7 +1400,7 @@ export function BottomLeftChatBar({
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: 12 }}>{thread.title}</div>
                         <div style={{ fontSize: 10, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                          {thread.messages[thread.messages.length - 1]?.text ?? "No messages yet"}
+                          {t(thread.messages[thread.messages.length - 1]?.text ?? "No messages yet")}
                         </div>
                       </div>
                     </button>
@@ -1557,7 +1557,7 @@ export function BottomLeftChatBar({
                               cursor: "pointer",
                             }}
                           >
-                            {m.transcribed ? "Hide Transcript" : "Transcribe"}
+                            {m.transcribed ? t("Hide Transcript") : t("Transcribe")}
                           </button>
                         </div>
                         {m.transcribed && (
