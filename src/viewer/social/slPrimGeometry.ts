@@ -105,7 +105,6 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
   const skew = clamp(p.skew ?? 0, -1, 1);
   const radiusOffset = clamp(p.radiusOffset ?? 0, -1, 1);
 
-  const hollowRatio = clamp(p.hollow ?? 0, 0, 95) / 100;
   const keep: number[] = [];
   const keepUvs: number[] = [];
 
