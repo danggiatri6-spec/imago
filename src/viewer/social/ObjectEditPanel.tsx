@@ -518,13 +518,16 @@ export function ObjectEditPanel({
       const remoteItems = await listObjectCloudInventory(item.instanceId);
       const remoteById = new Map(remoteItems.map((entry) => [entry.id, entry]));
       const localIds = new Set(inventoryItems.map((entry) => entry.id));
-      const synced: ObjectInventoryItem[] = [];
-      for (const localItem of inventoryItems) {
+      const synced: ObjectInventoryItem[] = [...inventoryItems];
+      for (let index = 0; index < inventoryItems.length; index += 1) {
+        const localItem = inventoryItems[index]!;
         const remoteItem = remoteById.get(localItem.id);
         if (remoteItem) {
-          synced.push(await updateObjectCloudInventoryItem(remoteItem.id, localItem));
+          synced[index] = await updateObjectCloudInventoryItem(remoteItem.id, localItem);
         } else {
-          synced.push(await createObjectCloudInventoryItem(item.instanceId, localItem));
+          synced[index] = await createObjectCloudInventoryItem(item.instanceId, localItem);
+          // Persist each newly assigned server ID immediately so a later failure can be retried safely.
+          updateInventory([...synced, ...inventoryItems.slice(index + 1)]);
         }
       }
       for (const remoteItem of remoteItems) {
