@@ -462,6 +462,7 @@ function ObjectMeshBody({
     if (!grp) return;
     const allocatedTextures: THREE.Texture[] = [];
     const allocatedMaterials: THREE.Material[] = [];
+    const allocatedGeometries: THREE.BufferGeometry[] = [];
 
     const disposeAllocated = () => {
       for (const tex of allocatedTextures) {
@@ -472,6 +473,8 @@ function ObjectMeshBody({
         mat.dispose();
       }
       allocatedMaterials.length = 0;
+      for (const geometry of allocatedGeometries) geometry.dispose();
+      allocatedGeometries.length = 0;
     };
 
     const applyLayerToMesh = (mesh: THREE.Mesh, layerCfg: Partial<typeof layers>) => {
@@ -482,19 +485,37 @@ function ObjectMeshBody({
           : [mesh.material];
       }
       const origMats = mesh.userData.__origMaterials as THREE.Material[];
+      if (!mesh.userData.__origGeometry) mesh.userData.__origGeometry = mesh.geometry;
+      const sourceGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry;
+      if (item.mappingType === "planar") {
+        const mapped = createPlanarMappedGeometry(sourceGeometry);
+        mesh.geometry = mapped;
+        allocatedGeometries.push(mapped);
+      } else {
+        mesh.geometry = sourceGeometry;
+      }
       const nextMats = origMats.map((origMat, materialIndex) => {
-        if (!origMat || !(origMat as THREE.MeshStandardMaterial).isMeshStandardMaterial) return origMat;
+        if (!origMat || (!(origMat as THREE.MeshStandardMaterial).isMeshStandardMaterial && !(origMat as THREE.MeshPhongMaterial).isMeshPhongMaterial)) return origMat;
         const faceLayer = item.selectedFaceMaterials?.[materialIndex];
         const effectiveLayer = faceLayer ? { ...merged, ...faceLayer } : merged;
         const repU = Math.max(0.1, Math.min(32, effectiveLayer.repeatU ?? effectiveLayer.repeat ?? 1));
         const repV = Math.max(0.1, Math.min(32, effectiveLayer.repeatV ?? effectiveLayer.repeat ?? 1));
         const rotRad = ((effectiveLayer.uvRotationDeg ?? 0) * Math.PI) / 180;
-        const std = origMat.clone() as THREE.MeshStandardMaterial;
-        std.roughness = effectiveLayer.roughness;
-        std.metalness = effectiveLayer.metalness;
-        std.opacity = effectiveLayer.opacity;
-        std.transparent = effectiveLayer.opacity < 0.99;
-        std.emissiveIntensity = effectiveLayer.emissiveIntensity;
+        const legacy = item.materialSystem === "legacy";
+        const std = legacy
+          ? new THREE.MeshPhongMaterial({
+              color: item.accentHex, opacity: effectiveLayer.opacity, transparent: effectiveLayer.opacity < 0.99,
+              specular: effectiveLayer.legacySpecularColor ?? "#777777", shininess: effectiveLayer.legacyShininess ?? 30,
+              emissive: effectiveLayer.emissiveColor, emissiveIntensity: effectiveLayer.emissiveIntensity, side: THREE.DoubleSide,
+            })
+          : (origMat.clone() as THREE.MeshStandardMaterial);
+        if (!legacy) {
+          (std as THREE.MeshStandardMaterial).roughness = effectiveLayer.roughness;
+          (std as THREE.MeshStandardMaterial).metalness = effectiveLayer.metalness;
+          (std as THREE.MeshStandardMaterial).opacity = effectiveLayer.opacity;
+          (std as THREE.MeshStandardMaterial).transparent = effectiveLayer.opacity < 0.99;
+          (std as THREE.MeshStandardMaterial).emissiveIntensity = effectiveLayer.emissiveIntensity;
+        }
         allocatedMaterials.push(std);
 
         const configureRepeat = (tex: THREE.Texture | null | undefined) => {
@@ -545,7 +566,7 @@ function ObjectMeshBody({
     const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customEmissiveDataUrl);
     const hasFaceOverrides = Object.keys(item.selectedFaceMaterials ?? {}).length > 0;
     const isCustomRepeat = (layers.repeatU ?? layers.repeat) !== 1 || (layers.repeatV ?? layers.repeat) !== 1;
-    if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || hasFaceOverrides || isCustomRepeat)) {
+    if (item.objectKind === "custom-glb" && (hasLinkparts || hasCustomBase || hasFaceOverrides || isCustomRepeat || item.mappingType === "planar" || item.materialSystem === "legacy")) {
       const timer = window.setTimeout(() => {
         grp.traverse((child) => {
           const mesh = child as THREE.Mesh;
@@ -554,7 +575,7 @@ function ObjectMeshBody({
           const partOverride = mesh.name && item.linkpartMaterials?.[mesh.name];
           if (partOverride) {
             applyLayerToMesh(mesh, partOverride);
-          } else if (hasCustomBase || hasFaceOverrides || isCustomRepeat) {
+          } else if (hasCustomBase || hasFaceOverrides || isCustomRepeat || item.mappingType === "planar" || item.materialSystem === "legacy") {
             applyLayerToMesh(mesh, layers);
           }
         });
@@ -567,7 +588,7 @@ function ObjectMeshBody({
     return () => {
       disposeAllocated();
     };
-  }, [item.objectKind, item.materialLayers, item.selectedFaceMaterials, item.linkpartMaterials, layers]);
+  }, [item.objectKind, item.materialLayers, item.selectedFaceMaterials, item.linkpartMaterials, item.mappingType, item.materialSystem, layers]);
 
 
   // Apply GLB sub-mesh isolation (glbSubMeshName), hiddenSubMeshes, and subMeshTransforms
@@ -746,25 +767,31 @@ function ObjectMeshBody({
       {item.objectKind === "sl-prim" && (
         <mesh position={item.slMeshData ? [0, 0, 0] : [0, 0.5, 0]} castShadow receiveShadow>
           {item.slMeshData ? (
-            <SlXmlMeshGeometry data={item.slMeshData} />
+            <SlXmlMeshGeometry data={item.slMeshData} mappingType={item.mappingType} />
           ) : (
             <ParametricPrimMesh item={item} />
           )}
+          {Object.entries(item.mediaFaces ?? {}).map(([faceKey, media]) => (
+            <MediaFace key={faceKey} faceIndex={Number(faceKey)} url={media.url} />
+          ))}
           {Array.from({ length: 6 }, (_, faceIndex) => {
             const faceLayer = item.selectedFaceMaterials?.[faceIndex];
             const faceOpacity = faceLayer?.opacity ?? layers.opacity;
             return (
-              <meshStandardMaterial
-                key={faceIndex}
-                {...matProps}
-                {...faceMaterialProps.props[faceIndex]}
-                roughness={faceLayer?.roughness ?? layers.roughness}
-                metalness={faceLayer?.metalness ?? layers.metalness}
-                opacity={faceOpacity}
-                transparent={faceOpacity < 0.99}
-                emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity}
-                side={THREE.DoubleSide}
-              />
+              {item.materialSystem === "legacy" ? (
+                <meshPhongMaterial key={faceIndex} color={item.accentHex} map={pbrTex?.baseColorMap ?? null}
+                  opacity={faceOpacity} transparent={faceOpacity < 0.99}
+                  specular={faceLayer?.legacySpecularColor ?? layers.legacySpecularColor ?? "#777777"}
+                  shininess={faceLayer?.legacyShininess ?? layers.legacyShininess ?? 30}
+                  emissive={faceLayer?.emissiveColor ?? layers.emissiveColor}
+                  emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity}
+                  {...faceMaterialProps.props[faceIndex]} side={THREE.DoubleSide} />
+              ) : (
+                <meshStandardMaterial key={faceIndex} {...matProps} {...faceMaterialProps.props[faceIndex]}
+                  roughness={faceLayer?.roughness ?? layers.roughness} metalness={faceLayer?.metalness ?? layers.metalness}
+                  opacity={faceOpacity} transparent={faceOpacity < 0.99}
+                  emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity} side={THREE.DoubleSide} />
+              )}
             );
           })}
         </mesh>
