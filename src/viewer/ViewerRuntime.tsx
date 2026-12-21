@@ -3347,78 +3347,8 @@ export function ViewerRuntime({
 
   const budgetStatus = evaluateBudget(metrics, budget);
 
-  if (!webglSupport.supported && !pureChatMode) {
-    return (
-      <div
-        className="viewer-fallback"
-        role="alert"
-        aria-live="assertive"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 12,
-          alignItems: "center",
-          textAlign: "center",
-          padding: 24,
-        }}
-      >
-        <strong>当前环境不支持 WebGL 3D 渲染</strong>
-        <p style={{ maxWidth: 440, margin: 0, color: "#94a3b8", fontSize: 13 }}>
-          {webglSupport.reason ?? "请开启浏览器硬件加速或更换支持 WebGL 的浏览器。"}
-          你仍然可以切换到纯聊天模式查看空间信息与文字互动。
-        </p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              setPureChatMode(true);
-              setChatPanelOpen(true);
-            }}
-          >
-            💬 进入纯聊天/无 3D 入口
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (webglError && !pureChatMode) {
-    return (
-      <div className="viewer-fallback" role="alert" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center", textAlign: "center", padding: 24 }}>
-        <strong>3D 渲染上下文已重置（WebGL Context Lost）</strong>
-        <p style={{ maxWidth: 420, margin: 0, color: "#94a3b8", fontSize: 13 }}>
-          浏览器释放了当前标签页的显存上下文（常见于多标签页切换、休眠唤醒或低显存环境）。点击下方按钮即可一键恢复 3D 场景。
-        </p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              handleQualityChange("low");
-              setWebglError(null);
-              setLifecycle("initializing");
-              setCanvasResetKey((k) => k + 1);
-            }}
-          >
-            🔄 一键恢复 3D 场景（省电兼容模式）
-          </button>
-          <button
-            type="button"
-            className="filter"
-            onClick={() => {
-              setWebglError(null);
-              setPureChatMode(true);
-              setChatPanelOpen(true);
-            }}
-          >
-            💬 进入纯聊天模式
-          </button>
-        </div>
-      </div>
-    );
-  }
-
+  // IMPORTANT: Keep all hooks above any conditional early return (prevents React error #310
+  // when transitioning from the WebGL fallback screen into pure-chat mode).
   useEffect(() => {
     const onWindowPointerMove = (e: PointerEvent) => {
       const m = marqueeRef.current;
@@ -3495,6 +3425,83 @@ export function ViewerRuntime({
       window.removeEventListener("pointerup", onWindowPointerUp);
     };
   }, []);
+
+  if (!webglSupport.supported && !pureChatMode) {
+    return (
+      <div
+        className="viewer-fallback"
+        role="alert"
+        aria-live="assertive"
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 9999,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          padding: 24,
+          background: "rgba(9, 13, 22, 0.96)",
+        }}
+      >
+        <strong>当前环境不支持 WebGL 3D 渲染</strong>
+        <p style={{ maxWidth: 440, margin: 0, color: "#94a3b8", fontSize: 13 }}>
+          {webglSupport.reason ?? "请开启浏览器硬件加速或更换支持 WebGL 的浏览器。"}
+          你仍然可以切换到纯聊天模式查看空间信息与文字互动。
+        </p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setPureChatMode(true);
+              setChatPanelOpen(true);
+            }}
+          >
+            💬 进入纯聊天/无 3D 入口
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (webglError && !pureChatMode) {
+    return (
+      <div className="viewer-fallback" role="alert" style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24, background: "rgba(9, 13, 22, 0.96)" }}>
+        <strong>3D 渲染上下文已重置（WebGL Context Lost）</strong>
+        <p style={{ maxWidth: 420, margin: 0, color: "#94a3b8", fontSize: 13 }}>
+          浏览器释放了当前标签页的显存上下文（常见于多标签页切换、休眠唤醒或低显存环境）。点击下方按钮即可一键恢复 3D 场景。
+        </p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              handleQualityChange("low");
+              setWebglError(null);
+              setLifecycle("initializing");
+              setCanvasResetKey((k) => k + 1);
+            }}
+          >
+            🔄 一键恢复 3D 场景（省电兼容模式）
+          </button>
+          <button
+            type="button"
+            className="filter"
+            onClick={() => {
+              setWebglError(null);
+              setPureChatMode(true);
+              setChatPanelOpen(true);
+            }}
+          >
+            💬 进入纯聊天模式
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const handleMainCanvasDismiss = () => {
     if (capturePanelOpen) return;

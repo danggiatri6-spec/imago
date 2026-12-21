@@ -54,11 +54,55 @@ class ImmersiveFallbackBoundary extends Component<
   }
   render() {
     if (this.state.hasError) {
+      const isMinifiedReactError = /Minified React error/i.test(this.state.message);
       return (
-        <div style={{ padding: 28, color: "#f8fafc", textAlign: "center", display: "grid", gap: 12, placeItems: "center", height: "100%" }}>
-          <strong>3D 场景初始化失败</strong>
-          <p style={{ fontSize: 12, color: "#94a3b8", maxWidth: 360 }}>{this.state.message}</p>
-          <button type="button" className="primary" onClick={this.props.onBack}>返回世界大厅</button>
+        <div
+          role="alert"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10000,
+            display: "grid",
+            placeItems: "center",
+            padding: 24,
+            background: "rgba(9, 13, 22, 0.96)",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              background: "#111827",
+              border: "1px solid rgba(148, 163, 184, 0.24)",
+              borderRadius: 16,
+              padding: "28px 24px",
+              color: "#f8fafc",
+              textAlign: "center",
+              display: "grid",
+              gap: 14,
+              justifyItems: "center",
+              boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
+            }}
+          >
+            <strong style={{ fontSize: 18 }}>3D 场景初始化失败</strong>
+            <p style={{ fontSize: 13, color: "#94a3b8", margin: 0, lineHeight: 1.6 }}>
+              {isMinifiedReactError
+                ? "当前环境未能完成 3D 视图切换，请重试或返回世界大厅。"
+                : this.state.message}
+            </p>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center", marginTop: 4 }}>
+              <button
+                type="button"
+                className="filter"
+                onClick={() => this.setState({ hasError: false, message: "" })}
+              >
+                重试
+              </button>
+              <button type="button" className="primary" onClick={this.props.onBack}>
+                返回世界大厅
+              </button>
+            </div>
+          </div>
         </div>
       );
     }
@@ -467,6 +511,18 @@ export default function App() {
     }
   }, [allSpaces]);
 
+  // Lock underlying page scroll while a full-screen world view or fallback overlay is active.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (enteredPreview && selectedSpace) {
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prev;
+      };
+    }
+  }, [enteredPreview, selectedSpace]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (selectedSpace) {
@@ -753,7 +809,13 @@ export default function App() {
 
         {apiState === "error" && (
           <div className="api-notice" role="alert">
-            <span>{apiErrorMessage ?? t("Could not load live worlds.")}</span>
+            <span>
+              {allSpaces.length > 0
+                ? language === "zh-CN"
+                  ? "当前展示缓存世界列表，部分实时状态暂不可用。"
+                  : "Showing cached worlds; live directory status is temporarily unavailable."
+                : apiErrorMessage ?? t("Could not load live worlds.")}
+            </span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
               {t("Retry")}
             </button>
