@@ -44,7 +44,7 @@ export interface PerformanceBaselineSnapshot {
   p95FrameMs: number;
   p99FrameMs: number;
   sampleCount: number;
-  grade: "excellent" | "good" | "warning" | "critical";
+  grade: "collecting" | "excellent" | "good" | "warning" | "critical";
   recommendedQuality: "high" | "medium" | "low";
   warnings: string[];
 }
@@ -80,8 +80,7 @@ export class PerformanceBaselineTracker {
 
   recordFrameMs(frameMs: number): void {
     if (!Number.isFinite(frameMs) || frameMs <= 0) return;
-    const clamped = Math.min(250, Math.max(1, frameMs));
-    this.samples.push(clamped);
+    this.samples.push(Math.max(0.1, frameMs));
     if (this.samples.length > this.maxSamples) {
       this.samples.shift();
     }
@@ -91,11 +90,11 @@ export class PerformanceBaselineTracker {
     const target = PLATFORM_BASELINES[tier];
     if (this.samples.length === 0) {
       return {
-        avgFps: target.targetFps,
-        p95FrameMs: Number((1000 / target.targetFps).toFixed(1)),
-        p99FrameMs: Number((1000 / target.targetFps).toFixed(1)),
+        avgFps: 0,
+        p95FrameMs: 0,
+        p99FrameMs: 0,
         sampleCount: 0,
-        grade: "excellent",
+        grade: "collecting",
         recommendedQuality: tier === "mobile" ? "medium" : "high",
         warnings: [],
       };
