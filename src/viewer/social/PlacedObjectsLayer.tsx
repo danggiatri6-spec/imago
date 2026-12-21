@@ -503,6 +503,7 @@ function ObjectMeshBody({
     const allocatedTextures: THREE.Texture[] = [];
     const allocatedMaterials: THREE.Material[] = [];
     const allocatedGeometries: THREE.BufferGeometry[] = [];
+    const allocatedPbrBundles: Array<{ dispose: () => void }> = [];
 
     const restoreOriginals = () => {
       grp.traverse((child) => {
@@ -528,6 +529,8 @@ function ObjectMeshBody({
       allocatedMaterials.length = 0;
       for (const geometry of allocatedGeometries) geometry.dispose();
       allocatedGeometries.length = 0;
+      for (const bundle of allocatedPbrBundles) bundle.dispose();
+      allocatedPbrBundles.length = 0;
     };
 
     const applyLayerToMesh = (mesh: THREE.Mesh, layerCfg: Partial<typeof layers>) => {
@@ -590,13 +593,37 @@ function ObjectMeshBody({
           if (std.map) { allocatedTextures.push(std.map); configureRepeat(std.map); }
           if (std.emissiveMap) { allocatedTextures.push(std.emissiveMap); configureRepeat(std.emissiveMap); }
         }
+        const generatedPbr = effectiveLayer.baseLayer !== "solid" || effectiveLayer.emissivePattern !== "none"
+          ? buildSlGltfPbrTextures(item.accentHex, effectiveLayer)
+          : null;
+        if (generatedPbr) {
+          allocatedPbrBundles.push(generatedPbr);
+          if (!effectiveLayer.customBaseDataUrl) {
+            std.map = generatedPbr.baseColorMap;
+            std.color.set("#ffffff");
+            configureRepeat(generatedPbr.baseColorMap);
+          }
+          if (!legacy) {
+            const pbrMaterial = std as THREE.MeshStandardMaterial;
+            pbrMaterial.normalMap = generatedPbr.normalMap;
+            pbrMaterial.aoMap = generatedPbr.ormMap;
+            pbrMaterial.roughnessMap = generatedPbr.ormMap;
+            pbrMaterial.metalnessMap = generatedPbr.ormMap;
+            configureRepeat(generatedPbr.normalMap);
+            configureRepeat(generatedPbr.ormMap);
+          }
+          if (!effectiveLayer.customEmissiveDataUrl && generatedPbr.emissiveMap) {
+            std.emissiveMap = generatedPbr.emissiveMap;
+            configureRepeat(generatedPbr.emissiveMap);
+          }
+        }
         if (effectiveLayer.customBaseDataUrl) {
           const t = getOrLoadCachedCustomTexture(effectiveLayer.customBaseDataUrl, THREE.SRGBColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
           std.map = t;
           std.color.set("#ffffff");
-        } else if (std.map && !legacy) {
+        } else if (std.map && !legacy && !generatedPbr) {
           const clonedMap = std.map.clone();
           allocatedTextures.push(clonedMap);
           configureRepeat(clonedMap);
