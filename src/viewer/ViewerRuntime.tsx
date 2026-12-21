@@ -2230,47 +2230,63 @@ export function ViewerRuntime({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleUndo, handleRedo]);
 
-  // Hold Ctrl to temporarily switch the selected build object to rotate mode.
-  // Releasing Ctrl restores the user's previous gizmo tool.
-  const gizmoModeBeforeCtrlRef = useRef<SlGizmoMode | null>(null);
+  // SL build modifiers: Ctrl temporarily rotates; Ctrl+Shift temporarily scales.
+  // The previous tool is restored when modifiers are released or the window loses focus.
+  const gizmoModeBeforeModifierRef = useRef<SlGizmoMode | null>(null);
   const currentGizmoModeRef = useRef(slGizmoMode);
   currentGizmoModeRef.current = slGizmoMode;
   useEffect(() => {
-    const canRotateSelection = () =>
-      buildFloaterOpen && objectEditMode === "sl" && !topDownBuildActive && Boolean(selectedObjectId);
-
-    const handleCtrlDown = (event: KeyboardEvent) => {
-      if (event.key !== "Control" || event.repeat || !canRotateSelection()) return;
+    const canModify = () => buildFloaterOpen && objectEditMode === "sl" &&
+      !topDownBuildActive && Boolean(selectedObjectId) && !isGizmoDragging;
+    const typing = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-      if (gizmoModeBeforeCtrlRef.current === null) {
-        gizmoModeBeforeCtrlRef.current = currentGizmoModeRef.current;
+      return Boolean(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable));
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!canModify() || typing(event)) return;
+      if (event.key === "Control" || event.key === "Shift") {
+        if (event.ctrlKey && event.shiftKey) {
+          if (gizmoModeBeforeModifierRef.current === null) gizmoModeBeforeModifierRef.current = currentGizmoModeRef.current;
+          setSlGizmoMode("scale");
+        } else if (event.ctrlKey) {
+          if (gizmoModeBeforeModifierRef.current === null) gizmoModeBeforeModifierRef.current = currentGizmoModeRef.current;
+          setSlGizmoMode("rotate");
+        }
       }
-      setSlGizmoMode("rotate");
+      if (event.repeat) return;
+      if (event.key.toLowerCase() === "g" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        if (event.shiftKey) {
+          setSlGizmoSpace((space) => space === "reference" ? "world" : "reference");
+          setInteractionNotice("🧭 参考网格模式：以当前选中物体的局部轴向为参考");
+        } else {
+          setSlGridSnap((snap) => snap === null ? 0.25 : snap === 0.25 ? 0.5 : snap === 0.5 ? 1 : null);
+          setInteractionNotice("🧲 网格吸附：0.25m / 0.5m / 1m / 关闭循环切换");
+        }
+      }
     };
-
-    const restoreGizmoMode = () => {
-      const previousMode = gizmoModeBeforeCtrlRef.current;
-      if (previousMode === null) return;
-      gizmoModeBeforeCtrlRef.current = null;
-      setSlGizmoMode(previousMode);
+    const restoreMode = () => {
+      const previous = gizmoModeBeforeModifierRef.current;
+      if (previous === null) return;
+      gizmoModeBeforeModifierRef.current = null;
+      setSlGizmoMode(previous);
     };
-
     const handleKeyUp = (event: KeyboardEvent) => {
-      if (event.key === "Control") restoreGizmoMode();
+      if (event.key === "Control" || event.key === "Shift") {
+        if (!event.ctrlKey || !event.shiftKey) restoreMode();
+        else setSlGizmoMode("scale");
+      }
     };
-    const handleWindowBlur = () => restoreGizmoMode();
-
-    window.addEventListener("keydown", handleCtrlDown);
+    window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
-    window.addEventListener("blur", handleWindowBlur);
+    window.addEventListener("blur", restoreMode);
     return () => {
-      window.removeEventListener("keydown", handleCtrlDown);
+      window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
-      window.removeEventListener("blur", handleWindowBlur);
-      restoreGizmoMode();
+      window.removeEventListener("blur", restoreMode);
+      restoreMode();
     };
-  }, [buildFloaterOpen, objectEditMode, topDownBuildActive, selectedObjectId]);
+  }, [buildFloaterOpen, objectEditMode, topDownBuildActive, selectedObjectId, isGizmoDragging]);
 
   const handleCreateLightObject = useCallback(
     (kind: "point-light" | "spot-light" | "neon-strip") => {
