@@ -158,6 +158,7 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	if in.Name!=nil&&(strings.TrimSpace(*in.Name)==""||len([]rune(strings.TrimSpace(*in.Name)))>120){fail(w,400,"parcel name must contain 1 to 120 characters");return}
 	if in.Owner!=nil&&len([]rune(*in.Owner))>120{fail(w,400,"parcel owner label is too long");return}
 	if in.OwnerUserID!=nil&&!regionManager{fail(w,403,"only the Region owner or Estate Manager can assign a Parcel user");return}
+	if in.OwnerUserID!=nil&&*in.OwnerUserID!=""{var active bool;if err:=h.DB.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM imago_users WHERE id=$1 AND account_status=$2)`,*in.OwnerUserID,"active").Scan(&active);err!=nil{fail(w,500,"could not validate Parcel user");return};if !active{fail(w,404,"active Parcel user not found");return}}
 	if in.OwnerUserID!=nil&&*in.OwnerUserID!=""&&!isUUID(*in.OwnerUserID){fail(w,400,"ownerUserId must be a valid account UUID or empty");return}
 	if in.Price!=nil&&*in.Price<0{fail(w,400,"parcel price cannot be negative");return}
 	if in.AutoReturnMinutes!=nil&&(*in.AutoReturnMinutes<0||*in.AutoReturnMinutes>43200){fail(w,400,"auto-return must be between 0 and 43200 minutes");return}
@@ -239,7 +240,7 @@ func (h *Handler) join(w http.ResponseWriter,r *http.Request) {
 
 func (h *Handler) addAccess(w http.ResponseWriter,r *http.Request) {
 	u,ok:=currentUser(w,r);if !ok{return}
-	spaceID,ok:=h.authorizeManage(w,r,u);if !ok{return}
+	spaceID,_,ok:=h.authorizeParcelManage(w,r,u);if !ok{return}
 	parcelID:=r.PathValue("parcelId");if !isUUID(parcelID){fail(w,404,"parcel not found");return}
 	var in struct { UserID string `json:"userId"`; AccessType string `json:"accessType"`; Reason string `json:"reason"` }
 	if !decode(w,r,&in){return}
@@ -266,7 +267,7 @@ func (h *Handler) addAccess(w http.ResponseWriter,r *http.Request) {
 
 func (h *Handler) removeAccess(w http.ResponseWriter,r *http.Request) {
 	u,ok:=currentUser(w,r);if !ok{return}
-	spaceID,ok:=h.authorizeManage(w,r,u);if !ok{return}
+	spaceID,_,ok:=h.authorizeParcelManage(w,r,u);if !ok{return}
 	parcelID,userID:=r.PathValue("parcelId"),r.PathValue("userId")
 	if !isUUID(parcelID)||!isUUID(userID){fail(w,404,"parcel access entry not found");return}
 	tx,err:=h.DB.Begin(r.Context());if err!=nil{fail(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
