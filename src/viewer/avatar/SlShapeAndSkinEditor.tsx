@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { createImSkinPackage, readImSkinPackage, SL_SKIN_ZONES, type SlSkinZone } from "./imSkinPackage";
 
 export type ShapeTabId =
   | "body"
@@ -906,6 +907,22 @@ function ensurePbr(skin: SlSkinSlots): NonNullable<SlSkinSlots["pbr"]> {
   };
 }
 
+async function dataUrlToSkinFile(dataUrl: string, name: string): Promise<File> {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  if (!blob.type.startsWith("image/")) throw new Error("Skin albedo must be an image.");
+  return new File([blob], name, { type: blob.type });
+}
+
+function skinFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("无法读取 Skin 贴图。"));
+    reader.onerror = () => reject(reader.error ?? new Error("无法读取 Skin 贴图。"));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function SlSkinEditorPanel() {
   const [skin, setSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
   const [baselineSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
@@ -969,20 +986,60 @@ export function SlSkinEditorPanel() {
     reader.readAsDataURL(file);
   };
 
-  const handleSaveSkin = () => {
-    const safeName = skinName.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, "-") || "avatar-skin";
-    downloadJsonFile(`${safeName}.skin.json`, {
-      format: "inrealm-sl-skin-pbr",
-      version: 2,
-      name: skinName.trim() || "Default Skin",
-      savedAt: new Date().toISOString(),
-      slots: { ...skin, pbr, params },
-    });
-    setNotice(`已另存为 ${safeName}.skin.json`);
+  const handleSaveSkin = async () => {
+    try {
+      const safeName = skinName.trim().replace(/[^a-z0-9\\u4e00-\\u9fa5_-]+/gi, "-") || "avatar-skin";
+      const zoneFiles = {} as Record<SlSkinZone, File>;
+      for (const zone of SL_SKIN_ZONES) {
+        const url = pbr[zone].albedoUrl ?? skin[`${zone}DataUrl` as "headDataUrl" | "upperDataUrl" | "lowerDataUrl"];
+        if (!url) throw new Error(`请先为 ${zone.toUpperCase()} 分区指定 Albedo 贴图。`);
+        zoneFiles[zone] = await dataUrlToSkinFile(url, `${zone}.png`);
+      }
+      const packageBlob = await createImSkinPackage(zoneFiles, {
+        id: `skin-${Date.now().toString(36)}`,
+        name: skinName.trim() || "Default Skin",
+        width: 1024,
+        height: 1024,
+        createdAt: Date.now(),
+      });
+      const url = URL.createObjectURL(packageBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${safeName}.imskin`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice(`已导出 ${safeName}.imskin（SL Head / Upper / Lower UV）`);
+    } catch (error) {
+      setNotice(error instanceof Error ? `Skin 导出失败：${error.message}` : "Skin 导出失败。");
+    }
   };
 
   const handleImportSkin = async (file: File) => {
     try {
+      if (file.name.toLowerCase().endsWith(".imskin")) {
+        const imported = await readImSkinPackage(file);
+        const [head, upper, lower] = await Promise.all([
+          skinFileToDataUrl(imported.textures.head),
+          skinFileToDataUrl(imported.textures.upper),
+          skinFileToDataUrl(imported.textures.lower),
+        ]);
+        const nextPbr = ensurePbr(skin);
+        nextPbr.head = { ...nextPbr.head, albedoUrl: head };
+        nextPbr.upper = { ...nextPbr.upper, albedoUrl: upper };
+        nextPbr.lower = { ...nextPbr.lower, albedoUrl: lower };
+        commitSkin({
+          ...skin,
+          pbr: nextPbr,
+          headDataUrl: head,
+          upperDataUrl: upper,
+          lowerDataUrl: lower,
+        });
+        setSkinName(imported.manifest.name);
+        setNotice(`已导入 SL Skin：${file.name}（Head / Upper / Lower）`);
+        return;
+      }
       const text = await file.text();
       const parsed = JSON.parse(text) as { name?: string; slots?: Partial<SlSkinSlots> };
       const nextSlots: SlSkinSlots = {
@@ -991,9 +1048,9 @@ export function SlSkinEditorPanel() {
       };
       commitSkin(nextSlots);
       if (parsed.name) setSkinName(parsed.name);
-      setNotice(`已导入 Skin：${file.name}`);
-    } catch {
-      setNotice("无法解析 Skin 文件（请确认是 .skin.json）");
+      setNotice(`已导入旧版 Skin：${file.name}`);
+    } catch (error) {
+      setNotice(error instanceof Error ? `Skin 导入失败：${error.message}` : "无法解析 Skin 文件。");
     }
   };
 
@@ -1232,7 +1289,7 @@ export function SlSkinEditorPanel() {
 
       {/* Bottom 3 Action Buttons matching SL / OpenSim: Save As / Undo Changes / Import */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-        <button type="button" className="filter active" style={{ fontSize: 11 }} onClick={handleSaveSkin}>
+        <button type="button" className="filter active" style={{ fontSize: 11 }} onClick={() => void handleSaveSkin()}>
           Save As
         </button>
         <button
@@ -1252,7 +1309,7 @@ export function SlSkinEditorPanel() {
         <input
           ref={importRef}
           type="file"
-          accept=".json,.skin.json"
+          accept=".imskin,.json,.skin.json"
           style={{ display: "none" }}
           onChange={(e) => {
             const f = e.target.files?.[0];
