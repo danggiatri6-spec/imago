@@ -31,6 +31,14 @@ The Go backend currently registers these relevant routes:
 | Published space lookup | `GET /api/v1/public/spaces/{slug}` | Public |
 | Projects | `/api/projects` and `/api/projects/{id}` | Authenticated |
 
+The public catalogue gap is now partially addressed by `GET /api/v1/public/spaces?q=&limit=24&cursor=`:
+- It returns only published spaces, with a minimal anonymous projection (`id`, `slug`, `name`, `sellerName`, LI summary, `updatedAt`).
+- Search matches the published space name or slug; page size is bounded to 1–50 (default 24).
+- Pagination uses the stable slug cursor and returns `nextCursor`.
+- It does not expose owner IDs, drafts, private management records, project data, or scene manifests.
+
+This is a public discovery/catalogue endpoint only. It does not satisfy the viewer scene-detail contract; a separate scene manifest API remains required.
+
 The following legacy frontend contracts are not registered by the current Go backend:
 
 - `GET /api/v1/worlds` and `GET /api/v1/worlds/{id}`
