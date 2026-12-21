@@ -146,7 +146,15 @@ export function buildInventoryProjectZip(files: InventoryProjectFile[]): Blob {
   write32(endView, 12, centralSize);
   write32(endView, 16, localOffset);
   write16(endView, 20, 0);
-  return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
+  const parts = [...localParts, ...centralParts, end];
+  const archiveLength = parts.reduce((total, part) => total + part.length, 0);
+  const archive = new Uint8Array(archiveLength);
+  let archiveOffset = 0;
+  for (const part of parts) {
+    archive.set(part, archiveOffset);
+    archiveOffset += part.length;
+  }
+  return new Blob([archive.buffer as ArrayBuffer], { type: "application/zip" });
 }
 
 export function createInventoryProjectFiles(objectName: string, items: ObjectInventoryItem[]): InventoryProjectFile[] {
