@@ -44,6 +44,26 @@ describe("renderPipelineTier & ponlaiAssetPack", () => {
     expect(desktop.budget.shadowMapSize).toBe(2048);
   });
 
+  it("selects the low-budget tier for software WebGL renderers even on desktop hardware", () => {
+    const software = detectRenderPipelineProfile(
+      {
+        userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0",
+        viewportWidth: 1920,
+        hasCoarsePointer: false,
+        hardwareConcurrency: 16,
+        deviceMemoryGb: 32,
+        webGpuAvailable: false,
+        isSoftwareRenderer: true,
+      },
+      "auto",
+    );
+    expect(software.isMobileDevice).toBe(false);
+    expect(software.isSoftwareRenderer).toBe(true);
+    expect(software.activeTier).toBe("mobile-optimized");
+    expect(software.budget.grassBladeCount).toBe(5500);
+    expect(software.budget.terrainSegments).toBe(144);
+  });
+
   it("binds external GLB/KTX2 asset URLs and round-trips manifest JSON cleanly", () => {
     const store = new Map<string, string>();
     const prevWindow = (globalThis as { window?: unknown }).window;
