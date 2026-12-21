@@ -271,6 +271,7 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button type="button" style={buttonStyle} onClick={saveAsset}>保存 EEP 资产</button>
           <button type="button" style={buttonStyle} onClick={() => downloadJson(`${assetName || "environment"}.eep.json`, createEepAsset(assetName, env, frames))}>导出 EEP</button>
+          <button type="button" style={buttonStyle} onClick={() => { const blob = new Blob([exportEepLlsdXml(createEepAsset(assetName, env, frames))], { type: "application/xml" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `${assetName || "environment"}.llsd.xml`; link.click(); URL.revokeObjectURL(url); }}>导出 LLSD XML</button>
           <label style={{ ...buttonStyle, display: "inline-flex", alignItems: "center", gap: 4 }}>
             批量导入
             <input type="file" accept=".json,.eep,.eep.json,.xml,application/json,application/xml,text/xml" multiple onChange={(event) => { void importFiles(event.target.files); event.currentTarget.value = ""; }} style={{ display: "none" }} />
