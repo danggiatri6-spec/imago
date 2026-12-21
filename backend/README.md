@@ -37,6 +37,7 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0022_imago_inrealm_preview_anchors.sql`
 - `migrations/0023_imago_inrealm_decor_inventory.sql`
 - `migrations/0024_imago_preview_ip_rate_limits.sql`
+- `migrations/0025_cleanup_job_project_audit.sql`
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
@@ -106,7 +107,7 @@ All project endpoints require a valid Imago session cookie:
 - `POST /api/projects`: Creator/Admin create a draft owned by the authenticated account.
 - `GET /api/projects/{id}`: visibility is enforced server-side.
 - `PATCH /api/projects/{id}`: Creator can edit only owned projects; Admin can manage all. Creator can set draft/published; Admin can also suspend.
-- `DELETE /api/projects/{id}`: atomically marks the project `deletion_pending` and enqueues one idempotent `project_cleanup` job. The API process consumes `project_cleanup` jobs in the background, deletes only Imago-prefixed object keys, and removes project metadata only after object deletion succeeds. Failed jobs retry with bounded exponential backoff. Creator-trial owner cleanup remains deferred.
+- `DELETE /api/projects/{id}`: atomically marks the project `deletion_pending` and enqueues one idempotent `project_cleanup` job. The API process consumes `project_cleanup` jobs in the background, deletes only Imago-prefixed keys from the configured Imago bucket, and removes project metadata only after object deletion succeeds. Failed jobs retry with bounded exponential backoff. This worker does not delete account-level Shape/Skin/inventory assets. Creator-trial owner cleanup remains deferred; expiry immediately changes effective access to Player but does not automatically delete resources.
 
 Player write requests are rejected server-side. The project owner is always taken from the authenticated session, never from the request body.
 
@@ -120,7 +121,7 @@ Player write requests are rejected server-side. The project owner is always take
 
 ## Current limitations
 
-Password reset, payment webhook verification, per-account asset quotas/abuse controls, and cleanup worker execution are not yet implemented. Email verification is enforced for new registrations through Resend; migration 0010 marks existing accounts as verified to preserve access. Login/register attempts are throttled persistently per normalized email key (login: 10 per 15 minutes; registration: 3 per hour); raw email addresses are not stored in the limiter table. Mutation endpoints reject cross-site Fetch Metadata and require an exact configured Origin when the browser sends one. Set `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin; requests with an Origin header are rejected when this setting is empty. This is defense-in-depth, not a substitute for password reset, abuse controls, or a production security review. Do not expose this service as production-ready until these controls and deployment hardening are complete.
+Password reset, payment webhook verification, per-account asset quotas/abuse controls, and the Creator-trial expiry sweeper/owner-wide cleanup worker are not yet implemented. The project-archive cleanup worker is implemented and runs in the API process; see `docs/CLEANUP_LIFECYCLE.md`. Email verification is enforced for new registrations through Resend; migration 0010 marks existing accounts as verified to preserve access. Login/register attempts are throttled persistently per normalized email key (login: 10 per 15 minutes; registration: 3 per hour); raw email addresses are not stored in the limiter table. Mutation endpoints reject cross-site Fetch Metadata and require an exact configured Origin when the browser sends one. Set `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin; requests with an Origin header are rejected when this setting is empty. This is defense-in-depth, not a substitute for password reset, abuse controls, or a production security review. Do not expose this service as production-ready until these controls and deployment hardening are complete.
 
 
 ### Frontend account configuration
