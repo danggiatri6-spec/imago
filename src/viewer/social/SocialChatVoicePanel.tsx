@@ -808,7 +808,7 @@ export function SocialChatVoicePanel({
           🎭
         </button>
         <button type="submit" className="primary" style={{ fontSize: 12, padding: "7px 12px" }}>
-          发送
+          {t("Send")}
         </button>
       </form>
     </aside>
