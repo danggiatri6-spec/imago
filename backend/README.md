@@ -48,11 +48,11 @@ The migration runner records applied filenames in `imago_schema_migrations`, ser
 
 ## Region and Estate API (server-side foundation)
 
-A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. All endpoints below require an authenticated Creator who owns the Space or an Admin.
+A hosted Imago Space is the Region boundary. Migration `0015_imago_region_estate.sql` stores region rules, four terrain-layer definitions and height thresholds, Covenant text/URL, Estate Managers, Estate Bans, and durable restart requests. All endpoints below require an authenticated Space owner (Creator), Admin, or assigned Estate Manager. Estate Managers can manage region settings and the Estate Manager/Ban lists.
 
 - `GET /api/v1/spaces/{id}/region`: read settings, manager list, ban list, and any pending/running restart job.
 - `PATCH /api/v1/spaces/{id}/region`: update `disableFlying`, `disableScripts`, `disablePhysics`, `allowDamage`, exactly four `terrainLayers`, `terrainHeightRanges`, `covenantText`, and `covenantUrl`.
-- `POST /api/v1/spaces/{id}/region/managers` with `{"userId":"..." }`: add an existing account as Estate Manager (maximum 20).
+- `POST /api/v1/spaces/{id}/region/managers` with `{"userId":"..." }`: add an existing account as Estate Manager (maximum 20; assigned managers may manage region settings.
 - `DELETE /api/v1/spaces/{id}/region/managers/{userId}`: remove an Estate Manager.
 - `POST /api/v1/spaces/{id}/region/bans` with `{"userId":"...","reason":"..." }`: add an existing account to the Estate Ban list (maximum 500).
 - `DELETE /api/v1/spaces/{id}/region/bans/{userId}`: remove an Estate Ban.
