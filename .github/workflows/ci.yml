@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools]
   pull_request:
-    branches: [main]
+    branches: [main, feat/firestorm-pie-menu-parity]
 
 permissions:
   contents: read
