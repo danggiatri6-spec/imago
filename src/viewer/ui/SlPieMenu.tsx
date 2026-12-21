@@ -44,14 +44,26 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
   if (!pieMenu.open) return null;
 
   const APPEARANCE_SUB_SECTORS: Array<{ id: string; label: string; creatorOnly?: boolean; action: PieActionId }> = [
-    { id: "edit-clothing", label: "Edit Clothing", action: "appearance" },
-    { id: "edit-attachments", label: "Edit Attachments", action: "appearance" },
-    { id: "edit-shape", label: "Edit Shape", action: "appearance" },
-    { id: "edit-skin", label: "Edit Skin", action: "appearance" },
-    { id: "hover-height", label: "Hover Height", action: "appearance" },
+    { id: "hover-height", label: "Hover Height", action: "hoverHeight" },
+    { id: "edit-shape", label: "Edit Shape", action: "editShape" },
+    { id: "edit-skin", label: "Edit Skin", action: "editSkin" },
+    { id: "edit-clothing", label: "Clothing", action: "editClothing" },
+    { id: "edit-attachments", label: "Attachment", action: "editAttachments" },
   ];
 
-  const baseSectors = getPieSectors(pieMenu.targetType);
+  const isAttachmentTarget = pieMenu.targetType === "attachment_self";
+  const attachmentDisplayName = isAttachmentTarget
+    ? (pieMenu.targetName ?? "Attachment").replace(/^My Attachment\s*·\s*/i, "").trim()
+    : "";
+
+  const baseSectors = getPieSectors(pieMenu.targetType).map((sec) => {
+    if (isAttachmentTarget && attachmentDisplayName) {
+      if (sec.id === "detach") return { ...sec, label: `Detach ${attachmentDisplayName}` };
+      if (sec.id === "edit") return { ...sec, label: `Edit ${attachmentDisplayName}` };
+      if (sec.id === "touch") return { ...sec, label: `Touch ${attachmentDisplayName}` };
+    }
+    return sec;
+  });
   const sectors = submenu === "appearance"
     ? APPEARANCE_SUB_SECTORS.map((s) => ({ id: s.id as PieActionId, label: s.label, creatorOnly: s.creatorOnly, mappedAction: s.action }))
     : submenu === "more"
@@ -73,7 +85,7 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
       setHoveredIdx(null);
       return;
     }
-    if (pieMenu.targetType === "self" && !submenu && /appearance|outfit|shape/i.test(String(rawId))) {
+    if ((pieMenu.targetType === "self" || pieMenu.targetType === "attachment_self") && !submenu && /appearance|outfit|shape/i.test(String(rawId))) {
       setSubmenu("appearance");
       setHoveredIdx(null);
       return;

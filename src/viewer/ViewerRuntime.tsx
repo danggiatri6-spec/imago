@@ -5034,6 +5034,28 @@ export function ViewerRuntime({
                     setSlCameraMode("alt-zoom");
                     setInteractionNotice("🔍 已进入 Alt-Zoom 聚焦模式（按 Esc 复位）");
                     break;
+                  case "hoverHeight":
+                  case "editShape":
+                  case "editSkin":
+                  case "editClothing":
+                  case "editAttachments":
+                    setSelfBodyEditorOpen(true);
+                    setAvatarStudioOpen(true);
+                    break;
+                  case "myProfile":
+                    setSelfProfileOpen(true);
+                    break;
+                  case "friends":
+                    setSocialPanelOpen(true);
+                    break;
+                  case "groups":
+                    setSocialPanelOpen(true);
+                    setInteractionNotice("群组面板：可在社交面板切换头顶群组头衔 (Tag)");
+                    break;
+                  case "detach":
+                    setSelfBodyEditorOpen(true);
+                    setInteractionNotice(`已打开附着物管理，可摘下「${(ctx.targetName ?? "附着物").replace(/^My Attachment\s*·\s*/i, "")}」`);
+                    break;
                   case "inspect":
                     showroomStore.setAboutLandOpen(true);
                     showroomStore.appendNearbyChat(

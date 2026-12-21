@@ -189,7 +189,16 @@ export type PieActionId =
   | "saveCollada"
   | "dumpXml"
   | "freeze"
-  | "eject";
+  | "eject"
+  | "detach"
+  | "myProfile"
+  | "friends"
+  | "groups"
+  | "hoverHeight"
+  | "editShape"
+  | "editSkin"
+  | "editClothing"
+  | "editAttachments";
 
 export interface PieSectorSpec {
   id: PieActionId;
@@ -225,13 +234,14 @@ export function getPieSectors(targetType: PieTargetType): PieSectorSpec[] {
   if (targetType === "self") {
     return [
       { id: "appearance", label: "Appearance" },
-      { id: "poseStand", label: "Pose Stand" },
-      { id: "standUp", label: "Stand Up" },
-      { id: "snapshot", label: "Snapshot" },
-      { id: "zoom", label: "Reset View" },
-      { id: "inspect", label: "Profile" },
-      { id: "aboutLand", label: "About Land" },
-      { id: "more", label: "More >" },
+      { id: "sit", label: "Sit Down" },
+      { id: "resetSkeleton", label: "Reset Skeleton & Animations" },
+      { id: "myProfile", label: "My Profile" },
+      { id: "friends", label: "My Friends" },
+      { id: "groups", label: "My Groups" },
+      { id: "zoom", label: "Zoom In" },
+      { id: "inspect", label: "Inspect" },
+      { id: "textureRefresh", label: "Refresh Textures" },
     ];
   }
   if (targetType === "avatar_other") {
@@ -248,14 +258,17 @@ export function getPieSectors(targetType: PieTargetType): PieSectorSpec[] {
   }
   if (targetType === "attachment_self") {
     return [
-      { id: "appearance", label: "Edit Attachment" },
-      { id: "takeCopy", label: "Detach / Take Copy" },
-      { id: "textureRefresh", label: "Texture Refresh" },
-      { id: "resetSkeleton", label: "Reset Skeleton" },
-      { id: "editPbr", label: "Edit PBR Material" },
-      { id: "more", label: "More >" },
-      { id: "snapshot", label: "Snapshot" },
+      { id: "detach", label: "Detach" },
+      { id: "edit", label: "Edit" },
+      { id: "touch", label: "Touch" },
+      { id: "appearance", label: "Appearance" },
+      { id: "resetSkeleton", label: "Reset Skeleton & Animations" },
+      { id: "myProfile", label: "My Profile" },
+      { id: "friends", label: "My Friends" },
+      { id: "groups", label: "My Groups" },
+      { id: "zoom", label: "Zoom In" },
       { id: "inspect", label: "Inspect" },
+      { id: "textureRefresh", label: "Refresh Textures" },
     ];
   }
   return [
@@ -297,10 +310,11 @@ export function getPieMoreSectors(targetType: PieTargetType): PieSectorSpec[] {
   }
   if (targetType === "self") {
     return [
-      { id: "resetSkeleton", label: "Reset Skeleton" },
-      { id: "snapshot", label: "Snapshot" },
-      { id: "appearance", label: "Appearance" },
-      { id: "zoom", label: "Reset View" },
+      { id: "hoverHeight", label: "Hover Height" },
+      { id: "editShape", label: "Edit Shape" },
+      { id: "editSkin", label: "Edit Skin" },
+      { id: "editClothing", label: "Clothing" },
+      { id: "editAttachments", label: "Attachment" },
     ];
   }
   if (targetType === "avatar_other") {
