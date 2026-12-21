@@ -1288,12 +1288,13 @@ export function PlacedObjectsLayer({
             const cz = Math.max(-maxPlacementRadius, Math.min(maxPlacementRadius, pos.z + anchorOffset.z));
             const gy = Math.max(-0.5, sampleGroundHeight(cx, cz));
             const cy = Math.max(gy, Math.min(4096, pos.y + anchorOffset.y));
+            const sourceMaterialLayers = selectedObj.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
             const materialLayers = selectedObj.stretchTextures
               ? selectedObj.materialLayers
               : {
-                  ...selectedObj.materialLayers,
-                  repeatU: Math.max(0.1, Math.min(32, (selectedObj.materialLayers?.repeatU ?? selectedObj.materialLayers?.repeat ?? 1) * nextSx / Math.max(0.01, oldSx))),
-                  repeatV: Math.max(0.1, Math.min(32, (selectedObj.materialLayers?.repeatV ?? selectedObj.materialLayers?.repeat ?? 1) * nextSz / Math.max(0.01, oldSz))),
+                  ...sourceMaterialLayers,
+                  repeatU: Math.max(0.1, Math.min(32, (sourceMaterialLayers.repeatU ?? sourceMaterialLayers.repeat ?? 1) * nextSx / Math.max(0.01, oldSx))),
+                  repeatV: Math.max(0.1, Math.min(32, (sourceMaterialLayers.repeatV ?? sourceMaterialLayers.repeat ?? 1) * nextSz / Math.max(0.01, oldSz))),
                 };
             onUpdateObject(selectedObj.instanceId, {
               x: Number(cx.toFixed(2)),
