@@ -388,6 +388,8 @@ function normalizeLoadedRuthMaxScene(
   const { bones, restQuats } = mapSlBentoBones(rawScene);
   const slBoneMap = indexSlBentoBones(rawScene);
   attachMissingSlBentoBones(slBoneMap, uniformScale);
+  const slBones = Object.fromEntries(slBoneMap);
+  const attachments = new SlAttachmentManager(slBones);
 
   return {
     root,
