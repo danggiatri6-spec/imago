@@ -185,7 +185,7 @@ export function TerrainStudioModal({
     redoRef.current = [];
     setHistoryMeta({ undo: 0, redo: 0 });
     setRenderTick((t) => t + 1);
-  }, [open, simId, terrainSize, initialPreset, seed, islandCount, mountainRangeCount]);
+  }, [open, simId, terrainSize, initialPreset]);
 
   // Keyboard shortcuts: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y / [ / ] / Esc
   useEffect(() => {
