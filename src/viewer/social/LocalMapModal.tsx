@@ -196,7 +196,7 @@ export function LocalMapModal({
       className="auth-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="本地地图"
+      aria-label={t("Local Map")}
       onClick={onClose}
     >
       <div
@@ -206,18 +206,18 @@ export function LocalMapModal({
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 15 }}>🗺️ 本地地图 · {spaceLabel}</h3>
+            <h3 style={{ margin: 0, fontSize: 15 }}>🗺️ {t("Local Map")} · {spaceLabel}</h3>
             <p className="muted" style={{ margin: "2px 0 0", fontSize: 11 }}>
-              {t("点击地图任意位置即可立即传送过去（绿点：当前位置 · 黄点：导入 GLB）")}
+              {t("Tap anywhere on the map to teleport there (green dot: current position · yellow dot: imported GLB)")}
             </p>
           </div>
-          <button type="button" className="filter" onClick={onClose} aria-label="关闭本地地图">
+          <button type="button" className="filter" onClick={onClose} aria-label={t("Close Local Map")}>
             ×
           </button>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, fontSize: 11, color: "#cbd5e1" }}>
-          <span>缩放 {zoom.toFixed(1)}×</span>
+          <span>{t("Zoom")} {zoom.toFixed(1)}×</span>
           <input
             type="range"
             min={1}
@@ -281,8 +281,8 @@ export function LocalMapModal({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, fontSize: 11, color: "#cbd5e1" }}>
           <span>
             {hoverWorld
-              ? `瞄准坐标：(${hoverWorld.x}, ${hoverWorld.y}, ${hoverWorld.z})`
-              : `当前坐标：(${avatarPos.x.toFixed(1)}, ${avatarPos.y.toFixed(1)}, ${avatarPos.z.toFixed(1)})`}
+              ? `{t("Target coordinates:")} (${hoverWorld.x}, ${hoverWorld.y}, ${hoverWorld.z})`
+              : `{t("Current coordinates:")} (${avatarPos.x.toFixed(1)}, ${avatarPos.y.toFixed(1)}, ${avatarPos.z.toFixed(1)})`}
           </span>
           <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
             <input
@@ -290,7 +290,7 @@ export function LocalMapModal({
               checked={closeOnTeleport}
               onChange={(e) => setCloseOnTeleport(e.target.checked)}
             />
-            <span>{t("传送后关闭地图")}</span>
+            <span>{t("Close map after teleport")}</span>
           </label>
         </div>
       </div>
