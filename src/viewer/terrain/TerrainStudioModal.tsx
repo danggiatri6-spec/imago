@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { TerrainPreset } from "./terrainEngine";
+import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import {
@@ -20,7 +20,6 @@ import {
   computeSlopeDeg,
   exportHeightfieldToPngDataUrl,
   importGrayscaleImageToHeightfield,
-  offsetTerrainHeightfield,
   type BrushFalloff,
   type TerrainStampKind,
 } from "./terrainStudioOps";
