@@ -105,7 +105,7 @@ export function flightPhaseToDefaultMotion(phase: SlFlightPhase): SlDefaultMotio
     case "descending":
       return "hover-down";
     case "landing":
-      return "land";
+      return "soft-land";
     case "grounded":
       return null;
   }
