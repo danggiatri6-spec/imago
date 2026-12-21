@@ -37,9 +37,11 @@ export interface TerrainSurfaceProps {
   terrainSize?: number;
   selectedParcelId: string | null;
   showParcels: boolean;
+  landSelectMode?: boolean;
   onSculptStart?: () => void;
   onSculptEnd?: () => void;
   onSelectParcel?: (parcelId: string) => void;
+  onSelectLandArea?: (bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => void;
   onLongPressTerrain?: () => void;
 }
 
@@ -321,9 +323,11 @@ export function TerrainSurface({
   parcels,
   selectedParcelId,
   showParcels,
+  landSelectMode = false,
   onSculptStart,
   onSculptEnd,
   onSelectParcel,
+  onSelectLandArea,
   onLongPressTerrain,
 }: TerrainSurfaceProps) {
   const meshRef = useRef<THREE.Mesh>(null);
@@ -332,6 +336,8 @@ export function TerrainSurface({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
   const [cursorPos, setCursorPos] = useState<[number, number, number] | null>(null);
+  const [landSelectionRect, setLandSelectionRect] = useState<{ minX: number; maxX: number; minZ: number; maxZ: number } | null>(null);
+  const landSelectionStartRef = useRef<{ x: number; z: number } | null>(null);
   const [localRev, setLocalRev] = useState(0);
 
   const cancelLongPress = () => {
@@ -559,6 +565,13 @@ export function TerrainSurface({
   };
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    if (landSelectMode) {
+      cancelLongPress();
+      e.stopPropagation();
+      landSelectionStartRef.current = { x: e.point.x, z: e.point.z };
+      setLandSelectionRect({ minX: e.point.x, maxX: e.point.x, minZ: e.point.z, maxZ: e.point.z });
+      return;
+    }
     if (!editMode) {
       if (e.button === 0 && onLongPressTerrain) {
         cancelLongPress();
@@ -593,6 +606,17 @@ export function TerrainSurface({
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (landSelectMode && landSelectionStartRef.current) {
+      e.stopPropagation();
+      const start = landSelectionStartRef.current;
+      setLandSelectionRect({
+        minX: Math.min(start.x, e.point.x),
+        maxX: Math.max(start.x, e.point.x),
+        minZ: Math.min(start.z, e.point.z),
+        maxZ: Math.max(start.z, e.point.z),
+      });
+      return;
+    }
     if (!editMode) {
       if (longPressStartRef.current) {
         const dist = Math.hypot(e.clientX - longPressStartRef.current.x, e.clientY - longPressStartRef.current.y);
@@ -608,8 +632,24 @@ export function TerrainSurface({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: ThreeEvent<PointerEvent>) => {
     cancelLongPress();
+    if (landSelectionStartRef.current) {
+      const start = landSelectionStartRef.current;
+      const endX = e?.point.x ?? start.x;
+      const endZ = e?.point.z ?? start.z;
+      const minX = Math.min(start.x, endX);
+      const maxX = Math.max(start.x, endX);
+      const minZ = Math.min(start.z, endZ);
+      const maxZ = Math.max(start.z, endZ);
+      const bounds = maxX - minX < 0.25 && maxZ - minZ < 0.25
+        ? { minX: start.x - 2, maxX: start.x + 2, minZ: start.z - 2, maxZ: start.z + 2 }
+        : { minX, maxX, minZ, maxZ };
+      landSelectionStartRef.current = null;
+      setLandSelectionRect(null);
+      onSelectLandArea?.(bounds);
+      return;
+    }
     if (sculptingRef.current) {
       sculptingRef.current = false;
       onSculptEnd?.();
@@ -654,6 +694,24 @@ export function TerrainSurface({
             side={THREE.DoubleSide}
             depthTest={false}
           />
+        </mesh>
+      )}
+
+      {landSelectionRect && (
+        <mesh
+          position={[
+            (landSelectionRect.minX + landSelectionRect.maxX) * 0.5,
+            sampleTerrainHeight(heightsRef.current, TERRAIN_RESOLUTION, terrainSize, (landSelectionRect.minX + landSelectionRect.maxX) * 0.5, (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5) + 0.18,
+            (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5,
+          ]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          renderOrder={8}
+        >
+          <planeGeometry args={[
+            Math.max(0.5, landSelectionRect.maxX - landSelectionRect.minX),
+            Math.max(0.5, landSelectionRect.maxZ - landSelectionRect.minZ),
+          ]} />
+          <meshBasicMaterial color="#38bdf8" transparent opacity={0.24} depthWrite={false} side={THREE.DoubleSide} />
         </mesh>
       )}
 
