@@ -21,7 +21,7 @@ function hollowExtrusionGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.Buf
     outer.closePath();
   }
   const inner = new THREE.Path();
-  const radius = Math.max(0.02, 0.5 * clamp(p.holeSize ?? (p.hollow ?? 0) / 100, 0, 0.95));
+  const radius = Math.max(0.02, 0.5 * clamp(Math.max(p.holeSize ?? 0, (p.hollow ?? 0) / 100), 0, 0.95));
   const kind = p.hollowShape ?? "circle";
   if (kind === "square") {
     inner.moveTo(-radius, -radius);
@@ -101,9 +101,9 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
   const shearY = clamp(p.shearY ?? 0, -1, 1);
   const skew = clamp(p.skew ?? 0, -1, 1);
   const radiusOffset = clamp(p.radiusOffset ?? 0, -1, 1);
-  const revolutions = clamp(p.revolutions ?? 1, 0.1, 4);
+
   const hollowRatio = clamp(p.hollow ?? 0, 0, 95) / 100;
-  const holeSize = clamp(p.holeSize ?? hollowRatio, 0, 0.95);
+  const holeSize = clamp(Math.max(p.holeSize ?? 0, hollowRatio), 0, 0.95);
   const keep: number[] = [];
   const keepUvs: number[] = [];
 
@@ -120,7 +120,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
         break;
       }
       const t = yn;
-      const twist = twistB + (twistE - twistB) * t + (t - 0.5) * revolutions * Math.PI * 2;
+      const twist = twistB + (twistE - twistB) * t;
       const taper = Math.max(0.02, 1 + (t - 0.5) * 2 * (taperX + taperY) * 0.5);
       const radialScale = Math.max(0.02, 1 + radiusOffset * (t - 0.5) * 2);
       const sx = x * taper * radialScale;
