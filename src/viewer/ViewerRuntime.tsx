@@ -685,16 +685,19 @@ export function ViewerRuntime({
   const [equippedMakehumanIds, setEquippedMakehumanIds] = useState<string[]>([]);
   const [savedCustomMakeHumanSkins, setSavedCustomMakeHumanSkins] = useState<CustomMakeHumanSkin[]>([]);
   useEffect(() => {
+    // Cloud skin inventory is private account data. Anonymous visitors already have the
+    // built-in default avatar skin and must not trigger an authenticated /api/skins request.
+    if (!isApiConfigured() || (!sessionUserId && !trustedSession?.userId)) return;
     let active = true;
     void hydrateCustomMakeHumanSkinUrls().then((skins) => {
       if (!active) return;
       setSavedCustomMakeHumanSkins(skins);
       for (const skin of skins) registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
     }).catch((error: unknown) => {
-      console.warn("Could not restore local MakeHuman skins", error);
+      console.warn("Could not restore cloud MakeHuman skins", error);
     });
     return () => { active = false; };
-  }, []);
+  }, [sessionUserId, trustedSession?.userId]);
   const handleCreateMakeHumanSkin = async (file: File, name: string) => {
     const skin = await saveCustomMakeHumanSkin(file, name);
     registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
