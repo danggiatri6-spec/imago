@@ -228,11 +228,6 @@ export function EEPDayCycleEditor({ env, onUpdateEnv, scopeKey, onSaveSharedEnvi
             <span>{Number(selectedFrame.settings.starDensity ?? env.starDensity).toFixed(2)}</span>
           </label>
           <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
-            星星密度
-            <input type="range" min={0} max={1} step={0.01} value={Number(selectedFrame.settings.starDensity ?? env.starDensity)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { starDensity: Number(event.target.value) } })} style={fieldStyle} />
-            <span>{Number(selectedFrame.settings.starDensity ?? env.starDensity).toFixed(2)}</span>
-          </label>
-          <label style={{ display: "grid", gridTemplateColumns: "70px 1fr auto", gap: 6, alignItems: "center" }}>
             月亮高度
             <input type="range" min={-20} max={90} step={1} value={Number(selectedFrame.settings.moonElevation ?? env.moonElevation)} onChange={(event) => updateFrame(selectedFrame.id, { settings: { moonElevation: Number(event.target.value) } })} style={fieldStyle} />
             <span>{Number(selectedFrame.settings.moonElevation ?? env.moonElevation).toFixed(0)}°</span>
