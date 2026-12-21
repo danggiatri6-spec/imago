@@ -14,7 +14,7 @@ describe("userGlbBundleExporter", () => {
     expect(sanitizeGlbFileName("   ")).toBe("creator-world-items.glb");
   });
 
-  it("filters placed objects belonging to the same user", () => {
+  it("allows owners and explicitly exportable objects, but blocks other users' private objects", () => {
     const items: PlacedWorldObject[] = [
       {
         instanceId: "obj-1",
@@ -53,8 +53,37 @@ describe("userGlbBundleExporter", () => {
       },
     ];
 
+    items.push({
+      instanceId: "obj-4",
+      favoriteId: "fav-4",
+      name: "Public lamp",
+      objectKind: "cafe-table",
+      accentHex: "#ffffff",
+      x: 3,
+      y: 0,
+      z: 3,
+      rotationY: 0,
+      ownerId: "user-other",
+      everyonePermMask: 1 << 16,
+    });
+    items.push({
+      instanceId: "obj-5",
+      favoriteId: "fav-5",
+      name: "Shared chair",
+      objectKind: "cafe-table",
+      accentHex: "#ffffff",
+      x: 4,
+      y: 0,
+      z: 4,
+      rotationY: 0,
+      ownerId: "user-other",
+      anyoneExport: true,
+    });
+
     const annaItems = filterUserPlacedObjects(items, "user-anna");
-    expect(annaItems.map((i) => i.instanceId)).toEqual(["obj-1", "obj-3"]);
+    expect(annaItems.map((i) => i.instanceId)).toEqual(["obj-1", "obj-3", "obj-4", "obj-5"]);
+    expect(filterUserPlacedObjects(items, "user-bob").map((i) => i.instanceId))
+      .toEqual(["obj-3", "obj-4", "obj-5"]);
   });
 
   it("counts unique textures across meshes and materials", () => {
