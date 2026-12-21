@@ -4601,16 +4601,25 @@ export function ViewerRuntime({
                     );
                     setInteractionNotice(`🪑 已坐下并唤起 ${ctx.targetName ?? "LSL 家具"} 姿势菜单`);
                     break;
-                  case "friend":
-                    if (!ctx.targetId) {
+                  case "friend": {
+                    const peerId = ctx.targetId;
+                    const peerName = ctx.targetName ?? "Avatar";
+                    if (!peerId) {
                       setInteractionNotice("无法发送好友申请：未能识别 Avatar 账户。");
                       break;
                     }
-                    handleFriendAction({
-                      userId: ctx.targetId,
-                      displayName: ctx.targetName ?? "Avatar",
-                    });
+                    if (friendPeerIds.includes(peerId)) {
+                      setInteractionNotice(`「${peerName}」已经是你的好友。`);
+                      break;
+                    }
+                    if (pendingFriendIds.includes(peerId)) {
+                      setInteractionNotice(`⏳ 已向「${peerName}」发送好友申请，正在等待对方同意`);
+                      break;
+                    }
+                    setPendingFriendIds((prev) => prev.includes(peerId) ? prev : [...prev, peerId]);
+                    setInteractionNotice(`📨 已向「${peerName}」发送好友申请，需对方同意后才会出现在好友列表`);
                     break;
+                  }
                   case "hud": {
                     const targetId = ctx.targetId;
                     const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
