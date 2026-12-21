@@ -35,6 +35,23 @@ type Item struct {
     UpdatedAt time.Time `json:"updatedAt"`
 }
 
+type updateInput struct {
+    Name *string `json:"name"`
+    Content *string `json:"content"`
+    AllowCopy *bool `json:"allowCopy"`
+    AllowModify *bool `json:"allowModify"`
+    AllowTransfer *bool `json:"allowTransfer"`
+}
+
+func canUpdateItem(item Item, in updateInput) bool {
+    if item.AllowModify {
+        return true
+    }
+    // A non-modifiable item cannot be unlocked by changing its own permission bits.
+    return in.Name == nil && in.Content == nil && in.AllowCopy == nil &&
+        in.AllowModify == nil && in.AllowTransfer == nil
+}
+
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, authenticated func(http.Handler) http.Handler) {
     mux.Handle("GET /api/inventory", authenticated(http.HandlerFunc(h.list)))
     mux.Handle("POST /api/inventory", authenticated(http.HandlerFunc(h.create)))
@@ -83,14 +100,14 @@ func (h *Handler) create(w http.ResponseWriter,r *http.Request) {
 func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
     u,ok:=inventoryUser(w,r);if !ok{return}
     id:=r.PathValue("id");if !isUUID(id){inventoryError(w,404,"inventory item not found");return}
-    var in struct { Name *string `json:"name"`; Content *string `json:"content"`; AllowCopy *bool `json:"allowCopy"`; AllowModify *bool `json:"allowModify"`; AllowTransfer *bool `json:"allowTransfer"` }
+    var in updateInput
     if !inventoryDecode(w,r,&in){return}
     if in.Name==nil&&in.Content==nil&&in.AllowCopy==nil&&in.AllowModify==nil&&in.AllowTransfer==nil{inventoryError(w,400,"no inventory changes supplied");return}
     tx,err:=h.DB.Begin(r.Context());if err!=nil{inventoryError(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
     var item Item
     err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ObjectID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
     if errors.Is(err,pgx.ErrNoRows){inventoryError(w,404,"inventory item not found");return};if err!=nil{inventoryError(w,500,"could not load inventory item");return}
-    if !item.AllowModify && ((in.Name!=nil && strings.TrimSpace(*in.Name)!=item.Name)||(in.Content!=nil && *in.Content!=item.Content)){inventoryError(w,403,"item does not allow modification");return}
+    if !canUpdateItem(item,in){inventoryError(w,403,"item does not allow modification or permission changes");return}
     if in.Name!=nil {if !validName(*in.Name){inventoryError(w,400,"item name must be 1-120 characters");return};item.Name=strings.TrimSpace(*in.Name)}
     if in.Content!=nil {if len(*in.Content)>maxContentBytes{inventoryError(w,413,"inventory content exceeds 256 KB");return};item.Content=*in.Content}
     if in.AllowCopy!=nil{item.AllowCopy=*in.AllowCopy};if in.AllowModify!=nil{item.AllowModify=*in.AllowModify};if in.AllowTransfer!=nil{item.AllowTransfer=*in.AllowTransfer}
@@ -155,6 +172,7 @@ func (h *Handler) attach(w http.ResponseWriter, r *http.Request) {
     if errors.Is(err, pgx.ErrNoRows) { inventoryError(w, 404, "inventory item not found"); return }
     if err != nil { inventoryError(w, 500, "could not load inventory item"); return }
     if !canAttachToObject(item.ObjectID, in.ObjectID) { inventoryError(w, 409, "inventory item is already attached to another object"); return }
+    if !item.AllowModify && item.ObjectID != in.ObjectID { inventoryError(w, 403, "item does not allow modification"); return }
     if item.ObjectID == in.ObjectID {
         inventoryJSON(w, 200, item)
         return
