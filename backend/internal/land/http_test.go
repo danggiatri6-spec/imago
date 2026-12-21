@@ -67,3 +67,12 @@ func TestParcelJoinRequiresMatchingAboutLandSettings(t *testing.T) {
 	b.MediaURL="https://media.example.test"
 	if _,ok:=mergeAdjacent(a,b);ok { t.Fatal("different media URLs must not merge") }
 }
+
+func TestParcelJoinRequiresIdenticalAccessLists(t *testing.T) {
+	flags:=Flags{AllowBuild:true,AllowFly:true,AllowScripts:true,PublicEntry:true}
+	a:=Parcel{Owner:"owner",Bounds:Bounds{MinX:-16,MaxX:0,MinZ:-16,MaxZ:16},Flags:flags,AccessList:[]AccessEntry{{UserID:"user-1",AccessType:"allow"}}}
+	b:=Parcel{Owner:"owner",Bounds:Bounds{MinX:0,MaxX:16,MinZ:-16,MaxZ:16},Flags:flags,AccessList:[]AccessEntry{}}
+	if _,ok:=mergeAdjacent(a,b);ok { t.Fatal("parcels with different access lists must not merge") }
+	b.AccessList=[]AccessEntry{{UserID:"user-1",AccessType:"allow"}}
+	if _,ok:=mergeAdjacent(a,b);!ok { t.Fatal("identical access lists should allow joining") }
+}
