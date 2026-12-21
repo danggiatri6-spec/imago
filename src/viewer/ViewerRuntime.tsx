@@ -290,31 +290,28 @@ class ViewerErrorBoundary extends Component<{ children: ReactNode }, BoundarySta
 }
 
 function MetricsMonitor({
+  onFrame,
   onMetrics,
 }: {
-  onMetrics: (m: RenderMetrics, avgFrameMs: number) => void;
+  onFrame: (frameMs: number) => void;
+  onMetrics: (m: RenderMetrics) => void;
 }) {
   const { gl } = useThree();
   const frameRef = useRef(0);
-  const accumMsRef = useRef(0);
 
   useFrame((_, delta) => {
-    const clampedMs = Math.min(250, Math.max(1, delta * 1000));
-    accumMsRef.current += clampedMs;
+    const frameMs = delta * 1000;
+    if (Number.isFinite(frameMs) && frameMs > 0) onFrame(frameMs);
+
     frameRef.current += 1;
-    if (frameRef.current >= 30) {
-      const avgFrameMs = accumMsRef.current / frameRef.current;
+    if (frameRef.current >= 15) {
       frameRef.current = 0;
-      accumMsRef.current = 0;
-      onMetrics(
-        {
-          drawCalls: gl.info.render.calls,
-          triangles: gl.info.render.triangles,
-          geometries: gl.info.memory.geometries,
-          textures: gl.info.memory.textures,
-        },
-        avgFrameMs,
-      );
+      onMetrics({
+        drawCalls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+      });
     }
   });
 
@@ -680,6 +677,7 @@ export function ViewerRuntime({
     geometries: 0,
     textures: 0,
   });
+  const [metricsReady, setMetricsReady] = useState(false);
 
   // VRM Avatar & Wardrobe state
 
@@ -4389,9 +4387,10 @@ export function ViewerRuntime({
 
             {showHud && (
               <MetricsMonitor
-                onMetrics={(m, avgFrameMs) => {
+                onFrame={(frameMs) => baselineTrackerRef.current.recordFrameMs(frameMs)}
+                onMetrics={(m) => {
                   setMetrics(m);
-                  baselineTrackerRef.current.recordFrameMs(avgFrameMs);
+                  setMetricsReady(true);
                   const snap = baselineTrackerRef.current.snapshot(
                     m,
                     isMobileLayout ? "mobile" : "desktop",
@@ -7561,10 +7560,12 @@ export function ViewerRuntime({
 
           <div className="viewer-hud-bottom" aria-label="Render performance metrics">
             <span className={budgetStatus.withinBudget ? "metrics-ok" : "metrics-warn"}>
-              {perfBaseline?.avgFps ?? 60} FPS (P95 {perfBaseline?.p95FrameMs ?? 16.7}ms) · DC:{" "}
-              {metrics.drawCalls}/{budget.maxDrawCalls} · Tris:{" "}
-              {metrics.triangles.toLocaleString()} · Tex: {metrics.textures} ·{" "}
-              {qualityPreset.toUpperCase()}
+              {perfBaseline && perfBaseline.sampleCount > 0
+                ? `${perfBaseline.avgFps} FPS (P95 ${perfBaseline.p95FrameMs}ms)`
+                : "FPS — (采集中)"} · DC:{" "}
+              {metricsReady ? `${metrics.drawCalls}/${budget.maxDrawCalls}` : "—"} · Tris:{" "}
+              {metricsReady ? metrics.triangles.toLocaleString() : "—"} · Tex:{" "}
+              {metricsReady ? metrics.textures : "—"} · {qualityPreset.toUpperCase()}
               {reducedMotion ? " · 减弱动态" : ""}
             </span>
           </div>
