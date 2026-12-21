@@ -139,7 +139,7 @@ function formatClock(): string {
 export function MobileTouchOverlay({
   visible,
   mobileInputRef,
-  placeTitle = "WORLD 空间",
+  placeTitle = "WORLD Space",
   spaceTier,
   activePanel,
   voiceLive = false,
@@ -157,7 +157,7 @@ export function MobileTouchOverlay({
   onEnterChatroom,
   onOpenAvatarStudio,
   parcels = [],
-  ownerDisplayName = "访客",
+  ownerDisplayName = "Guest",
   chatroomPolicy,
   onUpdateChatroomPolicy,
   onTeleportLandParcel,
@@ -340,7 +340,7 @@ export function MobileTouchOverlay({
 
   if (!visible) return null;
 
-  const spaceBadge = spaceTier === "chatroom" || spaceTier === "room" ? "🏠 我的房间" : spaceTier === "town" ? "🏙️ Town" : spaceTier === "residential" ? "🏘️ 住宅区" : spaceTier === "sandbox" ? "🧱 Sandbox 1024㎡" : spaceTier === "anna" ? "🏝️ Anna 512㎡" : "🏝️ 私人岛屿";
+  const spaceBadge = spaceTier === "chatroom" || spaceTier === "room" ? `🏠 ${t("My Room")}` : spaceTier === "town" ? "🏙️ Town" : spaceTier === "residential" ? `🏘️ ${t("Residential Area")}` : spaceTier === "sandbox" ? "🧱 Sandbox 1024㎡" : spaceTier === "anna" ? "🏝️ Anna 512㎡" : `🏝️ ${t("Private Island")}`;
 
   const closeAllMenus = () => {
     setMenuState((prev) => ({ ...prev, layer: "closed" }));
@@ -489,13 +489,13 @@ export function MobileTouchOverlay({
       {!videoJoystickOnly && (
       <>
       {/* Layer 0: VRChat Mobile Top-Right Minimal HUD (Search + Menu Tap/Hold) */}
-      <div className="vrc-mob-top-right" aria-label="VRChat Mobile HUD Bar">
+      <div className="vrc-mob-top-right" aria-label={t("Mobile HUD Bar")}>
         <button
           type="button"
           className={activePanel === "search" ? "vrc-mob-pill active" : "vrc-mob-pill"}
           onClick={() => openPanelAndClose("search")}
-          title="搜索世界与地点"
-          aria-label={t("搜索")}
+          title={t("Search worlds and places")}
+          aria-label={t("Search")}
         >
           🔍
         </button>
@@ -527,8 +527,8 @@ export function MobileTouchOverlay({
             }
           }}
           aria-expanded={menuState.layer !== "closed"}
-          aria-label="菜单"
-          title="轻点打开 Quick Menu · 长按呼出 Action 轮盘 / 主菜单"
+          aria-label={t("Menu")}
+          title={t("Tap to open Quick Menu · Long-press for Action Wheel / Main Menu")}
         >
           ☰
         </button>
@@ -536,7 +536,7 @@ export function MobileTouchOverlay({
 
       {/* Long-Press Menu Chooser (Action Menu vs Main Menu) */}
       {menuHoldChooserOpen && !activePanel && (
-        <div className="vrc-mob-hold-chooser" role="menu" aria-label="长按菜单切换">
+        <div className="vrc-mob-hold-chooser" role="menu" aria-label={t("Menu chooser")}>
           <button
             type="button"
             className="vrc-mob-pill active"
@@ -569,26 +569,26 @@ export function MobileTouchOverlay({
 
       {/* Layer 1: VRChat Quick Menu (Widgets + Header + Wings + 6 Tabs + Persistent Mic/SafeMode) */}
       {menuState.layer === "quick-menu" && !activePanel && (
-        <div className="vrc-mob-quick-menu" role="dialog" aria-label="Quick Menu 快捷菜单">
+        <div className="vrc-mob-quick-menu" role="dialog" aria-label={t("Quick Menu")}>
           {/* Active Widgets Banner */}
           {(controlsCfg.safeMode || controlsCfg.earmuffMode || autoWalkActive) && (
             <div className="vrc-mob-widgets">
               {controlsCfg.safeMode && (
                 <div className="vrc-mob-widget-pill warn">
-                  <span>🛡️ Safe Mode 已开启</span>
-                  <button type="button" onClick={handleToggleSafeMode}>关闭</button>
+                  <span>{t("🛡️ Safe Mode is on")}</span>
+                  <button type="button" onClick={handleToggleSafeMode}>{t("Close")}</button>
                 </div>
               )}
               {controlsCfg.earmuffMode && (
                 <div className="vrc-mob-widget-pill">
-                  <span>🎧 耳罩专注模式</span>
-                  <button type="button" onClick={handleToggleEarmuff}>关闭</button>
+                  <span>{t("🎧 Earmuff mode")}</span>
+                  <button type="button" onClick={handleToggleEarmuff}>{t("Close")}</button>
                 </div>
               )}
               {autoWalkActive && (
                 <div className="vrc-mob-widget-pill">
-                  <span>🚶 自动前进中</span>
-                  <button type="button" onClick={() => setAutoWalkActive(false)}>停止</button>
+                  <span>{t("🚶 Auto-walking")}</span>
+                  <button type="button" onClick={() => setAutoWalkActive(false)}>{t("Stop")}</button>
                 </div>
               )}
             </div>
@@ -606,15 +606,15 @@ export function MobileTouchOverlay({
                 type="button"
                 className={menuState.wingsOpen ? "vrc-mob-mini-btn active" : "vrc-mob-mini-btn"}
                 onClick={() => setMenuState((prev) => ({ ...prev, wingsOpen: !prev.wingsOpen }))}
-                title="展开/收起侧翼快捷栏 (Wings)"
+                title={t("Expand/collapse quick shortcuts (Wings)")}
               >
-                {menuState.wingsOpen ? "▾ 侧翼" : "◂ 侧翼"}
+                {menuState.wingsOpen ? `▾ ${t("Wings")}` : `◂ ${t("Wings")}`}
               </button>
               <button
                 type="button"
                 className="vrc-mob-mini-btn"
                 onClick={() => setMenuState((prev) => expandQuickToMain(prev))}
-                title="展开至全屏 Main Menu"
+                title={t("Expand to full-screen Main Menu")}
               >
                 ⤢ 主菜单
               </button>
@@ -626,7 +626,7 @@ export function MobileTouchOverlay({
                     closeAllMenus();
                     onReturnToLobby();
                   }}
-                  title="返回 2D 竖屏大厅"
+                  title={t("Return to 2D portrait lobby")}
                 >
                   🏠 大厅
                 </button>
@@ -639,10 +639,10 @@ export function MobileTouchOverlay({
 
           {/* Collapsible Wings Quick Strip */}
           {menuState.wingsOpen && (
-            <div className="vrc-mob-wings-strip" aria-label="Quick Menu Wings">
-              <button type="button" onClick={() => { onQuickWave(); closeAllMenus(); }}>👋 招手</button>
-              <button type="button" onClick={() => openPanelAndClose("favorites")}>★ 收藏夹</button>
-              <button type="button" onClick={() => openPanelAndClose("chat")}>💬 聊天表情</button>
+            <div className="vrc-mob-wings-strip" aria-label={t("Quick Menu Wings")}>
+              <button type="button" onClick={() => { onQuickWave(); closeAllMenus(); }}>{t("👋 Wave")}</button>
+              <button type="button" onClick={() => openPanelAndClose("favorites")}>{t("★ Favorites")}</button>
+              <button type="button" onClick={() => openPanelAndClose("chat")}>{t("💬 Chat & Expressions")}</button>
               <button
                 type="button"
                 onClick={() => {
@@ -669,7 +669,7 @@ export function MobileTouchOverlay({
                 <div className="vrc-mob-info-card">
                   <div>
                     <strong>{placeTitle}</strong>
-                    <div className="vrc-mob-muted">当前世界 · {spaceBadge} · 在线 {peerCount} 人</div>
+                    <div className="vrc-mob-muted">{t("Current world")} · {spaceBadge} · {peerCount} {t("Online")}</div>
                   </div>
                   <button
                     type="button"
@@ -689,11 +689,11 @@ export function MobileTouchOverlay({
                     onClick={() => setMenuState((prev) => expandQuickToMain(prev, "world-directory"))}
                   >
                     <span>🔥</span>
-                    <small>探索世界</small>
+                    <small>{t("Explore Worlds")}</small>
                   </button>
                   <button type="button" className="vrc-mob-tile" onClick={() => openPanelAndClose("favorites")}>
                     <span>★</span>
-                    <small>收藏世界</small>
+                    <small>{t("Favorite Worlds")}</small>
                   </button>
                   <button
                     type="button"
@@ -704,11 +704,11 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <span>📍</span>
-                    <small>我的地点</small>
+                    <small>{t("My Places")}</small>
                   </button>
                   <button type="button" className="vrc-mob-tile" onClick={() => openPanelAndClose("capture")}>
                     <span>📷</span>
-                    <small>拍照/直播</small>
+                    <small>{t("Photo / Live")}</small>
                   </button>
                   <button
                     type="button"
@@ -723,7 +723,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <span>👁️</span>
-                    <small>视角</small>
+                    <small>{t("Camera")}</small>
                   </button>
                   <button
                     type="button"
@@ -731,7 +731,7 @@ export function MobileTouchOverlay({
                     onClick={() => setMenuState((prev) => openActionRadial(prev))}
                   >
                     <span>🎡</span>
-                    <small>动作轮盘</small>
+                    <small>{t("Action Wheel")}</small>
                   </button>
                 </div>
               </div>
@@ -746,7 +746,7 @@ export function MobileTouchOverlay({
                     onClick={() => onChangeAvatarStyle?.("realistic")}
                   >
                     <span>📷</span>
-                    <small>写实人物</small>
+                    <small>{t("Realistic Avatar")}</small>
                   </button>
                   <button
                     type="button"
@@ -754,7 +754,7 @@ export function MobileTouchOverlay({
                     onClick={() => onChangeAvatarStyle?.("semi-realistic")}
                   >
                     <span>✨</span>
-                    <small>半写实</small>
+                    <small>{t("Semi-realistic")}</small>
                   </button>
                   <button
                     type="button"
@@ -762,7 +762,7 @@ export function MobileTouchOverlay({
                     onClick={() => onChangeAvatarStyle?.("comic")}
                   >
                     <span>🗯️</span>
-                    <small>漫画风</small>
+                    <small>{t("Comic Style")}</small>
                   </button>
                   {onToggleAnimeBeautyFilter && (
                     <button
@@ -771,7 +771,7 @@ export function MobileTouchOverlay({
                       onClick={onToggleAnimeBeautyFilter}
                     >
                       <span>✨</span>
-                      <small>{animeBeautyFilter ? "动漫美颜:开" : "动漫美颜塑形"}</small>
+                      <small>{animeBeautyFilter ? t("Anime Beauty: On") : t("Anime Beauty")}</small>
                     </button>
                   )}
                   <button
@@ -784,7 +784,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <span>🪞</span>
-                    <small>{mirrorMode !== "off" ? "镜子已开" : "个人镜子"}</small>
+                    <small>{mirrorMode !== "off" ? "Mirror is on" : "Personal Mirror"}</small>
                   </button>
                   <button
                     type="button"
@@ -792,7 +792,7 @@ export function MobileTouchOverlay({
                     onClick={() => setMenuState((prev) => openActionRadial({ ...prev, actionSubmenu: "expressions" }))}
                   >
                     <span>💃</span>
-                    <small>表情舞蹈</small>
+                    <small>{t("Expressions & Dance")}</small>
                   </button>
                   <button
                     type="button"
@@ -803,7 +803,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <span>👗</span>
-                    <small>装扮形象</small>
+                    <small>{t("Customize Avatar")}</small>
                   </button>
                 </div>
               </div>
@@ -818,7 +818,7 @@ export function MobileTouchOverlay({
                     onClick={() => openPanelAndClose("chat")}
                   >
                     <span>💬</span>
-                    <small>{voiceLive ? "连麦聊天中" : "聊天与语音"}</small>
+                    <small>{voiceLive ? "Voice chat active" : "Chat & Voice"}</small>
                   </button>
                   <button type="button" className="vrc-mob-tile" onClick={() => openPanelAndClose("space")}>
                     <span>👥</span>
@@ -830,7 +830,7 @@ export function MobileTouchOverlay({
                     onClick={handleToggleSafeMode}
                   >
                     <span>🛡️</span>
-                    <small>{controlsCfg.safeMode ? "安全盾已开" : "安全模式"}</small>
+                    <small>{controlsCfg.safeMode ? "Safety Shield is on" : "Safety Mode"}</small>
                   </button>
                   <button
                     type="button"
@@ -838,7 +838,7 @@ export function MobileTouchOverlay({
                     onClick={handleToggleEarmuff}
                   >
                     <span>🎧</span>
-                    <small>{controlsCfg.earmuffMode ? "耳罩已开" : "耳罩模式"}</small>
+                    <small>{controlsCfg.earmuffMode ? "Earmuff is on" : "Earmuff Mode"}</small>
                   </button>
                 </div>
                 {onEnterPureChat && (
@@ -862,7 +862,7 @@ export function MobileTouchOverlay({
                 <div className="vrc-mob-qm-grid">
                   <button type="button" className="vrc-mob-tile" onClick={() => openPanelAndClose("favorites")}>
                     <span>🎒</span>
-                    <small>随身物品 & 收藏</small>
+                    <small>{t("Inventory & Favorites")}</small>
                   </button>
                   <button
                     type="button"
@@ -870,7 +870,7 @@ export function MobileTouchOverlay({
                     onClick={() => setMenuState((prev) => expandQuickToMain(prev, "wardrobe"))}
                   >
                     <span>👗</span>
-                    <small>服装管理</small>
+                    <small>{t("Wardrobe")}</small>
                   </button>
                   <button
                     type="button"
@@ -878,7 +878,7 @@ export function MobileTouchOverlay({
                     onClick={() => setMenuState((prev) => expandQuickToMain(prev, "marketplace"))}
                   >
                     <span>🛍️</span>
-                    <small>创作者市场</small>
+                    <small>{t("Creator Marketplace")}</small>
                   </button>
                 </div>
               </div>
@@ -887,7 +887,7 @@ export function MobileTouchOverlay({
             {menuState.quickTab === "build" && (
               <div className="vrc-mob-qm-section">
                 <div className="vrc-mob-info-card">
-                  <span>🔨 手机端私人世界建造 · 轻量布局与氛围</span>
+                  <span>{t("🔨 Mobile private-world building · Lightweight layout and ambience")}</span>
                 </div>
                 <div className="vrc-mob-qm-grid">
                   <button
@@ -899,7 +899,7 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <span>🛋️</span>
-                    <small>{topDownActive ? "退出家具摆放" : "摆放移动家具"}</small>
+                    <small>{topDownActive ? "Exit furniture placement" : "Place and move furniture"}</small>
                   </button>
                   <button
                     type="button"
@@ -910,11 +910,11 @@ export function MobileTouchOverlay({
                     }}
                   >
                     <span>⛰️</span>
-                    <small>{landEditActive ? "退出编辑地形" : "编辑地形"}</small>
+                    <small>{landEditActive ? "Exit terrain editing" : "Edit Terrain"}</small>
                   </button>
                   <button type="button" className="vrc-mob-tile" onClick={() => openPanelAndClose("space")}>
                     <span>🔐</span>
-                    <small>私人访问权限</small>
+                    <small>{t("Private Access")}</small>
                   </button>
                   {onOpenCreatorMenu && (
                     <button
@@ -926,7 +926,7 @@ export function MobileTouchOverlay({
                       }}
                     >
                       <span>✨</span>
-                      <small>创造者菜单 (GLB)</small>
+                      <small>{t("Creator Menu (GLB)")}</small>
                     </button>
                   )}
                 </div>
@@ -943,13 +943,13 @@ export function MobileTouchOverlay({
                   style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
                   onClick={() => setSettingsSection((prev) => (prev === "controls" ? null : "controls"))}
                 >
-                  <span>🎮 操控</span>
+                  <span>{t("🎮 Controls")}</span>
                   <span style={{ fontSize: 11, opacity: 0.8 }}>{settingsSection === "controls" ? "▲" : "▼"}</span>
                 </button>
                 {settingsSection === "controls" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "4px 6px 8px", background: "#000000", borderRadius: 10 }}>
                     <label className="vrc-mob-toggle-row">
-                      <span>悬浮随手摇杆（Floating Stick）</span>
+                      <span>{t("Floating thumbstick")}</span>
                       <input
                         type="checkbox"
                         checked={controlsCfg.floatingThumbstick}
@@ -959,7 +959,7 @@ export function MobileTouchOverlay({
                       />
                     </label>
                     <label className="vrc-mob-toggle-row">
-                      <span>双击摇杆自动前进（Auto Walk）</span>
+                      <span>{t("Double-tap thumbstick to auto-walk")}</span>
                       <input
                         type="checkbox"
                         checked={controlsCfg.autoWalkEnabled}
@@ -969,7 +969,7 @@ export function MobileTouchOverlay({
                       />
                     </label>
                     <label className="vrc-mob-toggle-row">
-                      <span>直触交互（Direct Touch）</span>
+                      <span>{t("Direct-touch interaction")}</span>
                       <input
                         type="checkbox"
                         checked={controlsCfg.interactionMode === "direct-touch"}
@@ -992,7 +992,7 @@ export function MobileTouchOverlay({
                   style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
                   onClick={() => setSettingsSection((prev) => (prev === "env" ? null : "env"))}
                 >
-                  <span>🌤️ 环境</span>
+                  <span>{t("🌤️ Environment")}</span>
                   <span style={{ fontSize: 11, opacity: 0.8 }}>{settingsSection === "env" ? "▲" : "▼"}</span>
                 </button>
                 {settingsSection === "env" && (
@@ -1031,10 +1031,10 @@ export function MobileTouchOverlay({
                     {settingsSection === "timer" && (
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, padding: "6px", background: "#000000", borderRadius: 10 }}>
                         {[
-                          { label: "关闭", min: 0 },
-                          { label: "15分钟", min: 15 },
-                          { label: "30分钟", min: 30 },
-                          { label: "60分钟", min: 60 },
+                          { label: "Close", min: 0 },
+                          { label: "15 min", min: 15 },
+                          { label: "30 min", min: 30 },
+                          { label: "60 min", min: 60 },
                         ].map((preset) => {
                           const active =
                             preset.min === 0
@@ -1049,7 +1049,7 @@ export function MobileTouchOverlay({
                               style={{ padding: "8px 4px", fontSize: 12 }}
                               onClick={() => onSetAutoExitMinutes(preset.min)}
                             >
-                              {preset.label}
+                              {t(preset.label)}
                             </button>
                           );
                         })}
@@ -2062,7 +2062,7 @@ export function MobileTouchOverlay({
                   />
                 </label>
                 <label className="vrc-mob-toggle-row">
-                  <span>双击摇杆自动前进（Auto Walk）</span>
+                  <span>{t("Double-tap thumbstick to auto-walk")}</span>
                   <input
                     type="checkbox"
                     checked={controlsCfg.autoWalkEnabled}
