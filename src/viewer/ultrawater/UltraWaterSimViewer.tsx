@@ -979,10 +979,10 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
           }}
         >
           <div>
-            <h2>Ultra-Water WebGL2 初始化失败</h2>
+            <h2>{t("Ultra-Water WebGL2 Initialization Failed")}</h2>
             <p>{initError}</p>
             <button type="button" className="primary" onClick={onBack}>
-              返回发现广场
+              {t("Return to Discovery Plaza")}
             </button>
           </div>
         </div>
@@ -1007,7 +1007,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
             whiteSpace: "nowrap",
           }}
         >
-          {avatarStateText} · 长按屏幕唤出菜单
+          {avatarStateText} · {t("hold the screen to open the menu")}
         </div>
       )}
 
@@ -1073,7 +1073,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
 
           <div style={{ fontSize: 10, color: "#94a3b8", display: "flex", justifyContent: "space-between" }}>
             <span>{avatarStateText}</span>
-            <span>WASD 走入海面 · 5秒自动隐藏</span>
+            <span>{t("WASD to walk into the water · auto-hide after 5s")}</span>
           </div>
 
           {/* Compact View Presets */}
@@ -1133,7 +1133,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
 
           {/* Compact Sliders */}
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10 }}>
-            <span style={{ width: 52, flexShrink: 0, color: "#cbd5e1" }}>风 {windSpeed.toFixed(0)}m/s</span>
+            <span style={{ width: 52, flexShrink: 0, color: "#cbd5e1" }}>{t("Wind")} {windSpeed.toFixed(0)}m/s</span>
             <input
               type="range"
               min={3}
@@ -1151,7 +1151,7 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
           </label>
 
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 10 }}>
-            <span style={{ width: 52, flexShrink: 0, color: "#cbd5e1" }}>日 {sunElev.toFixed(0)}°</span>
+            <span style={{ width: 52, flexShrink: 0, color: "#cbd5e1" }}>{t("Sun")} {sunElev.toFixed(0)}°</span>
             <input
               type="range"
               min={2}
