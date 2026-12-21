@@ -22,6 +22,7 @@ export interface LandParcel {
   id: string;
   name: string;
   owner: string;
+  ownerUserId?: string;
   minX: number;
   maxX: number;
   minZ: number;
@@ -416,6 +417,7 @@ export function snapToSlParcelGrid(value: number): number {
 export function mergeAdjacentParcels(a: LandParcel, b: LandParcel): LandParcel | null {
   const sameRules =
     a.owner === b.owner &&
+    a.ownerUserId === b.ownerUserId &&
     a.forSale === b.forSale &&
     a.price === b.price &&
     a.flags.allowBuild === b.flags.allowBuild &&
