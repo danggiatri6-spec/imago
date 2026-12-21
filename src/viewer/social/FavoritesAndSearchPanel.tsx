@@ -747,7 +747,7 @@ export function FavoritesAndSearchPanel({
               </div>
             </div>
           )}
-        </>
+          </>}
       ) : (
         <>
           {/* Global Search Input for People & Places */}
