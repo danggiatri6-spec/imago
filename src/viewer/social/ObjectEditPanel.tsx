@@ -537,7 +537,7 @@ export function ObjectEditPanel({
         if (!localIds.has(remoteItem.id)) synced.push(remoteItem);
       }
       updateInventory(synced);
-      setInventoryCloudNotice(`Cloud sync complete: ${synced.length} 项。`);
+      setInventoryCloudNotice(`${t("Cloud sync complete:")} ${synced.length} ${t("items")}.`);
     } catch (error) {
       setInventoryCloudNotice(`Cloud sync failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -698,7 +698,7 @@ export function ObjectEditPanel({
         </div>
       )}
 
-      <aside className="avatar-panel" style={SL_PANEL_BG} aria-label={t("Second Life Object編輯選單")}>
+      <aside className="avatar-panel" style={SL_PANEL_BG} aria-label={t("Second Life Object Edit Menu")}>
         {/* Top Window Bar: 5 SL Primary Tools + Environment + Close */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, marginBottom: 6 }}>
           <div style={{ display: "flex", gap: 3 }} role="toolbar" aria-label={t("SL Primary Tools")}>
@@ -791,7 +791,7 @@ export function ObjectEditPanel({
                   onChangeSlGizmoMode("rotate");
                 }}
               />
-              <span>{t("旋轉 (Ctrl)")}</span>
+              <span>{t("Rotate (Ctrl)")}</span>
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
               <input
@@ -803,7 +803,7 @@ export function ObjectEditPanel({
                   onChangeSlGizmoMode("scale");
                 }}
               />
-              <span>{t("伸展 (Ctrl+Shift)")}</span>
+              <span>{t("Stretch (Ctrl+Shift)")}</span>
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
               <input
@@ -871,9 +871,9 @@ export function ObjectEditPanel({
                 onChange={(e) => onChangeSlGizmoSpace(e.target.value as SlGizmoSpace)}
                 style={{ ...SL_DARK_INPUT_STYLE, padding: "2px 4px", fontSize: 10 }}
               >
-                <option value="world">{t("世界")}</option>
-                <option value="local">{t("本地")}</option>
-                <option value="reference">{t("参考网格")}</option>
+                <option value="world">{t("World")}</option>
+                <option value="local">{t("Local")}</option>
+                <option value="reference">{t("Reference Grid")}</option>
               </select>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, marginTop: 2 }}>
@@ -891,7 +891,7 @@ export function ObjectEditPanel({
                 disabled={!item || linkedParts.length === 0 || !onUnlinkAll}
                 onClick={() => onUnlinkAll?.()}
               >
-                取消Link
+                {t("Unlink")}
               </button>
             </div>
           </div>
@@ -901,7 +901,7 @@ export function ObjectEditPanel({
         {(slTool === "create" || !item) && onCreateSlPrim && (
           <div style={{ marginBottom: 8, padding: 6, background: "#252931", border: "1px solid #3f4754", borderRadius: 4 }}>
             <div style={{ fontSize: 10, color: "#93c5fd", fontWeight: 700, marginBottom: 5 }}>
-              {t("✨ 建造基本幾何體 (Create Prim)")}
+              {t("✨ Create Basic Primitive")}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
               {SL_PRIM_CATALOG.map((prim) => (
@@ -1015,43 +1015,43 @@ export function ObjectEditPanel({
                 disabled={!item}
                 onChange={(e) => onUpdate({ name: e.target.value })}
               />
-              <span>{t("描述：")}</span>
+              <span>{t("Description:")}</span>
               <input
                 type="text"
                 style={SL_INPUT_STYLE}
                 value={item?.description ?? ""}
                 disabled={!item}
-                placeholder="Object描述"
+                placeholder={t("Object description")}
                 onChange={(e) => onUpdate({ description: e.target.value })}
               />
-              <span>{t("創造者：")}</span>
+              <span>{t("Creator:")}</span>
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
-              <span>{t("所有人：")}</span>
+              <span>{t("Owner:")}</span>
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
-              <span>{t("群組：")}</span>
+              <span>{t("Group:")}</span>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                 <span style={{ color: "#cbd5e1" }}>{t("InRealm Creators")}</span>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input type="checkbox" checked={shareGroup} disabled={!item} onChange={(e) => onUpdate({ shareGroup: e.target.checked })} />
-                  <span>{t("分享")}</span>
+                  <span>{t("Share")}</span>
                 </label>
               </div>
-              <span>{t("點按以：")}</span>
+              <span>{t("Click action:")}</span>
               <select value={clickAction} disabled={!item} onChange={(e) => onUpdate({ clickAction: e.target.value as NonNullable<PlacedWorldObject["clickAction"]> })} style={SL_DARK_INPUT_STYLE}>
                 <option value="ignore">Ignore</option>
-                <option value="touch">{t("觸碰 (預設)")}</option>
-                <option value="sit">{t("坐下Object")}</option>
-                <option value="buy">{t("購買Object")}</option>
-                <option value="pay">{t("支付Object")}</option>
-                <option value="open">{t("打開Content")}</option>
-                <option value="zoom">縮放至Object</option>
+                <option value="touch">{t("Touch (default)")}</option>
+                <option value="sit">{t("Sit on Object")}</option>
+                <option value="buy">{t("Buy Object")}</option>
+                <option value="pay">{t("Pay for Object")}</option>
+                <option value="open">{t("Open Contents")}</option>
+                <option value="zoom">{t("Zoom to Object")}</option>
               </select>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", borderTop: "1px solid #3f4754", paddingTop: 6 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={forSale} disabled={!item} onChange={(e) => onUpdate({ forSale: e.target.checked })} />
-                <span>{t("出售中：")}</span>
+                <span>{t("For Sale:")}</span>
               </label>
               <span>L$</span>
               <input
@@ -1063,7 +1063,7 @@ export function ObjectEditPanel({
               />
               <label style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
                 <input type="checkbox" checked={showInSearch} disabled={!item} onChange={(e) => onUpdate({ showInSearch: e.target.checked })} />
-                <span>{t("顯示在搜尋中")}</span>
+                <span>{t("Show in Search")}</span>
               </label>
             </div>
             {onOpenCreatorGlbPanel && (
@@ -1073,7 +1073,7 @@ export function ObjectEditPanel({
             )}
 
             <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ color: "#9ca3af" }}>{t("任何人：")}</div>
+              <div style={{ color: "#9ca3af" }}>{t("Anyone:")}</div>
               <div style={{ display: "flex", gap: 14 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input type="checkbox" checked={anyoneMove} disabled={!item} onChange={(e) => onUpdate({ anyoneMove: e.target.checked })} />
@@ -1097,7 +1097,7 @@ export function ObjectEditPanel({
                 <span>Export（OpenSim）</span>
                 <span style={{ color: "#94a3b8", fontSize: 9 }}>0x10000</span>
               </label>
-              <div style={{ color: "#9ca3af", marginTop: 2 }}>{t("下一個所有人：")}</div>
+              <div style={{ color: "#9ca3af", marginTop: 2 }}>{t("Next Owner:")}</div>
               <div style={{ display: "flex", gap: 12 }}>
                 <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   <input
@@ -1124,7 +1124,7 @@ export function ObjectEditPanel({
                     disabled={!item}
                     onChange={(e) => onUpdate({ perms: { ...perms, transfer: e.target.checked } })}
                   />
-                  <span>{t("轉移")}</span>
+                  <span>{t("Transfer")}</span>
                 </label>
               </div>
             </div>
@@ -1138,19 +1138,19 @@ export function ObjectEditPanel({
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item?.locked)} disabled={!item} onChange={(e) => onUpdate({ locked: e.target.checked })} />
-                <span>{t("已鎖住")}</span>
+                <span>{t("Locked")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={isPhysical} disabled={!item} onChange={(e) => onUpdate({ isPhysical: e.target.checked })} />
-                <span>{t("物理性")}</span>
+                <span>{t("Physical")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={isTemporary} disabled={!item} onChange={(e) => onUpdate({ isTemporary: e.target.checked })} />
-                <span>{t("暫時性")}</span>
+                <span>{t("Temporary")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item && item.walkable === false)} disabled={!item} onChange={(e) => onUpdate({ walkable: !e.target.checked })} />
-                <span>{t("幻影性")}</span>
+                <span>{t("Phantom")}</span>
               </label>
 
               {/* Position (m) */}
@@ -1318,7 +1318,7 @@ export function ObjectEditPanel({
                 disabled={!item}
                 onChange={(e) => onUpdate({ lightIntensity: e.target.checked ? Math.max(1.2, item?.lightIntensity ?? 1.2) : 0 })}
               />
-              <strong>{t("💡 光源 (Point Light)")}</strong>
+              <strong>{t("💡 Light Source (Point Light)")}</strong>
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "72px 1fr", gap: 6, alignItems: "center" }}>
               <span>Light Color</span>
@@ -1355,14 +1355,14 @@ export function ObjectEditPanel({
                 onChange={(e) => onUpdate({ walkable: e.target.value !== "none" })}
                 style={SL_DARK_INPUT_STYLE}
               >
-                <option value="prim">{t("基本幾何體 (Prim)")}</option>
-                <option value="hull">{t("凸包 (Convex Hull)")}</option>
-                <option value="none">{t("無碰撞 (None)")}</option>
+                <option value="prim">{t("Primitive")}</option>
+                <option value="hull">{t("Convex Hull")}</option>
+                <option value="none">{t("No Collision")}</option>
               </select>
             </div>
             {editLinkedMode && linkedParts.length > 0 && (
               <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6 }}>
-                <div style={{ fontWeight: 700, marginBottom: 4 }}>已Link子零件 ({linkedParts.length})</div>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>{t("Linked Child Parts")} ({linkedParts.length})</div>
                 {linkedParts.map((pt) => (
                   <div key={pt.partId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 }}>
                     <button
@@ -1556,7 +1556,7 @@ export function ObjectEditPanel({
                     const faceIndex = item.selectedFaceIndex!;
                     onUpdate({ mediaFaces: { ...(item.mediaFaces ?? {}), [faceIndex]: { url: parsed.href, autoplay: true, muted: true } } });
                   } catch {
-                    window.alert("媒体地址必须是有效的 HTTPS URL。");
+                    window.alert(t("Media URL must be a valid HTTPS URL."));
                   }
                 }}>Set Media URL</button>
                 <button type="button" style={SL_BTN_STYLE} onClick={() => {
@@ -1573,7 +1573,7 @@ export function ObjectEditPanel({
             {item && selectFaceMode && Number.isInteger(item.selectedFaceIndex) && (
               <div style={{ display: "flex", gap: 4, borderTop: "1px solid #3f4754", paddingTop: 6 }}>
                 <button type="button" style={SL_BTN_STYLE} onClick={() => setFaceMaterialClipboard({ ...baseMatLayers, ...(item.selectedFaceMaterials?.[item.selectedFaceIndex!] ?? {}) })}>
-                  Duplicate此面Texture
+                  {t("Duplicate This Face Texture")}
                 </button>
                 <button
                   type="button"
@@ -1662,7 +1662,7 @@ export function ObjectEditPanel({
               </div>
             )}
 
-            {/* UV Mapping Section: Mapping Mode / 水平重複 / 垂直重複 / Rotation / 偏移 */}
+            {/* UV Mapping Section: Mapping Mode / Horizontal Repeat / Vertical Repeat / Rotation / 偏移 */}
             <div style={{ borderTop: "1px solid #3f4754", paddingTop: 6, display: "grid", gridTemplateColumns: "92px 1fr", gap: 5, alignItems: "center" }}>
               <span>Mapping Mode</span>
               <select
@@ -1670,10 +1670,10 @@ export function ObjectEditPanel({
                 onChange={(e) => updateMatLayer({ mappingType: e.target.value as "default" | "planar" })}
                 style={SL_DARK_INPUT_STYLE}
               >
-                <option value="default">{t("預設")}</option>
-                <option value="planar">{t("平面 (Planar)")}</option>
+                <option value="default">{t("Default")}</option>
+                <option value="planar">{t("Planar")}</option>
               </select>
-              <span>{t("水平重複 (U)")}</span>
+              <span>{t("Horizontal Repeat (U)")}</span>
               <input
                 type="number"
                 step={0.1}
@@ -1682,7 +1682,7 @@ export function ObjectEditPanel({
                 value={(matLayers.repeatU ?? matLayers.repeat ?? 1).toFixed(2)}
                 onChange={(e) => { const v = Math.max(0.1, Number(e.target.value) || 1); updateMatLayer({ repeatU: v, repeat: v }); }}
               />
-              <span>{t("垂直重複 (V)")}</span>
+              <span>{t("Vertical Repeat (V)")}</span>
               <input
                 type="number"
                 step={0.1}
@@ -1737,7 +1737,7 @@ export function ObjectEditPanel({
                 </div>
               </div>
               <div style={{ color: "#9ca3af", fontSize: 10, marginBottom: 8 }}>Scripts and Notecards transferred to your account but not yet placed in an object appear here. Select an item to add it to the selected object.</div>
-              {inventoryCloudNotice && <div role="status" style={{ color: (inventoryCloudNotice.toLowerCase().includes("failed") || inventoryCloudNotice.toLowerCase().includes("error") || inventoryCloudNotice.includes("失败")) ? "#fca5a5" : "#86efac", fontSize: 10, marginBottom: 8, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
+              {inventoryCloudNotice && <div role="status" style={{ color: (inventoryCloudNotice.toLowerCase().includes("failed") || inventoryCloudNotice.toLowerCase().includes("error") || (inventoryCloudNotice.toLowerCase().includes("failed") || inventoryCloudNotice.toLowerCase().includes("error") || inventoryCloudNotice.includes("失败"))) ? "#fca5a5" : "#86efac", fontSize: 10, marginBottom: 8, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
               {accountInventoryLoading ? <div role="status" style={{ padding: 16, color: "#cbd5e1" }}>Loading account inventory…</div> : accountInventoryItems.length === 0 ? <div style={{ padding: 16, color: "#9ca3af", textAlign: "center" }}>Account inventory is empty.</div> : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   {accountInventoryItems.map((entry) => (
@@ -1746,7 +1746,7 @@ export function ObjectEditPanel({
                         <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.kind === "script" ? "📜" : "📝"} {entry.name}</div>
                         <div style={{ color: "#9ca3af", fontSize: 9 }}>{entry.kind === "script" ? (entry.language ?? "lsl").toUpperCase() : "Notecard"} · {entry.permissions?.modify === false ? "Read-only" : "Editable"} · {entry.permissions?.copy === false ? "No Copy" : "Copyable"}</div>
                       </div>
-                      <button type="button" style={SL_BTN_STYLE} disabled={!item || !canModifyObjectInventory || inventoryCloudSyncing} onClick={() => void attachAccountItemToObject(entry)}>放入当前物体</button>
+                      <button type="button" style={SL_BTN_STYLE} disabled={!item || !canModifyObjectInventory || inventoryCloudSyncing} onClick={() => void attachAccountItemToObject(entry)}>{t("Add to Selected Object")}</button>
                     </div>
                   ))}
                 </div>
@@ -1762,7 +1762,7 @@ export function ObjectEditPanel({
               <button type="button" style={SL_BTN_STYLE} disabled={!item || !canModifyObjectInventory} onClick={() => addInventoryItem("notecard")}>＋ New Notecard</button>
               <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={!copyableInventoryItems.length} onClick={downloadInventoryProject}>⇩ Explore in IDE · Export Project ZIP</button>
               <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={!item || !canModifyObjectInventory || inventoryCloudSyncing} onClick={() => void syncInventoryToCloud()}>{inventoryCloudSyncing ? "Syncing…" : "☁ Sync Object Contents to Cloud"}</button>
-              <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={inventoryCloudSyncing} onClick={() => void openAccountInventory()}>📦 My Account Inventory（接收物品）</button>
+              <button type="button" style={{ ...SL_BTN_STYLE, gridColumn: "1 / -1" }} disabled={inventoryCloudSyncing} onClick={() => void openAccountInventory()}>{t("📦 My Account Inventory (Received Items)")}</button>
               {inventoryCloudNotice && <div role="status" style={{ gridColumn: "1 / -1", color: inventoryCloudNotice.startsWith(t("Cloud sync complete:")) ? "#86efac" : "#fca5a5", fontSize: 9, overflowWrap: "anywhere" }}>{inventoryCloudNotice}</div>}
             </div>
             <input type="text" style={SL_INPUT_STYLE} placeholder="Filter items by name or type…" value={contentFilter} onChange={(e) => setContentFilter(e.target.value)} />
@@ -1830,7 +1830,7 @@ export function ObjectEditPanel({
                           }}>↻ Reset</button>
                           <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.permissions?.copy === false} onClick={downloadSelectedScript}>Download Source</button>
                         </div>
-                        <div style={{ color: "#fbbf24", fontSize: 9, lineHeight: 1.4 }}>脚本内容保存在物体中。当前仅 LSL 接入内置解释器；Lua 与 Mono/C# Editable和导出，执行引擎尚未接入。IDE 导出会下载对应源文件。</div>
+                        <div style={{ color: "#fbbf24", fontSize: 9, lineHeight: 1.4 }}>{t("Scripts are stored inside the object. Only LSL is connected to the built-in interpreter; Lua and Mono/C# can be edited and exported, but their execution engines are not connected yet. IDE export downloads the corresponding source files.")}</div>
                       </>
                     ) : (
                       <textarea aria-label="Notecard Content" disabled={!canModifyObjectInventory || !canEditSelectedInventory} value={selectedInventoryItem.body ?? ""} onChange={(e) => updateSelectedInventory({ body: e.target.value })} placeholder="Edit Notecard here…" style={{ ...SL_DARK_INPUT_STYLE, minHeight: 190, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
