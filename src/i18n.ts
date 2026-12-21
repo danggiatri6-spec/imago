@@ -1862,6 +1862,12 @@ const translations: Record<string, string> = {
   "Base Preset": "基础预设",
   "Tile Scale: ": "平铺倍率 (Tile Scale)：",
   "Updated layer": "已更新第",
+  "🌐 Exit Panorama (Return to Follow)": "🌐 退出全景模式（返回跟随）",
+  "🌐 Enable 360° Panorama View": "🌐 开启 360° 全景环视模式",
+  "✅ Imported": "已导入",
+  "SL objects": "个 SL 物体",
+  "Second Life objects": "个 Second Life 物体",
+  "Model name (optional, e.g. Modern Sofa": "模型名称（可选，如 现代沙发",
 };
 
 export function loadAppLanguage(): AppLanguage {
