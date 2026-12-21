@@ -1501,8 +1501,6 @@ export function ViewerRuntime({
       try {
         const asset = resolveSharedEnvironment(raw, regionSharedEnvironment);
         if (!asset) return;
-        const now = new Date();
-        const minute = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
         setEnvSettings((prev) => ({ ...prev, ...asset.sky, ...asset.water, ...interpolateDayCycle(asset.dayCycle, minute) }));
       } catch {
         // Invalid/legacy Parcel metadata must not interrupt the local environment.
