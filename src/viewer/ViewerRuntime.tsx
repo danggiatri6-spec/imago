@@ -5572,16 +5572,16 @@ export function ViewerRuntime({
             terrainSize={activeTerrainSize}
             initialPreset="archipelago"
             initialOceanEnabled
-            onSave={(studioHeights, studioResolution, seaLevel) => {
+            onSave={(studioHeights, studioResolution, seaLevel, generation) => {
               const liveHeights = resampleTerrainHeightfield(studioHeights, studioResolution, TERRAIN_RESOLUTION);
               heightsRef.current = liveHeights;
               baseHeightsRef.current = new Float32Array(liveHeights);
-              setTerrainPreset("archipelago");
-              setTerrainSeed(20261221);
+              setTerrainPreset(generation?.preset ?? "archipelago");
+              setTerrainSeed(generation?.seed ?? 20261221);
               setTerrainRevision((revision) => revision + 1);
               setEnvSettings((prev) => ({ ...prev, waterLevelY: seaLevel }));
               setInteractionNotice(
-                "已应用程序化群岛地形：512×512 生成高度图已保存，并重采样到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
+                "已应用程序化地形：" + (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) + " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) + "山脉；512×512 高度图已保存，并重采样到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
               );
             }}
           />
