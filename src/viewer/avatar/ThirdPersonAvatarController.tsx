@@ -45,7 +45,7 @@ export interface ThirdPersonAvatarControllerProps {
   onVrmaStateChange?: (state: AssetLoadState, clipName?: string, error?: string) => void;
 }
 
-type InputFlags = Record<Exclude<MovementAction, "interact" | "flyUp" | "flyDown" | "toggleFly">, boolean>;
+type InputFlags = Record<Exclude<MovementAction, "interact" | "toggleFly">, boolean>;
 
 function createEmptyInput(): InputFlags {
   return {
@@ -56,6 +56,8 @@ function createEmptyInput(): InputFlags {
     turnLeft: false,
     turnRight: false,
     sprint: false,
+    flyUp: false,
+    flyDown: false,
   };
 }
 
