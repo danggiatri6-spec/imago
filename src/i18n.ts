@@ -1557,6 +1557,9 @@ const translations: Record<string, string> = {
   "Elevation Blend Thresholds": "高度渐变融合阈值 (Elevation Ranges)",
   "Blend Width": "层间渐变融合宽度 (Blend)",
   "4m × 4m Parcel Boundaries": "4m×4m 地块边界线",
+  "Open Advanced Land Editor (Procedural Archipelago": "打开高级土地编辑器（程序化群岛）",
+  "SL 4-Layer Elevation-Based Ground Textures": "SL 4层高度自定义贴图 (Ground Textures)",
+  "🌊 Global Ocean": "🌊 全局海面 (Global Ocean)",
 };
 
 export function loadAppLanguage(): AppLanguage {
