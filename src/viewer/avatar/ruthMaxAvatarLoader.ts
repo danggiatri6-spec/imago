@@ -894,6 +894,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   }
   const slBoneMap = indexSlBentoBones(root);
   attachMissingSlBentoBones(slBoneMap, scaleH);
+  const dualUv = attachSLDualUvSystem(root, { isProceduralBody: true });
 
   return {
     root,
@@ -916,8 +917,9 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     skinMaterials: [skinMat],
     outfitMaterials: [topMat, bottomMat],
     accentMaterials: [accentMat],
-    dualUv: attachSLDualUvSystem(root, { isProceduralBody: true }),
+    dualUv,
     dispose: () => {
+      dualUv.dispose();
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
