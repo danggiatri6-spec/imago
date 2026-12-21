@@ -235,6 +235,8 @@ export function SlCameraController({
   const followPitchRef = useRef(0.14);
   const followOrbitYawOffsetRef = useRef(0);
   const draggingLookRef = useRef(false);
+  const dragModeRef = useRef<"orbit" | "rotate" | "pan" | "look">("look");
+  const cameraPanRef = useRef(new THREE.Vector3());
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const raycasterRef = useRef(new THREE.Raycaster());
   const occlusionRaycasterRef = useRef(new THREE.Raycaster());
