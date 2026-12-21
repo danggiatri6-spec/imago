@@ -90,11 +90,22 @@ describe("favorites and people/places search", () => {
   it("provides SL prim catalog and preserves world transforms when linking and unlinking parts", () => {
     expect(SL_PRIM_CATALOG.map((c) => c.shape)).toEqual([
       "box",
-      "sphere",
       "cylinder",
-      "cone",
-      "torus",
       "prism",
+      "pyramid",
+      "tetrahedron",
+      "sphere",
+      "hemi-sphere",
+      "hemi-cylinder",
+      "hemi-cone",
+      "hemi-pyramid",
+      "tube",
+      "ring",
+      "torus",
+      "tree",
+      "grass",
+      "sculpt",
+      "cone",
     ]);
 
     const root: PlacedWorldObject = {
@@ -103,6 +114,7 @@ describe("favorites and people/places search", () => {
       name: "方块",
       objectKind: "sl-prim",
       slPrimShape: "box",
+      slPrimParams: { pathCutBegin: 0.1 },
       accentHex: "#e2e8f0",
       x: 10,
       y: 2,
@@ -115,6 +127,7 @@ describe("favorites and people/places search", () => {
       name: "圆球",
       objectKind: "sl-prim",
       slPrimShape: "sphere",
+      slPrimParams: { hollow: 35, hollowShape: "square" },
       accentHex: "#7dd3fc",
       x: 13,
       y: 4,
@@ -124,6 +137,8 @@ describe("favorites and people/places search", () => {
 
     const linked = linkObjectsIntoRoot(root, [child]);
     expect(linked.linkedParts).toHaveLength(1);
+    expect(linked.linkedParts![0]!.slPrimParams?.hollow).toBe(35);
+    expect(linked.slPrimParams?.pathCutBegin).toBe(0.1);
     expect(linked.linkedParts![0]!.localX).toBeCloseTo(3, 2);
     expect(linked.linkedParts![0]!.localY).toBeCloseTo(2, 2);
 
@@ -131,6 +146,7 @@ describe("favorites and people/places search", () => {
     expect(singleUnlink.updatedRoot.linkedParts).toBeUndefined();
     expect(singleUnlink.detachedObject?.x).toBeCloseTo(13, 2);
     expect(singleUnlink.detachedObject?.y).toBeCloseTo(4, 2);
+    expect(singleUnlink.detachedObject?.slPrimParams?.hollow).toBe(35);
 
     const allUnlink = unlinkAllParts(linked);
     expect(allUnlink.updatedRoot.linkedParts).toBeUndefined();
