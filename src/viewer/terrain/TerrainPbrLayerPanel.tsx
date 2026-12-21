@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { t } from "../../i18n";
 import {
   DEFAULT_TERRAIN_LAYERS,
   TERRAIN_TEXTURE_PRESETS,
@@ -12,11 +13,11 @@ export const TERRAIN_PBR_SAVE_EVENT = "inrealm:terrain-pbr-save";
 type PbrSlotKey = "customUrl" | "normalUrl" | "roughnessUrl" | "aoUrl" | "metallicUrl";
 
 const PBR_SLOTS: Array<{ key: PbrSlotKey; label: string; hint: string }> = [
-  { key: "customUrl", label: "Albedo", hint: "漫反射颜色" },
-  { key: "normalUrl", label: "Normal", hint: "法线贴图" },
-  { key: "roughnessUrl", label: "Roughness", hint: "粗糙度" },
-  { key: "aoUrl", label: "AO", hint: "环境遮蔽" },
-  { key: "metallicUrl", label: "Metallic", hint: "金属度" },
+  { key: "customUrl", label: "Albedo", hint: "Diffuse color" },
+  { key: "normalUrl", label: "Normal", hint: "Normal map" },
+  { key: "roughnessUrl", label: "Roughness", hint: "Roughness" },
+  { key: "aoUrl", label: "AO", hint: "Ambient occlusion" },
+  { key: "metallicUrl", label: "Metallic", hint: "Metallic" },
 ];
 
 export function loadSavedTerrainPbrLayers(simId: string): TerrainTextureLayer[] {
@@ -53,7 +54,7 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
       window.localStorage.setItem(`${TERRAIN_PBR_STORAGE_PREFIX}${simId}`, JSON.stringify(next));
       window.dispatchEvent(new CustomEvent(TERRAIN_PBR_SAVE_EVENT, { detail: { simId, layers: next } }));
     } catch {
-      setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
+      setNotice("Texture is large; changes are active for this session, but browser storage is full.");
       window.dispatchEvent(new CustomEvent(TERRAIN_PBR_SAVE_EVENT, { detail: { simId, layers: next } }));
     }
   };
@@ -68,14 +69,14 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
         idx === activeLayerIdx ? { ...layer, [slot]: reader.result as string } : layer,
       );
       persist(next);
-      setNotice(`已更新第 ${activeLayerIdx + 1} 层 ${PBR_SLOTS.find((s) => s.key === slot)?.label} 贴图`);
+      setNotice(`${t("Updated layer")} ${activeLayerIdx + 1} ${PBR_SLOTS.find((s) => s.key === slot)?.label} ${t("texture")}`);
     };
     reader.readAsDataURL(file);
   };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <strong style={{ fontSize: 13 }}>PBR 地形材质贴图（4 层）</strong>
+      <strong style={{ fontSize: 13 }}>{t("PBR Terrain Material Maps (4 Layers)")}</strong>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
         {([0, 1, 2, 3] as const).map((idx) => (
           <button
@@ -85,15 +86,15 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
             style={{ fontSize: 11, padding: "5px 4px" }}
             onClick={() => setActiveLayerIdx(idx)}
           >
-            层 {idx + 1}
+            {t("Layer")} {idx + 1}
           </button>
         ))}
       </div>
 
-      <div style={{ fontSize: 11, color: "#94a3b8" }}>{activeLayer.name}</div>
+      <div style={{ fontSize: 11, color: "#94a3b8" }}>{t(activeLayer.name)}</div>
 
       <label style={{ fontSize: 11, display: "flex", flexDirection: "column", gap: 4 }}>
-        基础预设
+        {t("Base Preset")}
         <select
           className="filter"
           style={{ fontSize: 11, padding: "5px 8px" }}
@@ -109,14 +110,14 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
         >
           {TERRAIN_TEXTURE_PRESETS.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.label}
+              {t(p.label)}
             </option>
           ))}
         </select>
       </label>
 
       <label style={{ fontSize: 11 }}>
-        平铺倍率 (Tile Scale)：{activeLayer.tileScale.toFixed(2)}
+        {t("Tile Scale")}: {activeLayer.tileScale.toFixed(2)}
         <input
           type="range"
           min={0.04}
@@ -170,7 +171,7 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 11, fontWeight: 600, color: "#f8fafc" }}>{slot.label}</div>
-                <div style={{ fontSize: 10, color: "#94a3b8" }}>{slot.hint}</div>
+                <div style={{ fontSize: 10, color: "#94a3b8" }}>{t(slot.hint)}</div>
               </div>
               <button
                 type="button"
