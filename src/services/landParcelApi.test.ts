@@ -44,7 +44,7 @@ describe("land parcel API", () => {
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => list });
     const options = { baseUrl: "https://api.example.test", fetchImpl: fetchMock as unknown as typeof fetch };
     await bootstrapSpaceParcels(spaceId, 32, [parcel], options);
-    await updateSpaceParcel(spaceId, parcel.id, { name: "Renamed" }, options);
+    await updateSpaceParcel(spaceId, parcel.id, { name: "Renamed", autoReturnMinutes: 60, mediaUrl: "https://media.example.test", musicUrl: "https://stream.example.test" }, options);
     await subdivideSpaceParcel(spaceId, parcel.id, options);
     await joinSpaceParcels(spaceId, parcel.id, "123e4567-e89b-42d3-a456-426614174002", options);
     expect(fetchMock.mock.calls.map(call => (call[1] as RequestInit).method)).toEqual(["POST", "PATCH", "POST", "POST"]);
