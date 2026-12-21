@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  canManageScene,
   createCustomSim,
   deleteCustomSim,
   loadCustomSims,
@@ -11,6 +12,13 @@ import {
 } from "./localAuthStore";
 
 describe("customSimsStore", () => {
+  it("grants land editing to the scene owner and admins, but not unrelated players", () => {
+    const scene = { createdByUserId: "land-owner-42" };
+    expect(canManageScene(scene, "land-owner-42", "member")).toBe(true);
+    expect(canManageScene(scene, "visitor-7", "member")).toBe(false);
+    expect(canManageScene(scene, "admin-1", "admin")).toBe(true);
+    expect(canManageScene(scene, "super-admin-1", "super_admin")).toBe(true);
+  });
   let store: Map<string, string>;
 
   beforeEach(() => {
