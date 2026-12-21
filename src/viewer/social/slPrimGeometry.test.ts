@@ -1,11 +1,34 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { buildParametricPrimGeometry } from "./slPrimGeometry";
+import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
 
 function bounds(geometry: THREE.BufferGeometry) {
   geometry.computeBoundingBox();
   return geometry.boundingBox!;
 }
+
+describe("buildSculptGridIndices", () => {
+  it("keeps plane topology open on both axes", () => {
+    const indices = buildSculptGridIndices(4, 3, "plane");
+    expect(indices).toHaveLength((4 - 1) * (3 - 1) * 6);
+    expect(Math.max(...indices)).toBe(11);
+  });
+
+  it("wraps longitude for sphere and cylinder topology", () => {
+    const plane = buildSculptGridIndices(4, 3, "plane");
+    const sphere = buildSculptGridIndices(4, 3, "sphere");
+    expect(sphere).toHaveLength(4 * (3 - 1) * 6);
+    expect(sphere.length).toBeGreaterThan(plane.length);
+    expect(sphere).toContain(3);
+    expect(sphere).toContain(0);
+  });
+
+  it("wraps both axes for torus topology", () => {
+    const indices = buildSculptGridIndices(4, 3, "torus");
+    expect(indices).toHaveLength(4 * 3 * 6);
+    expect(indices.every((index) => index >= 0 && index < 12)).toBe(true);
+  });
+});
 
 describe("buildParametricPrimGeometry", () => {
   it("builds all supported primitive presets with finite vertices", () => {
