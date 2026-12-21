@@ -503,12 +503,12 @@ export function BottomLeftChatBar({
     const pushVoiceMessage = (audioUrl?: string) => {
       if (!activeThread) return;
       const transcript =
-        speechTranscriptRef.current || `（语音消息 ${dur} 秒，已支持转文字）`;
+        speechTranscriptRef.current || `${t("Voice message")} ${dur}s (${t("transcription available")})`;
       const msg: ImMessageItem = {
         id: `im-v-${Date.now()}`,
         sender: "Me",
         isSelf: true,
-        text: `语音消息 0:${String(dur).padStart(2, "0")}`,
+        text: `${t("Voice message")} 0:${String(dur).padStart(2, "0")}`,
         time: "Just now",
         attachmentType: "voice",
         durationSec: dur,
@@ -924,7 +924,7 @@ export function BottomLeftChatBar({
                         cursor: "pointer",
                       }}
                     >
-                      发送
+                      {t("Send")}
                     </button>
                   </>
                 ) : (
@@ -1047,7 +1047,7 @@ export function BottomLeftChatBar({
                             cursor: "pointer",
                           }}
                         >
-                          清除
+                          {t("Clear")}
                         </button>
                       )}
                     </div>
@@ -1243,7 +1243,7 @@ export function BottomLeftChatBar({
                                     flexShrink: 0,
                                   }}
                                 >
-                                  档案
+                                  {t("Profile")}
                                 </button>
                               </div>
                             );
@@ -1448,7 +1448,7 @@ export function BottomLeftChatBar({
 
                 {tab === "friends" && q && filteredFriends.length === 0 && filteredAiRoles.length === 0 && (
                   <div style={{ fontSize: 11, color: "#94a3b8", textAlign: "center", padding: "10px 0" }}>
-                    未找到匹配“{friendSearchQuery.trim()}”的人
+                    {t("No matching friend found for")} “{friendSearchQuery.trim()}”
                   </div>
                 )}
               </div>
@@ -1472,7 +1472,7 @@ export function BottomLeftChatBar({
               }}
             >
               <span>
-                📞 与 {liveCallFriendName} 连麦中 · {String(Math.floor(liveCallSec / 60)).padStart(2, "0")}:
+                📞 {t("In voice chat with")} {liveCallFriendName} · {String(Math.floor(liveCallSec / 60)).padStart(2, "0")}:
                 {String(liveCallSec % 60).padStart(2, "0")}
               </span>
               <button
@@ -1492,7 +1492,7 @@ export function BottomLeftChatBar({
                   cursor: "pointer",
                 }}
               >
-                挂断
+                {t("Hang Up")}
               </button>
             </div>
           )}
@@ -1542,7 +1542,7 @@ export function BottomLeftChatBar({
                               cursor: "pointer",
                             }}
                           >
-                            ▶️ 语音 {m.durationSec ?? 3}″
+                            ▶️ {t("Voice")} {m.durationSec ?? 3}″
                           </button>
                           <button
                             type="button"
@@ -1617,7 +1617,7 @@ export function BottomLeftChatBar({
                         cursor: "pointer",
                       }}
                     >
-                      发送
+                      {t("Send")}
                     </button>
                   </>
                 ) : (
