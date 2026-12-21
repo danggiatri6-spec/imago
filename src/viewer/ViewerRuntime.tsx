@@ -299,19 +299,32 @@ function MetricsMonitor({
   const { gl } = useThree();
   const frameRef = useRef(0);
 
+  useEffect(() => {
+    // Three.js resets renderer.info after every render by default. Keep counters across
+    // the sampling window, then reset them after publishing the averaged frame metrics.
+    const previousAutoReset = gl.info.autoReset;
+    gl.info.autoReset = false;
+    return () => {
+      gl.info.autoReset = previousAutoReset;
+      gl.info.reset();
+    };
+  }, [gl]);
+
   useFrame((_, delta) => {
     const frameMs = delta * 1000;
     if (Number.isFinite(frameMs) && frameMs > 0) onFrame(frameMs);
 
     frameRef.current += 1;
     if (frameRef.current >= 15) {
-      frameRef.current = 0;
+      const sampledFrames = frameRef.current;
       onMetrics({
-        drawCalls: gl.info.render.calls,
-        triangles: gl.info.render.triangles,
+        drawCalls: Math.round(gl.info.render.calls / sampledFrames),
+        triangles: Math.round(gl.info.render.triangles / sampledFrames),
         geometries: gl.info.memory.geometries,
         textures: gl.info.memory.textures,
       });
+      gl.info.reset();
+      frameRef.current = 0;
     }
   });
 
