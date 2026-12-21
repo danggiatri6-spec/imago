@@ -2,7 +2,7 @@ name: Imago Backend CI
 
 on:
   push:
-    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools]
+    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools, feat/sl-default-avatar-behavior]
     paths:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
