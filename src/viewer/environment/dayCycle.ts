@@ -131,3 +131,26 @@ export function parseEepAsset(value: unknown): EepEnvironmentAsset {
     dayCycle: validateDayCycle(asset.dayCycle),
   };
 }
+
+
+/**
+ * Resolve the effective shared environment for a location.
+ * The backend stores an empty JSON object when a Parcel has no override;
+ * that must inherit the Region environment rather than shadow it.
+ */
+export function resolveSharedEnvironment(
+  parcelEnvironment: unknown,
+  regionEnvironment: EepEnvironmentAsset | null,
+): EepEnvironmentAsset | null {
+  if (parcelEnvironment && typeof parcelEnvironment === "object" && !Array.isArray(parcelEnvironment)) {
+    const candidate = parcelEnvironment as Partial<EepEnvironmentAsset>;
+    if (candidate.format === "imago-eep" && candidate.version === 1) {
+      try {
+        return parseEepAsset(parcelEnvironment);
+      } catch {
+        // An invalid Parcel override must not hide a valid Region environment.
+      }
+    }
+  }
+  return regionEnvironment;
+}
