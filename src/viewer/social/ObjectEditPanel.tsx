@@ -911,7 +911,7 @@ export function ObjectEditPanel({
                   style={{ ...SL_BTN_STYLE, fontSize: 10, padding: "4px 2px" }}
                   onClick={() => onCreateSlPrim(prim.shape)}
                 >
-                  {prim.icon} {prim.label.split(" ")[0]}
+                  {prim.icon} {t(prim.label.split(" ")[0])}
                 </button>
               ))}
             </div>
@@ -924,7 +924,7 @@ export function ObjectEditPanel({
                     style={{ ...SL_BTN_STYLE, fontSize: 10, padding: "4px 2px" }}
                     onClick={() => onCreateLightObject(lt.kind)}
                   >
-                    {lt.icon} {lt.label}
+                    {lt.icon} {t(lt.label)}
                   </button>
                 ))}
               </div>
