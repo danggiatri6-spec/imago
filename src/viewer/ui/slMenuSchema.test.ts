@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { getPieMoreSectors, getPieSectors } from "./slMenuSchema";
+
+describe("context-aware SL pie menus", () => {
+  it("keeps object inventory and export commands in the object More submenu", () => {
+    const ids = getPieMoreSectors("object").map((item) => item.id);
+    expect(ids).toContain("hud");
+    expect(ids).toContain("takeCopy");
+    expect(ids).toContain("returnObject");
+    expect(ids).toContain("saveBackup");
+    expect(ids).toContain("saveCollada");
+    expect(ids).toContain("dumpXml");
+    expect(ids).not.toContain("derender");
+    expect(ids).not.toContain("eject");
+  });
+
+  it("provides avatar safety actions without object inventory operations", () => {
+    const ids = getPieMoreSectors("avatar_other").map((item) => item.id);
+    expect(ids).toContain("derender");
+    expect(ids).toContain("blacklist");
+    expect(ids).toContain("freeze");
+    expect(ids).toContain("eject");
+    expect(ids).not.toContain("hud");
+    expect(ids).not.toContain("takeCopy");
+  });
+
+  it("provides attachment maintenance actions separately from the self avatar menu", () => {
+    const attachmentIds = getPieMoreSectors("attachment_self").map((item) => item.id);
+    expect(attachmentIds).toContain("textureRefresh");
+    expect(attachmentIds).toContain("resetSkeleton");
+    expect(attachmentIds).toContain("editPbr");
+    expect(getPieSectors("attachment_self").map((item) => item.id)).toContain("appearance");
+    expect(getPieMoreSectors("self").map((item) => item.id)).toContain("resetSkeleton");
+  });
+
+  it("does not expose object take/export actions from terrain menus", () => {
+    const ids = getPieMoreSectors("terrain").map((item) => item.id);
+    expect(ids).toContain("aboutLand");
+    expect(ids).not.toContain("hud");
+    expect(ids).not.toContain("saveCollada");
+  });
+});
