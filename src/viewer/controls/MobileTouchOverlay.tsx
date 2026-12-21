@@ -1670,7 +1670,7 @@ export function MobileTouchOverlay({
                             onEnterChatroom?.();
                           }}
                         >
-                          <strong>🚀 Teleport到我的房间</strong>
+                          <strong>{t("🚀 Teleport to My Room")}</strong>
                           <small>{t("Enter your private space (sofa · desk chair · lamp · teleport protection)")}</small>
                         </button>
                       </div>
@@ -1703,10 +1703,10 @@ export function MobileTouchOverlay({
                         }}
                       >
                         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
-                          当前名下暂无已拥有的土地
+                          {t("You do not own any land yet")}
                         </div>
                         <div className="vrc-mob-muted" style={{ marginBottom: 8 }}>
-                          以下为可认领地块，认领后即可在此按您的土地配置建造、飞行、安全区与访问权限：
+                          {t("Claim an available parcel to configure building, flying, safety zones, and access permissions:")}
                         </div>
                         {availableParcels.map((parcel) => (
                           <div
@@ -1803,7 +1803,7 @@ export function MobileTouchOverlay({
                                   onTeleportLandParcel?.(parcel);
                                 }}
                               >
-                                🚀 Teleport到此土地
+                                {t("🚀 Teleport to this Land")}
                               </button>
                               <button
                                 type="button"
@@ -1832,7 +1832,7 @@ export function MobileTouchOverlay({
                       className="vrc-mob-mini-btn"
                       onClick={() => setLandmarkSubView("menu")}
                     >
-                      ← Back地标
+                      {t("← Back to Landmarks")}
                     </button>
                     <button
                       type="button"
@@ -1917,9 +1917,9 @@ export function MobileTouchOverlay({
               <div className="vrc-mob-mm-grid">
                 {(
                   [
-                    { id: "realistic", title: "📷 写实皮肤", desc: "Standard PBR materials and realistic lighting" },
-                    { id: "semi-realistic", title: "✨ 半写实风格", desc: "Soft subsurface scattering and warm skin tones" },
-                    { id: "comic", title: "🗯️ 漫画卡通风", desc: "Three-step cel shading with comic outlines" },
+                    { id: "realistic", title: "📷 Realistic Skin", desc: "Standard PBR materials and realistic lighting" },
+                    { id: "semi-realistic", title: "✨ Semi-realistic Style", desc: "Soft subsurface scattering and warm skin tones" },
+                    { id: "comic", title: "🗯️ Comic Toon Style", desc: "Three-step cel shading with comic outlines" },
                   ] as const
                 ).map((item) => (
                   <button
