@@ -63,7 +63,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, authenticated func(http.Han
 }
 func (h *Handler) list(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{writeError(w,401,"authentication required");return}
-	rows,err:=h.DB.Query(r.Context(),`SELECT id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at FROM imago_shapes WHERE owner_user_id=$1 ORDER BY created_at DESC LIMIT 500`,u.ID)
+	rows,err:=h.DB.Query(r.Context(),`SELECT id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at FROM imago_shapes WHERE owner_user_id=$1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`,u.ID)
 	if err!=nil{writeError(w,500,"could not list Shapes");return};defer rows.Close()
 	items:=make([]Shape,0)
 	for rows.Next(){var s Shape;if err:=rows.Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.Format,&s.FileName,&s.ContentType,&s.Size,&s.MeshCount,&s.VertexCount,&s.TriangleCount,&s.CreatedAt,&s.UpdatedAt);err!=nil{writeError(w,500,"could not read Shapes");return};items=append(items,s)}
@@ -105,7 +105,6 @@ func (h *Handler) upload(w http.ResponseWriter,r *http.Request) {
 }
 func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{writeError(w,401,"authentication required");return}
-	if !h.configured(){writeError(w,503,"cloud object storage is not configured");return}
 	s,err:=h.find(r.Context(),r.PathValue("id"),u.ID);if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Shape not found");return};if err!=nil{writeError(w,500,"could not load Shape");return}
 	resp,err:=h.objectGetStream(r.Context(),s.StorageKey);if err!=nil{writeError(w,502,"cloud storage download failed");return}
 	defer resp.Body.Close()
@@ -121,8 +120,7 @@ func (h *Handler) remove(w http.ResponseWriter,r *http.Request) {
 	if !auth.CanWriteAssets(u.EffectiveRole) { writeError(w,403,"Creator or Admin role required"); return }
 	if !h.configured(){writeError(w,503,"cloud object storage is not configured");return}
 	s,err:=h.find(r.Context(),r.PathValue("id"),u.ID);if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Shape not found");return};if err!=nil{writeError(w,500,"could not load Shape");return}
-	if _,err:=h.DB.Exec(r.Context(),`DELETE FROM imago_shapes WHERE id=$1 AND owner_user_id=$2`,s.ID,u.ID);err!=nil{writeError(w,500,"could not delete Shape");return}
-	if h.configured(){if err:=h.objectRequest(r.Context(),http.MethodDelete,s.StorageKey,nil,"");err!=nil{writeError(w,502,"cloud storage delete failed");return}}
+	if _,err:=h.DB.Exec(r.Context(),`UPDATE imago_shapes SET deleted_at=now(), folder_id=(SELECT id FROM imago_inventory_folders WHERE owner_user_id=$2 AND folder_key='trash'), updated_at=now() WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`,s.ID,u.ID);err!=nil{writeError(w,500,"could not move Shape to Trash");return}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -194,7 +192,7 @@ func (h *Handler) objectGetStream(ctx context.Context, key string) (*http.Respon
 func (h *Handler) find(ctx context.Context,id,owner string)(Shape,error){
 	var s Shape
 	if !isUUID(id){return s,pgx.ErrNoRows}
-	err:=h.DB.QueryRow(ctx,`SELECT id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at,storage_key FROM imago_shapes WHERE id=$1 AND owner_user_id=$2`,id,owner).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.Format,&s.FileName,&s.ContentType,&s.Size,&s.MeshCount,&s.VertexCount,&s.TriangleCount,&s.CreatedAt,&s.UpdatedAt,&s.StorageKey)
+	err:=h.DB.QueryRow(ctx,`SELECT id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at,storage_key FROM imago_shapes WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`,id,owner).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.Format,&s.FileName,&s.ContentType,&s.Size,&s.MeshCount,&s.VertexCount,&s.TriangleCount,&s.CreatedAt,&s.UpdatedAt,&s.StorageKey)
 	return s,err
 }
 func isUUID(s string)bool{

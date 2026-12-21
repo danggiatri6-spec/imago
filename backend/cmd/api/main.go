@@ -75,6 +75,8 @@ func main() {
 	spaceHandler.RegisterRoutes(mux, authService.Require)
 	inventoryHandler := &inventory.Handler{DB: db}
 	inventoryHandler.RegisterRoutes(mux, authService.Require)
+	inventoryHandler.RegisterUnifiedRoutes(mux, authService.Require)
+	inventoryHandler.RegisterUnifiedItemRoutes(mux, authService.Require)
 	regionHandler := &regions.Handler{DB: db}
 	regionHandler.RegisterRoutes(mux, authService.Require)
 	landHandler := &land.Handler{DB: db}

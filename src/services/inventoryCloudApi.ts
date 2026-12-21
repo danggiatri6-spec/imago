@@ -128,3 +128,96 @@ export async function transferObjectCloudInventoryItem(id: string, recipientEmai
   if (result.mode !== "copy" && result.mode !== "move") throw new Error("云端返回了未知的物品转移模式。");
   return { item: toLocalItem(result.item), mode: result.mode };
 }
+
+
+export interface InventoryFolderRecord {
+  id: string;
+  parentId?: string;
+  folderKey: string;
+  name: string;
+  isSystem: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UnifiedInventoryRecord {
+  id: string;
+  folderId?: string;
+  assetType: "object-script" | "object-notecard" | "inrealm-decor" | "shape" | "skin";
+  format?: string;
+  fileName?: string;
+  size?: number;
+  name: string;
+  content?: string;
+  assetId?: string;
+  assetUrl?: string;
+  thumbnailUrl?: string;
+  category?: string;
+  allowCopy: boolean;
+  allowModify: boolean;
+  allowTransfer: boolean;
+  isTrashed: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listInventoryFolders(options: InventoryApiOptions = {}): Promise<InventoryFolderRecord[]> {
+  const payload = await request<{ folders?: InventoryFolderRecord[] }>("/api/inventory/folders", {}, options);
+  return Array.isArray(payload.folders) ? payload.folders : [];
+}
+
+export async function createInventoryFolder(
+  name: string,
+  parentId?: string,
+  options: InventoryApiOptions = {},
+): Promise<InventoryFolderRecord> {
+  return request<InventoryFolderRecord>("/api/inventory/folders", {
+    method: "POST",
+    body: JSON.stringify({ name, ...(parentId ? { parentId } : {}) }),
+  }, options);
+}
+
+export async function listUnifiedInventory(options: InventoryApiOptions = {}): Promise<UnifiedInventoryRecord[]> {
+  const payload = await request<{ items?: UnifiedInventoryRecord[] }>("/api/inventory/unified", {}, options);
+  return Array.isArray(payload.items) ? payload.items : [];
+}
+
+export async function downloadUnifiedInventoryAsset(
+  item: UnifiedInventoryRecord,
+  options: InventoryApiOptions = {},
+): Promise<Blob> {
+  const path = item.assetType === "shape"
+    ? `/api/shapes/${encodeURIComponent(item.id)}/file`
+    : item.assetType === "skin"
+      ? `/api/skins/${encodeURIComponent(item.id)}/file`
+      : null;
+  if (!path) throw new Error("该库存类型不支持文件下载。");
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const response = await fetchImpl(apiUrl(path, options.baseUrl), {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/octet-stream" },
+  });
+  if (!response.ok) {
+    let message = "无法下载云端资产。";
+    try {
+      const body = await response.json() as { error?: string; message?: string };
+      message = body.error || body.message || message;
+    } catch { /* keep fallback */ }
+    throw new Error(message);
+  }
+  return response.blob();
+}
+
+export async function moveUnifiedInventoryItem(
+  assetType: UnifiedInventoryRecord["assetType"],
+  id: string,
+  folderId: string,
+  options: InventoryApiOptions = {},
+): Promise<void> {
+  await request<void>(`/api/inventory/unified/${encodeURIComponent(assetType)}/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ folderId }),
+  }, options);
+}
