@@ -1439,6 +1439,7 @@ export function ViewerRuntime({
     initialSpaceTier === "sandbox" ? "parcel-sandbox" : initialSpaceTier === "anna" ? "parcel-anna" : "parcel-harbor-plaza",
   );
   const [cloudParcelsReady, setCloudParcelsReady] = useState(false);
+  const parcelSaveQueuesRef = useRef(new Map<string, Promise<void>>());
 
   const initialHeights = useMemo(
     () =>
@@ -1780,14 +1781,20 @@ export function ViewerRuntime({
   }, [terrainPreset, terrainSeed, envSettings, elevationRanges, terrainLayers, parcels]);
 
   const handleUpdateParcel = useCallback((id: string, patch: Partial<LandParcel>) => {
-    if (cloudParcelsReady && isCloudSpaceId(worldId)) {
-      void updateSpaceParcel(worldId, id, patch).then((updated) => {
-        setParcels((prev) => prev.map((parcel) => parcel.id === id ? updated : parcel));
-        setInteractionNotice(`地块「${updated.name}」已保存到云端。`);
-      }).catch((error) => setInteractionNotice(error instanceof Error ? `地块保存失败：${error.message}` : "地块保存失败。"));
-      return;
-    }
-    setParcels((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    setParcels((prev) => prev.map((parcel) => parcel.id === id ? { ...parcel, ...patch } : parcel));
+    if (!cloudParcelsReady || !isCloudSpaceId(worldId)) return;
+    const previous = parcelSaveQueuesRef.current.get(id) ?? Promise.resolve();
+    const queued = previous.catch(() => undefined).then(async () => {
+      await updateSpaceParcel(worldId, id, patch);
+    });
+    parcelSaveQueuesRef.current.set(id, queued);
+    void queued.then(() => {
+      if (parcelSaveQueuesRef.current.get(id) === queued) setInteractionNotice("地块更改已保存到云端。");
+    }).catch((error) => {
+      if (parcelSaveQueuesRef.current.get(id) === queued) setInteractionNotice(error instanceof Error ? `地块保存失败（本地更改仍保留）：${error.message}` : "地块保存失败，本地更改仍保留。");
+    }).finally(() => {
+      if (parcelSaveQueuesRef.current.get(id) === queued) parcelSaveQueuesRef.current.delete(id);
+    });
   }, [cloudParcelsReady, worldId]);
 
   const handleJoinSelectedParcel = useCallback(() => {
