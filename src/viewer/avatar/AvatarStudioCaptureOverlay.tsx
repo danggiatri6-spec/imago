@@ -8,6 +8,7 @@ import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
 import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
+import { SL_INTERNAL_ANIMATIONS } from "./core/slInternalAnimations";
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
@@ -230,6 +231,25 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
       <section aria-label="Skin 与 Shape 编辑器" style={{ position: "fixed", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: "min(920px,calc(100vw - 28px))", maxHeight: "min(86vh,900px)", overflowY: "auto", padding: 20, borderRadius: 16, border: "1px solid rgba(255,255,255,.16)", background: "rgba(8,15,30,.96)", color: "#f8fafc", pointerEvents: "auto", boxShadow: "0 24px 80px rgba(0,0,0,.45)" }}>
         <h2 style={{ margin: "0 0 4px", fontSize: 20 }}>Skin / Shape</h2>
         <p style={{ margin: "0 0 16px", color: "#94a3b8", fontSize: 12 }}>上传原始贴图与创建 Skin 是两个独立步骤。贴图可以重复用于不同 Skin。</p>
+
+        <div style={{ ...panelStyle, marginBottom: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>Second Life 内置动作 · Internal Animations</h3>
+              <p style={{ margin: 0, color: "#94a3b8", fontSize: 11 }}>按 SL Wiki 的 UUID、优先级与循环标记整理；选择动作即可驱动当前 Avatar。移动输入期间，行走/奔跑等移动动作优先。</p>
+            </div>
+            <button type="button" onClick={() => props.onChangeGesture("idle")} style={{ padding: "7px 11px", border: "1px solid rgba(255,255,255,.2)", borderRadius: 7, background: props.gesture === "idle" ? "#2563eb" : "transparent", color: "white", fontSize: 11 }}>停止动作 / Stand</button>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 7, marginTop: 12 }}>
+            {SL_INTERNAL_ANIMATIONS.map((animation) => (
+              <button key={animation.id} type="button" aria-pressed={props.gesture === animation.gesture} onClick={() => props.onChangeGesture(animation.gesture)} style={{ textAlign: "left", padding: "9px 10px", borderRadius: 8, border: props.gesture === animation.gesture ? "1px solid #60a5fa" : "1px solid rgba(255,255,255,.14)", background: props.gesture === animation.gesture ? "rgba(37,99,235,.24)" : "rgba(255,255,255,.035)", color: "#f8fafc", cursor: "pointer" }}>
+                <span style={{ display: "block", fontSize: 12, fontWeight: 700 }}>{animation.labelZh} / {animation.labelEn}</span>
+                <span style={{ display: "block", marginTop: 4, color: "#94a3b8", fontSize: 9 }}>UUID: {animation.uuid.slice(0, 8)}… · P{animation.priority}</span>
+                <span style={{ display: "block", marginTop: 2, color: "#94a3b8", fontSize: 9 }}>{animation.looped ? "循环 Loop" : "单次 Once"}{animation.viewerAutoStop ? " · Viewer 自动停止" : ""}</span>
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 14 }}>
           <div style={panelStyle}>
