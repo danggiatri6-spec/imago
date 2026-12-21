@@ -108,7 +108,7 @@ export function CreatorMenuPanel({
     }
     setErrorMsg(null);
     const trimmedUrl = urlInput.trim();
-    const fallbackName = stripMeshExtension(trimmedUrl.split("/").pop()?.split("?")[0] ?? "Remote GLB Model");
+    const fallbackName = stripMeshExtension(trimmedUrl.split("/").pop()?.split("?")[0] ?? t("Remote GLB Model"));
     onImportGlbUrl(trimmedUrl, nameInput.trim() || fallbackName);
     setUrlInput("");
     setNameInput("");
@@ -489,7 +489,7 @@ export function CreatorMenuPanel({
           >
             {exporting
               ? "Packing items and textures..."
-              : `📦 ${t("Export")} ${currentUserDisplayName} ${t("all items and textures")} (${userOwnedItemCount})`}
+              : `📦 ${t("Export")} ${t(currentUserDisplayName)} ${t("all items and textures")} (${userOwnedItemCount})`}
           </button>
           {onExportEntireSkyboxGlb && (
             <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
