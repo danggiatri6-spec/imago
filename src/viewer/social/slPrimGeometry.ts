@@ -88,6 +88,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
   const p: SlPrimParams = params ?? {};
   const geometry = baseGeometry(shape, p).toNonIndexed();
   const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
+  const uv = geometry.getAttribute("uv") as THREE.BufferAttribute | undefined;
   const pathB = clamp(p.pathCutBegin ?? 0, 0, 0.99);
   const pathE = clamp(p.pathCutEnd ?? 1, pathB + 0.01, 1);
   const sliceB = clamp(p.sliceBegin ?? 0, 0, 0.99);
@@ -104,6 +105,7 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
   const hollowRatio = clamp(p.hollow ?? 0, 0, 95) / 100;
   const holeSize = clamp(p.holeSize ?? hollowRatio, 0, 0.95);
   const keep: number[] = [];
+  const keepUvs: number[] = [];
 
   for (let i = 0; i < pos.count; i += 3) {
     const tri: Array<[number, number, number]> = [];
@@ -133,12 +135,18 @@ export function buildParametricPrimGeometry(shape: SlPrimShape, params?: SlPrimP
       tri.push([x, y, z]);
     }
     if (tri.length === 3) {
-      for (const v of tri) keep.push(...v);
+      for (let j = 0; j < 3; j++) {
+        keep.push(...tri[j]!);
+        if (uv) keepUvs.push(uv.getX(i + j), uv.getY(i + j));
+      }
     }
   }
 
   const result = new THREE.BufferGeometry();
   result.setAttribute("position", new THREE.Float32BufferAttribute(keep, 3));
+  if (keepUvs.length === (keep.length / 3) * 2) {
+    result.setAttribute("uv", new THREE.Float32BufferAttribute(keepUvs, 2));
+  }
   result.computeVertexNormals();
   result.computeBoundingBox();
   result.computeBoundingSphere();
