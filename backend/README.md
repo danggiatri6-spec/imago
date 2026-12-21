@@ -106,7 +106,7 @@ All project endpoints require a valid Imago session cookie:
 - `POST /api/projects`: Creator/Admin create a draft owned by the authenticated account.
 - `GET /api/projects/{id}`: visibility is enforced server-side.
 - `PATCH /api/projects/{id}`: Creator can edit only owned projects; Admin can manage all. Creator can set draft/published; Admin can also suspend.
-- `DELETE /api/projects/{id}`: marks the project `deletion_pending`; this is a soft state transition, not a physical deletion or storage cleanup.
+- `DELETE /api/projects/{id}`: atomically marks the project `deletion_pending` and enqueues one idempotent `project_cleanup` job. This is still a soft state transition: the cleanup worker that removes project assets and object-storage files is not implemented, so the queued job is not yet executed.
 
 Player write requests are rejected server-side. The project owner is always taken from the authenticated session, never from the request body.
 
