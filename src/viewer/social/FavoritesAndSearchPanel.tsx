@@ -113,7 +113,7 @@ export function FavoritesAndSearchPanel({
   requestedFavCategory,
 }: FavoritesAndSearchPanelProps) {
   const [favCategory, setFavCategory] = useState<FavoriteCategory>("body");
-  const [showUnifiedInventory, setShowUnifiedInventory] = useState(true);
+  const [showUnifiedInventory] = useState(true);
   const [bodyFolder, setBodyFolder] = useState<"all" | "makehuman" | "secondlife" | "skins">("all");
   const [bodySubTab, setBodySubTab] = useState<"avatars" | "shape" | "skin">("avatars");
   const [appearanceModal, setAppearanceModal] = useState<"shape" | "skin" | null>(null);
@@ -225,37 +225,52 @@ export function FavoritesAndSearchPanel({
   return (
     <aside className="avatar-panel" aria-label={t("Favorites and People/Places Search")}>
       <div className="avatar-panel-header">
-        <strong>{activeTab === "favorites" ? "库存 / 收藏夹 (Inventory)" : "搜索 (人物 · 地点)"}</strong>
+        <strong>{activeTab === "favorites" ? t("Inventory") : t("Search")}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close panel")}>
           ×
         </button>
       </div>
 
-      {/* Top Mode Switch: 收藏夹 vs 搜索 */}
+      {/* Top Mode Switch: Inventory vs Search */}
       <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
         <button
           type="button"
           className={activeTab === "favorites" ? "filter active" : "filter"}
           onClick={() => onChangeTab("favorites")}
         >
-          ★ 收藏夹 ({favorites.length})
+          📂 {t("Inventory")}
         </button>
         <button
           type="button"
           className={activeTab === "search" ? "filter active" : "filter"}
           onClick={() => onChangeTab("search")}
         >
-          🔍 搜索人物 / 地点
+          🔍 {t("Search")}
         </button>
       </div>
 
       {activeTab === "favorites" ? (
         <>
-          <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
-            <button type="button" className={showUnifiedInventory ? "filter active" : "filter"} onClick={() => setShowUnifiedInventory(true)}>云端统一库存</button>
-            <button type="button" className={!showUnifiedInventory ? "filter active" : "filter"} onClick={() => setShowUnifiedInventory(false)}>本地收藏与外观</button>
-          </div>
-          {showUnifiedInventory ? <UnifiedInventoryTreePanel onRezDecor={onRezUnifiedDecor} /> : <>
+          {showUnifiedInventory ? (
+            <UnifiedInventoryTreePanel
+              favorites={favorites}
+              activeVrmUrl={activeVrmUrl}
+              baseOutfitEquipped={baseOutfitEquipped}
+              activeOutfitTheme={activeOutfitTheme}
+              equippedAccessories={equippedAccessories}
+              equippedMakehumanIds={equippedMakehumanIds}
+              onApplyBody={onApplyBody}
+              onApplyClothing={onApplyClothing}
+              onRezObject={onRezObject}
+              onRezDecor={onRezUnifiedDecor}
+              onTeleportToLandmark={onTeleportToLandmark}
+              onSaveCurrentLandmark={onSaveCurrentLandmark}
+              onApplyTexture={onApplyTexture}
+              onToggleBaseOutfit={onToggleBaseOutfit}
+              onUnequipAll={onUnequipAll}
+              onRemoveFavorite={onRemoveFavorite}
+            />
+          ) : <>
           {/* 5 Category Tabs: 身体 · 服饰 · 物体 · 地标 · 贴图 */}
           <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
             {FAVORITE_CATEGORY_META.map((cat) => {
