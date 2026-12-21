@@ -51,8 +51,6 @@ export type SlActionId =
   | "adv.rig.slBento"
   | "adv.rig.maxine"
   | "adv.rig.maxwell"
-  | "adv.rig.vrm"
-  | "adv.rig.makehuman"
   | "adv.stats"
   | "adv.mobileMode"
   | "adv.shortcuts";
