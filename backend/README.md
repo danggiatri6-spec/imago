@@ -56,6 +56,10 @@ The migration runner records applied filenames in `imago_schema_migrations`, ser
 
 Region geometry operations (bootstrap, subdivide, join) require the Region owner, Admin, or an assigned Estate Manager. A Parcel can be assigned to a real Imago account through `ownerUserId`; that assigned Parcel user may update the Parcel's own About Land settings and access list, but cannot subdivide/join parcels, reassign the Parcel, or change Region settings. Only the Region owner/Admin/Estate Manager can assign or clear a Parcel user. Deleting an account clears its Parcel assignment. Geometry changes lock the parent Space row and run in a database transaction. Auto-return is persisted as a setting only; a simulator cleanup worker must enforce it. Media and music URLs are persisted but playback/parcel audio isolation still requires runtime integration. Access/ban entries are stored and displayed but must be enforced by the simulator admission layer before they become security boundaries. The current editor stores rectangular parcel bounds; unclaimed areas are allowed, and arbitrary bitmap-shaped OpenSimulator parcels are not yet supported by this API.
 
+## SL Viewer identity boundary
+
+`IMAGO_INREALM_VIEWER_SECRET` must be held only by a trusted server-side Viewer bridge or relay. Never embed this shared secret in a downloadable public Viewer binary: anyone who extracts it can forge SL identity headers. The current HMAC header scheme is transitional and does not yet provide one-time nonce replay protection or independently prove a viewer's SL login identity. Do not treat it as a production-grade identity boundary for untrusted clients until the signer is moved behind a trusted relay and replay protection is deployed.
+
 ## Object inventory API
 
 - `GET /api/inventory?objectId=<id>`: list the signed-in user's items attached to one object.
