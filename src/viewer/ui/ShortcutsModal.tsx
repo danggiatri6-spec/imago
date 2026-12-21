@@ -8,9 +8,9 @@ export interface ShortcutsModalProps {
 const SHORTCUTS: Array<{ keys: string; action: string }> = [
   { keys: "W / A / S / D", action: "向前、左、后、右移动（漫游模式）" },
   { keys: "左键拖拽", action: "环绕视角 / Alt 拖拽选择焦点" },
-  { keys: "Ctrl+Alt+左键拖拽", action: "独立旋转相机视角" },
-  { keys: "中键拖拽 / Ctrl+Alt+Shift+左键拖拽", action: "平移相机视角" },
-  { keys: "Alt+滚轮", action: "相机缩放 / 第一人称视角调整焦距" },
+  { keys: "Ctrl+Alt+左键拖拽", action: "独立旋转视角" },
+  { keys: "中键拖拽 / Ctrl+Alt+Shift+左键拖拽", action: "平移视角" },
+  { keys: "Alt+滚轮", action: "视角缩放 / 第一人称调整视野" },
   { keys: "Ctrl+0 / Ctrl+9 / Ctrl+8", action: "复位缩放 / 拉近 / 拉远" },
   { keys: "Esc / Shift+Esc", action: "复位视角 / 复位角度" },
   { keys: "Alt+Shift+F", action: "切换自由飞拍 Flycam" },
