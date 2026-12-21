@@ -21,7 +21,7 @@ import {
 } from "../physics/bounds";
 import type { AvatarAccessoryId, OutfitThemeId } from "./freeAvatarCatalogue";
 import { VrmAvatar } from "./VrmAvatar";
-import { chooseNextStandIndex, flightPhaseToDefaultMotion, resolveSlFlightPhase } from "./core/slDefaultMotion";
+import { chooseNextStandIndex, flightPhaseToDefaultMotion, resolveDefaultAvatarGesture, resolveSlFlightPhase } from "./core/slDefaultMotion";
 
 export interface ThirdPersonAvatarControllerProps {
   active: boolean;
@@ -291,13 +291,11 @@ export function ThirdPersonAvatarController({
     }
   });
 
-  const activeGesture: AvatarGesturePreset =
-    flightGesture ??
-    (manualGesture === "sit" || manualGesture === "talk"
-      ? manualGesture
-      : locomotionGesture !== "idle"
-        ? locomotionGesture
-        : manualGesture);
+  const activeGesture = resolveDefaultAvatarGesture(
+    flightGesture,
+    manualGesture,
+    locomotionGesture === "idle" ? "stand" : locomotionGesture,
+  ) as AvatarGesturePreset;
 
   return (
     <group
