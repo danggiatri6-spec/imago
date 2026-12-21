@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { createObjectCloudInventoryItem, listObjectCloudInventory, updateObjectCloudInventoryItem } from "../../services/inventoryCloudApi";
+import { createObjectCloudInventoryItem, deleteObjectCloudInventoryItem, listObjectCloudInventory, updateObjectCloudInventoryItem } from "../../services/inventoryCloudApi";
 import { useEffect, useRef, useState } from "react";
 import {
   CREATOR_LIGHT_CATALOG,
@@ -537,6 +537,19 @@ export function ObjectEditPanel({
     } finally {
       setInventoryCloudSyncing(false);
     }
+  };
+  const removeInventoryItem = async (entry: ObjectInventoryItem) => {
+    if (!canModifyObjectInventory || !isObjectInventoryItemModifiable(entry)) return;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entry.id)) {
+      try {
+        await deleteObjectCloudInventoryItem(entry.id);
+      } catch (error) {
+        setInventoryCloudNotice(`云端删除失败，物品仍保留：${error instanceof Error ? error.message : String(error)}`);
+        return;
+      }
+    }
+    updateInventory(inventoryItems.filter((x) => x.id !== entry.id));
+    if (selectedInventoryId === entry.id) setSelectedInventoryId(null);
   };
   const addInventoryItem = (kind: "script" | "notecard") => {
     if (!item || !canModifyObjectInventory) return;
@@ -1668,12 +1681,10 @@ export function ObjectEditPanel({
                         <button type="button" onClick={() => setSelectedInventoryId(entry.id)} style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "left", color: "#e5e7eb", background: "transparent", border: 0, cursor: "pointer", fontSize: 10 }}>
                           {entry.kind === "script" ? "📜" : "📝"} {entry.name}{entry.permissions?.modify === false ? " 🔒" : ""}
                         </button>
-                        <button type="button" title="删除物品" disabled={!canModifyObjectInventory} onClick={() => {
-                          if (!canModifyObjectInventory) return;
+                        <button type="button" title="删除物品" disabled={!canModifyObjectInventory || !isObjectInventoryItemModifiable(entry)} onClick={() => {
                           if (entry.kind === "script" && entry.running && item) onStopInventoryScript?.(item.instanceId, entry);
-                          updateInventory(inventoryItems.filter((x) => x.id !== entry.id));
-                          if (selectedInventoryId === entry.id) setSelectedInventoryId(null);
-                        }} style={{ color: "#fca5a5", background: "transparent", border: 0, cursor: canModifyObjectInventory ? "pointer" : "not-allowed" }}>×</button>
+                          void removeInventoryItem(entry);
+                        }} style={{ color: "#fca5a5", background: "transparent", border: 0, cursor: canModifyObjectInventory && isObjectInventoryItemModifiable(entry) ? "pointer" : "not-allowed" }}>×</button>
                       </div>
                     ))}
                   </div>;
