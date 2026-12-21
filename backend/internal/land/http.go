@@ -150,13 +150,15 @@ func (h *Handler) bootstrap(w http.ResponseWriter,r *http.Request) {
 
 func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	u,ok:=currentUser(w,r);if !ok{return}
-	spaceID,ok:=h.authorizeManage(w,r,u);if !ok{return}
+	spaceID,regionManager,ok:=h.authorizeParcelManage(w,r,u);if !ok{return}
 	parcelID:=r.PathValue("parcelId");if !isUUID(parcelID){fail(w,404,"parcel not found");return}
-	var in struct { Name *string `json:"name"`; Owner *string `json:"owner"`; ForSale *bool `json:"forSale"`; Price *int64 `json:"price"`; Flags *Flags `json:"flags"`; AutoReturnMinutes *int `json:"autoReturnMinutes"`; MediaURL *string `json:"mediaUrl"`; MusicURL *string `json:"musicUrl"` }
+	var in struct { Name *string `json:"name"`; Owner *string `json:"owner"`; OwnerUserID *string `json:"ownerUserId"`; ForSale *bool `json:"forSale"`; Price *int64 `json:"price"`; Flags *Flags `json:"flags"`; AutoReturnMinutes *int `json:"autoReturnMinutes"`; MediaURL *string `json:"mediaUrl"`; MusicURL *string `json:"musicUrl"` }
 	if !decode(w,r,&in){return}
-	if in.Name==nil&&in.Owner==nil&&in.ForSale==nil&&in.Price==nil&&in.Flags==nil&&in.AutoReturnMinutes==nil&&in.MediaURL==nil&&in.MusicURL==nil{fail(w,400,"no parcel changes supplied");return}
+	if in.Name==nil&&in.Owner==nil&&in.OwnerUserID==nil&&in.ForSale==nil&&in.Price==nil&&in.Flags==nil&&in.AutoReturnMinutes==nil&&in.MediaURL==nil&&in.MusicURL==nil{fail(w,400,"no parcel changes supplied");return}
 	if in.Name!=nil&&(strings.TrimSpace(*in.Name)==""||len([]rune(strings.TrimSpace(*in.Name)))>120){fail(w,400,"parcel name must contain 1 to 120 characters");return}
 	if in.Owner!=nil&&len([]rune(*in.Owner))>120{fail(w,400,"parcel owner label is too long");return}
+	if in.OwnerUserID!=nil&&!regionManager{fail(w,403,"only the Region owner or Estate Manager can assign a Parcel user");return}
+	if in.OwnerUserID!=nil&&*in.OwnerUserID!=""&&!isUUID(*in.OwnerUserID){fail(w,400,"ownerUserId must be a valid account UUID or empty");return}
 	if in.Price!=nil&&*in.Price<0{fail(w,400,"parcel price cannot be negative");return}
 	if in.AutoReturnMinutes!=nil&&(*in.AutoReturnMinutes<0||*in.AutoReturnMinutes>43200){fail(w,400,"auto-return must be between 0 and 43200 minutes");return}
 	if in.MediaURL!=nil&&(len(*in.MediaURL)>2048||!validStreamURL(*in.MediaURL)){fail(w,400,"media URL must be at most 2048 characters and an absolute HTTP(S) URL");return}
@@ -166,8 +168,8 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
 	err=tx.QueryRow(r.Context(),`SELECT id::text,space_id::text,name,owner_label,COALESCE(owner_user_id::text,''),min_x,max_x,min_z,max_z,for_sale,price,flags,auto_return_minutes,media_url,music_url,created_at,updated_at FROM imago_land_parcels WHERE id=$1 AND space_id=$2 FOR UPDATE`,parcelID,spaceID).Scan(&p.ID,&p.SpaceID,&p.Name,&p.Owner,&p.OwnerUserID,&p.MinX,&p.MaxX,&p.MinZ,&p.MaxZ,&p.ForSale,&p.Price,&raw,&p.AutoReturnMinutes,&p.MediaURL,&p.MusicURL,&p.CreatedAt,&p.UpdatedAt)
 	if errors.Is(err,pgx.ErrNoRows){fail(w,404,"parcel not found");return};if err!=nil{fail(w,500,"could not load parcel");return}
 	if err=json.Unmarshal(raw,&p.Flags);err!=nil{fail(w,500,"stored parcel flags are invalid");return}
-	if in.Name!=nil{p.Name=strings.TrimSpace(*in.Name)};if in.Owner!=nil{p.Owner=*in.Owner};if in.ForSale!=nil{p.ForSale=*in.ForSale};if in.Price!=nil{p.Price=*in.Price};if in.Flags!=nil{p.Flags=*in.Flags};if in.AutoReturnMinutes!=nil{p.AutoReturnMinutes=*in.AutoReturnMinutes};if in.MediaURL!=nil{p.MediaURL=*in.MediaURL};if in.MusicURL!=nil{p.MusicURL=*in.MusicURL}
-	err=tx.QueryRow(r.Context(),`UPDATE imago_land_parcels SET name=$3,owner_label=$4,for_sale=$5,price=$6,flags=$7,auto_return_minutes=$8,media_url=$9,music_url=$10,updated_at=now() WHERE id=$1 AND space_id=$2 RETURNING updated_at`,parcelID,spaceID,p.Name,p.Owner,p.ForSale,p.Price,mustJSON(p.Flags),p.AutoReturnMinutes,p.MediaURL,p.MusicURL).Scan(&p.UpdatedAt)
+	if in.Name!=nil{p.Name=strings.TrimSpace(*in.Name)};if in.Owner!=nil{p.Owner=*in.Owner};if in.OwnerUserID!=nil{p.OwnerUserID=*in.OwnerUserID};if in.ForSale!=nil{p.ForSale=*in.ForSale};if in.Price!=nil{p.Price=*in.Price};if in.Flags!=nil{p.Flags=*in.Flags};if in.AutoReturnMinutes!=nil{p.AutoReturnMinutes=*in.AutoReturnMinutes};if in.MediaURL!=nil{p.MediaURL=*in.MediaURL};if in.MusicURL!=nil{p.MusicURL=*in.MusicURL}
+	err=tx.QueryRow(r.Context(),`UPDATE imago_land_parcels SET name=$3,owner_label=$4,owner_user_id=NULLIF($5,'')::uuid,for_sale=$6,price=$7,flags=$8,auto_return_minutes=$9,media_url=$10,music_url=$11,updated_at=now() WHERE id=$1 AND space_id=$2 RETURNING updated_at`,parcelID,spaceID,p.Name,p.Owner,p.OwnerUserID,p.ForSale,p.Price,mustJSON(p.Flags),p.AutoReturnMinutes,p.MediaURL,p.MusicURL).Scan(&p.UpdatedAt)
 	if err!=nil{fail(w,500,"could not update parcel");return}
 	if err=tx.Commit(r.Context());err!=nil{fail(w,500,"could not commit parcel update");return}
 	respond(w,200,p)
@@ -278,6 +280,17 @@ func (h *Handler) removeAccess(w http.ResponseWriter,r *http.Request) {
 	h.list(w,r)
 }
 
+func (h *Handler) authorizeParcelManage(w http.ResponseWriter,r *http.Request,u auth.User)(string,bool,bool){
+	id:=r.PathValue("id");parcelID:=r.PathValue("parcelId")
+	if !isUUID(id)||!isUUID(parcelID){fail(w,404,"parcel not found");return "",false,false}
+	var regionOwner,parcelOwner,status string;var estateManager bool
+	err:=h.DB.QueryRow(r.Context(),`SELECT s.owner_user_id::text,COALESCE(p.owner_user_id::text,s.owner_user_id::text),s.status,EXISTS(SELECT 1 FROM imago_estate_managers m WHERE m.space_id=s.id AND m.user_id=$3) FROM imago_spaces s JOIN imago_land_parcels p ON p.space_id=s.id WHERE s.id=$1 AND p.id=$2`,id,parcelID,u.ID).Scan(&regionOwner,&parcelOwner,&status,&estateManager)
+	if errors.Is(err,pgx.ErrNoRows)||(err==nil&&status=="deletion_pending"){fail(w,404,"parcel not found");return "",false,false}
+	if err!=nil{fail(w,500,"could not load Parcel");return "",false,false}
+	regionManager:=u.EffectiveRole=="admin"||regionOwner==u.ID||estateManager
+	if !regionManager&&parcelOwner!=u.ID{fail(w,404,"parcel not found");return "",false,false}
+	return id,regionManager,true
+}
 func (h *Handler) authorizeManage(w http.ResponseWriter,r *http.Request,u auth.User)(string,bool){
 	id:=r.PathValue("id");if !isUUID(id){fail(w,404,"space not found");return "",false}
 	var owner,status string;var manager bool
