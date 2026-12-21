@@ -666,7 +666,22 @@ function ObjectMeshBody({
           ) : (
             <ParametricPrimMesh item={item} />
           )}
-          <meshStandardMaterial {...matProps} side={THREE.DoubleSide} />
+          {Array.from({ length: 6 }, (_, faceIndex) => {
+            const faceLayer = item.selectedFaceMaterials?.[faceIndex];
+            const faceOpacity = faceLayer?.opacity ?? layers.opacity;
+            return (
+              <meshStandardMaterial
+                key={faceIndex}
+                {...matProps}
+                roughness={faceLayer?.roughness ?? layers.roughness}
+                metalness={faceLayer?.metalness ?? layers.metalness}
+                opacity={faceOpacity}
+                transparent={faceOpacity < 0.99}
+                emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity}
+                side={THREE.DoubleSide}
+              />
+            );
+          })}
         </mesh>
       )}
 
