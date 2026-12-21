@@ -24,6 +24,13 @@ const SHORTCUTS: Array<{ keys: string; action: string }> = [
   { keys: "双击地面", action: "传送到点击位置" },
   { keys: "E", action: "与附近高亮物体交互" },
   { keys: "长按物体 (420ms)", action: "打开场景物体编辑菜单" },
+  { keys: "Ctrl + 左键 / Shift + 点击", action: "增量多选场景物体" },
+  { keys: "Shift + 拖动三轴 Gizmo", action: "原位复制并拖动副本" },
+  { keys: "编辑态按住 Ctrl", action: "临时旋转工具，松开恢复" },
+  { keys: "编辑态按住 Ctrl + Shift", action: "临时拉伸工具，松开恢复" },
+  { keys: "G / Shift + G", action: "循环网格吸附 / 切换参考网格模式" },
+  { keys: "Ctrl + L / Ctrl + Shift + L", action: "联结选中物体 / 解联当前 Linkset" },
+
   { keys: "Esc", action: "关闭弹窗优先；场景中重置视角" },
 ];
 
