@@ -169,3 +169,14 @@ Important browser limitation: a GitHub Pages site on `github.io` calling an API 
 Use a dedicated Imago PostgreSQL database. Never point `IMAGO_DATABASE_URL` at an InRealm database. The API image runs as a non-root user. The migration command is idempotent and only applies files not already recorded in the Imago migration ledger.
 
 This deployment wiring does not by itself make the service production-ready. Password reset, payment webhook verification, per-account asset quotas/abuse controls, cleanup worker execution, and operational monitoring remain outstanding. New registrations require Resend email verification; login/register throttling and CSRF/Origin defenses are implemented. The Render flow is documented in `DEPLOYMENT_RENDER.md`.
+
+
+## Authenticated room presence (first multiplayer backend milestone)
+
+Apply `migrations/0012_imago_room_presence.sql` after migration 0011. The Go API now exposes:
+- `POST /api/v1/rooms/{roomId}/sync`: accepts the compact avatar transform packet, display name and space tier. The authenticated session determines the user ID; the legacy client-supplied `userId` field is ignored.
+- `GET /api/v1/rooms/{roomId}/stream`: cookie-authenticated Server-Sent Events snapshots, refreshed once per second, with up to 100 peers whose last update is within 15 seconds.
+
+Both routes require a valid Imago session. The client sends cookies on POST and SSE. Presence is persisted in `imago_room_presence`; one latest transform per user and room is retained. The server validates packet version, length and animation state before storing it.
+
+This is an initial server-authoritative avatar-presence relay, not full OpenSimulator protocol compatibility. It does not yet provide WebSocket transport, WebRTC voice, LLUDP/CAPS, object/property synchronization, interest management, reliable event queues, or room membership/permission policy. BroadcastChannel remains a same-browser cross-tab fallback and is not a substitute for network multiplayer.
