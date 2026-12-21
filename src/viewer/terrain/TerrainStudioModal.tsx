@@ -20,6 +20,7 @@ import {
   computeSlopeDeg,
   exportHeightfieldToPngDataUrl,
   importGrayscaleImageToHeightfield,
+  offsetTerrainHeightfield,
   type BrushFalloff,
   type TerrainStampKind,
 } from "./terrainStudioOps";
@@ -117,6 +118,8 @@ export function TerrainStudioModal({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [yaw3D, setYaw3D] = useState(0.7);
   const [pitch3D, setPitch3D] = useState(0.62);
+  const [zoom3D, setZoom3D] = useState(1);
+  const [globalElevationStep, setGlobalElevationStep] = useState(1);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [renderTick, setRenderTick] = useState(0);
   const [waterSystem, setWaterSystem] = useState<SceneWaterSystemState>(() => loadSceneWaterSystem(simId));
@@ -412,7 +415,7 @@ export function TerrainStudioModal({
     const sinY = Math.sin(yaw3D);
     const cosP = Math.cos(pitch3D);
     const sinP = Math.sin(pitch3D);
-    const scale = Math.min(w, h) * 0.62;
+    const scale = Math.min(w, h) * 0.62 * zoom3D;
     const hScale = 1 / Math.max(8, terrainSize * 0.14);
 
     const project = (ix: number, iz: number, elev: number) => {
@@ -450,7 +453,7 @@ export function TerrainStudioModal({
         ctx.fill();
       }
     }
-  }, [open, viewMode, renderTick, yaw3D, pitch3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize]);
+  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize]);
 
   if (!open) return null;
 
@@ -542,6 +545,14 @@ export function TerrainStudioModal({
     regionStartRef.current = null;
   };
 
+  const handleGlobalElevation = (direction: 1 | -1) => {
+    const amount = Math.max(0.1, Math.min(100, globalElevationStep));
+    const delta = direction * amount;
+    pushSnapshot();
+    heightsRef.current = offsetTerrainHeightfield(heightsRef.current, delta);
+    setRenderTick((tick) => tick + 1);
+    setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
+  };
   const handleSaveAndClose = () => {
     try {
       window.localStorage.setItem(
@@ -627,9 +638,9 @@ export function TerrainStudioModal({
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {(
             [
-              { id: "2d", label: "2D 宏观" },
-              { id: "3d", label: "3D 上帝视角" },
-              { id: "split", label: "分屏联动" },
+              { id: "2d", label: "上帝视角 · 俯视" },
+              { id: "3d", label: "3D 地貌效果" },
+              { id: "split", label: "双屏联动" },
             ] as const
           ).map((m) => (
             <button
