@@ -1745,7 +1745,7 @@ export function ViewerRuntime({
       depthBuffer: true,
       stencilBuffer: false,
     });
-    const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking, side: THREE.DoubleSide });
+    const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
     const previousTarget = renderer.getRenderTarget();
     const previousOverride = scene.overrideMaterial;
     const previousClearColor = renderer.getClearColor(new THREE.Color()).clone();
@@ -1759,7 +1759,7 @@ export function ViewerRuntime({
       const rgba = new Uint8Array(width * height * 4);
       renderer.readRenderTargetPixels(target, 0, 0, width, height, rgba);
       const data = new Uint8Array(width * height);
-      for (let i = 0; i < data.length; i += 1) data[i] = rgba[i * 4];
+      for (let i = 0; i < data.length; i += 1) {\n        const offset = i * 4;\n        const packedDepth = THREE.unpackRGBAToDepth(new THREE.Vector4(\n          rgba[offset]! / 255, rgba[offset + 1]! / 255, rgba[offset + 2]! / 255, rgba[offset + 3]! / 255,\n        ));\n        data[i] = Math.max(0, Math.min(255, Math.round(packedDepth * 255)));\n      }
       return { width, height, data };
     } finally {
       scene.overrideMaterial = previousOverride;
