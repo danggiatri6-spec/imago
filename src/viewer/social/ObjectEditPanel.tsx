@@ -257,7 +257,7 @@ export function ObjectEditPanel({
   const matLayers: ObjectMaterialLayers = { ...baseMatLayers, ...(selectedFaceLayer ?? {}) };
   const materialSystem: SlMaterialSystem = item?.materialSystem ?? "pbr";
   const pbrChannel = item?.pbrChannel ?? "complete";
-  const mappingType = item?.mappingType ?? "default";
+  const mappingType = selectedFaceLayer?.mappingType ?? baseMatLayers.mappingType ?? item?.mappingType ?? "default";
   const objLi = item && landImpactReport ? landImpactReport.byObjectId[item.instanceId]?.landImpact ?? 1 : 0;
 
   const commitPos = (axis: "x" | "y" | "z", raw: string) => {
@@ -435,18 +435,16 @@ export function ObjectEditPanel({
         customEmissiveDataUrl: resolveTexture(material.emissiveTexture),
       };
       if (selectFaceMode && Number.isInteger(item.selectedFaceIndex)) {
-        updateMatLayer(importedLayers);
+        updateMatLayer({ ...importedLayers, ...(extras?.mappingType ? { mappingType: extras.mappingType as "default" | "planar" } : {}) });
         onUpdate({
           materialSystem: "pbr",
           ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
-          ...(extras?.mappingType ? { mappingType: extras.mappingType } : {}),
         });
       } else {
         onUpdate({
           materialSystem: "pbr",
           materialLayers: { ...DEFAULT_OBJECT_MATERIAL_LAYERS, ...importedLayers },
           ...(material.pbrMetallicRoughness?.baseColorFactor ? { accentHex: toHex(baseColor) } : {}),
-          ...(extras?.mappingType ? { mappingType: extras.mappingType } : {}),
         });
       }
     } catch {
@@ -1464,7 +1462,7 @@ export function ObjectEditPanel({
               <span>映射方式</span>
               <select
                 value={mappingType}
-                onChange={(e) => item && onUpdate({ mappingType: e.target.value as "default" | "planar" })}
+                onChange={(e) => updateMatLayer({ mappingType: e.target.value as "default" | "planar" })}
                 style={SL_DARK_INPUT_STYLE}
               >
                 <option value="default">{t("預設")}</option>
