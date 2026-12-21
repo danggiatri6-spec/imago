@@ -33,6 +33,7 @@ export interface LandParcel {
   autoReturnMinutes?: number;
   mediaUrl?: string;
   musicUrl?: string;
+  environment?: Record<string, unknown>;
   accessList?: LandParcelAccessEntry[];
 }
 
