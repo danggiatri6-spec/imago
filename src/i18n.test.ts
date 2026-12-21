@@ -39,6 +39,9 @@ describe("interface language", () => {
     expect(translate("zh-CN", "OpenSim parameters")).toBe("OpenSim 参数");
     expect(translate("zh-CN", "Head Size")).toBe("头大小");
     expect(translate("en", "头大小")).toBe("Head Size");
+    expect(translate("zh-CN", "Clear-Sky Island")).toBe("晴空海岛");
+    expect(translate("zh-CN", "Wave Height")).toBe("海浪大小");
+    expect(translate("en", "🌕 满月")).toBe("🌕 Full Moon");
     expect(translate("zh-CN", "Pore and skin-surface normal detail")).toBe("毛孔 / 肌肤法线贴图");
   });
 });
