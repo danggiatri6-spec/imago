@@ -6,7 +6,7 @@ export type SlSkinZoneId = "head" | "upper" | "lower";
 const ZONE_PATTERNS: Record<SlSkinZoneId, RegExp> = {
   head: /head|face|neck|eye|ear|jaw|brow|lash/i,
   upper: /torso|chest|spine|shoulder|upper.?arm|lower.?arm|arm|hand|wrist/i,
-  lower: /pelvis|hip|thigh|upper.?leg|lower.?leg|knee|ankle|foot|feet|lower/i,
+  lower: /pelvis|hip|thigh|upper.?leg|lower.?leg|knee|ankle|foot|feet|lower[ _-]?(body|torso|part)/i,
 };
 
 /** Resolve only unambiguous SL body regions; generic "body"/"skin" labels are not guessed. */
