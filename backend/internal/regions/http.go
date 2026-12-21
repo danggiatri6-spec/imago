@@ -1,6 +1,8 @@
 package regions
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -223,7 +225,7 @@ func (h *Handler) authorizeSpace(w http.ResponseWriter, r *http.Request, u auth.
 
 func (h *Handler) readSettings(r *http.Request, spaceID string) (HandlerResponse, error) {
 	var out HandlerResponse
-	err := h.DB.QueryRow(r.Context(), `
+	_, err := h.DB.Exec(r.Context(), `
 		INSERT INTO imago_region_settings(space_id) VALUES($1) ON CONFLICT(space_id) DO NOTHING
 	`, spaceID)
 	if err != nil { return out, err }
@@ -285,19 +287,12 @@ func isUUID(value string) bool {
 	return true
 }
 func newUUID() (string,error) {
-	var bytes [16]byte
-	if _,err:=io.ReadFull(randReader{},bytes[:]); err!=nil { return "",err }
-	bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80
-	return formatUUID(bytes),nil
-}
-type randReader struct{}
-func (randReader) Read(p []byte)(int,error){ return cryptoRead(p) }
-var cryptoRead = func(p []byte)(int,error){ return cryptorandRead(p) }
-func formatUUID(b [16]byte) string {
-	const hex="0123456789abcdef"
-	out:=make([]byte,36); src:=0
-	for i:=0;i<36;i++ { if i==8||i==13||i==18||i==23 { out[i]='-'; continue }; v:=b[src/2]; if src%2==0 { out[i]=hex[v>>4] } else { out[i]=hex[v&15] }; src++ }
-	return string(out)
+	var b [16]byte
+	if _,err:=rand.Read(b[:]); err!=nil { return "",err }
+	b[6]=(b[6]&0x0f)|0x40
+	b[8]=(b[8]&0x3f)|0x80
+	h:=hex.EncodeToString(b[:])
+	return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil
 }
 func decode(w http.ResponseWriter,r *http.Request,v any) bool {
 	r.Body=http.MaxBytesReader(w,r.Body,64<<10); d:=json.NewDecoder(r.Body); d.DisallowUnknownFields()
