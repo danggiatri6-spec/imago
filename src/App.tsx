@@ -621,7 +621,6 @@ export default function App() {
           value={language}
           onChange={(event) => { const next = event.target.value as AppLanguage; setCurrentAppLanguage(next); setLanguage(next); }}
         >
-          <option value="bi">简体中文 / English</option>
           <option value="zh-CN">简体中文</option>
           <option value="en">English</option>
         </select>
@@ -822,7 +821,7 @@ export default function App() {
         )}
 
         <p className="muted" role="status">
-          {language === "bi" ? `显示 ${filteredSpaces.length} 个世界 / ${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown` : language === "zh-CN" ? `显示 ${filteredSpaces.length} 个世界` : `${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown`}
+          {language === "zh-CN" ? `显示 ${filteredSpaces.length} 个世界` : `${filteredSpaces.length} ${filteredSpaces.length === 1 ? "world" : "worlds"} shown`}
         </p>
 
         <div className="space-grid" aria-live="polite">

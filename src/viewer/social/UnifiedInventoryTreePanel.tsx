@@ -16,7 +16,11 @@ function folderPath(folder: InventoryFolderRecord, folders: InventoryFolderRecor
   return parent ? folderPath(parent, folders) + " / " + folder.name : folder.name;
 }
 
-export function UnifiedInventoryTreePanel() {
+export interface UnifiedInventoryTreePanelProps {
+  onRezDecor?: (item: UnifiedInventoryRecord) => void;
+}
+
+export function UnifiedInventoryTreePanel({ onRezDecor }: UnifiedInventoryTreePanelProps = {}) {
   const [folders, setFolders] = useState<InventoryFolderRecord[]>([]);
   const [items, setItems] = useState<UnifiedInventoryRecord[]>([]);
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
@@ -167,13 +171,38 @@ export function UnifiedInventoryTreePanel() {
             </div>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            {visibleItems.map((item) => (
-              <article key={item.assetType + ":" + item.id} className="avatar-panel-meta" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {visibleItems.map((item) => {
+              const canRezDecor = !item.isTrashed && item.assetType === "inrealm-decor" && Boolean(item.assetUrl);
+              return (
+              <article
+                key={item.assetType + ":" + item.id}
+                className="avatar-panel-meta"
+                draggable={canRezDecor}
+                title={canRezDecor ? "拖拽到 3D 场景中直接放置" : undefined}
+                onDragStart={(event) => {
+                  if (!canRezDecor) return;
+                  const payload = JSON.stringify({
+                    id: item.id,
+                    name: item.name,
+                    assetUrl: item.assetUrl,
+                    fileName: item.fileName || `${item.name}.glb`,
+                  });
+                  event.dataTransfer.setData("application/x-inrealm-unified-decor", payload);
+                  event.dataTransfer.setData("text/plain", `inrealm-decor:${payload}`);
+                  event.dataTransfer.effectAllowed = "copy";
+                }}
+                style={{ display: "flex", alignItems: "center", gap: 8, cursor: canRezDecor ? "grab" : undefined }}
+              >
                 <span aria-hidden="true">{item.isTrashed ? "🗑️" : item.assetType === "inrealm-decor" ? "🪄" : item.assetType === "shape" ? "🧍" : item.assetType === "skin" ? "🎨" : item.assetType === "object-script" ? "📜" : "📝"}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <strong style={{ display: "block", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>{item.name}</strong>
                   <span className="muted" style={{ fontSize: 10 }}>{item.assetType}{item.format ? " · " + item.format.toUpperCase() : ""}{item.size ? " · " + (item.size / 1024 / 1024).toFixed(1) + " MB" : ""} · {item.isTrashed ? "回收站" : item.allowCopy ? "可复制" : "不可复制"}</span>
                 </span>
+                {canRezDecor && onRezDecor && (
+                  <button type="button" className="primary" style={{ fontSize: 11, padding: "4px 8px" }} onClick={() => onRezDecor(item)}>
+                    摆放
+                  </button>
+                )}
                 {(item.assetType === "shape" || item.assetType === "skin") && (
                   <button type="button" className="filter" disabled={downloadingId === item.id} onClick={() => void downloadItem(item)}>
                     {downloadingId === item.id ? "下载中…" : "下载"}
@@ -192,7 +221,8 @@ export function UnifiedInventoryTreePanel() {
                   </div>
                 )}
               </article>
-            ))}
+              );
+            })}
             {visibleItems.length === 0 && visibleFolders.length === 0 && <p className="muted" style={{ fontSize: 12 }}>{query ? "没有匹配的库存项目。" : "此文件夹为空。"}</p>}
           </div>
         </>

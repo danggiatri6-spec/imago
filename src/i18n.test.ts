@@ -9,13 +9,17 @@ describe("interface language", () => {
     });
   });
 
-  it("defaults to English and persists Simplified Chinese", () => {
+  it("defaults to Simplified Chinese, falls back from legacy bi, and persists English", () => {
     const store = new Map<string, string>();
     Object.defineProperty(globalThis, "window", {
       value: { localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) } },
       configurable: true,
     });
-    expect(loadAppLanguage()).toBe("bi");
+    expect(loadAppLanguage()).toBe("zh-CN");
+    saveAppLanguage("bi");
+    expect(loadAppLanguage()).toBe("zh-CN");
+    saveAppLanguage("en");
+    expect(loadAppLanguage()).toBe("en");
     saveAppLanguage("zh-CN");
     expect(loadAppLanguage()).toBe("zh-CN");
   });

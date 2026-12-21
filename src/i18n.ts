@@ -1,7 +1,7 @@
 export type AppLanguage = "en" | "zh-CN" | "bi";
 
 const LANGUAGE_STORAGE_KEY = "imago_ui_language_v2";
-let currentLanguage: AppLanguage = "bi";
+let currentLanguage: AppLanguage = "zh-CN";
 
 export function setCurrentAppLanguage(language: AppLanguage): void { currentLanguage = language; if (typeof window !== "undefined") window.dispatchEvent(new Event("imago-language-change")); }
 export function getCurrentAppLanguage(): AppLanguage { return currentLanguage; }
@@ -851,12 +851,12 @@ const englishByChinese = new Map<string, string>([
 ]);
 
 export function loadAppLanguage(): AppLanguage {
-  if (typeof window === "undefined") return "bi";
+  if (typeof window === "undefined") return "zh-CN";
   try {
     const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return saved === "zh-CN" || saved === "en" || saved === "bi" ? saved : "bi";
+    return saved === "en" ? "en" : "zh-CN";
   } catch {
-    return "bi";
+    return "zh-CN";
   }
 }
 

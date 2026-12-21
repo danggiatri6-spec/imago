@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { UnifiedInventoryTreePanel } from "./UnifiedInventoryTreePanel";
+import type { UnifiedInventoryRecord } from "../../services/inventoryCloudApi";
 import { useEffect, useState } from "react";
 import { SlShapeEditorPanel, SlSkinEditorPanel } from "../avatar/SlShapeAndSkinEditor";
 import {
@@ -55,6 +56,7 @@ export interface FavoritesAndSearchPanelProps {
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
   onRezObject: (item: FavoriteObjectItem) => void;
+  onRezUnifiedDecor?: (item: UnifiedInventoryRecord) => void;
   onRemovePlacedObject: (instanceId: string) => void;
   onClearPlacedObjects: () => void;
   onOpenCreatorMenu?: () => void;
@@ -99,6 +101,7 @@ export function FavoritesAndSearchPanel({
   onApplyBody,
   onApplyClothing,
   onRezObject,
+  onRezUnifiedDecor,
   onRemovePlacedObject,
   onClearPlacedObjects,
   onOpenCreatorMenu,
@@ -254,7 +257,7 @@ export function FavoritesAndSearchPanel({
             <button type="button" className={showUnifiedInventory ? "filter active" : "filter"} onClick={() => setShowUnifiedInventory(true)}>云端统一库存</button>
             <button type="button" className={!showUnifiedInventory ? "filter active" : "filter"} onClick={() => setShowUnifiedInventory(false)}>本地收藏与外观</button>
           </div>
-          {showUnifiedInventory ? <UnifiedInventoryTreePanel /> : <>
+          {showUnifiedInventory ? <UnifiedInventoryTreePanel onRezDecor={onRezUnifiedDecor} /> : <>
           {/* 5 Category Tabs: 身体 · 服饰 · 物体 · 地标 · 贴图 */}
           <div className="avatar-chip-row" style={{ marginBottom: 8 }}>
             {FAVORITE_CATEGORY_META.map((cat) => {
@@ -557,6 +560,7 @@ export function FavoritesAndSearchPanel({
                     title="拖拽到 3D 场景中直接放置"
                     onDragStart={(e) => {
                       e.dataTransfer.setData("application/x-inrealm-favorite-id", item.id);
+                      e.dataTransfer.setData("text/plain", `inrealm-fav:${item.id}`);
                       e.dataTransfer.effectAllowed = "copy";
                     }}
                     style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, cursor: "grab" }}

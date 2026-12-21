@@ -2,6 +2,7 @@ import { t } from "../i18n";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
+import { SlShapeEditorPanel, SlSkinEditorPanel } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -831,6 +832,7 @@ export function ViewerRuntime({
   const [selfMenuMode, setSelfMenuMode] = useState<"main" | "viewpoint">("main");
   const [selfProfileOpen, setSelfProfileOpen] = useState(false);
   const [selfBodyEditorOpen, setSelfBodyEditorOpen] = useState(false);
+  const [pieAppearanceModal, setPieAppearanceModal] = useState<"shape" | "skin" | null>(null);
   const [selfAvatarPhoto, setSelfAvatarPhoto] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -2425,6 +2427,10 @@ export function ViewerRuntime({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      if (pieAppearanceModal) {
+        setPieAppearanceModal(null);
+        return;
+      }
       if (shortcutsOpen) {
         setShortcutsOpen(false);
         return;
@@ -2471,6 +2477,7 @@ export function ViewerRuntime({
     setPublishModalOpen(false);
     setCreateLandmarkOpen(false);
     setShortcutsOpen(false);
+    setPieAppearanceModal(null);
   };
 
   const openRightPanel = (panel: "env" | "camera" | "space" | "favorites" | "search" | "capture" | "chat" | "creator") => {
@@ -2595,18 +2602,51 @@ export function ViewerRuntime({
     [handleGenerateTerrain, chatroomPolicy.visibility, spaceTier],
   );
 
+  const resolveDropWorldPosition = useCallback(
+    (clientX: number, clientY: number): { x: number; y: number; z: number } | undefined => {
+      const container = canvasContainerRef.current;
+      const camera = cameraRef.current;
+      if (!container || !camera) return undefined;
+      const canvasEl = container.querySelector("canvas");
+      const rect = (canvasEl ?? container).getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return undefined;
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(ndc, camera);
+      const baseY = Math.max(-0.4, sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z));
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY);
+      const hit = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(plane, hit)) return undefined;
+      let rx = Math.max(-44, Math.min(44, hit.x));
+      let rz = Math.max(-44, Math.min(44, hit.z));
+      let ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
+      // Refine once against the terrain height at the hit coordinates.
+      const refinedPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -ry);
+      if (raycaster.ray.intersectPlane(refinedPlane, hit)) {
+        rx = Math.max(-44, Math.min(44, hit.x));
+        rz = Math.max(-44, Math.min(44, hit.z));
+        ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
+      }
+      return { x: Number(rx.toFixed(2)), y: Number(ry.toFixed(2)), z: Number(rz.toFixed(2)) };
+    },
+    [sampleGroundHeight],
+  );
+
   const handleRezObject = useCallback(
-    (item: FavoriteObjectItem) => {
+    (item: FavoriteObjectItem, dropPos?: { x: number; y: number; z: number }): boolean => {
       if (!showroomStore.getState().permissions.allowCreateObjects) {
         setInteractionNotice("🔒 访客模式禁止创建或摆放物体（仅 Creator 可建造）");
-        return;
+        return false;
       }
       const ax = avatarPosRef.current.x;
       const az = avatarPosRef.current.z;
       const offsetAngle = (placedObjects.length % 6) * 0.65 - 0.8;
-      const rx = Math.max(-44, Math.min(44, ax + Math.sin(offsetAngle) * 3.0));
-      const rz = Math.max(-44, Math.min(44, az - Math.cos(offsetAngle) * 3.0));
-      const ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
+      const rx = dropPos ? dropPos.x : Math.max(-44, Math.min(44, ax + Math.sin(offsetAngle) * 3.0));
+      const rz = dropPos ? dropPos.z : Math.max(-44, Math.min(44, az - Math.cos(offsetAngle) * 3.0));
+      const ry = dropPos ? dropPos.y : Math.max(-0.4, sampleGroundHeight(rx, rz));
       const placed: PlacedWorldObject = item.storedObject
         ? {
             ...item.storedObject,
@@ -2632,8 +2672,51 @@ export function ViewerRuntime({
       setPlacedObjects((prev) => [...prev, { ...placed, scale: 1, elevationOffset: 0 }]);
       setSelectedObjectId(placed.instanceId);
       setInteractionNotice(`已摆放「${item.name}」· 双击可进 90° 顶视图建造，长按 0.3 秒上下升降`);
+      return true;
     },
-    [placedObjects.length, sampleGroundHeight],
+    [placedObjects.length, sampleGroundHeight, trustedSession?.userId],
+  );
+
+  const handleRezUnifiedDecor = useCallback(
+    (
+      item: { id: string; name: string; assetUrl?: string; fileName?: string },
+      dropPos?: { x: number; y: number; z: number },
+    ): boolean => {
+      if (!showroomStore.getState().permissions.allowCreateObjects) {
+        setInteractionNotice("🔒 访客模式禁止创建或摆放物体（仅 Creator 可建造）");
+        return false;
+      }
+      if (!item.assetUrl) {
+        setInteractionNotice(`无法摆放「${item.name}」：缺少 3D 模型资产地址`);
+        return false;
+      }
+      const ax = avatarPosRef.current.x;
+      const az = avatarPosRef.current.z;
+      const offsetAngle = (placedObjects.length % 6) * 0.55 - 0.65;
+      const rx = dropPos ? dropPos.x : Math.max(-44, Math.min(44, Number((ax + Math.sin(offsetAngle) * 2.4).toFixed(2))));
+      const rz = dropPos ? dropPos.z : Math.max(-44, Math.min(44, Number((az - Math.cos(offsetAngle) * 2.4).toFixed(2))));
+      const ry = dropPos ? dropPos.y : Math.max(-0.4, sampleGroundHeight(rx, rz));
+      const placed = {
+        ...createPlacedGlbObject(
+          {
+            id: item.id,
+            name: item.name,
+            fileName: item.fileName || `${item.name}.glb`,
+            url: item.assetUrl,
+            sizeBytes: 0,
+            isBlobUrl: false,
+            importedAtIso: new Date().toISOString(),
+          },
+          { x: rx, y: ry, z: rz },
+        ),
+        ownerId: trustedSession?.userId,
+      };
+      setPlacedObjects((prev) => [...prev, placed]);
+      setSelectedObjectId(placed.instanceId);
+      setInteractionNotice(`🪄 已摆放云端库存物品「${item.name}」· 可直接拖拽或调节缩放旋转`);
+      return true;
+    },
+    [placedObjects.length, sampleGroundHeight, trustedSession?.userId],
   );
 
   const handlePlaceImportedGlb = useCallback(
@@ -3652,19 +3735,44 @@ export function ViewerRuntime({
         });
       }}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("application/x-inrealm-favorite-id")) {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-        }
+        const types = Array.from(e.dataTransfer.types ?? []);
+        const isInventoryDrag =
+          types.includes("application/x-inrealm-favorite-id") ||
+          types.includes("application/x-inrealm-unified-decor") ||
+          types.includes("text/plain");
+        if (!isInventoryDrag) return;
+        if ((e.target as HTMLElement | null)?.closest(".avatar-panel")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
       }}
       onDrop={(e) => {
-        const favId = e.dataTransfer.getData("application/x-inrealm-favorite-id");
-        if (!favId) return;
+        if ((e.target as HTMLElement | null)?.closest(".avatar-panel")) return;
+        const plain = e.dataTransfer.getData("text/plain");
+        const favId =
+          e.dataTransfer.getData("application/x-inrealm-favorite-id") ||
+          (plain.startsWith("inrealm-fav:") ? plain.slice("inrealm-fav:".length) : "");
+        const decorRaw =
+          e.dataTransfer.getData("application/x-inrealm-unified-decor") ||
+          (plain.startsWith("inrealm-decor:") ? plain.slice("inrealm-decor:".length) : "");
+        if (!favId && !decorRaw) return;
         e.preventDefault();
-        const found = favorites.find((f) => f.id === favId && f.category === "object");
-        if (found && found.category === "object") {
-          handleRezObject(found);
-          setInteractionNotice(`已拖入放置物品：${found.name}`);
+        const dropPos = resolveDropWorldPosition(e.clientX, e.clientY);
+        if (favId) {
+          const found = favorites.find((f) => f.id === favId && f.category === "object");
+          if (found && found.category === "object" && handleRezObject(found, dropPos)) {
+            setInteractionNotice(`已拖入放置物品：${found.name}`);
+          }
+          return;
+        }
+        if (decorRaw) {
+          try {
+            const parsed = JSON.parse(decorRaw) as { id: string; name: string; assetUrl?: string; fileName?: string };
+            if (parsed?.id && parsed?.assetUrl && handleRezUnifiedDecor(parsed, dropPos)) {
+              setInteractionNotice(`已拖入放置云端物品：${parsed.name}`);
+            }
+          } catch {
+            // ignore malformed drag payload
+          }
         }
       }}
     >
@@ -5051,9 +5159,13 @@ export function ViewerRuntime({
                     setSlCameraMode("alt-zoom");
                     setInteractionNotice("🔍 已进入 Alt-Zoom 聚焦模式（按 Esc 复位）");
                     break;
-                  case "hoverHeight":
                   case "editShape":
+                    setPieAppearanceModal("shape");
+                    break;
                   case "editSkin":
+                    setPieAppearanceModal("skin");
+                    break;
+                  case "hoverHeight":
                   case "editClothing":
                   case "editAttachments":
                     setSelfBodyEditorOpen(true);
@@ -7694,6 +7806,7 @@ export function ViewerRuntime({
             onApplyBody={handleApplyFavoriteBody}
             onApplyClothing={handleApplyFavoriteClothing}
             onRezObject={handleRezObject}
+            onRezUnifiedDecor={handleRezUnifiedDecor}
             onRemovePlacedObject={(id) =>
               setPlacedObjects((prev) => prev.filter((item) => item.instanceId !== id))
             }
@@ -7761,6 +7874,54 @@ export function ViewerRuntime({
             {interactionNotice ?? ""}
           </div>
         </>
+      )}
+
+      {pieAppearanceModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={pieAppearanceModal === "shape" ? "Editing Shape" : "Editing Skin"}
+          onClick={() => setPieAppearanceModal(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1450,
+            background: "rgba(9, 10, 20, 0.52)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            style={{ width: "100%", maxWidth: 420, maxHeight: "90vh", overflowY: "auto", position: "relative" }}
+          >
+            <button
+              type="button"
+              onClick={() => setPieAppearanceModal(null)}
+              aria-label="关闭编辑窗口"
+              style={{
+                position: "absolute",
+                top: 8,
+                right: 8,
+                zIndex: 10,
+                width: 26,
+                height: 26,
+                borderRadius: 999,
+                border: "1px solid rgba(148,163,184,0.35)",
+                background: "#1e293b",
+                color: "#f8fafc",
+                cursor: "pointer",
+                fontSize: 14,
+                lineHeight: 1,
+              }}
+            >
+              ×
+            </button>
+            {pieAppearanceModal === "shape" ? <SlShapeEditorPanel /> : <SlSkinEditorPanel />}
+          </div>
+        </div>
       )}
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
