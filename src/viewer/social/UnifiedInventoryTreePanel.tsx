@@ -3,6 +3,7 @@ import {
   createInventoryFolder,
   listInventoryFolders,
   listUnifiedInventory,
+  moveUnifiedInventoryItem,
   type InventoryFolderRecord,
   type UnifiedInventoryRecord,
 } from "../../services/inventoryCloudApi";
@@ -20,6 +21,8 @@ export function UnifiedInventoryTreePanel() {
   const [newFolderName, setNewFolderName] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [movingId, setMovingId] = useState("");
+  const [moveTarget, setMoveTarget] = useState("");
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -68,6 +71,26 @@ export function UnifiedInventoryTreePanel() {
     }
   };
 
+  const moveItem = async (item: UnifiedInventoryRecord, folderId: string) => {
+    if (!folderId || movingId) return;
+    setMovingId(item.id);
+    setError("");
+    try {
+      await moveUnifiedInventoryItem(item.assetType, item.id, folderId);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "移动库存项目失败。");
+    } finally {
+      setMovingId("");
+    }
+  };
+
+  const restoreItem = async (item: UnifiedInventoryRecord) => {
+    const key = item.assetType === "inrealm-decor" ? "inrealm-decor" : item.assetType === "object-script" ? "scripts" : "notecards";
+    const target = folders.find((folder) => folder.folderKey === key);
+    if (target) await moveItem(item, target.id);
+  };
+
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const item of items) counts.set(item.folderId ?? "", (counts.get(item.folderId ?? "") ?? 0) + 1);
@@ -108,6 +131,17 @@ export function UnifiedInventoryTreePanel() {
                   <span className="muted" style={{ fontSize: 10 }}>{item.assetType} · {item.isTrashed ? "回收站" : item.allowCopy ? "可复制" : "不可复制"}</span>
                 </span>
                 {item.assetUrl && <a href={item.assetUrl} target="_blank" rel="noreferrer" className="filter">查看资产</a>}
+                {item.isTrashed ? (
+                  <button type="button" className="filter" disabled={movingId === item.id} onClick={() => void restoreItem(item)}>恢复</button>
+                ) : (
+                  <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                    <select aria-label={"移动 " + item.name + " 到文件夹"} value={moveTarget} onChange={(event) => setMoveTarget(event.target.value)} style={{ maxWidth: 110, fontSize: 10 }}>
+                      <option value="">移动到…</option>
+                      {folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPath(folder, folders)}</option>)}
+                    </select>
+                    <button type="button" className="filter" disabled={!moveTarget || movingId === item.id} onClick={() => void moveItem(item, moveTarget)}>{movingId === item.id ? "…" : "移动"}</button>
+                  </div>
+                )}
               </article>
             ))}
             {visibleItems.length === 0 && visibleFolders.length === 0 && <p className="muted" style={{ fontSize: 12 }}>{query ? "没有匹配的库存项目。" : "此文件夹为空。"}</p>}
