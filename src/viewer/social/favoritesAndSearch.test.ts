@@ -16,18 +16,17 @@ import {
 } from "./favoritesAndSearch";
 
 describe("favorites and people/places search", () => {
-  it("provides all 5 favorites categories: 身体, 服饰, 物体, 地标, 贴图", () => {
+  it("shows only populated SL Avatar favorites categories", () => {
     expect(FAVORITE_CATEGORY_META.map((c) => c.label)).toEqual([
       "身体",
-      "服饰",
       "物体",
       "地标",
       "贴图",
     ]);
     const items = createDefaultFavorites();
     expect(items.some((i) => i.category === "body")).toBe(true);
-    expect(items.some((i) => i.category === "clothing")).toBe(true);
     expect(items.some((i) => i.category === "object")).toBe(true);
+    expect(items.some((i) => i.category === "clothing")).toBe(false);
     expect(items.some((i) => i.category === "landmark")).toBe(true);
     expect(items.some((i) => i.category === "texture")).toBe(true);
   });
