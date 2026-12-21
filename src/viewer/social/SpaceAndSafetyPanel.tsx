@@ -298,7 +298,7 @@ export function SpaceAndSafetyPanel({
                     setCustomVisitor("");
                   }}
                 >
-                  添加
+                  {t("Add")}
                 </button>
               </div>
             </div>
