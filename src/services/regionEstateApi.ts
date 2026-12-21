@@ -28,6 +28,7 @@ export interface RegionSettings {
   terrainHeightRanges: Record<string, unknown>;
   covenantText: string;
   covenantUrl: string;
+  environment: Record<string, unknown>;
   updatedAt: string;
   managers: EstateManager[];
   bans: EstateBan[];
@@ -80,9 +81,13 @@ export async function listManagedSpaces(options: RegionApiOptions = {}): Promise
 export async function fetchRegionSettings(spaceId: string, options: RegionApiOptions = {}): Promise<RegionSettingsResponse> {
   return request<RegionSettingsResponse>(`/spaces/${encodeURIComponent(spaceId)}/region`, options);
 }
+export async function fetchRegionEnvironment(spaceId: string, options: RegionApiOptions = {}): Promise<Record<string, unknown>> {
+  const payload = await request<{ environment?: Record<string, unknown> }>(`/spaces/${encodeURIComponent(spaceId)}/environment`, options);
+  return payload.environment && typeof payload.environment === "object" ? payload.environment : {};
+}
 export function updateRegionSettings(spaceId: string, changes: Partial<Pick<RegionSettings,
   "disableFlying" | "disableScripts" | "disablePhysics" | "allowDamage" |
-  "terrainLayers" | "terrainHeightRanges" | "covenantText" | "covenantUrl">>, options: RegionApiOptions = {}): Promise<RegionSettingsResponse> {
+  "terrainLayers" | "terrainHeightRanges" | "covenantText" | "covenantUrl" | "environment">>, options: RegionApiOptions = {}): Promise<RegionSettingsResponse> {
   return request<RegionSettingsResponse>(`/spaces/${encodeURIComponent(spaceId)}/region`, { ...options, method: "PATCH", body: changes });
 }
 export function addEstateManager(spaceId: string, userId: string, options: RegionApiOptions = {}): Promise<RegionSettingsResponse> {
