@@ -41,7 +41,6 @@ import { CreateSceneModal } from "./components/CreateSceneModal";
 import { TerrainStudioModal } from "./viewer/terrain/TerrainStudioModal";
 import { ViewerRuntime } from "./viewer/ViewerRuntime";
 import { InRealmLogo } from "./components/InRealmLogo";
-import { SlSellersSection } from "./features/sellers/SlSellersSection";
 import { loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
@@ -227,14 +226,17 @@ export default function App() {
     try {
       const [worldsResult, creatorsResult] = await Promise.all([
         fetchPublicWorlds({ limit: 12 }, { signal }),
-        fetchPublicCreators({ signal }).catch(() => DEMO_CREATORS),
+        fetchPublicCreators({ signal }).catch(() => []),
       ]);
       setSpaces(worldsResult.data);
       setNextCursor(worldsResult.nextCursor);
-      setCreators(creatorsResult.length > 0 ? creatorsResult : DEMO_CREATORS);
+      setCreators(creatorsResult);
       setApiState("connected");
     } catch (error: unknown) {
       if (error instanceof Error && error.name === "AbortError") return;
+      setSpaces([]);
+      setCreators([]);
+      setNextCursor(null);
       setApiState("error");
       setApiErrorMessage(
         error instanceof Error ? error.message : "Could not load live worlds from the API.",
@@ -542,7 +544,7 @@ export default function App() {
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
                 spaces[0] ??
-                DEMO_WORLDS[0];
+                (!apiEnabled ? DEMO_WORLDS[0] : undefined);
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(true);
@@ -746,8 +748,8 @@ export default function App() {
         </div>
 
         {apiState === "error" && (
-          <div className="api-notice" role="alert">
-            <span>{apiErrorMessage ?? t("Could not load live worlds.")}</span>
+          <div className="api-notice" role="status">
+            <span>{t("线上世界目录暂时无法连接。目录恢复前不会展示演示数据冒充真实世界。")}</span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
               {t("Retry")}
             </button>
@@ -1072,30 +1074,15 @@ export default function App() {
         </section>
       )}
 
-      <SlSellersSection
-        onEnterShowroom={(worldId) => {
-          const target =
-            allSpaces.find((w) => w.id === worldId) ??
-            DEMO_WORLDS.find((w) => w.id === worldId) ??
-            DEMO_WORLDS[0];
-          if (target) {
-            setSelectedSpace(target);
-            setEnterCreatorMode(false);
-            setEnteredPreview(true);
-          }
-        }}
-        onTryCreatorSandbox={(worldId) => {
-          const target =
-            allSpaces.find((w) => w.id === worldId) ??
-            DEMO_WORLDS.find((w) => w.id === worldId) ??
-            DEMO_WORLDS[0];
-          if (target) {
-            setSelectedSpace(target);
-            setEnterCreatorMode(true);
-            setEnteredPreview(true);
-          }
-        }}
-      />
+      <section className="creator-section" id="sellers" aria-labelledby="seller-directory-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">SELLER SHOWROOMS</p>
+            <h2 id="seller-directory-title">{t("卖家品牌展厅")}</h2>
+            <p className="muted">{t("真实卖家目录与展品数据接入后将在这里展示。当前不展示未经核实的品牌名称、展品数量或演示世界链接。")}</p>
+          </div>
+        </div>
+      </section>
 
       <section className="creator-section" id="creators">
         <div className="section-heading">
@@ -1104,7 +1091,7 @@ export default function App() {
             <h2>{t("Meet the creators")}</h2>
           </div>
           <span className="muted">
-            {apiState === "connected" ? t("Live creator directory") : t("Featured studio partners")}
+            {apiState === "connected" && creators.length > 0 ? t("Live creator directory") : t("Creator directory unavailable")}
           </span>
         </div>
         <div className="creator-grid">
@@ -1310,7 +1297,7 @@ export default function App() {
                   className="auth-input"
                   value={authIdentifier}
                   onChange={(e) => setAuthIdentifier(e.target.value)}
-                  placeholder="注册邮箱"
+                  placeholder={t("邮箱")}
                   aria-label={t("邮箱")}
                   autoComplete="email"
                 />
