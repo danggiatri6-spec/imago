@@ -114,3 +114,19 @@ func TestMergeAdjacentRequiresSameAssignedParcelUser(t *testing.T) {
 		t.Fatal("parcels assigned to different accounts must not be joined")
 	}
 }
+
+
+func TestParcelAccessListVisibilityIsScopedToParcelManagers(t *testing.T) {
+    regionOwner := auth.User{ID: "region-owner", EffectiveRole: "creator"}
+    parcelOwner := auth.User{ID: "parcel-owner", EffectiveRole: "player"}
+    visitor := auth.User{ID: "visitor", EffectiveRole: "player"}
+    if !canManageParcel(regionOwner, regionOwner.ID, parcelOwner.ID, false) {
+        t.Fatal("Region owner must be able to read every Parcel access list")
+    }
+    if !canManageParcel(parcelOwner, regionOwner.ID, parcelOwner.ID, false) {
+        t.Fatal("assigned Parcel owner must be able to read their own access list")
+    }
+    if canManageParcel(visitor, regionOwner.ID, parcelOwner.ID, false) {
+        t.Fatal("unrelated visitor must not be able to read a Parcel access list")
+    }
+}
