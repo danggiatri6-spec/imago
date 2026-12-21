@@ -272,8 +272,18 @@ function quatOrEulerToEuler(nums: number[]): [number, number, number] {
 function resolveSlShape(rawShape: string | null, pathCurve: number, profileCurve: number): SlPrimShape {
   const s = (rawShape ?? "").trim().toLowerCase();
   if (s === "sphere" || s === "ball") return "sphere";
+  if (s === "pyramid") return "pyramid";
+  if (s === "tetrahedron") return "tetrahedron";
+  if (s === "hemi-sphere" || s === "hemisphere") return "hemi-sphere";
+  if (s === "hemi-cylinder") return "hemi-cylinder";
+  if (s === "hemi-cone") return "hemi-cone";
+  if (s === "hemi-pyramid") return "hemi-pyramid";
+  if (s === "tree") return "tree";
+  if (s === "grass") return "grass";
   if (s === "cylinder") return "cylinder";
-  if (s === "torus" || s === "ring" || s === "tube") return "torus";
+  if (s === "torus") return "torus";
+  if (s === "ring") return "ring";
+  if (s === "tube") return "tube";
   if (s === "cone") return "cone";
   if (s === "prism") return "prism";
   if (s === "box" || s === "cube") return "box";
