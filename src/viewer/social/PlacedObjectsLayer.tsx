@@ -169,7 +169,7 @@ function LinkPartNode({
   );
 }
 
-function createPlanarMappedGeometry(
+export function createPlanarMappedGeometry(
   source: THREE.BufferGeometry,
   fallbackMapping: "default" | "planar" = "planar",
   faceMappings?: PlacedWorldObject["selectedFaceMaterials"],
