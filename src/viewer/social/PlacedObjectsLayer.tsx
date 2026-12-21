@@ -564,7 +564,7 @@ function ObjectMeshBody({
           allocatedPbrBundles.push(generatedPbr);
           if (!effectiveLayer.customBaseDataUrl) {
             std.map = generatedPbr.baseColorMap;
-            std.color.set("#ffffff");
+            std.color.set(effectiveLayer.baseColorHex ?? "#ffffff");
             configureRepeat(generatedPbr.baseColorMap);
           }
           if (!legacy) {
@@ -845,7 +845,7 @@ function ObjectMeshBody({
             return (
               {item.materialSystem === "legacy" ? (
                 <meshPhongMaterial key={faceIndex}
-                  color={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ? "#ffffff" : (faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex)}
+                  color={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ? (faceLayer?.baseColorHex ?? "#ffffff") : (faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex)}
                   map={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ?? pbrTex?.baseColorMap ?? null}
                   emissiveMap={(faceMaterialProps.props[faceIndex] as { emissiveMap?: THREE.Texture }).emissiveMap ?? null}
                   opacity={faceOpacity} transparent={faceOpacity < 0.99}
