@@ -2,10 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchPublicWorlds, fetchWorldDetail, WorldApiError, registerAccount, loginAccount, fetchCurrentUser, logoutAccount } from "./worldApi";
 
 describe("worldApi service", () => {
-  it("fails closed when the backend has no public world catalogue route", async () => {
+  it("loads the public world catalogue from published spaces with search and cursor pagination", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200,
+      json: async () => ({ spaces: [{ id: "s1", slug: "obsidian", name: "Obsidian Isle", sellerName: "Anna", liUsed: 1200, liCapacity: 5000, updatedAt: "2026-12-20T12:00:00Z" }], nextCursor: "obsidian" }),
+      headers: new Headers(),
+    });
+    const result = await fetchPublicWorlds({ cursor: "prev-world", limit: 6, search: "obsidian" }, { baseUrl: "http://localhost:3001/", fetchImpl: fetchMock as unknown as typeof fetch });
+    expect(result.data).toMatchObject([{ id: "s1", slug: "obsidian", title: "Obsidian Isle", status: "published", visibility: "public" }]);
+    expect(result.nextCursor).toBe("obsidian");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://localhost:3001/api/v1/public/spaces?cursor=prev-world&limit=6&q=obsidian");
+    expect(init.credentials).toBe("include");
+  });
+  it("does not silently ignore unsupported public world category filters", async () => {
     const fetchMock = vi.fn();
-    await expect(fetchPublicWorlds({ cursor: "prev_0", limit: 6, search: "obsidian" }, { baseUrl: "http://localhost:3001/", fetchImpl: fetchMock as unknown as typeof fetch }))
-      .rejects.toMatchObject({ name: "WorldApiError", statusCode: 501, code: "WORLD_CATALOGUE_NOT_IMPLEMENTED" } satisfies Partial<WorldApiError>);
+    await expect(fetchPublicWorlds({ category: "nature" }, { baseUrl: "http://localhost:3001", fetchImpl: fetchMock as unknown as typeof fetch }))
+      .rejects.toMatchObject({ statusCode: 501, code: "WORLD_CATEGORY_FILTER_NOT_IMPLEMENTED" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
   it("fails closed when the backend has no world scene-detail route", async () => {
