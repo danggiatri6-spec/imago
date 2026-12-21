@@ -80,6 +80,19 @@ export async function listObjectCloudInventory(objectId: string, options: Invent
   return Array.isArray(payload.items) ? payload.items.map(toLocalItem) : [];
 }
 
+export async function listAccountCloudInventory(options: InventoryApiOptions = {}): Promise<ObjectInventoryItem[]> {
+  const payload = await request<{ items?: CloudInventoryRecord[] }>("/api/inventory?scope=account", {}, options);
+  return Array.isArray(payload.items) ? payload.items.map(toLocalItem) : [];
+}
+
+export async function attachAccountCloudInventoryItem(id: string, objectId: string, options: InventoryApiOptions = {}): Promise<ObjectInventoryItem> {
+  const record = await request<CloudInventoryRecord>(`/api/inventory/${encodeURIComponent(id)}/attach`, {
+    method: "POST",
+    body: JSON.stringify({ objectId }),
+  }, options);
+  return toLocalItem(record);
+}
+
 export async function createObjectCloudInventoryItem(objectId: string, item: ObjectInventoryItem, options: InventoryApiOptions = {}): Promise<ObjectInventoryItem> {
   const record = await request<CloudInventoryRecord>("/api/inventory", {
     method: "POST",
