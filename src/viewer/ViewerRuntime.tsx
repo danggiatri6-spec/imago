@@ -540,6 +540,7 @@ export function ViewerRuntime({
   const [creatorPanelOpen, setCreatorPanelOpen] = useState(false);
   const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
   const [uploadRequest, setUploadRequest] = useState(0);
+  const [inventoryRequest, setInventoryRequest] = useState(0);
   const [inRealmControlOpen, setInRealmControlOpen] = useState(false);
   const [inRealmActive, setInRealmActive] = useState(true);
   const [foamScale, setFoamScale] = useState(1.25);
@@ -3781,13 +3782,24 @@ export function ViewerRuntime({
                 switch (item.clickAction ?? "touch") {
                   case "ignore":
                     return;
-                  case "touch":
-                    if (item.scriptId === "greeter") {
+                  case "touch": {
+                    const runningLslScripts = lslHostRef.current?.getScriptsForObject(item.instanceId) ?? [];
+                    if (runningLslScripts.length > 0) {
+                      const avatarPosition = avatarPosRef.current;
+                      lslHostRef.current?.dispatchTouch(
+                        item.instanceId,
+                        sessionUserId ?? "local-user",
+                        trustedSession?.displayName ?? "Visitor",
+                        [avatarPosition.x, avatarPosition.y, avatarPosition.z],
+                      );
+                      setInteractionNotice(`已触发 ${item.name} 的 ${runningLslScripts.length} 个 LSL 脚本`);
+                    } else if (item.scriptId === "greeter") {
                       setInteractionNotice(`💬 ${item.name} 脚本问候：欢迎来到 WORLD！`);
                     } else {
                       setInteractionNotice(`已触碰物件：${item.name}`);
                     }
                     return;
+                  }
                   case "sit":
                     setInteractionNotice(`坐下目标：${item.name}。当前 Avatar 坐姿/座位锚点尚未接入。`);
                     return;
@@ -3800,7 +3812,10 @@ export function ViewerRuntime({
                     setInteractionNotice(`支付目标：${item.name}。付款服务尚未接入，未执行扣款。`);
                     return;
                   case "open":
-                    setInteractionNotice(`打开物件内容：${item.name}。库存/内容 floater 尚未接入。`);
+                    setSelectedObjectId(item.instanceId);
+                    setBuildFloaterOpen(true);
+                    setInventoryRequest((value) => value + 1);
+                    setInteractionNotice(`已打开物件内容：${item.name}`);
                     return;
                   case "zoom":
                     setSelectedObjectId(item.instanceId);
@@ -5416,6 +5431,7 @@ export function ViewerRuntime({
           <ObjectEditPanel
             open={buildFloaterOpen && showroomPerms.allowCreateObjects}
             uploadRequest={uploadRequest}
+            inventoryRequest={inventoryRequest}
             item={placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null}
             canUndo={historyMeta.canUndo}
             canRedo={historyMeta.canRedo}
