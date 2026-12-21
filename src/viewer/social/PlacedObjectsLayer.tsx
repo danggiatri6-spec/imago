@@ -856,7 +856,7 @@ function ObjectMeshBody({
                   side={THREE.DoubleSide} />
               ) : (
                 <meshStandardMaterial key={faceIndex} {...matProps} {...faceMaterialProps.props[faceIndex]}
-                  color={(faceMaterialProps.props[faceIndex] as { map?: THREE.Texture }).map ? "#ffffff" : (faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex)}
+                  color={faceLayer?.baseColorHex ?? layers.baseColorHex ?? item.accentHex}
                   roughness={faceLayer?.roughness ?? layers.roughness} metalness={faceLayer?.metalness ?? layers.metalness}
                   opacity={faceOpacity} transparent={faceOpacity < 0.99}
                   emissiveIntensity={faceLayer?.emissiveIntensity ?? layers.emissiveIntensity} side={THREE.DoubleSide} />
