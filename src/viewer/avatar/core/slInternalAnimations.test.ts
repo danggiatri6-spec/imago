@@ -25,7 +25,7 @@ describe("Second Life internal animation registry", () => {
     expect(getSlInternalAnimation("bow")?.looped).toBe(false);
     expect(getSlInternalAnimation("prejump")?.viewerAutoStop).toBe(true);
     expect(isSlGestureLooped("bow")).toBe(false);
-    expect(isSlGestureLooped("prejump")).toBe(false);
+    expect(isSlGestureLooped("jump-charge")).toBe(false);
     expect(isSlGestureLooped("walk")).toBe(true);
   });
 
