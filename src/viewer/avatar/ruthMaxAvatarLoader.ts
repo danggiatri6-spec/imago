@@ -20,7 +20,11 @@ import {
 } from "./avatarStyleConverter";
 import { getOutfitTheme, type OutfitThemeId } from "./freeAvatarCatalogue";
 import { RUTH_MAX_GITHUB_REPO, RUTH_MAX_GITHUB_BRANCH, RUTH_MAX_URI_PREFIX, type RuthMaxVariant } from "./slAvatarCatalogue";
-export { RUTH_MAX_PRESETS } from "./slAvatarCatalogue";
+export { RUTH_MAX_PRESETS, RUTH_MAX_GITHUB_REPO, RUTH_MAX_GITHUB_BRANCH, RUTH_MAX_GITHUB_URL, RUTH_MAX_LICENSE } from "./slAvatarCatalogue";
+
+const REPO_TREE_API_URL = `https://api.github.com/repos/${RUTH_MAX_GITHUB_REPO}/git/trees/${RUTH_MAX_GITHUB_BRANCH}?recursive=1`;
+const REPO_TREE_CACHE_KEY = "world_ruth_max_repo_tree_v1";
+const REPO_TREE_TTL_MS = 12 * 60 * 60 * 1000;
 export type { RuthMaxPresetSpec, RuthMaxVariant } from "./slAvatarCatalogue";
 import { attachSLDualUvSystem, type SLDualUvController } from "./slDualUvSystem";
 
