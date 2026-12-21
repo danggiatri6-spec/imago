@@ -58,7 +58,7 @@ describe("object inventory", () => {
     ];
     const files = createInventoryProjectFiles("测试物体", items);
     expect(files.map((file) => file.path)).toContain("Scripts/Main_Script.lsl");
-    expect(files.map((file) => file.path)).toContain("Scripts/Main_Script_2.lua");
+    expect(files.map((file) => file.path)).toContain("Scripts/Main_Script.lua");
     expect(files.map((file) => file.path)).toContain("Notecards/Read_Me.txt");
     expect(files.find((file) => file.path === ".vscode/settings.json")?.content).toContain('"*.lsl": "cpp"');
     expect(files.find((file) => file.path === "README.md")?.content).toContain("Lua and Mono/C#");
