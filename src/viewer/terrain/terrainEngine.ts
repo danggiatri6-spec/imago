@@ -398,3 +398,33 @@ export function createDefaultParcels(): LandParcel[] {
 export function snapToSlParcelGrid(value: number): number {
   return Math.round(value / SL_PARCEL_GRID_STEP) * SL_PARCEL_GRID_STEP;
 }
+
+
+/** Merge two parcels only when they share a complete edge and identical ownership/rules. */
+export function mergeAdjacentParcels(a: LandParcel, b: LandParcel): LandParcel | null {
+  const sameRules =
+    a.owner === b.owner &&
+    a.forSale === b.forSale &&
+    a.price === b.price &&
+    a.flags.allowBuild === b.flags.allowBuild &&
+    a.flags.allowFly === b.flags.allowFly &&
+    a.flags.allowScripts === b.flags.allowScripts &&
+    a.flags.safeZone === b.flags.safeZone &&
+    a.flags.publicEntry === b.flags.publicEntry;
+  if (!sameRules) return null;
+
+  const sameZSpan = a.minZ === b.minZ && a.maxZ === b.maxZ;
+  const sameXSpan = a.minX === b.minX && a.maxX === b.maxX;
+  const touchesX = sameZSpan && (a.maxX === b.minX || b.maxX === a.minX);
+  const touchesZ = sameXSpan && (a.maxZ === b.minZ || b.maxZ === a.minZ);
+  if (!touchesX && !touchesZ) return null;
+
+  return {
+    ...a,
+    name: a.name === b.name ? a.name : `${a.name} + ${b.name}`,
+    minX: Math.min(a.minX, b.minX),
+    maxX: Math.max(a.maxX, b.maxX),
+    minZ: Math.min(a.minZ, b.minZ),
+    maxZ: Math.max(a.maxZ, b.maxZ),
+  };
+}
