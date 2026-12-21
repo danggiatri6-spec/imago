@@ -93,6 +93,93 @@ export function encodeOpenSimFloatHeightmap(
   return buffer;
 }
 
+/**
+ * Decode classic Terragen .ter terrain files (TERRAGENTERRAIN + SIZE/XPTS/YPTS/SCAL/CRAD/CRVM/ALTW).
+ * Terragen ALTW samples are signed 16-bit Intel-ordered values; height is
+ * (baseHeight + sample * heightScale / 65536) * verticalScaleMeters.
+ */
+export function decodeTerragenHeightmap(buffer: ArrayBuffer, targetResolution: number): Float32Array {
+  const bytes = new Uint8Array(buffer);
+  const marker = (offset: number) => String.fromCharCode(...bytes.subarray(offset, offset + 4));
+  const header = "TERRAGENTERRAIN ";
+  if (bytes.length < 32 || String.fromCharCode(...bytes.subarray(0, 16)) !== header) {
+    throw new Error("无效的 Terragen .ter 文件头。");
+  }
+  const view = new DataView(buffer);
+  let offset = 16;
+  let sizePoints = 0;
+  let width = 0;
+  let height = 0;
+  let verticalScaleMeters = 30;
+  let altitudeOffset = -1;
+  while (offset + 4 <= bytes.length) {
+    const tag = marker(offset);
+    offset += 4;
+    if (tag === "SIZE") {
+      if (offset + 4 > bytes.length) throw new Error("Terragen SIZE 块不完整。");
+      sizePoints = view.getUint16(offset, true) + 1;
+      width = sizePoints;
+      height = sizePoints;
+      offset += 4;
+    } else if (tag === "XPTS") {
+      if (offset + 4 > bytes.length) throw new Error("Terragen XPTS 块不完整。");
+      width = view.getUint16(offset, true);
+      offset += 4;
+    } else if (tag === "YPTS") {
+      if (offset + 4 > bytes.length) throw new Error("Terragen YPTS 块不完整。");
+      height = view.getUint16(offset, true);
+      offset += 4;
+    } else if (tag === "SCAL") {
+      if (offset + 12 > bytes.length) throw new Error("Terragen SCAL 块不完整。");
+      verticalScaleMeters = view.getFloat32(offset + 8, true);
+      offset += 12;
+    } else if (tag === "CRAD" || tag === "CRVM") {
+      if (offset + 4 > bytes.length) throw new Error(`Terragen ${tag} 块不完整。`);
+      offset += 4;
+    } else if (tag === "ALTW") {
+      altitudeOffset = offset;
+      break;
+    } else if (tag === "EOF " || tag === "\0\0\0\0") {
+      break;
+    } else {
+      throw new Error(`不支持的 Terragen .ter 数据块：${tag}`);
+    }
+  }
+  if (altitudeOffset < 0 || width < 2 || height < 2 || width > 4096 || height > 4096 ||
+      !Number.isFinite(verticalScaleMeters) || verticalScaleMeters <= 0) {
+    throw new Error("Terragen .ter 缺少有效尺寸、ALTW 高度块或垂直比例。");
+  }
+  const sampleCount = width * height;
+  if (altitudeOffset + 4 + sampleCount * 2 > bytes.length) {
+    throw new Error("Terragen ALTW 高度数据长度不足。");
+  }
+  const heightScale = view.getInt16(altitudeOffset, true);
+  const baseHeight = view.getInt16(altitudeOffset + 2, true);
+  const source = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    const terrainUnits = baseHeight + (view.getInt16(altitudeOffset + 4 + i * 2, true) * heightScale) / 65536;
+    const meters = terrainUnits * verticalScaleMeters;
+    if (!Number.isFinite(meters) || meters < -4000 || meters > 4000) {
+      throw new Error(`Terragen 高度样本 ${i} 超出 Imago 当前高度范围（-4000m 至 4000m）。`);
+    }
+    source[i] = meters;
+  }
+  const output = new Float32Array(targetResolution * targetResolution);
+  for (let y = 0; y < targetResolution; y++) {
+    const sy = (y / (targetResolution - 1)) * (height - 1);
+    for (let x = 0; x < targetResolution; x++) {
+      const sx = (x / (targetResolution - 1)) * (width - 1);
+      const x0 = Math.floor(sx), y0 = Math.floor(sy);
+      const x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1);
+      const tx = sx - x0, ty = sy - y0;
+      const a = source[y0 * width + x0], b = source[y0 * width + x1];
+      const c = source[y1 * width + x0], d = source[y1 * width + x1];
+      output[y * targetResolution + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+    }
+  }
+  return output;
+}
+
 /** Decode grayscale PNG/BMP heightmaps via the browser image decoder. */
 export async function decodeImageHeightmap(file: File, targetResolution: number): Promise<Float32Array> {
   if (typeof createImageBitmap !== "function") {
