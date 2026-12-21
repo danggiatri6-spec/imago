@@ -9,8 +9,8 @@ import {
   preloadCoreSlAnimations,
   preloadSlBvhClip,
   sampleSlBvhQuaternions,
-  isSlGestureLooped,
 } from "./core/slBvhLoader";
+import { isSlGestureLooped } from "./core/slInternalAnimations";
 import { computeProceduralPose } from "./vrmPose";
 import type { VrmLiveFaceState } from "./expressionPackLibrary";
 import {
@@ -1000,7 +1000,7 @@ export function applySlBentoPoseFrame(
   const isBuiltinDownArms = rig.source === "builtin-bento";
   const isZUpCollada = rig.source === "local-asset" || rig.source === "github-dae";
 
-  if (isZUpCollada) {
+  if (isZUpCollada || isBuiltinDownArms) {
     preloadCoreSlAnimations();
     const bvhClip = getCachedSlBvhClip(gesture);
     if (!bvhClip) {
