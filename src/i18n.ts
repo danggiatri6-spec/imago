@@ -1548,6 +1548,15 @@ const translations: Record<string, string> = {
   "Texture Preset": "贴图预设",
   "Tile Scale": "平铺比例",
   "Highland Lake": "高山湖",
+  "🏡 Landowner Creator Mode · Managing this land only": "🏡 土地拥有者 Creator 模式 · 仅管理当前土地",
+  "SL Terrain Brush": "SL 地形画笔 (Edit Terrain)",
+  "Brush Radius": "画笔半径 Brush Size",
+  "Brush Strength": "画笔强度 Strength",
+  "Land Presets": "土地预设 (Land Presets)",
+  "Export Config JSON": "导出配置 JSON",
+  "Elevation Blend Thresholds": "高度渐变融合阈值 (Elevation Ranges)",
+  "Blend Width": "层间渐变融合宽度 (Blend)",
+  "4m × 4m Parcel Boundaries": "4m×4m 地块边界线",
 };
 
 export function loadAppLanguage(): AppLanguage {
