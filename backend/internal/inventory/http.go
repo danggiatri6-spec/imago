@@ -115,7 +115,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     if recipientEmail==""||len(recipientEmail)>254{inventoryError(w,400,"valid recipientEmail is required");return}
     tx,err:=h.DB.Begin(r.Context());if err!=nil{inventoryError(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
     var item Item
-    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ObjectID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
+    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ObjectID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
     if errors.Is(err,pgx.ErrNoRows){inventoryError(w,404,"inventory item not found");return};if err!=nil{inventoryError(w,500,"could not load inventory item");return}
     if !item.AllowTransfer{inventoryError(w,403,"item does not allow transfer");return}
     var recipientID string
@@ -127,7 +127,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     if item.AllowCopy {
         err=tx.QueryRow(r.Context(),`INSERT INTO imago_inventory_items(id,owner_user_id,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer) VALUES($1,$2,'',$3,$4,$5,$6,$7,$8,$9) RETURNING id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,newID,recipientID,item.ItemType,item.ScriptLanguage,item.Name,item.Content,item.AllowCopy,item.AllowModify,item.AllowTransfer).Scan(&result.ID,&result.OwnerUserID,&result.ObjectID,&result.ItemType,&result.ScriptLanguage,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
     } else {
-        err=tx.QueryRow(r.Context(),`UPDATE imago_inventory_items SET owner_user_id=$2,object_id='',updated_at=now() WHERE id=$1 RETURNING id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,id,recipientID).Scan(&result.ID,&result.OwnerUserID,&result.ItemType,&result.ScriptLanguage,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
+        err=tx.QueryRow(r.Context(),`UPDATE imago_inventory_items SET owner_user_id=$2,object_id='',updated_at=now() WHERE id=$1 RETURNING id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,id,recipientID).Scan(&result.ID,&result.OwnerUserID,&result.ObjectID,&result.ItemType,&result.ScriptLanguage,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
     }
     if err!=nil{inventoryError(w,500,"could not transfer inventory item");return}
     if err=tx.Commit(r.Context());err!=nil{inventoryError(w,500,"could not complete transfer");return}
