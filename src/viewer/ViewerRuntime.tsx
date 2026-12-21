@@ -1802,7 +1802,7 @@ export function ViewerRuntime({
       URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = null;
     }
-    showroomStore.setActiveRig("vrm");
+    showroomStore.setActiveRig("sl-bento");
     setVrmError(null);
     setVrmUrl(url);
     setFavorites((prev) => {
