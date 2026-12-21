@@ -116,6 +116,23 @@ describe("buildParametricPrimGeometry", () => {
     geometry.dispose();
   });
 
+  it("adds cap triangles across both PathCut boundary planes", () => {
+    const geometry = buildParametricPrimGeometry("box", { pathCutBegin: 0.25, pathCutEnd: 0.75 });
+    const positions = geometry.getAttribute("position");
+    let lowerCapTriangles = 0;
+    let upperCapTriangles = 0;
+    for (let i = 0; i < positions.count; i += 3) {
+      const y0 = positions.getY(i), y1 = positions.getY(i + 1), y2 = positions.getY(i + 2);
+      if (Math.abs(y0 - y1) < 1e-5 && Math.abs(y1 - y2) < 1e-5) {
+        if (Math.abs(y0 + 0.25) < 1e-4) lowerCapTriangles++;
+        if (Math.abs(y0 - 0.25) < 1e-4) upperCapTriangles++;
+      }
+    }
+    expect(lowerCapTriangles).toBeGreaterThan(0);
+    expect(upperCapTriangles).toBeGreaterThan(0);
+    geometry.dispose();
+  });
+
   it("preserves UVs after parametric deformation", () => {
     const geometry = buildParametricPrimGeometry("cylinder", { twistBegin: -30, twistEnd: 30 });
     expect(geometry.getAttribute("uv")).toBeDefined();
