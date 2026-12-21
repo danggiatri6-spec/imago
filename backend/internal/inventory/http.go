@@ -135,7 +135,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
 }
 
 func transferMode(copyAllowed bool) string { if copyAllowed{return "copy"};return "move" }
-func validObjectID(v string) bool { return len(v) <= 128 && !strings.ContainsAny(v, "\\r\\n\\x00") }
+func validObjectID(v string) bool { return len(v) <= 128 && !strings.ContainsAny(v, "\r\n\x00") }
 func validType(v string)bool{return v=="script"||v=="notecard"}
 func validScriptLanguage(itemType,language string)bool{if itemType!="script"{return language==""||language=="lsl"};return language==""||language=="lsl"||language=="lua"||language=="mono-csharp"}
 func validName(v string)bool{n:=utf8.RuneCountInString(strings.TrimSpace(v));return n>=1&&n<=120}
