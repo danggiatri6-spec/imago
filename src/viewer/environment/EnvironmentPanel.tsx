@@ -356,7 +356,7 @@ export function EnvironmentPanel({
                 </label>
               </div>
               <label>
-                ☀️ 太阳高度: {env.sunElevation.toFixed(0)}°
+                ☀️ {t("Sun Elevation")}: {env.sunElevation.toFixed(0)}°
                 <input
                   type="range"
                   min={-12}
@@ -368,7 +368,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                ☀️ 太阳方位角: {env.sunAzimuth.toFixed(0)}°
+                ☀️ {t("Sun Azimuth")}: {env.sunAzimuth.toFixed(0)}°
                 <input
                   type="range"
                   min={0}
@@ -380,7 +380,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                ☀️ 太阳大小: {(env.sunSize ?? 1.0).toFixed(1)}x
+                ☀️ {t("Sun Size")}: {(env.sunSize ?? 1.0).toFixed(1)}x
                 <input
                   type="range"
                   min={0.5}
@@ -392,7 +392,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                ☀️ 太阳光强度: {env.sunIntensity.toFixed(2)}
+                ☀️ {t("Sun Intensity")}: {env.sunIntensity.toFixed(2)}
                 <input
                   type="range"
                   min={0.5}
@@ -404,7 +404,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                ☀️ 太阳色温: {env.sunColorTemp ?? 5500}K
+                ☀️ {t("Sun Color Temperature")}: {env.sunColorTemp ?? 5500}K
                 <input
                   type="range"
                   min={2200}
@@ -465,7 +465,7 @@ export function EnvironmentPanel({
                 </label>
               </div>
               <label>
-                🌙 月亮高度: {(env.moonElevation ?? 10).toFixed(0)}°
+                🌙 {t("Moon Elevation")}: {(env.moonElevation ?? 10).toFixed(0)}°
                 <input
                   type="range"
                   min={-12}
@@ -477,7 +477,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                🌙 月亮方位角: {(env.moonAzimuth ?? 16).toFixed(0)}°
+                🌙 {t("Moon Azimuth")}: {(env.moonAzimuth ?? 16).toFixed(0)}°
                 <input
                   type="range"
                   min={0}
@@ -489,7 +489,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                🌙 月相 ({t(formatMoonPhaseLabel(env.moonPhase ?? 0.38))})
+                🌙 {t("Moon Phase")} ({t(formatMoonPhaseLabel(env.moonPhase ?? 0.38))})
                 <input
                   type="range"
                   min={0}
@@ -501,7 +501,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                🌙 月亮大小: {(env.moonSize ?? 1.35).toFixed(1)}x
+                🌙 {t("Moon Size")}: {(env.moonSize ?? 1.35).toFixed(1)}x
                 <input
                   type="range"
                   min={0.6}
@@ -513,7 +513,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                🌙 月光强度: {(env.moonIntensity ?? 1.25).toFixed(2)}
+                🌙 {t("Moonlight Intensity")}: {(env.moonIntensity ?? 1.25).toFixed(2)}
                 <input
                   type="range"
                   min={0}
@@ -525,7 +525,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                ✨ 星星密度: {Math.round((env.starDensity ?? 0.12) * 100)}%
+                ✨ {t("Star Density")}: {Math.round((env.starDensity ?? 0.12) * 100)}%
                 <input
                   type="range"
                   min={0}
@@ -537,7 +537,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                ✨ 星星大小: {(env.starSize ?? 1.0).toFixed(1)}x
+                ✨ {t("Star Size")}: {(env.starSize ?? 1.0).toFixed(1)}x
                 <input
                   type="range"
                   min={0.5}
@@ -611,7 +611,7 @@ export function EnvironmentPanel({
                 </button>
               </div>
               <label>
-                雨天地面水花: {Math.round((env.rainSplashIntensity ?? 1.0) * 100)}%
+                {t("Rain Splash Intensity")}: {Math.round((env.rainSplashIntensity ?? 1.0) * 100)}%
                 <input
                   type="range"
                   min={0}
@@ -623,7 +623,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                雨天地面反光: {Math.round((env.rainGroundReflectivity ?? 0.85) * 100)}%
+                {t("Rain Ground Reflectivity")}: {Math.round((env.rainGroundReflectivity ?? 0.85) * 100)}%
                 <input
                   type="range"
                   min={0}
@@ -654,7 +654,7 @@ export function EnvironmentPanel({
                 ))}
               </div>
               <label>
-                海浪大小: {env.waveHeight.toFixed(2)} m
+                {t("Wave Height")}: {env.waveHeight.toFixed(2)} m
                 <input
                   type="range"
                   min={0}
@@ -666,7 +666,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                波浪流速: {env.waveSpeed.toFixed(2)}x
+                {t("Wave Speed")}: {env.waveSpeed.toFixed(2)}x
                 <input
                   type="range"
                   min={0.2}
@@ -678,7 +678,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                近岸浪花: {Math.round(env.coastalFoam * 100)}%
+                {t("Coastal Foam")}: {Math.round(env.coastalFoam * 100)}%
                 <input
                   type="range"
                   min={0}
@@ -690,7 +690,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                海平面高度: {env.waterLevelY.toFixed(2)} m
+                {t("Water Level")}: {env.waterLevelY.toFixed(2)} m
                 <input
                   type="range"
                   min={-1.6}
@@ -702,7 +702,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                水体不透明度: {Math.round(env.waterOpacity * 100)}%
+                {t("Water Opacity")}: {Math.round(env.waterOpacity * 100)}%
                 <input
                   type="range"
                   min={0.15}
@@ -714,7 +714,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                水面反光率: {Math.round(env.waterReflectivity * 100)}%
+                {t("Water Reflectivity")}: {Math.round(env.waterReflectivity * 100)}%
                 <input
                   type="range"
                   min={0}
@@ -732,7 +732,7 @@ export function EnvironmentPanel({
             <>
               <div style={{ fontWeight: 700, fontSize: 12, color: "#c4b5fd" }}>{t("🎨 Atmosphere Settings")}</div>
               <label>
-                环境光强度: {env.ambientIntensity.toFixed(2)}
+                {t("Ambient Intensity")}: {env.ambientIntensity.toFixed(2)}
                 <input
                   type="range"
                   min={0.1}
@@ -744,7 +744,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                云层厚度: {Math.round(env.cloudDensity * 100)}%
+                {t("Cloud Density")}: {Math.round(env.cloudDensity * 100)}%
                 <input
                   type="range"
                   min={0}
@@ -756,7 +756,7 @@ export function EnvironmentPanel({
                 />
               </label>
               <label>
-                云层速度: {(env.cloudSpeed ?? 1.0).toFixed(1)}x
+                {t("Cloud Speed")}: {(env.cloudSpeed ?? 1.0).toFixed(1)}x
                 <input
                   type="range"
                   min={0}
