@@ -197,12 +197,12 @@ function createPlanarMappedGeometry(source: THREE.BufferGeometry): THREE.BufferG
 
 function MediaFace({ url, faceIndex }: { url: string; faceIndex: number }) {
   const transforms: Array<{ position: [number, number, number]; rotation: [number, number, number] }> = [
-    { position: [0.501, 0.5, 0], rotation: [0, Math.PI / 2, 0] },
-    { position: [-0.501, 0.5, 0], rotation: [0, -Math.PI / 2, 0] },
-    { position: [0, 1.001, 0], rotation: [-Math.PI / 2, 0, 0] },
-    { position: [0, 0, 0], rotation: [Math.PI / 2, 0, 0] },
-    { position: [0, 0.5, 0.501], rotation: [0, 0, 0] },
-    { position: [0, 0.5, -0.501], rotation: [0, Math.PI, 0] },
+    { position: [0.501, 0, 0], rotation: [0, Math.PI / 2, 0] },
+    { position: [-0.501, 0, 0], rotation: [0, -Math.PI / 2, 0] },
+    { position: [0, 0.501, 0], rotation: [-Math.PI / 2, 0, 0] },
+    { position: [0, -0.501, 0], rotation: [Math.PI / 2, 0, 0] },
+    { position: [0, 0, 0.501], rotation: [0, 0, 0] },
+    { position: [0, 0, -0.501], rotation: [0, Math.PI, 0] },
   ];
   const transform = transforms[faceIndex] ?? transforms[4]!;
   return <Html position={transform.position} rotation={transform.rotation} transform occlude distanceFactor={1.4}
@@ -539,16 +539,16 @@ function ObjectMeshBody({
           configureRepeat(clonedMap);
           std.map = clonedMap;
         }
-        if (effectiveLayer.customNormalDataUrl) {
+        if (!legacy && effectiveLayer.customNormalDataUrl) {
           const t = getOrLoadCachedCustomTexture(effectiveLayer.customNormalDataUrl, THREE.NoColorSpace);
           allocatedTextures.push(t);
           configureRepeat(t);
-          std.normalMap = t;
-        } else if (std.normalMap) {
-          const clonedNorm = std.normalMap.clone();
+          (std as THREE.MeshStandardMaterial).normalMap = t;
+        } else if (!legacy && (std as THREE.MeshStandardMaterial).normalMap) {
+          const clonedNorm = (std as THREE.MeshStandardMaterial).normalMap!.clone();
           allocatedTextures.push(clonedNorm);
           configureRepeat(clonedNorm);
-          std.normalMap = clonedNorm;
+          (std as THREE.MeshStandardMaterial).normalMap = clonedNorm;
         }
         if (effectiveLayer.customEmissiveDataUrl) {
           const t = getOrLoadCachedCustomTexture(effectiveLayer.customEmissiveDataUrl, THREE.SRGBColorSpace);
@@ -771,7 +771,7 @@ function ObjectMeshBody({
           ) : (
             <ParametricPrimMesh item={item} />
           )}
-          {Object.entries(item.mediaFaces ?? {}).map(([faceKey, media]) => (
+          {item.slPrimShape === "box" && Object.entries(item.mediaFaces ?? {}).map(([faceKey, media]) => (
             <MediaFace key={faceKey} faceIndex={Number(faceKey)} url={media.url} />
           ))}
           {Array.from({ length: 6 }, (_, faceIndex) => {
