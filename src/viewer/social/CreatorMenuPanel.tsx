@@ -339,7 +339,7 @@ export function CreatorMenuPanel({
               style={{ fontSize: 11, padding: "6px 10px", flexShrink: 0 }}
               onClick={handleUrlImport}
             >
-              导入
+              {t("Import")}
             </button>
           </div>
         </div>
