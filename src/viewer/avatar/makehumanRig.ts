@@ -6,6 +6,7 @@ import {
   preloadCoreSlAnimations,
   preloadSlBvhClip,
   sampleSlBvhQuaternions,
+  isSlGestureLooped,
 } from "./core/slBvhLoader";
 import { getMakeHumanAssetUrl } from "./makehumanLoader";
 import { computeProceduralPose } from "./vrmPose";
@@ -564,6 +565,7 @@ export function applyMakeHumanSlAnimationFrame(
       bvhClip,
       reducedMotion ? elapsedSec * 0.25 : elapsedSec,
       "bvh-yup",
+      isSlGestureLooped(gesture),
     );
     for (const [id, q] of Object.entries(bvhQuats) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
       const bone = rig.bones[id];
