@@ -389,7 +389,7 @@ export function FavoritesAndSearchPanel({
                       onClick={() => onToggleAccessory(accId)}
                       title={t("Click to unequip")}
                     >
-                      {spec?.label ?? accId} ×
+                      {t(spec?.label ?? accId)} ×
                     </button>
                   );
                 })}
@@ -876,7 +876,7 @@ export function FavoritesAndSearchPanel({
                       style={{ fontSize: 10, padding: "2px 7px" }}
                       onClick={() => setPlaceHeatKind(hk.id)}
                     >
-                      {hk.label}
+                      {t(hk.label)}
                     </button>
                   ))}
                 </div>
@@ -935,7 +935,7 @@ export function FavoritesAndSearchPanel({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={appearanceModal === "shape" ? "Editing Shape" : "Editing Skin"}
+          aria-label={appearanceModal === "shape" ? t("Editing Shape") : t("Editing Skin")}
           onClick={() => setAppearanceModal(null)}
           style={{
             position: "fixed",
