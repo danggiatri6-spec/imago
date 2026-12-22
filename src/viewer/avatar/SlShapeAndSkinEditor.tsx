@@ -1283,7 +1283,7 @@ export const SKIN_PARAM_TABS: Array<{
     id: "face",
     label: "Face Detail",
     sliders: [
-      { key: "facialDefinition", paramId: 162, label: "Facial Definition · 面部立体度", minLabel: "Less", maxLabel: "More" },
+      { key: "facialDefinition", paramId: 873, label: "Facial Definition · 面部立体度", minLabel: "Less", maxLabel: "More" },
       { key: "freckles", paramId: 165, label: "Freckles · 雀斑", minLabel: "Less", maxLabel: "More" },
       { key: "wrinkles", paramId: 118, label: "Wrinkles · 皱纹", minLabel: "Less", maxLabel: "More" },
       { key: "rosyComplexion", paramId: 116, label: "Rosy Complexion · 气色红润", minLabel: "Less Rosy", maxLabel: "More Rosy" },
