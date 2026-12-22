@@ -100,6 +100,8 @@ function baseGeometry(shape: SlPrimShape, p: SlPrimParams): THREE.BufferGeometry
       const arc = Math.PI * 2 * clamp(p.revolutions ?? 1, 0.1, 4);
       return new THREE.TorusGeometry(0.34, shape === "ring" ? 0.12 : 0.16, 12, radial, arc);
     }
+    // Legacy imported SL/OpenSim tree/grass prims still need a drawable fallback.
+    // These simple meshes are compatibility placeholders, not vegetation assets.
     case "tree": return new THREE.ConeGeometry(0.48, 1, 7, 4);
     case "grass": return new THREE.ConeGeometry(0.32, 1, 3, 3);
     case "sculpt": return new THREE.SphereGeometry(0.5, radial, 24);
