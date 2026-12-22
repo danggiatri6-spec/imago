@@ -1851,7 +1851,7 @@ export function SlSkinEditorPanel() {
               </div>
             ))}
             {(skin.uvOverlays?.[activeZone] ?? []).length === 0 && <span style={{ fontSize: 10, color: "#94a3b8" }}>尚无 Overlay。可上传完整 UV 图集，或上传嘴唇、眼线等局部透明 PNG / WebP，再选择对应 UV1 区域。</span>}
-            <div style={{ fontSize: 9, color: "#fbbf24", lineHeight: 1.4 }}>完整图集按 UV1 全区域采样；嘴唇、眼线、眼影等局部图层会放入 4096×4096 标准 UV1 图集的独立 1024×1024 区块。要正确显示局部图层，Avatar GLB 必须提供与标准区块对应的已编辑 UV1；没有 UV1 的旧模型会回退复制 UV0，不会自动拆分 UV 岛。Skin 单独保存在本机；保存云端 Outfit 时会上传这些本地 Overlay 资产。</div>
+            <div style={{ fontSize: 9, color: "#fbbf24", lineHeight: 1.4 }}>完整图集按 UV1 全区域采样；嘴唇、眼线、眼影等局部图层会放入 4096×4096 标准 UV1 图集的独立 1024×1024 区块。要正确显示局部图层，Avatar GLB 必须提供与标准区块对应的已编辑 UV1；没有 UV1 的旧模型只允许完整图集回退复制 UV0；局部特征图层会安全跳过，避免错误画到脸部其他 UV 岛。Skin 单独保存在本机；保存云端 Outfit 时会上传这些本地 Overlay 资产。</div>
           </div>
         </div>
 
