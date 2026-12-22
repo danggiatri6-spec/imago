@@ -16,6 +16,7 @@ import { VrmAvatar } from "../avatar/VrmAvatar";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
 import type { VrmLiveFaceState } from "../avatar/expressionPackLibrary";
+import type { PlatformAccessoryTransform } from "../social/outfitPresetsStore";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
 import {
   createForwardDoubleTapTracker,
@@ -77,6 +78,7 @@ export interface SlCameraControllerProps {
   equippedMakehumanIds?: string[];
   equippedRiggedWearableAssetIds?: string[];
   equippedPlatformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, PlatformAccessoryTransform>;
   hiddenVrmMeshIds?: string[];
   manualGesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -193,6 +195,7 @@ export function SlCameraController({
   equippedMakehumanIds = [],
   equippedRiggedWearableAssetIds = [],
   equippedPlatformAccessoryAssetIds = [],
+  platformAccessoryTransforms = {},
   hiddenVrmMeshIds = [],
   manualGesture,
   expression,
@@ -1488,6 +1491,7 @@ export function SlCameraController({
             equippedMakehumanIds={equippedMakehumanIds}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
              equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+            platformAccessoryTransforms={platformAccessoryTransforms}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             gesture={activeGesture}
             expression={expression}
