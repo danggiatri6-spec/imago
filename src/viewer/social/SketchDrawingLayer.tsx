@@ -59,7 +59,6 @@ export function SketchDrawingLayer({
       startRef.current = point;
       currentRef.current = point;
       setStart(point);
-      currentRef.current = point;
       setCurrent(point);
     };
     const onMove = (event: PointerEvent) => {
@@ -69,6 +68,7 @@ export function SketchDrawingLayer({
       if (!point) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      currentRef.current = point;
       setCurrent(point);
     };
     const onUp = (event: PointerEvent) => {
