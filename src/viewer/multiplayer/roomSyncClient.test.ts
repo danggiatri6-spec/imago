@@ -1,12 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   RoomSyncClient,
   bytesToBase64,
   createDemoRoomPeers,
   decodeCompactPlayerPacket,
   encodeCompactPlayerPacket,
+  ensureRoomSession,
   inferMovementYaw,
   lerpAngle,
+  postRoomChatMessage,
 } from "./roomSyncClient";
 
 describe("Sprint 4/6 Frontend roomSyncClient", () => {
@@ -123,6 +125,52 @@ describe("Sprint 4/6 Frontend roomSyncClient", () => {
     });
     expect(client.getLivePeers()).toHaveLength(0);
     client.dispose();
+  });
+
+  it("obtains a server-signed room identity and sends it with chat messages", async () => {
+    const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({ userId: "22222222-2222-4222-8222-222222222222", token: "payload.sig", expiresAt }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          id: "33333333-3333-4333-8333-333333333333",
+          userId: "22222222-2222-4222-8222-222222222222",
+          displayName: "Visitor",
+          channel: "local",
+          text: "hello",
+          createdAt: expiresAt,
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const session = await ensureRoomSession("https://api.example.com/");
+      expect(session?.userId).toBe("22222222-2222-4222-8222-222222222222");
+      expect(session?.token).toBe("payload.sig");
+      // Cached session is reused; no second guest-session request.
+      expect((await ensureRoomSession("https://api.example.com"))?.token).toBe("payload.sig");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      const message = await postRoomChatMessage({
+        roomName: "world-42:town",
+        userId: "spoofed-client-id",
+        displayName: "Visitor",
+        text: "hello",
+        apiBaseUrl: "https://api.example.com",
+      });
+      expect(message.userId).toBe("22222222-2222-4222-8222-222222222222");
+      const [chatUrl, chatInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+      expect(chatUrl).toBe("https://api.example.com/api/v1/rooms/world-42%3Atown/messages");
+      expect((chatInit.headers as Record<string, string>)["X-Imago-Room-Token"]).toBe("payload.sig");
+      expect(JSON.parse(String(chatInit.body)).userId).toBe("22222222-2222-4222-8222-222222222222");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("interpolates shortest-arc yaw and initializes demo peers", () => {

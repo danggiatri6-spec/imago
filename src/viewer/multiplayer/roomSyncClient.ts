@@ -70,6 +70,56 @@ export function getRoomGuestDisplayName(preferredName?: string): string {
   return clean || `访客-${getRoomGuestId().slice(-4)}`;
 }
 
+interface RoomSession {
+  userId: string;
+  token: string;
+  expiresAtMs: number;
+}
+
+let roomSessionCache: RoomSession | null = null;
+let roomSessionBaseUrl = "";
+let roomSessionPending: Promise<RoomSession | null> | null = null;
+
+/**
+ * Requests a server-signed anonymous room identity. The backend derives the
+ * authoritative userId from the token and ignores any client-reported userId,
+ * so chat cooldowns and per-identity rate limits cannot be evaded by forging
+ * an ID. Falls back to null (local BroadcastChannel only) when unavailable.
+ */
+export async function ensureRoomSession(apiBaseUrl?: string): Promise<RoomSession | null> {
+  const base = apiBaseUrl?.replace(/\/+$/, "");
+  if (!base) return null;
+  const now = Date.now();
+  if (roomSessionCache && roomSessionBaseUrl === base && roomSessionCache.expiresAtMs - 60_000 > now) {
+    return roomSessionCache;
+  }
+  if (roomSessionPending) return roomSessionPending;
+  roomSessionPending = (async () => {
+    try {
+      const response = await fetch(`${base}/api/v1/rooms/guest-session`, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      });
+      if (!response.ok) return null;
+      const data = await response.json() as { userId?: string; token?: string; expiresAt?: string };
+      const expiresAtMs = data.expiresAt ? Date.parse(data.expiresAt) : Number.NaN;
+      if (!data.userId || !data.token || !Number.isFinite(expiresAtMs)) return null;
+      const session: RoomSession = { userId: data.userId, token: data.token, expiresAtMs };
+      roomSessionCache = session;
+      roomSessionBaseUrl = base;
+      // Keep BroadcastChannel self-id aligned with the server-issued identity.
+      roomGuestId = session.userId;
+      return session;
+    } catch {
+      return null;
+    } finally {
+      roomSessionPending = null;
+    }
+  })();
+  return roomSessionPending;
+}
+
 export async function postRoomChatMessage(input: {
   roomName: string;
   userId: string;
@@ -78,13 +128,18 @@ export async function postRoomChatMessage(input: {
   channel?: "local" | "group";
   apiBaseUrl: string;
 }): Promise<ServerRoomMessage> {
+  const session = await ensureRoomSession(input.apiBaseUrl);
   const response = await fetch(
     `${input.apiBaseUrl.replace(/\/+$/, "")}/api/v1/rooms/${encodeURIComponent(input.roomName)}/messages`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(session ? { "X-Imago-Room-Token": session.token } : {}),
+      },
       body: JSON.stringify({
-        userId: input.userId,
+        userId: session?.userId ?? input.userId,
         displayName: input.displayName,
         channel: input.channel ?? "local",
         text: input.text,
@@ -216,8 +271,10 @@ export class RoomSyncClient {
   private readonly serverPeerIds = new Set<string>();
   private readonly broadcastPeerIds = new Set<string>();
   private readonly roomName: string;
-  private readonly selfUserId: string;
+  private selfUserId: string;
   private readonly apiBaseUrl?: string;
+  private roomToken: string | null = null;
+  private disposed = false;
   private lastHttpPostMs = 0;
   private readonly seenMessageIds = new Set<string>();
 
@@ -259,21 +316,33 @@ export class RoomSyncClient {
       };
     }
 
-    if (this.apiBaseUrl && typeof EventSource !== "undefined") {
-      try {
-        const streamUrl = `${this.apiBaseUrl}/api/v1/rooms/${encodeURIComponent(this.roomName)}/stream`;
-        this.eventSource = new EventSource(streamUrl);
-        this.eventSource.onmessage = (ev: MessageEvent<string>) => {
-          try {
-            const snap = JSON.parse(ev.data) as ServerRoomSnapshot;
-            this.ingestServerSnapshot(snap);
-          } catch {
-            // ignore non-JSON keepalive frames
-          }
-        };
-      } catch {
-        this.eventSource = null;
-      }
+    if (this.apiBaseUrl) {
+      void ensureRoomSession(this.apiBaseUrl).then((session) => {
+        if (!session || this.disposed) return;
+        this.selfUserId = session.userId;
+        this.roomToken = session.token;
+        this.startEventSource();
+      });
+    }
+  }
+
+  private startEventSource(): void {
+    if (!this.apiBaseUrl || !this.roomToken || typeof EventSource === "undefined") return;
+    try {
+      // EventSource cannot set headers; the signed token is passed as a query
+      // parameter and verified by the backend on the SSE endpoint.
+      const streamUrl = `${this.apiBaseUrl}/api/v1/rooms/${encodeURIComponent(this.roomName)}/stream?roomToken=${encodeURIComponent(this.roomToken)}`;
+      this.eventSource = new EventSource(streamUrl);
+      this.eventSource.onmessage = (ev: MessageEvent<string>) => {
+        try {
+          const snap = JSON.parse(ev.data) as ServerRoomSnapshot;
+          this.ingestServerSnapshot(snap);
+        } catch {
+          // ignore non-JSON keepalive frames
+        }
+      };
+    } catch {
+      this.eventSource = null;
     }
   }
 
@@ -336,12 +405,12 @@ export class RoomSyncClient {
     });
 
     const now = Date.now();
-    if (this.apiBaseUrl && typeof fetch === "function" && now - this.lastHttpPostMs >= 250) {
+    if (this.apiBaseUrl && this.roomToken && typeof fetch === "function" && now - this.lastHttpPostMs >= 250) {
       this.lastHttpPostMs = now;
       const syncUrl = `${this.apiBaseUrl}/api/v1/rooms/${encodeURIComponent(this.roomName)}/sync`;
       void fetch(syncUrl, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Imago-Room-Token": this.roomToken },
         body: JSON.stringify({
           userId: this.selfUserId,
           displayName,
@@ -371,6 +440,7 @@ export class RoomSyncClient {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.channel?.close();
     this.channel = null;
     this.eventSource?.close();

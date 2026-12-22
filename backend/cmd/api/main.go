@@ -125,7 +125,11 @@ func main() {
 	uploadHandler := &uploads.Handler{Secret: strings.TrimSpace(os.Getenv("IMAGO_UPLOAD_PRESIGN_SECRET"))}
 	uploadHandler.RegisterRoutes(mux, authService.Require)
 
-	multiplayerHandler := &multiplayer.Handler{DB: db}
+	multiplayerHandler := &multiplayer.Handler{
+		DB:                db,
+		SessionSecret:     os.Getenv("IMAGO_ROOM_SESSION_SECRET"),
+		TrustProxyHeaders: strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_TRUST_PROXY_HEADERS")), "true"),
+	}
 	multiplayerHandler.RegisterRoutes(mux)
 
 	catalogHandler := &catalog.Handler{DB: db}
