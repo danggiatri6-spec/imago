@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentAppLanguage, t } from "../../i18n";
 import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
 import {
@@ -7,6 +7,7 @@ import {
   listInventoryFolders,
   listUnifiedInventory,
   moveUnifiedInventoryItem,
+  uploadUnifiedInventoryAsset,
   type InventoryFolderRecord,
   type UnifiedInventoryRecord,
 } from "../../services/inventoryCloudApi";
@@ -137,6 +138,8 @@ export function UnifiedInventoryTreePanel({
   const [busy, setBusy] = useState(false);
   const [movingId, setMovingId] = useState("");
   const [downloadingId, setDownloadingId] = useState("");
+  const [uploadAssetType, setUploadAssetType] = useState<"clothing" | "object" | "landmark" | "texture" | "material" | "animation" | "sound" | "gesture" | "snapshot">("object");
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   // Authentic Firestorm Inventory UI state
   const [activeTab, setActiveTab] = useState<FirestormInventoryTab>("inventory");
@@ -261,6 +264,24 @@ export function UnifiedInventoryTreePanel({
       setCloudError(cause instanceof Error ? cause.message : t("创建文件夹失败。"));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleUploadAssetFile = async (file: File) => {
+    if (!file || busy) return;
+    setBusy(true);
+    setCloudError("");
+    try {
+      const name = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 120) || file.name;
+      const uploaded = await uploadUnifiedInventoryAsset(uploadAssetType, name, file);
+      const targetFolderId = selectedFolderNode?.isDefault ? "" : selectedFolderNode?.cloudFolderId ?? "";
+      if (targetFolderId) await moveUnifiedInventoryItem(uploaded.assetType, uploaded.id, targetFolderId);
+      await refresh();
+    } catch (cause) {
+      setCloudError(cause instanceof Error ? cause.message : t("上传库存资产失败。"));
+    } finally {
+      setBusy(false);
+      if (uploadInputRef.current) uploadInputRef.current.value = "";
     }
   };
 
@@ -1170,6 +1191,24 @@ export function UnifiedInventoryTreePanel({
             <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} onClick={() => { setCreatingFolder(true); setOpenMenu(null); }}>
               📁 {isZh ? "新建文件夹" : "New Folder"}
             </button>
+            <div style={{ display: "flex", gap: 4, alignItems: "center", padding: "3px 4px" }}>
+              <select aria-label={isZh ? "资产类型" : "Asset type"} value={uploadAssetType} onChange={(e) => setUploadAssetType(e.target.value as typeof uploadAssetType)} style={{ flex: 1, minWidth: 0, background: "#1c1c1b", color: "#d8d8d2", border: "1px solid #4a4a44", borderRadius: 3, padding: "3px", fontSize: 10.5 }}>
+                <option value="object">{isZh ? "物体 / 模型" : "Object / Model"}</option>
+                <option value="clothing">{isZh ? "服装" : "Clothing"}</option>
+                <option value="landmark">{isZh ? "地标" : "Landmark"}</option>
+                <option value="texture">{isZh ? "贴图" : "Texture"}</option>
+                <option value="material">{isZh ? "材质" : "Material"}</option>
+                <option value="animation">{isZh ? "动画" : "Animation"}</option>
+                <option value="gesture">{isZh ? "手势" : "Gesture"}</option>
+                <option value="sound">{isZh ? "声音" : "Sound"}</option>
+                <option value="snapshot">{isZh ? "快照" : "Snapshot"}</option>
+              </select>
+            </div>
+            <input ref={uploadInputRef} type="file" accept=".glb,.obj,.dae,.json,.gesture,.png,.jpg,.jpeg,.webp,.ogg,.wav,.mp3" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleUploadAssetFile(file); }} />
+            <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} disabled={busy} onClick={() => uploadInputRef.current?.click()}>
+              {busy ? "…" : "⬆"} {isZh ? "上传库存资产" : "Upload Inventory Asset"}
+            </button>
+
             {onSaveCurrentLandmark && (
               <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} onClick={() => { setCreatingLandmark(true); setOpenMenu(null); }}>
                 📍 {isZh ? "收藏当前位置为地标" : "New Landmark Here"}
