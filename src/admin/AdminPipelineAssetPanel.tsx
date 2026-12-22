@@ -76,16 +76,16 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
   const profile = useMemo(() => detectRenderPipelineProfile(undefined, tierPref), [tierPref]);
 
   const [selectedSimId, setSelectedSimId] = useState<string>(
-    () => customSims.find((s) => s.id === "sim-ponlai")?.id ?? customSims[0]?.id ?? "sim-ponlai",
+    () => customSims[0]?.id ?? "",
   );
-  const [pack, setPack] = useState<SimAssetPackConfig | null>(() => loadSimAssetPack(selectedSimId));
+  const [pack, setPack] = useState<SimAssetPackConfig | null>(() => selectedSimId ? loadSimAssetPack(selectedSimId) : null);
   const [urlDrafts, setUrlDrafts] = useState<Partial<Record<SimAssetSlotKey, string>>>({});
   const [manifestText, setManifestText] = useState("");
   const [uploadingSlot, setUploadingSlot] = useState<SimAssetSlotKey | null>(null);
 
   const handleSelectSim = (id: string) => {
     setSelectedSimId(id);
-    setPack(loadSimAssetPack(id));
+    setPack(id ? loadSimAssetPack(id) : null);
     setUrlDrafts({});
   };
 
@@ -96,6 +96,7 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
   };
 
   const handleBindUrl = (slot: SimAssetSlotKey) => {
+    if (!selectedSimId) return;
     const val = (urlDrafts[slot] ?? "").trim();
     if (!val) return;
     const updated = setSimAssetSlotUrl(selectedSimId, slot, val);
@@ -105,7 +106,7 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
   };
 
   const handleUploadFile = async (slot: SimAssetSlotKey, file: File | null) => {
-    if (!file) return;
+    if (!selectedSimId || !file) return;
     setUploadingSlot(slot);
     try {
       const updated = await uploadSimAssetSlotFile(selectedSimId, slot, file);
@@ -120,23 +121,27 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
   };
 
   const handleClearSlot = (slot: SimAssetSlotKey) => {
+    if (!selectedSimId) return;
     const updated = clearSimAssetSlot(selectedSimId, slot);
     setPack(updated);
     onNotice(`↩️ 已清除 ${slot}，将自动回退到内置程序化高清资源`);
   };
 
   const handleResetAll = () => {
+    if (!selectedSimId) return;
     clearSimAssetPack(selectedSimId);
     setPack(null);
     onNotice(`↩️ 已重置 ${selectedSimId} 的全部外部资产槽位`);
   };
 
   const handleExportManifest = () => {
+    if (!selectedSimId) return;
     setManifestText(exportSimAssetPackManifest(selectedSimId));
     onNotice("📋 已生成当前 Sim 的资产包 Manifest JSON");
   };
 
   const handleImportManifest = () => {
+    if (!selectedSimId) return;
     try {
       const updated = importSimAssetPackManifest(selectedSimId, manifestText);
       setPack(updated);
@@ -257,13 +262,14 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
               onChange={(e) => handleSelectSim(e.target.value)}
               aria-label="选择目标 Sim"
             >
+              <option value="">请选择已有 Sim</option>
               {customSims.map((sim) => (
                 <option key={sim.id} value={sim.id}>
                   {sim.title} ({sim.id})
                 </option>
               ))}
             </select>
-            <button type="button" className="filter" onClick={handleResetAll} style={{ fontSize: 12 }}>
+            <button type="button" className="filter" disabled={!selectedSimId} onClick={handleResetAll} style={{ fontSize: 12 }}>
               重置全部槽位
             </button>
           </div>
@@ -317,7 +323,7 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
                   </div>
                 ) : (
                   <div style={{ fontSize: 11, color: "#64748b", marginBottom: 8 }}>
-                    当前使用内置高精度程序化默认资产
+                    {selectedSimId ? "当前使用该场景的程序化默认资产" : "暂无 Sim。请先创建真实场景后再管理资产。"}
                   </div>
                 )}
 
@@ -326,7 +332,7 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
                     type="text"
                     className="auth-input"
                     style={{ flex: 1, fontSize: 11 }}
-                    placeholder="粘贴远程 HTTPS URL（.glb / .ktx2 / .png）"
+                    disabled={!selectedSimId} placeholder="粘贴远程 HTTPS URL（.glb / .ktx2 / .png）"
                     value={urlDrafts[slot.key] ?? ""}
                     onChange={(e) =>
                       setUrlDrafts((prev) => ({ ...prev, [slot.key]: e.target.value }))
@@ -336,7 +342,7 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
                     type="button"
                     className="filter"
                     style={{ fontSize: 11 }}
-                    onClick={() => handleBindUrl(slot.key)}
+                    disabled={!selectedSimId} onClick={() => handleBindUrl(slot.key)}
                   >
                     绑定 URL
                   </button>
@@ -356,6 +362,7 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
                   {uploadingSlot === slot.key ? "上传中..." : "📁 上传本地文件 (GLB / KTX2 / PNG)"}
                   <input
                     type="file"
+                    disabled={!selectedSimId}
                     accept={slot.accept}
                     style={{ display: "none" }}
                     onChange={(e) => {
@@ -373,10 +380,10 @@ export function AdminPipelineAssetPanel({ customSims, onNotice }: AdminPipelineA
         {/* 3. JSON Manifest Import/Export */}
         <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid rgba(148,163,184,0.16)" }}>
           <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-            <button type="button" className="filter" style={{ fontSize: 12 }} onClick={handleExportManifest}>
+            <button type="button" className="filter" style={{ fontSize: 12 }} disabled={!selectedSimId} onClick={handleExportManifest}>
               📤 导出资产包 Manifest JSON
             </button>
-            <button type="button" className="primary" style={{ fontSize: 12 }} onClick={handleImportManifest}>
+            <button type="button" className="primary" style={{ fontSize: 12 }} disabled={!selectedSimId} onClick={handleImportManifest}>
               📥 导入 Manifest JSON 到 {selectedSimId}
             </button>
           </div>
