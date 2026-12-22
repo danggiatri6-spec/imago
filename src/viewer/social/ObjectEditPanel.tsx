@@ -64,7 +64,7 @@ export interface ObjectEditPanelProps {
   onCreateSketchPrism?: (width: number, depth: number, height: number, offsetDistance?: number) => void;
   sketchDrawActive?: boolean;
   sketchShape?: "rectangle" | "circle" | "polygon" | "line";
-  onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon") => void;
+  onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon" | "line") => void;
   onToggleSketchDraw?: () => void;
   onSketchHeightChange?: (height: number) => void;
   sketchOffset?: number;
