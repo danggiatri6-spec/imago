@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
 import { moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
-import { storeSlSkinUvOverlayFile } from "./slSkinUvOverlayAssets";
+import { resolveSlSkinUvOverlayUrl, storeSlSkinUvOverlayFile } from "./slSkinUvOverlayAssets";
 
 function localizeFirestormLabel(label: string): string {
   if (getCurrentAppLanguage() === "en") {
@@ -1392,6 +1392,27 @@ function ensurePbr(skin: SlSkinSlots): NonNullable<SlSkinSlots["pbr"]> {
 export function SlSkinEditorPanel() {
   const [skin, setSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
   const [baselineSkin, setBaselineSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
+
+  useEffect(() => {
+    let cancelled = false;
+    const zones = ["head", "upper", "lower"] as const;
+    const hasUnresolved = zones.some((zone) => (skin.uvOverlays?.[zone] ?? []).some((layer) => !layer.url));
+    if (!hasUnresolved) return;
+    void (async () => {
+      const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+      for (const zone of zones) {
+        const layers = [...(uvOverlays[zone] ?? [])];
+        for (let index = 0; index < layers.length; index += 1) {
+          if (layers[index].url) continue;
+          const url = await resolveSlSkinUvOverlayUrl(layers[index].assetId).catch(() => null);
+          if (url) layers[index] = { ...layers[index], url };
+        }
+        uvOverlays[zone] = layers;
+      }
+      if (!cancelled) setSkin((current) => ({ ...current, uvOverlays }));
+    })();
+    return () => { cancelled = true; };
+  }, [skin.uvOverlays]);
   const [skinName, setSkinName] = useState("Default Skin");
   const [activeZone, setActiveZone] = useState<SkinZoneId>("head");
   const [activeTab, setActiveTab] = useState<SkinTabId>("color");
