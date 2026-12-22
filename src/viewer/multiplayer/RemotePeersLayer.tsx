@@ -46,6 +46,7 @@ export function RemotePeersLayer({
   const renderedPeersRef = useRef<Array<RemotePeerState | null>>([]);
     const interpRef = useRef<Map<string, { x: number; y: number; z: number; yaw: number }>>(new Map());
   const broadcastAccumRef = useRef(0);
+  const previousBroadcastPositionRef = useRef<[number, number, number] | null>(null);
   const lastCountRef = useRef(0);
   const [peerNames, setPeerNames] = useState<string[]>([]);
   const lastNamesKeyRef = useRef("");
@@ -78,12 +79,20 @@ export function RemotePeersLayer({
     if (broadcastAccumRef.current >= 1 / 15 && clientRef.current) {
       broadcastAccumRef.current = 0;
       const p = avatarPosRef.current;
+      const currentPosition: [number, number, number] = [p.x, p.y, p.z];
+      const previous = previousBroadcastPositionRef.current;
+      const dx = previous ? p.x - previous[0] : 0;
+      const dz = previous ? p.z - previous[2] : 0;
+      const horizontalSpeed = Math.hypot(dx, dz) * 15;
+      const animState = horizontalSpeed > 2.8 ? "run" : horizontalSpeed > 0.08 ? "walk" : "idle";
+      const yaw = horizontalSpeed > 0.08 ? Math.atan2(dx, dz) : 0;
+      previousBroadcastPositionRef.current = currentPosition;
       clientRef.current.broadcastTransform(
         selfDisplayName,
         spaceTier,
-        [p.x, p.y, p.z],
-        0,
-        "idle",
+        currentPosition,
+        yaw,
+        animState,
       );
     }
 
