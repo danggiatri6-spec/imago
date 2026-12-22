@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"log"
 	"net"
 	"net/http"
 	"strconv"
@@ -83,6 +84,7 @@ func (s *Service) checkRateLimits(w http.ResponseWriter, r *http.Request, action
 	for _, budget := range budgets {
 		attempts, started, err := s.recordAttempt(r.Context(), action, budget.key, window)
 		if err != nil {
+			log.Printf("auth rate limit check failed (action=%s): %v", action, err)
 			writeError(w, http.StatusServiceUnavailable, "authentication temporarily unavailable")
 			return false
 		}

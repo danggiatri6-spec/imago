@@ -104,7 +104,7 @@ func (s *Service) passwordResetRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid email")
 		return
 	}
-	if !s.checkRateLimits(w, r, "password-reset", email, 3, 10, time.Hour) {
+	if !s.checkRateLimits(w, r, "register", "password-reset:"+email, 3, 10, time.Hour) {
 		return
 	}
 	if !s.mailConfigured() {
