@@ -214,8 +214,11 @@ export function loadCustomSims(): CustomSimRecord[] {
     (seed) => !existingIds.has(seed.id) && !deletedSeeds.has(seed.id),
   );
   const seedIds = new Set(DEFAULT_ADMIN_SEED_SIMS.map((seed) => seed.id));
+  const orderedSeeds = DEFAULT_ADMIN_SEED_SIMS
+    .map((seed) => cleanedStored.find((sim) => sim.id === seed.id) ?? seed)
+    .filter((seed) => existingIds.has(seed.id) || missingSeeds.some((missing) => missing.id === seed.id));
   const merged = [
-    ...DEFAULT_ADMIN_SEED_SIMS.filter((seed) => existingIds.has(seed.id) || missingSeeds.some((missing) => missing.id === seed.id)),
+    ...orderedSeeds,
     ...cleanedStored.filter((sim) => !seedIds.has(sim.id)),
   ];
   if (merged.length !== stored.length || cleanedStored.length !== stored.length) saveCustomSims(merged);
