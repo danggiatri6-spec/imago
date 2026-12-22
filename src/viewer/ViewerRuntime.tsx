@@ -2829,7 +2829,7 @@ export function ViewerRuntime({
     [pushHistoryEntry],
   );
 
-  const handleBakeSelectedObject = useCallback(async (): Promise<string> => {
+  const handleBakeSelectedObject = useCallback(async (onProgress?: (completed: number, total: number) => void): Promise<string> => {
     const selectedId = selectedObjectId;
     if (!selectedId) throw new Error("请先选择场景中的 GLB 网格。");
     const permissions = showroomStore.getState().permissions;
@@ -2869,7 +2869,23 @@ export function ViewerRuntime({
       if (mesh.isMesh) occluders.push(mesh);
     });
     const bakedParts: Record<string, Partial<NonNullable<PlacedWorldObject["materialLayers"]>>> = {};
+    const directionalLights: Array<{ direction: [number, number, number]; color: string; intensity: number }> = [];
+    scene.traverse((object) => {
+      const light = object as THREE.DirectionalLight;
+      if (!light.isDirectionalLight || !light.visible) return;
+      const lightPosition = light.getWorldPosition(new THREE.Vector3());
+      const targetPosition = light.target.getWorldPosition(new THREE.Vector3());
+      const direction = lightPosition.sub(targetPosition);
+      if (direction.lengthSq() < 1e-10) return;
+      directionalLights.push({
+        direction: [direction.x, direction.y, direction.z],
+        color: `#${light.color.getHexString()}`,
+        intensity: light.intensity,
+      });
+    });
     for (let index = 0; index < meshes.length; index += 1) {
+      onProgress?.(index, meshes.length);
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       const mesh = meshes[index]!;
       const meshName = meshNames[index]!;
       const originalGeometry = mesh.geometry;
@@ -2880,6 +2896,7 @@ export function ViewerRuntime({
         texture = bakeDirectionalLightmap(mesh, occluders.filter((object) => object !== mesh), {
           resolution: 128,
           ambientIntensity: 0.22,
+          lights: directionalLights.length > 0 ? directionalLights : undefined,
         });
         bakedParts[meshName] = {
           ...(selected.linkpartMaterials?.[meshName] ?? {}),
@@ -2893,6 +2910,7 @@ export function ViewerRuntime({
       }
     }
 
+    onProgress?.(meshes.length, meshes.length);
     commitPlacedObjects((previous) => previous.map((object) => object.instanceId === selectedId
       ? { ...object, linkpartMaterials: { ...(object.linkpartMaterials ?? {}), ...bakedParts } }
       : object));
