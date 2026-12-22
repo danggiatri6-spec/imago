@@ -76,6 +76,7 @@ export interface ObjectEditPanelProps {
   selectedTopologyEdgeIndices?: [number, number] | null;
   onExtrudeSelectedFace?: (distance: number) => void;
   onInsetSelectedFace?: (ratio: number) => void;
+  onDeleteSelectedFaceRegion?: () => void;
   onMoveSelectedVertex?: (delta: [number, number, number]) => void;
   onMoveSelectedEdge?: (delta: [number, number, number]) => void;
   onBevelSelectedEdge?: (amount: number) => void;
@@ -195,6 +196,7 @@ export function ObjectEditPanel({
   selectedTopologyEdgeIndices = null,
   onExtrudeSelectedFace,
   onInsetSelectedFace,
+  onDeleteSelectedFaceRegion,
   onMoveSelectedVertex,
   onMoveSelectedEdge,
   onBevelSelectedEdge,
@@ -1004,6 +1006,11 @@ export function ObjectEditPanel({
                     <input aria-label="网格面内缩比例" type="number" min="0.001" max="0.49" step="0.05" value={meshInsetRatio} onChange={(event) => setMeshInsetRatio(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
                     <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshInsetRatio)) || Number(meshInsetRatio) <= 0 || Number(meshInsetRatio) >= 0.5} onClick={() => onInsetSelectedFace(Number(meshInsetRatio))}>内缩连续面域</button>
                   </div>
+                )}                {meshEditMode === "face" && onDeleteSelectedFaceRegion && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+                    <button type="button" style={{ ...SL_BTN_STYLE, color: "#fecaca", borderColor: "#7f1d1d" }} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData} onClick={onDeleteSelectedFaceRegion}>删除连续面域（开孔）</button>
+                    <span style={{ color: "#fca5a5", fontSize: 9 }}>需由周围面完整包围</span>
+                  </div>
                 )}
                 {meshEditMode === "vertex" && onMoveSelectedVertex && (
                   <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 6 }}>
@@ -1038,7 +1045,7 @@ export function ObjectEditPanel({
                     <span style={{ color: "#94a3b8", fontSize: 9 }}>容差 0.001 m；保留 UV 接缝</span>
                   </div>
                 )}
-                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持连续共面面域挤出和单三角面内缩。内缩目前不支持跨多个三角面的区域。边模式可移动选中边的两个端点，或对恰好邻接两个三角面的流形边执行倒角；边界边、非流形边及 GLB 子网格暂不支持。切回“物体”恢复普通对象选择。</div>
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持连续共面面域挤出、内缩和删除开孔；开孔仅限周围面完整包围的单环区域。边模式可移动选中边的两个端点，或对恰好邻接两个三角面的流形边执行倒角；边界边、非流形边及 GLB 子网格暂不支持。切回“物体”恢复普通对象选择。</div>
               </div>
             )}
             {onCreateSketchPrism && (
