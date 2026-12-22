@@ -48,6 +48,7 @@ export interface FavoritesAndSearchPanelProps {
   equippedAccessories: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
   equippedRiggedWearableAssetIds?: string[];
+  equippedRiggedWearableAssetIds?: string[];
   nativeWearables: VrmNativeWearableMesh[];
   hiddenVrmMeshIds: string[];
   onToggleBaseOutfit: () => void;
