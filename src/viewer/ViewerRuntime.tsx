@@ -4818,7 +4818,6 @@ export function ViewerRuntime({
               shape={sketchDrawShape}
               onComplete={handleSketchDrawComplete}
               onLineComplete={handleSketchLineComplete}
-              onArcComplete={handleSketchArcComplete}
               onPolygonComplete={handleSketchPolygonComplete}
               onArcComplete={handleSketchArcComplete}
               onCancel={() => setSketchDrawActive(false)}
