@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { showroomStore } from "../store/useShowroomStore";
+import { getApiBaseUrl } from "../../services/worldApi";
 import * as THREE from "three";
 import { canEnterChatroom, type ChatroomAccessPolicy } from "../social/chatroomAccess";
 import {
@@ -23,7 +24,16 @@ export interface RemotePeersLayerProps {
   onPeerSelect?: (peer: RemotePeerState) => void;
 }
 
-const MAX_RENDERED_PEERS = 8;
+const MAX_RENDERED_PEERS = 32;
+
+function createFallbackGuestId(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 /**
  * Sprint 4 Multiplayer Room Sync 3D Layer:
@@ -64,8 +74,8 @@ export function RemotePeersLayer({
       lastCountRef.current = 0;
       return;
     }
-    const selfId = `self-${Math.random().toString(36).slice(2, 8)}`;
-    const apiBaseUrl = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_URL;
+    const selfId = globalThis.crypto?.randomUUID?.() ?? createFallbackGuestId();
+    const apiBaseUrl = getApiBaseUrl();
     const client = new RoomSyncClient(roomName, selfId, apiBaseUrl);
     clientRef.current = client;
     return () => {
@@ -93,24 +103,10 @@ export function RemotePeersLayer({
       );
     }
 
-    // Gentle idle patrol for demo room peers so multi-user presence feels alive immediately
-    const t = timeRef.current;
-    const animatedDemo: RemotePeerState[] = demoPeersRef.current.map((dp, idx) => {
-      const orbitR = idx === 0 ? 0.55 : 1.1;
-      const tx = dp.position[0] + Math.sin(t * (0.45 + idx * 0.2)) * orbitR;
-      const tz = dp.position[2] + Math.cos(t * (0.45 + idx * 0.2)) * orbitR;
-      const ty = sampleGroundHeight(tx, tz);
-      return {
-        ...dp,
-        position: [tx, ty, tz],
-        yaw: dp.yaw + Math.sin(t * 0.6 + idx) * 0.35,
-      };
-    });
-
     const liveCrossTab = (clientRef.current?.getLivePeers() ?? []).filter(
       (p) => p.spaceTier === spaceTier,
     );
-    const rawCombined = [...liveCrossTab, ...animatedDemo];
+    const rawCombined = liveCrossTab;
     const peerVisibility = showroomStore.getState();
     const combined = (
       spaceTier === "chatroom" && chatroomPolicy
