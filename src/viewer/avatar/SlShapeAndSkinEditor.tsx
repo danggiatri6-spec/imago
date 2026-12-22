@@ -1400,16 +1400,17 @@ export function SlSkinEditorPanel() {
     if (!hasUnresolved) return;
     void (async () => {
       const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+      let resolvedAny = false;
       for (const zone of zones) {
         const layers = [...(uvOverlays[zone] ?? [])];
         for (let index = 0; index < layers.length; index += 1) {
           if (layers[index].url) continue;
           const url = await resolveSlSkinUvOverlayUrl(layers[index].assetId).catch(() => null);
-          if (url) layers[index] = { ...layers[index], url };
+          if (url) { layers[index] = { ...layers[index], url }; resolvedAny = true; }
         }
         uvOverlays[zone] = layers;
       }
-      if (!cancelled) setSkin((current) => ({ ...current, uvOverlays }));
+      if (!cancelled && resolvedAny) setSkin((current) => ({ ...current, uvOverlays }));
     })();
     return () => { cancelled = true; };
   }, [skin.uvOverlays]);
