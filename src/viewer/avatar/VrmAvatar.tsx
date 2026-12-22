@@ -71,6 +71,7 @@ export interface VrmAvatarProps {
   equippedRiggedWearableAssetIds?: string[];
   /** Published static accessory asset IDs attached to named SL Bento attachment bones. */
   equippedPlatformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, { position: [number, number, number]; rotation: [number, number, number]; scale: number }>;
   hiddenVrmMeshIds?: string[];
   gesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -847,6 +848,7 @@ export function VrmAvatar({
   equippedMakehumanIds = [],
   equippedRiggedWearableAssetIds = [],
   equippedPlatformAccessoryAssetIds = [],
+  platformAccessoryTransforms = {},
   gesture,
   expression,
   reducedMotion = false,
@@ -1041,7 +1043,7 @@ export function VrmAvatar({
             disposeObject3D(gltf.scene);
             throw new Error("Accessory 必须是静态附着模型；带骨骼蒙皮的服装请上传到 Rigged Clothing。");
           }
-          const transform = record?.metadata?.attachmentTransform as Record<string, unknown> | undefined;
+          const transform = platformAccessoryTransforms[assetId] ?? record?.metadata?.attachmentTransform as Record<string, unknown> | undefined;
           const vector3 = (value: unknown, fallback: [number, number, number]): [number, number, number] => {
             if (!Array.isArray(value) || value.length !== 3 || !value.every((n) => typeof n === "number" && Number.isFinite(n))) return fallback;
             return value as [number, number, number];
@@ -1073,7 +1075,7 @@ export function VrmAvatar({
         disposeObject3D(object);
       }
     };
-  }, [ruthMaxRig, platformAccessoryAssetKey, useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
+  }, [ruthMaxRig, platformAccessoryAssetKey, JSON.stringify(platformAccessoryTransforms), useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
 
   // MakeHuman Wearables (.obj clothes, hair, eyes) loader — attaches skinned to MakeHuman rig, or static overlay on RuthMax/VRM
   useEffect(() => {
