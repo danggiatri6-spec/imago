@@ -1,7 +1,22 @@
 import * as THREE from "three";
 import { SL_SKELETON_BONES } from "./core/slSkeleton";
 
-function normalizeBoneName(name: string): string {\n  return name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");\n}\n\nfunction canonicalSlBoneName(name: string): string | null {\n  const normalized = normalizeBoneName(name);\n  for (const definition of SL_SKELETON_BONES) {\n    for (const alias of [definition.name, ...definition.aliases]) {\n      const candidate = normalizeBoneName(alias);\n      if (normalized === candidate || normalized.endsWith(candidate)) return definition.name;\n    }\n  }\n  return null;\n}\n\nexport interface SlBentoWearableBindingResult {
+function normalizeBoneName(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function canonicalSlBoneName(name: string): string | null {
+  const normalized = normalizeBoneName(name);
+  for (const definition of SL_SKELETON_BONES) {
+    for (const alias of [definition.name, ...definition.aliases]) {
+      const candidate = normalizeBoneName(alias);
+      if (normalized === candidate || normalized.endsWith(candidate)) return definition.name;
+    }
+  }
+  return null;
+}
+
+export interface SlBentoWearableBindingResult {
   skinnedMeshCount: number;
   weightedBoneCount: number;
   boundBoneCount: number;
@@ -11,21 +26,11 @@ function normalizeBoneName(name: string): string {\n  return name.trim().toLower
  * Rebinds a loaded SL Bento wearable to the live Imago SL Bento skeleton.
  * This deliberately accepts SL Bento source rigs only: Mixamo/VRM/MakeHuman
  * need a proportion-aware retarget pass and must not be bound by name alone.
- *
- * The caller owns the scene lifetime and should add it below the avatar root
- * only after this function succeeds.
  */
 export function bindSlBentoWearableScene(
   scene: THREE.Object3D,
   targetBones: Record<string, THREE.Object3D>,
 ): SlBentoWearableBindingResult {
-  const sourceIndex = indexSlBentoBones(scene);
-  const sourceToTarget = new Map<THREE.Object3D, THREE.Object3D>();
-  for (const [canonicalName, sourceBone] of sourceIndex) {
-    const targetBone = targetBones[canonicalName];
-    if (targetBone) sourceToTarget.set(sourceBone, targetBone);
-  }
-
   let skinnedMeshCount = 0;
   let weightedBoneCount = 0;
   let boundBoneCount = 0;
@@ -41,6 +46,15 @@ export function bindSlBentoWearableScene(
   scene.updateMatrixWorld(true);
   for (const mesh of meshes) {
     const sourceSkeleton = mesh.skeleton;
+    // Build this map from the mesh's own skeleton: a GLB may contain multiple
+    // armatures, and a scene-wide first-match index would bind later meshes wrong.
+    const sourceToTarget = new Map<THREE.Object3D, THREE.Object3D>();
+    for (const sourceBone of sourceSkeleton.bones) {
+      const canonicalName = canonicalSlBoneName(sourceBone.name);
+      const targetBone = canonicalName ? targetBones[canonicalName] : undefined;
+      if (targetBone) sourceToTarget.set(sourceBone, targetBone);
+    }
+
     const skinIndex = mesh.geometry.getAttribute("skinIndex");
     const skinWeight = mesh.geometry.getAttribute("skinWeight");
     if (!skinIndex || !skinWeight) {
@@ -69,9 +83,7 @@ export function bindSlBentoWearableScene(
       if (!target && weightedIndices.has(index)) {
         throw new Error(`无法将加权骨骼“${sourceBone.name || index}”映射到 SL Bento；请使用 SL Bento Rigged Clothing。`);
       }
-      if (!target) {
-        target = targetBones.mPelvis;
-      }
+      if (!target) target = targetBones.mPelvis;
       if (!target) {
         throw new Error("当前 Avatar 没有可用的 SL Bento Pelvis 骨骼。");
       }
