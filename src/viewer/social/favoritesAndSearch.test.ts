@@ -15,6 +15,7 @@ import {
   unlinkAllParts,
   unlinkSinglePart,
   type PlacedWorldObject,
+  type DirectoryPlace,
 } from "./favoritesAndSearch";
 
 describe("favorites and people/places search", () => {
@@ -35,34 +36,26 @@ describe("favorites and people/places search", () => {
     expect(searchPlaces("住宅区")).toEqual([]);
   });
 
-  it("includes town and residential in world map, heatmap, and world search while excluding room and private-land", () => {
+  it("filters supplied places by eligible tier without inventing directory entries", () => {
     expect(isWorldMapAndSearchEligibleTier("town")).toBe(true);
     expect(isWorldMapAndSearchEligibleTier("residential")).toBe(true);
     expect(isWorldMapAndSearchEligibleTier("room")).toBe(false);
     expect(isWorldMapAndSearchEligibleTier("chatroom")).toBe(false);
     expect(isWorldMapAndSearchEligibleTier("private-land")).toBe(false);
-
     expect(isHeatmapEnabledTier("town")).toBe(true);
     expect(isHeatmapEnabledTier("residential")).toBe(true);
     expect(isHeatmapEnabledTier("room")).toBe(false);
     expect(isHeatmapEnabledTier("private-land")).toBe(false);
-
-    expect(searchPlaces("城镇").map((p) => p.id)).toContain("place-harbor-town");
-    expect(searchPlaces("住宅区").map((p) => p.id)).toContain("place-bay-residential");
-    expect(searchPlaces("房间").map((p) => p.id)).not.toContain("place-personal-room");
-    expect(searchPlaces("雪山").map((p) => p.id)).not.toContain("place-alpine-lodge");
-
-    const withResidentialLandmark = searchPlaces("社区中心", undefined, [
-      {
-        id: "lm-res",
-        category: "landmark",
-        name: "海湾社区中心",
-        subtitle: "住宅区公共活动点",
-        spaceTier: "residential",
-        x: 12,
-        y: 4,
-        z: -10,
-      },
+    const places: DirectoryPlace[] = [
+      { id: "town-test", name: "测试城镇", subtitle: "", spaceTier: "town", privacy: "Public", onlineCount: 0, x: 0, y: 0, z: 0, tags: [] },
+      { id: "res-test", name: "测试住宅区", subtitle: "", spaceTier: "residential", privacy: "Public", onlineCount: 0, x: 0, y: 0, z: 0, tags: [] },
+      { id: "room-test", name: "测试房间", subtitle: "", spaceTier: "room", privacy: "Public", onlineCount: 0, x: 0, y: 0, z: 0, tags: [] },
+    ];
+    expect(searchPlaces("城镇", places).map((p) => p.id)).toEqual(["town-test"]);
+    expect(searchPlaces("住宅区", places).map((p) => p.id)).toEqual(["res-test"]);
+    expect(searchPlaces("房间", places)).toEqual([]);
+    const withResidentialLandmark = searchPlaces("社区中心", [], [
+      { id: "lm-res", category: "landmark", name: "海湾社区中心", subtitle: "住宅区公共活动点", spaceTier: "residential", x: 12, y: 4, z: -10 },
     ]);
     expect(withResidentialLandmark.some((p) => p.name === "海湾社区中心")).toBe(true);
   });
