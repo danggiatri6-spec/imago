@@ -121,6 +121,7 @@ import {
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { bakeDirectionalLightmap, generateNonOverlappingTriangleLightmapUVs, serializeLightmapDataTexture } from "./environment/lightmapUv";
 import { Environment, Grid, Lightformer } from "@react-three/drei";
 import {
   type AssetLoadState,
@@ -2827,6 +2828,75 @@ export function ViewerRuntime({
     },
     [pushHistoryEntry],
   );
+
+  const handleBakeSelectedObject = useCallback(async (): Promise<string> => {
+    const selectedId = selectedObjectId;
+    if (!selectedId) throw new Error("请先选择场景中的 GLB 网格。");
+    const permissions = showroomStore.getState().permissions;
+    if (!creatorModeActive || !permissions.allowModifyObjects) {
+      throw new Error("需要开启 Creator 模式并拥有物体修改权限。");
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selectedId);
+    if (!selected || selected.objectKind !== "custom-glb") {
+      throw new Error("当前烘焙入口仅支持已放置的 GLB 网格对象。");
+    }
+    const scene = sceneRef.current;
+    const root = scene?.getObjectByName(`Placed_${selectedId}`);
+    if (!scene || !root) throw new Error("找不到选中对象的场景节点，请等待模型加载完成。");
+
+    scene.updateMatrixWorld(true);
+    const meshes: THREE.Mesh[] = [];
+    root.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) meshes.push(mesh);
+    });
+    if (meshes.length === 0) throw new Error("选中对象没有可烘焙的三角网格。");
+    if (meshes.length > 24) throw new Error("单个对象超过 24 个子网格；请先合并模型或分批烘焙。");
+    if (meshes.some((mesh) => (mesh as THREE.SkinnedMesh).isSkinnedMesh)) {
+      throw new Error("当前版本不对骨骼变形网格烘焙，避免把动态姿势固化到静态光照。");
+    }
+    const meshNames = meshes.map((mesh, index) => mesh.name.trim() || `Mesh_${index + 1}`);
+    if (new Set(meshNames).size !== meshNames.length) {
+      throw new Error("模型含有重名子网格，无法安全保存各自的烘焙贴图；请先在建模软件中重命名。");
+    }
+
+    const occluders: THREE.Object3D[] = [];
+    scene.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) occluders.push(mesh);
+    });
+    const bakedParts: Record<string, Partial<NonNullable<PlacedWorldObject["materialLayers"]>>> = {};
+    for (let index = 0; index < meshes.length; index += 1) {
+      const mesh = meshes[index]!;
+      const meshName = meshNames[index]!;
+      const originalGeometry = mesh.geometry;
+      const unwrapped = generateNonOverlappingTriangleLightmapUVs(originalGeometry);
+      let texture: THREE.DataTexture | null = null;
+      mesh.geometry = unwrapped.geometry;
+      try {
+        texture = bakeDirectionalLightmap(mesh, occluders.filter((object) => object !== mesh), {
+          resolution: 128,
+          ambientIntensity: 0.22,
+        });
+        bakedParts[meshName] = {
+          ...(selected.linkpartMaterials?.[meshName] ?? {}),
+          bakedLightmapDataUrl: serializeLightmapDataTexture(texture),
+          bakedLightmapIntensity: 1,
+        };
+      } finally {
+        texture?.dispose();
+        mesh.geometry = originalGeometry;
+        unwrapped.geometry.dispose();
+      }
+    }
+
+    commitPlacedObjects((previous) => previous.map((object) => object.instanceId === selectedId
+      ? { ...object, linkpartMaterials: { ...(object.linkpartMaterials ?? {}), ...bakedParts } }
+      : object));
+    const result = `已烘焙 ${meshes.length} 个子网格（128²，环境光 + 定向光硬阴影）；贴图已写入对象材质并可随场景保存。`;
+    setInteractionNotice(result);
+    return result;
+  }, [selectedObjectId, creatorModeActive, commitPlacedObjects]);
 
   const handleMoveSelectedEdge = useCallback((delta: [number, number, number]) => {
     const selection = meshTopologySelection;
@@ -6736,6 +6806,7 @@ export function ViewerRuntime({
             importedAssets={importedGlbAssets}
             placedGlbObjects={placedObjects.filter((o) => o.objectKind === "custom-glb")}
             selectedObjectId={selectedObjectId}
+            onBakeSelectedObject={handleBakeSelectedObject}
             onImportGlbUrl={handleImportGlbUrl}
             onPlaceImportedAsset={handlePlaceImportedGlb}
             onRemoveImportedAsset={handleRemoveImportedGlb}
