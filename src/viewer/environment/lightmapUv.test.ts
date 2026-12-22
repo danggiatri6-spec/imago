@@ -140,6 +140,27 @@ describe("lightmapUv", () => {
     }
   });
 
+  it("ignores materials that are invisible, wireframe-only, or clipped", () => {
+    const invisibleMaterial = new THREE.MeshStandardMaterial();
+    invisibleMaterial.visible = false;
+    const invisible = new THREE.Mesh(new THREE.BoxGeometry(), invisibleMaterial);
+    invisible.castShadow = true;
+
+    const wireframeMaterial = new THREE.MeshStandardMaterial({ wireframe: true });
+    const wireframe = new THREE.Mesh(new THREE.BoxGeometry(), wireframeMaterial);
+    wireframe.castShadow = true;
+
+    const clippedMaterial = new THREE.MeshStandardMaterial({ clippingPlanes: [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0)] });
+    const clipped = new THREE.Mesh(new THREE.BoxGeometry(), clippedMaterial);
+    clipped.castShadow = true;
+
+    expect(filterLightmapOccluders([invisible, wireframe, clipped])).toEqual([]);
+    for (const mesh of [invisible, wireframe, clipped]) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+  });
+
   it("rejects mixed transparent slots, alpha-tested foliage, skinned and morphed meshes", () => {
     const opaque = new THREE.MeshStandardMaterial();
     const glass = new THREE.MeshPhysicalMaterial({ transmission: 0.9 });
