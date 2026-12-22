@@ -38,6 +38,12 @@ The migration has not been applied to production. Production use also requires v
 
 Avatar Studio now provides numeric per-accessory position/rotation/scale controls. Per-outfit transforms are bounded and persisted with My Outfits; viewport drag-gizmo editing remains future work.
 
+## Avatar runtime replacement safety
+
+- Platform default Avatar replacement now stages the candidate Blob URL and retains the currently committed Avatar URL while `VrmAvatar` loads the replacement. The old Blob URL is revoked only after the replacement reports `loaded`.
+- If the replacement reports `failed`, the candidate URL is revoked and the previous URL / active asset ID are restored. This protects the base Avatar swap from a failed model load; it does not yet make the entire Welcome Pack (Shape, Skin, Clothing, Accessory and Texture) one atomic transaction.
+- Welcome Pack preflight validates referenced files before changing appearance. Runtime application after preflight can still partially apply non-avatar components if a later application step fails. A full appearance snapshot/rollback and an awaited Avatar-load completion barrier remain outstanding.
+
 ## Welcome Pack manifest format
 
 Place this object in the Avatar asset's `metadata.welcomePack` field. Upload and publish every referenced child asset first, then publish the base Avatar. The server rejects missing, unpublished, wrong-type, malformed, or incompatible references.
