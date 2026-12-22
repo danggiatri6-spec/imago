@@ -9,6 +9,7 @@ import {
   RoomSyncClient,
   getRoomGuestId,
   getRoomGuestDisplayName,
+  inferMovementYaw,
   lerpAngle,
   type RemotePeerState,
 } from "./roomSyncClient";
@@ -48,6 +49,7 @@ export function RemotePeersLayer({
     const interpRef = useRef<Map<string, { x: number; y: number; z: number; yaw: number }>>(new Map());
   const broadcastAccumRef = useRef(0);
   const previousBroadcastPositionRef = useRef<[number, number, number] | null>(null);
+  const previousBroadcastYawRef = useRef(0);
   const lastCountRef = useRef(0);
   const [peerNames, setPeerNames] = useState<string[]>([]);
   const lastNamesKeyRef = useRef("");
@@ -86,7 +88,8 @@ export function RemotePeersLayer({
       const dz = previous ? p.z - previous[2] : 0;
       const horizontalSpeed = Math.hypot(dx, dz) * 15;
       const animState = horizontalSpeed > 2.8 ? "run" : horizontalSpeed > 0.08 ? "walk" : "idle";
-      const yaw = horizontalSpeed > 0.08 ? Math.atan2(dx, dz) : 0;
+      const yaw = inferMovementYaw(previousBroadcastYawRef.current, dx, dz);
+      previousBroadcastYawRef.current = yaw;
       previousBroadcastPositionRef.current = currentPosition;
       clientRef.current.broadcastTransform(
         getRoomGuestDisplayName(selfDisplayName),
