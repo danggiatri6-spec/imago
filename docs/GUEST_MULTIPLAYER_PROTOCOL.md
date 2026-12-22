@@ -68,7 +68,7 @@ Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 by
 ## Deployment
 
 1. Deploy the API and frontend from the same PR.
-2. Run `cd backend && go run ./cmd/migrate` against the dedicated Imago database; this applies `0026_imago_multiplayer_rooms.sql`.
+2. Run `cd backend && go run ./cmd/migrate` against the dedicated Imago database; this applies `0028_imago_multiplayer_rooms.sql`.
 3. Set API `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin, including scheme and hostname, with no trailing slash.
 4. Set frontend build variable `VITE_API_BASE_URL` to the API origin. If omitted, the viewer falls back to `https://api.inrealm.cc`.
 5. Configure edge/WAF per-IP rate limits for `/api/v1/rooms/*/stream`, `/sync`, and `/messages` before public anonymous access. The API's token buckets are aggregate per-process capacity guards, not per-IP abuse controls; guest UUIDs are client supplied and can be rotated by an attacker. Do not trust arbitrary `X-Forwarded-For` values at the application layer; configure client-IP enforcement at the trusted edge.

@@ -688,7 +688,7 @@ export function ObjectEditPanel({
             top: 52,
             left: "50%",
             transform: "translateX(-50%)",
-            zIndex: 75,
+            zIndex: "var(--z-popover)" as unknown as number,
             background: "rgba(15, 23, 42, 0.88)",
             border: "1px solid rgba(148, 163, 184, 0.35)",
             borderRadius: 999,
@@ -1240,8 +1240,8 @@ export function ObjectEditPanel({
                 <option value="tube">管道 Tube</option>
                 <option value="ring">圆环 Ring</option>
                 <option value="torus">环面 Torus</option>
-                <option value="tree">树形 Tree</option>
-                <option value="grass">草形 Grass</option>
+                {item?.slPrimShape === "tree" && <option value="tree" disabled>旧版 Tree（仅兼容）</option>}
+                {item?.slPrimShape === "grass" && <option value="grass" disabled>旧版 Grass（仅兼容）</option>}
                 <option value="sculpt">雕塑体 Sculpted</option>
                 <option value="cone">圆锥 Cone</option>
               </select>
@@ -1736,7 +1736,7 @@ export function ObjectEditPanel({
 
         {/* ==================== TAB 5: 內容 (Content) ==================== */}
         {slTab === "content" && accountInventoryOpen && (
-          <div role="dialog" aria-modal="true" aria-label="我的账户库存" style={{ position: "fixed", inset: 0, zIndex: 120, background: "rgba(0,0,0,0.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div role="dialog" aria-modal="true" aria-label="我的账户库存" style={{ position: "fixed", inset: 0, zIndex: "var(--z-modal)" as unknown as number, background: "rgba(0,0,0,0.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
             <div style={{ width: "min(520px, 94vw)", maxHeight: "min(680px, 86vh)", overflowY: "auto", background: "#202329", border: "1px solid #64748b", borderRadius: 6, padding: 12, color: "#e5e7eb", boxShadow: "0 18px 50px rgba(0,0,0,0.65)" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
                 <strong style={{ color: "#fbbf24" }}>📦 我的账户库存</strong>

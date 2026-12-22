@@ -91,6 +91,22 @@ describe("LSL parser & runtime", () => {
     host.dispose();
   });
 
+  it("stops a script that ping-pongs between states forever", () => {
+    const { host } = createTestHost();
+    const source = `
+      default {
+        state_entry() { state other; }
+      }
+      state other {
+        state_entry() { state default; }
+      }
+    `;
+    expect(() => host.registerScript("object-1:loop", "object-1", source)).toThrow(
+      /state transition limit/,
+    );
+    host.dispose();
+  });
+
   it("handles touch_start, llDetectedName, llDialog, and listen", async () => {
     const { host, said, dialogs, objState } = createTestHost();
     const src = `

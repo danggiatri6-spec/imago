@@ -23,8 +23,10 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/land"
 	"github.com/danggiatri6-spec/imago/backend/internal/regions"
 	"github.com/danggiatri6-spec/imago/backend/internal/inrealmpreview"
+	"github.com/danggiatri6-spec/imago/backend/internal/slauth"
 	"github.com/danggiatri6-spec/imago/backend/internal/inrealmdecor"
 	"github.com/danggiatri6-spec/imago/backend/internal/multiplayer"
+	"github.com/danggiatri6-spec/imago/backend/internal/uploads"
 )
 
 func main() {
@@ -84,14 +86,39 @@ func main() {
 	landHandler.RegisterRoutes(mux, authService.Require)
 	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
 	adminHandler.RegisterRoutes(mux, authService.Require)
-	inrealmPreviewHandler := &inrealmpreview.Handler{DB: db, PublicShareURL: env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc")}
+	viewerSecret := strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))
+	requireSLNonce := !strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_INREALM_REQUIRE_SL_NONCE")), "false")
+	allowUnverifiedSLHeaders := strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true")
+	allowed, warn := slHeaderPolicy(allowUnverifiedSLHeaders, strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true"))
+	if warn != "" {
+		if !allowed {
+			log.Fatal(warn)
+		}
+		log.Printf("WARN: %s", warn)
+	}
+	nonceStore := slauth.DBNonceStore{DB: db}
+	inrealmPreviewHandler := &inrealmpreview.Handler{
+		DB:                        db,
+		PublicShareURL:            env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc"),
+		ViewerSharedSecret:        viewerSecret,
+		AllowUnverifiedSLHeaders:  allowUnverifiedSLHeaders,
+		RequireSLNonce:            requireSLNonce,
+		NonceStore:                nonceStore,
+		MaxActiveSessionsPerSpace: envInt("IMAGO_INREALM_PREVIEW_MAX_ACTIVE", 200),
+		RateLimitPerMinute:        envInt("IMAGO_INREALM_PREVIEW_RATE_PER_MINUTE", 30),
+	}
 	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require)
 	inrealmDecorHandler := &inrealmdecor.Handler{
 		DB:                       db,
-		ViewerSharedSecret:       strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET")),
-		AllowUnverifiedSLHeaders: strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true"),
+		ViewerSharedSecret:       viewerSecret,
+		AllowUnverifiedSLHeaders: allowUnverifiedSLHeaders,
+		AllowedAssetHosts:        splitCSV(os.Getenv("IMAGO_INREALM_ASSET_HOSTS"), "cdn.inrealm.cc"),
+		RequireSLNonce:           requireSLNonce,
+		NonceStore:               nonceStore,
 	}
 	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
+	uploadHandler := &uploads.Handler{Secret: strings.TrimSpace(os.Getenv("IMAGO_UPLOAD_PRESIGN_SECRET"))}
+	uploadHandler.RegisterRoutes(mux, authService.Require)
 
 	multiplayerHandler := &multiplayer.Handler{DB: db}
 	multiplayerHandler.RegisterRoutes(mux)
@@ -120,6 +147,20 @@ func main() {
 	if err := server.Shutdown(shutdownCtx); err != nil { log.Printf("shutdown: %v", err) }
 }
 
+func splitCSV(raw, fallback string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.ToLower(strings.TrimSpace(part)); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	if len(out) == 0 && fallback != "" {
+		out = append(out, fallback)
+	}
+	return out
+}
+
 func env(key, fallback string) string {
 	if value := os.Getenv(key); value != "" { return value }
 	return fallback
@@ -146,4 +187,30 @@ func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// slHeaderPolicy decides whether the development-only escape hatch that skips
+// InRealm SL Viewer signature verification may be used. Hosted deployments
+// (Render sets RENDER=true) are refused outright; everywhere else the caller
+// gets a message to log as a warning.
+func slHeaderPolicy(allowUnverified, hosted bool) (allowed bool, warning string) {
+	if !allowUnverified {
+		return true, ""
+	}
+	if hosted {
+		return false, "IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true is refused on hosted deployments (RENDER=true); configure IMAGO_INREALM_VIEWER_SECRET instead"
+	}
+	return true, "IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true disables InRealm SL Viewer signature verification; development use only"
+}
+
+func envInt(key string, fallback int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
 }

@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { getBasename, type ExhibitCategory, type ModelFormat } from "./folderReader";
 import { compressImageBuffer, compressRgbaDataToWebp } from "./textureCompress";
 import { ensureWorkerDomShims } from "./workerDomShim";
+import { normalizeSLMeshTree } from "../scene/slFoliageNormalizer.js";
 
 export interface WorkerTransferFile {
   relativePath: string;
@@ -399,6 +400,11 @@ async function handleConvert(
       });
       rootObject = gltf.scene;
     }
+
+    // Apply SL mesh-tree rules (foliage alpha masks, _PHYS collision hiding,
+    // per-face materials). LOD assembly stays off here because GLTFExporter
+    // cannot serialize THREE.LOD; runtime loaders can assemble LODs separately.
+    normalizeSLMeshTree(rootObject, { isLegacyDAE: req.format === "dae", assembleLOD: false });
 
     post({ id: req.id, type: "progress", stage: "Compressing textures (WebP <=1024px)...", percent: 55 });
     await waitForManagerIdle(manager);

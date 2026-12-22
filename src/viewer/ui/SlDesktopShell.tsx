@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { InRealmLogo } from "../../components/InRealmLogo";
 import {
   SHOWROOM_BOOTHS,
+  resolveParcelPermissions,
   showroomStore,
   useShowroomSelector,
   type ShowroomBooth,
@@ -40,6 +41,7 @@ export interface SlDesktopShellProps {
   slGridSnap?: number | null;
   onCycleGridSnap?: () => void;
   onDispatchMenuAction: (actionId: SlActionId) => void;
+  onGoHome?: () => void;
   onTeleportBooth: (booth: ShowroomBooth) => void;
   onPieAction: (
     action: PieActionId,
@@ -74,6 +76,7 @@ export function SlDesktopShell({
   slGridSnap = null,
   onCycleGridSnap,
   onDispatchMenuAction,
+  onGoHome,
   onTeleportBooth,
   onPieAction,
   onDialogButton,
@@ -86,7 +89,8 @@ export function SlDesktopShell({
   const [uiLanguage, setUiLanguage] = useState<AppLanguage>(() => getCurrentAppLanguage());
   const role = useShowroomSelector((s) => s.role);
   const creatorModeActive = useShowroomSelector((s) => s.creatorModeActive);
-  const permissions = useShowroomSelector((s) => s.permissions);
+  // Single source of truth: every badge, toggle and edit button derives from `role`.
+  const permissions = resolveParcelPermissions(role);
   const activeRig = useShowroomSelector((s) => s.activeRig);
   const activeBoothId = useShowroomSelector((s) => s.activeBooth);
   const boothHistory = useShowroomSelector((s) => s.boothHistory);
@@ -154,6 +158,14 @@ export function SlDesktopShell({
     return () => window.removeEventListener("imago:open-movement-controls", openMovementControls);
   }, []);
 
+  const showPermissionGuide = (feature: string) => {
+    showroomStore.appendNearbyChat(
+      "InRealm",
+      `${feature}: ${t("需要创作者权限。请点击右上角角色徽章切换到创作者模式，或联系场景所有者授予编辑权限。")}`,
+      true,
+    );
+  };
+
   // Unified Firestorm / SL PC menu keyboard shortcuts (single source of truth in viewerShortcuts.ts)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -181,11 +193,11 @@ export function SlDesktopShell({
         return;
       }
       if (reg.permission === "creator" && state.role !== "creator") {
-        showroomStore.appendNearbyChat("InRealm", "This action requires Creator permission (Player mode).", true);
+        showroomStore.appendNearbyChat("InRealm", t("该操作需要创作者权限（当前为玩家模式），请点击右上角角色徽章切换为创作者。"), true);
         return;
       }
       if (reg.permission === "creatorOrLandOwner" && state.role !== "creator" && !landOwnerModeAvailable) {
-        showroomStore.appendNearbyChat("InRealm", "Creator Mode or Land editing requires Creator permission or land ownership.", true);
+        showroomStore.appendNearbyChat("InRealm", t("创作者模式或土地编辑需要创作者权限或土地所有权。"), true);
         return;
       }
 
@@ -267,12 +279,11 @@ export function SlDesktopShell({
   const topStackOffset =
     26 +
     (barPrefs.showNavBar ? 28 : 0) +
-    (barPrefs.showFavoritesBar ? 24 : 0) +
     (role === "creator" && creatorModeActive ? 30 : 0);
 
   return (
     <div className="sl-desktop-shell">
-      {movementControlsOpen && <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 1200 }}>
+      {movementControlsOpen && <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: "var(--z-floater)" as unknown as number }}>
         <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label={t("关闭移动控制")} style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>{t("✕ 关闭")}</button>
         <DesktopRightJoystick mobileInputRef={mobileInputRef} />
       </div>}
@@ -290,10 +301,17 @@ export function SlDesktopShell({
           }}
         >
           <div className="sl-menubar-left">
-            <span className="fs-brand-mark" title="InRealm Viewer" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <button
+              type="button"
+              className="fs-brand-mark"
+              title={t("返回 InRealm 首页")}
+              aria-label={t("返回 InRealm 首页")}
+              onClick={() => onGoHome?.()}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
               <InRealmLogo size={18} showWordmark={false} />
               <span>InRealm</span>
-            </span>
+            </button>
             {SL_TOP_MENU_TREE.filter((top) =>
               menuMode === "classic" || creatorMenusExpanded || (top.id !== "build" && top.id !== "content" && top.id !== "inrealm"),
             ).map((top) => (
@@ -333,23 +351,23 @@ export function SlDesktopShell({
             <div className="sl-parcel-icons" aria-label={t("Parcel Permission Flags")}>
               <span
                 title={
-                  permissions.allowCreateObjects
+                  t(permissions.allowCreateObjects
                     ? "Build & Terraform Allowed (Creator)"
-                    : "No Build / No Terraform (Player Visitor)"
+                    : "No Build / No Terraform (Player Visitor)")
                 }
               >
                 {permissions.allowCreateObjects ? "🛠️" : "🚫"}
               </span>
               <span
                 title={
-                  permissions.allowEditEnvironment
+                  t(permissions.allowEditEnvironment
                     ? "Sky & Ocean Environment Editable (Creator)"
-                    : "Sky & Ocean Locked by Parcel Owner"
+                    : "Sky & Ocean Locked by Parcel Owner")
                 }
               >
                 {permissions.allowEditEnvironment ? "🌤️" : "🔒"}
               </span>
-              <span title="LSL Furniture & Rezzer Scripts Running">📜</span>
+              <span title={t("LSL Furniture & Rezzer Scripts Running")}>📜</span>
             </div>
 
             {barPrefs.showFpsIndicator && (
@@ -389,7 +407,7 @@ export function SlDesktopShell({
                 type="button"
                 className={(role === "creator" ? creatorModeActive : landOwnerModeActive) ? "sl-creator-mode-pill active" : "sl-creator-mode-pill"}
                 onClick={() => onDispatchMenuAction("build.creatorMode")}
-                title={t("Toggle Creator Mode (Ctrl+Shift+C)")}
+                title={t("Toggle Creator Mode (Alt+Shift+C)")}
               >
                 {role === "creator"
                   ? t(creatorModeActive ? "⚡ Creator Mode: ON" : "🛠️ Creator Mode")
@@ -420,7 +438,7 @@ export function SlDesktopShell({
                   const prev = showroomStore.navigateBoothHistory(-1);
                   if (prev) onTeleportBooth(prev);
                 }}
-                title="Back to previous location"
+                title={t("Back to previous location")}
               >
                 ◀
               </button>
@@ -432,7 +450,7 @@ export function SlDesktopShell({
                   const next = showroomStore.navigateBoothHistory(1);
                   if (next) onTeleportBooth(next);
                 }}
-                title="Forward to next location"
+                title={t("Forward to next location")}
               >
                 ▶
               </button>
@@ -440,7 +458,7 @@ export function SlDesktopShell({
                 type="button"
                 className="fs-nav-icon-btn"
                 onClick={() => onDispatchMenuAction("world.teleportHome")}
-                title="Teleport Home (Ctrl+Shift+H)"
+                title={t("Teleport Home (Ctrl+Shift+H)")}
               >
                 🏠
               </button>
@@ -448,7 +466,7 @@ export function SlDesktopShell({
                 type="button"
                 className={aboutLandOpen ? "fs-nav-btn active" : "fs-nav-btn"}
                 onClick={() => showroomStore.setAboutLandOpen(!aboutLandOpen)}
-                title="Parcel Details (About Land)"
+                title={t("Parcel Details (About Land)")}
               >
                 {t("Land")}
               </button>
@@ -456,7 +474,7 @@ export function SlDesktopShell({
                 type="button"
                 className={personalLightEnabled ? "fs-nav-btn active" : "fs-nav-btn"}
                 onClick={() => showroomStore.setQuickPrefsOpen(true)}
-                title="Personal Lighting (Local Only)"
+                title={t("Personal Lighting (Local Only)")}
               >
                 {t("Lighting")}
               </button>
@@ -464,7 +482,7 @@ export function SlDesktopShell({
 
             {/* Firestorm Location / Imago SLURL Bar */}
             <div className="fs-location-bar">
-              <span className="fs-maturity-badge" title="General Maturity Rating">
+              <span className="fs-maturity-badge" title={t("General Maturity Rating")}>
                 G
               </span>
               <select
@@ -516,29 +534,11 @@ export function SlDesktopShell({
                   type="search"
                   value={navSearchDraft}
                   onChange={(e) => setNavSearchDraft(e.target.value)}
-                  placeholder="Search InRealm..."
-                  aria-label="Search InRealm"
+                  placeholder={t("Search InRealm...")}
+                  aria-label={t("Search InRealm")}
                 />
               </form>
             )}
-          </div>
-        )}
-
-        {/* Row 3: Authentic Firestorm Favorites Bar */}
-        {barPrefs.showFavoritesBar && (
-          <div className="fs-favorites-bar" aria-label={t("Firestorm Favorites Bar")}>
-            <span className="fs-fav-label">{t("★ Favorites:")}</span>
-            {SHOWROOM_BOOTHS.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={activeBoothId === b.id ? "fs-fav-pill active" : "fs-fav-pill"}
-                onClick={() => onTeleportBooth(b)}
-                title={`${b.slurl} — ${b.description}`}
-              >
-                {b.name}
-              </button>
-            ))}
           </div>
         )}
 
@@ -566,7 +566,7 @@ export function SlDesktopShell({
                 type="button"
                 className="sl-ws-btn"
                 onClick={() => onDispatchMenuAction("build.tool.focus")}
-                title="Focus Tool (Ctrl+1)"
+                title={t("Focus Tool (Alt+1)")}
               >
                 {t("Focus")}
               </button>
@@ -574,7 +574,7 @@ export function SlDesktopShell({
                 type="button"
                 className={slGizmoMode === "translate" ? "sl-ws-btn active" : "sl-ws-btn"}
                 onClick={() => onDispatchMenuAction("build.tool.move")}
-                title="Move Tool (Ctrl+2)"
+                title={t("Move Tool (Alt+2)")}
               >
                 {t("Move")}
               </button>
@@ -582,7 +582,7 @@ export function SlDesktopShell({
                 type="button"
                 className={slGizmoMode === "rotate" ? "sl-ws-btn active" : "sl-ws-btn"}
                 onClick={() => onDispatchMenuAction("build.tool.rotate")}
-                title="Rotate Tool (Ctrl+3)"
+                title={t("Rotate Tool (Alt+3)")}
               >
                 {t("Rotate")}
               </button>
@@ -590,7 +590,7 @@ export function SlDesktopShell({
                 type="button"
                 className={slGizmoMode === "scale" ? "sl-ws-btn active" : "sl-ws-btn"}
                 onClick={() => onDispatchMenuAction("build.tool.scale")}
-                title="Stretch / Scale Tool"
+                title={t("Stretch / Scale Tool")}
               >
                 {t("Scale")}
               </button>
@@ -599,9 +599,9 @@ export function SlDesktopShell({
                   type="button"
                   className={slGridSnap ? "sl-ws-btn active" : "sl-ws-btn"}
                   onClick={onCycleGridSnap}
-                  title="Cycle Grid Snap Step"
+                  title={t("Cycle Grid Snap Step")}
                 >
-                  Snap: {slGridSnap ? `${slGridSnap}m` : "Off"}
+                  {t("Snap")}: {slGridSnap ? `${slGridSnap}m` : t("Off")}
                 </button>
               )}
             </div>
@@ -670,17 +670,6 @@ export function SlDesktopShell({
               type="button"
               className="sl-menu-row"
               onClick={() => {
-                showroomStore.updateBarPrefs({ showFavoritesBar: !barPrefs.showFavoritesBar });
-                setTopBarCtxMenu(null);
-              }}
-            >
-              <span>{t("Show Favorites Bar")}</span>
-              <span>{barPrefs.showFavoritesBar ? "✓" : ""}</span>
-            </button>
-            <button
-              type="button"
-              className="sl-menu-row"
-              onClick={() => {
                 showroomStore.updateBarPrefs({ showCoordinates: !barPrefs.showCoordinates });
                 setTopBarCtxMenu(null);
               }}
@@ -714,7 +703,7 @@ export function SlDesktopShell({
           type="button"
           className={nearbyChatOpen ? "fs-chiclet active" : "fs-chiclet"}
           onClick={() => showroomStore.setNearbyChatOpen(!nearbyChatOpen)}
-          title="Nearby Chat & Conversations"
+          title={t("Nearby Chat & Conversations")}
         >
           💬 <span>{nearbyChatHistory.length}</span>
         </button>
@@ -947,7 +936,7 @@ export function SlDesktopShell({
               <button
                 type="button"
                 className="fs-nav-icon-btn"
-                title="Reset to Shared Environment"
+                title={t("Reset to Shared Environment")}
                 onClick={() => {
                   showroomStore.updatePersonalLighting({
                     personalLightEnabled: false,
@@ -1086,7 +1075,7 @@ export function SlDesktopShell({
               type="button"
               className={nearbyChatOpen ? "sl-dock-chip active" : "sl-dock-chip"}
               onClick={() => showroomStore.setNearbyChatOpen(!nearbyChatOpen)}
-              title="Toggle Local Chat History (Ctrl+H)"
+              title={t("Toggle Local Chat History (Alt+H)")}
             >
               💬
             </button>
@@ -1106,7 +1095,7 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("comm.conversations")}
-            title="Conversations & Voice"
+            title={t("Conversations & Voice")}
           >
             {t("Chat")}
           </button>
@@ -1114,7 +1103,7 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("comm.voice")}
-            title="Speak / Voice Controls"
+            title={t("Speak / Voice Controls")}
           >
             {t("Speak")}
           </button>
@@ -1122,7 +1111,7 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("world.map")}
-            title="World Map & Destinations (Ctrl+M)"
+            title={t("World Map & Destinations (Alt+M)")}
           >
             {t("Map")}
           </button>
@@ -1130,7 +1119,7 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("me.profile")}
-            title="Avatar Profile"
+            title={t("Avatar Profile")}
           >
             {t("Profile")}
           </button>
@@ -1138,9 +1127,9 @@ export function SlDesktopShell({
             type="button"
             className={isFlying ? "sl-dock-chip active" : "sl-dock-chip"}
             onClick={() => onDispatchMenuAction("me.movement.fly")}
-            title="Walk / Run / Fly (Home)"
+            title={t("Walk / Run / Fly (F)")}
           >
-            {isFlying ? "Stop Fly" : "Move"}
+            {t(isFlying ? "Stop Fly" : "Move")}
           </button>
           <button
             type="button"
@@ -1154,7 +1143,7 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("me.appearance.outfit")}
-            title="Appearance & RuthAndRoth/Max Outfit"
+            title={t("Appearance & RuthAndRoth/Max Outfit")}
           >
             {t("Appearance")}
           </button>
@@ -1162,7 +1151,7 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("content.inventory")}
-            title="Inventory (Ctrl+I)"
+            title={t("Inventory (Alt+I)")}
           >
             {t("Inventory")}
           </button>
@@ -1170,7 +1159,7 @@ export function SlDesktopShell({
             type="button"
             className="sl-dock-chip"
             onClick={() => onDispatchMenuAction("adv.snapshot")}
-            title="Snapshot (Ctrl+Shift+S)"
+            title={t("Snapshot (Alt+S)")}
           >
             {t("Snapshot")}
           </button>
@@ -1178,44 +1167,62 @@ export function SlDesktopShell({
           {/* Creator-gated tools at fixed Firestorm positions */}
           <button
             type="button"
-            disabled={!permissions.allowCreateObjects}
+            aria-disabled={!permissions.allowCreateObjects}
             className={permissions.allowCreateObjects ? "sl-dock-chip creator" : "sl-dock-chip locked"}
-            onClick={() => onDispatchMenuAction("build.open")}
+            onClick={() => {
+              if (!permissions.allowCreateObjects) {
+                showPermissionGuide(t("建造"));
+                return;
+              }
+              onDispatchMenuAction("build.open");
+            }}
             title={
               permissions.allowCreateObjects
-                ? `Build Floater (Ctrl+B) · LI ${landImpactUsed}/${landImpactBudget}`
-                : "Build locked (Creator permission required)"
+                ? `${t("Build Floater")} (Ctrl+B) · LI ${landImpactUsed}/${landImpactBudget}`
+                : t("Build locked: switch to Creator role (top-right badge) to unlock")
             }
           >
-            {permissions.allowCreateObjects ? `Build · LI ${landImpactUsed}` : "Build 🔒"}
+            {permissions.allowCreateObjects ? `${t("Build")} · LI ${landImpactUsed}` : `${t("Build")} 🔒`}
           </button>
           <button
             type="button"
-            disabled={!permissions.allowTerraform && !landOwnerModeAvailable}
+            aria-disabled={!permissions.allowTerraform && !landOwnerModeAvailable}
             className={permissions.allowTerraform || landOwnerModeAvailable ? "sl-dock-chip creator" : "sl-dock-chip locked"}
-            onClick={() => onDispatchMenuAction(role === "player" && !landOwnerModeActive ? "build.creatorMode" : "build.terrain")}
+            onClick={() => {
+              if (!permissions.allowTerraform && !landOwnerModeAvailable) {
+                showPermissionGuide(t("土地"));
+                return;
+              }
+              onDispatchMenuAction(role === "player" && !landOwnerModeActive ? "build.creatorMode" : "build.terrain");
+            }}
             title={
               permissions.allowTerraform
-                ? "Land / Terrain Editor (Ctrl+5)"
+                ? t("Land / Terrain Editor (Ctrl+5)")
                 : landOwnerModeAvailable
-                  ? "Enter Land Owner Creator Mode to edit this land"
-                  : "Terrain editing locked (Creator permission required)"
+                  ? t("Enter Land Owner Creator Mode to edit this land")
+                  : t("Land locked: switch to Creator role (top-right badge) to unlock")
             }
           >
-            {permissions.allowTerraform ? "Land" : landOwnerModeAvailable ? (landOwnerModeActive ? "Land" : "Land Owner") : "Land 🔒"}
+            {permissions.allowTerraform ? t("Land") : landOwnerModeAvailable ? t(landOwnerModeActive ? "Land" : "Land Owner") : `${t("Land")} 🔒`}
           </button>
           <button
             type="button"
-            disabled={!permissions.allowEditEnvironment}
+            aria-disabled={!permissions.allowEditEnvironment}
             className={permissions.allowEditEnvironment ? "sl-dock-chip creator" : "sl-dock-chip locked"}
-            onClick={() => onDispatchMenuAction("world.env.regionEditor")}
+            onClick={() => {
+              if (!permissions.allowEditEnvironment) {
+                showPermissionGuide(t("环境"));
+                return;
+              }
+              onDispatchMenuAction("world.env.regionEditor");
+            }}
             title={
               permissions.allowEditEnvironment
-                ? "Region Sky & Ocean Environment Editor"
-                : "Global Sky & Ocean locked (Creator permission required)"
+                ? t("Region Sky & Ocean Environment Editor")
+                : t("Env locked: switch to Creator role (top-right badge) to unlock")
             }
           >
-            {permissions.allowEditEnvironment ? "Env" : "Env 🔒"}
+            {permissions.allowEditEnvironment ? t("Env") : `${t("Env")} 🔒`}
           </button>
         </div>
 
@@ -1224,7 +1231,7 @@ export function SlDesktopShell({
           type="button"
           className={quickPrefsOpen ? "fs-quickprefs-btn active" : "fs-quickprefs-btn"}
           onClick={() => showroomStore.setQuickPrefsOpen(!quickPrefsOpen)}
-          title="Firestorm Quick Preferences (Ctrl+P)"
+          title={t("Firestorm Quick Preferences (Alt+P)")}
         >
           {t("🔥 Quick Prefs")}
         </button>

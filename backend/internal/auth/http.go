@@ -51,6 +51,9 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/verify-email", s.verificationPrompt)
 	mux.HandleFunc("POST /api/auth/verify-email", s.verifyEmail)
 	mux.HandleFunc("POST /api/auth/resend-verification", s.resendVerification)
+	mux.HandleFunc("POST /api/auth/password-reset/request", s.passwordResetRequest)
+	mux.HandleFunc("GET /api/auth/password-reset/reset", s.passwordResetPrompt)
+	mux.HandleFunc("POST /api/auth/password-reset/confirm", s.passwordResetConfirm)
 	mux.Handle("GET /api/auth/me", s.Require(http.HandlerFunc(s.me)))
 }
 
@@ -59,7 +62,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if !validEmail(email) { writeError(w, 400, "invalid email"); return }
-	if !s.checkRateLimit(w, r, "register", email, 3, time.Hour) { return }
+	if !s.checkRateLimits(w, r, "register", email, 3, 10, time.Hour) { return }
 	if !s.mailConfigured() { writeError(w, http.StatusServiceUnavailable, "email delivery is not configured"); return }
 	displayName := strings.TrimSpace(in.DisplayName)
 	if n := utf8.RuneCountInString(displayName); n < 2 || n > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
@@ -77,7 +80,13 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role,display_name) VALUES($1,$2,$3,$4,$5)`, userID, email, string(hash), role, displayName)
 	if err != nil {
-		if isUniqueViolation(err) { writeError(w, 409, "email already registered") } else { writeError(w, 500, "could not create account") }
+		if isUniqueViolation(err) {
+			// Answer exactly like a fresh registration so the endpoint cannot
+			// be used to enumerate registered addresses.
+			writeJSON(w, http.StatusAccepted, map[string]string{"status":"verification_required","message":"Check your email to verify your account before signing in."})
+			return
+		}
+		writeError(w, 500, "could not create account")
 		return
 	}
 	if role == "creator" {
@@ -105,10 +114,10 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	var in struct { Email string `json:"email"`; Password string `json:"password"` }
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if !s.checkRateLimit(w, r, "login", email, 10, 15*time.Minute) { return }
-	var id, hash string
+	if !s.checkRateLimits(w, r, "login", email, 10, 30, 15*time.Minute) { return }
+	var id, hash, accountStatus string
 	var verifiedAt *time.Time
-	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash,email_verified_at FROM imago_users WHERE email=$1`, email).Scan(&id,&hash,&verifiedAt)
+	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash,email_verified_at,account_status FROM imago_users WHERE email=$1`, email).Scan(&id,&hash,&verifiedAt,&accountStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Burn a comparable bcrypt comparison so account existence is not exposed by timing.
 		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(in.Password))
@@ -117,6 +126,9 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeError(w, 500, "database unavailable"); return }
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil { writeError(w, 401, "invalid email or password"); return }
 	if verifiedAt == nil { writeError(w, http.StatusForbidden, "email verification required"); return }
+	// Never mint a session for a suspended/frozen account; Require would
+	// reject it later anyway, but the cookie should not be issued at all.
+	if accountStatus != "active" { writeError(w, http.StatusForbidden, "account is not active"); return }
 	raw, tokenHash, err := newToken()
 	if err != nil { writeError(w, 500, "could not create session"); return }
 	tx, err := s.DB.Begin(r.Context())

@@ -39,13 +39,15 @@ import {
 } from "./services/customSimsStore";
 import { CreateSceneModal } from "./components/CreateSceneModal";
 import { TerrainStudioModal } from "./viewer/terrain/TerrainStudioModal";
-import { ViewerRuntime } from "./viewer/ViewerRuntime";
 import { InRealmLogo } from "./components/InRealmLogo";
 import { SlSellersSection } from "./features/sellers/SlSellersSection";
 import { resolveExhibitAssetUrls } from "./api/r2Upload";
 import type { ExhibitCategory } from "./converter/folderReader";
 
 const UploadModal = lazy(() => import("./pages/UploadModal"));
+const ViewerRuntime = lazy(() =>
+  import("./viewer/ViewerRuntime").then((module) => ({ default: module.ViewerRuntime })),
+);
 import { getCurrentAppLanguage, loadAppLanguage, saveAppLanguage, setCurrentAppLanguage, t as tGlobal, translate, type AppLanguage } from "./i18n";
 
 class ImmersiveFallbackBoundary extends Component<
@@ -65,7 +67,7 @@ class ImmersiveFallbackBoundary extends Component<
           style={{
             position: "fixed",
             inset: 0,
-            zIndex: 10000,
+            zIndex: "var(--z-modal)" as unknown as number,
             display: "grid",
             placeItems: "center",
             padding: 24,
@@ -121,6 +123,68 @@ const DEMO_CREATORS: CreatorPublicSummary[] = [
 ];
 
 const apiEnabled = isApiConfigured();
+
+const WORLD_CACHE_KEY = "inrealm_public_worlds_cache_v1";
+const WORLD_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 7;
+
+function readCachedWorlds(): WorldSummary[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(WORLD_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { savedAt?: number; data?: WorldSummary[] };
+    if (!parsed || !Array.isArray(parsed.data)) return [];
+    if (typeof parsed.savedAt === "number" && Date.now() - parsed.savedAt > WORLD_CACHE_MAX_AGE_MS) return [];
+    return parsed.data;
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedWorlds(data: WorldSummary[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      WORLD_CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), data: data.slice(0, 60) }),
+    );
+  } catch {
+    // Ignore storage quota / private-mode errors.
+  }
+}
+
+function buildFallbackWorldCover(space: WorldSummary, index: number): string {
+  const palettes = [
+    ["#1e293b", "#0ea5e9", "#334155", "#38bdf8"],
+    ["#1f2937", "#10b981", "#374151", "#6ee7b7"],
+    ["#2e1065", "#7c6cff", "#1e1b4b", "#c4b5fd"],
+    ["#3b1d0f", "#f59e0b", "#1c1917", "#fcd34d"],
+    ["#0f172a", "#22d3ee", "#1e3a5f", "#67e8f9"],
+  ];
+  const [sky, accent, ground, glow] = palettes[index % palettes.length];
+  const safeTitle = space.title.replace(/[<>&"]/g, "").slice(0, 28);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${sky}"/>
+        <stop offset="100%" stop-color="${ground}"/>
+      </linearGradient>
+      <radialGradient id="sun" cx="78%" cy="20%" r="42%">
+        <stop offset="0%" stop-color="${glow}" stop-opacity="0.85"/>
+        <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="640" height="400" fill="url(#bg)"/>
+    <rect width="640" height="400" fill="url(#sun)"/>
+    <path d="M0 286 Q160 238 320 272 T640 250 L640 400 L0 400 Z" fill="${ground}"/>
+    <path d="M0 326 Q190 288 360 318 T640 300 L640 400 L0 400 Z" fill="${accent}" fill-opacity="0.45"/>
+    <rect x="256" y="132" width="128" height="160" rx="10" fill="${sky}" stroke="${accent}" stroke-width="4"/>
+    <rect x="282" y="168" width="76" height="52" rx="4" fill="${glow}" fill-opacity="0.55"/>
+    <rect x="290" y="236" width="24" height="56" rx="3" fill="${glow}" fill-opacity="0.82"/>
+    <text x="32" y="48" fill="#f8fafc" font-family="sans-serif" font-size="22" font-weight="700">${safeTitle}</text>
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 function getInitials(name: string): string {
   return (
@@ -209,7 +273,11 @@ export default function App() {
     apiEnabled ? "loading" : "demo",
   );
   const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
+  const [usingCachedWorlds, setUsingCachedWorlds] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [thumbLoadedIds, setThumbLoadedIds] = useState<Record<string, boolean>>({});
+  const [backupModalOpen, setBackupModalOpen] = useState(false);
+  const backupModalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -231,13 +299,21 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!authModalOpen) return;
+    if (!authModalOpen && !backupModalOpen && !selectedCreator) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAuthModalOpen(false);
+      if (event.key !== "Escape") return;
+      if (backupModalOpen) setBackupModalOpen(false);
+      else if (authModalOpen) setAuthModalOpen(false);
+      else if (selectedCreator) setSelectedCreator(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [authModalOpen]);
+  }, [authModalOpen, backupModalOpen, selectedCreator]);
+
+  useEffect(() => {
+    if (!backupModalOpen) return;
+    return () => backupModalReturnFocusRef.current?.focus();
+  }, [backupModalOpen]);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authIdentifier, setAuthIdentifier] = useState("");
   const [authEmail, setAuthEmail] = useState("");
@@ -300,21 +376,39 @@ export default function App() {
     if (!apiEnabled) return;
     setApiState("loading");
     setApiErrorMessage(null);
-    try {
-      const [worldsResult, creatorsResult] = await Promise.all([
-        fetchPublicWorlds({ limit: 12 }, { signal }),
-        fetchPublicCreators({ signal }).catch(() => DEMO_CREATORS),
-      ]);
-      setSpaces(worldsResult.data);
-      setNextCursor(worldsResult.nextCursor);
-      setCreators(creatorsResult.length > 0 ? creatorsResult : DEMO_CREATORS);
-      setApiState("connected");
-    } catch (error: unknown) {
-      if (error instanceof Error && error.name === "AbortError") return;
-      setApiState("error");
-      setApiErrorMessage(
-        error instanceof Error ? error.message : "Could not load live worlds from the API.",
-      );
+    let lastError: unknown = null;
+    // Retry once with a shorter per-request timeout so users are not stuck on the
+    // "Connecting…" state for a long time during transient gateway hiccups.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const [worldsResult, creatorsResult] = await Promise.all([
+          fetchPublicWorlds({ limit: 12 }, { signal, timeoutMs: 6000 }),
+          fetchPublicCreators({ signal, timeoutMs: 6000 }).catch(() => DEMO_CREATORS),
+        ]);
+        setSpaces(worldsResult.data);
+        setNextCursor(worldsResult.nextCursor);
+        setCreators(creatorsResult.length > 0 ? creatorsResult : DEMO_CREATORS);
+        setUsingCachedWorlds(false);
+        setApiState("connected");
+        writeCachedWorlds(worldsResult.data);
+        return;
+      } catch (error: unknown) {
+        if (error instanceof Error && error.name === "AbortError") return;
+        lastError = error;
+        if (attempt === 0) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 700));
+          if (signal?.aborted) return;
+        }
+      }
+    }
+    setApiState("error");
+    setApiErrorMessage(
+      lastError instanceof Error ? lastError.message : "Could not load live worlds from the API.",
+    );
+    const cached = readCachedWorlds();
+    if (cached.length > 0) {
+      setSpaces((prev) => (prev.length > 0 ? prev : cached));
+      setUsingCachedWorlds(true);
     }
   }, []);
 
@@ -615,8 +709,13 @@ export default function App() {
     selectedSpace?.isDemo || selectedSpace?.id.startsWith("demo-") || !worldDetail?.sceneManifest,
   );
 
+  const immersiveActive = Boolean(enteredPreview && selectedSpace);
+  const offlineCatalogue = usingCachedWorlds || (apiState === "error" && allSpaces.length > 0);
+
   return (
-    <main className="shell">
+    <main className={immersiveActive ? "shell shell-immersive" : "shell"}>
+      {!immersiveActive && (
+        <>
       <header className="topbar">
         <a className="brand" href="/" aria-label="InRealm home">
           <InRealmLogo size={28} tone="dark" />
@@ -663,6 +762,18 @@ export default function App() {
           }}
         >
           {language === "en" ? "+ Upload Exhibit" : "+ 上传展品"}
+        </button>
+        <button
+          type="button"
+          className="filter"
+          onClick={() => {
+            backupModalReturnFocusRef.current =
+              document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setBackupNotice(null);
+            setBackupModalOpen(true);
+          }}
+        >
+          {t("Account Backup")}
         </button>
         <select
           className="filter language-select"
@@ -746,17 +857,20 @@ export default function App() {
           </a>
         </div>
         <div className="ir-hero-metrics" aria-label={t("平台概览数据")}>
-          <div className="ir-metric-card">
+          <div className={offlineCatalogue ? "ir-metric-card is-offline" : "ir-metric-card"}>
             <span className="ir-metric-value">1,280+</span>
             <span className="ir-metric-label">{t("活跃探索者")}</span>
+            {offlineCatalogue && <span className="ir-metric-offline">{t("离线缓存")}</span>}
           </div>
-          <div className="ir-metric-card">
+          <div className={offlineCatalogue ? "ir-metric-card is-offline" : "ir-metric-card"}>
             <span className="ir-metric-value">{Math.max(allSpaces.length, DEMO_WORLDS.length)}</span>
             <span className="ir-metric-label">{t("可直达 3D 世界")}</span>
+            {offlineCatalogue && <span className="ir-metric-offline">{t("离线缓存")}</span>}
           </div>
-          <div className="ir-metric-card">
+          <div className={offlineCatalogue ? "ir-metric-card is-offline" : "ir-metric-card"}>
             <span className="ir-metric-value">4s</span>
             <span className="ir-metric-label">{t("平均进入耗时")}</span>
+            {offlineCatalogue && <span className="ir-metric-offline">{t("离线缓存")}</span>}
           </div>
         </div>
       </section>
@@ -764,7 +878,7 @@ export default function App() {
       {showAdminPanel && sessionUser?.role === "admin" && (
         <section className="discover" aria-labelledby="admin-panel-title">
           <div className="section-heading">
-            <div><p className="eyebrow">INREALM PLATFORM</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
+            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
             <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
           </div>
           {adminError && <div className="api-notice" role="alert">{adminError}</div>}
@@ -806,7 +920,9 @@ export default function App() {
               : apiState === "loading"
                 ? t("Connecting to WORLD API…")
                 : apiState === "error"
-                  ? t("API unavailable")
+                  ? allSpaces.length > 0
+                    ? t("离线缓存")
+                    : t("API unavailable")
                   : t("Local preview catalogue")}
           </span>
         </div>
@@ -830,7 +946,7 @@ export default function App() {
                 onClick={() => setCategory(item)}
                 aria-pressed={category === item}
               >
-                {item}
+                {t(item)}
               </button>
             ))}
             {isCreatorOrAdmin && (
@@ -874,68 +990,91 @@ export default function App() {
         </p>
 
         <div className="space-grid" aria-live="polite">
-          {filteredSpaces.map((space, index) => (
-            <button
-              className="space-card space-card-button"
-              type="button"
-              key={space.id}
-              onClick={() => {
-                setSelectedSpace(space);
-                setEnterCreatorMode(false);
-                setEnteredPreview(true);
-              }}
-              aria-label={`Enter ${space.title} 3D world`}
-            >
-              {(capturedThumbs[space.id] || space.thumbnailUrl) && !failedThumbIds[space.id] ? (
-                <div className="card-art">
-                  <img
-                    className="card-thumb"
-                    src={capturedThumbs[space.id] ?? space.thumbnailUrl}
-                    alt={`${space.title} 3D 场景截图`}
-                    onError={() =>
-                      setFailedThumbIds((prev) => ({ ...prev, [space.id]: true }))
-                    }
-                  />
-                  <span className="card-shot-badge">
-                    {t(capturedThumbs[space.id] ? "📸 实景截图" : "📸 3D 预览")}
-                  </span>
-                </div>
-              ) : (
-                <div className={`card-art art-${(index % 3) + 1}`}>
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                </div>
-              )}
-              <div className="card-meta">
-                <div>
-                  <h3>{space.title}</h3>
-                  <p>{t(space.category ?? "Community")}</p>
-                </div>
-                <span className="coming">
-                  {(() => {
-                    const matchedSim = customSims.find((s) => s.id === space.id);
-                    if (matchedSim && resolveEffectivePublishStatus(matchedSim) === "draft") {
-                      return t("草稿 · 仅自己可见");
-                    }
-                    return t(space.isDemo ? "官方世界" : "社区空间");
-                  })()}
-                </span>
-              </div>
-              <p className="card-description">{space.description ? t(space.description) : ""}</p>
-              {(() => {
-                const matchedSim = customSims.find((s) => s.id === space.id);
-                if (!matchedSim) return null;
-                const canManage = canManageScene(
-                  matchedSim,
-                  sessionUser?.id ?? null,
-                  sessionUser?.role ?? null,
-                );
-                if (!canManage) return null;
-                const isDraft = resolveEffectivePublishStatus(matchedSim) === "draft";
-                const trialDaysLeft = getTrialRemainingDays(matchedSim);
-                return (
+          {filteredSpaces.map((space, index) => {
+            const fallbackCover = buildFallbackWorldCover(space, index);
+            const hasRealThumb = Boolean(capturedThumbs[space.id] || (space.thumbnailUrl && !failedThumbIds[space.id]));
+            const thumbSrc = failedThumbIds[space.id]
+              ? fallbackCover
+              : (capturedThumbs[space.id] ?? space.thumbnailUrl ?? fallbackCover);
+            const slug = slugifySpaceName(space.title, space.id);
+            const matchedSim = customSims.find((s) => s.id === space.id);
+            const canManage = Boolean(
+              matchedSim &&
+                canManageScene(matchedSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
+            );
+            const isDraft = Boolean(
+              matchedSim && resolveEffectivePublishStatus(matchedSim) === "draft",
+            );
+            const trialDaysLeft = matchedSim ? getTrialRemainingDays(matchedSim) : null;
+            return (
+              <article className="space-card" key={space.id}>
+                <a
+                  className="space-card-link"
+                  href={`/s/${encodeURIComponent(slug)}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setSelectedSpace(space);
+                    setEnterCreatorMode(false);
+                    setEnteredPreview(true);
+                  }}
+                  aria-label={
+                    language === "zh-CN"
+                      ? `进入 ${space.title} 3D 世界`
+                      : `Enter ${space.title} 3D world`
+                  }
+                >
+                  <div className="card-art">
+                    <div className="card-thumb-wrap">
+                      {thumbSrc && !thumbLoadedIds[space.id] && (
+                        <div className="card-thumb-skeleton" aria-hidden="true" />
+                      )}
+                      <img
+                        className="card-thumb"
+                        src={thumbSrc}
+                        alt={`${space.title} 3D 场景封面`}
+                        loading="lazy"
+                        onLoad={() =>
+                          setThumbLoadedIds((prev) =>
+                            prev[space.id] ? prev : { ...prev, [space.id]: true },
+                          )
+                        }
+                        onError={() => {
+                          if (!failedThumbIds[space.id]) {
+                            setFailedThumbIds((prev) => ({ ...prev, [space.id]: true }));
+                          }
+                        }}
+                      />
+                      <span className="card-thumb-veil" aria-hidden="true" />
+                    </div>
+                    <span className="card-shot-badge">
+                      {t(
+                        capturedThumbs[space.id]
+                          ? "📸 实景截图"
+                          : hasRealThumb
+                            ? "📸 3D 预览"
+                            : "示意封面",
+                      )}
+                    </span>
+                  </div>
+                  <div className="card-meta">
+                    <div>
+                      <h3>{space.title}</h3>
+                      <p>{t(space.category ?? "Community")}</p>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+                      <span className="coming">
+                        {matchedSim && isDraft
+                          ? t("草稿 · 仅自己可见")
+                          : t(space.isDemo ? "官方世界" : "社区空间")}
+                      </span>
+                      {offlineCatalogue && <span className="card-offline-badge">{t("离线缓存")}</span>}
+                    </div>
+                  </div>
+                  <p className="card-description">{space.description ? t(space.description) : ""}</p>
+                </a>
+                {matchedSim && canManage && (
                   <div
-                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginTop: 8, flexWrap: "wrap" }}
-                    onClick={(e) => e.stopPropagation()}
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginTop: 8, padding: "0 18px", flexWrap: "wrap" }}
                   >
                     {trialDaysLeft !== null && (
                       <span style={{ fontSize: 11, color: trialDaysLeft <= 3 ? "#fca5a5" : "#fbbf24" }}>
@@ -963,10 +1102,10 @@ export default function App() {
                       {t(isDraft ? "发布上线" : "下架回草稿")}
                     </button>
                   </div>
-                );
-              })()}
-            </button>
-          ))}
+                )}
+              </article>
+            );
+          })}
           {apiState !== "loading" && filteredSpaces.length === 0 && (
             <p className="empty-state">{t("No public worlds match this search yet.")}</p>
           )}
@@ -986,113 +1125,6 @@ export default function App() {
         )}
       </section>
 
-      {enteredPreview && selectedSpace && activeCustomSim && !isSceneVisibleToUser(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null) ? (
-        <section
-          className="immersive-preview"
-          role="dialog"
-          aria-modal="true"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 14,
-            padding: 32,
-            background: "#090a14",
-            color: "#f8fafc",
-            textAlign: "center",
-          }}
-        >
-          <div style={{ fontSize: 40 }} aria-hidden="true">🚧</div>
-          <h2 style={{ margin: 0, fontSize: 22 }}>{t("该场景正在布展中，暂未对外发布")}</h2>
-          <p style={{ margin: 0, fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
-            {t("当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。")}
-          </p>
-          <button type="button" className="primary" onClick={handleGoHome}>
-            {t("返回大厅")}
-          </button>
-        </section>
-      ) : enteredPreview && selectedSpace && (
-        <section
-          ref={immersiveDialogRef}
-          tabIndex={-1}
-          className="immersive-preview"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${selectedSpace.title} interactive viewer`}
-        >
-          <button
-            type="button"
-            onClick={handleGoHome}
-            aria-label={t("返回 InRealm 首页")}
-            style={{
-              position: "fixed",
-              top: 12,
-              left: 12,
-              zIndex: 1200,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "6px 12px",
-              borderRadius: 999,
-              border: "1px solid rgba(148, 163, 184, 0.25)",
-              background: "rgba(20, 21, 24, 0.90)",
-              color: "#f8fafc",
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              backdropFilter: "blur(8px)",
-              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.35)",
-            }}
-          >
-            <span aria-hidden="true">⌂</span>
-            <span>Home</span>
-          </button>
-          <div className="immersive-canvas">
-            <ImmersiveFallbackBoundary onBack={handleGoHome}>
-            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 引擎…")}</div>}>
-            <ViewerRuntime
-              key={selectedSpace.id}
-              worldId={selectedSpace.id}
-              title={selectedSpace.title}
-              isDemo={activeIsDemo}
-              manifest={activeManifest}
-              budget={worldDetail?.performanceBudget}
-              allowFirstPerson
-              showHud
-              defaultVrmUrl={boundVrmUrl ?? undefined}
-              sessionUserId={sessionUser?.id ?? null}
-              exhibitModelUrl={activeExhibit?.modelUrl ?? null}
-              exhibitCategory={activeExhibit?.category ?? "other"}
-              exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
-              onOpenLocalPipeline={() => setUploadModalOpen(true)}
-              initialSpaceTier={
-                activeCustomSim
-                  ? activeCustomSim.spaceTier
-                  : selectedSpace.id === "demo-anna-island"
-                    ? "anna"
-                    : selectedSpace.id === "demo-sandbox-1024"
-                      ? "sandbox"
-                      : undefined
-              }
-              initialTerrainPreset={activeCustomSim?.terrainPreset}
-              scenePreset={activeCustomSim?.scenePreset}
-              initialCreatorMode={
-                enterCreatorMode ||
-                Boolean(
-                  activeCustomSim &&
-                    canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
-                )
-              }
-              onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
-              onSelectObject={setSelectedObject}
-            />
-            </Suspense>
-            </ImmersiveFallbackBoundary>
-          </div>
-        </section>
-      )}
-
       {selectedSpace && !enteredPreview && (
         <section
           className="world-detail"
@@ -1101,7 +1133,7 @@ export default function App() {
         >
           <div className="section-heading">
             <div>
-              <p className="eyebrow">WORLD / DETAIL</p>
+              <p className="eyebrow">{t("INREALM / WORLD DETAIL")}</p>
               <h2 id="world-detail-title">{selectedSpace.title}</h2>
             </div>
             <div className="detail-actions">
@@ -1130,6 +1162,7 @@ export default function App() {
                 allowFirstPerson={false}
                 showHud
                 sessionUserId={sessionUser?.id ?? null}
+                sessionRole={sessionUser?.role ?? null}
                 scenePreset={activeCustomSim?.scenePreset}
                 onSelectObject={setSelectedObject}
               />
@@ -1233,7 +1266,7 @@ export default function App() {
               className="creator-card creator-card-button"
               key={creator.id}
               onClick={() => void handleOpenCreator(creator)}
-              aria-label={`View profile for ${creator.displayName}`}
+              aria-label={language === "zh-CN" ? `查看 ${creator.displayName} 的主页` : `View profile for ${creator.displayName}`}
             >
               <div className="creator-avatar" aria-hidden="true">
                 {getInitials(creator.displayName)}
@@ -1241,7 +1274,7 @@ export default function App() {
               <div>
                 <h3>{creator.displayName}</h3>
                 <p>@{creator.handle}</p>
-                <span>{creator.bio ?? "WORLD Creator"}</span>
+                <span>{creator.bio ?? t("InRealm Creator")}</span>
               </div>
             </button>
           ))}
@@ -1253,8 +1286,7 @@ export default function App() {
           <p className="eyebrow">{t("MAKE SOMETHING THAT LASTS")}</p>
           <h2>{t("Your world starts here.")}</h2>
           <p>
-            Publish 3D scenes, upload GLB assets via signed URLs, and manage your catalog in the
-            WORLD platform backend.
+            {t("Publish 3D scenes, upload GLB assets via signed URLs, and manage your catalog in the WORLD platform backend.")}
           </p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -1284,10 +1316,94 @@ export default function App() {
 
       <footer id="about">
         <span className="brand">
-          WORLD<span>.</span>
+          InRealm<span>.</span>
         </span>
         <span>{t("Built for imagination.")}</span>
       </footer>
+        </>
+      )}
+
+      {enteredPreview && selectedSpace && activeCustomSim && !isSceneVisibleToUser(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null) ? (
+        <section
+          className="immersive-preview"
+          role="dialog"
+          aria-modal="true"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 14,
+            padding: 32,
+            background: "#090a14",
+            color: "#f8fafc",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ fontSize: 40 }} aria-hidden="true">🚧</div>
+          <h2 style={{ margin: 0, fontSize: 22 }}>{t("该场景正在布展中，暂未对外发布")}</h2>
+          <p style={{ margin: 0, fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
+            {t("当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。")}
+          </p>
+          <button type="button" className="primary" onClick={handleGoHome}>
+            {t("返回大厅")}
+          </button>
+        </section>
+      ) : enteredPreview && selectedSpace && (
+        <section
+          ref={immersiveDialogRef}
+          tabIndex={-1}
+          className="immersive-preview"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${selectedSpace.title} interactive viewer`}
+        >
+          <div className="immersive-canvas">
+            <ImmersiveFallbackBoundary onBack={handleGoHome}>
+            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 引擎…")}</div>}>
+            <ViewerRuntime
+              key={selectedSpace.id}
+              worldId={selectedSpace.id}
+              title={selectedSpace.title}
+              isDemo={activeIsDemo}
+              manifest={activeManifest}
+              budget={worldDetail?.performanceBudget}
+              allowFirstPerson
+              showHud
+              defaultVrmUrl={boundVrmUrl ?? undefined}
+              sessionUserId={sessionUser?.id ?? null}
+              sessionRole={sessionUser?.role ?? null}
+              exhibitModelUrl={activeExhibit?.modelUrl ?? null}
+              exhibitCategory={activeExhibit?.category ?? "other"}
+              exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
+              onOpenLocalPipeline={() => setUploadModalOpen(true)}
+              initialSpaceTier={
+                activeCustomSim
+                  ? activeCustomSim.spaceTier
+                  : selectedSpace.id === "demo-anna-island"
+                    ? "anna"
+                    : selectedSpace.id === "demo-sandbox-1024"
+                      ? "sandbox"
+                      : undefined
+              }
+              initialTerrainPreset={activeCustomSim?.terrainPreset}
+              scenePreset={activeCustomSim?.scenePreset}
+              initialCreatorMode={
+                enterCreatorMode ||
+                Boolean(
+                  activeCustomSim &&
+                    canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
+                )
+              }
+              onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
+              onSelectObject={setSelectedObject}
+              onGoHome={handleGoHome}
+            />
+            </Suspense>
+            </ImmersiveFallbackBoundary>
+          </div>
+        </section>
+      )}
 
       {selectedCreator && (
         <div
@@ -1356,13 +1472,25 @@ export default function App() {
       )}
 
       {authModalOpen && (
-        <div className="auth-backdrop" role="dialog" aria-modal="true" aria-label={t("账号登录与注册")}>
-          <div className="auth-modal">
+        <div
+          className="auth-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-title"
+          onClick={() => setAuthModalOpen(false)}
+        >
+          <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ margin: 0 }}>
-                {t(authMode === "login" ? "登录 WORLD" : "注册 WORLD 账号")}
+              <h3 id="auth-modal-title" style={{ margin: 0 }}>
+                {t(authMode === "login" ? "登录 InRealm" : "注册 InRealm 账号")}
               </h3>
-              <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
+              <button
+                type="button"
+                className="filter"
+                onClick={() => setAuthModalOpen(false)}
+                aria-label={t("关闭登录弹窗")}
+                style={{ minWidth: 32, minHeight: 32, padding: "4px 10px" }}
+              >
                 ×
               </button>
             </div>
@@ -1394,121 +1522,134 @@ export default function App() {
               </button>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {authMode === "register" ? (
-                <>
-                  <div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (authMode === "login") void handleSignIn();
+                else void handleRegister();
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {authMode === "register" ? (
+                  <>
+                    <div>
+                      <input
+                        type="text"
+                        className="auth-input"
+                        style={{ width: "100%" }}
+                        value={authUsername}
+                        onChange={(e) => {
+                          setAuthUsername(e.target.value);
+                          if (authError) setAuthError(null);
+                        }}
+                        placeholder={t("昵称（2–80 个字符）")}
+                        aria-label={t("昵称")}
+                        autoComplete="nickname"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                      />
+                    </div>
                     <input
-                      type="text"
+                      type="email"
                       className="auth-input"
-                      style={{ width: "100%" }}
-                      value={authUsername}
-                      onChange={(e) => {
-                        setAuthUsername(e.target.value);
-                        if (authError) setAuthError(null);
-                      }}
-                      placeholder={t("昵称（2–80 个字符）")}
-                      aria-label={t("昵称")}
-                      autoComplete="nickname"
-                      maxLength={80}
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder={t("邮箱")}
+                      aria-label={t("邮箱")}
+                      autoComplete="email"
+                      required
                     />
-                  </div>
+                  </>
+                ) : (
                   <input
                     type="email"
                     className="auth-input"
-                    value={authEmail}
-                    onChange={(e) => setAuthEmail(e.target.value)}
+                    value={authIdentifier}
+                    onChange={(e) => setAuthIdentifier(e.target.value)}
                     placeholder={t("邮箱")}
                     aria-label={t("邮箱")}
                     autoComplete="email"
+                    required
                   />
-                </>
-              ) : (
+                )}
+
                 <input
-                  type="email"
+                  type="password"
                   className="auth-input"
-                  value={authIdentifier}
-                  onChange={(e) => setAuthIdentifier(e.target.value)}
-                  placeholder={t("注册邮箱")}
-                  aria-label={t("邮箱")}
-                  autoComplete="email"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder={t("密码（至少 12 位）")}
+                  aria-label={t("密码")}
+                  autoComplete={authMode === "login" ? "current-password" : "new-password"}
+                  required
+                  minLength={12}
+                  maxLength={72}
                 />
+
+                {authMode === "register" && (
+                  <>
+                    <input
+                      type="password"
+                      className="auth-input"
+                      value={authConfirmPassword}
+                      onChange={(e) => setAuthConfirmPassword(e.target.value)}
+                      placeholder={t("确认密码")}
+                      aria-label={t("确认密码")}
+                      autoComplete="new-password"
+                      required
+                      minLength={12}
+                      maxLength={72}
+                    />
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        type="button"
+                        className={authRole === "creator" ? "filter active" : "filter"}
+                        style={{ flex: 1, fontSize: 12 }}
+                        aria-pressed={authRole === "creator"}
+                        onClick={() => setAuthRole("creator")}
+                      >
+                        {t("✨ 创作者身份")}
+                      </button>
+                      <button
+                        type="button"
+                        className={authRole === "member" ? "filter active" : "filter"}
+                        style={{ flex: 1, fontSize: 12 }}
+                        aria-pressed={authRole === "member"}
+                        onClick={() => setAuthRole("member")}
+                      >
+                        {t("🧭 普通探索者")}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {authError && (
+                <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "10px 0 0" }}>
+                  {authError}
+                </p>
+              )}
+              {authNotice && (
+                <p role="status" style={{ color: "#86efac", fontSize: 12, margin: "10px 0 0" }}>
+                  {authNotice}
+                </p>
               )}
 
-              <input
-                type="password"
-                className="auth-input"
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && authMode === "login") void handleSignIn();
-                }}
-                placeholder={t("密码（至少 12 位）")}
-                aria-label={t("密码")}
-                autoComplete={authMode === "login" ? "current-password" : "new-password"}
-              />
-
-              {authMode === "register" && (
-                <>
-                  <input
-                    type="password"
-                    className="auth-input"
-                    value={authConfirmPassword}
-                    onChange={(e) => setAuthConfirmPassword(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleRegister();
-                    }}
-                    placeholder={t("确认密码")}
-                    aria-label={t("确认密码")}
-                    autoComplete="new-password"
-                  />
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      type="button"
-                      className={authRole === "creator" ? "filter active" : "filter"}
-                      style={{ flex: 1, fontSize: 12 }}
-                      onClick={() => setAuthRole("creator")}
-                    >
-                      {t("✨ 创作者身份")}
-                    </button>
-                    <button
-                      type="button"
-                      className={authRole === "member" ? "filter active" : "filter"}
-                      style={{ flex: 1, fontSize: 12 }}
-                      onClick={() => setAuthRole("member")}
-                    >
-                      {t("🧭 普通探索者")}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {authError && (
-              <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "10px 0 0" }}>
-                {authError}
-              </p>
-            )}
-            {authNotice && (
-              <p role="status" style={{ color: "#86efac", fontSize: 12, margin: "10px 0 0" }}>
-                {authNotice}
-              </p>
-            )}
-
-            <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-              <button
-                type="button"
-                className="primary"
-                style={{ flex: 1 }}
-                disabled={authSubmitting}
-                onClick={() => (authMode === "login" ? void handleSignIn() : void handleRegister())}
-              >
-                {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并发送验证邮件") }
-              </button>
-              <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
-                {t("取消")}
-              </button>
-            </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+                <button
+                  type="submit"
+                  className="primary"
+                  style={{ flex: 1 }}
+                  disabled={authSubmitting}
+                >
+                  {authSubmitting ? t("正在处理…") : t(authMode === "login" ? "立即登录" : "注册并发送验证邮件") }
+                </button>
+                <button type="button" className="filter" onClick={() => setAuthModalOpen(false)}>
+                  {t("取消")}
+                </button>
+              </div>
+            </form>
 
             <div
               style={{
@@ -1520,8 +1661,8 @@ export default function App() {
                 gap: 8,
               }}
             >
-              <div style={{ fontSize: 11, color: "rgba(226, 232, 240, 0.72)", lineHeight: 1.45 }}>
-                {t("提示：每次从不同路径或新窗口打开独立 HTML 时，浏览器会隔离本地存储；可随时导出/恢复备份以保留账号与世界设置。")}
+              <div style={{ fontSize: 11, color: "rgba(226, 232, 240, 0.78)", lineHeight: 1.45 }}>
+                {t("账号备份包含本地偏好设置与场景草稿，不包含密码或登录会话；恢复后请使用邮箱和密码重新登录。未登录时也可随时导出或恢复。")}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button
@@ -1544,6 +1685,7 @@ export default function App() {
                   ref={backupInputRef}
                   type="file"
                   accept=".json,.worldbackup.json"
+                  aria-label={t("选择账号备份文件")}
                   style={{ display: "none" }}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -1556,6 +1698,55 @@ export default function App() {
                 <p style={{ color: "#86efac", fontSize: 11, margin: 0 }}>{backupNotice}</p>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {backupModalOpen && (
+        <div
+          className="auth-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="backup-modal-title"
+          onClick={() => setBackupModalOpen(false)}
+        >
+          <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 id="backup-modal-title" style={{ margin: 0 }}>{t("账号备份")}</h3>
+              <button
+                type="button"
+                className="filter"
+                onClick={() => setBackupModalOpen(false)}
+                aria-label={t("关闭备份弹窗")}
+                style={{ minWidth: 32, minHeight: 32, padding: "4px 10px" }}
+              >
+                ×
+              </button>
+            </div>
+            <p className="muted" style={{ lineHeight: 1.6, margin: "12px 0" }}>
+              {t("未登录也可导出或恢复本地偏好与场景草稿。备份不包含密码或登录会话；恢复后请使用邮箱和密码重新登录。")}
+            </p>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="filter" style={{ flex: 1, fontSize: 12 }} onClick={handleExportAccountBackup}>
+                {t("📤 导出账号备份")}
+              </button>
+              <button type="button" className="filter" style={{ flex: 1, fontSize: 12 }} onClick={() => backupInputRef.current?.click()}>
+                {t("📥 恢复账号备份")}
+              </button>
+              <input
+                ref={backupInputRef}
+                type="file"
+                accept=".json,.worldbackup.json"
+                aria-label={t("选择账号备份文件")}
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleImportAccountBackup(file);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+            {backupNotice && <p style={{ color: "#86efac", fontSize: 11, margin: "10px 0 0" }}>{backupNotice}</p>}
           </div>
         </div>
       )}
@@ -1585,7 +1776,28 @@ export default function App() {
         />
       )}
           {uploadModalOpen && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                position: "fixed",
+                inset: 0,
+                zIndex: "var(--z-modal)" as unknown as number,
+                display: "grid",
+                placeItems: "center",
+                background: "rgba(5, 8, 16, 0.72)",
+                color: "#e2e8f0",
+                fontSize: 13,
+              }}
+            >
+              <div style={{ padding: "18px 24px", borderRadius: 14, border: "1px solid rgba(124,108,255,0.4)", background: "rgba(19,22,41,0.96)" }}>
+                {t("正在打开上传展品面板…")}
+              </div>
+            </div>
+          }
+        >
           <UploadModal
             open={uploadModalOpen}
             onClose={() => setUploadModalOpen(false)}

@@ -1,10 +1,6 @@
 package inventory
 
 import (
-    "crypto/rand"
-    "encoding/hex"
-    "encoding/json"
-    "io"
     "errors"
     "net/http"
     "strings"
@@ -12,6 +8,7 @@ import (
     "unicode/utf8"
 
     "github.com/danggiatri6-spec/imago/backend/internal/auth"
+    "github.com/danggiatri6-spec/imago/backend/internal/httpx"
     "github.com/jackc/pgx/v5"
     "github.com/jackc/pgx/v5/pgxpool"
 )
@@ -87,9 +84,10 @@ func (h *Handler) create(w http.ResponseWriter,r *http.Request) {
     var in struct { ItemType string `json:"itemType"`; ObjectID string `json:"objectId"`; ScriptLanguage string `json:"scriptLanguage"`; Name string `json:"name"`; Content string `json:"content"`; AllowCopy *bool `json:"allowCopy"`; AllowModify *bool `json:"allowModify"`; AllowTransfer *bool `json:"allowTransfer"` }
     if !inventoryDecode(w,r,&in){return}
     if !validType(in.ItemType)||!validScriptLanguage(in.ItemType,in.ScriptLanguage)||!validName(in.Name)||!validObjectID(in.ObjectID)||len(in.Content)>maxContentBytes { inventoryError(w,400,"invalid inventory item type, name, or content size");return }
-    var itemCount int
-    if err:=h.DB.QueryRow(r.Context(),`SELECT count(*) FROM imago_inventory_items WHERE owner_user_id=$1`,u.ID).Scan(&itemCount); err!=nil { inventoryError(w,500,"could not check inventory quota");return }
+    var itemCount, trashCount int
+    if err:=h.DB.QueryRow(r.Context(),`SELECT count(*) FILTER (WHERE deleted_at IS NULL), count(*) FILTER (WHERE deleted_at IS NOT NULL) FROM imago_inventory_items WHERE owner_user_id=$1`,u.ID).Scan(&itemCount,&trashCount); err!=nil { inventoryError(w,500,"could not check inventory quota");return }
     if itemCount>=5000 { inventoryError(w,409,"inventory item quota (5000) reached");return }
+    if trashCount>=5000 { inventoryError(w,409,"recycle bin quota (5000) reached; empty the recycle bin first");return }
     copyAllowed,modifyAllowed,transferAllowed:=true,true,false
     if in.AllowCopy!=nil {copyAllowed=*in.AllowCopy};if in.AllowModify!=nil{modifyAllowed=*in.AllowModify};if in.AllowTransfer!=nil{transferAllowed=*in.AllowTransfer}
     id,err:=newUUID();if err!=nil{inventoryError(w,500,"could not allocate inventory item");return}
@@ -108,7 +106,7 @@ func (h *Handler) update(w http.ResponseWriter,r *http.Request) {
     if in.Name==nil&&in.Content==nil&&in.AllowCopy==nil&&in.AllowModify==nil&&in.AllowTransfer==nil{inventoryError(w,400,"no inventory changes supplied");return}
     tx,err:=h.DB.Begin(r.Context());if err!=nil{inventoryError(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
     var item Item
-    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ObjectID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
+    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ObjectID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
     if errors.Is(err,pgx.ErrNoRows){inventoryError(w,404,"inventory item not found");return};if err!=nil{inventoryError(w,500,"could not load inventory item");return}
     if !canUpdateItem(item,in){inventoryError(w,403,"item does not allow modification or permission changes");return}
     if in.Name!=nil {if !validName(*in.Name){inventoryError(w,400,"item name must be 1-120 characters");return};item.Name=strings.TrimSpace(*in.Name)}
@@ -139,7 +137,7 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     if recipientEmail==""||len(recipientEmail)>254{inventoryError(w,400,"valid recipientEmail is required");return}
     tx,err:=h.DB.Begin(r.Context());if err!=nil{inventoryError(w,500,"database unavailable");return};defer tx.Rollback(r.Context())
     var item Item
-    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ObjectID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
+    err=tx.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL FOR UPDATE`,id,u.ID).Scan(&item.ID,&item.OwnerUserID,&item.ObjectID,&item.ItemType,&item.ScriptLanguage,&item.Name,&item.Content,&item.AllowCopy,&item.AllowModify,&item.AllowTransfer,&item.CreatedAt,&item.UpdatedAt)
     if errors.Is(err,pgx.ErrNoRows){inventoryError(w,404,"inventory item not found");return};if err!=nil{inventoryError(w,500,"could not load inventory item");return}
     if !item.AllowTransfer{inventoryError(w,403,"item does not allow transfer");return}
     var recipientID string
@@ -149,6 +147,9 @@ func (h *Handler) transfer(w http.ResponseWriter,r *http.Request) {
     newID,err:=newUUID();if err!=nil{inventoryError(w,500,"could not allocate recipient item");return}
     var result Item
     if item.AllowCopy {
+        var recipientCount int
+        if err=tx.QueryRow(r.Context(),`SELECT count(*) FROM imago_inventory_items WHERE owner_user_id=$1 AND deleted_at IS NULL`,recipientID).Scan(&recipientCount); err!=nil{inventoryError(w,500,"could not check recipient quota");return}
+        if recipientCount>=5000{inventoryError(w,409,"recipient inventory quota (5000) reached");return}
         err=tx.QueryRow(r.Context(),`INSERT INTO imago_inventory_items(id,owner_user_id,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer) VALUES($1,$2,'',$3,$4,$5,$6,$7,$8,$9) RETURNING id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,newID,recipientID,item.ItemType,item.ScriptLanguage,item.Name,item.Content,item.AllowCopy,item.AllowModify,item.AllowTransfer).Scan(&result.ID,&result.OwnerUserID,&result.ObjectID,&result.ItemType,&result.ScriptLanguage,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
     } else {
         err=tx.QueryRow(r.Context(),`UPDATE imago_inventory_items SET owner_user_id=$2,object_id='',updated_at=now() WHERE id=$1 RETURNING id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at`,id,recipientID).Scan(&result.ID,&result.OwnerUserID,&result.ObjectID,&result.ItemType,&result.ScriptLanguage,&result.Name,&result.Content,&result.AllowCopy,&result.AllowModify,&result.AllowTransfer,&result.CreatedAt,&result.UpdatedAt)
@@ -174,7 +175,7 @@ func (h *Handler) attach(w http.ResponseWriter, r *http.Request) {
     defer tx.Rollback(r.Context())
 
     var item Item
-    err = tx.QueryRow(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 FOR UPDATE`, id, u.ID).Scan(&item.ID, &item.OwnerUserID, &item.ObjectID, &item.ItemType, &item.ScriptLanguage, &item.Name, &item.Content, &item.AllowCopy, &item.AllowModify, &item.AllowTransfer, &item.CreatedAt, &item.UpdatedAt)
+    err = tx.QueryRow(r.Context(), `SELECT id::text,owner_user_id::text,object_id,item_type,script_language,name,content,allow_copy,allow_modify,allow_transfer,created_at,updated_at FROM imago_inventory_items WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL FOR UPDATE`, id, u.ID).Scan(&item.ID, &item.OwnerUserID, &item.ObjectID, &item.ItemType, &item.ScriptLanguage, &item.Name, &item.Content, &item.AllowCopy, &item.AllowModify, &item.AllowTransfer, &item.CreatedAt, &item.UpdatedAt)
     if errors.Is(err, pgx.ErrNoRows) { inventoryError(w, 404, "inventory item not found"); return }
     if err != nil { inventoryError(w, 500, "could not load inventory item"); return }
     if !canAttachToObject(item.ObjectID, in.ObjectID) { inventoryError(w, 409, "inventory item is already attached to another object"); return }
@@ -196,8 +197,8 @@ func validObjectID(v string) bool { return len(v) <= 128 && !strings.ContainsAny
 func validType(v string)bool{return v=="script"||v=="notecard"}
 func validScriptLanguage(itemType,language string)bool{if itemType!="script"{return language==""||language=="lsl"};return language==""||language=="lsl"||language=="lua"||language=="mono-csharp"}
 func validName(v string)bool{n:=utf8.RuneCountInString(strings.TrimSpace(v));return n>=1&&n<=120}
-func isUUID(s string)bool{if len(s)!=36{return false};for i,c:=range s{if i==8||i==13||i==18||i==23{if c!='-'{return false}}else if !((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')){return false}};return true}
-func newUUID()(string,error){var b [16]byte;if _,err:=rand.Read(b[:]);err!=nil{return "",err};b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;h:=hex.EncodeToString(b[:]);return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil}
-func inventoryDecode(w http.ResponseWriter,r *http.Request,v any)bool{r.Body=http.MaxBytesReader(w,r.Body,maxContentBytes+(16<<10));d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if err:=d.Decode(v);err!=nil{inventoryError(w,400,"invalid JSON body");return false};if err:=d.Decode(new(any));!errors.Is(err,io.EOF){inventoryError(w,400,"request must contain one JSON object");return false};return true}
-func inventoryJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(v)}
-func inventoryError(w http.ResponseWriter,status int,msg string){inventoryJSON(w,status,map[string]string{"error":msg})}
+func isUUID(s string)bool{return httpx.IsUUID(s)}
+func newUUID()(string,error){return httpx.NewUUID()}
+func inventoryDecode(w http.ResponseWriter,r *http.Request,v any)bool{return httpx.Decode(w,r,v,maxContentBytes+(16<<10))}
+func inventoryJSON(w http.ResponseWriter,status int,v any){httpx.WriteJSON(w,status,v)}
+func inventoryError(w http.ResponseWriter,status int,msg string){httpx.WriteError(w,status,msg)}

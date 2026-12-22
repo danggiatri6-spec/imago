@@ -52,7 +52,45 @@ const CUSTOM_SIMS_KEY = "world_custom_sims_v1";
 const BILLING_RATES_KEY = "world_billing_rates_v1";
 const BILLING_USAGE_KEY = "world_scene_monthly_usage_v1";
 
-function hashPassword(password: string, salt: string): string {
+const PBKDF2_ITERATIONS = 120_000;
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBytes(hex: string): Uint8Array | null {
+  if (hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) return null;
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+function randomSaltHex(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+async function derivePbkdf2(password: string, saltHex: string): Promise<string> {
+  const salt = hexToBytes(saltHex);
+  if (!salt) throw new Error("invalid password salt");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: new Uint8Array(salt).buffer, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    key,
+    256,
+  );
+  return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${bytesToHex(new Uint8Array(bits))}`;
+}
+
+/** Legacy FNV-style hash kept only to verify and transparently upgrade old local demo records. */
+function legacyHashPassword(password: string, salt: string): string {
   const input = `${salt.trim().toLowerCase()}::${password}`;
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
@@ -114,7 +152,7 @@ export function toTrustedSessionUser(account: RegisteredAccountRecord): TrustedS
   };
 }
 
-export function registerLocalAccount(params: {
+export async function registerLocalAccount(params: {
   username?: string;
   email?: string;
   password: string;
@@ -122,7 +160,7 @@ export function registerLocalAccount(params: {
   displayName?: string;
   handle?: string;
   role?: "member" | "creator" | "admin" | "super_admin";
-}): AuthActionResult {
+}): Promise<AuthActionResult> {
   const username = (params.username ?? params.displayName ?? "").trim();
   const email = (params.email ?? "").trim().toLowerCase();
   const password = params.password;
@@ -148,7 +186,7 @@ export function registerLocalAccount(params: {
     return { ok: false, error: "该邮箱已注册，请直接登录" };
   }
 
-  const salt = username.toLowerCase();
+  const salt = randomSaltHex();
   const record: RegisteredAccountRecord = {
     userId: `usr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     username,
@@ -156,7 +194,7 @@ export function registerLocalAccount(params: {
     handle: normalizeHandle(params.handle ?? username, email || username),
     displayName: username,
     role: params.role ?? "creator",
-    passwordHash: hashPassword(password, salt),
+    passwordHash: await derivePbkdf2(password, salt),
     passwordSalt: salt,
     createdAtIso: new Date().toISOString(),
   };
@@ -167,7 +205,7 @@ export function registerLocalAccount(params: {
   return { ok: true, user: sessionUser };
 }
 
-export function loginLocalAccount(identifierInput: string, password: string): AuthActionResult {
+export async function loginLocalAccount(identifierInput: string, password: string): Promise<AuthActionResult> {
   const identifier = identifierInput.trim();
   const lower = identifier.toLowerCase();
   const lowerNoAt = lower.replace(/^@+/, "");
@@ -191,9 +229,28 @@ export function loginLocalAccount(identifierInput: string, password: string): Au
     return { ok: false, error: "未找到该用户名或邮箱对应的账号，请先注册" };
   }
 
+  if (!found.passwordHash) {
+    return { ok: false, error: "该账号来自备份文件，未包含可用密码凭据，请重新注册或在线上账号系统中登录" };
+  }
   const salt = found.passwordSalt ?? found.email ?? (found.username || found.displayName).trim().toLowerCase();
-  if (found.passwordHash !== hashPassword(password, salt)) {
-    return { ok: false, error: "密码不正确，请重试" };
+  if (found.passwordHash.startsWith("pbkdf2_sha256$")) {
+    const derived = await derivePbkdf2(password, salt);
+    if (found.passwordHash !== derived) {
+      return { ok: false, error: "密码不正确，请重试" };
+    }
+  } else {
+    // Legacy local demo hash: verify then transparently upgrade to PBKDF2.
+    if (found.passwordHash !== legacyHashPassword(password, salt)) {
+      return { ok: false, error: "密码不正确，请重试" };
+    }
+    const upgradedSalt = randomSaltHex();
+    const upgradedHash = await derivePbkdf2(password, upgradedSalt);
+    const accounts = loadRegisteredAccounts().map((a) =>
+      a.userId === found.userId
+        ? { ...a, passwordHash: upgradedHash, passwordSalt: upgradedSalt }
+        : a,
+    );
+    saveRegisteredAccounts(accounts);
   }
 
   const sessionUser = toTrustedSessionUser(found);
@@ -240,11 +297,23 @@ export function exportAccountAndWorldBackupJson(): string {
     }
   }
 
+  // Backups are data exports, never credential exports: omit passwords/salts
+  // and never embed the active session token or identity.
+  const sanitizedAccounts = loadRegisteredAccounts().map((account) => ({
+    userId: account.userId,
+    username: account.username,
+    email: account.email,
+    handle: account.handle,
+    displayName: account.displayName,
+    role: account.role,
+    passwordHash: "",
+    createdAtIso: account.createdAtIso,
+  }));
   const payload: AccountBackupPayload = {
     version: 1,
     exportedAtIso: new Date().toISOString(),
-    accounts: loadRegisteredAccounts(),
-    session: loadTrustedSession(),
+    accounts: sanitizedAccounts,
+    session: null,
     visibilityRaw,
     customSimsRaw,
     billingRatesRaw,
@@ -275,7 +344,18 @@ export function importAccountAndWorldBackupJson(rawJson: string): BackupImportRe
         (m) => m.userId === acc.userId || (m.username || "").trim().toLowerCase() === unameLower,
       );
       if (!dup) {
-        merged.push(acc);
+        // Never import password hashes or elevated local roles from a backup.
+        // Imported profiles are data-only and cannot be used to sign in.
+        merged.push({
+          userId: acc.userId,
+          username: acc.username,
+          email: typeof acc.email === "string" ? acc.email : "",
+          handle: typeof acc.handle === "string" ? acc.handle : normalizeHandle(acc.username, ""),
+          displayName: typeof acc.displayName === "string" ? acc.displayName : acc.username,
+          role: acc.role === "creator" ? "creator" : "member",
+          passwordHash: "",
+          createdAtIso: typeof acc.createdAtIso === "string" ? acc.createdAtIso : new Date().toISOString(),
+        });
         importedAccounts += 1;
       }
     }

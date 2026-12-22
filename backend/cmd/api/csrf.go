@@ -24,11 +24,27 @@ func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 				return
 			}
 		}
-		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap" || r.URL.Path == "/api/v1/inrealm/preview-sessions" || r.URL.Path == "/api/v1/inrealm/guest-purchase") {
+		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap" || r.URL.Path == "/api/auth/password-reset/confirm") {
 			// These endpoints are protected by one-time high-entropy tokens
-			// (email verification token / admin bootstrap token), not by a session cookie.
+			// (email verification / password reset / admin bootstrap token).
+			// guest-purchase is intentionally NOT exempt: it accepts the Admin
+			// session cookie, so it must pass the normal Origin/Fetch-Metadata checks.
 			next.ServeHTTP(w, r)
 			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/inrealm/preview-sessions" {
+			// The preview session endpoint is called by the InRealm SL Viewer,
+			// which cannot send an Origin header. It is only exempt when the
+			// request carries no session cookie and presents the signed viewer
+			// headers (the handler verifies the HMAC). Anything else must pass
+			// the normal Origin/Fetch-Metadata checks.
+			if _, err := r.Cookie("imago_session"); err != nil {
+				if strings.TrimSpace(r.Header.Get("X-InRealm-SL-Signature")) != "" &&
+					strings.TrimSpace(r.Header.Get("X-InRealm-SL-Avatar-UUID")) != "" {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
 		}
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:

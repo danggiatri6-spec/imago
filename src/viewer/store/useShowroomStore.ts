@@ -117,7 +117,6 @@ export interface NearbyChatEntry {
 export interface FirestormBarPrefs {
   showNavBar: boolean;
   showSearchInNav: boolean;
-  showFavoritesBar: boolean;
   showCoordinates: boolean;
   showFpsIndicator: boolean;
   showNameTags: boolean;
@@ -227,7 +226,6 @@ let state: ShowroomState = {
   barPrefs: {
     showNavBar: true,
     showSearchInNav: true,
-    showFavoritesBar: true,
     showCoordinates: true,
     showFpsIndicator: true,
     showNameTags: true,
@@ -267,11 +265,24 @@ export const showroomStore = {
     return () => listeners.delete(listener);
   },
   setRole(role: UserRole) {
-    if (state.role === role) return;
+    const nextPermissions = resolveParcelPermissions(role);
+    if (state.role === role) {
+      // Self-heal any stale permission snapshot so badges, toggles and edit
+      // buttons always derive from the same single role field.
+      if (
+        state.permissions.allowCreateObjects !== nextPermissions.allowCreateObjects ||
+        state.permissions.allowTerraform !== nextPermissions.allowTerraform ||
+        state.permissions.allowEditEnvironment !== nextPermissions.allowEditEnvironment
+      ) {
+        state = { ...state, permissions: nextPermissions };
+        emitChange();
+      }
+      return;
+    }
     state = {
       ...state,
       role,
-      permissions: resolveParcelPermissions(role),
+      permissions: nextPermissions,
       creatorModeActive: role === "creator" ? state.creatorModeActive : false,
     };
     emitChange();

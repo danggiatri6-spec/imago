@@ -29,8 +29,8 @@ describe("localAuthStore", () => {
     });
   });
 
-  it("registers with username as nickname and rejects duplicate usernames", () => {
-    const res = registerLocalAccount({
+  it("registers with username as nickname and rejects duplicate usernames", async () => {
+    const res = await registerLocalAccount({
       username: "Anna",
       password: "secret123",
       confirmPassword: "secret123",
@@ -43,7 +43,7 @@ describe("localAuthStore", () => {
     expect(loadTrustedSession()?.displayName).toBe("Anna");
     expect(isUsernameTaken("anna")).toBe(true);
 
-    const dup = registerLocalAccount({
+    const dup = await registerLocalAccount({
       username: "anna",
       password: "secret123",
       confirmPassword: "secret123",
@@ -52,8 +52,8 @@ describe("localAuthStore", () => {
     expect(dup.error).toContain("已存在");
   });
 
-  it("supports logging in with username (or email) and validates password", () => {
-    registerLocalAccount({
+  it("supports logging in with username (or email) and validates password", async () => {
+    await registerLocalAccount({
       username: "Nova",
       email: "nova@world.local",
       password: "mypassword",
@@ -61,20 +61,20 @@ describe("localAuthStore", () => {
     logoutLocalAccount();
     expect(loadTrustedSession()).toBeNull();
 
-    const wrong = loginLocalAccount("Nova", "wrongpass");
+    const wrong = await loginLocalAccount("Nova", "wrongpass");
     expect(wrong.ok).toBe(false);
 
-    const okByName = loginLocalAccount("nova", "mypassword");
+    const okByName = await loginLocalAccount("nova", "mypassword");
     expect(okByName.ok).toBe(true);
     expect(loadTrustedSession()?.displayName).toBe("Nova");
 
     logoutLocalAccount();
-    const okByEmail = loginLocalAccount("nova@world.local", "mypassword");
+    const okByEmail = await loginLocalAccount("nova@world.local", "mypassword");
     expect(okByEmail.ok).toBe(true);
     expect(loadTrustedSession()?.displayName).toBe("Nova");
   });
 
-  it("evicts legacy world_captured_thumbs_v1 and retries when localStorage hits quota", () => {
+  it("evicts legacy world_captured_thumbs_v1 and retries when localStorage hits quota", async () => {
     store.set("world_captured_thumbs_v1", "huge-thumbnail-cache");
     let threwOnce = false;
     Object.defineProperty(globalThis, "window", {
@@ -94,7 +94,7 @@ describe("localAuthStore", () => {
       configurable: true,
     });
 
-    const res = registerLocalAccount({
+    const res = await registerLocalAccount({
       username: "QuotaUser",
       password: "secret123",
     });
@@ -103,8 +103,8 @@ describe("localAuthStore", () => {
     expect(isUsernameTaken("QuotaUser")).toBe(true);
   });
 
-  it("exports and imports accounts and preferences across isolated storage", () => {
-    const reg = registerLocalAccount({
+  it("exports and imports accounts and preferences across isolated storage", async () => {
+    const reg = await registerLocalAccount({
       username: "AnnaCreator",
       password: "secret123",
     });
@@ -112,6 +112,9 @@ describe("localAuthStore", () => {
     saveUserPreferences(reg.user!.userId, { flycamSpeed: 12 });
 
     const backupJson = exportAccountAndWorldBackupJson();
+    const parsedBackup = JSON.parse(backupJson) as { accounts: Array<{ passwordHash?: string }>; session: unknown };
+    expect(parsedBackup.accounts[0]?.passwordHash).toBe("");
+    expect(parsedBackup.session).toBeNull();
 
     // Simulate opening a brand-new standalone HTML origin with empty localStorage
     store.clear();
@@ -125,5 +128,7 @@ describe("localAuthStore", () => {
     // Importing a backup must not restore an authenticated session.
     expect(loadTrustedSession()).toBeNull();
     expect(loadUserPreferences(reg.user!.userId)?.flycamSpeed).toBe(12);
+    const importedLogin = await loginLocalAccount("AnnaCreator", "secret123");
+    expect(importedLogin.ok).toBe(false);
   });
 });

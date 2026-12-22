@@ -58,6 +58,7 @@ function normalizeMaterial(mat, options) {
 
   const foliage = isFoliageMaterial(mat);
   mat.userData.isSLFoliage = foliage;
+  mat.userData.slAlphaToCoverage = enableAlphaToCoverage;
 
   if (foliage) {
     // 1. 强制默认走 SL 标准的 Alpha Masking，彻底解决前后透视穿帮
@@ -236,7 +237,7 @@ export function updateSLTreeFace(root, faceIndex, patch) {
     mat.transparent = false;
     mat.alphaTest = patch.alphaCutoff ?? 0.45;
     mat.depthWrite = true;
-    mat.alphaToCoverage = true;
+    mat.alphaToCoverage = mat.userData?.slAlphaToCoverage !== false;
   } else if (patch.alphaMode === 'BLEND') {
     mat.transparent = true;
     mat.alphaTest = 0;

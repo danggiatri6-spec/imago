@@ -7,17 +7,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/httpx"
+	"github.com/danggiatri6-spec/imago/backend/internal/slauth"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -27,6 +30,8 @@ const (
 	PreviewCooldownWindow    = 60 * time.Minute
 	maxManifestBytes         = 256 << 10 // 256 KiB
 	pruneIntervalSeconds     = 300
+	defaultMaxActiveSessions = 200
+	defaultRatePerMinute     = 30
 )
 
 var (
@@ -38,6 +43,76 @@ var (
 type Handler struct {
 	DB             *pgxpool.Pool
 	PublicShareURL string // defaults to "https://inrealm.cc"
+
+	// ViewerSharedSecret enables HMAC verification of InRealm SL Viewer
+	// requests. When empty the endpoint fails closed (503) unless
+	// AllowUnverifiedSLHeaders is explicitly enabled for local development.
+	ViewerSharedSecret string
+	// AllowUnverifiedSLHeaders must be explicitly enabled for local dev only.
+	// Without it, preview sessions are rejected while ViewerSharedSecret is
+	// empty instead of trusting self-reported avatar UUIDs.
+	AllowUnverifiedSLHeaders bool
+	// RequireSLNonce makes single-use nonces mandatory for viewer signatures.
+	RequireSLNonce bool
+	// NonceStore records consumed nonces; required when RequireSLNonce is set.
+	NonceStore slauth.NonceStore
+	// MaxActiveSessionsPerSpace caps concurrently live preview sessions.
+	MaxActiveSessionsPerSpace int
+	// RateLimitPerMinute caps preview session creations per source per minute.
+	RateLimitPerMinute int
+}
+
+type previewBucket struct {
+	minute int64
+	count  int
+}
+
+var (
+	previewRateMu      sync.Mutex
+	previewRateBuckets = map[string]*previewBucket{}
+)
+
+// allowPreviewRequest enforces a per-source and a global per-minute budget.
+// The source key is a one-way hash of the TCP peer address; proxy headers are
+// deliberately ignored because they are attacker controlled.
+func (h *Handler) allowPreviewRequest(r *http.Request) bool {
+	perSource := h.RateLimitPerMinute
+	if perSource <= 0 {
+		perSource = defaultRatePerMinute
+	}
+	global := perSource * 10
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || host == "" {
+		host = r.RemoteAddr
+	}
+	sum := sha256.Sum256([]byte(host))
+	sourceKey := "ip:" + hex.EncodeToString(sum[:8])
+
+	nowMinute := time.Now().Unix() / 60
+	previewRateMu.Lock()
+	defer previewRateMu.Unlock()
+	for _, entry := range []struct {
+		key   string
+		limit int
+	}{{sourceKey, perSource}, {"global", global}} {
+		bucket := previewRateBuckets[entry.key]
+		if bucket == nil || bucket.minute != nowMinute {
+			bucket = &previewBucket{minute: nowMinute, count: 0}
+			previewRateBuckets[entry.key] = bucket
+		}
+		bucket.count++
+		if bucket.count > entry.limit {
+			return false
+		}
+	}
+	if len(previewRateBuckets) > 10000 {
+		for k, v := range previewRateBuckets {
+			if v.minute < nowMinute-1 {
+				delete(previewRateBuckets, k)
+			}
+		}
+	}
+	return true
 }
 
 type Placement struct {
@@ -178,6 +253,17 @@ func (h *Handler) putPlacement(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
+	if h.ViewerSharedSecret == "" && !h.AllowUnverifiedSLHeaders {
+		// Fail closed: without a shared secret the viewer HMAC cannot be
+		// verified, so self-reported avatar UUIDs must not be trusted.
+		fail(w, http.StatusServiceUnavailable, "preview service is not configured")
+		return
+	}
+	if !h.allowPreviewRequest(r) {
+		w.Header().Set("Retry-After", "60")
+		fail(w, http.StatusTooManyRequests, "too many preview session requests; try again later")
+		return
+	}
 	var in struct {
 		SceneRef   string `json:"sceneRef"`
 		AvatarUUID string `json:"avatarUuid"`
@@ -187,8 +273,23 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 	slug, err := parseAllowedInRealmSceneRef(in.SceneRef)
 	if err != nil { fail(w, 400, err.Error()); return }
 
-	avatarUUID := strings.TrimSpace(in.AvatarUUID)
+	avatarUUID := strings.ToLower(strings.TrimSpace(in.AvatarUUID))
 	if !isUUID(avatarUUID) { fail(w, 400, "valid avatarUuid is required"); return }
+
+	// The cooldown is keyed on the avatar UUID, so the UUID must be proven by
+	// the viewer signature instead of being self-reported by the caller.
+	if h.ViewerSharedSecret != "" {
+		headerUUID := strings.ToLower(strings.TrimSpace(r.Header.Get(slauth.HeaderAvatarUUID)))
+		if headerUUID == "" || headerUUID != avatarUUID {
+			fail(w, 401, "signed X-InRealm-SL-Avatar-UUID header matching avatarUuid is required")
+			return
+		}
+		verifier := &slauth.Verifier{Secret: h.ViewerSharedSecret, RequireNonce: h.RequireSLNonce, Nonces: h.NonceStore}
+		if !verifier.Verify(r.Context(), r, headerUUID, slauth.NormalizeUsername(r.Header.Get(slauth.HeaderUsername))) {
+			fail(w, 401, "invalid InRealm SL Viewer signature")
+			return
+		}
+	}
 
 	var spaceID, title, status string
 	err = h.DB.QueryRow(r.Context(), `
@@ -210,6 +311,23 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.RegionName == "" && !p.AllowRelativeFallback {
 		fail(w, 409, "scene has no configured SL spatial anchor")
+		return
+	}
+
+	maxActive := h.MaxActiveSessionsPerSpace
+	if maxActive <= 0 {
+		maxActive = defaultMaxActiveSessions
+	}
+	var activeSessions int
+	if err := h.DB.QueryRow(r.Context(), `
+		SELECT count(*) FROM imago_inrealm_preview_sessions
+		WHERE space_id=$1 AND expires_at > now()
+	`, spaceID).Scan(&activeSessions); err != nil {
+		fail(w, 500, "could not verify preview session capacity")
+		return
+	}
+	if activeSessions >= maxActive {
+		fail(w, http.StatusTooManyRequests, "this scene already has the maximum number of active preview sessions")
 		return
 	}
 
@@ -440,28 +558,9 @@ func buildSLURL(baseURL, regionName string, anchor [3]float64) string {
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
-func isUUID(s string) bool {
-	if len(s) != 36 { return false }
-	for i := 0; i < 36; i++ {
-		c := s[i]
-		switch i {
-		case 8, 13, 18, 23:
-			if c != '-' { return false }
-		default:
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) { return false }
-		}
-	}
-	return true
-}
+func isUUID(s string) bool { return httpx.IsUUID(s) }
 
-func newUUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil { return "", err }
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	h := hex.EncodeToString(b[:])
-	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:], nil
-}
+func newUUID() (string, error) { return httpx.NewUUID() }
 
 func newToken() (string, []byte, error) {
 	var b [32]byte
@@ -472,20 +571,9 @@ func newToken() (string, []byte, error) {
 }
 
 func decode(w http.ResponseWriter, r *http.Request, v any, maxBytes int64) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
-	d := json.NewDecoder(r.Body)
-	d.DisallowUnknownFields()
-	if err := d.Decode(v); err != nil { fail(w, 400, "invalid JSON body"); return false }
-	if err := d.Decode(new(any)); !errors.Is(err, io.EOF) { fail(w, 400, "request must contain one JSON object"); return false }
-	return true
+	return httpx.Decode(w, r, v, maxBytes)
 }
 
-func respond(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
+func respond(w http.ResponseWriter, status int, v any) { httpx.Respond(w, status, v) }
 
-func fail(w http.ResponseWriter, status int, msg string) {
-	respond(w, status, map[string]string{"error": msg})
-}
+func fail(w http.ResponseWriter, status int, msg string) { httpx.Fail(w, status, msg) }

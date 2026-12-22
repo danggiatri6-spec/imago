@@ -837,7 +837,7 @@ export function SlShapeEditorPanel() {
                 cursor: "pointer",
               }}
               onClick={() => commitShape({ ...shape, sex: "male" })}
-              title="Male"
+              title={t("Male")}
             >
               ♂
             </button>
@@ -855,7 +855,7 @@ export function SlShapeEditorPanel() {
                 cursor: "pointer",
               }}
               onClick={() => commitShape({ ...shape, sex: "female" })}
-              title="Female"
+              title={t("Female")}
             >
               ♀
             </button>

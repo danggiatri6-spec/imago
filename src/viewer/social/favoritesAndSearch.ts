@@ -754,6 +754,8 @@ export function buildHeatLeaderboard(
   return rankPlacesBySort(eligible, "heat", heatKind);
 }
 
+// User-creatable SL-style primitive shapes only. Legacy "tree" and "grass"
+// values remain in SlPrimShape for imported-scene compatibility, not creation.
 export const SL_PRIM_CATALOG: Array<{
   shape: SlPrimShape;
   label: string;
@@ -773,8 +775,6 @@ export const SL_PRIM_CATALOG: Array<{
   { shape: "tube", label: "管道 Tube", icon: "🧪", defaultColor: "#a5b4fc" },
   { shape: "ring", label: "圆环 Ring", icon: "⭕", defaultColor: "#c4b5fd" },
   { shape: "torus", label: "环面 Torus", icon: "🍩", defaultColor: "#a78bfa" },
-  { shape: "tree", label: "树形 Tree", icon: "🌲", defaultColor: "#86efac" },
-  { shape: "grass", label: "草形 Grass", icon: "🌱", defaultColor: "#4ade80" },
   { shape: "sculpt", label: "雕塑体 Sculpted", icon: "🗿", defaultColor: "#cbd5e1" },
   { shape: "cone", label: "圆锥 Cone", icon: "🔺", defaultColor: "#fb923c" },
 ];

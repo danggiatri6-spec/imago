@@ -4,22 +4,20 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
-	"net/url"
-	"os"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/httpx"
+	"github.com/danggiatri6-spec/imago/backend/internal/storage"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -28,30 +26,15 @@ const maxSkinPackageBytes = 22 << 20
 
 type Handler struct {
 	DB *pgxpool.Pool
-	Endpoint, Bucket, Region, AccessKey, SecretKey string
-	Client *http.Client
+	// Objects is the shared S3/R2 client (see internal/storage).
+	Objects *storage.Client
 }
 
 func NewHandler(db *pgxpool.Pool) *Handler {
-	return &Handler{
-		DB: db,
-		Endpoint: strings.TrimRight(os.Getenv("IMAGO_S3_ENDPOINT"), "/"),
-		Bucket: os.Getenv("IMAGO_S3_BUCKET"),
-		Region: skinEnv("IMAGO_S3_REGION", "auto"),
-		AccessKey: os.Getenv("IMAGO_S3_ACCESS_KEY_ID"),
-		SecretKey: os.Getenv("IMAGO_S3_SECRET_ACCESS_KEY"),
-		Client: &http.Client{Timeout: 2 * time.Minute},
-	}
+	return &Handler{DB: db, Objects: storage.New(storage.FromEnv())}
 }
 
-func skinEnv(key, fallback string) string {
-	if value := os.Getenv(key); value != "" { return value }
-	return fallback
-}
-
-func (h *Handler) configured() bool {
-	return h.Endpoint != "" && h.Bucket != "" && h.AccessKey != "" && h.SecretKey != ""
-}
+func (h *Handler) configured() bool { return h.Objects.Configured() }
 
 type Skin struct {
 	ID string `json:"id"`
@@ -107,8 +90,19 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(io.LimitReader(file,maxSkinPackageBytes+1))
 	if err!=nil || len(data)<1 || len(data)>maxSkinPackageBytes { skinError(w,400,"could not read Skin package or package exceeds 22 MB"); return }
 	if err := validatePackage(data,id,name,mimeType); err != nil { skinError(w,400,err.Error()); return }
-	var oldKey string
-	_ = h.DB.QueryRow(r.Context(), `SELECT COALESCE(storage_key,'') FROM imago_skins WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`, id, u.ID).Scan(&oldKey)
+	// Reject ids owned by another account before uploading anything, so a
+	// conflict cannot be used to push 22 MB into object storage first.
+	var existingOwner, oldKey string
+	err = h.DB.QueryRow(r.Context(), `SELECT owner_user_id::text, COALESCE(storage_key,'') FROM imago_skins WHERE id=$1`, id).Scan(&existingOwner, &oldKey)
+	if err == nil && existingOwner != u.ID {
+		skinError(w, http.StatusConflict, "Skin id belongs to another account")
+		return
+	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		skinError(w, 500, "could not verify Skin ownership")
+		return
+	}
+	if existingOwner != u.ID { oldKey = "" }
 	storageID, err := newStorageID()
 	if err != nil { skinError(w,500,"could not allocate Skin storage key"); return }
 	key := "imago/skins/" + u.ID + "/" + storageID + ".imskin"
@@ -269,62 +263,9 @@ func (h *Handler) objectRequest(ctx context.Context, method, key string, body []
 }
 
 func (h *Handler) objectRequestBytes(ctx context.Context, method, key string, body []byte, contentType string) ([]byte, error) {
-	if !h.configured() { return nil, errors.New("object storage is not configured") }
-	base, err := url.Parse(h.Endpoint)
-	if err != nil { return nil, err }
-	base.Path = strings.TrimRight(base.Path, "/") + "/" + h.Bucket + "/" + key
-	payloadHash := sha256.Sum256(body)
-	payloadHex := hex.EncodeToString(payloadHash[:])
-	now := time.Now().UTC()
-	amzDate, date := now.Format("20060102T150405Z"), now.Format("20060102")
-	canonicalHeaders := "host:" + base.Host + "\n" + "x-amz-content-sha256:" + payloadHex + "\n" + "x-amz-date:" + amzDate + "\n"
-	signedHeaders := "host;x-amz-content-sha256;x-amz-date"
-	if contentType != "" {
-		canonicalHeaders = "content-type:" + strings.TrimSpace(contentType) + "\n" + canonicalHeaders
-		signedHeaders = "content-type;" + signedHeaders
-	}
-	canonicalRequest := method + "\n" + base.EscapedPath() + "\n\n" + canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHex
-	scope := date + "/" + h.Region + "/s3/aws4_request"
-	requestHash := sha256.Sum256([]byte(canonicalRequest))
-	stringToSign := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + hex.EncodeToString(requestHash[:])
-	kDate := skinHMAC([]byte("AWS4"+h.SecretKey), date)
-	kRegion := skinHMAC(kDate, h.Region)
-	kService := skinHMAC(kRegion, "s3")
-	kSigning := skinHMAC(kService, "aws4_request")
-	signature := hex.EncodeToString(skinHMAC(kSigning, stringToSign))
-	authorization := "AWS4-HMAC-SHA256 Credential=" + h.AccessKey + "/" + scope + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature
-	var reader io.Reader
-	if body != nil { reader = bytes.NewReader(body) }
-	req, err := http.NewRequestWithContext(ctx, method, base.String(), reader)
-	if err != nil { return nil, err }
-	req.Header.Set("x-amz-content-sha256", payloadHex)
-	req.Header.Set("x-amz-date", amzDate)
-	req.Header.Set("Authorization", authorization)
-	if contentType != "" { req.Header.Set("Content-Type", contentType) }
-	if body != nil { req.ContentLength = int64(len(body)) }
-	client := h.Client
-	if client == nil { client = &http.Client{Timeout: 2*time.Minute} }
-	resp, err := client.Do(req)
-	if err != nil { return nil, err }
-	defer resp.Body.Close()
-	result, err := io.ReadAll(io.LimitReader(resp.Body, maxSkinPackageBytes+1))
-	if err != nil { return nil, err }
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 { return nil, fmt.Errorf("object storage returned HTTP %d: %s", resp.StatusCode, string(result)) }
-	if len(result) > maxSkinPackageBytes { return nil, errors.New("object storage response exceeds Skin package limit") }
-	return result, nil
+	return h.Objects.RequestBytes(ctx, method, key, body, contentType, maxSkinPackageBytes)
 }
 
-func skinHMAC(key []byte, value string) []byte {
-	mac := hmac.New(sha256.New, key)
-	_, _ = mac.Write([]byte(value))
-	return mac.Sum(nil)
-}
-
-func itoa(v int) string {
-	if v==0 { return "0" }
-	var b [20]byte; i:=len(b)
-	for v>0 { i--; b[i]=byte('0'+v%10); v/=10 }
-	return string(b[i:])
-}
-func skinJSON(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Type","application/json"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
-func skinError(w http.ResponseWriter,status int,message string) { skinJSON(w,status,map[string]string{"error":message}) }
+func itoa(v int) string { return strconv.Itoa(v) }
+func skinJSON(w http.ResponseWriter,status int,v any) { httpx.WriteJSON(w,status,v) }
+func skinError(w http.ResponseWriter,status int,message string) { httpx.WriteError(w,status,message) }

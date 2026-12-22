@@ -48,6 +48,12 @@ services:
       # Required (fail-closed) for HMAC-SHA256 verification of X-InRealm-SL-* requests.
       - key: IMAGO_INREALM_VIEWER_SECRET
         sync: false
+      # Shared with the Cloudflare Worker PRESIGN_TOKEN_SECRET for /api/upload/presign.
+      - key: IMAGO_UPLOAD_PRESIGN_SECRET
+        sync: false
+      # Comma-separated asset CDN hosts accepted for non-admin InRealm inventory grants.
+      - key: IMAGO_INREALM_ASSET_HOSTS
+        value: "cdn.inrealm.cc"
       - key: IMAGO_INREALM_SHARE_URL
         value: "https://inrealm.cc"
 
