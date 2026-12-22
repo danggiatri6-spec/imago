@@ -19,8 +19,9 @@ The API health check is `/healthz`. It checks process health only; verify databa
 3. Before enabling the API for users, back up the Imago database and apply all embedded migrations (including `0009_imago_auth_rate_limits.sql` and `0010_imago_email_verification.sql`) to the dedicated Imago database. The free Render service may not provide an interactive shell, so the free-tier path is to run the migration from a trusted local machine with Go 1.26: set `IMAGO_DATABASE_URL` in your local environment, then run `cd backend && go run ./cmd/migrate`. Alternatively, use a platform one-off job if available. Never point this command at InRealm.
 4. Deploy `imago-web`. Set `VITE_API_BASE_URL` to the exact HTTPS URL shown for the deployed API, with no trailing slash, then trigger a new static-site deploy because Vite embeds this value at build time.
 5. Set API `IMAGO_ALLOWED_ORIGIN` to the exact HTTPS origin shown for the deployed static site (scheme + host only, no path), then redeploy the API.
-6. Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (a sender verified in Resend), `IMAGO_API_PUBLIC_URL` (the deployed API HTTPS URL), and `IMAGO_WEB_URL` (the deployed static site HTTPS URL) on the API service. New registrations require email verification; existing accounts are backfilled as verified. Note that Resend's sandbox sender `onboarding@resend.dev` only delivers to the Resend account owner's own address; verify a sending domain in Resend to deliver verification mail to other addresses.
-7. Create the first Imago Admin using `POST /api/admin/bootstrap` with `X-Imago-Bootstrap-Token` (this endpoint is protected by the one-time bootstrap token, not a cookie):
+6. If the API is behind a reverse proxy, set `IMAGO_TRUSTED_PROXY_CIDRS` to the comma-separated CIDR ranges of the actual proxy peers that connect to the API (and only those peers), then redeploy. The API trusts `X-Forwarded-For` only when the direct TCP peer matches one of these ranges; otherwise it rate-limits by the direct peer IP. Never use `0.0.0.0/0` or `::/0`. Confirm the proxy's forwarding chain before setting this value.
+7. Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (a sender verified in Resend), `IMAGO_API_PUBLIC_URL` (the deployed API HTTPS URL), and `IMAGO_WEB_URL` (the deployed static site HTTPS URL) on the API service. New registrations require email verification; existing accounts are backfilled as verified. Note that Resend's sandbox sender `onboarding@resend.dev` only delivers to the Resend account owner's own address; verify a sending domain in Resend to deliver verification mail to other addresses.
+8. Create the first Imago Admin using `POST /api/admin/bootstrap` with `X-Imago-Bootstrap-Token` (this endpoint is protected by the one-time bootstrap token, not a cookie):
 
    ```bash
    curl -X POST https://<imago-api-host>/api/admin/bootstrap \
@@ -30,7 +31,7 @@ The API health check is `/healthz`. It checks process health only; verify databa
    ```
 
    After successful bootstrap, remove `IMAGO_ADMIN_BOOTSTRAP_TOKEN` from Render and redeploy the API.
-8. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
+9. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
 
 ## Storage status
 
