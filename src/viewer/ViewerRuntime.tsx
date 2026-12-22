@@ -2579,6 +2579,8 @@ export function ViewerRuntime({
     // Preflight every referenced file before changing the currently worn Avatar or appearance.
     const prepared = new Map<string, Blob>();
     const fetchAsset = async (id: string, purpose: string) => {
+      const cached = prepared.get(id);
+      if (cached) return cached;
       const response = await fetch(platformAvatarAssetUrl(id), { credentials: "include" });
       if (!response.ok) throw new Error(purpose + " 下载失败（HTTP " + response.status + "）。");
       const blob = await response.blob();
