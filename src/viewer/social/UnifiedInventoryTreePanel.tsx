@@ -80,16 +80,16 @@ function captureOutfitThumbnail(): string | undefined {
   if (!(source instanceof HTMLCanvasElement) || source.width < 2 || source.height < 2) return undefined;
   try {
     const preview = document.createElement("canvas");
-    preview.width = 240;
-    preview.height = 360;
+    preview.width = 160;
+    preview.height = 240;
     const context = preview.getContext("2d");
     if (!context) return undefined;
     const scale = Math.max(preview.width / source.width, preview.height / source.height);
     const width = source.width * scale;
     const height = source.height * scale;
     context.drawImage(source, (preview.width - width) / 2, (preview.height - height) / 2, width, height);
-    const dataUrl = preview.toDataURL("image/jpeg", 0.58);
-    return dataUrl.length <= 180_000 ? dataUrl : undefined;
+    const dataUrl = preview.toDataURL("image/jpeg", 0.42);
+    return dataUrl.length <= 60_000 ? dataUrl : undefined;
   } catch {
     // WebGL may not preserve its drawing buffer or may contain a tainted texture.
     return undefined;
