@@ -135,13 +135,25 @@ func (h *Handler) setPublication(w http.ResponseWriter,r *http.Request) {
 	state:=strings.TrimSpace(in.State)
 	if state!="published" && state!="archived" && state!="draft" { fail(w,400,"state must be draft, published, or archived"); return }
 	var assetType string
-	var compatibility json.RawMessage
-	lookupErr:=h.DB.QueryRow(r.Context(),`SELECT asset_type,compatibility FROM imago_avatar_assets WHERE id=$1`,id).Scan(&assetType,&compatibility)
+	var compatibility, metadata json.RawMessage
+	lookupErr:=h.DB.QueryRow(r.Context(),`SELECT asset_type,compatibility,metadata FROM imago_avatar_assets WHERE id=$1`,id).Scan(&assetType,&compatibility,&metadata)
 	if errors.Is(lookupErr,pgx.ErrNoRows) { fail(w,404,"asset not found"); return }
 	if lookupErr!=nil { fail(w,500,"could not load asset compatibility"); return }
 	if state=="published" && !canPublishAvatarAsset(assetType,compatibility) {
 		fail(w,400,"Rigged Clothing can only be published after direct SL Bento compatibility is confirmed")
 		return
+	}
+	if state=="published" && assetType=="avatar" {
+		refs, parseErr := parseWelcomePackAssetRefs(metadata)
+		if parseErr != nil { fail(w,400,parseErr.Error()); return }
+		for expectedType, ids := range refs {
+			for _, refID := range ids {
+				var exists bool
+				err := h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_avatar_assets WHERE id=$1 AND asset_type=$2 AND publication_state='published' AND ($2<>'clothing' OR (compatibility->>'rigProfile'='sl-bento' AND compatibility->>'match'='direct')))`, refID, expectedType).Scan(&exists)
+				if err != nil { fail(w,500,"could not validate Welcome Pack assets"); return }
+				if !exists { fail(w,400,"Welcome Pack references missing, unpublished, or incompatible "+expectedType+" asset: "+refID); return }
+			}
+		}
 	}
 	tag,err:=h.DB.Exec(r.Context(),`UPDATE imago_avatar_assets SET publication_state=$2,is_builtin=($2='published'),updated_at=now() WHERE id=$1`,id,state)
 	if err!=nil { fail(w,500,"could not update asset publication"); return }
@@ -161,6 +173,52 @@ func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 	w.Header().Set("Content-Type","application/octet-stream"); w.Header().Set("X-Content-Type-Options","nosniff"); w.Header().Set("Content-Disposition",fmt.Sprintf("attachment; filename=%q",filename))
 	if size>0 { w.Header().Set("Content-Length",strconv.FormatInt(size,10)) }
 	w.WriteHeader(200); _,_=io.Copy(w,io.LimitReader(resp.Body,maxAssetBytes))
+}
+
+
+type welcomePackAssetManifest struct {
+	Version int `json:"version"`
+	ShapeAssetID string `json:"shapeAssetId"`
+	SkinAssetID string `json:"skinAssetId"`
+	ClothingAssetIDs []string `json:"clothingAssetIds"`
+	AccessoryAssetIDs []string `json:"accessoryAssetIds"`
+	TextureAssetIDs map[string]string `json:"textureAssetIds"`
+}
+
+func parseWelcomePackAssetRefs(metadata json.RawMessage) (map[string][]string, error) {
+	refs := map[string][]string{}
+	var root map[string]json.RawMessage
+	if len(metadata)==0 || string(metadata)=="null" { return refs,nil }
+	if err:=json.Unmarshal(metadata,&root); err!=nil { return nil,errors.New("Welcome Pack metadata must be a JSON object") }
+	raw,ok:=root["welcomePack"]; if !ok { return refs,nil }
+	var enabled bool
+	if err:=json.Unmarshal(raw,&enabled); err==nil {
+		if enabled { return refs,nil }
+		return refs,nil
+	}
+	var manifest welcomePackAssetManifest
+	if err:=json.Unmarshal(raw,&manifest); err!=nil || manifest.Version!=1 { return nil,errors.New("Welcome Pack manifest must use version 1") }
+	add:=func(kind,id string) error {
+		if id=="" { return nil }
+		if !isUUID(id) { return errors.New("Welcome Pack contains an invalid "+kind+" asset UUID") }
+		refs[kind]=append(refs[kind],id)
+		return nil
+	}
+	if err:=add("shape",manifest.ShapeAssetID); err!=nil{return nil,err}
+	if err:=add("skin",manifest.SkinAssetID); err!=nil{return nil,err}
+	if len(manifest.ClothingAssetIDs)>32 || len(manifest.AccessoryAssetIDs)>32 || len(manifest.TextureAssetIDs)>3 { return nil,errors.New("Welcome Pack supports at most 32 clothing, 32 accessories, and 3 textures") }
+	for _,id:=range manifest.ClothingAssetIDs { if err:=add("clothing",id);err!=nil{return nil,err} }
+	for _,id:=range manifest.AccessoryAssetIDs { if err:=add("accessory",id);err!=nil{return nil,err} }
+	for zone,id:=range manifest.TextureAssetIDs {
+		if zone!="head" && zone!="upper" && zone!="lower" { return nil,errors.New("Welcome Pack texture zones must be head, upper, or lower") }
+		if err:=add("texture",id);err!=nil{return nil,err}
+	}
+	for kind,ids:=range refs {
+		seen:=map[string]bool{}; unique:=ids[:0]
+		for _,id:=range ids { if !seen[id] { seen[id]=true; unique=append(unique,id) } }
+		refs[kind]=unique
+	}
+	return refs,nil
 }
 
 func canPublishAvatarAsset(assetType string, compatibility json.RawMessage) bool {
