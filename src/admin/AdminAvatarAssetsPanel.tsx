@@ -63,7 +63,7 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
       <label style={{display:"block",fontSize:12,marginTop:10}}>文件（{selected.accept}，最大 200 MB）<input type="file" accept={selected.accept} style={{display:"block",marginTop:6}} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:10}}>
         <label style={{fontSize:12}}>身体 / UV 兼容性 JSON<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={compatibility} onChange={e=>setCompatibility(e.target.value)}/></label>
-        <label style={{fontSize:12}}>额外元数据 JSON<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={metadata} onChange={e=>setMetadata(e.target.value)}/></label>
+        <label style={{fontSize:12}}>额外元数据 JSON（Welcome Pack 请设置 welcomePack: true）<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={metadata} onChange={e=>setMetadata(e.target.value)}/></label>
       </div>
       <button type="button" className="primary" disabled={busy||!file||!name.trim()} style={{marginTop:12}} onClick={()=>void upload()}>{busy?"处理中…":"上传为草稿"}</button>
       {error&&<p role="alert" style={{color:"#fca5a5",fontSize:12}}>{error}</p>}
