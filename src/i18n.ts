@@ -1075,8 +1075,6 @@ const bilingualChineseOverrides: Record<string, string> = {
   "✓ 仅说话传输": "✓ Voice Activity Only",
   "🎙️ 麦克风常开": "🎙️ Mic Always On",
   "📱 纯聊天省电": "📱 Low-Power Chat",
-  "语音消息 0:04": "Voice message 0:04",
-  "语音消息 0:03": "Voice message 0:03",
   "暂停语音播放": "Pause voice playback",
   "播放语音消息": "Play voice message",
   "语音播放进度": "Voice playback progress",
