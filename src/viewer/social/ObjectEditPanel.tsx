@@ -77,6 +77,7 @@ export interface ObjectEditPanelProps {
   onExtrudeSelectedFace?: (distance: number) => void;
   onMoveSelectedVertex?: (delta: [number, number, number]) => void;
   onMoveSelectedEdge?: (delta: [number, number, number]) => void;
+  onWeldSelectedMesh?: () => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -193,6 +194,7 @@ export function ObjectEditPanel({
   onExtrudeSelectedFace,
   onMoveSelectedVertex,
   onMoveSelectedEdge,
+  onWeldSelectedMesh,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -1008,6 +1010,12 @@ export function ObjectEditPanel({
                       </label>
                     ))}
                     <button type="button" style={SL_BTN_STYLE} disabled={!selectedTopologyEdgeIndices || !item?.slMeshData || !meshVertexDelta.every((value) => Number.isFinite(Number(value)))} onClick={() => onMoveSelectedEdge(meshVertexDelta.map(Number) as [number, number, number])}>移动边</button>
+                  </div>
+                )}
+                {onWeldSelectedMesh && item?.slMeshData && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
+                    <button type="button" style={SL_BTN_STYLE} onClick={onWeldSelectedMesh}>焊接重合顶点</button>
+                    <span style={{ color: "#94a3b8", fontSize: 9 }}>容差 0.001 m；保留 UV 接缝</span>
                   </div>
                 )}
                 <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持三角面挤出。边模式可移动选中边的两个端点；GLB 子网格、倒角和开洞仍待实现。切回“物体”恢复普通对象选择。</div>

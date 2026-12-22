@@ -77,7 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
-import { extrudeMeshTriangle, moveMeshEdge, moveMeshVertex } from "./social/meshTopologyCore";
+import { extrudeMeshTriangle, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -2861,6 +2861,35 @@ export function ViewerRuntime({
       : object));
     setInteractionNotice(`已平移边（顶点 ${selection.edgeVertexIndices.join("–")}）：Δ(${delta.map((value) => value.toFixed(2)).join(", ")}) m。`);
   }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+
+  const handleWeldSelectedMesh = useCallback(() => {
+    const selectedId = selectedObjectId;
+    if (!selectedId) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能焊接网格顶点。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selectedId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持焊接 Sketch/SL 可编辑网格；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const welded = weldMeshVertices(selected.slMeshData, 0.001);
+    if (!welded) {
+      setInteractionNotice("没有可焊接的顶点，或焊接会导致网格退化。");
+      return;
+    }
+    const { weldedCount, ...meshData } = welded;
+    if (weldedCount === 0) {
+      setInteractionNotice("没有发现 0.001 m 容差内可合并的重合顶点。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: meshData }
+      : object));
+    setInteractionNotice(`已焊接 ${weldedCount} 个重复顶点；UV 接缝保持分离，退化三角面已清理。`);
+  }, [commitPlacedObjects, creatorModeActive, selectedObjectId]);
 
   const handleMoveSelectedVertex = useCallback((delta: [number, number, number]) => {
     const selection = meshTopologySelection;
@@ -7106,6 +7135,7 @@ export function ViewerRuntime({
             selectedTopologyEdgeIndices={meshTopologySelection?.mode === "edge" ? meshTopologySelection.edgeVertexIndices ?? null : null}
             onMoveSelectedVertex={creatorModeActive ? handleMoveSelectedVertex : undefined}
             onMoveSelectedEdge={creatorModeActive ? handleMoveSelectedEdge : undefined}
+            onWeldSelectedMesh={creatorModeActive ? handleWeldSelectedMesh : undefined}
             onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
