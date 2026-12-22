@@ -879,7 +879,7 @@ function AdminConsoleInner() {
                       className="auth-input"
                       value={simTitle}
                       onChange={(e) => setSimTitle(e.target.value)}
-                      placeholder={simKind === "skybox" ? "Skybox 名称（例如：云端极光 Skybox）" : "Sim 名称（例如：蓬莱岛 Sim）"}
+                      placeholder={simKind === "skybox" ? "Skybox 名称" : "Sim 名称"}
                       aria-label="名称"
                     />
                     <input
@@ -1103,7 +1103,7 @@ function AdminConsoleInner() {
                                   color: "#7dd3fc",
                                 }}
                               >
-                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ponlai" ? " · 🌿 Ponlai 场景" : sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
+                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
                               </span>
                             </div>
                             <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 3 }}>
