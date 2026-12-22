@@ -589,13 +589,9 @@ export function applyNativeSlWearableSkin(
     const url = resolvedTextures[zone];
     if (url) pbr[zone] = { ...pbr[zone], albedoUrl: url };
   }
-  const textureAssetIds = { ...(current.textureAssetIds ?? {}) };
-  if (assetId?.trim()) textureAssetIds[zone] = assetId.trim();
-  else delete textureAssetIds[zone];
   const next: SlSkinSlots = {
     ...current,
     pbr,
-    textureAssetIds,
     headDataUrl: pbr.head.albedoUrl,
     upperDataUrl: pbr.upper.albedoUrl,
     lowerDataUrl: pbr.lower.albedoUrl,
@@ -613,9 +609,13 @@ export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, as
   const current = loadSavedSlSkin();
   const pbr = ensurePbr(current);
   pbr[zone] = { ...pbr[zone], albedoUrl: dataUrl };
+  const textureAssetIds = { ...(current.textureAssetIds ?? {}) };
+  if (assetId?.trim()) textureAssetIds[zone] = assetId.trim();
+  else delete textureAssetIds[zone];
   const next: SlSkinSlots = {
     ...current,
     pbr,
+    textureAssetIds,
     headDataUrl: pbr.head.albedoUrl,
     upperDataUrl: pbr.upper.albedoUrl,
     lowerDataUrl: pbr.lower.albedoUrl,
