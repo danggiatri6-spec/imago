@@ -18,10 +18,6 @@ import {
   loginAccount,
   logoutAccount,
 } from "./services/worldApi";
-import {
-  exportAccountAndWorldBackupJson,
-  importAccountAndWorldBackupJson,
-} from "./services/localAuthStore";
 import { hydrateVaultFromIndexedDb } from "./services/localVaultSync";
 import type { CreatorPublicSummary, ScenePrimitiveSpec, WorldDetail, WorldSummary } from "./types";
 import {
@@ -276,8 +272,6 @@ export default function App() {
   const [usingCachedWorlds, setUsingCachedWorlds] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [thumbLoadedIds, setThumbLoadedIds] = useState<Record<string, boolean>>({});
-  const [backupModalOpen, setBackupModalOpen] = useState(false);
-  const backupModalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -300,21 +294,15 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!authModalOpen && !backupModalOpen && !selectedCreator) return;
+    if (!authModalOpen && !selectedCreator) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (backupModalOpen) setBackupModalOpen(false);
-      else if (authModalOpen) setAuthModalOpen(false);
+      if (authModalOpen) setAuthModalOpen(false);
       else if (selectedCreator) setSelectedCreator(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [authModalOpen, backupModalOpen, selectedCreator]);
-
-  useEffect(() => {
-    if (!backupModalOpen) return;
-    return () => backupModalReturnFocusRef.current?.focus();
-  }, [backupModalOpen]);
+  }, [authModalOpen, selectedCreator]);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authIdentifier, setAuthIdentifier] = useState("");
   const [authEmail, setAuthEmail] = useState("");
@@ -322,40 +310,6 @@ export default function App() {
   const [authConfirmPassword, setAuthConfirmPassword] = useState("");
   const [authUsername, setAuthUsername] = useState("");
   const [authRole, setAuthRole] = useState<"member" | "creator">("creator");
-  const [backupNotice, setBackupNotice] = useState<string | null>(null);
-  const backupInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleExportAccountBackup = useCallback(() => {
-    const json = exportAccountAndWorldBackupJson();
-    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `world-account-backup-${new Date().toISOString().slice(0, 10)}.worldbackup.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    setBackupNotice("已导出账号与设置备份文件，可在新版 HTML 或其他浏览器中一键恢复。");
-  }, []);
-
-  const handleImportAccountBackup = useCallback(async (file: File) => {
-    try {
-      const text = await file.text();
-      const res = importAccountAndWorldBackupJson(text);
-      if (!res.ok) {
-        setAuthError(res.error ?? "备份恢复失败");
-        return;
-      }
-      setCustomSims(loadCustomSims());
-      setAuthError(null);
-      setBackupNotice(
-        `恢复成功：导入 ${res.importedAccounts} 个本地账号备份、${res.importedSettings} 份设置。账号备份不会恢复服务器登录状态，请使用邮箱和密码重新登录。`,
-      );
-    } catch {
-      setAuthError("读取备份文件失败");
-    }
-  }, []);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
@@ -752,18 +706,6 @@ export default function App() {
             {t("✨ Create")}
           </button>
         </nav>
-        <button
-          type="button"
-          className="filter"
-          onClick={() => {
-            backupModalReturnFocusRef.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            setBackupNotice(null);
-            setBackupModalOpen(true);
-          }}
-        >
-          {t("Account Backup")}
-        </button>
         <select
           className="filter language-select"
           aria-label={t("Interface language")}
@@ -1652,102 +1594,6 @@ export default function App() {
               </div>
             </form>
 
-            <div
-              style={{
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: "1px solid rgba(148, 163, 184, 0.22)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <div style={{ fontSize: 11, color: "rgba(226, 232, 240, 0.78)", lineHeight: 1.45 }}>
-                {t("账号备份包含本地偏好设置与场景草稿，不包含密码或登录会话；恢复后请使用邮箱和密码重新登录。未登录时也可随时导出或恢复。")}
-              </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button
-                  type="button"
-                  className="filter"
-                  style={{ flex: 1, fontSize: 12 }}
-                  onClick={handleExportAccountBackup}
-                >
-                  {t("📤 导出账号备份")}
-                </button>
-                <button
-                  type="button"
-                  className="filter"
-                  style={{ flex: 1, fontSize: 12 }}
-                  onClick={() => backupInputRef.current?.click()}
-                >
-                  {t("📥 恢复账号备份")}
-                </button>
-                <input
-                  ref={backupInputRef}
-                  type="file"
-                  accept=".json,.worldbackup.json"
-                  aria-label={t("选择账号备份文件")}
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void handleImportAccountBackup(file);
-                    e.target.value = "";
-                  }}
-                />
-              </div>
-              {backupNotice && (
-                <p style={{ color: "#86efac", fontSize: 11, margin: 0 }}>{backupNotice}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {backupModalOpen && (
-        <div
-          className="auth-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="backup-modal-title"
-          onClick={() => setBackupModalOpen(false)}
-        >
-          <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 id="backup-modal-title" style={{ margin: 0 }}>{t("账号备份")}</h3>
-              <button
-                type="button"
-                className="filter"
-                onClick={() => setBackupModalOpen(false)}
-                aria-label={t("关闭备份弹窗")}
-                style={{ minWidth: 32, minHeight: 32, padding: "4px 10px" }}
-              >
-                ×
-              </button>
-            </div>
-            <p className="muted" style={{ lineHeight: 1.6, margin: "12px 0" }}>
-              {t("未登录也可导出或恢复本地偏好与场景草稿。备份不包含密码或登录会话；恢复后请使用邮箱和密码重新登录。")}
-            </p>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="filter" style={{ flex: 1, fontSize: 12 }} onClick={handleExportAccountBackup}>
-                {t("📤 导出账号备份")}
-              </button>
-              <button type="button" className="filter" style={{ flex: 1, fontSize: 12 }} onClick={() => backupInputRef.current?.click()}>
-                {t("📥 恢复账号备份")}
-              </button>
-              <input
-                ref={backupInputRef}
-                type="file"
-                accept=".json,.worldbackup.json"
-                aria-label={t("选择账号备份文件")}
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleImportAccountBackup(file);
-                  e.target.value = "";
-                }}
-              />
-            </div>
-            {backupNotice && <p style={{ color: "#86efac", fontSize: 11, margin: "10px 0 0" }}>{backupNotice}</p>}
           </div>
         </div>
       )}
