@@ -44,6 +44,7 @@ type Asset struct {
 	Compatibility json.RawMessage `json:"compatibility"`
 	Metadata json.RawMessage `json:"metadata"`
 	IsBuiltin bool `json:"isBuiltin"`
+	PublicationState string `json:"publicationState"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	StorageKey string `json:"-"`
@@ -57,6 +58,7 @@ func (h *Handler) configured() bool { return h.Endpoint!="" && h.Bucket!="" && h
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) http.Handler) {
 	mux.Handle("GET /api/avatar-assets", require(http.HandlerFunc(h.list)))
+	mux.Handle("GET /api/admin/avatar-assets", require(http.HandlerFunc(h.listAdmin)))
 	mux.Handle("GET /api/avatar-assets/{id}/file", require(http.HandlerFunc(h.download)))
 	mux.Handle("POST /api/admin/avatar-assets", require(http.HandlerFunc(h.upload)))
 	mux.Handle("PATCH /api/admin/avatar-assets/{id}/publication", require(http.HandlerFunc(h.setPublication)))
@@ -77,6 +79,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	if rows.Err()!=nil { fail(w,500,"could not read avatar assets"); return }
 	writeJSON(w,200,map[string]any{"assets":items})
+}
+
+func (h *Handler) listAdmin(w http.ResponseWriter,r *http.Request) {
+	u,ok:=auth.UserFromContext(r.Context()); if !ok { fail(w,401,"authentication required"); return }
+	if u.EffectiveRole!="admin" { fail(w,403,"Admin role required"); return }
+	rows,err:=h.DB.Query(r.Context(),`SELECT id::text,asset_type,name,description,format,content_type,byte_size,sha256_hex,compatibility,metadata,is_builtin,publication_state,created_at,updated_at FROM imago_avatar_assets ORDER BY created_at DESC LIMIT 500`)
+	if err!=nil { fail(w,500,"could not list avatar assets"); return }; defer rows.Close()
+	items:=make([]Asset,0)
+	for rows.Next() { var a Asset; if err:=rows.Scan(&a.ID,&a.Type,&a.Name,&a.Description,&a.Format,&a.ContentType,&a.Size,&a.SHA256,&a.Compatibility,&a.Metadata,&a.IsBuiltin,&a.PublicationState,&a.CreatedAt,&a.UpdatedAt); err!=nil { fail(w,500,"could not read avatar assets"); return }; items=append(items,a) }
+	if rows.Err()!=nil { fail(w,500,"could not read avatar assets"); return }; writeJSON(w,200,map[string]any{"assets":items})
 }
 
 func (h *Handler) upload(w http.ResponseWriter,r *http.Request) {
