@@ -2861,8 +2861,10 @@ export function ViewerRuntime({
     });
     if (meshes.length === 0) throw new Error("选中对象没有可烘焙的三角网格。");
     if (meshes.length > 24) throw new Error("单个对象超过 24 个子网格；请先合并模型或分批烘焙。");
-    if (meshes.some((mesh) => (mesh as THREE.SkinnedMesh).isSkinnedMesh)) {
-      throw new Error("当前版本不对骨骼变形网格烘焙，避免把动态姿势固化到静态光照。");
+    if (meshes.some((mesh) =>
+      (mesh as THREE.SkinnedMesh).isSkinnedMesh || (mesh.morphTargetInfluences?.length ?? 0) > 0
+    )) {
+      throw new Error("当前版本不对骨骼或形态目标变形网格烘焙，避免把动态姿势固化到静态光照。");
     }
     if (meshes.some((mesh) => !mesh.name.trim())) {
       throw new Error("模型存在未命名子网格，请先在建模软件中命名后再烘焙。");
