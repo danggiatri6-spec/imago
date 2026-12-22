@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { bindSlBentoWearableScene } from "./riggedWearableRuntime";
+import { bindSlBentoWearableScene, disposeRiggedWearableScene } from "./riggedWearableRuntime";
 
 function makeRiggedScene(boneNames: string[]) {
   const scene = new THREE.Group();
@@ -77,5 +77,27 @@ describe("SL Bento wearable runtime binding", () => {
     const scene = new THREE.Group();
     scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()));
     expect(() => bindSlBentoWearableScene(scene, {})).toThrow("缺少 SkinnedMesh");
+  });
+});
+
+
+describe("SL Bento wearable resource cleanup", () => {
+  it("disposes shared material and texture resources once when a garment is removed", () => {
+    const scene = new THREE.Group();
+    const geometry = new THREE.BoxGeometry();
+    const texture = new THREE.Texture();
+    const material = new THREE.MeshStandardMaterial({ map: texture });
+    const first = new THREE.Mesh(geometry, material);
+    const second = new THREE.Mesh(geometry, material);
+    scene.add(first, second);
+    let materialDisposals = 0;
+    let textureDisposals = 0;
+    material.addEventListener("dispose", () => { materialDisposals += 1; });
+    texture.addEventListener("dispose", () => { textureDisposals += 1; });
+
+    disposeRiggedWearableScene(scene);
+
+    expect(materialDisposals).toBe(1);
+    expect(textureDisposals).toBe(1);
   });
 });
