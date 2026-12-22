@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { ensureSlSkinUv1Attribute, moveSlSkinUvOverlayLayer, normalizeSlSkinUvOverlayLayers } from "./slSkinUvOverlay";
+import { ensureSlSkinUv1Attribute, moveSlSkinUvOverlayLayer, normalizeSlSkinUvOverlayLayers, SL_SKIN_UV1_ATLAS_SIZE, SL_SKIN_UV1_FEATURE_REGIONS } from "./slSkinUvOverlay";
 
 describe("SL Skin UV overlay layers", () => {
   it("keeps stable asset references and clamps opacity", () => {
@@ -33,6 +33,19 @@ describe("SL Skin UV overlay layers", () => {
       { assetId: "cloud-uv-11111111-1111-4111-8111-111111111111", opacity: 0.7, blendMode: "source-over" },
     ]);
   });
+  it("normalizes high-resolution feature tiles into the standard UV1 atlas", () => {
+    const layers = normalizeSlSkinUvOverlayLayers([
+      { assetId: "lip-detail", url: "/lip.png", feature: "lips" },
+      { assetId: "liner-detail", url: "/liner.png", uvRect: { x: 0.25, y: 0, width: 0.25, height: 0.25 } },
+      { assetId: "invalid-region", url: "/bad.png", uvRect: { x: 0.9, y: 0.9, width: 0.2, height: 0.2 } },
+    ]);
+    expect(SL_SKIN_UV1_ATLAS_SIZE).toBe(4096);
+    expect(SL_SKIN_UV1_FEATURE_REGIONS.lips).toEqual({ x: 0, y: 0, width: 0.25, height: 0.25 });
+    expect(layers[0]?.feature).toBe("lips");
+    expect(layers[1]?.uvRect).toEqual({ x: 0.25, y: 0, width: 0.25, height: 0.25 });
+    expect(layers[2]?.uvRect).toBeUndefined();
+  });
+
   it("creates an independent UV1 attribute from UV0 without mutating UV0", () => {
     const geometry = new THREE.BufferGeometry();
     const uv0 = new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2);
