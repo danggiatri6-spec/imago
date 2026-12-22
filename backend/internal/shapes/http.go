@@ -57,6 +57,7 @@ func looksLikeWavefrontObj(head []byte) bool {
 
 type Handler struct {
 	DB *pgxpool.Pool
+	SuperAdminEmails []string
 	// Objects is the shared S3/R2 client (see internal/storage).
 	Objects *storage.Client
 }
@@ -145,7 +146,11 @@ func (h *Handler) upload(w http.ResponseWriter,r *http.Request) {
 }
 func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 	u,ok:=auth.UserFromContext(r.Context());if !ok{writeError(w,401,"authentication required");return}
-	s,err:=h.find(r.Context(),r.PathValue("id"),u.ID);if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Shape not found");return};if err!=nil{writeError(w,500,"could not load Shape");return}
+	s,err:=h.find(r.Context(),r.PathValue("id"),u.ID)
+	if errors.Is(err,pgx.ErrNoRows) && len(h.SuperAdminEmails)>0 {
+		err=h.DB.QueryRow(r.Context(),`SELECT id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at,storage_key FROM imago_shapes WHERE id=$1 AND owner_user_id=(SELECT id FROM imago_users WHERE lower(email)=ANY($2::text[]) AND account_role='admin' ORDER BY created_at LIMIT 1) AND deleted_at IS NULL`,r.PathValue("id"),h.SuperAdminEmails).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.Format,&s.FileName,&s.ContentType,&s.Size,&s.MeshCount,&s.VertexCount,&s.TriangleCount,&s.CreatedAt,&s.UpdatedAt,&s.StorageKey)
+	}
+	if errors.Is(err,pgx.ErrNoRows){writeError(w,404,"Shape not found");return};if err!=nil{writeError(w,500,"could not load Shape");return}
 	resp,err:=h.objectGetStream(r.Context(),s.StorageKey);if err!=nil{writeError(w,502,"cloud storage download failed");return}
 	defer resp.Body.Close()
 	w.Header().Set("Content-Type",canonicalShapeContentType(s.Format))
