@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ObjectMaterialLayers } from "./objectTextureEngine";
 import type { SlPrimShape } from "./slXmlObjectImport";
-import { FREE_VRM_AVATARS, type AvatarAccessoryId, type OutfitThemeId } from "../avatar/freeAvatarCatalogue";
+import { BASE_AVATAR_PRESETS, type AvatarAccessoryId, type OutfitThemeId } from "../avatar/freeAvatarCatalogue";
 import type { MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
@@ -328,7 +328,7 @@ export function clearDeletedFavoriteIds(): void {
 
 export function createDefaultFavorites(): FavoriteItem[] {
   const bodies: FavoriteBodyItem[] = [
-    ...FREE_VRM_AVATARS.map((vrm) => ({
+    ...BASE_AVATAR_PRESETS.map((vrm) => ({
       id: `fav-body-${vrm.id}`,
       category: "body" as const,
       kind: "body" as const,
