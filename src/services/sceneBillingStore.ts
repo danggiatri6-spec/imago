@@ -292,11 +292,9 @@ export function syncDeployedSimsBillingUsage(
       const seedTrafficGb =
         sim.scenePreset === "ultrawater"
           ? 18.6
-          : sim.scenePreset === "ponlai"
-            ? 14.2
-            : kind === "skybox"
-              ? 6.4
-              : 8.5;
+          : kind === "skybox"
+            ? 6.4
+            : 8.5;
       const seedVisits = Math.max(12, Math.round((seedTrafficGb * 1024) / Math.max(20, est.storageMb * 0.45)));
       byKey.set(key, {
         billingMonth,
