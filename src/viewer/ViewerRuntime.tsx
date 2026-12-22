@@ -125,7 +125,6 @@ import {
   type AssetLoadState,
   type AvatarExpressionPreset,
   type AvatarGesturePreset,
-  DEFAULT_PERFORMANCE_BUDGET,
   type PerformanceBudget,
   type ScenePrimitiveSpec,
   type SceneVector3,
@@ -165,7 +164,7 @@ import { WorldFilterPostProcess } from "./environment/WorldFilterPostProcess";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "./environment/customFilterPresets";
 import { applyBehaviorEvent, loadBehaviorProfile, saveBehaviorProfile, SpatialHeatmapEngine, type BehaviorEvent, type UserBehaviorProfile } from "./social/hybridBehaviorEngine";
 import { SceneObject } from "./interaction/SceneObjects";
-import { evaluateBudget, type RenderMetrics } from "./runtime/budget";
+import { type RenderMetrics } from "./runtime/budget";
 import {
   getQualitySettings,
   loadSavedQualityPreset,
@@ -451,7 +450,6 @@ export function ViewerRuntime({
   worldId,
   title,
   manifest = DEFAULT_DEMO_SCENE,
-  budget = DEFAULT_PERFORMANCE_BUDGET,
   showHud = true,
   defaultVrmUrl = getDefaultVrmAvatarUrl(),
   sessionUserId = null,
@@ -3638,7 +3636,6 @@ export function ViewerRuntime({
     });
   }, [handleSelectEnvMood]);
 
-  const budgetStatus = evaluateBudget(metrics, budget);
 
   const buildSocialChatPanel = () => (
     <SocialChatVoicePanel
@@ -8488,15 +8485,6 @@ export function ViewerRuntime({
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
           />
 
-          <div className="viewer-hud-bottom" aria-label="Render performance metrics">
-            <span className={budgetStatus.withinBudget ? "metrics-ok" : "metrics-warn"}>
-              {perfBaseline?.avgFps ?? 60} FPS (P95 {perfBaseline?.p95FrameMs ?? 16.7}ms) · DC:{" "}
-              {metrics.drawCalls}/{budget.maxDrawCalls} · Tris:{" "}
-              {metrics.triangles.toLocaleString()} · Tex: {metrics.textures} ·{" "}
-              {qualityPreset.toUpperCase()}
-              {reducedMotion ? " · 减弱动态" : ""}
-            </span>
-          </div>
           <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {interactionNotice ?? ""}
           </div>
