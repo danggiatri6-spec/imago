@@ -135,6 +135,23 @@ describe("outfitPresetsStore", () => {
     expect((sanitized?.shapeParams as unknown as Record<string, unknown>)?.invalid).toBeUndefined();
   });
 
+  it("persists stable SL Skin texture catalog IDs without embedding image data", () => {
+    const storage = createMemoryStorage();
+    const saved = saveOutfitPreset({
+      name: "Cross-device Skin", vrmUrl: null, baseOutfitEquipped: true, outfitTheme: "original", accessories: [], makehumanIds: [],
+      skinTextureAssetIds: { head: "texture-head-01", upper: "texture-upper-02", lower: "texture-lower-03" },
+    }, storage);
+    expect(loadSavedOutfits(storage)[0].skinTextureAssetIds).toEqual({
+      head: "texture-head-01", upper: "texture-upper-02", lower: "texture-lower-03",
+    });
+    const sanitized = sanitizeOutfitPreset({
+      ...saved[0],
+      skinTextureAssetIds: { head: "  head-id  ", upper: "", lower: 42, extra: "ignored" },
+    });
+    expect(sanitized?.skinTextureAssetIds).toEqual({ head: "head-id" });
+    expect(JSON.stringify(sanitized)).not.toContain("data:image");
+  });
+
   it("persists and clamps compact SL Skin parameters without embedding texture maps", () => {
     const storage = createMemoryStorage();
     const saved = saveOutfitPreset({
