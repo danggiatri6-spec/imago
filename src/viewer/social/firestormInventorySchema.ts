@@ -318,7 +318,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
   // Built-in active Shape & Skin wearables in Body Parts (always editable like Firestorm)
   const builtinShape: FirestormInventoryItem = {
     id: "fs-builtin-shape",
-    folderId: "fs-sys-bodyparts",
+    folderId: "fs-bodyparts-shapes",
     name: "Default Avatar Shape",
     subtitle: "Firestorm Shape",
     kind: "shape",
@@ -333,7 +333,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
   };
   const builtinSkin: FirestormInventoryItem = {
     id: "fs-builtin-skin",
-    folderId: "fs-sys-bodyparts",
+    folderId: "fs-bodyparts-skins",
     name: "Default Avatar Skin",
     subtitle: "Firestorm Skin",
     kind: "skin",
@@ -346,15 +346,20 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     updatedAtMs: Date.now(),
     wearableAction: "skin",
   };
-  pushItem("fs-sys-bodyparts", builtinShape);
-  pushItem("fs-sys-bodyparts", builtinSkin);
+  pushItem("fs-bodyparts-shapes", builtinShape);
+  pushItem("fs-bodyparts-skins", builtinSkin);
 
   // Merge cloud unified inventory items
   for (const ci of cloudItems) {
     const fallbackSys = mapCloudAssetTypeToSystemFolder(ci);
+    const assetSystemNodeId = ci.assetType === "shape"
+      ? "fs-bodyparts-shapes"
+      : ci.assetType === "skin"
+        ? "fs-bodyparts-skins"
+        : `fs-sys-${fallbackSys}`;
     const targetNodeId = ci.isTrashed
       ? "fs-sys-trash"
-      : (ci.folderId && cloudFolderIdToNodeId.get(ci.folderId)) || `fs-sys-${fallbackSys}`;
+      : (ci.folderId && cloudFolderIdToNodeId.get(ci.folderId)) || assetSystemNodeId;
     const kind: FirestormItemKind =
       ci.assetType === "inrealm-decor"
         ? "object"
@@ -407,9 +412,10 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
       const worn = isSkin
         ? equippedMakehumanIds.includes(body.makehumanId ?? "")
         : Boolean(body.vrmUrl && activeVrmUrl === body.vrmUrl);
-      pushItem("fs-sys-bodyparts", {
+      const bodyFolderId = isSkin ? "fs-bodyparts-skins" : "fs-bodyparts-shapes";
+      pushItem(bodyFolderId, {
         id: `local:${fav.id}`,
-        folderId: "fs-sys-bodyparts",
+        folderId: bodyFolderId,
         name: fav.name,
         subtitle: fav.subtitle,
         kind: isSkin ? "skin" : "bodypart",
