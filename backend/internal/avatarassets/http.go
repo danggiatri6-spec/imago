@@ -17,6 +17,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 	"time"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
@@ -181,7 +182,7 @@ func allowedFormat(t,f string)(string,bool) {
 	switch t {
 	case "avatar": if f=="vrm" { return "model/vrm",true }
 	case "shape": if f=="shape" { return "application/json",true }; if f=="glb" { return "model/gltf-binary",true }; if f=="obj" { return "text/plain; charset=utf-8",true }; if f=="dae" { return "application/xml",true }
-	case "skin": if f=="imskin" { return "application/vnd.imago.skin+zip",true }
+	case "skin": if f=="wearable" { return "application/vnd.secondlife.wearable",true }
 	case "clothing","accessory": if f=="glb" { return "model/gltf-binary",true }; if f=="vrm" { return "model/vrm",true }
 	case "texture": if f=="png" { return "image/png",true }; if f=="jpg"||f=="jpeg" { return "image/jpeg",true }; if f=="webp" { return "image/webp",true }
 	}
@@ -194,12 +195,30 @@ func validFileSignature(format string,b []byte) bool {
 	case "png": return len(b)>=8 && string(b[:8])=="\x89PNG\r\n\x1a\n"
 	case "jpg","jpeg": return len(b)>=3 && b[0]==0xff && b[1]==0xd8 && b[2]==0xff
 	case "webp": return len(b)>=12 && string(b[:4])=="RIFF" && string(b[8:12])=="WEBP"
-	case "imskin": return len(b)>=4 && string(b[:2])=="PK"
+	case "wearable": return validSLWearableSkin(b)
 	case "shape": return validShapeAssetJSON(b)
 	case "obj","dae": return len(b)>0 && (strings.Contains(string(b[:min(len(b),4096)]),"v ") || strings.Contains(string(b[:min(len(b),4096)]),"<COLLADA"))
 	}
 	return false
 }
+
+func validSLWearableSkin(data []byte) bool {
+	if len(data) == 0 || len(data) > 2<<20 || !utf8.Valid(data) {
+		return false
+	}
+	text := strings.TrimPrefix(string(data), "\\uFEFF")
+	lines := strings.Split(strings.ReplaceAll(strings.ReplaceAll(text, "\\r\\n", "\\n"), "\\r", "\\n"), "\\n")
+	if len(lines) < 5 || strings.TrimSpace(lines[0]) != "LLWearable version 22" {
+		return false
+	}
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "type 1" {
+			return true
+		}
+	}
+	return false
+}
+
 func validJSONObject(raw json.RawMessage) bool { var v map[string]any; return json.Unmarshal(raw,&v)==nil && v!=nil }
 func validShapeAssetJSON(raw []byte) bool {
 	var document struct {
