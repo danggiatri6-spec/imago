@@ -78,6 +78,19 @@ func (h *Handler) uploadBinaryAsset(w http.ResponseWriter, r *http.Request) {
     data, err := io.ReadAll(io.LimitReader(file, maxBinaryAssetBytes+1))
     if err != nil || len(data) < 1 || len(data) > maxBinaryAssetBytes { inventoryError(w, 413, "could not read asset or file exceeds 100 MB"); return }
     declared := strings.TrimSpace(header.Header.Get("Content-Type"))
+    ext := strings.ToLower(filepath.Ext(filepath.Base(header.Filename)))
+    switch ext {
+    case ".glb": declared = "model/gltf-binary"
+    case ".obj": declared = "model/obj"
+    case ".dae": declared = "application/xml"
+    case ".json": declared = "application/json"
+    case ".png": declared = "image/png"
+    case ".jpg", ".jpeg": declared = "image/jpeg"
+    case ".webp": declared = "image/webp"
+    case ".ogg": declared = "audio/ogg"
+    case ".wav": declared = "audio/wav"
+    case ".mp3": declared = "audio/mpeg"
+    }
     if declared == "" || declared == "application/octet-stream" { declared = http.DetectContentType(data) }
     mimeType := canonicalBinaryAssetMime(data, declared)
     if !validBinaryAssetMime(assetType, mimeType) { inventoryError(w, 415, "file format is not allowed for this inventory asset type"); return }
