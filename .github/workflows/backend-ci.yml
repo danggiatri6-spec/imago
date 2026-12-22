@@ -27,6 +27,9 @@ jobs:
       - name: Test
         working-directory: backend
         run: go test ./...
+      - name: Race detection
+        working-directory: backend
+        run: go test -race ./...
       - name: Build
         working-directory: backend
         run: go build ./...
