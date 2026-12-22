@@ -4,7 +4,7 @@
 
 - Admin uploads create draft platform assets. Only explicit admin publication exposes an asset in the published catalog; publishing is protected by server-side admin checks.
 - Supported catalog records: complete Avatar (VRM), Shape (GLB/OBJ/DAE), Skin (.wearable / LLWearable v22), Clothing (GLB/VRM), Accessory (GLB/VRM), and Texture (PNG/JPEG/WebP).
-- Complete VRM Avatar assets can be loaded from the Welcome Pack section in the Avatar floater. The current Welcome Pack action loads one complete VRM asset; it is not yet a multi-file atomic manifest of independent Shape/Skin/Clothing/Texture assets.
+- Complete VRM Avatar assets can be loaded from the Welcome Pack section. A version 1 `metadata.welcomePack` manifest can reference published Shape, native SL Skin wearable, direct-match SL Bento Clothing, static Accessory, and per-zone Texture assets. The Viewer loads the base Avatar first, then applies the referenced assets in sequence; this is not an atomic rollback transaction, so a later asset failure can leave earlier parts applied. The backend validates UUIDs, asset types, publication state, limits, and direct SL Bento Clothing compatibility before the base Avatar can be published.
 - Published SL Bento Rigged Clothing can be selected from the Avatar floater. The runtime downloads the garment by stable catalog ID and binds its SkinnedMesh to the active SL Bento skeleton. Only direct SL Bento matches are eligible for publication as automatically wearable Clothing.
 - Saved My Outfits presets support cloud create, rename, overwrite, delete, and apply. Presets retain the complete Avatar catalog ID, built-in accessory and MakeHuman selections, published static platform Accessory catalog IDs, SL Bento Rigged Clothing catalog IDs, sanitized SL Shape v3 and compact SL Skin visual-parameter snapshots, and a viewport screenshot stored in S3-compatible object storage. Applying an outfit restores the saved Shape and Skin parameter values through the live editor event paths. Skin texture image data is intentionally not embedded in the 64 KB manifest; stable per-zone Texture catalog IDs (head/upper/lower) are saved and re-downloaded through the authenticated catalog file endpoint when applying the outfit on another device. Only catalog-backed Albedo references are restored; arbitrary local uploads and PBR normal/roughness/metallic/AO maps are not yet portable. Static platform Accessory GLB/VRM scenes attach to SL Bento head/chest/pelvis/hand/foot anchors; optional metadata `attachmentPoint` and bounded `attachmentTransform` (position/rotation/scale) control placement. Skinned accessory files are rejected and must use the Rigged Clothing workflow.
 - Local outfit storage remains as a fallback if the cloud API is unavailable. Cloud screenshots are owner-scoped and validated as JPEG, PNG, or WebP with a 1 MB limit. Outfit manifests are limited to 64 KB.
@@ -27,10 +27,32 @@ The migration has not been applied to production. Production use also requires v
 ## Remaining work
 
 - Published SL Shape v3 parameter assets and per-zone Albedo Texture assets are wired to their existing live editor slots. Outfit presets persist and restore bounded SL Skin visual parameters plus stable per-zone catalog Texture IDs for head/upper/lower Albedo. PBR normal/roughness/metallic/AO references and arbitrary local texture uploads are not yet portable. Native SL Skin `.wearable` v22 files are accepted by the admin upload path and validated as Skin wearable type 1; Viewer-side application, texture UUID resolution, SLUV/BoM material mapping, and original-material restoration are not yet implemented. Published static Accessory assets now have a viewer equip/unequip path on SL Bento; accessory attachment metadata and visual fit still require asset-by-asset validation.
-- Native Skin upload accepts and validates LLWearable v22 files. Viewer-side wearable application, SL texture UUID resolution, SLUV/BoM material mapping, and original-material restoration are still outstanding.
 - Mixamo/VRM/MakeHuman clothing needs proportion-aware retargeting, bone-length compensation, and fit-preview validation.
-- The complete Welcome Pack should eventually become a versioned manifest that atomically applies independent Avatar, Shape, Skin, Clothing, Accessory, and Texture assets.
+- Welcome Pack application still needs transactional staging/rollback, a preview screenshot and explicit manifest editor in the admin UI. The current admin flow accepts a JSON manifest and the Viewer applies assets sequentially.
 - Apply migration 0026 and run authenticated end-to-end tests against the configured production database and object store before launch.
 
 
 Avatar Studio now provides numeric per-accessory position/rotation/scale controls. Per-outfit transforms are bounded and persisted with My Outfits; viewport drag-gizmo editing remains future work.
+
+## Welcome Pack manifest format
+
+Place this object in the Avatar asset's `metadata.welcomePack` field. Upload and publish every referenced child asset first, then publish the base Avatar. The server rejects missing, unpublished, wrong-type, malformed, or incompatible references.
+
+```json
+{
+  "welcomePack": {
+    "version": 1,
+    "shapeAssetId": "<published-shape-uuid>",
+    "skinAssetId": "<published-skin-uuid>",
+    "clothingAssetIds": ["<published-sl-bento-clothing-uuid>"],
+    "accessoryAssetIds": ["<published-accessory-uuid>"],
+    "textureAssetIds": {
+      "head": "<published-texture-uuid>",
+      "upper": "<published-texture-uuid>",
+      "lower": "<published-texture-uuid>"
+    }
+  }
+}
+```
+
+`shapeAssetId`, `skinAssetId`, and any `textureAssetIds` zones may be omitted. Clothing and Accessory arrays may contain up to 32 IDs each; texture zones are limited to `head`, `upper`, and `lower`.
