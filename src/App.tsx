@@ -125,7 +125,7 @@ function readCachedWorlds(): WorldSummary[] {
     const parsed = JSON.parse(raw) as { savedAt?: number; data?: WorldSummary[] };
     if (!parsed || !Array.isArray(parsed.data)) return [];
     if (typeof parsed.savedAt === "number" && Date.now() - parsed.savedAt > WORLD_CACHE_MAX_AGE_MS) return [];
-    return parsed.data;
+    return parsed.data.filter((world) => !world.id.startsWith("demo-") && !world.creatorId.startsWith("demo-"));
   } catch {
     return [];
   }
