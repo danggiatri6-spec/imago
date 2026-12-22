@@ -1257,10 +1257,7 @@ function AdminConsoleInner() {
                       const isRemoteAdmin = remote?.accountRole === "admin";
                       const isRemoteSuperAdmin = Boolean(remote?.isSuperAdmin);
                       const actorIsSuperAdmin = serverUsers.some(
-                        (u) =>
-                          (u.id === adminUser?.userId ||
-                            (u.email && adminUser?.email && u.email.toLowerCase() === adminUser.email.toLowerCase())) &&
-                          u.isSuperAdmin,
+                        (u) => u.id === adminUser?.userId && u.isSuperAdmin,
                       );
                       return (
                       <div
