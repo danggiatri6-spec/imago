@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
+import { Html } from "@react-three/drei";
 import * as THREE from "three";
-import type { SketchPoint2 } from "./sketchModelingCore";
+import { snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketchModelingCore";
 
 interface SketchDrawingLayerProps {
   active: boolean;
   planeY: number;
   onComplete: (width: number, depth: number, centerX: number, centerZ: number) => void;
   onCancel?: () => void;
+  snapPoints?: SketchPoint2[];
 }
 
 export function SketchDrawingLayer({
@@ -15,10 +17,12 @@ export function SketchDrawingLayer({
   planeY,
   onComplete,
   onCancel,
+  snapPoints = [],
 }: SketchDrawingLayerProps) {
   const { camera, gl } = useThree();
   const [start, setStart] = useState<SketchPoint2 | null>(null);
   const [current, setCurrent] = useState<SketchPoint2 | null>(null);
+  const [snapKind, setSnapKind] = useState<SketchSnapKind>("grid");
   const startRef = useRef<SketchPoint2 | null>(null);
   const currentRef = useRef<SketchPoint2 | null>(null);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
@@ -35,6 +39,7 @@ export function SketchDrawingLayer({
       currentRef.current = null;
       setStart(null);
       setCurrent(null);
+      setSnapKind("grid");
       return;
     }
     const canvas = gl.domElement;
@@ -64,12 +69,23 @@ export function SketchDrawingLayer({
     const onMove = (event: PointerEvent) => {
       const activeStart = startRef.current;
       if (!activeStart) return;
-      const point = pointFromEvent(event);
-      if (!point) return;
+      const rawPoint = pointFromEvent(event);
+      if (!rawPoint) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      currentRef.current = point;
-      setCurrent(point);
+      const dx = rawPoint.x - activeStart.x;
+      const dz = rawPoint.z - activeStart.z;
+      const axisLock = Math.abs(dx) < 0.12 ? "z" : Math.abs(dz) < 0.12 ? "x" : null;
+      const snapped = snapSketchPoint(rawPoint, {
+        tolerance: 0.18,
+        gridSize: 0.25,
+        vertices: snapPoints,
+        axisOrigin: activeStart,
+        axisLock,
+      });
+      currentRef.current = snapped.point;
+      setSnapKind(snapped.kind);
+      setCurrent(snapped.point);
     };
     const onUp = (event: PointerEvent) => {
       const activeStart = startRef.current;
@@ -104,7 +120,7 @@ export function SketchDrawingLayer({
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", handlePointerCancel, true);
     };
-  }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster]);
+  }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster, snapPoints]);
 
   if (!active || !start || !current) return null;
   const width = Math.abs(current.x - start.x);
@@ -115,6 +131,11 @@ export function SketchDrawingLayer({
     <mesh position={[centerX, planeY + 0.025, centerZ]} rotation={[-Math.PI / 2, 0, 0]}>
       <planeGeometry args={[Math.max(width, 0.05), Math.max(depth, 0.05)]} />
       <meshBasicMaterial color="#38bdf8" wireframe transparent opacity={0.95} depthTest={false} />
+      <Html position={[0, 0.04, 0]} center distanceFactor={12} style={{ pointerEvents: "none", whiteSpace: "nowrap" }}>
+        <div style={{ padding: "4px 7px", borderRadius: 4, background: "rgba(10, 20, 34, 0.9)", border: "1px solid #38bdf8", color: "#e0f2fe", fontSize: 11, fontFamily: "monospace" }}>
+          {width.toFixed(2)} × {depth.toFixed(2)} m · {snapKind}
+        </div>
+      </Html>
     </mesh>
   );
 }
