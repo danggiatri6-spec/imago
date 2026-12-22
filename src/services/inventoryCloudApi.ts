@@ -130,6 +130,36 @@ export async function transferObjectCloudInventoryItem(id: string, recipientEmai
 }
 
 
+export async function uploadUnifiedInventoryAsset(
+  assetType: Extract<UnifiedInventoryRecord["assetType"], "clothing" | "object" | "landmark" | "texture" | "material" | "animation" | "sound" | "gesture" | "snapshot">,
+  name: string,
+  file: File,
+  category = "",
+  options: InventoryApiOptions = {},
+): Promise<UnifiedInventoryRecord> {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+  const form = new FormData();
+  form.set("assetType", assetType);
+  form.set("name", name);
+  form.set("category", category);
+  form.set("file", file, file.name);
+  const response = await fetchImpl(apiUrl("/api/inventory/assets", options.baseUrl), {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+    body: form,
+  });
+  if (!response.ok) {
+    let message = "Imago 云端资产上传失败。";
+    try {
+      const body = await response.json() as { error?: string; message?: string };
+      message = body.error || body.message || message;
+    } catch { /* retain fallback */ }
+    throw new Error(message);
+  }
+  return await response.json() as UnifiedInventoryRecord;
+}
+
 export interface InventoryFolderRecord {
   id: string;
   parentId?: string;
