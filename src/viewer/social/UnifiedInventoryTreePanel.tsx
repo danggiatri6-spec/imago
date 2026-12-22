@@ -143,6 +143,7 @@ export function UnifiedInventoryTreePanel({
   activeOutfitTheme = "original",
   equippedAccessories = [],
   equippedMakehumanIds = [],
+  equippedRiggedWearableAssetIds = [],
   onApplyBody,
   onApplyClothing,
   onRezObject,
