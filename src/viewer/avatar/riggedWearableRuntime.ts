@@ -1,16 +1,25 @@
 import * as THREE from "three";
 import { SL_SKELETON_BONES } from "./core/slSkeleton";
 
-function normalizeBoneName(name: string): string {
-  return name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+function matchesSlBoneAlias(name: string, alias: string): boolean {
+  const raw = name.trim();
+  const lower = raw.toLowerCase();
+  const candidate = alias.trim().toLowerCase();
+  if (lower === candidate) return true;
+  if (lower.endsWith(candidate)) {
+    const prefix = lower.slice(0, -candidate.length);
+    if (/[_:| -]$/.test(prefix)) return true;
+  }
+  // Match exporter prefixes such as ArmaturemPelvis without accepting arbitrary
+  // custom names that merely happen to end in a short alias like "joint".
+  const bentoSuffix = raw.match(/(m[A-Z][A-Za-z0-9]+)$/)?.[1];
+  return Boolean(bentoSuffix && bentoSuffix.toLowerCase() === candidate);
 }
 
 function canonicalSlBoneName(name: string): string | null {
-  const normalized = normalizeBoneName(name);
   for (const definition of SL_SKELETON_BONES) {
-    for (const alias of [definition.name, ...definition.aliases]) {
-      const candidate = normalizeBoneName(alias);
-      if (normalized === candidate || normalized.endsWith(candidate)) return definition.name;
+    if ([definition.name, ...definition.aliases].some((alias) => matchesSlBoneAlias(name, alias))) {
+      return definition.name;
     }
   }
   return null;
