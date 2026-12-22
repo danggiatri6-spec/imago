@@ -137,3 +137,37 @@ export async function deleteSlSkinUvOverlayAsset(assetId: string): Promise<void>
     throw new Error(`UV Overlay 云端清理失败（HTTP ${response.status}）。`);
   }
 }
+
+
+/** Uploads a bounded legacy data-URL overlay and returns a stable cloud reference. */
+export async function uploadSlSkinUvOverlayDataUrl(dataUrl: string): Promise<string> {
+  if (!/^data:image\/(png|webp);base64,/i.test(dataUrl) || dataUrl.length > 2_800_000) {
+    throw new Error("旧版内嵌 UV Overlay 仅支持受限大小的 PNG/WebP 图片。");
+  }
+  const blob = await (await fetch(dataUrl)).blob();
+  if (blob.size < 1 || blob.size > 8 * 1024 * 1024 || !["image/png", "image/webp"].includes(blob.type)) {
+    throw new Error("内嵌 UV Overlay 图片无效或超过 8 MB。");
+  }
+  const form = new FormData();
+  form.set("file", blob, blob.type === "image/webp" ? "skin-overlay.webp" : "skin-overlay.png");
+  const response = await fetch(apiBase() + "/api/skin-uv-overlays", {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  if (!response.ok) {
+    let message = `UV Overlay 云端上传失败（HTTP ${response.status}）。`;
+    try {
+      const payload = await response.json() as { error?: string };
+      if (payload.error) message = payload.error;
+    } catch {
+      // Keep the status-based message.
+    }
+    throw new Error(message);
+  }
+  const payload = await response.json() as { id?: string };
+  if (!payload.id || !/^cloud-uv-[0-9a-f-]{36}$/i.test(payload.id)) {
+    throw new Error("UV Overlay 云端接口返回了无效资产 ID。");
+  }
+  return payload.id;
+}
