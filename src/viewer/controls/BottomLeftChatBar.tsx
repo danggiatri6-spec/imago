@@ -23,18 +23,6 @@ export interface LocalPublicMessage {
   isVoice?: boolean;
 }
 
-export interface AiFriendRole {
-  id: string;
-  name: string;
-  avatarInitial: string;
-  accentColor: string;
-  tagline: string;
-  bio: string;
-  greeting: string;
-}
-
-export const AI_FRIEND_ROLES: AiFriendRole[] = [];
-
 export interface BottomLeftChatBarProps {
   tab: BottomChatMenuTab;
   hiddenWhileMoving?: boolean;
@@ -86,8 +74,6 @@ export function BottomLeftChatBar({
   const [imInputMode, setImInputMode] = useState<"text" | "voice-pack">("text");
   const [friendMicMenuOpen, setFriendMicMenuOpen] = useState(false);
   const [friendSearchQuery, setFriendSearchQuery] = useState("");
-  const [aiPickerOpen, setAiPickerOpen] = useState(false);
-  const [selectedAiFriendId, setSelectedAiFriendId] = useState<string>("");
   const [liveCallFriendName, setLiveCallFriendName] = useState<string | null>(null);
   const [liveCallSec, setLiveCallSec] = useState(0);
   const [draftText, setDraftText] = useState("");
@@ -787,44 +773,10 @@ export function BottomLeftChatBar({
 
           {/* 2. Friends or Groups List */}
           {(tab === "friends" || tab === "groups") && !activeThread && (() => {
-            const activeAiRole = AI_FRIEND_ROLES.find((r) => r.id === selectedAiFriendId) ?? AI_FRIEND_ROLES[0]!;
             const q = friendSearchQuery.trim().toLowerCase();
             const filteredFriends = q
               ? friendsList.filter((t) => t.title.toLowerCase().includes(q))
               : friendsList;
-            const filteredAiRoles = q
-              ? AI_FRIEND_ROLES.filter((r) => r.name.toLowerCase().includes(q) || r.tagline.toLowerCase().includes(q))
-              : [];
-
-            const openAiChatThread = (role: AiFriendRole) => {
-              setImThreads((prev) => {
-                if (prev.some((t) => t.id === role.id)) return prev;
-                return [
-                  {
-                    id: role.id,
-                    title: role.name,
-                    avatarInitial: role.avatarInitial,
-                    isGroup: false,
-                    online: true,
-                    unreadCount: 0,
-                    lastTime: "刚刚",
-                    messages: [
-                      {
-                        id: `${role.id}-hello`,
-                        sender: role.name,
-                        isSelf: false,
-                        text: role.greeting,
-                        time: "刚刚",
-                        attachmentType: "text",
-                      },
-                    ],
-                  },
-                  ...prev,
-                ];
-              });
-              setActiveThreadId(role.id);
-            };
-
             return (
               <div style={{ flex: drawerHeightPx ? 1 : "0 1 auto", minHeight: 90, maxHeight: drawerHeightPx ? "none" : 230, display: "flex", flexDirection: "column", gap: 6, overflowY: "auto" }}>
                 {tab === "friends" && (
@@ -870,289 +822,11 @@ export function BottomLeftChatBar({
                     </div>
 
                     {/* AI/NPC profiles are intentionally not seeded into the live friend list. */}
-                    {AI_FRIEND_ROLES.length > 0 && (
-                    <div
-                      style={{
-                        borderRadius: 10,
-                        border: "1px solid rgba(168,85,247,0.45)",
-                        background: "rgba(88,28,135,0.22)",
-                        padding: "7px 9px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 6,
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenPeerProfile
-                              ? onOpenPeerProfile({
-                                  userId: activeAiRole.id,
-                                  displayName: activeAiRole.name,
-                                  bio: activeAiRole.bio,
-                                  accentColor: activeAiRole.accentColor,
-                                  isAi: true,
-                                })
-                              : openAiChatThread(activeAiRole)
-                          }
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                            border: "none",
-                            background: "transparent",
-                            color: "#f8fafc",
-                            padding: 0,
-                            cursor: "pointer",
-                            textAlign: "left",
-                            minWidth: 0,
-                            flex: 1,
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: 999,
-                              background: activeAiRole.accentColor,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontWeight: 700,
-                              fontSize: 12,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {activeAiRole.avatarInitial}
-                          </span>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: 12, color: "#e9d5ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                              🤖 你的 AI 朋友：{activeAiRole.name}
-                            </div>
-                            <div style={{ fontSize: 10, color: "#c4b5fd", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                              {activeAiRole.tagline}
-                            </div>
-                          </div>
-                        </button>
-                        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            onClick={() => openAiChatThread(activeAiRole)}
-                            title="与 AI 朋友对话"
-                            style={{
-                              border: "1px solid rgba(192,132,252,0.45)",
-                              borderRadius: 8,
-                              background: "rgba(168,85,247,0.28)",
-                              color: "#f3e8ff",
-                              padding: "3px 7px",
-                              fontSize: 11,
-                              cursor: "pointer",
-                            }}
-                          >
-                            💬
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAiPickerOpen((v) => !v)}
-                            aria-expanded={aiPickerOpen}
-                            style={{
-                              border: "1px solid rgba(192,132,252,0.5)",
-                              borderRadius: 8,
-                              background: aiPickerOpen ? "rgba(168,85,247,0.45)" : "rgba(30,41,59,0.85)",
-                              color: "#f3e8ff",
-                              padding: "3px 8px",
-                              fontSize: 11,
-                              fontWeight: 600,
-                              cursor: "pointer",
-                            }}
-                          >
-                            {aiPickerOpen ? "收起" : "切换角色"}
-                          </button>
-                        </div>
-                      </div>
-
-                      {aiPickerOpen && (
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 5, paddingTop: 4, borderTop: "1px dashed rgba(192,132,252,0.3)" }}>
-                          {AI_FRIEND_ROLES.map((role) => {
-                            const selected = role.id === activeAiRole.id;
-                            return (
-                              <div
-                                key={role.id}
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 6,
-                                  padding: "5px 7px",
-                                  borderRadius: 8,
-                                  background: selected ? "rgba(168,85,247,0.32)" : "rgba(15,23,42,0.75)",
-                                  border: selected ? "1px solid #c084fc" : "1px solid rgba(148,163,184,0.2)",
-                                }}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedAiFriendId(role.id);
-                                    if (typeof window !== "undefined") {
-                                      window.localStorage.setItem("world_selected_ai_friend_v1", role.id);
-                                    }
-                                    setAiPickerOpen(false);
-                                  }}
-                                  style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 7,
-                                    border: "none",
-                                    background: "transparent",
-                                    color: "#f8fafc",
-                                    padding: 0,
-                                    cursor: "pointer",
-                                    textAlign: "left",
-                                    flex: 1,
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  <span
-                                    style={{
-                                      width: 22,
-                                      height: 22,
-                                      borderRadius: 999,
-                                      background: role.accentColor,
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      fontSize: 11,
-                                      fontWeight: 700,
-                                      flexShrink: 0,
-                                    }}
-                                  >
-                                    {role.avatarInitial}
-                                  </span>
-                                  <div style={{ minWidth: 0 }}>
-                                    <div style={{ fontSize: 11, fontWeight: 700 }}>
-                                      {role.name} {selected ? "✓" : ""}
-                                    </div>
-                                    <div style={{ fontSize: 10, color: "#cbd5e1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                      {role.tagline}
-                                    </div>
-                                  </div>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onOpenPeerProfile?.({
-                                      userId: role.id,
-                                      displayName: role.name,
-                                      bio: role.bio,
-                                      accentColor: role.accentColor,
-                                      isAi: true,
-                                    })
-                                  }
-                                  title="查看档案"
-                                  style={{
-                                    border: "1px solid rgba(148,163,184,0.3)",
-                                    borderRadius: 6,
-                                    background: "rgba(30,41,59,0.8)",
-                                    color: "#e2e8f0",
-                                    padding: "2px 6px",
-                                    fontSize: 10,
-                                    cursor: "pointer",
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  档案
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                    )}
+                    
                   </>
                 )}
 
-                {tab === "friends" && filteredAiRoles.map((role) => (
-                  <div
-                    key={`search-${role.id}`}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      background: "rgba(88,28,135,0.22)",
-                      border: "1px solid rgba(192,132,252,0.35)",
-                      borderRadius: 10,
-                      padding: "6px 10px",
-                      color: "#f8fafc",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenPeerProfile
-                          ? onOpenPeerProfile({
-                              userId: role.id,
-                              displayName: role.name,
-                              bio: role.bio,
-                              accentColor: role.accentColor,
-                              isAi: true,
-                            })
-                          : openAiChatThread(role)
-                      }
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        border: "none",
-                        background: "transparent",
-                        color: "inherit",
-                        padding: 0,
-                        cursor: "pointer",
-                        textAlign: "left",
-                        flex: 1,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: 999,
-                          background: role.accentColor,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontWeight: 700,
-                          fontSize: 12,
-                        }}
-                      >
-                        {role.avatarInitial}
-                      </span>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 12 }}>{role.name} · AI 朋友</div>
-                        <div style={{ fontSize: 10, color: "#c4b5fd" }}>{role.tagline}</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openAiChatThread(role)}
-                      title="发送消息"
-                      style={{
-                        border: "1px solid rgba(192,132,252,0.4)",
-                        borderRadius: 8,
-                        background: "rgba(168,85,247,0.24)",
-                        color: "#f3e8ff",
-                        padding: "3px 7px",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
-                    >
-                      💬
-                    </button>
-                  </div>
-                ))}
-
-                {(tab === "friends" ? filteredFriends : groupsList).map((thread) => (
+                                {(tab === "friends" ? filteredFriends : groupsList).map((thread) => (
                   <div
                     key={thread.id}
                     style={{
