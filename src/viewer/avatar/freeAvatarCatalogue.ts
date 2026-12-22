@@ -27,7 +27,7 @@ export type WearableSlot = "clothing" | "accessory" | "prop";
 
 export type WearableBoneTarget = "head" | "upperChest" | "hips" | "rightHand" | "leftHand" | "feet";
 
-export interface FreeVrmPreset {
+export interface BaseAvatarPreset {
   id: string;
   name: string;
   labelZh: string;
@@ -41,8 +41,8 @@ export interface OutfitThemePreset {
   label: string;
   primaryColor: string;
   accentColor: string;
-  /** Tint blended onto clothing materials of imported VRMs (null = original textures) */
-  vrmTintHex: string | null;
+  /** Tint blended onto imported avatar clothing materials (null = original textures) */
+  importedAvatarTintHex: string | null;
 }
 
 export interface AvatarAccessorySpec {
@@ -52,25 +52,24 @@ export interface AvatarAccessorySpec {
   bone: WearableBoneTarget;
 }
 
-export interface VrmNativeWearableMesh {
+export interface AvatarNativeWearableMesh {
   id: string;
   name: string;
   category: "clothing" | "accessory";
 }
 
-export function getDefaultVrmAvatarUrl(): string {
+export function getDefaultBaseAvatarUrl(): string {
   return "ruth-max://maxine";
 }
 
 /**
  * Default avatar presets: only Base Female Avatar and Base Male Avatar.
  */
-export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
+export const BASE_AVATAR_PRESETS: BaseAvatarPreset[] = [
   {
     id: "base-female-avatar",
     name: "Base Female Avatar",
     labelZh: "基础女性身体素体",
-    vrmVersion: "1.0",
     license: "CC-BY-4.0",
     url: "ruth-max://maxine",
   },
@@ -78,7 +77,6 @@ export const FREE_VRM_AVATARS: FreeVrmPreset[] = [
     id: "base-male-avatar",
     name: "Base Male Avatar",
     labelZh: "基础男性身体素体",
-    vrmVersion: "1.0",
     license: "CC-BY-4.0",
     url: "ruth-max://maxwell",
   },
@@ -90,7 +88,7 @@ export const OUTFIT_THEMES: OutfitThemePreset[] = [
     label: "默认外观",
     primaryColor: "#1b2a22",
     accentColor: "#38bdf8",
-    vrmTintHex: null,
+    importedAvatarTintHex: null,
   },
 ];
 
@@ -105,16 +103,16 @@ export function getWearableSpec(id: AvatarAccessoryId): AvatarAccessorySpec | un
   return AVATAR_ACCESSORIES.find((item) => item.id === id);
 }
 
-const VRM_CLOTHING_MESH_REGEX =
+const AVATAR_CLOTHING_MESH_REGEX =
   /cloth|top|tops|shirt|jacket|coat|skirt|dress|pants|bottom|shoe|boot|sock|uniform|vest|hoodie|sweater|cape|cloak|kimono|outfit|wear|costume|suit/i;
-const VRM_ACCESSORY_MESH_REGEX =
+const AVATAR_ACCESSORY_MESH_REGEX =
   /hat|ribbon|tie|bow|scarf|glove|belt|acc|bag|wing|glasses|glass|earring|necklace|choker|hairpin|prop|weapon|wand|umbrella|headband/i;
-const VRM_PROTECTED_BODY_REGEX = /face|head|body|skin|eye|iris|mouth|brow|lash|teeth|tongue|hair/i;
+const PROTECTED_BODY_MESH_REGEX = /face|head|body|skin|eye|iris|mouth|brow|lash|teeth|tongue|hair/i;
 
-export function classifyVrmWearableMesh(meshName: string): "clothing" | "accessory" | null {
+export function classifyAvatarWearableMesh(meshName: string): "clothing" | "accessory" | null {
   if (!meshName) return null;
-  if (VRM_ACCESSORY_MESH_REGEX.test(meshName)) return "accessory";
-  if (VRM_CLOTHING_MESH_REGEX.test(meshName)) return "clothing";
-  if (VRM_PROTECTED_BODY_REGEX.test(meshName)) return null;
+  if (AVATAR_ACCESSORY_MESH_REGEX.test(meshName)) return "accessory";
+  if (AVATAR_CLOTHING_MESH_REGEX.test(meshName)) return "clothing";
+  if (PROTECTED_BODY_MESH_REGEX.test(meshName)) return null;
   return null;
 }
