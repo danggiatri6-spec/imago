@@ -956,7 +956,7 @@ export function ObjectEditPanel({
             {onCreateSketchPrism && (
               <div style={{ marginTop: 8, padding: 7, border: "1px solid #3b82f6", borderRadius: 4, background: "#1d2735" }}>
                 <div style={{ fontSize: 10, color: "#bfdbfe", fontWeight: 700, marginBottom: 5 }}>
-                  Sketch · 矩形轮廓 + Push/Pull
+                  Sketch · 矩形 / 圆形 + Push/Pull
                 </div>
                 {onSketchShapeChange && (
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5, marginBottom: 6 }}>
