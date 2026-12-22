@@ -72,6 +72,22 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     `, u.ID)
     if err != nil { inventoryError(w, 500, "could not migrate InRealm inventory items"); return }
 
+    _, err = tx.Exec(r.Context(), `
+        UPDATE imago_inventory_assets SET folder_id = CASE
+            WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash')
+            WHEN asset_type='clothing' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='clothing')
+            WHEN asset_type='landmark' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='landmarks')
+            WHEN asset_type='texture' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='textures')
+            WHEN asset_type='material' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='materials')
+            WHEN asset_type='animation' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='animations')
+            WHEN asset_type='sound' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='sounds')
+            WHEN asset_type='gesture' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='gestures')
+            WHEN asset_type='snapshot' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='snapshots')
+            ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='objects') END
+        WHERE owner_user_id=$1 AND folder_id IS NULL
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not migrate binary inventory assets"); return }
+
     items := make([]UnifiedItem, 0, 64)
     rows, err := tx.Query(r.Context(), `
         SELECT id::text, COALESCE(folder_id::text,''), item_type, name, content,
