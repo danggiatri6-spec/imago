@@ -1235,7 +1235,7 @@ export interface SkinSliderSpec {
 }
 
 /**
- * Exact Firestorm `panel_edit_skin.xml` + `avatar_lad.xml` 4-section accordion & 26 sliders.
+ * Firestorm Skin editor sections; IDs are checked against the pinned official Skin wearable registry.
  */
 export const SKIN_PARAM_TABS: Array<{
   id: Exclude<SkinTabId, "pbr">;
@@ -1257,7 +1257,7 @@ export const SKIN_PARAM_TABS: Array<{
     sliders: [
       { key: "facialDefinition", paramId: 162, label: "Facial Definition · 面部立体度", minLabel: "Less", maxLabel: "More" },
       { key: "freckles", paramId: 165, label: "Freckles · 雀斑", minLabel: "Less", maxLabel: "More" },
-      { key: "wrinkles", paramId: 163, label: "Wrinkles · 皱纹", minLabel: "Less", maxLabel: "More" },
+      { key: "wrinkles", paramId: 118, label: "Wrinkles · 皱纹", minLabel: "Less", maxLabel: "More" },
       { key: "rosyComplexion", paramId: 116, label: "Rosy Complexion · 气色红润", minLabel: "Less Rosy", maxLabel: "More Rosy" },
       { key: "lipPinkness", paramId: 117, label: "Lip Pinkness · 唇色粉润", minLabel: "Darker", maxLabel: "Pinker" },
     ],
