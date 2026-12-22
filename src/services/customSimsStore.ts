@@ -213,7 +213,11 @@ export function loadCustomSims(): CustomSimRecord[] {
   const missingSeeds = DEFAULT_ADMIN_SEED_SIMS.filter(
     (seed) => !existingIds.has(seed.id) && !deletedSeeds.has(seed.id),
   );
-  const merged = [...cleanedStored, ...missingSeeds];
+  const seedIds = new Set(DEFAULT_ADMIN_SEED_SIMS.map((seed) => seed.id));
+  const merged = [
+    ...DEFAULT_ADMIN_SEED_SIMS.filter((seed) => existingIds.has(seed.id) || missingSeeds.some((missing) => missing.id === seed.id)),
+    ...cleanedStored.filter((sim) => !seedIds.has(sim.id)),
+  ];
   if (merged.length !== stored.length || cleanedStored.length !== stored.length) saveCustomSims(merged);
   return merged;
 }
