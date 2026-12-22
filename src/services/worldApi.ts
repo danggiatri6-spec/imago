@@ -68,6 +68,9 @@ export async function registerAccount(input: { email: string; password: string; 
 }
 export async function loginAccount(email: string, password: string, options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { await authRequest<{ status: string }>("login", { email, password }, options); return fetchCurrentUser(options); }
 export async function logoutAccount(options: WorldApiRequestOptions = {}): Promise<void> { await authRequest<{ status: string }>("logout", {}, options); }
+export async function requestPasswordReset(email: string, options: WorldApiRequestOptions = {}): Promise<{ status: string; message: string }> {
+  return authRequest<{ status: string; message: string }>("password-reset/request", { email }, options);
+}
 export async function fetchCurrentUser(options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { return toSessionUser(await authRequest<BackendUser>("me", undefined, options)); }
 export async function fetchPublicWorlds(params: ListPublicWorldsParams = {}, options: WorldApiRequestOptions = {}): Promise<PaginatedWorldsResponse> {
   const qs = new URLSearchParams({ visibility: "public" });

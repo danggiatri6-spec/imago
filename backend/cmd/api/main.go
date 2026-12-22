@@ -125,9 +125,10 @@ func main() {
 
 	handler := http.Handler(mux)
 	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
+	publicAPIURL := strings.TrimSpace(os.Getenv("IMAGO_API_PUBLIC_URL"))
 	handler = csrfMiddleware(allowedOrigin, handler)
 	if allowedOrigin != "" {
-		handler = corsMiddleware(allowedOrigin, handler)
+		handler = corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL, handler)
 	}
 	server := &http.Server{
 		Addr:              addr,
@@ -167,9 +168,18 @@ func env(key, fallback string) string {
 }
 
 func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
+	return corsMiddlewareWithAPIOrigin(allowedOrigin, "", next)
+}
+
+func corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL string, next http.Handler) http.Handler {
+	publicAPIOrigin := strings.TrimRight(strings.TrimSpace(publicAPIURL), "/")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origin := r.Header.Get("Origin")
+		origin := strings.TrimSpace(r.Header.Get("Origin"))
 		if origin != "" {
+			if isSameOriginAuthFormPost(r, origin, publicAPIOrigin) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			if origin != allowedOrigin {
 				http.Error(w, "origin not allowed", http.StatusForbidden)
 				return
@@ -187,6 +197,23 @@ func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func isSameOriginAuthFormPost(r *http.Request, origin, publicAPIOrigin string) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	if r.URL.Path != "/api/auth/verify-email" && r.URL.Path != "/api/auth/password-reset/confirm" {
+		return false
+	}
+	if publicAPIOrigin != "" && origin == publicAPIOrigin {
+		return true
+	}
+	// Also allow when Origin matches the request's own scheme+host (e.g. direct form POST).
+	if r.Host != "" && (origin == "https://"+r.Host || origin == "http://"+r.Host) {
+		return true
+	}
+	return false
 }
 
 // slHeaderPolicy decides whether the development-only escape hatch that skips

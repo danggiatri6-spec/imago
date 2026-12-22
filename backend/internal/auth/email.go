@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -128,6 +129,7 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create verification token"); return }
 	if err = s.sendVerificationEmail(r.Context(), email, raw); err != nil {
+		log.Printf("resend verification email failed for %s: %v", email, err)
 		writeError(w, http.StatusBadGateway, "email delivery failed; try again later")
 		return
 	}

@@ -60,3 +60,26 @@ func TestCORSMiddlewareRejectsUnlistedOrigin(t *testing.T) {
 		t.Fatalf("expected 403 for unlisted origin, got %d", res.Code)
 	}
 }
+
+func TestCORSMiddlewareAllowsSameOriginAuthFormPosts(t *testing.T) {
+	handler := corsMiddlewareWithAPIOrigin("https://inrealm.cc", "https://api.inrealm.cc", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusSeeOther)
+	}))
+	for _, path := range []string{"/api/auth/verify-email", "/api/auth/password-reset/confirm"} {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.Header.Set("Origin", "https://api.inrealm.cc")
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != http.StatusSeeOther {
+			t.Fatalf("%s: expected 303 for same-origin API form post, got %d", path, res.Code)
+		}
+	}
+	// Evil origin must still be rejected.
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/verify-email", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for evil origin, got %d", res.Code)
+	}
+}

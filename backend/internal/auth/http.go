@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -66,7 +67,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if !s.mailConfigured() { writeError(w, http.StatusServiceUnavailable, "email delivery is not configured"); return }
 	displayName := strings.TrimSpace(in.DisplayName)
 	if n := utf8.RuneCountInString(displayName); n < 2 || n > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
-	if len(in.Password) < 12 || len(in.Password) > 72 { writeError(w, 400, "password must be 12-72 bytes"); return }
+	if msg := validatePassword(in.Password); msg != "" { writeError(w, 400, msg); return }
 	role := strings.TrimSpace(in.Role)
 	if role == "" { role = "player" }
 	if role != "player" && role != "creator" { writeError(w, 400, "public registration role must be player or creator"); return }
@@ -98,6 +99,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if _, err = tx.Exec(r.Context(), `INSERT INTO imago_email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')`, tokenHash, userID); err != nil { writeError(w, 500, "could not create verification token"); return }
 	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create account"); return }
 	if err = s.sendVerificationEmail(r.Context(), email, rawToken); err != nil {
+		log.Printf("send verification email failed for %s: %v", email, err)
 		writeError(w, http.StatusBadGateway, "account created; email delivery failed, request another verification email")
 		return
 	}

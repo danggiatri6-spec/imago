@@ -17,6 +17,7 @@ import {
   registerAccount,
   loginAccount,
   logoutAccount,
+  requestPasswordReset,
 } from "./services/worldApi";
 import {
   exportAccountAndWorldBackupJson,
@@ -459,14 +460,48 @@ export default function App() {
     finally { setAuthSubmitting(false); }
   };
 
+  const getPasswordChecks = (pw: string) => ({
+    minLen: pw.length >= 10,
+    hasUpper: /[A-Z]/.test(pw),
+    hasLower: /[a-z]/.test(pw),
+    hasDigit: /[0-9]/.test(pw),
+    hasSpecial: /[^A-Za-z0-9\s]/.test(pw),
+    maxBytes: new TextEncoder().encode(pw).length <= 72,
+  });
+
+  const handleRequestPasswordReset = async () => {
+    if (authSubmitting) return;
+    setAuthError(null);
+    setAuthNotice(null);
+    if (!apiEnabled) { setAuthError("账号服务尚未连接，请稍后再试。"); return; }
+    const email = authIdentifier.trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      setAuthError("请先在上方输入您的注册邮箱，再点击“忘记密码”。");
+      return;
+    }
+    setAuthSubmitting(true);
+    try {
+      await requestPasswordReset(email);
+      setAuthNotice(`若 ${email} 已注册，重置密码邮件已发送至该邮箱（请同时检查垃圾箱）。`);
+    } catch (error: unknown) {
+      setAuthError(error instanceof Error ? error.message : "发送重置邮件失败，请稍后重试");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
   const handleRegister = async () => {
     if (authSubmitting) return;
     setAuthError(null);
     setAuthNotice(null);
     if (!apiEnabled) { setAuthError("账号服务尚未连接，请稍后再试。"); return; }
     if (authPassword !== authConfirmPassword) { setAuthError("两次输入的密码不一致"); return; }
-    if (authPassword.length < 12) { setAuthError("密码至少需要 12 个字符"); return; }
-    if (new TextEncoder().encode(authPassword).length > 72) { setAuthError("密码不能超过 72 个字节"); return; }
+    const checks = getPasswordChecks(authPassword);
+    if (!checks.minLen || !checks.hasUpper || !checks.hasLower || !checks.hasDigit || !checks.hasSpecial) {
+      setAuthError("密码至少需要 10 个字符，且必须包含大写字母、小写字母、数字和特殊字符");
+      return;
+    }
+    if (!checks.maxBytes) { setAuthError("密码不能超过 72 个字节"); return; }
     if (authUsername.trim().length < 2 || authUsername.trim().length > 80) { setAuthError("昵称长度需要为 2–80 个字符"); return; }
     if (!authEmail.trim()) { setAuthError("请填写邮箱"); return; }
     setAuthSubmitting(true);
@@ -478,7 +513,7 @@ export default function App() {
       setAuthIdentifier(email);
       setAuthMode("login");
       setAuthNotice(result.verificationRequired
-        ? `账号已创建，验证邮件已发送至 ${email}。请点击邮件中的验证链接完成验证，然后回到这里登录。`
+        ? `若该邮箱尚未注册，验证邮件已发送至 ${email}（请同时检查垃圾箱）。如您已拥有账号，请直接登录或点击“忘记密码”重置。`
         : result.message);
     } catch (error: unknown) { setAuthError(error instanceof Error ? error.message : "注册失败，请重试"); }
     finally { setAuthSubmitting(false); }
@@ -1579,16 +1614,56 @@ export default function App() {
                   className="auth-input"
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder={t("密码（至少 12 位）")}
+                  placeholder={authMode === "register" ? t("密码（≥10位，含大小写/数字/特殊字符）") : t("密码")}
                   aria-label={t("密码")}
                   autoComplete={authMode === "login" ? "current-password" : "new-password"}
                   required
-                  minLength={12}
+                  minLength={authMode === "register" ? 10 : undefined}
                   maxLength={72}
                 />
 
+                {authMode === "login" && (
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: -4 }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleRequestPasswordReset()}
+                      disabled={authSubmitting}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        padding: 0,
+                        fontSize: 12,
+                        color: "#93c5fd",
+                        cursor: "pointer",
+                        textDecoration: "underline",
+                      }}
+                    >
+                      {t("忘记密码？发送重置邮件")}
+                    </button>
+                  </div>
+                )}
+
                 {authMode === "register" && (
                   <>
+                    {(() => {
+                      const checks = getPasswordChecks(authPassword);
+                      const items = [
+                        { ok: checks.minLen, label: "≥10位" },
+                        { ok: checks.hasUpper, label: "大写" },
+                        { ok: checks.hasLower, label: "小写" },
+                        { ok: checks.hasDigit, label: "数字" },
+                        { ok: checks.hasSpecial, label: "特殊字符" },
+                      ];
+                      return (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px", fontSize: 11, marginTop: -4 }}>
+                          {items.map((item) => (
+                            <span key={item.label} style={{ color: item.ok ? "#86efac" : "rgba(148, 163, 184, 0.85)" }}>
+                              {item.ok ? "✓" : "○"} {item.label}
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     <input
                       type="password"
                       className="auth-input"
@@ -1598,7 +1673,7 @@ export default function App() {
                       aria-label={t("确认密码")}
                       autoComplete="new-password"
                       required
-                      minLength={12}
+                      minLength={10}
                       maxLength={72}
                     />
                     <div style={{ display: "flex", gap: 6 }}>

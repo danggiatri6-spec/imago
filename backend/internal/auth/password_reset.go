@@ -10,10 +10,13 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
@@ -21,9 +24,35 @@ import (
 
 const (
 	passwordResetTokenTTL = time.Hour
-	minPasswordBytes      = 12
+	minPasswordRunes      = 10
 	maxPasswordBytes      = 72
 )
+
+func validatePassword(password string) string {
+	if utf8.RuneCountInString(password) < minPasswordRunes {
+		return "password must be at least 10 characters and include uppercase, lowercase, a digit, and a special character"
+	}
+	if len(password) > maxPasswordBytes {
+		return "password must be at most 72 bytes"
+	}
+	var hasUpper, hasLower, hasDigit, hasSpecial bool
+	for _, r := range password {
+		switch {
+		case unicode.IsUpper(r):
+			hasUpper = true
+		case unicode.IsLower(r):
+			hasLower = true
+		case unicode.IsDigit(r):
+			hasDigit = true
+		case !unicode.IsSpace(r):
+			hasSpecial = true
+		}
+	}
+	if !hasUpper || !hasLower || !hasDigit || !hasSpecial {
+		return "password must include uppercase, lowercase, a digit, and a special character"
+	}
+	return ""
+}
 
 func (s *Service) sendPasswordResetEmail(ctx context.Context, email, token string) error {
 	if !s.mailConfigured() {
@@ -128,6 +157,7 @@ func (s *Service) passwordResetRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err = s.sendPasswordResetEmail(r.Context(), email, raw); err != nil {
+		log.Printf("send password reset email failed for %s: %v", email, err)
 		writeError(w, http.StatusBadGateway, "email delivery failed; try again later")
 		return
 	}
@@ -156,7 +186,7 @@ func (s *Service) passwordResetPrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reset Imago password</title><body><main><h1>Reset your Imago password</h1><p>Choose a new password (12-72 characters). Existing sessions will be signed out.</p><form method="post" action="/api/auth/password-reset/confirm"><input type="hidden" name="token" value="%s"><label>New password <input type="password" name="password" minlength="12" maxlength="72" required autocomplete="new-password"></label><button type="submit">Set new password</button></form></main></body></html>`, html.EscapeString(token))
+	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reset Imago password</title><body><main><h1>Reset your Imago password</h1><p>Choose a new password (at least 10 characters, max 72 bytes, with uppercase, lowercase, a digit, and a special character). Existing sessions will be signed out.</p><form method="post" action="/api/auth/password-reset/confirm"><input type="hidden" name="token" value="%s"><label>New password <input type="password" name="password" minlength="10" maxlength="72" required autocomplete="new-password"></label><button type="submit">Set new password</button></form></main></body></html>`, html.EscapeString(token))
 }
 
 func (s *Service) passwordResetConfirm(w http.ResponseWriter, r *http.Request) {
@@ -169,7 +199,7 @@ func (s *Service) passwordResetConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	token := strings.TrimSpace(r.FormValue("token"))
 	password := r.FormValue("password")
-	if !validResetToken(token) || len(password) < minPasswordBytes || len(password) > maxPasswordBytes {
+	if !validResetToken(token) || validatePassword(password) != "" {
 		s.redirectPasswordReset(w, r, false)
 		return
 	}
