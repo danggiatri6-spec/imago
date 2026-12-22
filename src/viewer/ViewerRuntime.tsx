@@ -6,7 +6,7 @@ import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture } from "./avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -2372,6 +2372,41 @@ export function ViewerRuntime({
       setInteractionNotice("已应用平台 Shape：" + label);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? "Shape 应用失败：" + error.message : "Shape 应用失败。");
+    }
+  }, [platformAvatarAssetUrl]);
+
+  const handleApplyNativeSkinWearable = useCallback(async (skin: import("./avatar/slWearableSkin").SlWearableSkin) => {
+    try {
+      const response = await fetch(platformAvatarAssetUrl(""), { credentials: "include" }).catch(() => null);
+      void response;
+      const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+      const catalogResponse = await fetch(apiBase + "/api/avatar-assets?type=texture", { credentials: "include" });
+      if (!catalogResponse.ok) throw new Error("无法读取平台 Texture 资产目录。");
+      const result = await catalogResponse.json() as { assets?: Array<{ id?: string; metadata?: Record<string, unknown> }> };
+      const assets = result.assets ?? [];
+      const resolved: Partial<Record<"head" | "upper" | "lower", string>> = {};
+      const missing: string[] = [];
+      for (const zone of ["head", "upper", "lower"] as const) {
+        const uuid = skin.textures[zone];
+        if (!uuid || uuid === "00000000-0000-0000-0000-000000000000") continue;
+        const asset = assets.find(item => String(item.metadata?.slTextureUuid ?? item.id ?? "").toLowerCase() === uuid.toLowerCase());
+        if (!asset?.id) { missing.push(`${zone}: ${uuid}`); continue; }
+        const fileResponse = await fetch(platformAvatarAssetUrl(asset.id), { credentials: "include" });
+        if (!fileResponse.ok) throw new Error(`无法下载 ${zone} 区域的 SL Texture 资产。`);
+        const blob = await fileResponse.blob();
+        if (!blob.size || blob.size > 200 * 1024 * 1024) throw new Error(`${zone} 区域 Texture 文件大小无效。`);
+        resolved[zone] = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Texture 数据读取失败。"));
+          reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
+          reader.readAsDataURL(blob);
+        });
+      }
+      if (missing.length) throw new Error("平台 Texture 库缺少 wearable 引用的 UUID。请先上传对应图片，并在资产元数据中填写 slTextureUuid：" + missing.join("；"));
+      applyNativeSlWearableSkin(skin, resolved);
+      setInteractionNotice(`已穿戴 SL Skin「${skin.name}」；已应用 ${Object.keys(resolved).length} 个区域纹理，原生参数与 UUID 已保存。`);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "SL Skin 穿戴失败：" + error.message : "SL Skin 穿戴失败。");
     }
   }, [platformAvatarAssetUrl]);
 
@@ -8306,6 +8341,7 @@ export function ViewerRuntime({
             onSelectBuiltInAvatarAsset={handleSelectBuiltInAvatarAsset}
             onApplyPlatformShapeAsset={handleApplyPlatformShapeAsset}
             onApplyPlatformTextureAsset={handleApplyPlatformTextureAsset}
+            onApplyNativeSkinWearable={handleApplyNativeSkinWearable}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
             mirrorMode={mirrorMode}
