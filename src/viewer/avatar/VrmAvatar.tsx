@@ -1100,15 +1100,43 @@ export function VrmAvatar({
       if (rig.bones.rightFoot) rig.bones.rightFoot.scale.setScalar(m.footScale);
     };
 
+    const originalSkinMaterials = new Map<THREE.Material, THREE.Material>();
+    const activeSkinTextures = new Set<THREE.Texture>();
+    rig.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      materials.forEach((material) => { if (!originalSkinMaterials.has(material)) originalSkinMaterials.set(material, material.clone()); });
+    });
+    const restoreSkinMaterials = () => {
+      for (const [material, baseline] of originalSkinMaterials) {
+        const targetMaterial = material as THREE.MeshStandardMaterial;
+        const sourceMaterial = baseline as THREE.MeshStandardMaterial;
+        if ("map" in targetMaterial) targetMaterial.map = sourceMaterial.map ?? null;
+        if ("normalMap" in targetMaterial) targetMaterial.normalMap = sourceMaterial.normalMap ?? null;
+        if ("roughnessMap" in targetMaterial) targetMaterial.roughnessMap = sourceMaterial.roughnessMap ?? null;
+        if ("metalnessMap" in targetMaterial) targetMaterial.metalnessMap = sourceMaterial.metalnessMap ?? null;
+        if ("aoMap" in targetMaterial) targetMaterial.aoMap = sourceMaterial.aoMap ?? null;
+        if (targetMaterial.color && sourceMaterial.color) targetMaterial.color.copy(sourceMaterial.color);
+        if ("roughness" in targetMaterial && "roughness" in sourceMaterial) targetMaterial.roughness = sourceMaterial.roughness;
+        if ("metalness" in targetMaterial && "metalness" in sourceMaterial) targetMaterial.metalness = sourceMaterial.metalness;
+        targetMaterial.needsUpdate = true;
+      }
+    };
+
     const texLoader = new THREE.TextureLoader();
     const loadMap = (url: string | null | undefined, isSrgb: boolean): THREE.Texture | null => {
       if (!url) return null;
       const tex = texLoader.load(url);
+      activeSkinTextures.add(tex);
       tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       tex.flipY = false;
       return tex;
     };
     const applySkin = (slots: SlSkinSlots) => {
+      activeSkinTextures.forEach((texture) => texture.dispose());
+      activeSkinTextures.clear();
+      restoreSkinMaterials();
       const style = computeSlSkinVisualStyle(slots.params);
       const targetRoot = rig.root;
 
@@ -1176,6 +1204,10 @@ export function VrmAvatar({
     return () => {
       window.removeEventListener(SL_SHAPE_EVENT, onShape);
       window.removeEventListener(SL_SKIN_EVENT, onSkin);
+      restoreSkinMaterials();
+      activeSkinTextures.forEach((texture) => texture.dispose());
+      activeSkinTextures.clear();
+      originalSkinMaterials.forEach((material) => material.dispose());
     };
   }, [ruthMaxRig]);
 
