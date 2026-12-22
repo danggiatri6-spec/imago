@@ -70,7 +70,8 @@ func TestCanPublishAvatarAsset(t *testing.T) {
 func TestParseOutfitManifestAssetRefs(t *testing.T) {
 	validAvatar := "11111111-1111-4111-8111-111111111111"
 	validClothing := "22222222-2222-4222-8222-222222222222"
-	refs, err := parseOutfitManifestAssetRefs([]byte(`{"avatarAssetId":"`+validAvatar+`","riggedWearableAssetIds":["`+validClothing+`","`+validClothing+`"]}`))
+	validAccessory := "33333333-3333-4333-8333-333333333333"
+	refs, err := parseOutfitManifestAssetRefs([]byte(`{"avatarAssetId":"`+validAvatar+`","riggedWearableAssetIds":["`+validClothing+`","`+validClothing+`"],"platformAccessoryAssetIds":["`+validAccessory+`","`+validAccessory+`"]}`))
 	if err != nil {
 		t.Fatalf("expected valid references: %v", err)
 	}
@@ -80,11 +81,17 @@ func TestParseOutfitManifestAssetRefs(t *testing.T) {
 	if len(refs.RiggedWearableAssetIDs) != 1 || refs.RiggedWearableAssetIDs[0] != validClothing {
 		t.Fatalf("expected deduplicated clothing IDs, got %#v", refs.RiggedWearableAssetIDs)
 	}
+	if len(refs.PlatformAccessoryAssetIDs) != 1 || refs.PlatformAccessoryAssetIDs[0] != validAccessory {
+		t.Fatalf("expected deduplicated Accessory IDs, got %#v", refs.PlatformAccessoryAssetIDs)
+	}
 
 	if _, err := parseOutfitManifestAssetRefs([]byte(`{"avatarAssetId":"not-a-uuid"}`)); err == nil {
 		t.Fatal("expected malformed avatar asset reference to be rejected")
 	}
 	if _, err := parseOutfitManifestAssetRefs([]byte(`{"riggedWearableAssetIds":["not-a-uuid"]}`)); err == nil {
 		t.Fatal("expected malformed clothing asset reference to be rejected")
+	}
+	if _, err := parseOutfitManifestAssetRefs([]byte(`{"platformAccessoryAssetIds":["not-a-uuid"]}`)); err == nil {
+		t.Fatal("expected malformed platform Accessory reference to be rejected")
 	}
 }
