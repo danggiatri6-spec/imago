@@ -1,6 +1,7 @@
 package multiplayer
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -27,7 +29,11 @@ const (
 
 var uuidPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
-type Handler struct { DB *pgxpool.Pool }
+type Handler struct {
+	DB *pgxpool.Pool
+	cleanupMu sync.Mutex
+	lastCleanup time.Time
+}
 
 type peer struct {
 	UserID string `json:"userId"`
@@ -103,9 +109,24 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 			last_seen_at=now()
 	`, room, in.UserID, in.DisplayName, in.SpaceTier, state.position[0], state.position[1], state.position[2], state.yaw, state.anim, state.hasFace)
 	if err != nil { writeError(w, 503, "room sync storage unavailable"); return }
-	// Opportunistically remove stale rows; active SSE readers also filter by the same lease.
-	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_peers WHERE room_id=$1 AND last_seen_at < now()-interval '2 minutes'`, room)
+	h.cleanupExpiredRows(ctx)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// cleanupExpiredRows runs bounded maintenance at most once per API process per minute.
+ // It must not execute a DELETE for every 4 Hz avatar heartbeat.
+func (h *Handler) cleanupExpiredRows(ctx context.Context) {
+	now := time.Now()
+	h.cleanupMu.Lock()
+	if now.Sub(h.lastCleanup) < time.Minute {
+		h.cleanupMu.Unlock()
+		return
+	}
+	h.lastCleanup = now
+	h.cleanupMu.Unlock()
+
+	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_peers WHERE last_seen_at < now()-interval '2 minutes'`)
+	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_messages WHERE created_at < now()-interval '7 days'`)
 }
 
 func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
@@ -188,11 +209,21 @@ func (h *Handler) postMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Channel == "" { in.Channel = "local" }
 	if in.Channel != "local" && in.Channel != "group" { writeError(w,400,"invalid chat channel"); return }
-	var recent bool
-	if err := h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_room_messages WHERE room_id=$1 AND user_id=$2 AND created_at > now()-interval '700 milliseconds')`,room,in.UserID).Scan(&recent); err != nil {
+	// Atomically claim the per-room guest cooldown. A read-then-insert check
+	// races when two messages arrive concurrently from the same guest.
+	rateTag, err := h.DB.Exec(r.Context(), `
+		INSERT INTO imago_room_chat_rate_limits(room_id,user_id,last_sent_at)
+		VALUES($1,$2,now())
+		ON CONFLICT(room_id,user_id) DO UPDATE
+		SET last_sent_at=EXCLUDED.last_sent_at
+		WHERE imago_room_chat_rate_limits.last_sent_at < now()-interval '700 milliseconds'
+	`, room, in.UserID)
+	if err != nil {
 		writeError(w,503,"chat storage unavailable"); return
 	}
-	if recent { writeError(w,429,"chat rate limit exceeded"); return }
+	if rateTag.RowsAffected() == 0 {
+		writeError(w,429,"chat rate limit exceeded"); return
+	}
 	id, err := newUUID()
 	if err != nil { writeError(w,500,"could not create message id"); return }
 	var created time.Time
