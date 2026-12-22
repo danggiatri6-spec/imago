@@ -68,7 +68,11 @@ import {
   type ShowroomBooth,
 } from "./store/useShowroomStore";
 import { SlDesktopShell } from "./ui/SlDesktopShell";
+import { getExplorerActionIds } from "./ui/slMenuSchema";
 import type { PieActionId, SlActionId } from "./ui/slMenuSchema";
+
+// Signed-out Explorers may only trigger browsing actions, whatever the caller is.
+const EXPLORER_ACTION_IDS = getExplorerActionIds();
 import {
   buildObjectLslDialog,
   DEFAULT_AVSITTER_POSES,
@@ -634,7 +638,7 @@ export function ViewerRuntime({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [creatorPanelOpen, setCreatorPanelOpen] = useState(false);
   const [landOwnerCreatorModeActive, setLandOwnerCreatorModeActive] = useState(false);
-  const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
+  const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode) && Boolean(sessionUserId));
   const [uploadRequest, setUploadRequest] = useState(0);
   const [inventoryRequest, setInventoryRequest] = useState(0);
   const [pbrEditRequest, setPbrEditRequest] = useState(0);
@@ -725,6 +729,9 @@ export function ViewerRuntime({
     typeof window === "undefined" ? null : loadTrustedSession(),
   );
   const effectiveUserId: string | undefined = sessionUserId ?? trustedSession?.userId ?? undefined;
+  // Creator Mode is gated on the server-verified session only; the legacy local
+  // profile in localStorage is never enough to unlock it.
+  const isSignedIn = Boolean(sessionUserId);
   const [worldVisibility] = useState<WorldVisibility>(() =>
     typeof window === "undefined" ? "public" : loadSyncedWorldVisibility(title),
   );
@@ -735,7 +742,7 @@ export function ViewerRuntime({
     [worldId],
   );
   const isCurrentSceneOwner = Boolean(
-    currentSceneRecord && canManageScene(currentSceneRecord, effectiveUserId ?? null, sessionRole),
+    isSignedIn && currentSceneRecord && canManageScene(currentSceneRecord, sessionUserId ?? null, sessionRole),
   );
   const canEditLand = showroomPerms.allowTerraform || (isCurrentSceneOwner && landOwnerCreatorModeActive);
   const [multiplayerEnabled, setMultiplayerEnabled] = useState(
@@ -1057,10 +1064,14 @@ export function ViewerRuntime({
   useEffect(() => {
     const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
     const urlRole = params?.get("role") ?? params?.get("mode");
-    const wantCreator = initialCreatorMode || urlRole === "creator" || urlRole === "curator";
+    const requested = initialCreatorMode || urlRole === "creator" || urlRole === "curator";
+    const wantCreator = requested && isSignedIn;
     showroomStore.setRole(wantCreator ? "creator" : "player");
     showroomStore.setCreatorModeActive(wantCreator);
-  }, [initialCreatorMode]);
+    if (requested && !isSignedIn) {
+      setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
+    }
+  }, [initialCreatorMode, isSignedIn]);
 
   useEffect(() => {
     showroomStore.setPlatform(isMobileLayout ? "mobile" : "desktop");
@@ -5263,6 +5274,7 @@ export function ViewerRuntime({
           })() : (
             <SlDesktopShell
               onGoHome={onGoHome}
+              isSignedIn={isSignedIn}
               landOwnerModeAvailable={isCurrentSceneOwner}
               landOwnerModeActive={landOwnerCreatorModeActive}
               mobileInputRef={mobileInputRef}
@@ -5908,6 +5920,10 @@ export function ViewerRuntime({
               }}}
               onDispatchMenuAction={(actionId: SlActionId) => {
                 const perms = showroomStore.getState().permissions;
+                if (!isSignedIn && !EXPLORER_ACTION_IDS.has(actionId)) {
+                  setInteractionNotice("🔒 该功能需要登录账号，请在首页登录后重试");
+                  return;
+                }
                 switch (actionId) {
                   case "me.profile":
                     setSelfProfileOpen(true);
@@ -6044,6 +6060,10 @@ export function ViewerRuntime({
                     setInRealmControlOpen((o) => !o);
                     break;
                   case "build.creatorMode": {
+                    if (!isSignedIn) {
+                      setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
+                      return;
+                    }
                     if (!perms.allowCreateObjects) {
                       if (!isCurrentSceneOwner) {
                         setInteractionNotice("🔒 只有 Creator 或当前土地拥有者可以进入 Creator 模式");
@@ -6121,6 +6141,21 @@ export function ViewerRuntime({
                     }
                     setBuildFloaterOpen(true);
                     setUploadRequest((request) => request + 1);
+                    break;
+                  case "build.upload.exhibit":
+                    if (!isSignedIn) {
+                      setInteractionNotice("🔒 上传展品需要登录账号，请在首页登录后重试");
+                      return;
+                    }
+                    if (!perms.allowCreateObjects) {
+                      setInteractionNotice("🔒 上传展品仅限 Creator 模式");
+                      return;
+                    }
+                    if (!onOpenLocalPipeline) {
+                      setInteractionNotice("🔒 上传展品需要登录账号，请在首页登录后重试");
+                      return;
+                    }
+                    onOpenLocalPipeline();
                     break;
                   case "build.terrain":
                     if (!canEditLand) {
@@ -6527,6 +6562,10 @@ export function ViewerRuntime({
             userOwnedItemCount={filterUserPlacedObjects(placedObjects, effectiveUserId).length}
             creatorModeEnabled={creatorModeEnabled}
             onToggleCreatorMode={(enabled) => {
+              if (enabled && !isSignedIn) {
+                setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
+                return;
+              }
               showroomStore.setCreatorModeActive(enabled);
               if (!enabled && slCameraMode === "alt-zoom") {
                 setSlCameraMode("follow");
@@ -6534,7 +6573,6 @@ export function ViewerRuntime({
               setInteractionNotice(enabled ? "✨ 已开启创造者模式" : "已关闭创造者模式");
             }}
             onCreateSlPrim={handleCreateSlPrim}
-            onOpenLocalPipeline={onOpenLocalPipeline}
             panoramaActive={slCameraMode === "alt-zoom"}
             onTogglePanorama={() => {
               if (slCameraMode === "alt-zoom") {

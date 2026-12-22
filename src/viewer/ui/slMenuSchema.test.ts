@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  getExplorerActionIds,
+  getExplorerMenuTree,
+  getExplorerPieSectors,
   getMenuItemDisabledReason,
   getMenuLabel,
   getPieMoreSectors,
@@ -165,5 +168,48 @@ describe("PC Top Menu Registry, Permissions & Unimplemented Pie Guards", () => {
     expect(isPieSectorLocked(paySector, "creator", true)).toBe(true);
     expect(getPieSectorDisabledReason(paySector, "creator", true)).toBe("Not yet implemented");
     expect(isPieSectorLocked(touchSector, "player", false)).toBe(false);
+  });
+});
+
+describe("Signed-out Explorer menu surface", () => {
+  it("keeps only the browsing top-level menus", () => {
+    expect(getExplorerMenuTree().map((node) => node.id)).toEqual(["avatar", "comm", "world", "view", "help"]);
+  });
+
+  it("removes creator, inventory and InRealm entries instead of locking them", () => {
+    const items = flattenMenuItems(getExplorerMenuTree());
+    const actionIds = items.map((item) => item.actionId).filter(Boolean);
+    expect(actionIds).not.toContain("build.open");
+    expect(actionIds).not.toContain("build.creatorMode");
+    expect(actionIds).not.toContain("build.upload.exhibit");
+    expect(actionIds).not.toContain("world.env.regionEditor");
+    expect(actionIds).not.toContain("world.env.inRealmPanel");
+    expect(actionIds).not.toContain("content.inventory");
+    expect(actionIds).toContain("me.camera");
+    expect(actionIds).toContain("world.map");
+    expect(actionIds).toContain("help.shortcuts");
+    expect(items.some((item) => item.creatorOnly)).toBe(false);
+  });
+
+  it("never ends a filtered menu with a dangling divider", () => {
+    for (const top of getExplorerMenuTree()) {
+      const children = top.children ?? [];
+      expect(children[children.length - 1]?.dividerAfter).toBeFalsy();
+    }
+  });
+
+  it("exposes the Explorer action id set used to gate shortcuts and the dock", () => {
+    const ids = getExplorerActionIds();
+    expect(ids.has("me.movement.fly")).toBe(true);
+    expect(ids.has("build.tool.move")).toBe(false);
+    expect(ids.has("adv.snapshot")).toBe(false);
+  });
+
+  it("blanks creator-only pie sectors while keeping eight slots", () => {
+    const terrain = getExplorerPieSectors("terrain");
+    expect(terrain).toHaveLength(8);
+    expect(terrain.find((item) => item.id === "build")?.separator).toBe(true);
+    expect(terrain.find((item) => item.id === "terraform")?.separator).toBe(true);
+    expect(terrain.find((item) => item.id === "aboutLand")?.separator).toBeFalsy();
   });
 });

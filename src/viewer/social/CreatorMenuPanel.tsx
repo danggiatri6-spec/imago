@@ -37,7 +37,6 @@ export interface CreatorMenuPanelProps {
   creatorModeEnabled?: boolean;
   onToggleCreatorMode?: (enabled: boolean) => void;
   onCreateSlPrim?: (shape: SlPrimShape) => void;
-  onOpenLocalPipeline?: () => void;
   customFilterPresets?: CustomFilterPreset[];
   activeCustomWorldFilterId?: string | null;
   activeCustomPhotoFilterId?: string | null;
@@ -75,7 +74,6 @@ export function CreatorMenuPanel({
   creatorModeEnabled = true,
   onToggleCreatorMode,
   onCreateSlPrim,
-  onOpenLocalPipeline,
   customFilterPresets = [],
   activeCustomWorldFilterId = null,
   activeCustomPhotoFilterId = null,
@@ -241,44 +239,6 @@ export function CreatorMenuPanel({
           <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
             {t("点击即可在角色前方生成并选中编辑，支持在编辑面板中与其它物体 Link 组合或解散。")}
           </p>
-        </div>
-      )}
-
-      {/* Local-Compute Import & Export Pipeline */}
-      {onOpenLocalPipeline && (
-        <div
-          className="avatar-panel-section"
-          style={{
-            border: "1px solid rgba(255, 255, 255, 0.22)",
-            background: "rgba(10, 10, 12, 0.85)",
-          }}
-        >
-          <p className="avatar-panel-label" style={{ color: "#ffffff", letterSpacing: "0.04em" }}>
-            {t("⚡ 本地算力压缩导入 / 导出管线")}
-          </p>
-          <p className="muted" style={{ fontSize: 11, margin: "0 0 8px", color: "#d4d4d8", lineHeight: 1.5 }}>
-            {t("100% 浏览器本地转换与 WebP 贴图压缩：支持 DAE / OBJ / FBX / GLB / GLTF / STL / PLY 及整文件夹 / .zip，可导出 GLB / USDZ / OBJ / STL / 360° 视频。")}
-          </p>
-          <button
-            type="button"
-            style={{
-              width: "100%",
-              padding: "8px 10px",
-              fontSize: 12,
-              fontWeight: 700,
-              background: "#ffffff",
-              color: "#09090b",
-              border: "1px solid #ffffff",
-              borderRadius: 4,
-              cursor: "pointer",
-            }}
-            onClick={() => {
-              onClose();
-              onOpenLocalPipeline();
-            }}
-          >
-            {t("打开本地转换与上传工作台")}
-          </button>
         </div>
       )}
 

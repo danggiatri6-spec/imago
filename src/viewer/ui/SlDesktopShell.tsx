@@ -10,6 +10,8 @@ import {
 } from "../store/useShowroomStore";
 import { AVATAR_RIG_CAPABILITIES } from "../avatar/core/avatarDriver";
 import {
+  getExplorerActionIds,
+  getExplorerMenuTree,
   getMenuItemDisabledReason,
   getMenuLabel,
   SL_ACTION_REGISTRY,
@@ -53,6 +55,8 @@ export interface SlDesktopShellProps {
   onPersonalLightingChange: (enabled: boolean, intensity: number, azimuth: number) => void;
   landOwnerModeAvailable?: boolean;
   landOwnerModeActive?: boolean;
+  /** Signed-out visitors are Explorers: creation, inventory and InRealm menus are hidden. */
+  isSignedIn?: boolean;
 }
 
 function formatClock(): string {
@@ -85,6 +89,7 @@ export function SlDesktopShell({
   onPersonalLightingChange,
   landOwnerModeAvailable = false,
   landOwnerModeActive = false,
+  isSignedIn = true,
 }: SlDesktopShellProps) {
   const [uiLanguage, setUiLanguage] = useState<AppLanguage>(() => getCurrentAppLanguage());
   const role = useShowroomSelector((s) => s.role);
@@ -113,6 +118,11 @@ export function SlDesktopShell({
   const activeDialog = useShowroomSelector((s) => s.activeDialog);
   const activeCreatorHud = useShowroomSelector((s) => s.activeCreatorHud);
   const nearbyChatHistory = useShowroomSelector((s) => s.nearbyChatHistory);
+
+  // Signed-out Explorers only get the browsing menu tree; signed-in accounts keep the full tree.
+  const menuTree = isSignedIn ? SL_TOP_MENU_TREE : getExplorerMenuTree();
+  const explorerActionIds = getExplorerActionIds();
+  const isActionVisible = (actionId?: SlActionId) => !actionId || isSignedIn || explorerActionIds.has(actionId);
 
   const [openTopMenu, setOpenTopMenu] = useState<string | null>(null);
   const [movementControlsOpen, setMovementControlsOpen] = useState(false);
@@ -188,6 +198,10 @@ export function SlDesktopShell({
 
       const state = showroomStore.getState();
       const reg = SL_ACTION_REGISTRY[actionId];
+      if (!isSignedIn && !explorerActionIds.has(actionId)) {
+        showroomStore.appendNearbyChat("InRealm", t("该功能需要登录账号。"), true);
+        return;
+      }
       if (reg.status === "unimplemented") {
         showroomStore.appendNearbyChat("InRealm", reg.disabledReason ?? "This command is not yet implemented.", true);
         return;
@@ -205,7 +219,7 @@ export function SlDesktopShell({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onDispatchMenuAction, landOwnerModeAvailable, effectiveShortcuts]);
+  }, [onDispatchMenuAction, landOwnerModeAvailable, effectiveShortcuts, isSignedIn, explorerActionIds]);
 
   const isMenuActionActive = (actionId?: SlActionId): boolean => {
     switch (actionId) {
@@ -312,8 +326,8 @@ export function SlDesktopShell({
               <InRealmLogo size={18} showWordmark={false} />
               <span>InRealm</span>
             </button>
-            {SL_TOP_MENU_TREE.filter((top) =>
-              menuMode === "classic" || creatorMenusExpanded || (top.id !== "build" && top.id !== "content" && top.id !== "inrealm"),
+            {menuTree.filter((top) =>
+              !isSignedIn || menuMode === "classic" || creatorMenusExpanded || (top.id !== "build" && top.id !== "content" && top.id !== "inrealm"),
             ).map((top) => (
               <div key={top.id} className="sl-top-menu-slot">
                 <button
@@ -334,7 +348,7 @@ export function SlDesktopShell({
                 )}
               </div>
             ))}
-            {menuMode === "compact" && (
+            {isSignedIn && menuMode === "compact" && (
               <button
                 type="button"
                 className={creatorMenusExpanded ? "sl-top-menu-btn active" : "sl-top-menu-btn"}
@@ -418,10 +432,20 @@ export function SlDesktopShell({
             <button
               type="button"
               className={role === "creator" ? "sl-role-badge creator" : "sl-role-badge player"}
-              onClick={() => showroomStore.setRole(role === "creator" ? "player" : "creator")}
-              title={t("Switch Role: Creator (Full Build/Land/Sky + Creator Mode) vs Player (Same Menu, Read-Only Locks)")}
+              onClick={() => {
+                if (!isSignedIn) {
+                  showroomStore.appendNearbyChat("InRealm", t("创造模式需要登录账号，请在首页登录后重试。"), true);
+                  return;
+                }
+                showroomStore.setRole(role === "creator" ? "player" : "creator");
+              }}
+              title={
+                isSignedIn
+                  ? t("Switch Role: Creator (Full Build/Land/Sky + Creator Mode) vs Player (Same Menu, Read-Only Locks)")
+                  : t("未登录访客为 Explorer 探索者，登录后可切换角色")
+              }
             >
-              {t(role === "creator" ? "CREATOR" : "PLAYER")}
+              {t(!isSignedIn ? "EXPLORER" : role === "creator" ? "CREATOR" : "PLAYER")}
             </button>
           </div>
         </header>
@@ -716,7 +740,7 @@ export function SlDesktopShell({
 
       {/* ================= FLOATING FIRESTORM WINDOWS ================= */}
       <SlDialogModal onSelectButton={onDialogButton} />
-      <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} />
+      <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} isSignedIn={isSignedIn} />
 
       {statsBarOpen && (
         <aside
@@ -1147,6 +1171,7 @@ export function SlDesktopShell({
           >
             {t("Appearance")}
           </button>
+          {isActionVisible("content.inventory") && (
           <button
             type="button"
             className="sl-dock-chip"
@@ -1155,6 +1180,8 @@ export function SlDesktopShell({
           >
             {t("Inventory")}
           </button>
+          )}
+          {isActionVisible("adv.snapshot") && (
           <button
             type="button"
             className="sl-dock-chip"
@@ -1163,8 +1190,10 @@ export function SlDesktopShell({
           >
             {t("Snapshot")}
           </button>
+          )}
 
           {/* Creator-gated tools at fixed Firestorm positions */}
+          {isActionVisible("build.open") && (
           <button
             type="button"
             aria-disabled={!permissions.allowCreateObjects}
@@ -1184,6 +1213,8 @@ export function SlDesktopShell({
           >
             {permissions.allowCreateObjects ? `${t("Build")} · LI ${landImpactUsed}` : `${t("Build")} 🔒`}
           </button>
+          )}
+          {isActionVisible("build.terrain") && (
           <button
             type="button"
             aria-disabled={!permissions.allowTerraform && !landOwnerModeAvailable}
@@ -1205,6 +1236,8 @@ export function SlDesktopShell({
           >
             {permissions.allowTerraform ? t("Land") : landOwnerModeAvailable ? t(landOwnerModeActive ? "Land" : "Land Owner") : `${t("Land")} 🔒`}
           </button>
+          )}
+          {isActionVisible("world.env.regionEditor") && (
           <button
             type="button"
             aria-disabled={!permissions.allowEditEnvironment}
@@ -1224,6 +1257,7 @@ export function SlDesktopShell({
           >
             {permissions.allowEditEnvironment ? t("Env") : `${t("Env")} 🔒`}
           </button>
+          )}
         </div>
 
         {/* Iconic Far-Right Firestorm Quick Preferences Button */}

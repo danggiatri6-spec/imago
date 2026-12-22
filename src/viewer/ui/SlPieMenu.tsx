@@ -2,6 +2,7 @@ import { t } from "../../i18n";
 import { useEffect, useState } from "react";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
 import {
+  getExplorerPieSectors,
   getPieSectorDisabledReason,
   getPieSectors,
   getPieSubmenuSectors,
@@ -13,6 +14,8 @@ import {
 
 export interface SlPieMenuProps {
   landOwnerModeActive?: boolean;
+  /** Signed-out Explorers never see creation slots; they are blanked out. */
+  isSignedIn?: boolean;
   onAction: (action: PieActionId, context: { targetType: string; targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean }) => void;
 }
 
@@ -55,7 +58,7 @@ function getTargetTitle(targetType: string, targetName?: string): string {
   }
 }
 
-export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuProps) {
+export function SlPieMenu({ onAction, landOwnerModeActive = false, isSignedIn = true }: SlPieMenuProps) {
   const pieMenu = useShowroomSelector((s) => s.pieMenu);
   const role = useShowroomSelector((s) => s.role);
   const usePieMenu = useShowroomSelector((s) => s.usePieMenu);
@@ -68,9 +71,11 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
 
   if (!pieMenu.open) return null;
 
-  const sectors: PieSectorSpec[] = submenuPath.length
-    ? getPieSubmenuSectors(pieMenu.targetType, submenuPath)
-    : getPieSectors(pieMenu.targetType, { isSitting: pieMenu.isSitting });
+  const sectors: PieSectorSpec[] = isSignedIn
+    ? submenuPath.length
+      ? getPieSubmenuSectors(pieMenu.targetType, submenuPath)
+      : getPieSectors(pieMenu.targetType, { isSitting: pieMenu.isSitting })
+    : getExplorerPieSectors(pieMenu.targetType, { isSitting: pieMenu.isSitting }, submenuPath);
   const currentParent = submenuPath[submenuPath.length - 1];
   const safeX = typeof window !== "undefined"
     ? Math.max(130, Math.min(window.innerWidth - 130, pieMenu.x))

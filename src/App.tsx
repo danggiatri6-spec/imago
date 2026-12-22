@@ -19,10 +19,6 @@ import {
   logoutAccount,
   requestPasswordReset,
 } from "./services/worldApi";
-import {
-  exportAccountAndWorldBackupJson,
-  importAccountAndWorldBackupJson,
-} from "./services/localAuthStore";
 import { hydrateVaultFromIndexedDb } from "./services/localVaultSync";
 import type { CreatorPublicSummary, ScenePrimitiveSpec, WorldDetail, WorldSummary } from "./types";
 import {
@@ -277,11 +273,13 @@ export default function App() {
   const [usingCachedWorlds, setUsingCachedWorlds] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [thumbLoadedIds, setThumbLoadedIds] = useState<Record<string, boolean>>({});
-  const [backupModalOpen, setBackupModalOpen] = useState(false);
-  const backupModalReturnFocusRef = useRef<HTMLElement | null>(null);
 
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
-  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  // About / Contact / Admin Console all live at the bottom of the page and
+  // share one slot, so opening one closes the others.
+  const [footerPanel, setFooterPanel] = useState<"about" | "contact" | "admin" | null>(null);
+  const showAdminPanel = footerPanel === "admin";
+  const footerPanelRef = useRef<HTMLDivElement | null>(null);
   const [adminUsers, setAdminUsers] = useState<AdminUserSummary[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
@@ -300,21 +298,15 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!authModalOpen && !backupModalOpen && !selectedCreator) return;
+    if (!authModalOpen && !selectedCreator) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (backupModalOpen) setBackupModalOpen(false);
-      else if (authModalOpen) setAuthModalOpen(false);
+      if (authModalOpen) setAuthModalOpen(false);
       else if (selectedCreator) setSelectedCreator(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [authModalOpen, backupModalOpen, selectedCreator]);
-
-  useEffect(() => {
-    if (!backupModalOpen) return;
-    return () => backupModalReturnFocusRef.current?.focus();
-  }, [backupModalOpen]);
+  }, [authModalOpen, selectedCreator]);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authIdentifier, setAuthIdentifier] = useState("");
   const [authEmail, setAuthEmail] = useState("");
@@ -322,40 +314,6 @@ export default function App() {
   const [authConfirmPassword, setAuthConfirmPassword] = useState("");
   const [authUsername, setAuthUsername] = useState("");
   const [authRole, setAuthRole] = useState<"member" | "creator">("creator");
-  const [backupNotice, setBackupNotice] = useState<string | null>(null);
-  const backupInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleExportAccountBackup = useCallback(() => {
-    const json = exportAccountAndWorldBackupJson();
-    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `world-account-backup-${new Date().toISOString().slice(0, 10)}.worldbackup.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    setBackupNotice("已导出账号与设置备份文件，可在新版 HTML 或其他浏览器中一键恢复。");
-  }, []);
-
-  const handleImportAccountBackup = useCallback(async (file: File) => {
-    try {
-      const text = await file.text();
-      const res = importAccountAndWorldBackupJson(text);
-      if (!res.ok) {
-        setAuthError(res.error ?? "备份恢复失败");
-        return;
-      }
-      setCustomSims(loadCustomSims());
-      setAuthError(null);
-      setBackupNotice(
-        `恢复成功：导入 ${res.importedAccounts} 个本地账号备份、${res.importedSettings} 份设置。账号备份不会恢复服务器登录状态，请使用邮箱和密码重新登录。`,
-      );
-    } catch {
-      setAuthError("读取备份文件失败");
-    }
-  }, []);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
@@ -522,7 +480,8 @@ export default function App() {
   const handleSignOut = async () => {
     try { if (apiEnabled) await logoutAccount(); } catch { /* Clear UI even if the server is unreachable. */ }
     setSessionUser(null);
-    setShowAdminPanel(false);
+    setEnterCreatorMode(false);
+    setFooterPanel((panel) => (panel === "admin" ? null : panel));
     setAdminUsers([]);
     setBoundVrmUrl(null);
   };
@@ -602,6 +561,12 @@ export default function App() {
     if (showAdminPanel && sessionUser?.role === "admin") void loadAdminUsers();
   }, [showAdminPanel, sessionUser?.role, loadAdminUsers]);
 
+  // The panels live at the bottom of the page, so bring them into view when opened.
+  useEffect(() => {
+    if (!footerPanel) return;
+    footerPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [footerPanel]);
+
   const handleAdminUserChange = async (id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }) => {
     setAdminError(null);
     try { await updateAdminUser(id, changes); await loadAdminUsers(); }
@@ -645,6 +610,21 @@ export default function App() {
       window.history.pushState({}, "", "/");
     }
   }, []);
+
+  // Creator Mode requires a signed-in account; guests are sent to the login dialog.
+  const runCreatorAction = useCallback(
+    (action: () => void) => {
+      if (sessionUser) {
+        action();
+        return;
+      }
+      setAuthError(null);
+      setAuthNotice("请先登录账号，然后再进入创造模式。");
+      setAuthMode("login");
+      setAuthModalOpen(true);
+    },
+    [sessionUser],
+  );
 
   const initialRouteResolvedRef = useRef(false);
   useEffect(() => {
@@ -760,12 +740,11 @@ export default function App() {
           <a href="#sellers">{t("SL Sellers")}</a>
           <a href="#creators">{t("Creators")}</a>
           <a href="#about">{t("About")}</a>
-          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>{t("Admin Console")}</button>}
           <button
             type="button"
             className="primary"
             style={{ padding: "6px 14px", fontSize: 13, borderRadius: 999 }}
-            onClick={() => {
+            onClick={() => runCreatorAction(() => {
               const target =
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
@@ -776,40 +755,11 @@ export default function App() {
                 setEnterCreatorMode(true);
                 setEnteredPreview(true);
               }
-            }}
+            })}
           >
             {t("✨ Create")}
           </button>
         </nav>
-        <button
-          type="button"
-          onClick={() => setUploadModalOpen(true)}
-          style={{
-            padding: "7px 12px",
-            borderRadius: 8,
-            border: "1px solid #3f3f46",
-            background: "#09090b",
-            color: "#ffffff",
-            fontWeight: 600,
-            fontSize: 12,
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {language === "en" ? "+ Upload Exhibit" : "+ 上传展品"}
-        </button>
-        <button
-          type="button"
-          className="filter"
-          onClick={() => {
-            backupModalReturnFocusRef.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            setBackupNotice(null);
-            setBackupModalOpen(true);
-          }}
-        >
-          {t("Account Backup")}
-        </button>
         <select
           className="filter language-select"
           aria-label={t("Interface language")}
@@ -909,39 +859,6 @@ export default function App() {
           </div>
         </div>
       </section>
-
-      {showAdminPanel && sessionUser?.role === "admin" && (
-        <section className="discover" aria-labelledby="admin-panel-title">
-          <div className="section-heading">
-            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
-            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
-          </div>
-          {adminError && <div className="api-notice" role="alert">{adminError}</div>}
-          {adminLoading ? <p className="muted">{t("正在加载用户…")}</p> : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
-                <thead><tr><th style={{ padding: 10 }}>{t("用户")}</th><th style={{ padding: 10 }}>{t("角色")}</th><th style={{ padding: 10 }}>{t("状态")}</th><th style={{ padding: 10 }}>{t("试用 / 付费到期")}</th><th style={{ padding: 10 }}>{t("操作")}</th></tr></thead>
-                <tbody>{adminUsers.map((user) => (
-                  <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
-                    <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
-                    <td style={{ padding: 10 }}>{user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
-                    <td style={{ padding: 10 }}>{user.accountStatus}</td>
-                    <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
-                    <td style={{ padding: 10 }}>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
-                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
-                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}</tbody>
-              </table>
-              {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
-            </div>
-          )}
-        </section>
-      )}
 
       <section className="discover" id="discover" aria-busy={apiState === "loading"}>
         <div className="section-heading">
@@ -1271,7 +1188,7 @@ export default function App() {
             setEnteredPreview(true);
           }
         }}
-        onTryCreatorSandbox={(worldId) => {
+        onTryCreatorSandbox={(worldId) => runCreatorAction(() => {
           const target =
             allSpaces.find((w) => w.id === worldId) ??
             DEMO_WORLDS.find((w) => w.id === worldId) ??
@@ -1281,7 +1198,7 @@ export default function App() {
             setEnterCreatorMode(true);
             setEnteredPreview(true);
           }
-        }}
+        })}
       />
 
       <section className="creator-section" id="creators">
@@ -1328,7 +1245,7 @@ export default function App() {
           <button
             type="button"
             className="primary"
-            onClick={() => {
+            onClick={() => runCreatorAction(() => {
               const target =
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
@@ -1339,7 +1256,7 @@ export default function App() {
                 setEnterCreatorMode(true);
                 setEnteredPreview(true);
               }
-            }}
+            })}
           >
             {t("✨ 进入创造模式")} <span>→</span>
           </button>
@@ -1349,11 +1266,99 @@ export default function App() {
         </div>
       </section>
 
+      <div ref={footerPanelRef}>
+      {footerPanel === "about" && (
+        <section className="discover" id="about-us" aria-labelledby="about-us-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="about-us-title">{t("关于我们")}</h2></div>
+            <button type="button" className="filter" onClick={() => setFooterPanel(null)}>{t("收起")}</button>
+          </div>
+          {/* TODO(owner): 补充平台介绍文案。 */}
+        </section>
+      )}
+
+      {footerPanel === "contact" && (
+        <section className="discover" id="contact-us" aria-labelledby="contact-us-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="contact-us-title">{t("联系我们")}</h2></div>
+            <button type="button" className="filter" onClick={() => setFooterPanel(null)}>{t("收起")}</button>
+          </div>
+          <p className="muted" style={{ lineHeight: 1.8, maxWidth: 760 }}>
+            {t("邮箱")}：<a href="mailto:admin@inrealm.cc">admin@inrealm.cc</a>
+          </p>
+        </section>
+      )}
+
+      {showAdminPanel && sessionUser?.role === "admin" && (
+        <section className="discover" id="admin-console" aria-labelledby="admin-panel-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
+            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
+          </div>
+          {adminError && <div className="api-notice" role="alert">{adminError}</div>}
+          {adminLoading ? <p className="muted">{t("正在加载用户…")}</p> : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+                <thead><tr><th style={{ padding: 10 }}>{t("用户")}</th><th style={{ padding: 10 }}>{t("角色")}</th><th style={{ padding: 10 }}>{t("状态")}</th><th style={{ padding: 10 }}>{t("试用 / 付费到期")}</th><th style={{ padding: 10 }}>{t("操作")}</th></tr></thead>
+                <tbody>{adminUsers.map((user) => (
+                  <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
+                    <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
+                    <td style={{ padding: 10 }}>{user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
+                    <td style={{ padding: 10 }}>{user.accountStatus}</td>
+                    <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
+                    <td style={{ padding: 10 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
+                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
+                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
+            </div>
+          )}
+        </section>
+      )}
+      </div>
+
       <footer id="about">
         <span className="brand">
           InRealm<span>.</span>
         </span>
         <span>{t("Built for imagination.")}</span>
+        <span className="footer-links">
+          <button
+            type="button"
+            className="filter"
+            onClick={() => setFooterPanel((panel) => (panel === "about" ? null : "about"))}
+            aria-pressed={footerPanel === "about"}
+            aria-controls="about-us"
+          >
+            {t("关于我们")}
+          </button>
+          <button
+            type="button"
+            className="filter"
+            onClick={() => setFooterPanel((panel) => (panel === "contact" ? null : "contact"))}
+            aria-pressed={footerPanel === "contact"}
+            aria-controls="contact-us"
+          >
+            {t("联系我们")}
+          </button>
+          {sessionUser?.role === "admin" && (
+            <button
+              type="button"
+              className="filter"
+              onClick={() => setFooterPanel((panel) => (panel === "admin" ? null : "admin"))}
+              aria-pressed={showAdminPanel}
+              aria-controls="admin-console"
+            >
+              {t("Admin Console")}
+            </button>
+          )}
+        </span>
       </footer>
         </>
       )}
@@ -1411,7 +1416,8 @@ export default function App() {
               exhibitModelUrl={activeExhibit?.modelUrl ?? null}
               exhibitCategory={activeExhibit?.category ?? "other"}
               exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
-              onOpenLocalPipeline={() => setUploadModalOpen(true)}
+              // Upload lives inside Creator Mode only, and only for a signed-in account.
+              onOpenLocalPipeline={sessionUser ? () => setUploadModalOpen(true) : undefined}
               initialSpaceTier={
                 activeCustomSim
                   ? activeCustomSim.spaceTier
@@ -1424,11 +1430,12 @@ export default function App() {
               initialTerrainPreset={activeCustomSim?.terrainPreset}
               scenePreset={activeCustomSim?.scenePreset}
               initialCreatorMode={
-                enterCreatorMode ||
-                Boolean(
-                  activeCustomSim &&
-                    canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
-                )
+                Boolean(sessionUser) &&
+                (enterCreatorMode ||
+                  Boolean(
+                    activeCustomSim &&
+                      canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
+                  ))
               }
               onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
               onSelectObject={setSelectedObject}
@@ -1726,102 +1733,6 @@ export default function App() {
               </div>
             </form>
 
-            <div
-              style={{
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: "1px solid rgba(148, 163, 184, 0.22)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <div style={{ fontSize: 11, color: "rgba(226, 232, 240, 0.78)", lineHeight: 1.45 }}>
-                {t("账号备份包含本地偏好设置与场景草稿，不包含密码或登录会话；恢复后请使用邮箱和密码重新登录。未登录时也可随时导出或恢复。")}
-              </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button
-                  type="button"
-                  className="filter"
-                  style={{ flex: 1, fontSize: 12 }}
-                  onClick={handleExportAccountBackup}
-                >
-                  {t("📤 导出账号备份")}
-                </button>
-                <button
-                  type="button"
-                  className="filter"
-                  style={{ flex: 1, fontSize: 12 }}
-                  onClick={() => backupInputRef.current?.click()}
-                >
-                  {t("📥 恢复账号备份")}
-                </button>
-                <input
-                  ref={backupInputRef}
-                  type="file"
-                  accept=".json,.worldbackup.json"
-                  aria-label={t("选择账号备份文件")}
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void handleImportAccountBackup(file);
-                    e.target.value = "";
-                  }}
-                />
-              </div>
-              {backupNotice && (
-                <p style={{ color: "#86efac", fontSize: 11, margin: 0 }}>{backupNotice}</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {backupModalOpen && (
-        <div
-          className="auth-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="backup-modal-title"
-          onClick={() => setBackupModalOpen(false)}
-        >
-          <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 id="backup-modal-title" style={{ margin: 0 }}>{t("账号备份")}</h3>
-              <button
-                type="button"
-                className="filter"
-                onClick={() => setBackupModalOpen(false)}
-                aria-label={t("关闭备份弹窗")}
-                style={{ minWidth: 32, minHeight: 32, padding: "4px 10px" }}
-              >
-                ×
-              </button>
-            </div>
-            <p className="muted" style={{ lineHeight: 1.6, margin: "12px 0" }}>
-              {t("未登录也可导出或恢复本地偏好与场景草稿。备份不包含密码或登录会话；恢复后请使用邮箱和密码重新登录。")}
-            </p>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="filter" style={{ flex: 1, fontSize: 12 }} onClick={handleExportAccountBackup}>
-                {t("📤 导出账号备份")}
-              </button>
-              <button type="button" className="filter" style={{ flex: 1, fontSize: 12 }} onClick={() => backupInputRef.current?.click()}>
-                {t("📥 恢复账号备份")}
-              </button>
-              <input
-                ref={backupInputRef}
-                type="file"
-                accept=".json,.worldbackup.json"
-                aria-label={t("选择账号备份文件")}
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleImportAccountBackup(file);
-                  e.target.value = "";
-                }}
-              />
-            </div>
-            {backupNotice && <p style={{ color: "#86efac", fontSize: 11, margin: "10px 0 0" }}>{backupNotice}</p>}
           </div>
         </div>
       )}
@@ -1829,12 +1740,12 @@ export default function App() {
       <CreateSceneModal
         open={createSceneOpen}
         onClose={() => setCreateSceneOpen(false)}
-        onCreated={(record) => {
+        onCreated={(record) => runCreatorAction(() => {
           setCustomSims(loadCustomSims());
           setSelectedSpace(customSimToWorldSummary(record));
           setEnterCreatorMode(true);
           setEnteredPreview(true);
-        }}
+        })}
         currentUserId={sessionUser?.id ?? "creator-local"}
         currentUserName={sessionUser?.displayName ?? "Creator"}
         isAdmin={isAdminRoleString(sessionUser?.role ?? null)}
