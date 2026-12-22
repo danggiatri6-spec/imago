@@ -192,7 +192,9 @@ export async function downloadUnifiedInventoryAsset(
     ? `/api/shapes/${encodeURIComponent(item.id)}/file`
     : item.assetType === "skin"
       ? `/api/skins/${encodeURIComponent(item.id)}/file`
-      : null;
+      : ["clothing", "object", "landmark", "texture", "material", "animation", "sound", "gesture", "snapshot"].includes(item.assetType)
+        ? `/api/inventory/assets/${encodeURIComponent(item.id)}/file`
+        : null;
   if (!path) throw new Error("该库存类型不支持文件下载。");
   const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   const response = await fetchImpl(apiUrl(path, options.baseUrl), {
