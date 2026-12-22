@@ -92,7 +92,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   useEffect(() => {
     if (!props.open) return;
     let cancelled=false;
-    const apiBase=((import.meta.env.VITE_API_BASE_URL as string|undefined)??"").replace(/\\/+$/,"");
+    const apiBase=((import.meta.env.VITE_API_BASE_URL as string|undefined)??"").replace(/\/+$/, "");
     void fetch(apiBase+"/api/avatar-assets?type=avatar",{credentials:"include"})
       .then(async response=>{if(!response.ok)throw new Error("无法读取平台默认 Avatar 资产。");return response.json() as Promise<{assets?:Array<{id:string;name:string;format:string;metadata?:Record<string,unknown>}>}>;})
       .then(result=>{if(!cancelled)setBuiltInAvatars((result.assets??[]).map(asset=>({id:asset.id,name:asset.name,format:asset.format,metadata:asset.metadata??{}})));})
