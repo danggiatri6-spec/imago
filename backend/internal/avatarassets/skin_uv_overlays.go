@@ -163,12 +163,12 @@ func (h *Handler) deleteSkinUvOverlay(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusInternalServerError, "could not load UV Overlay asset")
 		return
 	}
-	if err := h.objectRequest(r.Context(), http.MethodDelete, key, nil, ""); err != nil {
-		fail(w, http.StatusBadGateway, "UV Overlay cloud deletion failed")
-		return
-	}
 	if _, err := h.DB.Exec(r.Context(), `DELETE FROM imago_skin_uv_overlays WHERE id=$1 AND owner_user_id=$2`, rawID, userID); err != nil {
 		fail(w, http.StatusInternalServerError, "could not delete UV Overlay metadata")
+		return
+	}
+	if err := h.objectRequest(r.Context(), http.MethodDelete, key, nil, ""); err != nil {
+		fail(w, http.StatusBadGateway, "UV Overlay metadata was deleted, but cloud object cleanup failed")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
