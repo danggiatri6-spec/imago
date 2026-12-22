@@ -8520,6 +8520,7 @@ export function ViewerRuntime({
             equippedMakehumanIds={equippedMakehumanIds}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+             platformAccessoryTransforms={platformAccessoryTransforms}
             nativeWearables={nativeWearables}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleBaseOutfit={handleToggleBaseOutfit}
