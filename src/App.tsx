@@ -259,7 +259,7 @@ export default function App() {
     setCapturedThumbs((prev) => ({ ...prev, [worldId]: dataUrl }));
   }, []);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [apiState, setApiState] = useState<"demo" | "loading" | "connected" | "error">(
+  const [apiState, setApiState] = useState<"loading" | "connected" | "error">(
     apiEnabled ? "loading" : "error",
   );
   const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(apiEnabled ? null : "VITE_API_BASE_URL 未配置，无法加载真实世界数据。");
@@ -714,9 +714,7 @@ export default function App() {
   }, [selectedCreator, spaces]);
 
   const activeManifest = worldDetail?.sceneManifest ?? EMPTY_WORLD_SCENE;
-  const activeIsDemo = Boolean(
-    Boolean(selectedSpace?.isDemo),
-  );
+  const activeIsDemo = false;
 
   const immersiveActive = Boolean(enteredPreview && selectedSpace);
   const offlineCatalogue = usingCachedWorlds || (apiState === "error" && allSpaces.length > 0);
@@ -795,6 +793,7 @@ export default function App() {
           <button
             type="button"
             className="primary ir-hero-cta"
+            disabled={allSpaces.length === 0}
             onClick={() => {
               const target = allSpaces[0];
               if (target) {
@@ -806,7 +805,7 @@ export default function App() {
           >
             {t("立即逛 3D 展厅 · 免安装 →")}
           </button>
-          <a className="filter ir-hero-secondary" href="#sellers">
+          <a className="filter ir-hero-secondary" href="#creators">
             {t("查看 Second Life 卖家展厅")}
           </a>
         </div>
@@ -1135,11 +1134,6 @@ export default function App() {
                 </p>
               )}
               {detailState === "loaded" && <p role="status">{t("World details loaded from WORLD API.")}</p>}
-              {activeIsDemo && (
-                <p className="muted">
-                  {t("This is a local preview scene. Configure VITE_API_BASE_URL to connect live worlds.")}
-                </p>
-              )}
             </div>
           </div>
         </section>
@@ -1154,7 +1148,7 @@ export default function App() {
             <h2>{t("Meet the creators")}</h2>
           </div>
           <span className="muted">
-            {apiState === "connected" ? t("Live creator directory") : t("Featured studio partners")}
+            {apiState === "connected" ? t("Live creator directory") : t("Creator directory unavailable until live data is connected")}
           </span>
         </div>
         <div className="creator-grid">
