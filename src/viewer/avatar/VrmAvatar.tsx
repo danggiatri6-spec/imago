@@ -1301,16 +1301,19 @@ export function VrmAvatar({
         { ...(slots.pbr?.head ?? {}), albedoUrl: slots.pbr?.head?.albedoUrl ?? slots.headDataUrl },
         /head|face|neck/,
         style.headColorHex,
+        slots.uvOverlays?.head ?? [],
       );
       assignZone(
         { ...(slots.pbr?.upper ?? {}), albedoUrl: slots.pbr?.upper?.albedoUrl ?? slots.upperDataUrl },
         /upper|torso|chest|arm|hand|body/,
         style.bodyColorHex,
+        slots.uvOverlays?.upper ?? [],
       );
       assignZone(
         { ...(slots.pbr?.lower ?? {}), albedoUrl: slots.pbr?.lower?.albedoUrl ?? slots.lowerDataUrl },
         /lower|pelvis|hip|leg|foot|feet/,
         style.bodyColorHex,
+        slots.uvOverlays?.lower ?? [],
       );
 
       // Localized material accents are applied only when the avatar asset exposes
