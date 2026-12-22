@@ -11,7 +11,7 @@ import {
 import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
 import { getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
 import type { TerrainPreset } from "../terrain/terrainEngine";
-import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
+import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 
 export type FavoriteCategory = "body" | "clothing" | "object" | "landmark" | "texture";
 
@@ -389,28 +389,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
     })),
   ];
 
-  const textureSwatches: Record<string, string> = {
-    sand: "#e6d2a2",
-    grass: "#5c8d45",
-    rock: "#75787d",
-    snow: "#edf3f9",
-    moss: "#4c7a48",
-    sakura: "#f4b8d0",
-    basalt: "#3c3b42",
-    cobble: "#8b857c",
-  };
-
-  const textures: FavoriteTextureItem[] = TERRAIN_TEXTURE_PRESETS.map((tex) => ({
-    id: `fav-tex-${tex.id}`,
-    category: "texture",
-    kind: "terrain",
-    name: tex.label,
-    subtitle: "地形高度层材质贴图 · 支持一键应用",
-    presetId: tex.id,
-    swatchHex: textureSwatches[tex.id] ?? "#64748b",
-  }));
-
-  return [...bodies, ...textures];
+  return bodies;
 }
 
 export const DIRECTORY_PEOPLE: DirectoryPerson[] = [];
