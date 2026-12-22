@@ -66,16 +66,7 @@ function nowTimeStr(): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-const INITIAL_MESSAGES: SocialChatMessage[] = [
-  {
-    id: "m-welcome-1",
-    channel: "local",
-    sender: "Seed-san",
-    isSelf: false,
-    text: "欢迎来到 WORLD！可以直接输入聊天，或用 *向 @玛丽 走过去挥手* 触发 3D 动作。",
-    time: "刚刚",
-  },
-];
+
 
 export function SocialChatVoicePanel({
   open,
