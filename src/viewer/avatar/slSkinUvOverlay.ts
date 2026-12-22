@@ -62,6 +62,19 @@ export function normalizeSlSkinUvOverlayLayers(layers: readonly SlSkinUvOverlayL
   });
 }
 
+
+/** Separates full-atlas layers so legacy meshes can still render them without feature UV1 islands. */
+export function partitionSlSkinUvOverlayLayers(layers: readonly SlSkinUvOverlayLayer[]): {
+  fullAtlasLayers: SlSkinUvOverlayLayer[];
+  featureLayers: SlSkinUvOverlayLayer[];
+} {
+  const normalized = normalizeSlSkinUvOverlayLayers(layers);
+  return {
+    fullAtlasLayers: normalized.filter((layer) => !layer.feature && !layer.uvRect),
+    featureLayers: normalized.filter((layer) => Boolean(layer.feature || layer.uvRect)),
+  };
+}
+
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
