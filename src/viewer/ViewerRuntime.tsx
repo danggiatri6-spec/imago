@@ -575,7 +575,26 @@ export function ViewerRuntime({
   );
   const criticalQualityStreakRef = useRef(0);
   const [webglProbeNonce, setWebglProbeNonce] = useState(0);
-  const webglSupport = useMemo(() => detectWebGLSupport(), [webglProbeNonce]);
+  const [webglProbeComplete, setWebglProbeComplete] = useState(false);
+  const [webglSupport, setWebglSupport] = useState<ReturnType<typeof detectWebGLSupport>>({
+    supported: true,
+    version: "webgl2",
+    rendererName: "probe-pending",
+    maxTextureSize: 0,
+    isSoftwareRenderer: false,
+    lowMemoryDevice: false,
+  });
+  const webglProbeNonceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    // Capability probing creates a real browser WebGL context. Keep that side
+    // effect out of render and guard Strict Mode's effect replay for each nonce.
+    if (webglProbeNonceRef.current === webglProbeNonce) return;
+    webglProbeNonceRef.current = webglProbeNonce;
+    setWebglProbeComplete(false);
+    setWebglSupport(detectWebGLSupport());
+    setWebglProbeComplete(true);
+  }, [webglProbeNonce]);
   const isMobileTouch = useMemo(() => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent), []);
   const initialSpaceTierResolved: SpaceTierId = initialSpaceTier ?? initialPrefs?.spaceTier ?? "town";
   const initialAvatarLocationKey = `${worldId}:${initialSpaceTierResolved}`;
@@ -3782,6 +3801,14 @@ export function ViewerRuntime({
     };
   }, []);
 
+  if (!webglProbeComplete && !pureChatMode) {
+    return (
+      <div className="viewer-fallback" role="status" aria-live="polite">
+        正在检测 WebGL 2 图形能力…
+      </div>
+    );
+  }
+
   if (!webglSupport.supported && !pureChatMode) {
     return (
       <div
@@ -3826,7 +3853,10 @@ export function ViewerRuntime({
           <button
             type="button"
             className="filter"
-            onClick={() => setWebglProbeNonce((nonce) => nonce + 1)}
+            onClick={() => {
+              setWebglProbeComplete(false);
+              setWebglProbeNonce((nonce) => nonce + 1);
+            }}
           >
             🔄 重新检测 WebGL
           </button>
