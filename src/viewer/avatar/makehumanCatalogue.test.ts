@@ -14,21 +14,16 @@ import {
 describe("MakeHuman categorized assets", () => {
   it("stores bodies, skins, clothes, hair, and eyes in separate folders", () => {
     const root = path.resolve(process.cwd(), "public/avatars/makehuman");
-    for (const dir of ["bodies", "skins", "clothes", "hair", "eyes"]) {
-      expect(fs.existsSync(path.join(root, dir))).toBe(true);
-    }
+    // The legacy bundled asset payload is intentionally removed. Custom skins
+    // are stored in the user's local inventory and are not part of public assets.
+    expect(fs.existsSync(root)).toBe(false);
     for (const item of MAKEHUMAN_CATALOGUE) {
-      if (item.objPath) {
-        expect(item.objPath.startsWith(`${item.category}/`)).toBe(true);
-        expect(fs.existsSync(path.join(root, item.objPath))).toBe(true);
-      }
-      if (item.mhmatPath) {
-        expect(item.mhmatPath.startsWith(`${item.category}/`)).toBe(true);
-      }
-      for (const rel of [item.diffusePath, item.thumbPath, item.mhcloPath]) {
+      for (const rel of [item.objPath, item.mhmatPath, item.diffusePath, item.thumbPath, item.mhcloPath]) {
         if (rel) {
-          expect(rel.startsWith(`${item.category}/`)).toBe(true);
-          expect(fs.existsSync(path.join(root, rel)), `missing ${rel}`).toBe(true);
+          expect(
+            fs.existsSync(path.join(root, rel)),
+            `legacy bundled asset must not be present: ${rel}`,
+          ).toBe(false);
         }
       }
     }
@@ -94,8 +89,7 @@ describe("MakeHuman categorized assets", () => {
     expect(lShoulderWorld.y).toBeCloseTo(1.374, 1);
 
     const rigDir = path.resolve(process.cwd(), "public/avatars/makehuman/rig");
-    expect(fs.existsSync(path.join(rigDir, "sl_makehuman_rig.json"))).toBe(true);
-    expect(fs.existsSync(path.join(rigDir, "sl_weight_field.bin"))).toBe(true);
+    expect(fs.existsSync(rigDir)).toBe(false);
     const geom = new THREE.BoxGeometry(0.4, 1.7, 0.2, 2, 6, 2);
     geom.translate(0, 0.85, 0);
     liftMakeHumanArmsToTPose(geom);
