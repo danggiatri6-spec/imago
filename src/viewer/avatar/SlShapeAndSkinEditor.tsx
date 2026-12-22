@@ -572,7 +572,9 @@ export function applyPlatformSlSkinParams(raw: unknown): SlSkinSlots {
   }
   const next: SlSkinSlots = { ...current, params };
   if (typeof window !== "undefined") {
-    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    if (persist) {
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
   }
   return next;
@@ -582,6 +584,7 @@ export function applyPlatformSlSkinParams(raw: unknown): SlSkinSlots {
 export function applyNativeSlWearableSkin(
   wearable: SlWearableSkin,
   resolvedTextures: Partial<Record<"head" | "upper" | "lower", string>>,
+  assetIds: Partial<Record<"head" | "upper" | "lower", string>> = {},
 ): SlSkinSlots {
   const current = loadSavedSlSkin();
   const pbr = ensurePbr(current);
@@ -594,23 +597,36 @@ export function applyNativeSlWearableSkin(
       aoUrl: null,
     };
   }
+  const textureAssetIds = Object.fromEntries((["head", "upper", "lower"] as const).flatMap(zone => assetIds[zone] ? [[zone, assetIds[zone] as string]] : [])) as Partial<Record<SkinZoneId, string>>;
   const next: SlSkinSlots = {
     ...current,
     pbr,
+    textureAssetIds,
     headDataUrl: pbr.head.albedoUrl,
     upperDataUrl: pbr.upper.albedoUrl,
     lowerDataUrl: pbr.lower.albedoUrl,
     nativeWearable: { name: wearable.name, description: wearable.description ?? "", parameters: { ...wearable.parameters }, textures: { ...wearable.textures } },
   };
   if (typeof window !== "undefined") {
-    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    const persisted: SlSkinSlots = {
+      ...next,
+      headDataUrl: null,
+      upperDataUrl: null,
+      lowerDataUrl: null,
+      pbr: {
+        head: { ...pbr.head, albedoUrl: null },
+        upper: { ...pbr.upper, albedoUrl: null },
+        lower: { ...pbr.lower, albedoUrl: null },
+      },
+    };
+    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain available in session state */ }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
   }
   return next;
 }
 
 /** Apply one catalog texture to a selected SL skin zone using the native Skin editor pipeline. */
-export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, assetId?: string): SlSkinSlots {
+export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, assetId?: string, persist = true): SlSkinSlots {
   const current = loadSavedSlSkin();
   const pbr = ensurePbr(current);
   pbr[zone] = { ...pbr[zone], albedoUrl: dataUrl };
