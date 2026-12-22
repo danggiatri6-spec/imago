@@ -1,5 +1,5 @@
 import { sanitizeOutfitPreset, type SavedOutfitPreset } from "./outfitPresetsStore";
-import { deleteSlSkinUvOverlayAsset, uploadSlSkinUvOverlayAsset } from "../avatar/slSkinUvOverlayAssets";
+import { deleteSlSkinUvOverlayAsset, uploadSlSkinUvOverlayAsset, uploadSlSkinUvOverlayDataUrl } from "../avatar/slSkinUvOverlayAssets";
 
 interface CloudOutfitRow {
   id: string;
@@ -58,15 +58,23 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
     for (const [zone, layers] of Object.entries(preset.skinUvOverlays ?? {})) {
       const convertedLayers: Array<Record<string, unknown>> = [];
       for (const layer of layers ?? []) {
-        let uploadPromise = uploadedIds.get(layer.assetId);
-        if (!uploadPromise) {
-          uploadPromise = uploadSlSkinUvOverlayAsset(layer.assetId);
-          uploadedIds.set(layer.assetId, uploadPromise);
+        let cloudId = layer.assetId;
+        const needsUpload = layer.assetId.startsWith("local-uv-") || Boolean(layer.url?.startsWith("data:"));
+        if (needsUpload) {
+          let uploadPromise = uploadedIds.get(layer.assetId);
+          if (!uploadPromise) {
+            uploadPromise = layer.assetId.startsWith("local-uv-")
+              ? uploadSlSkinUvOverlayAsset(layer.assetId)
+              : uploadSlSkinUvOverlayDataUrl(layer.url ?? "");
+            uploadedIds.set(layer.assetId, uploadPromise);
+          }
+          cloudId = await uploadPromise;
+          newlyUploadedIds.add(cloudId);
+          const { url: _ephemeralUrl, ...stableLayer } = layer;
+          convertedLayers.push({ ...stableLayer, assetId: cloudId });
+        } else {
+          convertedLayers.push({ ...layer, assetId: cloudId });
         }
-        const cloudId = await uploadPromise;
-        if (layer.assetId.startsWith("local-uv-")) newlyUploadedIds.add(cloudId);
-        const { url: _ephemeralUrl, ...stableLayer } = layer;
-        convertedLayers.push({ ...stableLayer, assetId: cloudId });
       }
       if (convertedLayers.length) cloudSkinUvOverlays[zone] = convertedLayers;
     }
