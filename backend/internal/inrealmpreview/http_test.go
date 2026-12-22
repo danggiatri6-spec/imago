@@ -116,6 +116,14 @@ func TestSourceIPUsesForwardedAddressOnlyFromTrustedProxy(t *testing.T) {
 		t.Fatalf("trusted proxy client IP = %q, want 198.51.100.24", got)
 	}
 
+	multipleHeaders := httptest.NewRequest(http.MethodPost, "/", nil)
+	multipleHeaders.RemoteAddr = "10.0.0.10:443"
+	multipleHeaders.Header.Add("X-Forwarded-For", "198.51.100.24")
+	multipleHeaders.Header.Add("X-Forwarded-For", "10.0.0.20")
+	if got := sourceIP(multipleHeaders, []*net.IPNet{trusted}); got != "198.51.100.24" {
+		t.Fatalf("multiple X-Forwarded-For fields resolved to %q, want 198.51.100.24", got)
+	}
+
 	direct := httptest.NewRequest(http.MethodPost, "/", nil)
 	direct.RemoteAddr = "203.0.113.9:1234"
 	direct.Header.Set("X-Forwarded-For", "198.51.100.24")
