@@ -71,56 +71,13 @@ function nowTimeStr(): string {
 
 
 function ImVoiceMessage({ message }: { message: ImMessageItem }) {
-  const duration = Math.max(1, message.durationSec ?? 4);
-  const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    if (!playing) return;
-    if (message.audioUrl) {
-      const audio = audioRef.current;
-      if (!audio) return;
-      const onTime = () => {
-        if (audio.duration && Number.isFinite(audio.duration)) {
-          setProgress(Math.min(1, audio.currentTime / audio.duration));
-        }
-      };
-      const onEnd = () => {
-        setPlaying(false);
-        setProgress(0);
-      };
-      audio.addEventListener("timeupdate", onTime);
-      audio.addEventListener("ended", onEnd);
-      void audio.play().catch(() => setPlaying(false));
-      return () => {
-        audio.pause();
-        audio.removeEventListener("timeupdate", onTime);
-        audio.removeEventListener("ended", onEnd);
-      };
-    }
-    const startedAt = Date.now();
-    const id = window.setInterval(() => {
-      const ratio = Math.min(1, (Date.now() - startedAt) / (duration * 1000));
-      setProgress(ratio);
-      if (ratio >= 1) {
-        window.clearInterval(id);
-        setPlaying(false);
-        setProgress(0);
-      }
-    }, 80);
-    return () => window.clearInterval(id);
-  }, [playing, message.audioUrl, duration]);
-
-  if (message.audioUrl) {
-    return (
-      <div className="im-voice-player">
-        <audio ref={audioRef} controls src={message.audioUrl} style={{ width: "100%", height: 30 }} />
-      </div>
-    );
-  }
-
-  return <span className="muted">{t("语音附件不可用")}</span>;}
+  if (!message.audioUrl) return <span className="muted">{t("语音附件不可用")}</span>;
+  return (
+    <div className="im-voice-player">
+      <audio controls src={message.audioUrl} style={{ width: "100%", height: 30 }} />
+    </div>
+  );
+}
 
 export function SocialChatVoicePanel({
   open,
@@ -297,26 +254,12 @@ export function SocialChatVoicePanel({
   );
 
   const handleSendStickerPack = (pack: ExpressionPackItem) => {
-    const text = `${pack.emoji} [${pack.name}]`;
     if (channel === "im") {
-      setImThreads((prev) =>
-        prev.map((t) =>
-          t.id === activeImThread.id
-            ? {
-                ...t,
-                lastTime: "刚刚",
-                unreadCount: 0,
-                messages: [
-                  ...t.messages,
-                  { id: `im-${Date.now().toString(36)}`, sender: "我", isSelf: true, text, time: "刚刚", attachmentType: "text" },
-                ],
-              }
-            : t,
-        ),
-      );
-    } else {
-      appendMessage({ channel: "local", sender: "我", isSelf: true, text });
+      onNotice?.("私信服务尚未接入，表情未发送。");
+      return;
     }
+    const text = pack.emoji + " [" + pack.name + "]";
+    appendMessage({ channel: "local", sender: "我", isSelf: true, text });
     onSendExpressionPack?.(pack);
     setShowStickerPicker(false);
   };
@@ -327,26 +270,7 @@ export function SocialChatVoicePanel({
       if (!clean) return;
 
       if (channel === "im") {
-        if (!activeImThread) {
-          onNotice?.("当前没有可用的私信会话，消息未发送。");
-          return;
-        }
-        setImThreads((prev) =>
-          prev.map((t) =>
-            t.id === activeImThread.id
-              ? {
-                  ...t,
-                  lastTime: "刚刚",
-                  unreadCount: 0,
-                  messages: [
-                    ...t.messages,
-                    { id: `im-${Date.now().toString(36)}`, sender: "我", isSelf: true, text: clean, time: "刚刚", attachmentType: "text" },
-                  ],
-                }
-              : t,
-          ),
-        );
-        if (!textOverride) setDraft("");
+        onNotice?.("私信服务尚未接入，消息未发送。");
         return;
       }
 
