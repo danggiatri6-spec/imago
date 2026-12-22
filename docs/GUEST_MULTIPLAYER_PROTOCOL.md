@@ -72,14 +72,16 @@ Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 by
 3. Set API `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin, including scheme and hostname, with no trailing slash.
 4. Set frontend build variable `VITE_API_BASE_URL` to the API origin. If omitted, the viewer falls back to `https://api.inrealm.cc`.
 5. Configure edge/WAF rate limits for `/api/v1/rooms/*/stream`, `/sync`, and `/messages` before public anonymous access. The in-process SSE cap is a global per-process safety ceiling, not a per-IP abuse control; guest UUIDs are client supplied and can be rotated by an attacker.
-6. Verify the three endpoints using two independent browsers before scaling the test to ten.
+6. Verify the room endpoints with three independent browser profiles/devices before scaling the test to ten.
 
 ## Ten-guest smoke test
 
-- Open the same world and space tier in ten independent browser profiles/devices.
+- First open the same world and space tier in three independent browser profiles/devices; verify each guest sees exactly the other two and never itself.
+- Open a fourth client in a different world/room key; verify it sees none of the first three.
+- Then scale to ten independent browser profiles/devices.
 - Confirm each browser establishes an EventSource connection to `/stream`.
 - Confirm each browser sends `/sync` at approximately 4 Hz and receives the other nine guest IDs in snapshots.
-- Walk and turn each avatar; confirm position and yaw update in the other sessions.
+- Walk and turn each avatar; confirm position and yaw update in the other sessions. Stop while facing a non-default direction; the remote avatar must retain that heading.
 - Send a unique local and group chat message from each guest; confirm delivery to the other sessions within two seconds.
 - Close one browser; confirm its peer disappears after the 20-second presence lease.
 - Repeat after an API restart to verify snapshots recover from PostgreSQL.
