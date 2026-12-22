@@ -218,7 +218,8 @@ export function UltraWaterSimViewer({ title, onBack }: UltraWaterSimViewerProps)
   const [sunElev, setSunElev] = useState(26);
   const [fpsText, setFpsText] = useState("启动中…");
   const [avatarStateText, setAvatarStateText] = useState("🏖️ 岸边漫步");
-  const [menuVisible, setMenuVisible] = useState(true);
+  // Hidden until the user presses/long-presses the scene; never auto-pop on load.
+  const [menuVisible, setMenuVisible] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
 
   const menuVisibleRef = useRef(menuVisible);

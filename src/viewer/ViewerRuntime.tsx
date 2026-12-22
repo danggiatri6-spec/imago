@@ -641,7 +641,9 @@ export function ViewerRuntime({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [creatorPanelOpen, setCreatorPanelOpen] = useState(false);
   const [landOwnerCreatorModeActive, setLandOwnerCreatorModeActive] = useState(false);
-  const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode) && Boolean(sessionUserId));
+  // No menu/floater may open without an explicit user action. Creator mode and
+  // sign-in only grant permission; the user opens the Build window from the menu.
+  const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(false);
   const [uploadRequest, setUploadRequest] = useState(0);
   const [inventoryRequest, setInventoryRequest] = useState(0);
   const [pbrEditRequest, setPbrEditRequest] = useState(0);
