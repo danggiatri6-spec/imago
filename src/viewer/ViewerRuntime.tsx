@@ -2402,7 +2402,7 @@ export function ViewerRuntime({
       if (!cancelled && Object.keys(resolvedTextures).length) applyResolvedSlSkinTextureAssets(resolvedTextures);
     })();
     return () => { cancelled = true; };
-  }, [platformAvatarAssetUrl]);
+  }, [platformAvatarAssetUrl, vrmUrl]);
 
   const handleApplyPlatformShapeAsset = useCallback(async (assetId: string, label: string) => {
     try {
