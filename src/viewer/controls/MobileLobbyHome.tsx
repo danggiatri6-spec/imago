@@ -221,14 +221,6 @@ export function MobileLobbyHome({
               <button
                 type="button"
                 className="vrc-lobby-list-card"
-                onClick={() => onPlayEnterWorld("town", "chat")}
-              >
-                <strong>{L("💬 进入海滨城镇同场聊天", "💬 Join Harbor Town Chat")}</strong>
-                <small>{L("支持语音连麦、表情包与按住做表情", "Supports voice chat, stickers, and hold-to-emote")}</small>
-              </button>
-              <button
-                type="button"
-                className="vrc-lobby-list-card"
                 onClick={() => onPlayEnterWorld(undefined, "space")}
               >
                 <strong>{L("🛡️ 房间人群与安全盾设置", "🛡️ Nearby People & Safety Shield")}</strong>
