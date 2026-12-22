@@ -75,6 +75,7 @@ export interface SlCameraControllerProps {
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  equippedRiggedWearableAssetIds?: string[];
   hiddenVrmMeshIds?: string[];
   manualGesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -188,6 +189,7 @@ export function SlCameraController({
   baseOutfitEquipped = true,
   accessories = [],
   equippedMakehumanIds = [],
+  equippedRiggedWearableAssetIds = [],
   hiddenVrmMeshIds = [],
   manualGesture,
   expression,
@@ -1480,6 +1482,7 @@ export function SlCameraController({
             baseOutfitEquipped={baseOutfitEquipped}
             accessories={accessories}
             equippedMakehumanIds={equippedMakehumanIds}
+            equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             gesture={activeGesture}
             expression={expression}
