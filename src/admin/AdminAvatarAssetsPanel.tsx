@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { inspectRiggedWearable, type RiggedWearableReport } from "../viewer/avatar/riggedWearableImport";
+import { readImSkinPackage } from "../viewer/avatar/imSkinPackage";
 
 type AssetType = "avatar" | "shape" | "skin" | "clothing" | "accessory" | "texture";
 interface AvatarAsset {
@@ -63,12 +64,21 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
     if(!next)return;
     if(type==="shape"&&next.name.toLowerCase().endsWith(".shape.json")){
       try{
-        const preset=JSON.parse(await next.text()) as {format?:string;version?:number;params?:Record<string,unknown>};
+        const preset=JSON.parse(await next.text()) as {format?:string;version?:number;params?:Record<string,unknown>;name?:string};
         if(preset.format!=="inrealm-sl-shape"||preset.version!==3||!preset.params||typeof preset.params!=="object")throw new Error("Shape 文件必须是 Imago SL Shape v3 参数预设。");
         if(sequence!==rigInspectionSequence.current)return;
         setCompatibility(JSON.stringify({bodyStandard:"sl-bento",shapeFormat:preset.format,shapeVersion:preset.version},null,2));
         setMetadata(JSON.stringify({shapeName:typeof preset.name==="string"?preset.name:next.name,applyMode:"sl-shape-parameters"},null,2));
       }catch(error){setError(error instanceof Error?error.message:"Shape 参数文件无法读取。");setFile(null);}
+      return;
+    }
+    if(type==="skin"){
+      try{
+        const parsed=await readImSkinPackage(next);
+        if(sequence!==rigInspectionSequence.current)return;
+        setCompatibility(JSON.stringify({bodyStandard:parsed.manifest.bodyCompatibility.standard,uvStandard:parsed.manifest.bodyCompatibility.uvStandard,uvPolicy:parsed.manifest.bodyCompatibility.policy},null,2));
+        setMetadata(JSON.stringify({skinManifestVersion:parsed.manifest.version,textureWidth:parsed.manifest.texture.width,textureHeight:parsed.manifest.texture.height},null,2));
+      }catch(error){setError(error instanceof Error?error.message:"Skin 包检查失败。");setFile(null);}
       return;
     }
     if(type!=="clothing")return;
