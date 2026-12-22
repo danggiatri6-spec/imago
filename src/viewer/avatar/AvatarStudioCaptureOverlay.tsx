@@ -47,6 +47,8 @@ export interface AvatarStudioCaptureOverlayProps {
   onApplyPlatformNativeSkinAsset?: (id: string, label: string) => void | Promise<void>;
   equippedRiggedWearableAssetIds?: string[];
   onToggleRiggedWearableAsset?: (id: string) => void;
+  equippedPlatformAccessoryAssetIds?: string[];
+  onTogglePlatformAccessoryAsset?: (id: string) => void;
   mirrorMode: MirrorQualityMode;
   onToggleMirror: () => void;
   studioLighting: StudioLightingSettings;
@@ -80,6 +82,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [builtInAvatars, setBuiltInAvatars] = useState<Array<{id:string;name:string;format:string;metadata:Record<string,unknown>}>>([]);
   const [builtInAvatarError, setBuiltInAvatarError] = useState("");
   const [builtInClothing, setBuiltInClothing] = useState<Array<{id:string;name:string;format:string;compatibility:Record<string,unknown>}>>([]);
+  const [builtInAccessories, setBuiltInAccessories] = useState<Array<{id:string;name:string;format:string;metadata:Record<string,unknown>;compatibility:Record<string,unknown>}>>([]);
   const [builtInShapes, setBuiltInShapes] = useState<Array<{id:string;name:string;format:string}>>([]);
   const [builtInSkins, setBuiltInSkins] = useState<Array<{id:string;name:string;format:string;compatibility:Record<string,unknown>}>>([]);
   const [builtInTextures, setBuiltInTextures] = useState<Array<{id:string;name:string;format:string}>>([]);
@@ -99,14 +102,15 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     if (!props.open) return;
     let cancelled=false;
     const apiBase=((import.meta.env.VITE_API_BASE_URL as string|undefined)??"").replace(/\/+$/, "");
-    void Promise.all(["avatar","clothing","shape","skin","texture"].map(type =>
+    void Promise.all(["avatar","clothing","accessory","shape","skin","texture"].map(type =>
       fetch(apiBase+"/api/avatar-assets?type="+type,{credentials:"include"})
     )).then(async responses=>{
       if(responses.some(response=>!response.ok))throw new Error("无法完整读取平台 Avatar 默认资产目录。");
-      const [avatarResult,clothingResult,shapeResult,skinResult,textureResult]=await Promise.all(responses.map(response=>response.json())) as Array<{assets?:Array<Record<string,unknown>>}>;
+      const [avatarResult,clothingResult,accessoryResult,shapeResult,skinResult,textureResult]=await Promise.all(responses.map(response=>response.json())) as Array<{assets?:Array<Record<string,unknown>>}>;
       if(cancelled)return;
       setBuiltInAvatars((avatarResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format),metadata:(asset.metadata??{}) as Record<string,unknown>})));
       setBuiltInClothing((clothingResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format),compatibility:(asset.compatibility??{}) as Record<string,unknown>})));
+      setBuiltInAccessories((accessoryResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format),metadata:(asset.metadata??{}) as Record<string,unknown>,compatibility:(asset.compatibility??{}) as Record<string,unknown>})));
       setBuiltInShapes((shapeResult.assets??[]).filter(asset=>asset.format==="shape").map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format)})));
       setBuiltInSkins((skinResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format),compatibility:(asset.compatibility??{}) as Record<string,unknown>})));
       setBuiltInTextures((textureResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format)})));
@@ -291,6 +295,26 @@ if (!props.open) return null;
               </button>;
             })}
             {builtInClothing.length===0&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布 Rigged Clothing。</p>}
+          </div>
+        </div>
+
+        <div style={{ ...panelStyle, marginBottom: 14 }}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            <div><h3 style={{margin:"0 0 4px",fontSize:15}}>平台 Accessory · SL Bento 附着点</h3><p style={{margin:0,color:"#94a3b8",fontSize:11}}>发布的 GLB/VRM 配件按资产 metadata.attachmentPoint 附着到头部、胸部、骨盆、左右手或左右脚；未指定时默认胸部。</p></div>
+            <span style={{fontSize:10,color:"#94a3b8"}}>{builtInAccessories.length} 件</span>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:7,marginTop:10}}>
+            {builtInAccessories.map(asset=>{
+              const point=String(asset.metadata.attachmentPoint??asset.compatibility.attachmentPoint??"chest").toLowerCase();
+              const valid=["head","chest","pelvis","left_hand","right_hand","left_foot","right_foot"].includes(point);
+              const equipped=(props.equippedPlatformAccessoryAssetIds??[]).includes(asset.id);
+              return <button key={asset.id} type="button" disabled={!valid||!props.onTogglePlatformAccessoryAsset} onClick={()=>props.onTogglePlatformAccessoryAsset?.(asset.id)} style={{textAlign:"left",padding:"10px 12px",borderRadius:8,border:equipped?"1px solid #60a5fa":"1px solid rgba(255,255,255,.14)",background:equipped?"rgba(37,99,235,.2)":"rgba(255,255,255,.035)",color:"#f8fafc",cursor:valid?"pointer":"not-allowed",opacity:valid?1:.58}}>
+                <strong style={{display:"block",fontSize:12}}>{asset.name}</strong>
+                <span style={{display:"block",fontSize:10,color:"#94a3b8",marginTop:4}}>{asset.format.toUpperCase()} · {point}</span>
+                <span style={{display:"block",fontSize:10,color:valid?"#86efac":"#fcd34d",marginTop:6}}>{valid?(equipped?"点击卸下":"点击附着"):"不支持的附着点"}</span>
+              </button>;
+            })}
+            {builtInAccessories.length===0&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布平台 Accessory。</p>}
           </div>
         </div>
 
