@@ -153,8 +153,9 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) revokeSessions(w http.ResponseWriter, r *http.Request) {
 	if !requireAdmin(w,r) { return }
+	actor, _ := auth.UserFromContext(r.Context())
+	if !h.canModifyTargetBy(w, r, h.isSuperAdminEmail(actor.Email)) { return }
 	id := r.PathValue("id")
-	if !isUUID(id) { fail(w,404,"user not found"); return }
 	tag, err := h.DB.Exec(r.Context(),"UPDATE imago_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",id)
 	if err != nil { fail(w,500,"could not revoke sessions"); return }
 	writeJSON(w,200,map[string]int64{"revoked":tag.RowsAffected()})
@@ -164,8 +165,9 @@ func (h *Handler) revokeSessions(w http.ResponseWriter, r *http.Request) {
 // and prices are undecided: an Admin can extend trial or paid access for a Creator.
 func (h *Handler) grantEntitlement(w http.ResponseWriter, r *http.Request) {
 	if !requireAdmin(w, r) { return }
+	actor, _ := auth.UserFromContext(r.Context())
+	if !h.canModifyTargetBy(w, r, h.isSuperAdminEmail(actor.Email)) { return }
 	id := r.PathValue("id")
-	if !isUUID(id) { fail(w, 404, "user not found"); return }
 	var in struct {
 		Days *int   `json:"days"`
 		Mode string `json:"mode"`
@@ -216,6 +218,26 @@ func validateEntitlementGrant(days *int, mode string) (int, string, string) {
 	if m != "paid" && m != "trial" { return 0, "", "mode must be paid or trial" }
 	if days == nil || *days < 1 || *days > 3660 { return 0, "", "days must be between 1 and 3660" }
 	return *days, m, ""
+}
+
+// canModifyTargetBy applies the same admin hierarchy check as updateUser to
+// every account-scoped mutation (session revocation, entitlement grants).
+// Super admins are never valid targets, and a regular admin may not act on
+// another admin account. Without this, requireAdmin alone would let any admin
+// revoke a super admin's sessions or rewrite an admin-controlled account.
+// It writes the error response itself and reports whether the caller may go on.
+func (h *Handler) canModifyTargetBy(w http.ResponseWriter, r *http.Request, actorIsSuperAdmin bool) bool {
+	id := r.PathValue("id")
+	if !isUUID(id) { fail(w, 404, "user not found"); return false }
+	var role, email string
+	err := h.DB.QueryRow(r.Context(), "SELECT account_role, email FROM imago_users WHERE id=$1", id).Scan(&role, &email)
+	if errors.Is(err, pgx.ErrNoRows) { fail(w, 404, "user not found"); return false }
+	if err != nil { fail(w, 500, "could not load user"); return false }
+	if !canModifyAccountBy(actorIsSuperAdmin, role, h.isSuperAdminEmail(email)) {
+		fail(w, 403, "this account cannot be modified here")
+		return false
+	}
+	return true
 }
 
 func requireAdmin(w http.ResponseWriter, r *http.Request) bool {
