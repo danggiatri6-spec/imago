@@ -63,6 +63,8 @@ export interface ObjectEditPanelProps {
   onCreateSlPrim?: (shape: SlPrimShape) => void;
   onCreateSketchPrism?: (width: number, depth: number, height: number) => void;
   sketchDrawActive?: boolean;
+  sketchShape?: "rectangle" | "circle";
+  onSketchShapeChange?: (shape: "rectangle" | "circle") => void;
   onToggleSketchDraw?: () => void;
   onSketchHeightChange?: (height: number) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
@@ -167,6 +169,8 @@ export function ObjectEditPanel({
   onCreateSlPrim,
   onCreateSketchPrism,
   sketchDrawActive = false,
+  sketchShape = "rectangle",
+  onSketchShapeChange,
   onToggleSketchDraw,
   onSketchHeightChange,
   onCreateLightObject,
@@ -954,6 +958,27 @@ export function ObjectEditPanel({
                 <div style={{ fontSize: 10, color: "#bfdbfe", fontWeight: 700, marginBottom: 5 }}>
                   Sketch · 矩形轮廓 + Push/Pull
                 </div>
+                {onSketchShapeChange && (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5, marginBottom: 6 }}>
+                    {([
+                      ["rectangle", "▱ 矩形"],
+                      ["circle", "○ 圆形"],
+                    ] as const).map(([shape, label]) => (
+                      <button
+                        key={shape}
+                        type="button"
+                        style={{
+                          ...SL_BTN_STYLE,
+                          background: sketchShape === shape ? "#075985" : "#353b45",
+                          borderColor: sketchShape === shape ? "#38bdf8" : "#4b5563",
+                        }}
+                        onClick={() => onSketchShapeChange(shape)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 }}>
                   {([
                     ["宽度", sketchWidth, setSketchWidth],
@@ -1008,11 +1033,11 @@ export function ObjectEditPanel({
                     style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 5, background: sketchDrawActive ? "#075985" : "#353b45", borderColor: sketchDrawActive ? "#38bdf8" : "#4b5563" }}
                     onClick={onToggleSketchDraw}
                   >
-                    {sketchDrawActive ? "✓ 正在视口绘制矩形 · Esc 取消" : "✎ 在场景中拖动画矩形"}
+                    {sketchDrawActive ? "✓ 正在视口绘制矩形 · Esc 取消" : "✎ 在场景中拖动画{sketchShape === "circle" ? "圆形" : "矩形"}"}
                   </button>
                 )}
                 <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
-                  拖动画出矩形轮廓后，按设定高度自动 Push/Pull 成实体。
+                  从中心拖动绘制圆形，或从角点拖动绘制矩形；完成后按设定高度自动 Push/Pull。
                 </div>
               </div>
             )}
