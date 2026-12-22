@@ -1,4 +1,6 @@
 import { t } from "../../i18n";
+import { getRoomGuestId, postRoomChatMessage } from "../multiplayer/roomSyncClient";
+import { getApiBaseUrl } from "../../services/worldApi";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "./voiceActivityGate";
 import { BUILTIN_EXPRESSION_PACKS, type ExpressionPackItem } from "../avatar/expressionPackLibrary";
@@ -32,6 +34,8 @@ export interface SocialChatVoicePanelProps {
   pureChatMode?: boolean;
   onTogglePureChatMode?: () => void;
   spaceLabel: string;
+  roomName: string;
+  selfDisplayName: string;
   chatTargets?: Array<{ id: string; name: string; kind: "avatar" | "furniture" }>;
   onClose: () => void;
   onLiveSubtitleChange?: (subtitle: string | null) => void;
@@ -78,6 +82,8 @@ export function SocialChatVoicePanel({
   pureChatMode = false,
   onTogglePureChatMode,
   spaceLabel,
+  roomName,
+  selfDisplayName,
   chatTargets = [],
   onClose,
   onLiveSubtitleChange,
@@ -94,7 +100,7 @@ export function SocialChatVoicePanel({
   acceptedFriends,
 }: SocialChatVoicePanelProps) {
   const [channel, setChannel] = useState<ChatChannelId>("local");
-  const [messages, setMessages] = useState<SocialChatMessage[]>(INITIAL_MESSAGES);
+  const [messages, setMessages] = useState<SocialChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [showMentionMenu, setShowMentionMenu] = useState(false);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
@@ -103,6 +109,26 @@ export function SocialChatVoicePanel({
   const [voiceScope, setVoiceScope] = useState<SpatialVoiceScope>("nearby");
   const [chatboxCfg, setChatboxCfg] = useState<ChatboxDisplayConfig>(DEFAULT_CHATBOX_CONFIG);
   const [imThreads, setImThreads] = useState<ImThread[]>(INITIAL_IM_THREADS);
+
+  useEffect(() => {
+    const onRoomMessage = (event: Event) => {
+      const detail = (event as CustomEvent<{ id: string; userId: string; displayName: string; channel: "local" | "group"; text: string; createdAt: string }>).detail;
+      if (!detail || !detail.id || !detail.text || detail.userId === getRoomGuestId()) return;
+      setMessages((prev) => {
+        if (prev.some((message) => message.id === detail.id)) return prev;
+        return [...prev.slice(-59), {
+          id: detail.id,
+          channel: detail.channel,
+          sender: detail.displayName,
+          isSelf: false,
+          text: detail.text,
+          time: nowTimeStr(),
+        }];
+      });
+    };
+    window.addEventListener("inrealm:room-chat-message", onRoomMessage);
+    return () => window.removeEventListener("inrealm:room-chat-message", onRoomMessage);
+  }, []);
 
   useEffect(() => {
     if (!acceptedFriends || acceptedFriends.length === 0) return;
@@ -245,31 +271,27 @@ export function SocialChatVoicePanel({
         return;
       }
 
+      const roomChannel = channel === "group" ? "group" : "local";
       appendMessage({
-        channel: "local",
+        channel: roomChannel,
         sender: "我",
         isSelf: true,
-        text: clean.slice(0, 144),
+        text: clean.slice(0, 500),
       });
+      void postRoomChatMessage({
+        roomName,
+        userId: getRoomGuestId(),
+        displayName: selfDisplayName || "访客",
+        text: clean.slice(0, 500),
+        channel: roomChannel,
+        apiBaseUrl: getApiBaseUrl(),
+      }).catch(() => onNotice?.("聊天消息发送失败，请检查网络连接后重试。"));
       if (!textOverride) {
         setDraft("");
         setShowMentionMenu(false);
       }
-
-      if (clean.includes("你好") || clean.includes("大家好") || clean.includes("合影")) {
-        window.setTimeout(() => {
-          appendMessage({
-            channel: "local",
-            sender: "Seed-san",
-            isSelf: false,
-            text: clean.includes("合影")
-              ? "好呀！我站好姿势啦，点击「拍照」就可以拍哦 ✨"
-              : `你好呀！欢迎在 ${spaceLabel} 一起聊天～`,
-          });
-        }, 700);
-      }
     },
-    [draft, channel, activeImThread.id, appendMessage, spaceLabel],
+    [draft, channel, activeImThread.id, appendMessage, roomName, selfDisplayName, onNotice],
   );
 
   const stopVoiceMic = useCallback(() => {
