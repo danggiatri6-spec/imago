@@ -40,7 +40,7 @@ describe("viewer bounds and collision adapter", () => {
     const resolved = resolvePlayerMovement(
       { x: 0, y: 1.7, z: 3 },
       { x: 0, y: 1.7, z: 0.2 },
-      DEFAULT_DEMO_SCENE.primitives,
+      TEST_PRIMITIVES,
     );
     expect(resolved.z).toBeGreaterThanOrEqual(1.29);
   });
@@ -48,13 +48,13 @@ describe("viewer bounds and collision adapter", () => {
   it("detects nearest interactive primitive within radius", () => {
     const hit = findNearestInteractivePrimitive(
       { x: 0.5, y: 1.7, z: 2.2 },
-      DEFAULT_DEMO_SCENE.primitives,
+      TEST_PRIMITIVES,
     );
     expect(hit?.id).toBe("test-block");
 
     const miss = findNearestInteractivePrimitive(
       { x: 14, y: 1.7, z: 14 },
-      DEFAULT_DEMO_SCENE.primitives,
+      TEST_PRIMITIVES,
     );
     expect(miss).toBeNull();
   });
