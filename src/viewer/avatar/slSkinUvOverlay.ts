@@ -92,3 +92,111 @@ export function moveSlSkinUvOverlayLayer<T extends { assetId: string }>(layers: 
   [next[index], next[target]] = [next[target], next[index]];
   return next;
 }
+
+
+/**
+ * Adds Imago's independent secondary UV attribute without mutating the
+ * original SL UV0. Prefer a source-provided UV1; otherwise seed UV1 from UV0
+ * so existing SL avatar assets remain visually unchanged until local overlays
+ * are authored against a dedicated secondary layout.
+ */
+export function ensureSlSkinUv1Attribute(geometry: THREE.BufferGeometry): boolean {
+  if (geometry.getAttribute("imagoUv1")) return true;
+  const source = geometry.getAttribute("uv1") ?? geometry.getAttribute("uv");
+  if (!source || source.itemSize < 2) return false;
+  geometry.setAttribute("imagoUv1", source.clone());
+  return true;
+}
+
+/** Creates a transparent UV1 atlas containing only the ordered overlay layers. */
+export async function createSlSkinUvOverlayTexture(
+  sourceLayers: readonly SlSkinUvOverlayLayer[],
+): Promise<THREE.CanvasTexture | null> {
+  const layers = normalizeSlSkinUvOverlayLayers(sourceLayers);
+  if (layers.length === 0) return null;
+  const images = await Promise.all(layers.map(async (layer) => {
+    const url = layer.url?.trim() || await resolveSlSkinUvOverlayUrl(layer.assetId);
+    if (!url) throw new Error(`Skin UV overlay asset ${layer.assetId} is unavailable on this device.`);
+    return loadImage(url);
+  }));
+  const first = images[0];
+  if (!first) return null;
+  const width = first.naturalWidth || first.width;
+  const height = first.naturalHeight || first.height;
+  if (!width || !height) throw new Error("Skin UV overlay atlas has invalid dimensions.");
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas 2D is unavailable for Skin UV overlay compositing.");
+  layers.forEach((layer, index) => {
+    const image = images[index];
+    if (!image) return;
+    const imageWidth = image.naturalWidth || image.width;
+    const imageHeight = image.naturalHeight || image.height;
+    if (imageWidth !== width || imageHeight !== height) {
+      throw new Error(`Skin UV overlay ${layer.assetId} must match the UV1 atlas dimensions (${width}x${height}).`);
+    }
+    context.globalAlpha = layer.opacity ?? 1;
+    context.globalCompositeOperation = layer.blendMode ?? "source-over";
+    context.drawImage(image, 0, 0, width, height);
+  });
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = "source-over";
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Injects an independent UV1 overlay pass while leaving the material's UV0 map intact. */
+export function applySlSkinUv1OverlayShader(
+  material: THREE.MeshStandardMaterial,
+  texture: THREE.Texture | null,
+  opacity = 1,
+): void {
+  const original = material.userData.imagoSkinUv1Original as {
+    onBeforeCompile: THREE.Material["onBeforeCompile"];
+    customProgramCacheKey: THREE.Material["customProgramCacheKey"];
+  } | undefined;
+  if (!texture) {
+    if (original) {
+      material.onBeforeCompile = original.onBeforeCompile;
+      material.customProgramCacheKey = original.customProgramCacheKey;
+      delete material.userData.imagoSkinUv1Original;
+      material.needsUpdate = true;
+    }
+    return;
+  }
+  if (!original) {
+    material.userData.imagoSkinUv1Original = {
+      onBeforeCompile: material.onBeforeCompile,
+      customProgramCacheKey: material.customProgramCacheKey,
+    };
+  }
+  const baseOnBeforeCompile = original?.onBeforeCompile ?? material.onBeforeCompile;
+  const baseProgramKey = original?.customProgramCacheKey ?? material.customProgramCacheKey;
+  material.onBeforeCompile = function (shader, renderer) {
+    baseOnBeforeCompile.call(this, shader, renderer);
+    shader.uniforms.imagoSkinUv1Overlay = { value: texture };
+    shader.uniforms.imagoSkinUv1Opacity = { value: opacity };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\\nattribute vec2 imagoUv1;\\nvarying vec2 vImagoSkinUv1;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\\nvImagoSkinUv1 = imagoUv1;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\\nuniform sampler2D imagoSkinUv1Overlay;\\nuniform float imagoSkinUv1Opacity;\\nvarying vec2 vImagoSkinUv1;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+#ifdef USE_MAP
+  vec4 imagoSkinOverlaySample = texture2D(imagoSkinUv1Overlay, vImagoSkinUv1);
+  float imagoSkinOverlayAlpha = clamp(imagoSkinOverlaySample.a * imagoSkinUv1Opacity, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, imagoSkinOverlaySample.rgb, imagoSkinOverlayAlpha);
+#else
+  vec4 imagoSkinOverlaySample = texture2D(imagoSkinUv1Overlay, vImagoSkinUv1);
+  float imagoSkinOverlayAlpha = clamp(imagoSkinOverlaySample.a * imagoSkinUv1Opacity, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, imagoSkinOverlaySample.rgb, imagoSkinOverlayAlpha);
+#endif`);
+  };
+  material.customProgramCacheKey = () => `${baseProgramKey.call(material)}|imago-skin-uv1-overlay`;
+  material.needsUpdate = true;
+}
