@@ -69,6 +69,8 @@ export interface ObjectEditPanelProps {
   onSketchHeightChange?: (height: number) => void;
   sketchOffset?: number;
   onSketchOffsetChange?: (offset: number) => void;
+  meshEditMode?: "object" | "vertex" | "edge" | "face";
+  onMeshEditModeChange?: (mode: "object" | "vertex" | "edge" | "face") => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -177,6 +179,8 @@ export function ObjectEditPanel({
   onSketchHeightChange,
   sketchOffset = 0,
   onSketchOffsetChange,
+  meshEditMode = "object",
+  onMeshEditModeChange,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -955,6 +959,17 @@ export function ObjectEditPanel({
                     {lt.icon} {lt.label}
                   </button>
                 ))}
+              </div>
+            )}
+            {onMeshEditModeChange && (
+              <div style={{ marginTop: 8, padding: 7, border: "1px solid #64748b", borderRadius: 4, background: "#202b38" }}>
+                <div style={{ color: "#cbd5e1", fontSize: 10, fontWeight: 700, marginBottom: 5 }}>网格拓扑选择 · Vertex / Edge / Face</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
+                  {([["object", "物体"], ["vertex", "顶点"], ["edge", "边"], ["face", "面"]] as const).map(([mode, label]) => (
+                    <button key={mode} type="button" style={{ ...SL_BTN_STYLE, background: meshEditMode === mode ? "#075985" : "#353b45", borderColor: meshEditMode === mode ? "#38bdf8" : "#4b5563" }} onClick={() => onMeshEditModeChange(mode)}>{label}</button>
+                  ))}
+                </div>
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>选择模式只定位网格元素；当前尚未提供顶点/边/面的移动、挤出或倒角操作。切回“物体”恢复普通对象选择。</div>
               </div>
             )}
             {onCreateSketchPrism && (
