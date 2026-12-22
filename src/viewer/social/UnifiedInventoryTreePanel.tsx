@@ -206,7 +206,7 @@ export function UnifiedInventoryTreePanel({
 
   useEffect(() => {
     void refresh();
-    void loadCloudOutfits().then(setSavedOutfits).catch(() => {
+    void loadCloudOutfits().then((remote) => setSavedOutfits((local) => [ ...remote, ...local.filter((item) => !remote.some((cloud) => cloud.id === item.id)) ])).catch(() => {
       setOutfitNotice(t("云端衣橱暂不可用；当前显示本机保存的穿搭。"));
     });
   }, [refresh]);
@@ -1026,7 +1026,7 @@ export function UnifiedInventoryTreePanel({
                       <button
                         type="button"
                         style={FS_BTN}
-                        onClick={() => { void deleteCloudOutfit(preset.id).then(() => { setSavedOutfits((current) => current.filter((item) => item.id !== preset.id)); setOutfitNotice(isZh ? "已从云端衣橱删除。" : "Deleted from cloud wardrobe."); }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Delete failed.")); }}
+                        onClick={() => { if (preset.id.startsWith("outfit-")) { setSavedOutfits(deleteOutfitPreset(preset.id)); setOutfitNotice(isZh ? "已删除本机穿搭。" : "Deleted local outfit."); return; } void deleteCloudOutfit(preset.id).then(() => { setSavedOutfits((current) => current.filter((item) => item.id !== preset.id)); setOutfitNotice(isZh ? "已从云端衣橱删除。" : "Deleted from cloud wardrobe."); }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Delete failed.")); }}
                         aria-label={isZh ? "删除穿搭" : "Delete outfit"}
                       >
                         ✕
