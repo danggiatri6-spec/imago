@@ -940,51 +940,47 @@ export function VrmAvatar({
       return;
     }
     let cancelled = false;
+    const staged = new THREE.Group();
+    staged.name = "StagedPlatformRiggedWearables";
     const mounted: THREE.Object3D[] = [];
-    const failures: string[] = [];
     const loader = new GLTFLoader();
     const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 
-    onWearableStatus?.("loading", `正在加载 ${assetIds.length} 件平台服装…`);
+    onWearableStatus?.("loading", `正在准备 ${assetIds.length} 件平台服装…`);
     void (async () => {
-      for (const assetId of assetIds) {
-        try {
+      try {
+        for (const assetId of assetIds) {
           const response = await fetch(apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file", { credentials: "include" });
-          if (!response.ok) throw new Error(`下载失败（HTTP ${response.status}）。`);
+          if (!response.ok) throw new Error(`${assetId}: 下载失败（HTTP ${response.status}）。`);
           const buffer = await response.arrayBuffer();
           const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
           if (cancelled) {
             disposeRiggedWearableScene(gltf.scene);
             return;
           }
-          rig.root.add(gltf.scene);
+          staged.add(gltf.scene);
           try {
             bindSlBentoWearableScene(gltf.scene, rig.slBones);
             mounted.push(gltf.scene);
           } catch (error) {
-            rig.root.remove(gltf.scene);
-            disposeRiggedWearableScene(gltf.scene);
-            throw error;
+            throw new Error(`${assetId}: ${error instanceof Error ? error.message : String(error)}`);
           }
-        } catch (error) {
-          if (cancelled) return;
-          failures.push(`${assetId}: ${error instanceof Error ? error.message : String(error)}`);
         }
-      }
-      if (cancelled) return;
-      if (failures.length > 0) {
-        onWearableStatus?.("failed", `有 ${failures.length}/${assetIds.length} 件服装未能穿戴：${failures.join("；")}`);
-      } else {
-        onWearableStatus?.("loaded", `已穿戴 ${mounted.length} 件平台服装。`);
+        if (cancelled) return;
+        // Commit only after every garment has parsed and bound successfully.
+        rig.root.add(staged);
+        onWearableStatus?.("loaded", `已原子穿戴 ${mounted.length} 件平台服装。`);
+      } catch (error) {
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
+        if (!cancelled) onWearableStatus?.("failed", `平台服装未更改：${error instanceof Error ? error.message : String(error)}`);
       }
     })();
 
     return () => {
       cancelled = true;
-      for (const scene of mounted) {
-        scene.parent?.remove(scene);
-        disposeRiggedWearableScene(scene);
-      }
+      staged.parent?.remove(staged);
+      disposeRiggedWearableScene(staged);
     };
   }, [ruthMaxRig, riggedWearableAssetKey, useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
 
@@ -1003,8 +999,9 @@ export function VrmAvatar({
       return;
     }
     let cancelled = false;
-    const mounted: THREE.Object3D[] = [];
-    const failures: string[] = [];
+    const staged = new THREE.Group();
+    staged.name = "StagedPlatformAccessories";
+    const pending: Array<{ object: THREE.Group; anchor: THREE.Object3D }> = [];
     const loader = new GLTFLoader();
     const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
     const anchors: Record<string, THREE.Object3D | null> = {
@@ -1016,65 +1013,58 @@ export function VrmAvatar({
       left_foot: rig.anchors.leftFoot,
       right_foot: rig.anchors.rightFoot,
     };
-    onWearableStatus?.("loading", `正在加载 ${assetIds.length} 件平台附着物…`);
+    onWearableStatus?.("loading", `正在准备 ${assetIds.length} 件平台附着物…`);
     void (async () => {
-      let catalog: Array<{ id: string; metadata?: Record<string, unknown>; compatibility?: Record<string, unknown> }> = [];
       try {
         const response = await fetch(apiBase + "/api/avatar-assets?type=accessory", { credentials: "include" });
         if (!response.ok) throw new Error("无法读取 Accessory 目录。");
         const payload = await response.json() as { assets?: Array<{ id: string; metadata?: Record<string, unknown>; compatibility?: Record<string, unknown> }> };
-        catalog = payload.assets ?? [];
-      } catch (error) {
-        failures.push(error instanceof Error ? error.message : String(error));
-      }
-      for (const assetId of assetIds) {
-        try {
+        const catalog = payload.assets ?? [];
+        for (const assetId of assetIds) {
           const record = catalog.find((item) => item.id === assetId);
           const point = String(record?.metadata?.attachmentPoint ?? record?.compatibility?.attachmentPoint ?? "chest").toLowerCase();
           const anchor = anchors[point];
-          if (!anchor) throw new Error(`未知或不可用的附着点：${point}`);
-          const response = await fetch(apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file", { credentials: "include" });
-          if (!response.ok) throw new Error(`下载失败（HTTP ${response.status}）。`);
-          const buffer = await response.arrayBuffer();
+          if (!anchor) throw new Error(`${assetId}: 未知或不可用的附着点：${point}`);
+          const fileResponse = await fetch(apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file", { credentials: "include" });
+          if (!fileResponse.ok) throw new Error(`${assetId}: 下载失败（HTTP ${fileResponse.status}）。`);
+          const buffer = await fileResponse.arrayBuffer();
           const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
-          if (cancelled) { disposeObject3D(gltf.scene); return; }
+          if (cancelled) { disposeRiggedWearableScene(gltf.scene); return; }
           let containsSkinnedMesh = false;
           gltf.scene.traverse((node) => { if ((node as THREE.SkinnedMesh).isSkinnedMesh) containsSkinnedMesh = true; });
           if (containsSkinnedMesh) {
-            disposeObject3D(gltf.scene);
-            throw new Error("Accessory 必须是静态附着模型；带骨骼蒙皮的服装请上传到 Rigged Clothing。");
+            disposeRiggedWearableScene(gltf.scene);
+            throw new Error(`${assetId}: Accessory 必须是静态模型；带骨骼蒙皮的资源请使用 Rigged Clothing。`);
           }
           const transform = platformAccessoryTransforms[assetId] ?? record?.metadata?.attachmentTransform as Record<string, unknown> | undefined;
           const vector3 = (value: unknown, fallback: [number, number, number]): [number, number, number] => {
             if (!Array.isArray(value) || value.length !== 3 || !value.every((n) => typeof n === "number" && Number.isFinite(n))) return fallback;
             return value as [number, number, number];
           };
-          const position = vector3(transform?.position, [0, 0, 0]);
-          const rotation = vector3(transform?.rotation, [0, 0, 0]);
+          gltf.scene.position.set(...vector3(transform?.position, [0, 0, 0]));
+          gltf.scene.rotation.set(...vector3(transform?.rotation, [0, 0, 0]));
           const scale = typeof transform?.scale === "number" && Number.isFinite(transform.scale) ? THREE.MathUtils.clamp(transform.scale, 0.001, 100) : 1;
-          gltf.scene.position.set(...position);
-          gltf.scene.rotation.set(...rotation);
           gltf.scene.scale.setScalar(scale);
           gltf.scene.name = `PlatformAccessory_${assetId}`;
           gltf.scene.userData.platformAccessoryAssetId = assetId;
-          anchor.add(gltf.scene);
-          mounted.push(gltf.scene);
-        } catch (error) {
-          if (cancelled) return;
-          failures.push(`${assetId}: ${error instanceof Error ? error.message : String(error)}`);
+          staged.add(gltf.scene);
+          pending.push({ object: gltf.scene, anchor });
         }
+        if (cancelled) return;
+        // Move all prepared objects to their anchors only after the complete pack validates.
+        for (const item of pending) item.anchor.add(item.object);
+        onWearableStatus?.("loaded", `已原子附着 ${pending.length} 件平台 Accessory。`);
+      } catch (error) {
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
+        if (!cancelled) onWearableStatus?.("failed", `平台附着物未更改：${error instanceof Error ? error.message : String(error)}`);
       }
-      if (cancelled) return;
-      onWearableStatus?.(failures.length ? "failed" : "loaded", failures.length
-        ? `有 ${failures.length}/${assetIds.length} 件附着物未能穿戴：${failures.join("；")}`
-        : `已附着 ${mounted.length} 件平台 Accessory。`);
     })();
     return () => {
       cancelled = true;
-      for (const object of mounted) {
-        object.parent?.remove(object);
-        disposeObject3D(object);
-      }
+      for (const item of pending) item.object.parent?.remove(item.object);
+      staged.parent?.remove(staged);
+      disposeRiggedWearableScene(staged);
     };
   }, [ruthMaxRig, platformAccessoryAssetKey, JSON.stringify(platformAccessoryTransforms), useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
 
