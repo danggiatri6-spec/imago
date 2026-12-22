@@ -265,6 +265,7 @@ import {
   type SpaceTierId,
 } from "./social/SpaceAndSafetyPanel";
 import { ShortcutsModal } from "./ui/ShortcutsModal";
+import { MiniMapFloater } from "./ui/MiniMapFloater";
 
 interface BoundaryState {
   hasError: boolean;
@@ -620,6 +621,9 @@ export function ViewerRuntime({
   const showroomRole = useShowroomSelector((s) => s.role);
   const showroomPerms = useShowroomSelector((s) => s.permissions);
   const ruthMaxVariant = useShowroomSelector((s) => s.ruthMaxVariant);
+  const miniMapOpen = useShowroomSelector((s) => s.miniMapOpen);
+  const derenderedObjectIds = useShowroomSelector((s) => s.derenderedObjectIds);
+  const textureRefreshNonce = useShowroomSelector((s) => s.textureRefreshNonce);
   const creatorModeEnabled = showroomPerms.allowCreateObjects;
   const [importedGlbAssets, setImportedGlbAssets] = useState<ImportedGlbAsset[]>(() => initialPrefs?.importedGlbAssets ?? []);
   const [proximityTarget, setProximityTarget] = useState<ScenePrimitiveSpec | null>(null);
@@ -2714,6 +2718,10 @@ export function ViewerRuntime({
   }, []);
 
   const handleUndo = useCallback(() => {
+    if (!showroomStore.getState().permissions.allowModifyObjects) {
+      setInteractionNotice("🔒 当前权限不允许撤销物体编辑。");
+      return;
+    }
     const stack = undoStackRef.current;
     if (stack.length === 0) return;
     const prevSnapshot = stack[stack.length - 1];
@@ -2727,6 +2735,10 @@ export function ViewerRuntime({
   }, []);
 
   const handleRedo = useCallback(() => {
+    if (!showroomStore.getState().permissions.allowModifyObjects) {
+      setInteractionNotice("🔒 当前权限不允许重做物体编辑。");
+      return;
+    }
     const stack = redoStackRef.current;
     if (stack.length === 0) return;
     const nextSnapshot = stack[stack.length - 1];
@@ -4261,7 +4273,8 @@ export function ViewerRuntime({
 
             {/* User-Placed 3D Objects from Favorites -> 物体 (Mobile Top-Down + Long-Press Lift + PC SL Edit) */}
             <PlacedObjectsLayer
-              objects={placedObjects}
+              key={`placed-layer-${textureRefreshNonce}`}
+              objects={placedObjects.filter((o) => !derenderedObjectIds.includes(o.instanceId))}
               maxPlacementRadius={Math.max(45, activeTerrainSize * 0.5 - 1)}
               selectedObjectId={selectedObjectId}
               multiSelectedIds={multiSelectedIds}
@@ -4912,6 +4925,7 @@ export function ViewerRuntime({
               triangles={metrics.triangles}
               textures={metrics.textures}
               isFlying={avatarGesture === "fly"}
+              isSitting={avatarGesture === "sit"}
               slGizmoMode={slGizmoMode}
               slGridSnap={slGridSnap}
               onCycleGridSnap={() => {
@@ -5176,14 +5190,20 @@ export function ViewerRuntime({
                       setInteractionNotice("🔒 只有土地管理者或管理员可以退回物体。");
                       break;
                     }
-                    setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
+                    commitPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
                     setSelectedObjectId((current) => current === target.instanceId ? null : current);
-                    setInteractionNotice(`已退回「${target.name}」。`);
+                    setInteractionNotice(`已退回「${target.name}」（可 Ctrl+Z 撤销）。`);
                     break;
                   }
                   case "derender": {
+                    if (ctx.targetType === "object" && ctx.targetId) {
+                      showroomStore.derenderObject(ctx.targetId);
+                      setSelectedObjectId((current) => (current === ctx.targetId ? null : current));
+                      setInteractionNotice(`已本地隐藏物体「${ctx.targetName ?? ctx.targetId}」（可在 Quick Prefs 恢复）。`);
+                      break;
+                    }
                     if (ctx.targetType !== "avatar_other") {
-                      setInteractionNotice("单件物体/附着物的本地 Derender 尚未接通；未更改场景内容。");
+                      setInteractionNotice("附着物的本地 Derender 尚未接通；未更改场景内容。");
                       break;
                     }
                     if (ctx.targetId) {
@@ -5285,9 +5305,9 @@ export function ViewerRuntime({
                       return;
                     }
                     if (ctx.targetId) {
-                      setPlacedObjects((prev) => prev.filter((o) => o.instanceId !== ctx.targetId));
+                      commitPlacedObjects((prev) => prev.filter((o) => o.instanceId !== ctx.targetId));
                       setSelectedObjectId(null);
-                      setInteractionNotice("🗑️ 已删除选中物体");
+                      setInteractionNotice("🗑️ 已删除选中物体（可 Ctrl+Z 撤销）");
                     }
                     break;
                   case "terraform":
@@ -5382,7 +5402,12 @@ export function ViewerRuntime({
                   }
                   case "scriptInfo":
                   case "gestures":
+                  case "textureRefresh":
+                    showroomStore.triggerTextureRefresh();
+                    setInteractionNotice("🔄 已触发本地材质与贴图刷新。");
+                    break;
                   case "textures":
+                  case "muteParticleOwner":
                   case "resetSkeleton":
                   case "displayNormal":
                   case "displayNever":
@@ -5431,8 +5456,10 @@ export function ViewerRuntime({
                     setAvatarStudioOpen(true);
                     break;
                   case "me.appearance.hover":
-                  case "me.preferences":
                     showroomStore.setQuickPrefsOpen(true);
+                    break;
+                  case "me.preferences":
+                    showroomStore.setQuickPrefsOpen(!showroomStore.getState().quickPrefsOpen);
                     break;
                   case "me.appearance.poseStand": {
                     const nextPose = !showroomStore.getState().poseStandActive;
@@ -5453,12 +5480,19 @@ export function ViewerRuntime({
                     setAvatarGesture((g) => (g === "fly" ? "idle" : "fly"));
                     break;
                   case "me.movement.sitOrStand":
+                    setAvatarGesture((g) => (g === "sit" ? "idle" : "sit"));
+                    showroomStore.setPoseStandActive(false);
+                    break;
                   case "me.movement.stopAnim":
                     setAvatarGesture("idle");
                     showroomStore.setPoseStandActive(false);
                     break;
                   case "me.camera":
-                    openRightPanel("camera");
+                    if (cameraPanelOpen) {
+                      setCameraPanelOpen(false);
+                    } else {
+                      openRightPanel("camera");
+                    }
                     break;
                   case "comm.nearbyChat":
                     showroomStore.setNearbyChatOpen(!showroomStore.getState().nearbyChatOpen);
@@ -5513,8 +5547,10 @@ export function ViewerRuntime({
                     setTeleportRequest({ x: 8, z: 14, nonce: Date.now() });
                     break;
                   case "world.map":
-                  case "world.miniMap":
                     setLocalMapOpen((o) => !o);
+                    break;
+                  case "world.miniMap":
+                    showroomStore.setMiniMapOpen(!showroomStore.getState().miniMapOpen);
                     break;
                   case "world.aboutLand":
                     showroomStore.setAboutLandOpen(!showroomStore.getState().aboutLandOpen);
@@ -5660,6 +5696,11 @@ export function ViewerRuntime({
                     showroomStore.setRuthMaxVariant("maxwell");
                     setVrmUrl(null);
                     setInteractionNotice("🧍 已切换为 RuthAndRoth/Maxwell 男性变体 (SL Bento)");
+                    break;
+                  case "adv.rig.makehuman":
+                    setAvatarStudioTabRequest({ tab: "style", nonce: Date.now() });
+                    setAvatarStudioOpen(true);
+                    setInteractionNotice("🧍 已打开 Avatar 外观面板，可选择 MakeHuman 体型资产");
                     break;
                   case "adv.stats":
                     showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
@@ -6142,6 +6183,26 @@ export function ViewerRuntime({
               setTeleportRequest({ x, z, nonce: Date.now() });
               setInteractionNotice(`🗺️ 已传送至 (${x.toFixed(1)}, ${z.toFixed(1)})`);
             }}
+          />
+
+          <MiniMapFloater
+            open={miniMapOpen}
+            onClose={() => showroomStore.setMiniMapOpen(false)}
+            spaceLabel={title}
+            terrainSize={activeTerrainSize}
+            waterLevelY={activeWaterLevelY}
+            avatarPos={{
+              x: avatarPosRef.current.x,
+              y: avatarPosRef.current.y,
+              z: avatarPosRef.current.z,
+            }}
+            placedObjects={placedObjects}
+            sampleGroundHeight={sampleGroundHeight}
+            onTeleportTo={(x, z) => {
+              setTeleportRequest({ x, z, nonce: Date.now() });
+              setInteractionNotice(`🗺️ 小地图传送至 (${x.toFixed(1)}, ${z.toFixed(1)})`);
+            }}
+            onOpenWorldMap={() => setLocalMapOpen(true)}
           />
 
           <LandEditorPanel
@@ -7853,6 +7914,14 @@ export function ViewerRuntime({
             onChangeOutfitTheme={setOutfitTheme}
             onToggleNativeWearable={handleToggleNativeWearable}
             onUnequipAll={handleUnequipAll}
+            onApplyOutfitPreset={(preset) => {
+              setVrmUrl(preset.vrmUrl);
+              setBaseOutfitEquipped(preset.baseOutfitEquipped);
+              setOutfitTheme(preset.outfitTheme);
+              setAccessories(preset.accessories);
+              setEquippedMakehumanIds(preset.makehumanIds);
+              setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
+            }}
             onApplyBody={handleApplyFavoriteBody}
             onApplyClothing={handleApplyFavoriteClothing}
             onRezObject={handleRezObject}

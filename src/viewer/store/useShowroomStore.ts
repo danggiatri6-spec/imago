@@ -140,6 +140,9 @@ export interface ShowroomState {
   aboutLandOpen: boolean;
   statsBarOpen: boolean;
   nearbyChatOpen: boolean;
+  miniMapOpen: boolean;
+  derenderedObjectIds: string[];
+  textureRefreshNonce: number;
   /** Firestorm 7.2+ Hover Height (-3.0m .. +3.0m) */
   hoverHeight: number;
   /** Firestorm Quick Prefs LOD Factor (1.0 .. 4.0) */
@@ -210,6 +213,9 @@ let state: ShowroomState = {
   aboutLandOpen: false,
   statsBarOpen: false,
   nearbyChatOpen: false,
+  miniMapOpen: false,
+  derenderedObjectIds: [],
+  textureRefreshNonce: 0,
   hoverHeight: 0,
   lodFactor: 2.0,
   drawDistance: 192,
@@ -395,6 +401,24 @@ export const showroomStore = {
   },
   setActiveCreatorHud(activeCreatorHud: CreatorHudState | null) {
     state = { ...state, activeCreatorHud };
+    emitChange();
+  },
+  setMiniMapOpen(miniMapOpen: boolean) {
+    state = { ...state, miniMapOpen };
+    emitChange();
+  },
+  derenderObject(objectId: string) {
+    if (!objectId || state.derenderedObjectIds.includes(objectId)) return;
+    state = { ...state, derenderedObjectIds: [...state.derenderedObjectIds, objectId] };
+    emitChange();
+  },
+  restoreDerenderedObjects() {
+    if (state.derenderedObjectIds.length === 0) return;
+    state = { ...state, derenderedObjectIds: [] };
+    emitChange();
+  },
+  triggerTextureRefresh() {
+    state = { ...state, textureRefreshNonce: state.textureRefreshNonce + 1 };
     emitChange();
   },
   derenderPeer(userId: string) {

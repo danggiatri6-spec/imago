@@ -1,0 +1,126 @@
+import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
+
+export interface SavedOutfitPreset {
+  id: string;
+  name: string;
+  savedAtMs: number;
+  vrmUrl: string | null;
+  baseOutfitEquipped: boolean;
+  outfitTheme: OutfitThemeId;
+  accessories: AvatarAccessoryId[];
+  makehumanIds: string[];
+}
+
+export interface OutfitCompatibilityReport {
+  compatible: boolean;
+  warnings: string[];
+}
+
+const STORAGE_KEY = "imago_saved_outfits_v1";
+
+const VALID_THEMES = new Set<string>([
+  "original",
+  "street-ink",
+  "atelier-ivory",
+  "cyber-indigo",
+  "garden-linen",
+]);
+
+function isSafeStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim().length > 0);
+}
+
+export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== "string" || !obj.id.trim()) return null;
+  if (typeof obj.name !== "string" || !obj.name.trim()) return null;
+
+  const outfitTheme = (typeof obj.outfitTheme === "string" && VALID_THEMES.has(obj.outfitTheme)
+    ? obj.outfitTheme
+    : "original") as OutfitThemeId;
+
+  return {
+    id: obj.id.trim(),
+    name: obj.name.trim().slice(0, 64),
+    savedAtMs: typeof obj.savedAtMs === "number" && Number.isFinite(obj.savedAtMs) ? obj.savedAtMs : Date.now(),
+    vrmUrl: typeof obj.vrmUrl === "string" && obj.vrmUrl.trim() ? obj.vrmUrl.trim() : null,
+    baseOutfitEquipped: Boolean(obj.baseOutfitEquipped),
+    outfitTheme,
+    accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
+    makehumanIds: isSafeStringArray(obj.makehumanIds) ? obj.makehumanIds : [],
+  };
+}
+
+export function loadSavedOutfits(storage?: Pick<Storage, "getItem">): SavedOutfitPreset[] {
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
+    if (!store) return [];
+    const raw = store.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(sanitizeOutfitPreset)
+      .filter((item): item is SavedOutfitPreset => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function saveOutfitPreset(
+  preset: Omit<SavedOutfitPreset, "id" | "savedAtMs"> & { id?: string; savedAtMs?: number },
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): SavedOutfitPreset[] {
+  const existing = loadSavedOutfits(storage);
+  const cleanName = preset.name.trim().slice(0, 64) || "Untitled Outfit";
+  const nextItem: SavedOutfitPreset = {
+    id: preset.id?.trim() || `outfit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    savedAtMs: preset.savedAtMs ?? Date.now(),
+    vrmUrl: preset.vrmUrl,
+    baseOutfitEquipped: preset.baseOutfitEquipped,
+    outfitTheme: preset.outfitTheme,
+    accessories: [...new Set(preset.accessories)],
+    makehumanIds: [...new Set(preset.makehumanIds)],
+  };
+  const updated = [nextItem, ...existing.filter((item) => item.id !== nextItem.id)].slice(0, 32);
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
+    store?.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // Graceful degradation if storage quota is full
+  }
+  return updated;
+}
+
+export function deleteOutfitPreset(
+  id: string,
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): SavedOutfitPreset[] {
+  const updated = loadSavedOutfits(storage).filter((item) => item.id !== id);
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
+    store?.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // Ignore storage write errors
+  }
+  return updated;
+}
+
+export function validateOutfitCompatibility(
+  preset: SavedOutfitPreset,
+  currentVrmUrl: string | null,
+): OutfitCompatibilityReport {
+  const warnings: string[] = [];
+  if (preset.vrmUrl && currentVrmUrl && preset.vrmUrl !== currentVrmUrl) {
+    warnings.push("Outfit was saved for a different VRM body; proportions or accessories may shift.");
+  }
+  if (preset.vrmUrl && preset.makehumanIds.length > 0) {
+    warnings.push("MakeHuman clothing items are only applied on the built-in MakeHuman/SL body rig.");
+  }
+  return {
+    compatible: warnings.length === 0,
+    warnings,
+  };
+}

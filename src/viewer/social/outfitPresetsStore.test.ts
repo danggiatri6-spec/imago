@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import {
+  deleteOutfitPreset,
+  loadSavedOutfits,
+  sanitizeOutfitPreset,
+  saveOutfitPreset,
+  validateOutfitCompatibility,
+} from "./outfitPresetsStore";
+
+function createMemoryStorage(): Pick<Storage, "getItem" | "setItem"> {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value);
+    },
+  };
+}
+
+describe("outfitPresetsStore", () => {
+  it("saves, loads, deduplicates, and deletes outfit presets", () => {
+    const storage = createMemoryStorage();
+    expect(loadSavedOutfits(storage)).toEqual([]);
+
+    const saved = saveOutfitPreset(
+      {
+        id: "outfit-1",
+        name: "Evening Look",
+        vrmUrl: null,
+        baseOutfitEquipped: true,
+        outfitTheme: "street-ink",
+        accessories: ["sunglasses", "sunglasses"],
+        makehumanIds: ["mh-jacket-1"],
+      },
+      storage,
+    );
+    expect(saved).toHaveLength(1);
+    expect(saved[0].accessories).toEqual(["sunglasses"]);
+
+    const loaded = loadSavedOutfits(storage);
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].name).toBe("Evening Look");
+
+    const remaining = deleteOutfitPreset("outfit-1", storage);
+    expect(remaining).toEqual([]);
+  });
+
+  it("ignores corrupted storage payloads and invalid entries without crashing", () => {
+    const storage = createMemoryStorage();
+    storage.setItem("imago_saved_outfits_v1", "{bad-json");
+    expect(loadSavedOutfits(storage)).toEqual([]);
+
+    storage.setItem(
+      "imago_saved_outfits_v1",
+      JSON.stringify([
+        null,
+        { id: "", name: "Invalid" },
+        { id: "ok-1", name: "Valid", outfitTheme: "unknown-theme", baseOutfitEquipped: true, accessories: [123], makehumanIds: ["mh-1"] },
+      ]),
+    );
+    const loaded = loadSavedOutfits(storage);
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].outfitTheme).toBe("original");
+    expect(loaded[0].accessories).toEqual([]);
+    expect(sanitizeOutfitPreset("not-an-object")).toBeNull();
+  });
+
+  it("checks VRM and MakeHuman outfit compatibility", () => {
+    const preset = sanitizeOutfitPreset({
+      id: "o-1",
+      name: "Mixed",
+      vrmUrl: "https://example.com/a.vrm",
+      baseOutfitEquipped: false,
+      outfitTheme: "original",
+      accessories: [],
+      makehumanIds: ["mh-shirt-1"],
+    })!;
+
+    const report = validateOutfitCompatibility(preset, "https://example.com/b.vrm");
+    expect(report.compatible).toBe(false);
+    expect(report.warnings).toHaveLength(2);
+  });
+});

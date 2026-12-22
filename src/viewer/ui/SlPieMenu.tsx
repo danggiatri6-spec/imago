@@ -2,9 +2,11 @@ import { t } from "../../i18n";
 import { useEffect, useState } from "react";
 import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
 import {
+  getPieSectorDisabledReason,
   getPieSectors,
   getPieSubmenuSectors,
   isPieSectorLocked,
+  UNIMPLEMENTED_PIE_ACTIONS,
   type PieActionId,
   type PieSectorSpec,
 } from "./slMenuSchema";
@@ -113,15 +115,19 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
           onClick={(e) => e.stopPropagation()}>
           <div className="sl-context-list-title">{getTargetTitle(pieMenu.targetType, pieMenu.targetName)}</div>
           {sectors.map((item, index) => {
-            const locked = isPieSectorLocked(item, role, landOwnerModeActive);
             if (item.separator) return <div key={item.id + "-" + index} className="sl-menu-separator" aria-hidden="true" />;
+            const locked = isPieSectorLocked(item, role, landOwnerModeActive);
+            const reason = getPieSectorDisabledReason(item, role, landOwnerModeActive);
+            const isUnimplemented = UNIMPLEMENTED_PIE_ACTIONS.has(item.id);
             return (
               <button key={item.id + "-" + index} type="button" disabled={locked}
+                aria-disabled={locked}
+                title={reason ? t(reason) : undefined}
                 className={locked ? "sl-menu-row disabled" : "sl-menu-row"}
                 onClick={() => trigger(item, locked)}>
                 <span>{t(item.label)}</span>
-                {item.children?.length ? <span aria-hidden="true">›</span> : null}
-                {locked && <span className="sl-lock-badge">🔒</span>}
+                {item.children?.length && !locked ? <span aria-hidden="true">›</span> : null}
+                {locked && <span className="sl-lock-badge">{isUnimplemented ? "—" : "🔒"}</span>}
               </button>
             );
           })}
@@ -140,26 +146,42 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false }: SlPieMenuPr
         <svg width={CENTER * 2} height={CENTER * 2} viewBox={`0 0 ${CENTER * 2} ${CENTER * 2}`}>
           {sectors.map((item, idx) => {
             const locked = isPieSectorLocked(item, role, landOwnerModeActive);
+            const reason = getPieSectorDisabledReason(item, role, landOwnerModeActive);
+            const isUnimplemented = UNIMPLEMENTED_PIE_ACTIONS.has(item.id);
             const isHover = hoveredIdx === idx && !locked && !item.separator;
             const angle = idx * (360 / 8);
             const labelPos = polarToCartesian(CENTER, CENTER, (OUTER_R + INNER_R) * 0.52, angle);
+            if (item.separator) {
+              return (
+                <g key={item.id + "-" + idx} pointerEvents="none" aria-hidden="true">
+                  <path d={buildSectorPath(idx, 8)}
+                    fill="rgba(15, 23, 42, 0.42)"
+                    stroke="rgba(148, 163, 184, 0.24)" strokeWidth={1} />
+                </g>
+              );
+            }
             return (
               <g key={item.id + "-" + idx}
+                role="menuitem"
+                aria-disabled={locked}
                 style={{ cursor: locked ? "not-allowed" : "pointer" }}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
                 onClick={() => trigger(item, locked)}>
+                {reason && <title>{t(reason)}</title>}
                 <path d={buildSectorPath(idx, 8)}
-                  fill={item.separator ? "rgba(15, 23, 42, 0.52)" : locked ? "rgba(23, 27, 36, 0.84)" : isHover ? "rgba(14, 116, 184, 0.94)" : "rgba(26, 32, 44, 0.9)"}
+                  fill={locked ? "rgba(23, 27, 36, 0.84)" : isHover ? "rgba(14, 116, 184, 0.94)" : "rgba(26, 32, 44, 0.9)"}
                   stroke="rgba(148, 163, 184, 0.36)" strokeWidth={1} />
-                {!item.separator && (
-                  <text x={labelPos.x} y={labelPos.y} textAnchor="middle" dominantBaseline="central"
-                    pointerEvents="none"
-                    fill={locked ? "#64748b" : isHover ? "#ffffff" : "#e2e8f0"}
-                    fontSize="10.5" fontWeight={isHover ? 700 : 500}>
-                    {locked ? `${t(item.label)} 🔒` : item.children?.length ? `${t(item.label)} ›` : t(item.label)}
-                  </text>
-                )}
+                <text x={labelPos.x} y={labelPos.y} textAnchor="middle" dominantBaseline="central"
+                  pointerEvents="none"
+                  fill={locked ? "#64748b" : isHover ? "#ffffff" : "#e2e8f0"}
+                  fontSize="10.5" fontWeight={isHover ? 700 : 500}>
+                  {locked
+                    ? `${t(item.label)} ${isUnimplemented ? "—" : "🔒"}`
+                    : item.children?.length
+                      ? `${t(item.label)} ›`
+                      : t(item.label)}
+                </text>
               </g>
             );
           })}

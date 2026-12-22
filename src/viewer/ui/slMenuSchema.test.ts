@@ -1,7 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { getMenuLabel, getPieMoreSectors, getPieSectors, getPieSubmenuSectors, isPieSectorLocked, type PieTargetType } from "./slMenuSchema";
+import {
+  getMenuItemDisabledReason,
+  getMenuLabel,
+  getPieMoreSectors,
+  getPieSectorDisabledReason,
+  getPieSectors,
+  getPieSubmenuSectors,
+  isMenuItemEnabled,
+  isPieSectorLocked,
+  SL_ACTION_REGISTRY,
+  SL_TOP_MENU_TREE,
+  UNIMPLEMENTED_PIE_ACTIONS,
+  type PieTargetType,
+  type SlMenuItemNode,
+} from "./slMenuSchema";
+import { getShortcutDisplayForAction } from "./viewerShortcuts";
 
 const TARGETS: PieTargetType[] = ["self", "attachment_self", "avatar_other", "attachment_other", "object", "terrain", "mute_particle"];
+
+function flattenMenuItems(nodes: readonly SlMenuItemNode[]): SlMenuItemNode[] {
+  const result: SlMenuItemNode[] = [];
+  for (const node of nodes) {
+    result.push(node);
+    if (node.children?.length) {
+      result.push(...flattenMenuItems(node.children));
+    }
+  }
+  return result;
+}
 
 describe("Firestorm-compatible fixed eight-sector menus", () => {
   it("renders top-level menu labels in Chinese-English bilingual mode", () => {
@@ -79,5 +105,65 @@ describe("Firestorm-compatible fixed eight-sector menus", () => {
     expect(isPieSectorLocked(create, "player", true)).toBe(true);
     expect(isPieSectorLocked(terrain, "player", false)).toBe(true);
     expect(isPieSectorLocked(create, "creator", false)).toBe(false);
+  });
+});
+
+describe("PC Top Menu Registry, Permissions & Unimplemented Pie Guards", () => {
+  it("exposes Firestorm native top menus plus dedicated View and InRealm menus", () => {
+    const topIds = SL_TOP_MENU_TREE.map((node) => node.id);
+    expect(topIds).toEqual(["avatar", "comm", "world", "build", "content", "view", "inrealm", "help"]);
+  });
+
+  it("registers every menu item actionId in SL_ACTION_REGISTRY with complete metadata", () => {
+    const leafItems = flattenMenuItems(SL_TOP_MENU_TREE).filter((node) => Boolean(node.actionId));
+    expect(leafItems.length).toBeGreaterThan(25);
+    for (const item of leafItems) {
+      const entry = SL_ACTION_REGISTRY[item.actionId!];
+      expect(entry).toBeDefined();
+      expect(entry.actionId).toBe(item.actionId);
+      expect(entry.menuPath.length).toBeGreaterThan(0);
+      expect(entry.implementation.length).toBeGreaterThan(0);
+      expect(entry.fallback.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("syncs every top menu shortcut label with the unified viewerShortcuts registry", () => {
+    const itemsWithShortcuts = flattenMenuItems(SL_TOP_MENU_TREE).filter((node) => Boolean(node.shortcut));
+    expect(itemsWithShortcuts.length).toBeGreaterThanOrEqual(14);
+    for (const item of itemsWithShortcuts) {
+      expect(item.actionId).toBeDefined();
+      expect(item.shortcut).toBe(getShortcutDisplayForAction(item.actionId!));
+    }
+  });
+
+  it("enforces Creator vs Player vs Land Owner permissions on top menu items", () => {
+    const allItems = flattenMenuItems(SL_TOP_MENU_TREE);
+    const buildOpen = allItems.find((item) => item.actionId === "build.open")!;
+    const terrain = allItems.find((item) => item.actionId === "build.terrain")!;
+    const inrealmPanel = allItems.find((item) => item.actionId === "world.env.inRealmPanel")!;
+    const inventory = allItems.find((item) => item.actionId === "content.inventory")!;
+
+    expect(isMenuItemEnabled(buildOpen, "player", false)).toBe(false);
+    expect(isMenuItemEnabled(buildOpen, "player", true)).toBe(false);
+    expect(isMenuItemEnabled(buildOpen, "creator", false)).toBe(true);
+
+    expect(isMenuItemEnabled(terrain, "player", false)).toBe(false);
+    expect(isMenuItemEnabled(terrain, "player", true)).toBe(true);
+    expect(isMenuItemEnabled(terrain, "creator", false)).toBe(true);
+
+    expect(isMenuItemEnabled(inrealmPanel, "player", true)).toBe(false);
+    expect(getMenuItemDisabledReason(inrealmPanel, "player", true)).toBe("Creator permission required");
+    expect(isMenuItemEnabled(inrealmPanel, "creator", false)).toBe(true);
+
+    expect(isMenuItemEnabled(inventory, "player", false)).toBe(true);
+  });
+
+  it("explicitly marks unimplemented Pie Menu actions as disabled with a reason", () => {
+    const paySector = getPieSectors("object").find((s) => s.id === "pay")!;
+    const touchSector = getPieSectors("object").find((s) => s.id === "touch")!;
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("pay")).toBe(true);
+    expect(isPieSectorLocked(paySector, "creator", true)).toBe(true);
+    expect(getPieSectorDisabledReason(paySector, "creator", true)).toBe("Not yet implemented");
+    expect(isPieSectorLocked(touchSector, "player", false)).toBe(false);
   });
 });

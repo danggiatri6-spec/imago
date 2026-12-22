@@ -463,12 +463,6 @@ export function SlCameraController({
         return;
       }
 
-      if (event.code === "KeyK" && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
-        event.preventDefault();
-        window.dispatchEvent(new CustomEvent("imago:toggle-camera-panel"));
-        return;
-      }
-
       if (event.code === "KeyF" && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
         onChangeCameraModeRef.current(mode === "flycam" ? "follow" : "flycam");

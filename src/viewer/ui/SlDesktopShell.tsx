@@ -9,13 +9,15 @@ import {
 } from "../store/useShowroomStore";
 import { AVATAR_RIG_CAPABILITIES } from "../avatar/core/avatarDriver";
 import {
+  getMenuItemDisabledReason,
   getMenuLabel,
-  isMenuItemEnabled,
+  SL_ACTION_REGISTRY,
   SL_TOP_MENU_TREE,
   type PieActionId,
   type SlActionId,
   type SlMenuItemNode,
 } from "./slMenuSchema";
+import { findMatchingMenuShortcut, getEffectiveViewerShortcuts, SHORTCUTS_CHANGED_EVENT, type ViewerShortcut } from "./viewerShortcuts";
 import { SlPieMenu } from "./SlPieMenu";
 import { SlDialogModal } from "./SlDialogModal";
 import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
@@ -33,6 +35,7 @@ export interface SlDesktopShellProps {
   triangles: number;
   textures: number;
   isFlying: boolean;
+  isSitting?: boolean;
   slGizmoMode?: "translate" | "rotate" | "scale";
   slGridSnap?: number | null;
   onCycleGridSnap?: () => void;
@@ -66,6 +69,7 @@ export function SlDesktopShell({
   triangles,
   textures,
   isFlying,
+  isSitting = false,
   slGizmoMode = "translate",
   slGridSnap = null,
   onCycleGridSnap,
@@ -94,6 +98,8 @@ export function SlDesktopShell({
   const aboutLandOpen = useShowroomSelector((s) => s.aboutLandOpen);
   const statsBarOpen = useShowroomSelector((s) => s.statsBarOpen);
   const nearbyChatOpen = useShowroomSelector((s) => s.nearbyChatOpen);
+  const miniMapOpen = useShowroomSelector((s) => s.miniMapOpen);
+  const derenderedObjectIds = useShowroomSelector((s) => s.derenderedObjectIds);
   const hoverHeight = useShowroomSelector((s) => s.hoverHeight);
   const lodFactor = useShowroomSelector((s) => s.lodFactor);
   const drawDistance = useShowroomSelector((s) => s.drawDistance);
@@ -119,6 +125,13 @@ export function SlDesktopShell({
     }
   });
   const [creatorMenusExpanded, setCreatorMenusExpanded] = useState(false);
+  const [effectiveShortcuts, setEffectiveShortcuts] = useState<ViewerShortcut[]>(() => getEffectiveViewerShortcuts());
+
+  useEffect(() => {
+    const syncShortcuts = () => setEffectiveShortcuts(getEffectiveViewerShortcuts());
+    window.addEventListener(SHORTCUTS_CHANGED_EVENT, syncShortcuts);
+    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, syncShortcuts);
+  }, []);
   const navSearchInputRef = useRef<HTMLInputElement | null>(null);
 
   const toggleMenuMode = (next: "compact" | "classic") => {
@@ -141,68 +154,68 @@ export function SlDesktopShell({
     return () => window.removeEventListener("imago:open-movement-controls", openMovementControls);
   }, []);
 
-  // Classic Firestorm / SL keyboard shortcuts
+  // Unified Firestorm / SL PC menu keyboard shortcuts (single source of truth in viewerShortcuts.ts)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "c") {
-        e.preventDefault();
-        if (showroomStore.getState().role === "creator" || landOwnerModeAvailable) {
-          onDispatchMenuAction("build.creatorMode");
-        } else {
-          showroomStore.appendNearbyChat("InRealm", "Creator Mode requires Creator permission or ownership of this land.", true);
-        }
-      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h") {
-        e.preventDefault();
-        onDispatchMenuAction("world.teleportHome");
-      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "b") {
-        e.preventDefault();
-        if (showroomStore.getState().permissions.allowCreateObjects) {
-          onDispatchMenuAction("build.open");
-        } else {
-          showroomStore.appendNearbyChat("InRealm", "Build is locked on this parcel (Player mode).", true);
-        }
-      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "h") {
-        e.preventDefault();
-        showroomStore.setNearbyChatOpen(!showroomStore.getState().nearbyChatOpen);
-      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "i") {
-        e.preventDefault();
-        onDispatchMenuAction("content.inventory");
-      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "m") {
-        e.preventDefault();
-        onDispatchMenuAction("world.map");
-      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        onDispatchMenuAction("adv.snapshot");
-      } else if (e.ctrlKey && e.shiftKey && e.key === "1") {
-        e.preventDefault();
-        showroomStore.setStatsBarOpen(!showroomStore.getState().statsBarOpen);
-      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        if (navSearchInputRef.current) {
-          navSearchInputRef.current.focus();
-        } else {
-          onDispatchMenuAction("comm.friends");
-        }
-      } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "p") {
-        e.preventDefault();
-        showroomStore.setQuickPrefsOpen(!showroomStore.getState().quickPrefsOpen);
-      } else if (e.key === "Escape") {
+      if (e.key === "Escape") {
         setOpenTopMenu(null);
         setTopBarCtxMenu(null);
         showroomStore.closePieMenu();
+        return;
       }
+
+      const matched = findMatchingMenuShortcut(e, effectiveShortcuts);
+      if (!matched) return;
+      e.preventDefault();
+
+      const actionId = matched.actionId;
+      if (actionId === "comm.friends" && navSearchInputRef.current) {
+        navSearchInputRef.current.focus();
+        return;
+      }
+
+      const state = showroomStore.getState();
+      const reg = SL_ACTION_REGISTRY[actionId];
+      if (reg.status === "unimplemented") {
+        showroomStore.appendNearbyChat("InRealm", reg.disabledReason ?? "This command is not yet implemented.", true);
+        return;
+      }
+      if (reg.permission === "creator" && state.role !== "creator") {
+        showroomStore.appendNearbyChat("InRealm", "This action requires Creator permission (Player mode).", true);
+        return;
+      }
+      if (reg.permission === "creatorOrLandOwner" && state.role !== "creator" && !landOwnerModeAvailable) {
+        showroomStore.appendNearbyChat("InRealm", "Creator Mode or Land editing requires Creator permission or land ownership.", true);
+        return;
+      }
+
+      onDispatchMenuAction(actionId);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onDispatchMenuAction]);
+  }, [onDispatchMenuAction, landOwnerModeAvailable, effectiveShortcuts]);
+
+  const isMenuActionActive = (actionId?: SlActionId): boolean => {
+    switch (actionId) {
+      case "me.movement.fly": return isFlying;
+      case "me.movement.sitOrStand": return isSitting;
+      case "me.appearance.poseStand": return poseStandActive;
+      case "build.creatorMode": return role === "creator" ? creatorModeActive : landOwnerModeActive;
+      case "world.aboutLand": return aboutLandOpen;
+      case "world.miniMap": return miniMapOpen;
+      case "comm.nearbyChat": return nearbyChatOpen;
+      case "me.preferences": return quickPrefsOpen;
+      case "adv.stats": return statsBarOpen;
+      default: return false;
+    }
+  };
 
   const renderMenuList = (items: readonly SlMenuItemNode[]) => (
     <div className="sl-dropdown-panel" role="menu">
       {items.map((item) => {
-        const enabled = isMenuItemEnabled(item, role) && !item.disabled;
+        const disabledReason = getMenuItemDisabledReason(item, role, landOwnerModeAvailable);
+        const enabled = disabledReason === null;
+        const active = enabled && isMenuActionActive(item.actionId);
         const hasChildren = Boolean(item.children && item.children.length > 0);
         return (
           <Fragment key={item.id}>
@@ -210,8 +223,10 @@ export function SlDesktopShell({
               <button
                 type="button"
                 role="menuitem"
+                aria-checked={active || undefined}
                 disabled={!enabled}
                 aria-disabled={!enabled}
+                title={disabledReason ? t(disabledReason) : undefined}
                 className={enabled ? "sl-menu-row" : "sl-menu-row disabled"}
                 onClick={() => {
                   if (!enabled || hasChildren || !item.actionId) return;
@@ -220,15 +235,20 @@ export function SlDesktopShell({
                 }}
               >
                 <span className="sl-menu-row-label">
-                  {t(item.label)}
+                  {active ? "✓ " : ""}
+                  {getMenuLabel(item, uiLanguage)}
                   {!enabled && (
-                    <span className="sl-lock-badge" title={t("Creator Only")}>
+                    <span className="sl-lock-badge" title={t(disabledReason ?? "Creator Only")}>
                       🔒
                     </span>
                   )}
                 </span>
                 <span className="sl-menu-row-right">
-                  {hasChildren ? "▶" : item.shortcut ?? ""}
+                  {hasChildren
+                    ? "▶"
+                    : (item.actionId
+                        ? effectiveShortcuts.find((s) => s.actionId === item.actionId)?.displayKeys
+                        : undefined) ?? item.shortcut ?? ""}
                 </span>
               </button>
               {hasChildren && enabled && item.children && (
@@ -275,7 +295,7 @@ export function SlDesktopShell({
               <span>InRealm</span>
             </span>
             {SL_TOP_MENU_TREE.filter((top) =>
-              menuMode === "classic" || creatorMenusExpanded || (top.id !== "build" && top.id !== "content"),
+              menuMode === "classic" || creatorMenusExpanded || (top.id !== "build" && top.id !== "content" && top.id !== "inrealm"),
             ).map((top) => (
               <div key={top.id} className="sl-top-menu-slot">
                 <button
@@ -570,7 +590,7 @@ export function SlDesktopShell({
                 type="button"
                 className={slGizmoMode === "scale" ? "sl-ws-btn active" : "sl-ws-btn"}
                 onClick={() => onDispatchMenuAction("build.tool.scale")}
-                title="Stretch / Scale Tool (Ctrl+4)"
+                title="Stretch / Scale Tool"
               >
                 {t("Scale")}
               </button>
@@ -600,7 +620,7 @@ export function SlDesktopShell({
                 className="sl-ws-btn"
                 onClick={() => onDispatchMenuAction("world.env.regionEditor")}
               >
-                {t("Sky &amp; Ocean")}
+                {t("Sky & Ocean")}
               </button>
               <button
                 type="button"
@@ -643,7 +663,7 @@ export function SlDesktopShell({
                 setTopBarCtxMenu(null);
               }}
             >
-              <span>{t("Show Navigation &amp; Search Bar")}</span>
+              <span>{t("Show Navigation & Search Bar")}</span>
               <span>{barPrefs.showNavBar ? "✓" : ""}</span>
             </button>
             <button
@@ -820,11 +840,11 @@ export function SlDesktopShell({
               <strong>{permissions.allowTerraform ? "Allowed" : "Locked 🚫"}</strong>
             </div>
             <div className="sl-kv">
-              <span>{t("Sky &amp; Ocean")}</span>
+              <span>{t("Sky & Ocean")}</span>
               <strong>{permissions.allowEditEnvironment ? "Creator Editable" : "Locked 🔒"}</strong>
             </div>
             <div className="sl-kv">
-              <span>{t("Scripts &amp; Sit")}</span>
+              <span>{t("Scripts & Sit")}</span>
               <strong>{t("Enabled 📜")}</strong>
             </div>
           </div>
@@ -994,12 +1014,21 @@ export function SlDesktopShell({
               <input
                 type="checkbox"
                 checked={poseStandActive}
-                onChange={(e) => {
-                  showroomStore.setPoseStandActive(e.target.checked);
+                onChange={() => {
                   onDispatchMenuAction("me.appearance.poseStand");
                 }}
               />
             </label>
+            {derenderedObjectIds.length > 0 && (
+              <button
+                type="button"
+                className="filter"
+                style={{ width: "100%", marginTop: 6, fontSize: 11 }}
+                onClick={() => showroomStore.restoreDerenderedObjects()}
+              >
+                {t("恢复本地隐藏物体")} ({derenderedObjectIds.length})
+              </button>
+            )}
           </div>
         </aside>
       )}

@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { UnifiedInventoryTreePanel } from "./UnifiedInventoryTreePanel";
+import type { SavedOutfitPreset } from "./outfitPresetsStore";
 import type { UnifiedInventoryRecord } from "../../services/inventoryCloudApi";
 import { useEffect, useState } from "react";
 import { SlShapeEditorPanel, SlSkinEditorPanel } from "../avatar/SlShapeAndSkinEditor";
@@ -52,6 +53,7 @@ export interface FavoritesAndSearchPanelProps {
   onChangeOutfitTheme: (id: OutfitThemeId) => void;
   onToggleNativeWearable: (meshId: string) => void;
   onUnequipAll: () => void;
+  onApplyOutfitPreset?: (preset: SavedOutfitPreset) => void;
   // Favorites & Search actions
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
@@ -97,6 +99,7 @@ export function FavoritesAndSearchPanel({
   onToggleAccessory,
   onChangeOutfitTheme,
   onUnequipAll,
+  onApplyOutfitPreset,
   onApplyBody,
   onApplyClothing,
   onRezObject,
@@ -269,6 +272,7 @@ export function FavoritesAndSearchPanel({
               onToggleBaseOutfit={onToggleBaseOutfit}
               onUnequipAll={onUnequipAll}
               onRemoveFavorite={onRemoveFavorite}
+              onApplyOutfitPreset={onApplyOutfitPreset}
             />
           ) : <>
           {/* 5 Category Tabs: 身体 · 服饰 · 物体 · 地标 · 贴图 */}

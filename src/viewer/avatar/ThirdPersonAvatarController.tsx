@@ -19,6 +19,12 @@ import {
   findNearestInteractivePrimitive,
   resolvePlayerMovement,
 } from "../physics/bounds";
+import { SL_SPRINT_MULTIPLIER, SL_WALK_SPEED } from "../physics/slScaleStandard";
+import {
+  createAvatarDefaultMachineState,
+  stepAvatarDefaultStateMachine,
+  type AvatarDefaultStateId,
+} from "./core/avatarDefaultStateMachine";
 import type { AvatarAccessoryId, OutfitThemeId } from "./freeAvatarCatalogue";
 import { VrmAvatar } from "./VrmAvatar";
 
@@ -35,6 +41,8 @@ export interface ThirdPersonAvatarControllerProps {
   manualGesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
   reducedMotion?: boolean;
+  isTalking?: boolean;
+  onDefaultStateChange?: (stateId: AvatarDefaultStateId) => void;
   onProximityChange?: (target: ScenePrimitiveSpec | null) => void;
   onInteract?: (target: ScenePrimitiveSpec) => void;
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
@@ -55,15 +63,34 @@ function createEmptyInput(): InputFlags {
   };
 }
 
-import { SL_SPRINT_MULTIPLIER, SL_WALK_SPEED } from "../physics/slScaleStandard";
-
 const WALK_SPEED = SL_WALK_SPEED; // 3.2 m/s (Second Life standard walk)
 const SPRINT_MULTIPLIER = SL_SPRINT_MULTIPLIER; // 5.13 m/s (Second Life standard run)
 const TURN_SPEED = 2.0;
 
+function mapDefaultStateToGesture(stateId: AvatarDefaultStateId, isSprinting: boolean): AvatarGesturePreset {
+  switch (stateId) {
+    case "sit":
+    case "sit-ground":
+      return "sit";
+    case "walk":
+      return isSprinting ? "run" : "walk";
+    case "fly":
+    case "fly-slow":
+      return "fly";
+    case "hover":
+    case "hover-up":
+    case "hover-down":
+      return "hover";
+    default:
+      return "idle";
+  }
+}
+
 /**
  * Third-person Avatar controller with smooth follow camera, terrain-following feet,
- * WASD movement, ArrowLeft/ArrowRight rotation, AABB obstacle sliding, and SL/MakeHuman avatar support.
+ * WASD movement, ArrowLeft/ArrowRight rotation, AABB obstacle sliding,
+ * SL default-behavior state machine (4-Stand rotation, FlySlow, Hover Up/Down, Land/Soft Land, Sit/Talk/Turn),
+ * and SL/MakeHuman avatar support.
  */
 export function ThirdPersonAvatarController({
   active,
@@ -78,6 +105,8 @@ export function ThirdPersonAvatarController({
   manualGesture,
   expression,
   reducedMotion = false,
+  isTalking = false,
+  onDefaultStateChange,
   onProximityChange,
   onInteract,
   onMetaLoaded,
@@ -91,6 +120,11 @@ export function ThirdPersonAvatarController({
   const nearestRef = useRef<ScenePrimitiveSpec | null>(null);
   const [locomotionGesture, setLocomotionGesture] = useState<AvatarGesturePreset>("idle");
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
+
+  // SL Default Behavior State Machine refs
+  const defaultMachineRef = useRef(createAvatarDefaultMachineState(0));
+  const prevGroundedRef = useRef(true);
+  const prevYRef = useRef(spawnPoint.y);
 
   const forwardVec = useRef(new THREE.Vector3());
   const rightVec = useRef(new THREE.Vector3());
@@ -154,11 +188,12 @@ export function ThirdPersonAvatarController({
     if (input.left) moveVec.current.sub(rightVec.current);
 
     const isMoving = moveVec.current.lengthSq() > 0;
+    let horizontalSpeed = 0;
     if (isMoving) {
       moveVec.current.normalize();
-      const speed = WALK_SPEED * (input.sprint ? SPRINT_MULTIPLIER : 1);
-      const nextX = posRef.current.x + moveVec.current.x * speed * clampedDelta;
-      const nextZ = posRef.current.z + moveVec.current.z * speed * clampedDelta;
+      horizontalSpeed = WALK_SPEED * (input.sprint ? SPRINT_MULTIPLIER : 1);
+      const nextX = posRef.current.x + moveVec.current.x * horizontalSpeed * clampedDelta;
+      const nextZ = posRef.current.z + moveVec.current.z * horizontalSpeed * clampedDelta;
 
       const resolved = resolvePlayerMovement(
         { x: posRef.current.x, y: 0, z: posRef.current.z },
@@ -170,17 +205,41 @@ export function ThirdPersonAvatarController({
       posRef.current.z = resolved.z;
     }
 
+    const prevY = prevYRef.current;
     // Follow sculpted SL terrain elevation cleanly (wadeable in shallow water)
     if (sampleGroundHeight) {
       const groundY = Math.max(-0.55, sampleGroundHeight(posRef.current.x, posRef.current.z));
       posRef.current.y += (groundY - posRef.current.y) * Math.min(1, clampedDelta * 14);
     }
+    const verticalSpeed = clampedDelta > 0 ? (posRef.current.y - prevY) / clampedDelta : 0;
+    prevYRef.current = posRef.current.y;
 
-    const nextLocomotion: AvatarGesturePreset = isMoving
-      ? input.sprint
-        ? "run"
-        : "walk"
-      : "idle";
+    const isFlying = manualGesture === "fly" || manualGesture === "hover";
+    const isSitting = manualGesture === "sit";
+    const isGrounded = !isFlying;
+    const justLandedImpactSpeed =
+      !prevGroundedRef.current && isGrounded ? Math.max(1.5, Math.abs(verticalSpeed)) : 0;
+    prevGroundedRef.current = isGrounded;
+
+    const turningDirection: -1 | 0 | 1 = input.turnLeft ? -1 : input.turnRight ? 1 : 0;
+    const prevDefaultState = defaultMachineRef.current.activeState;
+    const nextMachine = stepAvatarDefaultStateMachine(defaultMachineRef.current, {
+      isFlying,
+      isGrounded,
+      isSitting,
+      isTalking,
+      horizontalSpeed,
+      verticalSpeed,
+      turningDirection,
+      justLandedImpactSpeed,
+      nowMs: typeof performance !== "undefined" ? performance.now() : Date.now(),
+    });
+    defaultMachineRef.current = nextMachine;
+    if (nextMachine.activeState !== prevDefaultState) {
+      onDefaultStateChange?.(nextMachine.activeState);
+    }
+
+    const nextLocomotion = mapDefaultStateToGesture(nextMachine.activeState, input.sprint);
     if (nextLocomotion !== lastLocomotionRef.current) {
       lastLocomotionRef.current = nextLocomotion;
       setLocomotionGesture(nextLocomotion);
@@ -216,8 +275,13 @@ export function ThirdPersonAvatarController({
     }
   });
 
+  // Preserve higher-priority manual gestures (e.g. sit) when idle, while allowing locomotion when standing
   const activeGesture: AvatarGesturePreset =
-    locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
+    manualGesture === "sit"
+      ? "sit"
+      : locomotionGesture !== "idle"
+        ? locomotionGesture
+        : manualGesture;
 
   return (
     <group

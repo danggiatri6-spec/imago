@@ -1,4 +1,5 @@
 import type { UserRole } from "../store/useShowroomStore";
+import { getShortcutDisplayForAction } from "./viewerShortcuts";
 
 export type SlActionId =
   | "me.profile"
@@ -58,6 +59,527 @@ export type SlActionId =
   | "adv.mobileMode"
   | "adv.shortcuts";
 
+export type SlActionStatus = "implemented" | "partial" | "unimplemented";
+export type SlActionPermission = "any" | "creator" | "creatorOrLandOwner";
+
+export interface SlActionRegistryEntry {
+  actionId: SlActionId;
+  menuPath: string;
+  implementation: string;
+  permission: SlActionPermission;
+  status: SlActionStatus;
+  test: string;
+  fallback: string;
+  disabledReason?: string;
+}
+
+export const SL_ACTION_REGISTRY: Readonly<Record<SlActionId, SlActionRegistryEntry>> = {
+  "me.profile": {
+    actionId: "me.profile",
+    menuPath: "Avatar > Profile",
+    implementation: "ViewerRuntime.onDispatchMenuAction -> setSelfProfileOpen(true)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens self profile modal",
+  },
+  "me.appearance.shape": {
+    actionId: "me.appearance.shape",
+    menuPath: "Avatar > Appearance > Edit Shape",
+    implementation: "ViewerRuntime.openFirestormAppearance('shape')",
+    permission: "any",
+    status: "implemented",
+    test: "SlShapeAndSkinEditor.test.ts",
+    fallback: "Opens Shape editor floater",
+  },
+  "me.appearance.skin": {
+    actionId: "me.appearance.skin",
+    menuPath: "Avatar > Appearance > Edit Skin",
+    implementation: "ViewerRuntime.openFirestormAppearance('skin')",
+    permission: "any",
+    status: "implemented",
+    test: "SlShapeAndSkinEditor.test.ts",
+    fallback: "Opens Skin editor floater",
+  },
+  "me.appearance.outfit": {
+    actionId: "me.appearance.outfit",
+    menuPath: "Avatar > Appearance > Outfit",
+    implementation: "ViewerRuntime -> AvatarPanel (outfit tab)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens Avatar Studio outfit tab",
+  },
+  "me.appearance.myOutfit": {
+    actionId: "me.appearance.myOutfit",
+    menuPath: "Avatar > Appearance > My Outfits",
+    implementation: "ViewerRuntime -> AvatarPanel (outfit tab)",
+    permission: "any",
+    status: "partial",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens Avatar Studio outfit tab (shares outfit view)",
+  },
+  "me.appearance.hover": {
+    actionId: "me.appearance.hover",
+    menuPath: "Avatar > Appearance > Hover Height",
+    implementation: "showroomStore.setQuickPrefsOpen(true) (Hover Height slider)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens Quick Preferences Hover Height slider",
+  },
+  "me.appearance.poseStand": {
+    actionId: "me.appearance.poseStand",
+    menuPath: "Avatar > Appearance > Pose Stand",
+    implementation: "ViewerRuntime -> showroomStore.setPoseStandActive",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Toggles Pose Stand front camera freeze",
+  },
+  "me.movement.controls": {
+    actionId: "me.movement.controls",
+    menuPath: "Avatar > Movement > Movement Controls",
+    implementation: "SlDesktopShell -> DesktopRightJoystick",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens floating movement joystick",
+  },
+  "me.movement.walk": {
+    actionId: "me.movement.walk",
+    menuPath: "Avatar > Movement > Walk / Stand",
+    implementation: "ViewerRuntime -> setAvatarGesture('idle')",
+    permission: "any",
+    status: "implemented",
+    test: "avatarDefaultStateMachine.test.ts",
+    fallback: "Returns avatar to standing/walk state",
+  },
+  "me.movement.fly": {
+    actionId: "me.movement.fly",
+    menuPath: "Avatar > Movement > Fly / Stop Flying",
+    implementation: "ViewerRuntime -> setAvatarGesture(fly <-> idle)",
+    permission: "any",
+    status: "implemented",
+    test: "avatarDefaultStateMachine.test.ts",
+    fallback: "Toggles flight state",
+  },
+  "me.movement.sitOrStand": {
+    actionId: "me.movement.sitOrStand",
+    menuPath: "Avatar > Movement > Sit / Stand",
+    implementation: "ViewerRuntime -> setAvatarGesture(sit <-> idle)",
+    permission: "any",
+    status: "implemented",
+    test: "avatarDefaultStateMachine.test.ts",
+    fallback: "Toggles sitting and standing",
+  },
+  "me.movement.stopAnim": {
+    actionId: "me.movement.stopAnim",
+    menuPath: "Avatar > Movement > Stop Animating Me",
+    implementation: "ViewerRuntime -> setAvatarGesture('idle') + clear poseStand",
+    permission: "any",
+    status: "implemented",
+    test: "avatarDefaultStateMachine.test.ts",
+    fallback: "Resets avatar animation to idle",
+  },
+  "me.camera": {
+    actionId: "me.camera",
+    menuPath: "Avatar > Camera Controls / View > Camera Controls",
+    implementation: "ViewerRuntime -> CameraControlsPanel",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Toggles Camera Controls panel",
+  },
+  "me.preferences": {
+    actionId: "me.preferences",
+    menuPath: "Avatar > Preferences",
+    implementation: "ViewerRuntime -> showroomStore.setQuickPrefsOpen(toggle)",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Toggles Quick Preferences floater",
+  },
+  "comm.nearbyChat": {
+    actionId: "comm.nearbyChat",
+    menuPath: "Comm > Nearby Chat",
+    implementation: "ViewerRuntime -> showroomStore.setNearbyChatOpen(toggle)",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Toggles nearby chat log",
+  },
+  "comm.conversations": {
+    actionId: "comm.conversations",
+    menuPath: "Comm > Instant Messages",
+    implementation: "ViewerRuntime -> SocialChatVoicePanel",
+    permission: "any",
+    status: "implemented",
+    test: "inRealmMessaging.test.ts",
+    fallback: "Opens Social Chat & Conversations panel",
+  },
+  "comm.friends": {
+    actionId: "comm.friends",
+    menuPath: "Comm > Friends",
+    implementation: "ViewerRuntime -> FavoritesAndSearchPanel (search/friends)",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Opens Friends / Search panel",
+  },
+  "comm.voice": {
+    actionId: "comm.voice",
+    menuPath: "Comm > Voice",
+    implementation: "ViewerRuntime -> SocialChatVoicePanel",
+    permission: "any",
+    status: "implemented",
+    test: "voiceActivityGate.test.ts",
+    fallback: "Opens Voice controls in chat panel",
+  },
+  "world.landmark": {
+    actionId: "world.landmark",
+    menuPath: "World > Places / Landmark",
+    implementation: "ViewerRuntime -> Create Landmark modal",
+    permission: "any",
+    status: "implemented",
+    test: "favoritesAndSearch.test.ts",
+    fallback: "Opens Create Landmark dialog",
+  },
+  "world.teleportHome": {
+    actionId: "world.teleportHome",
+    menuPath: "World > Teleport Home",
+    implementation: "ViewerRuntime -> setTeleportRequest(spawnPoint)",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Teleports avatar to home spawn",
+  },
+  "world.copySlurl": {
+    actionId: "world.copySlurl",
+    menuPath: "World > Copy Location URL",
+    implementation: "ViewerRuntime -> navigator.clipboard.writeText(locationUrl)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Logs Location URL in nearby chat",
+  },
+  "world.tp.skinHall": {
+    actionId: "world.tp.skinHall",
+    menuPath: "World > Destinations > Skin & Shape Hall",
+    implementation: "ViewerRuntime -> teleport to skin-shape-hall",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Teleports to Skin & Shape Hall",
+  },
+  "world.tp.landscape": {
+    actionId: "world.tp.landscape",
+    menuPath: "World > Destinations > Landscape Park",
+    implementation: "ViewerRuntime -> teleport to landscape-park",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Teleports to Landscape Park",
+  },
+  "world.tp.houses": {
+    actionId: "world.tp.houses",
+    menuPath: "World > Destinations > Model Houses",
+    implementation: "ViewerRuntime -> teleport to house-rezzer",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Teleports to Model House Rezzer",
+  },
+  "world.tp.furniture": {
+    actionId: "world.tp.furniture",
+    menuPath: "World > Destinations > LSL Furniture",
+    implementation: "ViewerRuntime -> teleport to lsl-furniture",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Teleports to LSL Furniture Lounge",
+  },
+  "world.map": {
+    actionId: "world.map",
+    menuPath: "World > World Map",
+    implementation: "ViewerRuntime -> LocalMapModal",
+    permission: "any",
+    status: "implemented",
+    test: "localMapCoords.test.ts",
+    fallback: "Toggles World Map modal",
+  },
+  "world.miniMap": {
+    actionId: "world.miniMap",
+    menuPath: "World > Mini-Map",
+    implementation: "ViewerRuntime -> MiniMapFloater (showroomStore.setMiniMapOpen)",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Toggles floating Mini-Map floater",
+  },
+  "world.aboutLand": {
+    actionId: "world.aboutLand",
+    menuPath: "World > Space Info / About Land",
+    implementation: "ViewerRuntime -> showroomStore.setAboutLandOpen(toggle)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Toggles About Land floater",
+  },
+  "world.env.personalLighting": {
+    actionId: "world.env.personalLighting",
+    menuPath: "World > Environment > Personal Lighting",
+    implementation: "ViewerRuntime -> showroomStore.setQuickPrefsOpen(true)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens Quick Preferences Personal Lighting section",
+  },
+  "world.env.regionEditor": {
+    actionId: "world.env.regionEditor",
+    menuPath: "World > Environment > Sky & Ocean Editor / InRealm > Region Environment",
+    implementation: "ViewerRuntime -> EnvironmentPanel",
+    permission: "creator",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Blocked with notice in Player mode",
+  },
+  "world.env.inRealmPanel": {
+    actionId: "world.env.inRealmPanel",
+    menuPath: "InRealm > InRealm Control Panel",
+    implementation: "ViewerRuntime -> InRealmControlPanel",
+    permission: "creator",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Blocked with notice in Player mode",
+  },
+  "build.creatorMode": {
+    actionId: "build.creatorMode",
+    menuPath: "Build > Creator Mode",
+    implementation: "ViewerRuntime -> toggle creatorModeActive / landOwnerCreatorModeActive",
+    permission: "creatorOrLandOwner",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Blocked with notice for visitors without land ownership",
+  },
+  "build.open": {
+    actionId: "build.open",
+    menuPath: "Build > Build / Edit",
+    implementation: "ViewerRuntime -> ObjectEditPanel",
+    permission: "creator",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Blocked with notice in Player mode",
+  },
+  "build.tool.focus": {
+    actionId: "build.tool.focus",
+    menuPath: "Build > Select / Focus Tool",
+    implementation: "ViewerRuntime -> setSlCameraMode('alt-zoom')",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Switches camera to Alt-Zoom focus mode",
+  },
+  "build.tool.move": {
+    actionId: "build.tool.move",
+    menuPath: "Build > Move Tool",
+    implementation: "ViewerRuntime -> setSlGizmoMode('translate') + ObjectEditPanel",
+    permission: "creator",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Blocked when allowModifyObjects is false",
+  },
+  "build.tool.rotate": {
+    actionId: "build.tool.rotate",
+    menuPath: "Build > Rotate Tool",
+    implementation: "ViewerRuntime -> setSlGizmoMode('rotate') + ObjectEditPanel",
+    permission: "creator",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Blocked when allowModifyObjects is false",
+  },
+  "build.tool.scale": {
+    actionId: "build.tool.scale",
+    menuPath: "Build > Scale / Stretch Tool",
+    implementation: "ViewerRuntime -> setSlGizmoMode('scale') + ObjectEditPanel",
+    permission: "creator",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Blocked when allowModifyObjects is false",
+  },
+  "build.tool.create": {
+    actionId: "build.tool.create",
+    menuPath: "Build > Create Tool",
+    implementation: "ViewerRuntime -> ObjectEditPanel (Create Prim)",
+    permission: "creator",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Blocked when allowCreateObjects is false",
+  },
+  "build.upload.glb": {
+    actionId: "build.upload.glb",
+    menuPath: "Build > Upload Model (GLB/OBJ/DAE)",
+    implementation: "ViewerRuntime -> ObjectEditPanel upload flow",
+    permission: "creator",
+    status: "implemented",
+    test: "creatorGlbImport.test.ts",
+    fallback: "Blocked with notice in Player mode",
+  },
+  "build.upload.slXml": {
+    actionId: "build.upload.slXml",
+    menuPath: "Build > Import SL XML",
+    implementation: "ViewerRuntime -> ObjectEditPanel XML upload flow",
+    permission: "creator",
+    status: "implemented",
+    test: "slXmlObjectImport.test.ts",
+    fallback: "Blocked with notice in Player mode",
+  },
+  "build.terrain": {
+    actionId: "build.terrain",
+    menuPath: "Build > Terrain / Land Editor",
+    implementation: "ViewerRuntime -> LandEditorPanel",
+    permission: "creatorOrLandOwner",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Blocked with notice for non-creator non-owners",
+  },
+  "build.options.landImpact": {
+    actionId: "build.options.landImpact",
+    menuPath: "Build > Land Impact",
+    implementation: "ViewerRuntime -> showroomStore.setAboutLandOpen(true)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens About Land LI summary",
+  },
+  "content.inventory": {
+    actionId: "content.inventory",
+    menuPath: "Content > My Inventory",
+    implementation: "ViewerRuntime -> UnifiedInventoryTreePanel",
+    permission: "any",
+    status: "implemented",
+    test: "firestormInventorySchema.test.ts",
+    fallback: "Opens Inventory panel",
+  },
+  "content.worn": {
+    actionId: "content.worn",
+    menuPath: "Content > Worn Items / Current Outfit",
+    implementation: "ViewerRuntime -> AvatarPanel (outfit tab)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens worn outfit view",
+  },
+  "help.aboutImago": {
+    actionId: "help.aboutImago",
+    menuPath: "Help > About InRealm",
+    implementation: "ViewerRuntime -> appends version info to Nearby Chat",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Displays version notice",
+  },
+  "help.shortcuts": {
+    actionId: "help.shortcuts",
+    menuPath: "Help > Controls & Shortcuts",
+    implementation: "ViewerRuntime -> ShortcutsModal",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Opens ShortcutsModal",
+  },
+  "adv.snapshot": {
+    actionId: "adv.snapshot",
+    menuPath: "Content > Snapshots",
+    implementation: "ViewerRuntime -> CameraCapturePanel (photo tab)",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Opens Snapshot panel",
+  },
+  "adv.liveStream": {
+    actionId: "adv.liveStream",
+    menuPath: "Content > Live Stream",
+    implementation: "ViewerRuntime -> CameraCapturePanel (stream tab)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens Live Stream tab",
+  },
+  "adv.styleFilter": {
+    actionId: "adv.styleFilter",
+    menuPath: "View > World Style Filter / InRealm > World Style Filter",
+    implementation: "ViewerRuntime -> toggle envSettings.worldFilter",
+    permission: "any",
+    status: "implemented",
+    test: "worldFilter.test.ts",
+    fallback: "Toggles local client style filter",
+  },
+  "adv.rig.slBento": {
+    actionId: "adv.rig.slBento",
+    menuPath: "InRealm > Avatar Rig > RuthAndRoth Max",
+    implementation: "ViewerRuntime -> showroomStore.setRuthMaxVariant('max')",
+    permission: "any",
+    status: "implemented",
+    test: "ruthMaxAvatarLoader.test.ts",
+    fallback: "Switches to RuthAndRoth/Max rig",
+  },
+  "adv.rig.maxine": {
+    actionId: "adv.rig.maxine",
+    menuPath: "InRealm > Avatar Rig > Maxine",
+    implementation: "ViewerRuntime -> showroomStore.setRuthMaxVariant('maxine')",
+    permission: "any",
+    status: "implemented",
+    test: "ruthMaxAvatarLoader.test.ts",
+    fallback: "Switches to RuthAndRoth/Maxine variant",
+  },
+  "adv.rig.maxwell": {
+    actionId: "adv.rig.maxwell",
+    menuPath: "InRealm > Avatar Rig > Maxwell",
+    implementation: "ViewerRuntime -> showroomStore.setRuthMaxVariant('maxwell')",
+    permission: "any",
+    status: "implemented",
+    test: "ruthMaxAvatarLoader.test.ts",
+    fallback: "Switches to RuthAndRoth/Maxwell variant",
+  },
+  "adv.rig.makehuman": {
+    actionId: "adv.rig.makehuman",
+    menuPath: "InRealm > Avatar Rig > MakeHuman",
+    implementation: "ViewerRuntime -> opens Avatar Studio MakeHuman body selector",
+    permission: "any",
+    status: "partial",
+    test: "slMenuSchema.test.ts",
+    fallback: "Opens Avatar Studio body selector",
+  },
+  "adv.stats": {
+    actionId: "adv.stats",
+    menuPath: "View > Statistics Bar",
+    implementation: "ViewerRuntime -> showroomStore.setStatsBarOpen(toggle)",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Toggles FPS/DrawCalls Statistics Bar",
+  },
+  "adv.mobileMode": {
+    actionId: "adv.mobileMode",
+    menuPath: "View > Switch to Mobile Layout",
+    implementation: "ViewerRuntime -> setIsMobileLayout(true)",
+    permission: "any",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Switches to mobile touch layout",
+  },
+  "adv.shortcuts": {
+    actionId: "adv.shortcuts",
+    menuPath: "Help > Controls & Shortcuts",
+    implementation: "ViewerRuntime -> ShortcutsModal",
+    permission: "any",
+    status: "implemented",
+    test: "viewerShortcuts.test.ts",
+    fallback: "Opens ShortcutsModal",
+  },
+};
+
 export interface SlMenuItemNode {
   id: string;
   label: string;
@@ -65,7 +587,9 @@ export interface SlMenuItemNode {
   shortcut?: string;
   actionId?: SlActionId;
   creatorOnly?: boolean;
+  landOwnerAllowed?: boolean;
   disabled?: boolean;
+  disabledReason?: string;
   dividerAfter?: boolean;
   children?: SlMenuItemNode[];
 }
@@ -91,17 +615,45 @@ export function getMenuLabel(item: Pick<SlMenuItemNode, "label" | "labelZh">, ui
   return enMatch || item.label;
 }
 
-export function isMenuItemEnabled(item: SlMenuItemNode, role: UserRole): boolean {
-  if (item.creatorOnly && role !== "creator") return false;
-  return true;
+export function getMenuItemDisabledReason(
+  item: SlMenuItemNode,
+  role: UserRole,
+  landOwnerModeAvailable = false,
+): string | null {
+  if (item.disabled) return item.disabledReason ?? "Not yet implemented";
+  if (item.actionId) {
+    const entry = SL_ACTION_REGISTRY[item.actionId];
+    if (entry.status === "unimplemented") {
+      return entry.disabledReason ?? "Not yet implemented";
+    }
+    if (entry.permission === "creator" && role !== "creator") {
+      return "Creator permission required";
+    }
+    if (entry.permission === "creatorOrLandOwner" && role !== "creator" && !landOwnerModeAvailable) {
+      return "Creator or Land Owner permission required";
+    }
+  }
+  if (item.creatorOnly && role !== "creator") {
+    if (item.landOwnerAllowed && landOwnerModeAvailable) return null;
+    return "Creator permission required";
+  }
+  return null;
+}
+
+export function isMenuItemEnabled(
+  item: SlMenuItemNode,
+  role: UserRole,
+  landOwnerModeAvailable = false,
+): boolean {
+  return getMenuItemDisabledReason(item, role, landOwnerModeAvailable) === null;
 }
 
 /**
  * Firestorm-compatible top-level menu order, checked against the official
  * FirestormViewer/phoenix-firestorm menu_viewer.xml (master).
  *
- * Native menus retain their Firestorm names and familiar grouping. Imago-only
- * workflows are deliberately isolated under the final "Imago" extension menu;
+ * Native menus retain their Firestorm names and familiar grouping. Imago/InRealm-only
+ * workflows are deliberately isolated under the dedicated "InRealm" extension menu;
  * they are not presented as native Firestorm commands.
  */
 export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
@@ -109,21 +661,27 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     id: "avatar",
     label: "Avatar 化身",
     children: [
-      { id: "av-profile", label: "个人资料 Profile", actionId: "me.profile" },
+      { id: "av-profile", label: "个人资料 Profile", actionId: "me.profile", dividerAfter: true },
       { id: "av-shape", label: "编辑体型 Edit Shape…", actionId: "me.appearance.shape" },
       { id: "av-skin", label: "编辑皮肤 Edit Skin…", actionId: "me.appearance.skin" },
+      { id: "av-outfit", label: "外观与穿搭 Outfit…", actionId: "me.appearance.outfit" },
+      { id: "av-posestand", label: "试衣架 Pose Stand", actionId: "me.appearance.poseStand" },
+      { id: "av-hover", label: "悬浮高度 Hover Height…", actionId: "me.appearance.hover", dividerAfter: true },
       { id: "av-movement", label: "移动控制 Movement Controls…", actionId: "me.movement.controls" },
-      { id: "av-camera", label: "相机控制 Camera Controls", shortcut: "Ctrl+K", actionId: "me.camera" },
-      { id: "av-prefs", label: "偏好设置 Preferences", shortcut: "Ctrl+P", actionId: "me.preferences" },
+      { id: "av-fly", label: "飞行开关 Fly / Stop Flying", actionId: "me.movement.fly" },
+      { id: "av-sit", label: "坐下 / 站起 Sit / Stand", actionId: "me.movement.sitOrStand" },
+      { id: "av-stop-anim", label: "停止动画 Stop Animating Me", actionId: "me.movement.stopAnim", dividerAfter: true },
+      { id: "av-camera", label: "相机控制 Camera Controls", shortcut: getShortcutDisplayForAction("me.camera"), actionId: "me.camera" },
+      { id: "av-prefs", label: "偏好设置 Preferences", shortcut: getShortcutDisplayForAction("me.preferences"), actionId: "me.preferences" },
     ],
   },
   {
     id: "comm",
     label: "Comm 通讯",
     children: [
-      { id: "comm-chat", label: "附近聊天 Nearby Chat…", shortcut: "Ctrl+H", actionId: "comm.nearbyChat" },
+      { id: "comm-chat", label: "附近聊天 Nearby Chat…", shortcut: getShortcutDisplayForAction("comm.nearbyChat"), actionId: "comm.nearbyChat" },
       { id: "comm-conv", label: "即时消息 Instant Messages…", actionId: "comm.conversations" },
-      { id: "comm-people", label: "好友 Friends…", actionId: "comm.friends" },
+      { id: "comm-people", label: "好友 Friends…", shortcut: getShortcutDisplayForAction("comm.friends"), actionId: "comm.friends" },
       { id: "comm-voice", label: "语音 / 静音 Voice", actionId: "comm.voice" },
     ],
   },
@@ -132,23 +690,44 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     label: "World 世界",
     children: [
       { id: "world-landmark", label: "地标 Places…", actionId: "world.landmark" },
-      { id: "world-map", label: "世界地图 World Map…", actionId: "world.map" },
-      { id: "world-minimap", label: "小地图开关 Mini-Map", shortcut: "Ctrl+Shift+M", actionId: "world.miniMap" },
-      { id: "world-about", label: "当前空间信息 Space Info", actionId: "world.aboutLand" },
+      { id: "world-map", label: "世界地图 World Map…", shortcut: getShortcutDisplayForAction("world.map"), actionId: "world.map" },
+      { id: "world-minimap", label: "小地图开关 Mini-Map", shortcut: getShortcutDisplayForAction("world.miniMap"), actionId: "world.miniMap" },
+      { id: "world-about", label: "当前空间信息 Space Info", actionId: "world.aboutLand", dividerAfter: true },
+      { id: "world-personal-light", label: "个人光照 Personal Lighting…", actionId: "world.env.personalLighting" },
+      { id: "world-region-env", label: "区域环境 Sky & Ocean…", actionId: "world.env.regionEditor", creatorOnly: true, dividerAfter: true },
       { id: "world-copy-location", label: "复制位置链接 Copy Location URL", actionId: "world.copySlurl" },
-      { id: "world-home", label: "传送回家 Teleport Home", shortcut: "Ctrl+Shift+H", actionId: "world.teleportHome" },
+      { id: "world-home", label: "传送回家 Teleport Home", shortcut: getShortcutDisplayForAction("world.teleportHome"), actionId: "world.teleportHome" },
     ],
   },
   {
     id: "build",
     label: "Build 建造",
     children: [
-      { id: "build-open", label: "建造 / 编辑 Build / Edit", shortcut: "Ctrl+B", actionId: "build.open", creatorOnly: true },
-      { id: "tool-focus", label: "选择工具 Select Tool / Focus", shortcut: "Ctrl+1", actionId: "build.tool.focus", creatorOnly: true },
-      { id: "tool-move", label: "移动 Move Tool", shortcut: "Ctrl+2", actionId: "build.tool.move", creatorOnly: true },
-      { id: "tool-rot", label: "旋转 Edit Tool", shortcut: "Ctrl+3", actionId: "build.tool.rotate", creatorOnly: true },
-      { id: "tool-create", label: "创建 Create Tool", shortcut: "Ctrl+4", actionId: "build.tool.create", creatorOnly: true },
-      { id: "build-upload", label: "上传模型 Upload Model…", actionId: "build.upload.glb", creatorOnly: true },
+      {
+        id: "build-creator-mode",
+        label: "创作者模式 Creator Mode",
+        shortcut: getShortcutDisplayForAction("build.creatorMode"),
+        actionId: "build.creatorMode",
+        creatorOnly: true,
+        landOwnerAllowed: true,
+        dividerAfter: true,
+      },
+      { id: "build-open", label: "建造 / 编辑 Build / Edit", shortcut: getShortcutDisplayForAction("build.open"), actionId: "build.open", creatorOnly: true },
+      { id: "tool-focus", label: "选择工具 Select / Focus Tool", shortcut: getShortcutDisplayForAction("build.tool.focus"), actionId: "build.tool.focus" },
+      { id: "tool-move", label: "移动 Move Tool", shortcut: getShortcutDisplayForAction("build.tool.move"), actionId: "build.tool.move", creatorOnly: true },
+      { id: "tool-rot", label: "旋转 Rotate Tool", shortcut: getShortcutDisplayForAction("build.tool.rotate"), actionId: "build.tool.rotate", creatorOnly: true },
+      { id: "tool-scale", label: "缩放 Scale Tool", actionId: "build.tool.scale", creatorOnly: true },
+      { id: "tool-create", label: "创建 Create Tool", shortcut: getShortcutDisplayForAction("build.tool.create"), actionId: "build.tool.create", creatorOnly: true, dividerAfter: true },
+      {
+        id: "build-terrain",
+        label: "地形 / 地块编辑 Terrain & Land",
+        shortcut: getShortcutDisplayForAction("build.terrain"),
+        actionId: "build.terrain",
+        creatorOnly: true,
+        landOwnerAllowed: true,
+      },
+      { id: "build-upload", label: "上传模型 Upload Model (GLB/OBJ/DAE)…", actionId: "build.upload.glb", creatorOnly: true },
+      { id: "build-upload-xml", label: "导入 SL XML 对象…", actionId: "build.upload.slXml", creatorOnly: true, dividerAfter: true },
       { id: "build-land-impact", label: "Land Impact / 容量检查", actionId: "build.options.landImpact" },
     ],
   },
@@ -156,8 +735,32 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
     id: "content",
     label: "Content 内容",
     children: [
-      { id: "content-inventory", label: "物品栏 My Inventory", shortcut: "Ctrl+I", actionId: "content.inventory" },
-      { id: "content-snapshot", label: "快照 Snapshots…", shortcut: "Ctrl+Shift+S", actionId: "adv.snapshot" },
+      { id: "content-inventory", label: "物品栏 My Inventory", shortcut: getShortcutDisplayForAction("content.inventory"), actionId: "content.inventory" },
+      { id: "content-worn", label: "当前穿戴 Worn Items", actionId: "content.worn", dividerAfter: true },
+      { id: "content-snapshot", label: "快照 Snapshots…", shortcut: getShortcutDisplayForAction("adv.snapshot"), actionId: "adv.snapshot" },
+      { id: "content-livestream", label: "推流直播 Live Stream…", actionId: "adv.liveStream" },
+    ],
+  },
+  {
+    id: "view",
+    label: "View 视图",
+    children: [
+      { id: "view-camera", label: "相机控制 Camera Controls", shortcut: getShortcutDisplayForAction("me.camera"), actionId: "me.camera" },
+      { id: "view-stats", label: "性能统计栏 Statistics Bar", shortcut: getShortcutDisplayForAction("adv.stats"), actionId: "adv.stats" },
+      { id: "view-style-filter", label: "世界风格滤镜 World Style Filter", actionId: "adv.styleFilter", dividerAfter: true },
+      { id: "view-mobile", label: "切换移动端布局 Mobile Layout", actionId: "adv.mobileMode" },
+    ],
+  },
+  {
+    id: "inrealm",
+    label: "InRealm 场景",
+    children: [
+      { id: "inrealm-panel", label: "InRealm 场景与天海控制…", actionId: "world.env.inRealmPanel", creatorOnly: true },
+      { id: "inrealm-region-env", label: "天空与海洋环境编辑…", actionId: "world.env.regionEditor", creatorOnly: true },
+      { id: "inrealm-filter", label: "客户端风格滤镜 Style Filter", actionId: "adv.styleFilter", dividerAfter: true },
+      { id: "inrealm-rig-max", label: "默认骨架 RuthAndRoth/Max", actionId: "adv.rig.slBento" },
+      { id: "inrealm-rig-maxine", label: "女性变体 Maxine", actionId: "adv.rig.maxine" },
+      { id: "inrealm-rig-maxwell", label: "男性变体 Maxwell", actionId: "adv.rig.maxwell" },
     ],
   },
   {
@@ -187,20 +790,68 @@ export type PieActionId =
   | "attachHud" | "wear" | "open" | "buy" | "buyPass" | "buyLand" | "muteParticle"
   | "call" | "muteParticleOwner";
 
+/**
+ * Pie Menu actions that are not yet backed by a real service/object capability.
+ * These are explicitly marked disabled in the UI so users never click a fake-active entry.
+ */
+export const UNIMPLEMENTED_PIE_ACTIONS: ReadonlySet<PieActionId> = new Set<PieActionId>([
+  "hudMenu",
+  "scriptInfo",
+  "gestures",
+  "textures",
+  "resetSkeleton",
+  "displayNormal",
+  "displayNever",
+  "displayFully",
+  "muteVoice",
+  "muteText",
+  "muteParticle",
+  "muteParticleOwner",
+  "buyPass",
+  "buyLand",
+  "pay",
+  "buy",
+  "report",
+  "freeze",
+  "eject",
+  "wear",
+  "saveBackup",
+  "saveCollada",
+  "dumpXml",
+  "addFavorite",
+  "removeFavorite",
+  "showOriginal",
+]);
+
 export interface PieSectorSpec {
   id: PieActionId;
   label: string;
   creatorOnly?: boolean;
   separator?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
   children?: PieSectorSpec[];
 }
 
 const EMPTY = (id: PieActionId): PieSectorSpec => ({ id, label: "", separator: true });
 
+export function getPieSectorDisabledReason(
+  sector: PieSectorSpec,
+  role: UserRole,
+  landOwnerModeActive = false,
+): string | null {
+  if (sector.separator) return "Blank slot";
+  if (sector.disabled) return sector.disabledReason ?? "Not yet implemented";
+  if (UNIMPLEMENTED_PIE_ACTIONS.has(sector.id)) {
+    return "Not yet implemented";
+  }
+  if (!sector.creatorOnly || role === "creator") return null;
+  if (landOwnerModeActive && sector.id === "terraform") return null;
+  return "Creator permission required";
+}
+
 export function isPieSectorLocked(sector: PieSectorSpec, role: UserRole, landOwnerModeActive = false): boolean {
-  if (sector.separator) return true;
-  if (!sector.creatorOnly || role === "creator") return false;
-  return !(landOwnerModeActive && sector.id === "terraform");
+  return getPieSectorDisabledReason(sector, role, landOwnerModeActive) !== null;
 }
 
 const sector = (id: PieActionId, label: string, children?: PieSectorSpec[], creatorOnly = false): PieSectorSpec => ({

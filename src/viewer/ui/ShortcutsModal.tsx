@@ -1,49 +1,90 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getCurrentAppLanguage, t } from "../../i18n";
+import {
+  getEffectiveViewerShortcuts,
+  resetCustomShortcutOverrides,
+  saveCustomShortcutOverride,
+  type ShortcutCategory,
+  type ShortcutModifier,
+  type ViewerShortcut,
+} from "./viewerShortcuts";
 
 export interface ShortcutsModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-const SHORTCUTS: Array<{ keys: string; action: string }> = [
-  { keys: "W / A / S / D", action: "向前、左、后、右移动（漫游模式）" },
-  { keys: "左键拖拽", action: "环绕视角 / Alt 拖拽选择焦点" },
-  { keys: "Ctrl+Alt+左键拖拽", action: "独立旋转视角" },
-  { keys: "中键拖拽 / Ctrl+Alt+Shift+左键拖拽", action: "平移视角" },
-  { keys: "Alt+滚轮", action: "视角缩放 / 第一人称调整视野" },
-  { keys: "Ctrl+0 / Ctrl+9 / Ctrl+8", action: "复位缩放 / 拉近 / 拉远" },
-  { keys: "Esc / Shift+Esc", action: "复位视角 / 复位角度" },
-  { keys: "Alt+Shift+F", action: "切换自由飞拍 Flycam" },
-  { keys: "Ctrl+K", action: "打开或关闭视角控制面板" },
-  { keys: "Shift", action: "按住临时跑步" },
-  { keys: "Ctrl+R", action: "切换常驻跑步（步行 3.2 m/s，跑步 5.13 m/s）" },
-  { keys: "Home", action: "切换飞行 / 着陆" },
-  { keys: "Alt+Shift+S", action: "坐下 / 站起" },
-  { keys: "Ctrl+Alt+S", action: "原地坐下" },
-  { keys: "Ctrl+Alt+P", action: "切换 Movelock（锁定移动）" },
-  { keys: "双击地面", action: "传送到点击位置" },
-  { keys: "E", action: "与附近高亮物体交互" },
-  { keys: "长按物体 (420ms)", action: "打开场景物体编辑菜单" },
-  { keys: "Ctrl + 左键 / Shift + 点击", action: "增量多选场景物体" },
-  { keys: "Shift + 拖动三轴 Gizmo", action: "原位复制并拖动副本" },
-  { keys: "编辑态按住 Ctrl", action: "临时旋转工具，松开恢复" },
-  { keys: "编辑态按住 Ctrl + Shift", action: "临时拉伸工具，松开恢复" },
-  { keys: "G / Shift + G", action: "循环网格吸附 / 切换参考网格模式" },
-  { keys: "Ctrl + L / Ctrl + Shift + L", action: "联结选中物体 / 解联当前 Linkset" },
-
-  { keys: "Esc", action: "关闭弹窗优先；场景中重置视角" },
+const MOUSE_SHORTCUTS: ReadonlyArray<{ displayKeys: string; labelZh: string; labelEn: string }> = [
+  { displayKeys: "左键拖拽 / Left Drag", labelZh: "环绕视角 / Alt 拖拽选择焦点", labelEn: "Orbit camera / Alt+Drag focus" },
+  { displayKeys: "Ctrl+Alt+左键拖拽", labelZh: "独立旋转视角", labelEn: "Independent camera orbit" },
+  { displayKeys: "中键拖拽 / Ctrl+Alt+Shift+左键", labelZh: "平移视角", labelEn: "Pan camera" },
+  { displayKeys: "Alt+滚轮 / Alt+Wheel", labelZh: "视角缩放 / 第一人称调整视野", labelEn: "Zoom camera / Adjust FOV" },
+  { displayKeys: "双击地面 / Double-Click Ground", labelZh: "传送到点击位置", labelEn: "Teleport to clicked point" },
+  { displayKeys: "Shift + 拖动三轴 Gizmo", labelZh: "原位复制并拖动副本", labelEn: "Duplicate and drag object" },
 ];
+
+const CATEGORY_SECTIONS: ReadonlyArray<{ key: ShortcutCategory; titleZh: string; titleEn: string }> = [
+  { key: "menu", titleZh: "PC 菜单与窗口快捷键（可自定义）", titleEn: "PC Menu & Window Shortcuts (Customizable)" },
+  { key: "build", titleZh: "建造与编辑工具", titleEn: "Build & Edit Tools" },
+  { key: "movement", titleZh: "移动与 Avatar 状态", titleEn: "Movement & Avatar State" },
+  { key: "camera", titleZh: "视角与相机控制", titleEn: "Camera Controls" },
+];
+
+const MODIFIER_KEYS = new Set(["control", "shift", "alt", "meta"]);
 
 export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const isZh = getCurrentAppLanguage().toLowerCase().startsWith("zh");
+
+  const [shortcuts, setShortcuts] = useState<ViewerShortcut[]>(() => getEffectiveViewerShortcuts());
+  const [capturingId, setCapturingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string>("");
 
   useEffect(() => {
     if (!open) return;
+    setShortcuts(getEffectiveViewerShortcuts());
+    setCapturingId(null);
+    setNotice("");
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     closeButtonRef.current?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (capturingId) {
+        event.preventDefault();
+        event.stopPropagation();
+        const keyLower = event.key.toLowerCase();
+        if (keyLower === "escape") {
+          setCapturingId(null);
+          return;
+        }
+        if (MODIFIER_KEYS.has(keyLower)) return;
+
+        const modifiers: ShortcutModifier[] = [];
+        if (event.ctrlKey) modifiers.push("ctrl");
+        if (event.altKey) modifiers.push("alt");
+        if (event.shiftKey) modifiers.push("shift");
+        if (event.metaKey) modifiers.push("meta");
+
+        const normalizedKey = event.code?.startsWith("Digit") && event.code.length === 6
+          ? event.code.slice(5)
+          : keyLower;
+
+        const result = saveCustomShortcutOverride(capturingId, { key: normalizedKey, modifiers });
+        if (result.ok) {
+          setShortcuts(result.shortcuts);
+          setNotice(isZh ? "已更新快捷键并同步至 PC 菜单。" : "Shortcut updated and synced with PC menus.");
+        } else {
+          setNotice(result.error);
+        }
+        setCapturingId(null);
+        return;
+      }
+
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -55,7 +96,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
       window.removeEventListener("keydown", handleKeyDown, true);
       previousFocusRef.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open, onClose, capturingId, isZh]);
 
   if (!open) return null;
 
@@ -67,32 +108,94 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
       aria-labelledby="shortcuts-modal-title"
       onClick={onClose}
     >
-      <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="auth-modal" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "82vh", overflowY: "auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           <h3 id="shortcuts-modal-title" style={{ margin: 0 }}>
-            快捷键与键盘操作
+            {t("快捷键与键盘操作")}
           </h3>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            className="filter"
-            onClick={onClose}
-            aria-label="关闭快捷键弹窗"
-          >
-            ×
-          </button>
+          <div style={{ display: "flex", gap: 6 }}>
+            <button
+              type="button"
+              className="filter"
+              style={{ fontSize: 11 }}
+              onClick={() => {
+                setShortcuts(resetCustomShortcutOverrides());
+                setCapturingId(null);
+                setNotice(isZh ? "已恢复默认快捷键配置。" : "Reset shortcuts to defaults.");
+              }}
+            >
+              {isZh ? "恢复默认" : "Reset Defaults"}
+            </button>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              className="filter"
+              onClick={onClose}
+              aria-label={t("关闭快捷键弹窗")}
+            >
+              ×
+            </button>
+          </div>
         </div>
-        <p className="muted" style={{ margin: "8px 0 14px" }}>
-          切换到 Walk (WASD) 模式即可使用键盘漫游，弹窗中 Esc 优先关闭弹窗；在场景中可用 Esc 复位视角。
+        <p className="muted" style={{ margin: "8px 0 10px" }}>
+          {isZh
+            ? "以下快捷键由统一快捷键注册表自动生成，与 PC 菜单完全同步；支持点击「修改」自定义快捷键并自动检测冲突。"
+            : "Shortcuts below are auto-generated from the unified registry and stay synced with PC menus; click Rebind to customize with conflict checks."}
         </p>
-        <ul className="shortcuts-list">
-          {SHORTCUTS.map((item) => (
-            <li key={item.keys}>
-              <kbd>{item.keys}</kbd>
-              <span>{item.action}</span>
-            </li>
-          ))}
-        </ul>
+        {notice && (
+          <div style={{ marginBottom: 10, fontSize: 12, color: "#93c5fd" }} role="status">
+            {notice}
+          </div>
+        )}
+
+        {CATEGORY_SECTIONS.map((section) => {
+          const items = shortcuts.filter((item) => item.category === section.key);
+          if (items.length === 0) return null;
+          return (
+            <div key={section.key} style={{ marginBottom: 12 }}>
+              <h4 style={{ margin: "0 0 6px", fontSize: 12, opacity: 0.85 }}>
+                {isZh ? section.titleZh : section.titleEn}
+              </h4>
+              <ul className="shortcuts-list">
+                {items.map((item) => (
+                  <li key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <kbd>{capturingId === item.id ? (isZh ? "请按下组合键…" : "Press keys…") : item.displayKeys}</kbd>
+                      <span>{isZh ? item.labelZh : item.labelEn}</span>
+                    </div>
+                    {item.actionId && (
+                      <button
+                        type="button"
+                        className="filter"
+                        style={{ fontSize: 10.5, padding: "2px 6px" }}
+                        onClick={() => {
+                          setCapturingId((cur) => (cur === item.id ? null : item.id));
+                          setNotice("");
+                        }}
+                      >
+                        {capturingId === item.id ? (isZh ? "取消" : "Cancel") : (isZh ? "修改" : "Rebind")}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+
+        <div style={{ marginBottom: 4 }}>
+          <h4 style={{ margin: "0 0 6px", fontSize: 12, opacity: 0.85 }}>
+            {isZh ? "鼠标与场景交互" : "Mouse & Scene Controls"}
+          </h4>
+          <ul className="shortcuts-list">
+            {MOUSE_SHORTCUTS.map((item) => (
+              <li key={item.displayKeys}>
+                <kbd>{item.displayKeys}</kbd>
+                <span>{isZh ? item.labelZh : item.labelEn}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   );

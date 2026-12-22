@@ -21,6 +21,13 @@ import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatal
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 import {
+  deleteOutfitPreset,
+  loadSavedOutfits,
+  saveOutfitPreset,
+  validateOutfitCompatibility,
+  type SavedOutfitPreset,
+} from "./outfitPresetsStore";
+import {
   buildFirestormInventoryTree,
   formatFirestormPermissions,
   type FirestormInventoryFolderNode,
@@ -53,6 +60,7 @@ export interface UnifiedInventoryTreePanelProps {
   onToggleBaseOutfit?: () => void;
   onUnequipAll?: () => void;
   onRemoveFavorite?: (id: string) => void;
+  onApplyOutfitPreset?: (preset: SavedOutfitPreset) => void;
 }
 
 const FS_BTN: React.CSSProperties = {
@@ -119,6 +127,7 @@ export function UnifiedInventoryTreePanel({
   onToggleBaseOutfit,
   onUnequipAll,
   onRemoveFavorite,
+  onApplyOutfitPreset,
 }: UnifiedInventoryTreePanelProps = {}) {
   const isZh = getCurrentAppLanguage() === "zh-CN";
   const [cloudFolders, setCloudFolders] = useState<InventoryFolderRecord[]>([]);
@@ -148,6 +157,8 @@ export function UnifiedInventoryTreePanel({
   const [newLandmarkName, setNewLandmarkName] = useState("");
   const [moveTargetFolderId, setMoveTargetFolderId] = useState("");
   const [previewTexture, setPreviewTexture] = useState<FavoriteTextureItem | null>(null);
+  const [savedOutfits, setSavedOutfits] = useState<SavedOutfitPreset[]>(() => loadSavedOutfits());
+  const [outfitNotice, setOutfitNotice] = useState("");
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -897,12 +908,30 @@ export function UnifiedInventoryTreePanel({
                 gap: 4,
               }}
             >
-              <div style={{ display: "flex", gap: 4 }}>
+              <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                 <button type="button" style={FS_BTN} onClick={() => openAppearance("shape")}>
                   Edit Shape
                 </button>
                 <button type="button" style={FS_BTN} onClick={() => openAppearance("skin")}>
                   Edit Skin
+                </button>
+                <button
+                  type="button"
+                  style={FS_BTN}
+                  onClick={() => {
+                    const next = saveOutfitPreset({
+                      name: `${isZh ? "穿搭" : "Outfit"} ${savedOutfits.length + 1}`,
+                      vrmUrl: activeVrmUrl,
+                      baseOutfitEquipped,
+                      outfitTheme: activeOutfitTheme,
+                      accessories: equippedAccessories,
+                      makehumanIds: equippedMakehumanIds,
+                    });
+                    setSavedOutfits(next);
+                    setOutfitNotice(isZh ? "已保存当前完整穿搭到 My Outfits。" : "Saved current outfit preset.");
+                  }}
+                >
+                  {isZh ? "保存穿搭" : "Save Outfit"}
                 </button>
               </div>
               {onUnequipAll && (
@@ -911,12 +940,64 @@ export function UnifiedInventoryTreePanel({
                 </button>
               )}
             </div>
+            {outfitNotice && (
+              <div style={{ fontSize: 10.5, color: "#93c5fd", padding: "2px 6px 4px" }}>{outfitNotice}</div>
+            )}
             {filteredWornItems.length === 0 ? (
               <p style={{ fontSize: 11, color: "#8c8c85", padding: "10px", margin: 0 }}>
                 {isZh ? "当前没有穿戴项目。" : "No items currently worn."}
               </p>
             ) : (
               filteredWornItems.map((item) => renderItemRow(item, 0))
+            )}
+            {savedOutfits.length > 0 && (
+              <div style={{ marginTop: 8, paddingTop: 6, borderTop: "1px solid #2e2e2a" }}>
+                <div style={{ fontSize: 10.5, color: "#a8a89f", padding: "0 4px 4px", fontWeight: 600 }}>
+                  {isZh ? "已保存穿搭 (My Outfits)" : "Saved Outfits (My Outfits)"}
+                </div>
+                {savedOutfits.map((preset) => (
+                  <div
+                    key={preset.id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "3px 4px",
+                      fontSize: 11,
+                    }}
+                  >
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      👗 {preset.name}
+                    </span>
+                    <div style={{ display: "flex", gap: 4 }}>
+                      <button
+                        type="button"
+                        style={FS_BTN}
+                        onClick={() => {
+                          const compat = validateOutfitCompatibility(preset, activeVrmUrl);
+                          onApplyOutfitPreset?.(preset);
+                          setOutfitNotice(
+                            compat.compatible
+                              ? `${isZh ? "已穿戴" : "Wore"}: ${preset.name}`
+                              : `${preset.name}: ${compat.warnings[0]}`,
+                          );
+                        }}
+                      >
+                        {isZh ? "穿戴" : "Wear"}
+                      </button>
+                      <button
+                        type="button"
+                        style={FS_BTN}
+                        onClick={() => setSavedOutfits(deleteOutfitPreset(preset.id))}
+                        aria-label={isZh ? "删除穿搭" : "Delete outfit"}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         )}
