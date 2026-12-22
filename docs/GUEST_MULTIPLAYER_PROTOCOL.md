@@ -21,7 +21,7 @@ Server-Sent Events stream. Each event is a JSON room snapshot:
 - `peers[]`: user ID, display name, position, yaw, animation state, space tier, face-frame presence, update timestamp
 - `messages[]`: the most recent 30 room chat messages
 
-The server emits an initial snapshot and polls the shared PostgreSQL tables once per second. SSE reconnects automatically; the next snapshot restores current presence and recent chat.
+Each open SSE connection independently loads a full room snapshot from PostgreSQL once per second (peer query plus recent-chat query). SSE reconnects automatically; the next snapshot restores current presence and recent chat. This currently multiplies database reads by the number of connected clients; a shared per-room poller/cache is a required scalability follow-up before increasing concurrency.
 
 ### `POST /api/v1/rooms/{room}/sync`
 
