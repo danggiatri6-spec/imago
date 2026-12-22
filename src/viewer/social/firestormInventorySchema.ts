@@ -112,6 +112,7 @@ export interface FirestormInventoryFolderNode {
   labelZh?: string;
   icon: string;
   isSystem: boolean;
+  isDefault?: boolean;
   sortOrder: number;
   children: FirestormInventoryFolderNode[];
   items: FirestormInventoryItem[];
@@ -362,6 +363,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
       name: cf.name,
       icon: "📁",
       isSystem: false,
+      isDefault: cf.isDefault,
       sortOrder: 500 + (cf.sortOrder || 0),
       children: [],
       items: [],
