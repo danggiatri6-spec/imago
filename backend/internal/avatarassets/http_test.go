@@ -35,7 +35,7 @@ func TestValidJSONObject(t *testing.T) {
 func TestValidOutfitScreenshot(t *testing.T) {
 	cases := []struct { contentType string; data []byte; ok bool }{
 		{"image/jpeg", []byte{0xff,0xd8,0xff,0x00}, true},
-		{"image/png", []byte("\\x89PNG\\r\\n\\x1a\\n"), true},
+		{"image/png", []byte{0x89,'P','N','G',0x0d,0x0a,0x1a,0x0a}, true},
 		{"image/webp", []byte("RIFFxxxxWEBP"), true},
 		{"image/jpeg", []byte("not jpeg"), false},
 		{"application/octet-stream", []byte("RIFFxxxxWEBP"), false},
