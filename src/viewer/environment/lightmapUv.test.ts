@@ -20,6 +20,7 @@ describe("lightmapUv", () => {
     generated = result.geometry;
     input.dispose();
     expect(result.triangleCount).toBe(12);
+    expect(result.chartCount).toBe(6);
     expect(generated.index).toBeNull();
     expect(generated.getAttribute("uv1").count).toBe(36);
     expect(generated.getAttribute("uv2").count).toBe(36);
@@ -27,14 +28,36 @@ describe("lightmapUv", () => {
   });
 
   it("supports an explicit atlas column count and bounded gutters", () => {
-    const input = new THREE.PlaneGeometry(1, 1, 2, 2);
+    const input = new THREE.BoxGeometry(1, 1, 1);
     const result = generateNonOverlappingTriangleLightmapUVs(input, { columns: 2, gutter: 0.15 });
     generated = result.geometry;
     input.dispose();
     expect(result.columns).toBe(2);
-    expect(result.rows).toBe(4);
+    expect(result.chartCount).toBe(6);
+    expect(result.rows).toBe(3);
     expect(result.gutter).toBe(0.15);
     expect(validateTriangleLightmapUVs(generated)).toBe(true);
+  });
+
+
+  it("keeps a subdivided planar surface in one chart", () => {
+    const input = new THREE.PlaneGeometry(4, 4, 8, 8);
+    const result = generateNonOverlappingTriangleLightmapUVs(input);
+    generated = result.geometry;
+    input.dispose();
+    expect(result.triangleCount).toBe(128);
+    expect(result.chartCount).toBe(1);
+    expect(result.columns).toBe(1);
+    expect(result.rows).toBe(1);
+    expect(validateTriangleLightmapUVs(generated)).toBe(true);
+  });
+
+  it("splits adjacent faces when their normals form a hard edge", () => {
+    const input = new THREE.BoxGeometry(1, 1, 1);
+    const result = generateNonOverlappingTriangleLightmapUVs(input, { normalThreshold: 0.999 });
+    generated = result.geometry;
+    input.dispose();
+    expect(result.chartCount).toBe(6);
   });
 
   it("rejects non-triangle-list geometry", () => {
