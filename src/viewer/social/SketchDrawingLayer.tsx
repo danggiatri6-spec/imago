@@ -110,7 +110,10 @@ export function SketchDrawingLayer({
       currentRef.current = null;
       setStart(null);
       setCurrent(null);
-      if (width >= 0.1 && depth >= 0.1) {
+      const validSize = shape === "circle"
+        ? Math.hypot(point.x - activeStart.x, point.z - activeStart.z) >= 0.05
+        : width >= 0.1 && depth >= 0.1;
+      if (validSize) {
         onComplete(
           shape,
           shape === "circle" ? Math.hypot(point.x - activeStart.x, point.z - activeStart.z) * 2 : width,
