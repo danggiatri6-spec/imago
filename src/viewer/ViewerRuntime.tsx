@@ -1,4 +1,9 @@
-import { t } from "../i18n";
+
+            <SketchDrawingLayer
+              active={sketchDrawActive && creatorModeActive && showroomPerms.allowCreateObjects}
+              planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
+              onComplete={handleSketchDrawComplete}
+            />import { t } from "../i18n";
 import { ShowcaseEnhancerBridge } from "../scene/ShowcaseEnhancerBridge";
 import { SHOWCASE_ENV_PRESETS, type ShowcaseEnvPresetId } from "../scene/EnvironmentManager";
 import type { HudVariantGroup } from "../scene/InteractionRunner";
@@ -184,6 +189,7 @@ import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION }
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
 import { createRectangleProfile, pushPullProfile } from "./social/sketchModelingCore";
+import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
 import { InRealmControlPanel } from "./ui/InRealmControlPanel";
@@ -1110,6 +1116,8 @@ export function ViewerRuntime({
   );
   const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
   const [primPlaceShape, setPrimPlaceShape] = useState<QuickPrimSpec["shape"] | null>(null);
+  const [sketchDrawActive, setSketchDrawActive] = useState(false);
+  const [sketchDrawHeight, setSketchDrawHeight] = useState(3);
   const [primGridSnap, setPrimGridSnap] = useState(true);
   const [historyMeta, setHistoryMeta] = useState<{
     canUndo: boolean;
@@ -3268,7 +3276,7 @@ export function ViewerRuntime({
   }, [selectedObjectId, glbSubMeshesById]);
 
   const handleCreateSketchPrism = useCallback(
-    (width: number, depth: number, height: number) => {
+    (width: number, depth: number, height: number, centerX?: number, centerZ?: number) => {
       if (!showroomStore.getState().permissions.allowCreateObjects) {
         setInteractionNotice("🔒 当前权限不允许创建 Sketch 几何体。");
         return;
@@ -3277,8 +3285,8 @@ export function ViewerRuntime({
         setInteractionNotice("尺寸必须在 0.1 至 256 米之间。");
         return;
       }
-      const x = avatarPosRef.current.x;
-      const z = avatarPosRef.current.z - 2.4;
+      const x = centerX ?? avatarPosRef.current.x;
+      const z = centerZ ?? (avatarPosRef.current.z - 2.4);
       const y = sampleGroundHeight(x, z);
       const profile = createRectangleProfile(
         `sketch-${Date.now().toString(36)}`,
@@ -3328,6 +3336,14 @@ export function ViewerRuntime({
       setInteractionNotice(`▱ 已创建 ${width} × ${depth} × ${height} 米的 Sketch 实体，可继续移动、旋转、缩放及撤销。`);
     },
     [commitPlacedObjects, sampleGroundHeight, trustedSession?.userId],
+  );
+
+  const handleSketchDrawComplete = useCallback(
+    (width: number, depth: number, centerX: number, centerZ: number) => {
+      handleCreateSketchPrism(width, depth, sketchDrawHeight, centerX, centerZ);
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight],
   );
 
   const handleCreateSlPrim = useCallback(
@@ -3439,6 +3455,17 @@ export function ViewerRuntime({
     window.addEventListener("keydown", onLinkShortcut);
     return () => window.removeEventListener("keydown", onLinkShortcut);
   }, [buildFloaterOpen, objectEditMode, selectedObjectId, isGizmoDragging, multiSelectedIds, handleLinkObject, handleUnlinkAll]);
+
+  useEffect(() => {
+    if (!sketchDrawActive) return;
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setSketchDrawActive(false);
+      setInteractionNotice("已取消 Sketch 矩形绘制。");
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [sketchDrawActive]);
 
   useEffect(() => {
     if (!primPlaceShape) return;
@@ -4732,7 +4759,7 @@ export function ViewerRuntime({
               scriptedShot={scriptedShot}
               flycamSpeed={flycamSpeed}
               flycamSmoothing={flycamSmoothing}
-              isSculpting={isSculpting || landEditMode || topDownBuildActive || isLiftingObject || isGizmoDragging}
+              isSculpting={isSculpting || landEditMode || topDownBuildActive || isLiftingObject || isGizmoDragging || sketchDrawActive}
               captureActive={capturePanelOpen}
               spawnPoint={resolvedSpawnPoint}
               teleportRequest={teleportRequest}
@@ -6880,6 +6907,9 @@ export function ViewerRuntime({
             landImpactReport={sceneLandImpact}
             onCreateLightObject={handleCreateLightObject}
             onCreateSketchPrism={handleCreateSketchPrism}
+            sketchDrawActive={sketchDrawActive}
+            onToggleSketchDraw={() => setSketchDrawActive((active) => !active)}
+            onSketchHeightChange={setSketchDrawHeight}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
