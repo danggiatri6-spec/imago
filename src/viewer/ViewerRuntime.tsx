@@ -77,7 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
-import { bevelMeshEdge, deleteMeshCoplanarRegion, extrudeMeshCoplanarRegion, insetMeshFace, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
+import { bevelMeshEdge, deleteMeshCoplanarRegion, extrudeMeshCoplanarRegion, insetMeshCoplanarRegion, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
