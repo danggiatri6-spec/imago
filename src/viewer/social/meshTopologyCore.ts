@@ -463,3 +463,63 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
   } else rebuilt.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!);
   return { positions, indices: rebuilt, ...(uvs ? { uvs } : {}) };
 }
+
+
+/**
+ * Insets one selected triangle toward its centroid, creating a narrow border
+ * ring and a smaller inner triangle. Ratio is relative to each vertex's
+ * centroid distance; this is a constrained single-triangle operation.
+ */
+export function insetMeshFace(
+  data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] },
+  faceIndex: number,
+  ratio: number,
+): { positions: number[]; indices: number[]; uvs?: number[] } | null {
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || !Number.isFinite(ratio) || ratio <= 1e-4 || ratio >= 0.5) return null;
+  if (!Array.isArray(data.positions) || data.positions.length < 9 || data.positions.length % 3 !== 0 || !data.positions.every(Number.isFinite)) return null;
+  const vertexCount = data.positions.length / 3;
+  const source = data.indices ? [...data.indices] : Array.from({ length: vertexCount }, (_, index) => index);
+  if (source.length % 3 !== 0 || source.some((id) => !Number.isInteger(id) || id < 0 || id >= vertexCount)) return null;
+  const offset = faceIndex * 3;
+  if (offset + 2 >= source.length) return null;
+  const ids = [source[offset]!, source[offset + 1]!, source[offset + 2]!];
+  if (new Set(ids).size !== 3) return null;
+  const points = ids.map((id) => new THREE.Vector3(
+    data.positions[id * 3]!, data.positions[id * 3 + 1]!, data.positions[id * 3 + 2]!,
+  ));
+  const normal = new THREE.Vector3().subVectors(points[1]!, points[0]!).cross(new THREE.Vector3().subVectors(points[2]!, points[0]!));
+  if (normal.lengthSq() < 1e-12) return null;
+  const center = points[0]!.clone().add(points[1]!).add(points[2]!).multiplyScalar(1 / 3);
+  const inner = points.map((point) => point.clone().lerp(center, ratio));
+  const positions = [...data.positions];
+  const innerIds = inner.map((point) => {
+    const id = positions.length / 3;
+    positions.push(point.x, point.y, point.z);
+    return id;
+  });
+  const hasUvs = Boolean(data.uvs && data.uvs.length === vertexCount * 2 && data.uvs.every(Number.isFinite));
+  const uvs = hasUvs ? [...data.uvs!] : undefined;
+  if (uvs) {
+    const centerU = (data.uvs![ids[0]! * 2]! + data.uvs![ids[1]! * 2]! + data.uvs![ids[2]! * 2]!) / 3;
+    const centerV = (data.uvs![ids[0]! * 2 + 1]! + data.uvs![ids[1]! * 2 + 1]! + data.uvs![ids[2]! * 2 + 1]!) / 3;
+    for (const id of ids) {
+      uvs.push(
+        data.uvs![id * 2]! * (1 - ratio) + centerU * ratio,
+        data.uvs![id * 2 + 1]! * (1 - ratio) + centerV * ratio,
+      );
+    }
+  }
+  const indices: number[] = [];
+  for (let offsetIndex = 0; offsetIndex < source.length; offsetIndex += 3) {
+    if (offsetIndex !== offset) {
+      indices.push(source[offsetIndex]!, source[offsetIndex + 1]!, source[offsetIndex + 2]!);
+      continue;
+    }
+    for (let corner = 0; corner < 3; corner++) {
+      const next = (corner + 1) % 3;
+      indices.push(ids[corner]!, ids[next]!, innerIds[next]!, ids[corner]!, innerIds[next]!, innerIds[corner]!);
+    }
+    indices.push(innerIds[0]!, innerIds[1]!, innerIds[2]!);
+  }
+  return { positions, indices, ...(uvs ? { uvs } : {}) };
+}

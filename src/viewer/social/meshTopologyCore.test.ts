@@ -10,6 +10,7 @@ import {
   moveMeshEdge,
   weldMeshVertices,
   bevelMeshEdge,
+  insetMeshFace,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -239,3 +240,31 @@ describe("bevelMeshEdge", () => {
     expect(bevelMeshEdge(data, [0, 1], 1.1)).toBeNull();
   });
 });
+
+
+describe("insetMeshFace", () => {
+  it("creates an inset triangle and three border quads while preserving UVs", () => {
+    const result = insetMeshFace({
+      positions: [0, 0, 0, 2, 0, 0, 0, 0, 2],
+      indices: [0, 1, 2],
+      uvs: [0, 0, 1, 0, 0, 1],
+    }, 0, 0.25);
+    expect(result).not.toBeNull();
+    expect(result!.positions).toHaveLength(18);
+    expect(result!.indices).toHaveLength(21);
+    expect(result!.uvs).toHaveLength(12);
+    expect(result!.positions.slice(9)).toEqual([1 / 6, 0, 1 / 6, 1.6666666666666667, 0, 1 / 6, 1 / 6, 0, 1.6666666666666667]);
+  });
+
+  it("preserves untouched faces and rejects invalid ratios or degenerate triangles", () => {
+    const data = { positions: [0, 0, 0, 1, 0, 0, 0, 0, 1, 2, 0, 0, 3, 0, 0, 2, 0, 1], indices: [0, 1, 2, 3, 4, 5] };
+    const result = insetMeshFace(data, 0, 0.2);
+    expect(result?.indices.slice(0, 3)).not.toEqual([0, 1, 2]);
+    expect(result?.indices.slice(-3)).toEqual([3, 4, 5]);
+    expect(insetMeshFace(data, 0, 0)).toBeNull();
+    expect(insetMeshFace(data, 0, 0.5)).toBeNull();
+    expect(insetMeshFace(data, 5, 0.2)).toBeNull();
+    expect(insetMeshFace({ positions: [0, 0, 0, 1, 0, 0, 2, 0, 0] }, 0, 0.2)).toBeNull();
+  });
+});
+

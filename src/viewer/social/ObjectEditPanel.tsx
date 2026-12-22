@@ -75,6 +75,7 @@ export interface ObjectEditPanelProps {
   selectedTopologyVertexIndex?: number | null;
   selectedTopologyEdgeIndices?: [number, number] | null;
   onExtrudeSelectedFace?: (distance: number) => void;
+  onInsetSelectedFace?: (ratio: number) => void;
   onMoveSelectedVertex?: (delta: [number, number, number]) => void;
   onMoveSelectedEdge?: (delta: [number, number, number]) => void;
   onBevelSelectedEdge?: (amount: number) => void;
@@ -193,6 +194,7 @@ export function ObjectEditPanel({
   selectedTopologyVertexIndex = null,
   selectedTopologyEdgeIndices = null,
   onExtrudeSelectedFace,
+  onInsetSelectedFace,
   onMoveSelectedVertex,
   onMoveSelectedEdge,
   onBevelSelectedEdge,
@@ -243,6 +245,7 @@ export function ObjectEditPanel({
   const [sketchDepth, setSketchDepth] = useState("4");
   const [sketchHeight, setSketchHeight] = useState("3");
   const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");
+  const [meshInsetRatio, setMeshInsetRatio] = useState("0.2");
   const [meshBevelAmount, setMeshBevelAmount] = useState("0.1");
   const [meshVertexDelta, setMeshVertexDelta] = useState<[string, string, string]>(["0", "0", "0"]);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
@@ -995,6 +998,13 @@ export function ObjectEditPanel({
                     <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshExtrudeDistance)) || Math.abs(Number(meshExtrudeDistance)) < 0.0001} onClick={() => onExtrudeSelectedFace(Number(meshExtrudeDistance))}>挤出连续面域</button>
                   </div>
                 )}
+                {meshEditMode === "face" && onInsetSelectedFace && (
+                  <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
+                    <label style={{ color: "#cbd5e1", fontSize: 10, whiteSpace: "nowrap" }}>内缩比例</label>
+                    <input aria-label="网格面内缩比例" type="number" min="0.001" max="0.49" step="0.05" value={meshInsetRatio} onChange={(event) => setMeshInsetRatio(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshInsetRatio)) || Number(meshInsetRatio) <= 0 || Number(meshInsetRatio) >= 0.5} onClick={() => onInsetSelectedFace(Number(meshInsetRatio))}>内缩选中面</button>
+                  </div>
+                )}
                 {meshEditMode === "vertex" && onMoveSelectedVertex && (
                   <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 6 }}>
                     {(["X", "Y", "Z"] as const).map((axis, index) => (
@@ -1028,7 +1038,7 @@ export function ObjectEditPanel({
                     <span style={{ color: "#94a3b8", fontSize: 9 }}>容差 0.001 m；保留 UV 接缝</span>
                   </div>
                 )}
-                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持三角面挤出。边模式可移动选中边的两个端点，或对恰好邻接两个三角面的流形边执行倒角；边界边、非流形边及 GLB 子网格暂不支持。切回“物体”恢复普通对象选择。</div>
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持连续共面面域挤出和单三角面内缩。内缩目前不支持跨多个三角面的区域。边模式可移动选中边的两个端点，或对恰好邻接两个三角面的流形边执行倒角；边界边、非流形边及 GLB 子网格暂不支持。切回“物体”恢复普通对象选择。</div>
               </div>
             )}
             {onCreateSketchPrism && (

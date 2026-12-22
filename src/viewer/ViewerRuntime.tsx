@@ -77,7 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
-import { bevelMeshEdge, extrudeMeshCoplanarRegion, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
+import { bevelMeshEdge, extrudeMeshCoplanarRegion, insetMeshFace, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -2960,6 +2960,30 @@ export function ViewerRuntime({
       ? { ...object, slMeshData: { ...extruded } }
       : object));
     setInteractionNotice(`已挤出连续共面面域（${extruded.faceCount} 个三角面，距离 ${distance.toFixed(2)} m）。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+
+  const handleInsetSelectedFace = useCallback((ratio: number) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "face" || !Number.isFinite(ratio) || ratio <= 0 || ratio >= 0.5) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能内缩网格面。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持内缩 Sketch/SL 可编辑网格中的单个三角面；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const inset = insetMeshFace(selected.slMeshData, selection.faceIndex, ratio);
+    if (!inset) {
+      setInteractionNotice("无法内缩该面：请检查三角面索引、网格数据和内缩比例。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...inset } }
+      : object));
+    setInteractionNotice(`已内缩选中三角面，比例 ${ratio.toFixed(3)}；生成三边框和内侧面。`);
   }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
 
   const handleUndo = useCallback(() => {
@@ -7162,6 +7186,7 @@ export function ViewerRuntime({
             onBevelSelectedEdge={creatorModeActive ? handleBevelSelectedEdge : undefined}
             onWeldSelectedMesh={creatorModeActive ? handleWeldSelectedMesh : undefined}
             onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
+            onInsetSelectedFace={creatorModeActive ? handleInsetSelectedFace : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
