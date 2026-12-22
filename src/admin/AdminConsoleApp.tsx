@@ -34,11 +34,12 @@ import {
 import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
+import { AdminAvatarAssetsPanel } from "./AdminAvatarAssetsPanel";
 import { AdminBillingPanel } from "./AdminBillingPanel";
 import { InRealmLogo } from "../components/InRealmLogo";
 import { t } from "../i18n";
 
-type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
+type AdminTab = "sims" | "billing" | "pipeline" | "avatar-assets" | "accounts" | "backup";
 
 export function AdminConsoleApp() {
   const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(() => {
@@ -348,6 +349,7 @@ export function AdminConsoleApp() {
                 { id: "sims", label: "Sim / Skybox" },
                 { id: "billing", label: t("计费") },
                 { id: "pipeline", label: t("资产管线") },
+                { id: "avatar-assets", label: t("Avatar 默认资产") },
                 { id: "accounts", label: t("账号权限") },
                 { id: "backup", label: t("备份恢复") },
               ] as Array<{ id: AdminTab; label: string }>
@@ -613,6 +615,7 @@ export function AdminConsoleApp() {
                   { id: "sims", label: `🗺️ Sim / Skybox 管理 (${customSims.length})` },
                   { id: "billing", label: "💰 空间与流量计费" },
                   { id: "pipeline", label: "🚀 渲染管线与高模资产 (GLB/KTX2)" },
+                  { id: "avatar-assets", label: "🧍 Avatar 默认资产库" },
                   { id: "accounts", label: `👥 账号与权限 (${accounts.length})` },
                   { id: "backup", label: "💾 备份与跨文件同步" },
                 ] as const
@@ -1126,6 +1129,10 @@ export function AdminConsoleApp() {
                 customSims={customSims}
                 onNotice={(msg) => setNotice(msg)}
               />
+            )}
+
+            {activeTab === "avatar-assets" && (
+              <AdminAvatarAssetsPanel onNotice={(msg) => setNotice(msg)} />
             )}
 
             {activeTab === "accounts" && (
