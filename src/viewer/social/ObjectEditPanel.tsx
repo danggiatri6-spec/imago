@@ -71,6 +71,8 @@ export interface ObjectEditPanelProps {
   onSketchOffsetChange?: (offset: number) => void;
   meshEditMode?: "object" | "vertex" | "edge" | "face";
   onMeshEditModeChange?: (mode: "object" | "vertex" | "edge" | "face") => void;
+  selectedTopologyFaceIndex?: number | null;
+  onExtrudeSelectedFace?: (distance: number) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -181,6 +183,8 @@ export function ObjectEditPanel({
   onSketchOffsetChange,
   meshEditMode = "object",
   onMeshEditModeChange,
+  selectedTopologyFaceIndex = null,
+  onExtrudeSelectedFace,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -226,6 +230,7 @@ export function ObjectEditPanel({
   const [sketchWidth, setSketchWidth] = useState("4");
   const [sketchDepth, setSketchDepth] = useState("4");
   const [sketchHeight, setSketchHeight] = useState("3");
+  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
   // Face-material clipboard is intentionally transient; applied face materials are persisted on the object.
@@ -969,7 +974,14 @@ export function ObjectEditPanel({
                     <button key={mode} type="button" style={{ ...SL_BTN_STYLE, background: meshEditMode === mode ? "#075985" : "#353b45", borderColor: meshEditMode === mode ? "#38bdf8" : "#4b5563" }} onClick={() => onMeshEditModeChange(mode)}>{label}</button>
                   ))}
                 </div>
-                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>选择模式只定位网格元素；当前尚未提供顶点/边/面的移动、挤出或倒角操作。切回“物体”恢复普通对象选择。</div>
+                {meshEditMode === "face" && onExtrudeSelectedFace && (
+                  <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
+                    <label style={{ color: "#cbd5e1", fontSize: 10, whiteSpace: "nowrap" }}>挤出距离 (m)</label>
+                    <input aria-label="网格面挤出距离" type="number" step="0.1" min="-100" max="100" value={meshExtrudeDistance} onChange={(event) => setMeshExtrudeDistance(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshExtrudeDistance)) || Math.abs(Number(meshExtrudeDistance)) < 0.0001} onClick={() => onExtrudeSelectedFace(Number(meshExtrudeDistance))}>挤出选中面</button>
+                  </div>
+                )}
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点/边目前仍为选择定位；面模式已支持对 Sketch/SL 可编辑网格执行三角面挤出。GLB 子网格、倒角和开洞仍待实现。切回“物体”恢复普通对象选择。</div>
               </div>
             )}
             {onCreateSketchPrism && (

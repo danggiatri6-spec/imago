@@ -77,6 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
+import { extrudeMeshTriangle } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -1155,7 +1156,7 @@ export function ViewerRuntime({
   );
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
   const [meshEditMode, setMeshEditMode] = useState<MeshEditSelectionMode>("object");
-  const [, setMeshTopologySelection] = useState<MeshTopologySelection | null>(null);
+  const [meshTopologySelection, setMeshTopologySelection] = useState<MeshTopologySelection | null>(null);
   const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
   lslPlacedObjectsRef.current = placedObjects;
   const previousLslObjectIdsRef = useRef(new Set(placedObjects.map((object) => object.instanceId)));
@@ -2836,6 +2837,30 @@ export function ViewerRuntime({
     },
     [pushHistoryEntry],
   );
+
+  const handleExtrudeSelectedFace = useCallback((distance: number) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "face" || !Number.isFinite(distance) || Math.abs(distance) < 1e-4) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能挤出网格面。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持挤出由 Sketch/网格工具创建的可编辑 SL 网格；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const extruded = extrudeMeshTriangle(selected.slMeshData, selection.faceIndex, distance);
+    if (!extruded) {
+      setInteractionNotice("无法挤出该面：请检查面索引、网格数据或挤出距离。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...extruded } }
+      : object));
+    setInteractionNotice(`已挤出三角面 ${selection.faceIndex}（距离 ${distance.toFixed(2)} m）。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
 
   const handleUndo = useCallback(() => {
     const top = creatorHistoryRef.current.undoStack[creatorHistoryRef.current.undoStack.length - 1];
@@ -4713,6 +4738,7 @@ export function ViewerRuntime({
               meshEditMode={meshEditMode}
               onMeshTopologySelect={(selection) => {
                 setMeshTopologySelection(selection);
+                setSelectedObjectId(selection.objectId);
                 const detail = selection.mode === "vertex" ? `顶点 ${selection.vertexIndex}` : selection.mode === "edge" ? `边 ${selection.edgeVertexIndices?.join("–")}` : `三角面 ${selection.faceIndex}`;
                 setInteractionNotice(`已选择网格${detail}（${selection.meshName}）`);
               }}
@@ -7028,6 +7054,8 @@ export function ViewerRuntime({
             onSketchOffsetChange={creatorModeActive ? setSketchDrawOffset : undefined}
             meshEditMode={meshEditMode}
             onMeshEditModeChange={creatorModeActive ? (mode) => { setMeshEditMode(mode); setMeshTopologySelection(null); } : undefined}
+            selectedTopologyFaceIndex={meshTopologySelection?.mode === "face" ? meshTopologySelection.faceIndex : null}
+            onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
