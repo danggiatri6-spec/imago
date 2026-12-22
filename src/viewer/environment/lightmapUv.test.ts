@@ -4,6 +4,7 @@ import {
   generateNonOverlappingTriangleLightmapUVs,
   validateTriangleLightmapUVs,
   bakeDirectionalLightmap,
+  bakeDirectionalLightmapAsync,
   applyBakedLightmap,
 } from "./lightmapUv";
 
@@ -143,4 +144,54 @@ describe("directional lightmap baking", () => {
     geometry.dispose();
     material.dispose();
   });
+
+  it("yields progress while asynchronously baking and matches the synchronous result", async () => {
+    const source = new THREE.PlaneGeometry(2, 2, 4, 4);
+    const { geometry } = generateNonOverlappingTriangleLightmapUVs(source);
+    source.dispose();
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(geometry, material);
+    const progress: Array<[number, number]> = [];
+    const asyncTexture = await bakeDirectionalLightmapAsync(mesh, [], {
+      resolution: 32,
+      ambientIntensity: 0.25,
+      lights: [],
+      rowsPerYield: 2,
+      onProgress: (completed, total) => progress.push([completed, total]),
+    });
+    const syncTexture = bakeDirectionalLightmap(mesh, [], {
+      resolution: 32,
+      ambientIntensity: 0.25,
+      lights: [],
+    });
+    expect(progress.length).toBeGreaterThan(1);
+    expect(progress.at(-1)).toEqual([progress.at(-1)?.[1], progress.at(-1)?.[1]]);
+    expect(Array.from(asyncTexture.image.data as Uint8Array)).toEqual(
+      Array.from(syncTexture.image.data as Uint8Array),
+    );
+    asyncTexture.dispose();
+    syncTexture.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it("cancels between scanline batches without returning a partial texture", async () => {
+    const source = new THREE.PlaneGeometry(2, 2, 4, 4);
+    const { geometry } = generateNonOverlappingTriangleLightmapUVs(source);
+    source.dispose();
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(geometry, material);
+    const controller = new AbortController();
+    await expect(bakeDirectionalLightmapAsync(mesh, [], {
+      resolution: 64,
+      rowsPerYield: 1,
+      signal: controller.signal,
+      onProgress: (completed) => {
+        if (completed > 0) controller.abort();
+      },
+    })).rejects.toMatchObject({ name: "AbortError" });
+    geometry.dispose();
+    material.dispose();
+  });
+
 });
