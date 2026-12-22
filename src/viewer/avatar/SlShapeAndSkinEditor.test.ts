@@ -133,11 +133,12 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
   });
 
   it("maps official Skin wearable parameter ranges to editor values without treating unknown IDs as Shape sliders", () => {
-    const mapped = mapSlSkinWearableParametersToEditorParams({ 111: 0.5, 110: 0.05, 118: 0.5, 163: 0.9 });
+    const mapped = mapSlSkinWearableParametersToEditorParams({ 111: 0.5, 110: 0.05, 118: 0.5, 873: 0.5, 163: 0.9 });
     expect(mapped.pigment).toBe(50);
     expect(mapped.ruddiness).toBe(50);
     expect(mapped.wrinkles).toBe(50);
-    expect(Object.keys(mapped)).toEqual(["pigment", "ruddiness", "wrinkles"]);
+    expect(mapped.facialDefinition).toBe(50);
+    expect(Object.keys(mapped)).toEqual(["pigment", "ruddiness", "wrinkles", "facialDefinition"]);
     expect(getUnmappedSlSkinEditorParameterIds({ 111: 0.5, 873: 0.5, 163: 0.9 })).toEqual([873]);
   });
 
