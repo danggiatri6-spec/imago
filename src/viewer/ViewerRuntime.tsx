@@ -2587,7 +2587,7 @@ export function ViewerRuntime({
       if (manifest.skinAssetId) {
         const skinBlob = await fetchAsset(manifest.skinAssetId, "SL Skin");
         const skin = readSlWearableSkin(await skinBlob.text());
-        const catalogResponse = await fetch(((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "") + "/api/avatar-assets?type=texture", { credentials: "include" });
+        const catalogResponse = await fetch(((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "") + "/api/avatar-assets?type=texture", { credentials: "include" });
         if (!catalogResponse.ok) throw new Error("无法预检 Skin 引用的 Texture 目录。");
         const catalog = await catalogResponse.json() as { assets?: Array<{ id?: string; metadata?: Record<string, unknown> }> };
         for (const zone of ["head", "upper", "lower"] as const) {
