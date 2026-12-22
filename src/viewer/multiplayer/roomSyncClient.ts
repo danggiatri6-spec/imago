@@ -271,6 +271,8 @@ export class RoomSyncClient {
   }
 
   ingestServerSnapshot(snap: ServerRoomSnapshot): void {
+    // Guard against a misrouted/stale stream ever contaminating another room's peer cache.
+    if (snap.roomId !== this.roomName) return;
     const now = Date.now();
     for (const message of snap.messages ?? []) {
       if (message.userId === this.selfUserId || this.seenMessageIds.has(message.id)) continue;
