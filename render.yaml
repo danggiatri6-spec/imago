@@ -61,6 +61,13 @@ services:
       # Shared with the Cloudflare Worker PRESIGN_TOKEN_SECRET for /api/upload/presign.
       - key: IMAGO_UPLOAD_PRESIGN_SECRET
         sync: false
+      # Signs anonymous room session tokens. Strongly recommended so guest
+      # sessions survive API restarts; an ephemeral process key is used if unset.
+      - key: IMAGO_ROOM_SESSION_SECRET
+        sync: false
+      # Set true only behind a trusted edge proxy (CF-Connecting-IP / X-Forwarded-For).
+      - key: IMAGO_TRUST_PROXY_HEADERS
+        value: "false"
       # Comma-separated asset CDN hosts accepted for non-admin InRealm inventory grants.
       - key: IMAGO_INREALM_ASSET_HOSTS
         value: "cdn.inrealm.cc"
