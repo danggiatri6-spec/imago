@@ -8480,7 +8480,7 @@ export function ViewerRuntime({
             onApplyPlatformShapeAsset={handleApplyPlatformShapeAsset}
             onApplyPlatformTextureAsset={handleApplyPlatformTextureAsset}
             onApplyNativeSkinWearable={handleApplyNativeSkinWearable}
-            onApplyPlatformNativeSkinAsset={handleApplyPlatformNativeSkinAsset}
+            onApplyPlatformNativeSkinAsset={async (assetId, label) => { await handleApplyPlatformNativeSkinAsset(assetId, label); }}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
              equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
