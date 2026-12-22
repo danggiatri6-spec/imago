@@ -2322,6 +2322,8 @@ export function ViewerRuntime({
     previousUrl: string | null;
     previousAssetId: string | null;
     nextAssetId: string;
+    resolve: (loaded: boolean) => void;
+    timeoutId: number;
   } | null>(null);
 
   const handleVrmState = useCallback((state: AssetLoadState, error?: string) => {
@@ -2330,21 +2332,23 @@ export function ViewerRuntime({
     const pending = pendingAvatarSwapRef.current;
     if (!pending) return;
     if (state === "loaded") {
-      // Commit only after VrmAvatar reports that the replacement finished loading.
+      window.clearTimeout(pending.timeoutId);
       if (pending.previousUrl?.startsWith("blob:") && pending.previousUrl !== pending.url) {
         URL.revokeObjectURL(pending.previousUrl);
       }
       blobUrlRef.current = pending.url;
       setActiveAvatarAssetId(pending.nextAssetId);
       pendingAvatarSwapRef.current = null;
+      pending.resolve(true);
     } else if (state === "failed") {
-      // Keep the previous Blob URL alive until the new Avatar succeeds.
+      window.clearTimeout(pending.timeoutId);
       URL.revokeObjectURL(pending.url);
       blobUrlRef.current = pending.previousUrl?.startsWith("blob:") ? pending.previousUrl : null;
       setActiveAvatarAssetId(pending.previousAssetId);
       setVrmUrl(pending.previousUrl);
       pendingAvatarSwapRef.current = null;
       setInteractionNotice("新 Avatar 加载失败，已恢复之前的 Avatar。" + (error ? " " + error : ""));
+      pending.resolve(false);
     }
   }, []);
 
@@ -2558,17 +2562,39 @@ export function ViewerRuntime({
       }
       if (!blob.size) throw new Error("默认 Avatar 文件为空。");
       const nextUrl = URL.createObjectURL(blob);
-      // Stage the candidate. Do not revoke or replace the currently committed Blob URL
-      // until VrmAvatar confirms the new model loaded successfully.
-      if (pendingAvatarSwapRef.current) URL.revokeObjectURL(pendingAvatarSwapRef.current.url);
-      pendingAvatarSwapRef.current = {
-        url: nextUrl,
-        previousUrl: vrmUrl,
-        previousAssetId: activeAvatarAssetId,
-        nextAssetId: assetId,
-      };
-      showroomStore.setActiveRig("sl-bento");
-      setVrmUrl(nextUrl);
+      // Stage the candidate and wait for VrmAvatar's actual load result before
+      // committing the asset ID or revoking the currently displayed model.
+      if (pendingAvatarSwapRef.current) {
+        const previousPending = pendingAvatarSwapRef.current;
+        window.clearTimeout(previousPending.timeoutId);
+        URL.revokeObjectURL(previousPending.url);
+        pendingAvatarSwapRef.current = null;
+        previousPending.resolve(false);
+      }
+      const loaded = await new Promise<boolean>((resolve) => {
+        const pending = {
+          url: nextUrl,
+          previousUrl: vrmUrl,
+          previousAssetId: activeAvatarAssetId,
+          nextAssetId: assetId,
+          resolve,
+          timeoutId: 0,
+        };
+        pending.timeoutId = window.setTimeout(() => {
+          if (pendingAvatarSwapRef.current !== pending) return;
+          URL.revokeObjectURL(pending.url);
+          blobUrlRef.current = pending.previousUrl?.startsWith("blob:") ? pending.previousUrl : null;
+          setActiveAvatarAssetId(pending.previousAssetId);
+          setVrmUrl(pending.previousUrl);
+          pendingAvatarSwapRef.current = null;
+          setInteractionNotice("Avatar 加载超时，已恢复之前的 Avatar。");
+          pending.resolve(false);
+        }, 60_000);
+        pendingAvatarSwapRef.current = pending;
+        showroomStore.setActiveRig("sl-bento");
+        setVrmUrl(nextUrl);
+      });
+      if (!loaded) return false;
       setVrmMeta(null);
       setVrmError(null);
       setSlCameraMode("follow");
