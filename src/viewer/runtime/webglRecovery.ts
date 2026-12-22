@@ -26,6 +26,7 @@ export function scheduleWebGLRestoreVerification({
 
   const cancel = () => {
     cancelled = true;
+    signal.removeEventListener("abort", cancel);
     if (firstFrame) cancelFrame(firstFrame);
     if (secondFrame) cancelFrame(secondFrame);
     firstFrame = 0;
@@ -41,6 +42,7 @@ export function scheduleWebGLRestoreVerification({
     secondFrame = requestFrame(() => {
       secondFrame = 0;
       if (cancelled || signal.aborted) return;
+      signal.removeEventListener("abort", cancel);
       if (isContextLost()) {
         onUnavailable();
         return;
