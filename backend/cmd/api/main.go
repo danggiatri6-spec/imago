@@ -13,7 +13,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/danggiatri6-spec/imago/backend/internal/auth"\n\t"github.com/danggiatri6-spec/imago/backend/internal/avatarassets"
+	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+\t"github.com/danggiatri6-spec/imago/backend/internal/avatarassets"
 	"github.com/danggiatri6-spec/imago/backend/internal/admin"
 	"github.com/danggiatri6-spec/imago/backend/internal/projects"
 	"github.com/danggiatri6-spec/imago/backend/internal/shapes"
@@ -82,7 +83,9 @@ func main() {
 	landHandler := &land.Handler{DB: db}
 	landHandler.RegisterRoutes(mux, authService.Require)
 	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
-	adminHandler.RegisterRoutes(mux, authService.Require)\n\tavatarAssetHandler := avatarassets.NewHandler(db)\n\tavatarAssetHandler.RegisterRoutes(mux, authService.Require)
+	adminHandler.RegisterRoutes(mux, authService.Require)
+\tavatarAssetHandler := avatarassets.NewHandler(db)
+\tavatarAssetHandler.RegisterRoutes(mux, authService.Require)
 	inrealmPreviewHandler := &inrealmpreview.Handler{DB: db, PublicShareURL: env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc")}
 	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require)
 	inrealmDecorHandler := &inrealmdecor.Handler{
