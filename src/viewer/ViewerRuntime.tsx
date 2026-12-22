@@ -1155,7 +1155,7 @@ export function ViewerRuntime({
   );
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
   const [meshEditMode, setMeshEditMode] = useState<MeshEditSelectionMode>("object");
-  const [meshTopologySelection, setMeshTopologySelection] = useState<MeshTopologySelection | null>(null);
+  const [, setMeshTopologySelection] = useState<MeshTopologySelection | null>(null);
   const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
   lslPlacedObjectsRef.current = placedObjects;
   const previousLslObjectIdsRef = useRef(new Set(placedObjects.map((object) => object.instanceId)));
