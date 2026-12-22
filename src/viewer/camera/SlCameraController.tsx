@@ -192,6 +192,7 @@ export function SlCameraController({
   accessories = [],
   equippedMakehumanIds = [],
   equippedRiggedWearableAssetIds = [],
+  equippedPlatformAccessoryAssetIds = [],
   hiddenVrmMeshIds = [],
   manualGesture,
   expression,
