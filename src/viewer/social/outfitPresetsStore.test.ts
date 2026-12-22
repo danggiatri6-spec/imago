@@ -80,4 +80,24 @@ describe("outfitPresetsStore", () => {
     expect(report.compatible).toBe(false);
     expect(report.warnings).toHaveLength(2);
   });
+  it("keeps a bounded JPEG screenshot thumbnail with the saved outfit", () => {
+    const storage = createMemoryStorage();
+    const thumbnailDataUrl = "data:image/jpeg;base64," + "a".repeat(64);
+    const saved = saveOutfitPreset({
+      name: "Preview Look",
+      vrmUrl: null,
+      baseOutfitEquipped: false,
+      outfitTheme: "original",
+      accessories: [],
+      makehumanIds: [],
+      thumbnailDataUrl,
+    }, storage);
+    expect(saved[0].thumbnailDataUrl).toBe(thumbnailDataUrl);
+    const corrupted = sanitizeOutfitPreset({
+      ...saved[0],
+      thumbnailDataUrl: "data:image/png;base64,not-a-jpeg",
+    });
+    expect(corrupted?.thumbnailDataUrl).toBeUndefined();
+  });
+
 });
