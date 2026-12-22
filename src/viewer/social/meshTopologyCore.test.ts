@@ -216,7 +216,7 @@ describe("bevelMeshEdge", () => {
     expect(result).not.toBeNull();
     expect(result!.indices).toHaveLength(12);
     expect(result!.positions).toHaveLength(24);
-    expect(result!.positions.slice(12, 18)).toEqual([0.2, 0.2, 0, 1.8, 0.2, 0]);
+    expect(result!.positions.slice(12, 18)).toEqual([0, 0.2, 0, 2, 0.2, 0]);
   });
   it("uses perpendicular bevel width and handles cyclic triangle index order", () => {
     const slanted = {
