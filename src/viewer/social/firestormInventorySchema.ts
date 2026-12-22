@@ -247,6 +247,20 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     root.children.push(node);
   }
 
+  // Firestorm-style nested Shape and Skin folders under Body Parts.
+  const bodyPartsNode = systemNodes.get("bodyparts")!;
+  const shapesNode: FirestormInventoryFolderNode = {
+    id: "fs-bodyparts-shapes", parentId: bodyPartsNode.id, name: "Shapes", labelZh: "体型",
+    icon: "🧍", isSystem: true, sortOrder: 10, children: [], items: [],
+  };
+  const skinsNode: FirestormInventoryFolderNode = {
+    id: "fs-bodyparts-skins", parentId: bodyPartsNode.id, name: "Skins", labelZh: "皮肤",
+    icon: "🎨", isSystem: true, sortOrder: 20, children: [], items: [],
+  };
+  nodeMap.set(shapesNode.id, shapesNode);
+  nodeMap.set(skinsNode.id, skinsNode);
+  bodyPartsNode.children.push(shapesNode, skinsNode);
+
   // Map cloud folders onto Firestorm system folders or custom nested folders
   const cloudFolderIdToNodeId = new Map<string, string>();
   const customCloudFolders: InventoryFolderRecord[] = [];
