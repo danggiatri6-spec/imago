@@ -159,6 +159,7 @@ import { EnvironmentPanel } from "./environment/EnvironmentPanel";
 import { interpolateDayCycle, parseEepAsset, resolveSharedEnvironment, type EepEnvironmentAsset } from "./environment/dayCycle";
 import { SHARED_WET_UNIFORMS } from "./environment/wetSurfaceMaterial";
 import { SkyAtmosphere } from "./environment/SkyAtmosphere";
+import { CreatorSunGizmo } from "./environment/CreatorSunGizmo";
 import { WATER_MODE_PRESETS } from "./environment/waterConfig";
 import { WaterSurface } from "./environment/WaterSurface";
 import { WorldFilterPostProcess } from "./environment/WorldFilterPostProcess";
@@ -641,6 +642,7 @@ export function ViewerRuntime({
   const [localMapOpen, setLocalMapOpen] = useState(false);
   const showroomRole = useShowroomSelector((s) => s.role);
   const showroomPerms = useShowroomSelector((s) => s.permissions);
+  const creatorModeActive = useShowroomSelector((s) => s.creatorModeActive);
   const ruthMaxVariant = useShowroomSelector((s) => s.ruthMaxVariant);
   const miniMapOpen = useShowroomSelector((s) => s.miniMapOpen);
   const derenderedObjectIds = useShowroomSelector((s) => s.derenderedObjectIds);
@@ -1796,7 +1798,8 @@ export function ViewerRuntime({
   }, []);
 
   const handleUpdateEnv = useCallback((patch: Partial<EnvironmentSettings>) => {
-    const canEditEnv = showroomStore.getState().permissions.allowEditEnvironment;
+    const currentStore = showroomStore.getState();
+    const canEditEnv = currentStore.permissions.allowEditEnvironment && currentStore.creatorModeActive;
     if (!canEditEnv) {
       const localOnly: Partial<EnvironmentSettings> = {};
       if (patch.worldFilter !== undefined) localOnly.worldFilter = patch.worldFilter;
@@ -1818,6 +1821,32 @@ export function ViewerRuntime({
       });
       return { ...prev, ...patch };
     });
+  }, [pushHistoryEntry]);
+
+  const sunDragSnapshotRef = useRef<EnvironmentSettings | null>(null);
+  const handleSunDragStart = useCallback(() => {
+    const currentStore = showroomStore.getState();
+    if (!currentStore.creatorModeActive || !currentStore.permissions.allowEditEnvironment) return;
+    sunDragSnapshotRef.current = { ...envSettings };
+  }, [envSettings]);
+
+  const handleSunDragChange = useCallback((sunAzimuth: number, sunElevation: number) => {
+    const currentStore = showroomStore.getState();
+    if (!currentStore.creatorModeActive || !currentStore.permissions.allowEditEnvironment) return;
+    setEnvSettings((previous) => ({ ...previous, sunAzimuth, sunElevation }));
+  }, []);
+
+  const handleSunDragEnd = useCallback(() => {
+    const snapshot = sunDragSnapshotRef.current;
+    sunDragSnapshotRef.current = null;
+    if (!snapshot) return;
+    pushHistoryEntry({
+      domain: "environment",
+      label: "拖动太阳调整光照",
+      timestamp: Date.now(),
+      snapshot,
+    });
+    setInteractionNotice("☀️ 已更新太阳方向，游戏内光影已实时预览");
   }, [pushHistoryEntry]);
 
   const handleSaveCustomEnvPreset = useCallback(
@@ -4125,7 +4154,7 @@ export function ViewerRuntime({
                 atmosphere={atmosphere}
                 reducedMotion={reducedMotion}
                 onLongPressSky={() => {
-                  if (pureChatMode || capturePanelOpen) return;
+                  if (!creatorModeActive || !showroomPerms.allowEditEnvironment || pureChatMode || capturePanelOpen) return;
                   setLandPanelOpen(false);
                   setLandEditMode(false);
                   setEnvPanelOpen(true);
@@ -4174,6 +4203,15 @@ export function ViewerRuntime({
               shadow-camera-top={28}
               shadow-camera-bottom={-28}
               shadow-bias={-0.0004}
+            />
+            <CreatorSunGizmo
+              enabled={creatorModeActive && showroomPerms.allowEditEnvironment && envSettings.sunEnabled !== false && spaceTier !== "chatroom"}
+              position={sunPosition}
+              azimuth={envSettings.sunAzimuth}
+              elevation={envSettings.sunElevation}
+              onDragStart={handleSunDragStart}
+              onChange={handleSunDragChange}
+              onDragEnd={handleSunDragEnd}
             />
 
             <Environment resolution={quality.preset === "low" ? 64 : quality.preset === "medium" ? 128 : 256}>
@@ -6751,7 +6789,7 @@ export function ViewerRuntime({
           />
 
           <EnvironmentPanel
-            open={envPanelOpen && showroomPerms.allowEditEnvironment}
+            open={envPanelOpen && creatorModeActive && showroomPerms.allowEditEnvironment}
             onClose={() => setEnvPanelOpen(false)}
             env={envSettings}
             customPresets={customEnvPresets}
