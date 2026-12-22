@@ -275,24 +275,26 @@ export function SocialChatVoicePanel({
       }
 
       const roomChannel = channel === "group" ? "group" : "local";
-      appendMessage({
-        channel: roomChannel,
-        sender: "我",
-        isSelf: true,
-        text: clean.slice(0, 500),
-      });
+      const messageText = clean.slice(0, 500);
       void postRoomChatMessage({
         roomName,
         userId: getRoomGuestId(),
         displayName: getRoomGuestDisplayName(selfDisplayName),
-        text: clean.slice(0, 500),
+        text: messageText,
         channel: roomChannel,
         apiBaseUrl: getApiBaseUrl(),
-      }).catch(() => onNotice?.("聊天消息发送失败，请检查网络连接后重试。"));
-      if (!textOverride) {
-        setDraft("");
-        setShowMentionMenu(false);
-      }
+      }).then(() => {
+        appendMessage({
+          channel: roomChannel,
+          sender: "我",
+          isSelf: true,
+          text: messageText,
+        });
+        if (!textOverride) {
+          setDraft("");
+          setShowMentionMenu(false);
+        }
+      }).catch(() => onNotice?.("聊天消息发送失败，消息未发送，请检查网络连接后重试。"));
     },
     [draft, channel, activeImThread?.id, appendMessage, roomName, selfDisplayName, onNotice],
   );
@@ -396,17 +398,9 @@ export function SocialChatVoicePanel({
         if (ev.data.size > 0) clipChunksRef.current.push(ev.data);
       };
       rec.onstop = () => {
-        const blob = new Blob(clipChunksRef.current, { type: rec.mimeType || "audio/webm" });
-        const audioUrl = URL.createObjectURL(blob);
-        const dur = Math.max(1, Math.round((Date.now() - clipStartRef.current) / 1000));
-        appendMessage({
-          channel: "local",
-          sender: "我",
-          isSelf: true,
-          text: `语音消息 (${dur}″)`,
-          audioUrl,
-          audioDurationSec: dur,
-        });
+        clipChunksRef.current = [];
+        setRecordingClip(false);
+        setVoiceStatusNote("录音已完成，但语音上传服务尚未接入；消息未发送。");
       };
       rec.start();
       setRecordingClip(true);
