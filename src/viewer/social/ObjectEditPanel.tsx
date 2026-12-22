@@ -195,6 +195,7 @@ export function ObjectEditPanel({
   onExtrudeSelectedFace,
   onMoveSelectedVertex,
   onMoveSelectedEdge,
+  onBevelSelectedEdge,
   onWeldSelectedMesh,
   onCreateLightObject,
   canUndo = false,
