@@ -26,6 +26,7 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/slauth"
 	"github.com/danggiatri6-spec/imago/backend/internal/inrealmdecor"
 	"github.com/danggiatri6-spec/imago/backend/internal/multiplayer"
+	"github.com/danggiatri6-spec/imago/backend/internal/catalog"
 	"github.com/danggiatri6-spec/imago/backend/internal/uploads"
 )
 
@@ -126,6 +127,9 @@ func main() {
 
 	multiplayerHandler := &multiplayer.Handler{DB: db}
 	multiplayerHandler.RegisterRoutes(mux)
+
+	catalogHandler := &catalog.Handler{DB: db}
+	catalogHandler.RegisterRoutes(mux, authService.Require)
 
 	handler := http.Handler(mux)
 	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
