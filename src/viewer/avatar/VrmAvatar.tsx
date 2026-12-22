@@ -1035,6 +1035,23 @@ export function VrmAvatar({
           const buffer = await response.arrayBuffer();
           const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
           if (cancelled) { disposeObject3D(gltf.scene); return; }
+          let containsSkinnedMesh = false;
+          gltf.scene.traverse((node) => { if ((node as THREE.SkinnedMesh).isSkinnedMesh) containsSkinnedMesh = true; });
+          if (containsSkinnedMesh) {
+            disposeObject3D(gltf.scene);
+            throw new Error("Accessory 必须是静态附着模型；带骨骼蒙皮的服装请上传到 Rigged Clothing。");
+          }
+          const transform = record?.metadata?.attachmentTransform as Record<string, unknown> | undefined;
+          const vector3 = (value: unknown, fallback: [number, number, number]): [number, number, number] => {
+            if (!Array.isArray(value) || value.length !== 3 || !value.every((n) => typeof n === "number" && Number.isFinite(n))) return fallback;
+            return value as [number, number, number];
+          };
+          const position = vector3(transform?.position, [0, 0, 0]);
+          const rotation = vector3(transform?.rotation, [0, 0, 0]);
+          const scale = typeof transform?.scale === "number" && Number.isFinite(transform.scale) ? THREE.MathUtils.clamp(transform.scale, 0.001, 100) : 1;
+          gltf.scene.position.set(...position);
+          gltf.scene.rotation.set(...rotation);
+          gltf.scene.scale.setScalar(scale);
           gltf.scene.name = `PlatformAccessory_${assetId}`;
           gltf.scene.userData.platformAccessoryAssetId = assetId;
           anchor.add(gltf.scene);
