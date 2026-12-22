@@ -89,9 +89,12 @@ export function CreatorSunGizmo({
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
-    const pointerTarget = event.target as EventTarget & { releasePointerCapture?: (pointerId: number) => void };
-    pointerTarget.releasePointerCapture?.(event.pointerId);
     dragRef.current = null;
+    try {
+      drag.pointerTarget.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer capture can already be released by the browser.
+    }
     onDragEnd();
   };
 
