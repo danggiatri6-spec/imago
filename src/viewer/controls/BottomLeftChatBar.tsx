@@ -23,8 +23,6 @@ export interface LocalPublicMessage {
   isVoice?: boolean;
 }
 
-const INITIAL_LOCAL_MESSAGES: LocalPublicMessage[] = [];
-
 export interface AiFriendRole {
   id: string;
   name: string;
@@ -296,26 +294,8 @@ export function BottomLeftChatBar({
   };
 
   const sendImText = () => {
-    const text = draftText.trim();
-    if (!text || !activeThread) return;
+    if (!draftText.trim() || !activeThread) return;
     setMicError("私信服务尚未接入，消息未发送。");
-    return;
-    const msg: ImMessageItem = {
-      id: `im-${Date.now()}`,
-      sender: "我",
-      isSelf: true,
-      text,
-      time: "刚刚",
-      attachmentType: "text",
-    };
-    setImThreads((prev) =>
-      prev.map((t) =>
-        t.id === activeThread.id
-          ? { ...t, unreadCount: 0, lastTime: "刚刚", messages: [...t.messages, msg] }
-          : t,
-      ),
-    );
-    setDraftText("");
   };
 
   const startVoicePackRecording = async () => {
@@ -390,61 +370,14 @@ export function BottomLeftChatBar({
       window.clearInterval(recordTimerRef.current);
       recordTimerRef.current = null;
     }
-    try {
-      speechRecRef.current?.stop();
-    } catch {
-      // ignore
-    }
+    try { speechRecRef.current?.stop(); } catch { /* ignore */ }
     speechRecRef.current = null;
-
-    const dur = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
-    const mr = mediaRecorderRef.current;
+    const recorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
-
-    const pushVoiceMessage = (audioUrl?: string) => {
-      if (!activeThread) return;
-      if (!audioUrl) {
-        setMicError("未录制到真实语音，消息未发送。");
-        return;
-      }
-      const transcript = speechTranscriptRef.current;
-      const msg: ImMessageItem = {
-        id: `im-v-${Date.now()}`,
-        sender: "我",
-        isSelf: true,
-        text: `语音消息 0:${String(dur).padStart(2, "0")}`,
-        time: "刚刚",
-        attachmentType: "voice",
-        durationSec: dur,
-        audioUrl,
-        transcript,
-        transcribed: false,
-      };
-      setImThreads((prev) =>
-        prev.map((t) =>
-          t.id === activeThread.id
-            ? { ...t, unreadCount: 0, lastTime: "刚刚", messages: [...t.messages, msg] }
-            : t,
-        ),
-      );
-    };
-
-    if (mr && mr.state !== "inactive") {
-      mr.addEventListener(
-        "stop",
-        () => {
-          const blob = new Blob(recordedChunksRef.current, { type: mr.mimeType || "audio/webm" });
-          const url = blob.size > 0 ? URL.createObjectURL(blob) : undefined;
-          pushVoiceMessage(url);
-        },
-        { once: true },
-      );
-      mr.stop();
-    } else {
-      setMicError("浏览器未提供真实语音录音，消息未发送。");
-    }
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    recordedChunksRef.current = [];
+    setMicError("私信服务尚未接入，录音未发送。");
   };
-
   const playVoicePacket = (msg: ImMessageItem) => {
     if (msg.audioUrl) {
       const audio = new Audio(msg.audioUrl);
