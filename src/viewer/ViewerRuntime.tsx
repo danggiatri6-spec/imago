@@ -8406,7 +8406,6 @@ export function ViewerRuntime({
             onToggleBaseOutfit={handleToggleBaseOutfit}
             equippedAccessories={accessories}
             onToggleAccessory={handleToggleAccessory}
-             onTogglePlatformAccessoryAsset={handleTogglePlatformAccessoryAsset}
             nativeWearables={nativeWearables}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleNativeWearable={handleToggleNativeWearable}
