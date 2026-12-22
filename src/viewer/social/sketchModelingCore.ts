@@ -311,3 +311,71 @@ export function pushPullProfile(
   geometry.computeBoundingSphere();
   return geometry;
 }
+
+
+/** Creates a validated freeform closed profile from points drawn in the Creator viewport. */
+export function createPolygonProfile(id: string, points: SketchPoint2[]): SketchProfile {
+  const normalized = points.length > 1
+    && distance2(points[0]!, points[points.length - 1]!) <= EPSILON
+    ? points.slice(0, -1)
+    : [...points];
+  const validation = validateSketchProfile(normalized);
+  if (!validation.valid) throw new Error(validation.reason);
+  return { id, kind: "polygon", closed: true, points: normalized.map((point) => ({ ...point })) };
+}
+
+function lineIntersection(
+  a: SketchPoint2,
+  directionA: SketchPoint2,
+  b: SketchPoint2,
+  directionB: SketchPoint2,
+): SketchPoint2 | null {
+  const cross = directionA.x * directionB.z - directionA.z * directionB.x;
+  if (Math.abs(cross) <= EPSILON) return null;
+  const delta = { x: b.x - a.x, z: b.z - a.z };
+  const t = (delta.x * directionB.z - delta.z * directionB.x) / cross;
+  return { x: a.x + directionA.x * t, z: a.z + directionA.z * t };
+}
+
+/**
+ * Offsets a simple polygon in the X/Z plane. Positive distance expands outward;
+ * negative distance offsets inward. Invalid/self-intersecting results are rejected.
+ */
+export function offsetSketchProfile(profile: SketchProfile, distance: number): SketchProfile {
+  const sourceValidation = validateSketchProfile(profile.points);
+  if (!sourceValidation.valid) throw new Error(sourceValidation.reason);
+  if (!Number.isFinite(distance) || Math.abs(distance) <= EPSILON) {
+    throw new Error("Offset distance must be finite and non-zero.");
+  }
+
+  const points = profile.points;
+  const orientationSign = signedArea(points) >= 0 ? 1 : -1;
+  const shiftedEdges = points.map((point, index) => {
+    const next = points[(index + 1) % points.length]!;
+    const dx = next.x - point.x;
+    const dz = next.z - point.z;
+    const length = Math.hypot(dx, dz);
+    const outward = { x: orientationSign * dz / length, z: -orientationSign * dx / length };
+    return {
+      point: { x: point.x + outward.x * distance, z: point.z + outward.z * distance },
+      direction: { x: dx, z: dz },
+    };
+  });
+
+  const offsetPoints = points.map((_, index) => {
+    const previous = shiftedEdges[(index - 1 + shiftedEdges.length) % shiftedEdges.length]!;
+    const current = shiftedEdges[index]!;
+    const intersection = lineIntersection(previous.point, previous.direction, current.point, current.direction);
+    if (!intersection) throw new Error("Offset is undefined at a parallel or collapsed corner.");
+    return intersection;
+  });
+  const validation = validateSketchProfile(offsetPoints);
+  if (!validation.valid) throw new Error(`Offset would create invalid geometry: ${validation.reason}`);
+
+  const sourceArea = Math.abs(signedArea(points));
+  const offsetArea = Math.abs(signedArea(offsetPoints));
+  if (distance < 0 && offsetArea >= sourceArea - EPSILON) {
+    throw new Error("Inward offset collapses or reverses the profile.");
+  }
+  return { id: `${profile.id}-offset`, kind: "polygon", closed: true, points: offsetPoints };
+}
