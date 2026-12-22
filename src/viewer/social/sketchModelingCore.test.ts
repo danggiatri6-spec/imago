@@ -47,8 +47,8 @@ describe("sketchModelingCore", () => {
 
   it("push/pulls a closed profile into a bounded solid", () => {
     geometry = pushPullProfile(createRectangleProfile("slab", { x: 0, z: 0 }, { x: 4, z: 3 }), 2, 1);
-    expect(geometry.getAttribute("position").count).toBe(8);
-    expect(geometry.index?.count).toBe(36);
+    expect(geometry.getAttribute("position").count).toBe(36);
+    expect(geometry.index).toBeNull();
     expect(geometry.boundingBox?.min.y).toBe(1);
     expect(geometry.boundingBox?.max.y).toBe(3);
   });
