@@ -81,10 +81,10 @@ func (h *Handler) saveOutfit(w http.ResponseWriter, r *http.Request) {
 	if isUpdate && !isUUID(id) { fail(w,404,"outfit preset not found"); return }
 	var screenshotKey any
 	if isUpdate {
-		var existing *string
-		err=h.DB.QueryRow(r.Context(),`SELECT screenshot_storage_key FROM imago_avatar_outfit_presets WHERE id=$1 AND owner_user_id=$2 AND NOT is_builtin`,id,userID).Scan(&existing)
+		var existing string
+		err=h.DB.QueryRow(r.Context(),`SELECT COALESCE(screenshot_storage_key,'') FROM imago_avatar_outfit_presets WHERE id=$1 AND owner_user_id=$2 AND NOT is_builtin`,id,userID).Scan(&existing)
 		if errors.Is(err,pgx.ErrNoRows) { fail(w,404,"outfit preset not found"); return }; if err!=nil { fail(w,500,"could not load outfit preset"); return }
-		if existing!=nil { screenshotKey=*existing }
+		if existing!="" { screenshotKey=existing }
 	} else {
 		id,err=newID(); if err!=nil { fail(w,500,"could not allocate outfit id"); return }
 	}
