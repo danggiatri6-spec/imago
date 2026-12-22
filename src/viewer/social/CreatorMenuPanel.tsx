@@ -23,6 +23,7 @@ export interface CreatorMenuPanelProps {
   onRemoveImportedAsset: (assetId: string) => void;
   onSelectPlacedObject: (instanceId: string) => void;
   onBakeSelectedObject?: (onProgress?: (completed: number, total: number) => void) => Promise<string | void> | string | void;
+  onCancelBake?: () => void;
   onRemovePlacedObject: (instanceId: string) => void;
   onOpenTopDownBuild?: () => void;
   onOpenLandEditor?: () => void;
@@ -62,6 +63,7 @@ export function CreatorMenuPanel({
   onRemoveImportedAsset,
   onSelectPlacedObject,
   onBakeSelectedObject,
+  onCancelBake,
   onRemovePlacedObject,
   onOpenTopDownBuild,
   onOpenLandEditor,
@@ -454,7 +456,7 @@ export function CreatorMenuPanel({
               setBakingLightmap(true);
               setBakeStatus(null);
               try {
-                const result = await onBakeSelectedObject((completed, total) => setBakeStatus(`烘焙进度：${completed}/${total} 个子网格`));
+                const result = await onBakeSelectedObject((completed, total) => setBakeStatus(`烘焙进度：${completed.toFixed(1)}/${total} 个子网格`));
                 setBakeStatus(result || "烘焙完成，贴图已保存到选中对象。");
               } catch (error) {
                 setBakeStatus(error instanceof Error ? error.message : "光照烘焙失败");
@@ -468,6 +470,7 @@ export function CreatorMenuPanel({
           <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
             当前支持静态 GLB 子网格；读取场景方向光，每个子网格独立生成 UV2 与 128² 光照贴图。
           </p>
+          {bakingLightmap && onCancelBake && <button type="button" className="secondary" style={{ width: "100%", fontSize: 12, marginTop: 6 }} onClick={onCancelBake}>取消当前烘焙</button>}
           {bakeStatus && <p className="muted" style={{ fontSize: 11, margin: "6px 0 0", color: "#93c5fd" }}>{bakeStatus}</p>}
         </div>
       )}
