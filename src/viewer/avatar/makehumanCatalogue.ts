@@ -1,5 +1,5 @@
-// MakeHuman asset-pack manifests (skins/wearables/poses) were removed together with
-// the bundled public/avatars/makehuman libraries; hand-written catalogue entries remain.
+// Legacy MakeHuman types remain only for compatibility with user-imported assets.
+// No bundled MakeHuman samples or NPC assets are shipped.
 export const MAKEHUMAN_UV_STANDARD = "makehuman-base-uv-v1";
 
 export type MakeHumanAssetCategory = "bodies" | "skins" | "clothes" | "hair" | "eyes";
