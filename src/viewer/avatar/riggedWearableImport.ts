@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SL_BENTO_BONE_ALIASES, MAKEHUMAN_BONE_ALIASES, type CanonicalBoneId } from "./core/avatarDriver";
+import { SL_SKELETON_BONES } from "./core/slSkeleton";
 
 export type WearableRigProfile = "sl-bento" | "makehuman" | "mixamo" | "vrm-humanoid" | "unknown";
 export type WearableRigMatch = "direct" | "retargetable" | "manual-review" | "not-rigged";
@@ -57,7 +58,7 @@ function aliasesFor(id: CanonicalBoneId): string[] {
   ].map(normalizeBoneName);
 }
 
-function canonicalForBone(name: string): CanonicalBoneId | null {
+function isSlBentoBoneName(name: string): boolean {\n  const normalized = normalizeBoneName(name).replace(/^avatar/, "");\n  return SL_SKELETON_BONES.some((bone) => [bone.name, ...bone.aliases].some((alias) => normalizeBoneName(alias).replace(/^avatar/, "") === normalized));\n}\n\nfunction canonicalForBone(name: string): CanonicalBoneId | null {
   const normalized = normalizeBoneName(name);
   for (const id of CANONICAL_IDS) {
     if (aliasesFor(id).includes(normalized)) return id;
@@ -68,7 +69,7 @@ function canonicalForBone(name: string): CanonicalBoneId | null {
 function profileForNames(names: string[], recognized: number): WearableRigProfile {
   const normalized = names.map(normalizeBoneName);
   const has = (name: string) => normalized.includes(normalizeBoneName(name));
-  const slHits = Object.values(SL_BENTO_BONE_ALIASES).flat().filter(has).length;
+  const slHits = names.filter(isSlBentoBoneName).length;
   const mhHits = Object.values(MAKEHUMAN_BONE_ALIASES).flat().filter(has).length;
   const mixamoHits = ["mixamorigHips", "mixamorigSpine", "mixamorigLeftArm", "mixamorigRightArm"].filter(has).length;
   const vrmHits = names.filter((name) => /^J_Bip_/i.test(name)).length;
