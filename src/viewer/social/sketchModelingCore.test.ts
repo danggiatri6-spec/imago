@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
+  collectPlacedObjectSnapEdges,
   collectPlacedObjectSnapVertices,
   createCircleProfile,
   createPolygonProfile,
@@ -74,7 +75,8 @@ describe("sketchModelingCore", () => {
     scene.add(unrelated);
 
     const points = collectPlacedObjectSnapVertices(scene);
-    expect(points).toHaveLength(8);
+    // X/Z projection collapses the top and bottom vertices onto the same four corners.
+    expect(points).toHaveLength(4);
     expect(points).toContainEqual({ x: 10, z: -5 });
     expect(points).toContainEqual({ x: 12, z: -3 });
     mesh.geometry.dispose();
