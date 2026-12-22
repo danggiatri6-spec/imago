@@ -41,6 +41,7 @@ import {
 export interface UnifiedInventoryTreePanelProps {
   favorites?: FavoriteItem[];
   activeVrmUrl?: string | null;
+  activeAvatarAssetId?: string | null;
   baseOutfitEquipped?: boolean;
   activeOutfitTheme?: OutfitThemeId;
   equippedAccessories?: AvatarAccessoryId[];
@@ -947,7 +948,8 @@ export function UnifiedInventoryTreePanel({
                   onClick={() => {
                     const draft = {
                       name: `${isZh ? "穿搭" : "Outfit"} ${savedOutfits.length + 1}`,
-                      vrmUrl: activeVrmUrl,
+                      vrmUrl: activeAvatarAssetId ? null : activeVrmUrl,
+                      avatarAssetId: activeAvatarAssetId ?? null,
                       baseOutfitEquipped,
                       outfitTheme: activeOutfitTheme,
                       accessories: equippedAccessories,
