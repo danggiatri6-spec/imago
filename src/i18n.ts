@@ -788,6 +788,7 @@ const translations: Record<string, string> = {
 
 const bilingualChineseOverrides: Record<string, string> = {
   "管理后台": "Admin Console",
+  "邮箱": "Email",
   "该功能需要登录账号。": "This feature requires a signed-in account.",
   "创造模式需要登录账号，请在首页登录后重试。": "Creator Mode requires a signed-in account. Please sign in on the home page.",
   "未登录访客为 Explorer 探索者，登录后可切换角色": "Signed-out visitors are Explorers. Sign in to switch roles.",

@@ -1248,7 +1248,9 @@ export default function App() {
             <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="contact-us-title">{t("联系我们")}</h2></div>
             <button type="button" className="filter" onClick={() => setFooterPanel(null)}>{t("收起")}</button>
           </div>
-          {/* TODO(owner): 填入真实联系方式（邮箱 / 微信 / 反馈表单）。 */}
+          <p className="muted" style={{ lineHeight: 1.8, maxWidth: 760 }}>
+            {t("邮箱")}：<a href="mailto:admin@inrealm.cc">admin@inrealm.cc</a>
+          </p>
         </section>
       )}
 
