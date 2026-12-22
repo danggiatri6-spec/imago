@@ -30,6 +30,43 @@ export interface SketchSnapOptions {
   axisLock?: "x" | "z" | null;
 }
 
+/**
+ * Collects actual world-space vertices from placed Creator objects. The scan is
+ * deliberately restricted to Placed_* roots so terrain, avatars and scene décor
+ * do not become accidental CAD snap targets.
+ */
+export function collectPlacedObjectSnapVertices(
+  scene: THREE.Object3D,
+  maxVertices = 5000,
+): SketchPoint2[] {
+  const points: SketchPoint2[] = [];
+  const seen = new Set<string>();
+  const world = new THREE.Vector3();
+  scene.updateMatrixWorld(true);
+
+  scene.traverse((root) => {
+    if (!root.name.startsWith("Placed_")) return;
+    root.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (materials.some((material) => material.wireframe)) return;
+      const position = mesh.geometry.getAttribute("position");
+      if (!position) return;
+      for (let index = 0; index < position.count && points.length < maxVertices; index += 1) {
+        world.fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld);
+        const point = { x: world.x, z: world.z };
+        if (!finitePoint(point)) continue;
+        const key = `${Math.round(point.x * 1000)}:${Math.round(point.z * 1000)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        points.push(point);
+      }
+    });
+  });
+  return points;
+}
+
 const EPSILON = 1e-8;
 
 function finitePoint(point: SketchPoint2): boolean {
