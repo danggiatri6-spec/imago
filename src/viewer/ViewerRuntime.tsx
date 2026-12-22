@@ -51,6 +51,7 @@ import {
 } from "../services/platformSession";
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
+import { scheduleWebGLRestoreVerification } from "./runtime/webglRecovery";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
@@ -4175,15 +4176,11 @@ export function ViewerRuntime({
               const eventOptions = { signal: eventController.signal };
               const canvas = gl.domElement;
               let webglRecoveryTimer: number | null = null;
-              let webglRecoveryFrame1 = 0;
-              let webglRecoveryFrame2 = 0;
               eventController.signal.addEventListener("abort", () => {
                 if (webglRecoveryTimer !== null) {
                   window.clearTimeout(webglRecoveryTimer);
                   webglRecoveryTimer = null;
                 }
-                if (webglRecoveryFrame1) window.cancelAnimationFrame(webglRecoveryFrame1);
-                if (webglRecoveryFrame2) window.cancelAnimationFrame(webglRecoveryFrame2);
               }, { once: true });
               if (onCaptureWorldScreenshot) {
                 window.setTimeout(() => {
@@ -4278,19 +4275,19 @@ export function ViewerRuntime({
                   setLifecycle("initializing");
                   setInteractionNotice("♻️ 图形上下文已恢复，正在重新提交场景资源…");
                   invalidate();
-                  webglRecoveryFrame1 = window.requestAnimationFrame(() => {
-                    webglRecoveryFrame1 = 0;
-                    webglRecoveryFrame2 = window.requestAnimationFrame(() => {
-                      webglRecoveryFrame2 = 0;
-                      if (eventController.signal.aborted) return;
-                      if (gl.getContext().isContextLost()) {
-                        setWebglError("WebGL context was restored but became unavailable again.");
-                        setLifecycle("failed");
-                        return;
-                      }
+                  scheduleWebGLRestoreVerification({
+                    signal: eventController.signal,
+                    requestFrame: window.requestAnimationFrame.bind(window),
+                    cancelFrame: window.cancelAnimationFrame.bind(window),
+                    isContextLost: () => gl.getContext().isContextLost(),
+                    onUnavailable: () => {
+                      setWebglError("WebGL context was restored but became unavailable again.");
+                      setLifecycle("failed");
+                    },
+                    onReady: () => {
                       setLifecycle("ready");
                       setInteractionNotice("✅ 3D 渲染已恢复");
-                    });
+                    },
                   });
                 },
                 eventOptions,
