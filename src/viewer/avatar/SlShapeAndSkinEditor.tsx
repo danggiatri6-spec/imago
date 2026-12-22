@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
+import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
 
 function localizeFirestormLabel(label: string): string {
@@ -290,7 +291,7 @@ export interface SlSkinSlots {
   params?: Partial<SlSkinParams>;
   /** Stable published catalog IDs for cross-device texture rehydration. */
   textureAssetIds?: Partial<Record<SkinZoneId, string>>;
-  nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds };
+  nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds; unsupportedParameterIds?: number[] };
 }
 
 const EMPTY_PBR_ZONE: SkinPbrZoneMaps = {
@@ -580,6 +581,24 @@ export function applyPlatformSlSkinParams(raw: unknown, persist = true): SlSkinS
   return next;
 }
 
+/** Convert native wearable values to the 0..100 editor scale for IDs with an explicit editor control. */
+export function mapSlSkinWearableParametersToEditorParams(
+  parameters: Record<number, number>,
+): Partial<SlSkinParams> {
+  const mapped: Partial<SlSkinParams> = {};
+  for (const tab of SKIN_PARAM_TABS) {
+    for (const slider of tab.sliders) {
+      const value = parameters[slider.paramId];
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      const definition = getSlSkinVisualParamDefinitions(slider.paramId)[0];
+      if (!definition || definition.max <= definition.min) continue;
+      const normalized = ((value - definition.min) / (definition.max - definition.min)) * 100;
+      mapped[slider.key] = Math.max(0, Math.min(100, normalized));
+    }
+  }
+  return mapped;
+}
+
 /** Apply a validated SL wearable after its referenced Texture UUIDs have been resolved to platform asset URLs. */
 export function applyNativeSlWearableSkin(
   wearable: SlWearableSkin,
@@ -598,14 +617,16 @@ export function applyNativeSlWearableSkin(
     };
   }
   const textureAssetIds = Object.fromEntries((["head", "upper", "lower"] as const).flatMap(zone => assetIds[zone] ? [[zone, assetIds[zone] as string]] : [])) as Partial<Record<SkinZoneId, string>>;
+  const parameterClassification = classifySlSkinVisualParameters(wearable.parameters);
   const next: SlSkinSlots = {
     ...current,
+    params: { ...current.params, ...mapSlSkinWearableParametersToEditorParams(wearable.parameters) },
     pbr,
     textureAssetIds,
     headDataUrl: pbr.head.albedoUrl,
     upperDataUrl: pbr.upper.albedoUrl,
     lowerDataUrl: pbr.lower.albedoUrl,
-    nativeWearable: { name: wearable.name, description: wearable.description ?? "", parameters: { ...wearable.parameters }, textures: { ...wearable.textures } },
+    nativeWearable: { name: wearable.name, description: wearable.description ?? "", parameters: { ...wearable.parameters }, textures: { ...wearable.textures }, unsupportedParameterIds: Object.keys(parameterClassification.unsupported).map(Number).sort((a, b) => a - b) },
   };
   if (typeof window !== "undefined") {
     const persisted: SlSkinSlots = {
