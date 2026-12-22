@@ -165,7 +165,8 @@ describe("directional lightmap baking", () => {
       lights: [],
     });
     expect(progress.length).toBeGreaterThan(1);
-    expect(progress.at(-1)).toEqual([progress.at(-1)?.[1], progress.at(-1)?.[1]]);
+    const lastProgress = progress[progress.length - 1]!;
+    expect(lastProgress[0]).toBe(lastProgress[1]);
     expect(Array.from(asyncTexture.image.data as Uint8Array)).toEqual(
       Array.from(syncTexture.image.data as Uint8Array),
     );
