@@ -10,7 +10,7 @@ const TRIAL_POLICY_DAYS_KEY = "inrealm_default_trial_days_v1";
 const CLEANUP_AUDIT_LOGS_KEY = "inrealm_cleanup_audit_logs_v1";
 
 export type CustomSimSizeMeters = 64 | 128 | 256 | 512 | 1024;
-export type CustomSimScenePreset = "default" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
+export type CustomSimScenePreset = "default" | "ponlai" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
 export type ScenePublishStatus = "draft" | "published";
 export type SceneBillingTier = "trial" | "paid" | "admin_exempt";
 
@@ -150,7 +150,20 @@ export function getTrialRemainingDays(sim: CustomSimRecord, nowMs = Date.now()):
   return Math.ceil((expiresMs - nowMs) / (24 * 60 * 60 * 1000));
 }
 
-export const DEFAULT_ADMIN_SEED_SIMS: CustomSimRecord[] = [];
+export const DEFAULT_ADMIN_SEED_SIMS: CustomSimRecord[] = [
+  {
+    id: "sim-ponlai",
+    title: "Ponlai 蓬莱海岛",
+    description: "海蚀崖岛屿、竹林草甸、浅海礁盘与动态海洋环境。",
+    spaceTier: "anna",
+    terrainPreset: "island",
+    scenePreset: "ponlai",
+    sizeMeters: 512,
+    createdAtIso: "2026-12-14T00:00:00.000Z",
+    createdByUserId: "system-admin",
+    createdByName: "System Admin",
+  },
+];
 
 function loadDeletedSeedIds(): Set<string> {
   if (typeof window === "undefined") return new Set();
@@ -184,23 +197,25 @@ export function loadCustomSims(): CustomSimRecord[] {
     stored = [];
   }
 
-  // Remove legacy built-in demo parcels from existing browser profiles.
+  // Remove the retired sample worlds, but preserve Ponlai as a supported built-in scene.
   const legacySampleIds = new Set([
-    "sim-ponlai",
     "sim-ultrawater",
     "sim-skybox-golden",
     "sim-skybox-aurora",
     "sim-skybox-cloud",
   ]);
-  const withoutSeededSamples = stored.filter((sim) => !legacySampleIds.has(sim.id));
-  // Keep user-owned worlds, but migrate any that referenced the retired Ponlai demo preset.
-  const cleaned = withoutSeededSamples.map((sim) =>
-    (sim.scenePreset as string) === "ponlai" ? { ...sim, scenePreset: "default" as const } : sim,
-  );
-  if (cleaned.length !== stored.length || cleaned.some((sim, index) => sim !== withoutSeededSamples[index])) {
-    saveCustomSims(cleaned);
+  const cleanedStored = stored.filter((sim) => !legacySampleIds.has(sim.id));
+  const deletedSeeds = loadDeletedSeedIds();
+  if (deletedSeeds.delete("sim-ponlai")) {
+    safeLocalStorageSetItem(DELETED_SEED_SIMS_KEY, JSON.stringify(Array.from(deletedSeeds)));
   }
-  return cleaned;
+  const existingIds = new Set(cleanedStored.map((sim) => sim.id));
+  const missingSeeds = DEFAULT_ADMIN_SEED_SIMS.filter(
+    (seed) => !existingIds.has(seed.id) && !deletedSeeds.has(seed.id),
+  );
+  const merged = [...cleanedStored, ...missingSeeds];
+  if (merged.length !== stored.length) saveCustomSims(merged);
+  return merged;
 }
 
 export function saveCustomSims(sims: CustomSimRecord[]): boolean {
