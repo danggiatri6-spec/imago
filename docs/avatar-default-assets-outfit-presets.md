@@ -26,7 +26,7 @@ The migration has not been applied to production. Production use also requires v
 
 ## Remaining work
 
-- Published SL Shape v3 parameter assets, MakeHuman-compatible .imskin assets, and per-zone Albedo Texture assets are wired to their existing live editor slots. Accessory catalog entries still lack a complete platform accessory equip workflow.
+- Published SL Shape v3 parameter assets and per-zone Albedo Texture assets are wired to their existing live editor slots. Native SL Skin `.wearable` v22 files are accepted by the admin upload path and validated as Skin wearable type 1; Viewer-side application, texture UUID resolution, SLUV/BoM material mapping, and original-material restoration are not yet implemented. Accessory catalog entries still lack a complete platform accessory equip workflow.
 - Native Skin upload accepts and validates LLWearable v22 files. Viewer-side wearable application, SL texture UUID resolution, SLUV/BoM material mapping, and original-material restoration are still outstanding.
 - Mixamo/VRM/MakeHuman clothing needs proportion-aware retargeting, bone-length compensation, and fit-preview validation.
 - The complete Welcome Pack should eventually become a versioned manifest that atomically applies independent Avatar, Shape, Skin, Clothing, Accessory, and Texture assets.
