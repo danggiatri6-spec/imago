@@ -98,11 +98,16 @@ func sourceIP(r *http.Request, trusted []*net.IPNet) string {
 	if !isTrusted(remoteIP) {
 		return remoteIP.String()
 	}
-	raw := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
-	if raw == "" {
+	// Multiple X-Forwarded-For header fields form one ordered list. Do not
+	// inspect only Header.Get(), which can hide additional values.
+	values := r.Header.Values("X-Forwarded-For")
+	if len(values) == 0 {
 		return remoteIP.String()
 	}
-	chain := strings.Split(raw, ",")
+	chain := make([]string, 0, len(values))
+	for _, value := range values {
+		chain = append(chain, strings.Split(value, ",")...)
+	}
 	ips := make([]net.IP, 0, len(chain))
 	for _, item := range chain {
 		ip := net.ParseIP(strings.TrimSpace(item))
