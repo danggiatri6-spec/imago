@@ -41,8 +41,6 @@ var defaultSystemFolders = []systemFolder{
     {"trash", "Trash", "", 130},
     {"textures", "Textures", "", 140},
     {"landmarks", "Landmarks", "", 150},
-    {"gestures", "Gestures", "", 160},
-    {"materials", "Materials", "", 170},
     {"snapshots", "Photo Album", "", 175},
     {"inrealm-decor", "InRealm Decor", "objects", 180},
 }
