@@ -5,6 +5,7 @@ import {
   findNearestTriangleVertex,
   getMeshTriangleTopology,
   extrudeMeshTriangle,
+  extrudeMeshCoplanarRegion,
   moveMeshVertex,
   moveMeshEdge,
   weldMeshVertices,
@@ -176,5 +177,31 @@ describe("weldMeshVertices", () => {
     expect(weldMeshVertices(data, 0)).toBeNull();
     expect(weldMeshVertices({ ...data, indices: [0, 1, 9] })).toBeNull();
     expect(weldMeshVertices(data)).toBeNull();
+  });
+});
+
+
+describe("extrudeMeshCoplanarRegion", () => {
+  it("extrudes a connected two-triangle quad as one region with only boundary walls", () => {
+    const result = extrudeMeshCoplanarRegion({
+      positions: [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1],
+      indices: [0, 1, 3, 1, 2, 3],
+      uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+    }, 0, 0.5);
+    expect(result?.faceCount).toBe(2);
+    expect(result?.positions).toHaveLength(24);
+    expect(result?.indices).toHaveLength(36);
+    expect(result?.uvs).toHaveLength(16);
+    expect(result?.positions.slice(12)).toEqual([0, -0.5, 0, 1, -0.5, 0, 1, -0.5, 1, 0, -0.5, 1]);
+  });
+
+  it("does not include adjacent non-coplanar triangles and rejects invalid inputs", () => {
+    const result = extrudeMeshCoplanarRegion({
+      positions: [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1],
+      indices: [0, 1, 3, 1, 2, 3, 1, 4, 2],
+    }, 0, 0.25);
+    expect(result?.faceCount).toBe(2);
+    expect(extrudeMeshCoplanarRegion({ positions: [0, 0, 0, 1, 0, 0, 0, 0, 1] }, 2, 1)).toBeNull();
+    expect(extrudeMeshCoplanarRegion({ positions: [0, 0, 0, 1, 0, 0, 0, 0, 1] }, 0, 0)).toBeNull();
   });
 });

@@ -278,3 +278,106 @@ export function weldMeshVertices(
   if (indices.length === 0) return null;
   return { positions, indices, ...(hasUvs ? { uvs } : {}), weldedCount: vertexCount - positions.length / 3 };
 }
+
+
+/**
+ * Extrudes the connected, consistently-wound coplanar triangle region
+ * containing faceIndex. Shared internal edges are omitted from the side wall;
+ * only the region boundary receives side quads. UV coordinates are copied
+ * per source vertex. This remains a triangle-mesh operation, not a general
+ * polygon boolean or arbitrary GLB editor.
+ */
+export function extrudeMeshCoplanarRegion(
+  data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] },
+  faceIndex: number,
+  distance: number,
+  planeTolerance = 0.001,
+): { positions: number[]; indices: number[]; uvs?: number[]; faceCount: number } | null {
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || !Number.isFinite(distance) || Math.abs(distance) < 1e-6) return null;
+  if (!Number.isFinite(planeTolerance) || planeTolerance <= 0 || planeTolerance > 0.1) return null;
+  if (data.positions.length < 9 || data.positions.length % 3 !== 0 || !data.positions.every(Number.isFinite)) return null;
+  const vertexCount = data.positions.length / 3;
+  const sourceIndices = data.indices ? [...data.indices] : Array.from({ length: vertexCount }, (_, i) => i);
+  if (sourceIndices.length % 3 !== 0 || sourceIndices.some((id) => !Number.isInteger(id) || id < 0 || id >= vertexCount)) return null;
+  const faceCount = sourceIndices.length / 3;
+  if (faceIndex >= faceCount) return null;
+  const point = (id: number) => new THREE.Vector3(data.positions[id * 3]!, data.positions[id * 3 + 1]!, data.positions[id * 3 + 2]!);
+  const faceIds = (face: number) => [sourceIndices[face * 3]!, sourceIndices[face * 3 + 1]!, sourceIndices[face * 3 + 2]!] as [number, number, number];
+  const normalOf = (ids: [number, number, number]) => {
+    const [a, b, c] = ids.map(point) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+    return normal.lengthSq() < 1e-12 ? null : normal.normalize();
+  };
+  const seedIds = faceIds(faceIndex);
+  const seedNormal = normalOf(seedIds);
+  if (!seedNormal) return null;
+  const planeOrigin = point(seedIds[0]);
+  const isCoplanar = (face: number) => {
+    const ids = faceIds(face);
+    const normal = normalOf(ids);
+    if (!normal || normal.dot(seedNormal) < 0.9999) return false;
+    return ids.every((id) => Math.abs(point(id).sub(planeOrigin).dot(seedNormal)) <= planeTolerance);
+  };
+  const edgeKey = (a: number, b: number) => a < b ? `${a}:${b}` : `${b}:${a}`;
+  const edgeFaces = new Map<string, number[]>();
+  for (let face = 0; face < faceCount; face++) {
+    const ids = faceIds(face);
+    for (let edge = 0; edge < 3; edge++) {
+      const key = edgeKey(ids[edge]!, ids[(edge + 1) % 3]!);
+      const list = edgeFaces.get(key) ?? [];
+      list.push(face);
+      edgeFaces.set(key, list);
+    }
+  }
+  const region = new Set<number>([faceIndex]);
+  const queue = [faceIndex];
+  while (queue.length) {
+    const current = queue.shift()!;
+    const ids = faceIds(current);
+    for (let edge = 0; edge < 3; edge++) {
+      const adjacent = edgeFaces.get(edgeKey(ids[edge]!, ids[(edge + 1) % 3]!)) ?? [];
+      if (adjacent.length > 2) return null;
+      for (const candidate of adjacent) {
+        if (!region.has(candidate) && isCoplanar(candidate)) {
+          region.add(candidate);
+          queue.push(candidate);
+        }
+      }
+    }
+  }
+  const boundary: Array<[number, number]> = [];
+  for (const face of region) {
+    const ids = faceIds(face);
+    for (let edge = 0; edge < 3; edge++) {
+      const a = ids[edge]!, b = ids[(edge + 1) % 3]!;
+      const adjacent = edgeFaces.get(edgeKey(a, b)) ?? [];
+      if (adjacent.filter((candidate) => region.has(candidate)).length === 1) boundary.push([a, b]);
+    }
+  }
+  if (boundary.length < 3) return null;
+  const positions = [...data.positions];
+  const uniqueVertices = new Set<number>();
+  for (const face of region) for (const id of faceIds(face)) uniqueVertices.add(id);
+  const topMap = new Map<number, number>();
+  const offset = seedNormal.clone().multiplyScalar(distance);
+  for (const id of uniqueVertices) {
+    const p = point(id).add(offset);
+    const next = positions.length / 3;
+    positions.push(p.x, p.y, p.z);
+    topMap.set(id, next);
+  }
+  const indices = [...sourceIndices];
+  for (const face of region) {
+    for (const id of faceIds(face)) indices.push(topMap.get(id)!);
+  }
+  for (const [a, b] of boundary) {
+    const topA = topMap.get(a)!, topB = topMap.get(b)!;
+    indices.push(a, b, topB, a, topB, topA);
+  }
+  let uvs: number[] | undefined;
+  if (data.uvs && data.uvs.length === vertexCount * 2 && data.uvs.every(Number.isFinite)) {
+    uvs = [...data.uvs];
+    for (const id of uniqueVertices) uvs.push(data.uvs[id * 2]!, data.uvs[id * 2 + 1]!);
+  }
+  return { positions, indices, ...(uvs ? { uvs } : {}), faceCount: region.size };
+}

@@ -989,7 +989,7 @@ export function ObjectEditPanel({
                   <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
                     <label style={{ color: "#cbd5e1", fontSize: 10, whiteSpace: "nowrap" }}>挤出距离 (m)</label>
                     <input aria-label="网格面挤出距离" type="number" step="0.1" min="-100" max="100" value={meshExtrudeDistance} onChange={(event) => setMeshExtrudeDistance(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
-                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshExtrudeDistance)) || Math.abs(Number(meshExtrudeDistance)) < 0.0001} onClick={() => onExtrudeSelectedFace(Number(meshExtrudeDistance))}>挤出选中面</button>
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshExtrudeDistance)) || Math.abs(Number(meshExtrudeDistance)) < 0.0001} onClick={() => onExtrudeSelectedFace(Number(meshExtrudeDistance))}>挤出连续面域</button>
                   </div>
                 )}
                 {meshEditMode === "vertex" && onMoveSelectedVertex && (

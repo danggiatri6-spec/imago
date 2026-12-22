@@ -77,7 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
-import { extrudeMeshTriangle, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
+import { extrudeMeshCoplanarRegion, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -2927,7 +2927,7 @@ export function ViewerRuntime({
       setInteractionNotice("当前只支持挤出由 Sketch/网格工具创建的可编辑 SL 网格；GLB 子网格暂不支持直接改写顶点。");
       return;
     }
-    const extruded = extrudeMeshTriangle(selected.slMeshData, selection.faceIndex, distance);
+    const extruded = extrudeMeshCoplanarRegion(selected.slMeshData, selection.faceIndex, distance);
     if (!extruded) {
       setInteractionNotice("无法挤出该面：请检查面索引、网格数据或挤出距离。");
       return;
@@ -2935,7 +2935,7 @@ export function ViewerRuntime({
     commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
       ? { ...object, slMeshData: { ...extruded } }
       : object));
-    setInteractionNotice(`已挤出三角面 ${selection.faceIndex}（距离 ${distance.toFixed(2)} m）。`);
+    setInteractionNotice(`已挤出连续共面面域（${extruded.faceCount} 个三角面，距离 ${distance.toFixed(2)} m）。`);
   }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
 
   const handleUndo = useCallback(() => {
