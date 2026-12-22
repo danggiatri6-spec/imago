@@ -26,7 +26,7 @@ import {
   getOutfitTheme,
   getWearableSpec,
   type OutfitThemeId,
-  type VrmNativeWearableMesh,
+  type AvatarNativeWearableMesh,
 } from "./freeAvatarCatalogue";
 import { createEmptyVrmLiveFaceState, lerpVrmFaceState, type VrmLiveFaceState } from "./expressionPackLibrary";
 import {
@@ -72,7 +72,7 @@ export interface VrmAvatarProps {
   avatarStyle?: AvatarStyleConfig;
   liveFaceStateRef?: MutableRefObject<VrmLiveFaceState>;
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
-  onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
+  onNativeWearablesDetected?: (meshes: AvatarNativeWearableMesh[]) => void;
   onStateChange?: (state: AssetLoadState, error?: string) => void;
 }
 
