@@ -8502,6 +8502,7 @@ export function ViewerRuntime({
                 setAccessories(preset.accessories);
                 setEquippedMakehumanIds(preset.makehumanIds);
                 setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
+                if (preset.shapeParams) applyPlatformSlShapeAsset({ format: "inrealm-sl-shape", version: 3, params: preset.shapeParams });
                 setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
               } catch (error) {
                 setInteractionNotice(error instanceof Error ? `穿搭加载失败：${error.message}` : "穿搭加载失败。");
