@@ -2484,11 +2484,14 @@ export function ViewerRuntime({
     }
   }, [platformAvatarAssetUrl, applyNativeSkinWearable]);
 
-  const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower", silent = false) => {
+  const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower", silent = false, preparedBlob?: Blob) => {
     try {
-      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
-      if (!response.ok) throw new Error("无法下载平台 Texture。");
-      const sourceBlob = await response.blob();
+      let sourceBlob = preparedBlob;
+      if (!sourceBlob) {
+        const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+        if (!response.ok) throw new Error("无法下载平台 Texture。");
+        sourceBlob = await response.blob();
+      }
       if (!sourceBlob.size || sourceBlob.size > 200 * 1024 * 1024) throw new Error("Texture 文件大小无效。");
       const bitmap = await createImageBitmap(sourceBlob);
       const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
@@ -2514,16 +2517,19 @@ export function ViewerRuntime({
     }
   }, [platformAvatarAssetUrl]);
 
-  const handleSelectBuiltInAvatarAsset = useCallback(async (assetId: string, label: string) => {
-                  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+  const handleSelectBuiltInAvatarAsset = useCallback(async (assetId: string, label: string, preparedBlob?: Blob) => {
     try {
-      const response = await fetch(`${apiBase}/api/avatar-assets/${assetId}/file`, { credentials: "include" });
-      if (!response.ok) {
-        let message = "无法下载平台默认 Avatar。";
-        try { message = (await response.json()).error || message; } catch { /* keep fallback */ }
-        throw new Error(message);
+      let blob = preparedBlob;
+      if (!blob) {
+        const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+        const response = await fetch(`${apiBase}/api/avatar-assets/${assetId}/file`, { credentials: "include" });
+        if (!response.ok) {
+          let message = "无法下载平台默认 Avatar。";
+          try { message = (await response.json()).error || message; } catch { /* keep fallback */ }
+          throw new Error(message);
+        }
+        blob = await response.blob();
       }
-      const blob = await response.blob();
       if (!blob.size) throw new Error("默认 Avatar 文件为空。");
       const nextUrl = URL.createObjectURL(blob);
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
@@ -2546,7 +2552,7 @@ export function ViewerRuntime({
   const handleApplyWelcomePackAsset = useCallback(async (assetId: string, label: string, metadata: Record<string, unknown>) => {
     const raw = metadata.welcomePack;
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-      const loaded = await handleSelectBuiltInAvatarAsset(assetId, label);
+      const loaded = await handleSelectBuiltInAvatarAsset(assetId, label, prepared.get(assetId));
       if (!loaded) throw new Error("基础 Avatar 加载失败。");
       return;
     }
@@ -2559,7 +2565,15 @@ export function ViewerRuntime({
     if (manifest.version !== 1) throw new Error("Welcome Pack 版本不受支持。");
     const clothing = Array.isArray(manifest.clothingAssetIds) ? [...new Set(manifest.clothingAssetIds)] : [];
     const accessories = Array.isArray(manifest.accessoryAssetIds) ? [...new Set(manifest.accessoryAssetIds)] : [];
-    const textures = manifest.textureAssetIds ?? {};
+    const rawTextures = manifest.textureAssetIds ?? {};
+    if (!rawTextures || typeof rawTextures !== "object" || Array.isArray(rawTextures)) throw new Error("Welcome Pack Texture 分区清单格式无效。");
+    const textureKeys = Object.keys(rawTextures);
+    if (textureKeys.some((key) => !["head", "upper", "lower"].includes(key))) throw new Error("Welcome Pack 包含不支持的 Texture 分区。");
+    const textures = rawTextures as Partial<Record<"head" | "upper" | "lower", string>>;
+    if (manifest.clothingAssetIds !== undefined && (!Array.isArray(manifest.clothingAssetIds) || manifest.clothingAssetIds.some((id) => typeof id !== "string"))) throw new Error("Welcome Pack Clothing 清单格式无效。");
+    if (manifest.accessoryAssetIds !== undefined && (!Array.isArray(manifest.accessoryAssetIds) || manifest.accessoryAssetIds.some((id) => typeof id !== "string"))) throw new Error("Welcome Pack Accessory 清单格式无效。");
+    const clothing = Array.isArray(manifest.clothingAssetIds) ? [...new Set(manifest.clothingAssetIds)] : [];
+    const accessories = Array.isArray(manifest.accessoryAssetIds) ? [...new Set(manifest.accessoryAssetIds)] : [];
     if (clothing.length > 32 || accessories.length > 32) throw new Error("Welcome Pack 的衣服或配件数量超过限制。");
     for (const id of [...clothing, ...accessories, ...Object.values(textures)]) if (!validId(id)) throw new Error("Welcome Pack 包含无效的资产 ID。");
     if ((manifest.shapeAssetId && !validId(manifest.shapeAssetId)) || (manifest.skinAssetId && !validId(manifest.skinAssetId))) throw new Error("Welcome Pack 的 Shape 或 Skin ID 无效。");
@@ -2579,6 +2593,7 @@ export function ViewerRuntime({
       if (!avatarResponse.ok) throw new Error("基础 Avatar 下载失败（HTTP " + avatarResponse.status + "）。");
       const avatarBlob = await avatarResponse.blob();
       if (!avatarBlob.size || avatarBlob.size > 200 * 1024 * 1024) throw new Error("基础 Avatar 文件大小无效。");
+      prepared.set(assetId, avatarBlob);
       if (manifest.shapeAssetId) {
         const shapeBlob = await fetchAsset(manifest.shapeAssetId, "Shape");
         const shape = JSON.parse(await shapeBlob.text()) as { format?: string; version?: number; params?: Record<string, unknown> };
@@ -2607,8 +2622,8 @@ export function ViewerRuntime({
         const bitmap = await createImageBitmap(blob);
         bitmap.close();
       }
-      // The preflight map intentionally remains local to this operation; no appearance state has changed yet.
-      void prepared;
+      // Keep the exact validated bytes for the apply phase to avoid duplicate downloads
+      // or a changed server payload between preflight and application.
     } catch (error) {
       setInteractionNotice(error instanceof Error ? "Welcome Pack 预检失败，当前 Avatar 和穿戴状态未更改：" + error.message : "Welcome Pack 预检失败，当前 Avatar 和穿戴状态未更改。");
       throw error;
@@ -2618,20 +2633,24 @@ export function ViewerRuntime({
     if (!loaded) throw new Error("基础 Avatar 加载失败，未继续应用套装。");
     try {
       if (manifest.shapeAssetId) {
-        const response = await fetch(platformAvatarAssetUrl(manifest.shapeAssetId), { credentials: "include" });
-        if (!response.ok) throw new Error("无法下载 Welcome Pack Shape。");
-        applyPlatformSlShapeAsset(await response.json());
+        const shapeBlob = prepared.get(manifest.shapeAssetId);
+        if (!shapeBlob) throw new Error("Welcome Pack Shape 未通过预检。");
+        applyPlatformSlShapeAsset(JSON.parse(await shapeBlob.text()));
       }
       if (manifest.skinAssetId) {
-        const response = await fetch(platformAvatarAssetUrl(manifest.skinAssetId), { credentials: "include" });
-        if (!response.ok) throw new Error("无法下载 Welcome Pack SL Skin。");
-        await applyNativeSkinWearable(readSlWearableSkin(await response.text()), label + " Skin");
+        const skinBlob = prepared.get(manifest.skinAssetId);
+        if (!skinBlob) throw new Error("Welcome Pack SL Skin 未通过预检。");
+        await applyNativeSkinWearable(readSlWearableSkin(await skinBlob.text()), label + " Skin");
       }
       setEquippedRiggedWearableAssetIds(clothing);
       setEquippedPlatformAccessoryAssetIds(accessories);
       for (const zone of ["head", "upper", "lower"] as const) {
         const textureId = textures[zone];
-        if (textureId) await handleApplyPlatformTextureAsset(textureId, label + " " + zone, zone, true);
+        if (textureId) {
+          const textureBlob = prepared.get(textureId);
+          if (!textureBlob) throw new Error("Welcome Pack " + zone.toUpperCase() + " Texture 未通过预检。");
+          await handleApplyPlatformTextureAsset(textureId, label + " " + zone, zone, true, textureBlob);
+        }
       }
       setInteractionNotice("🎁 Welcome Pack「" + label + "」已通过资源预检并提交应用。");
     } catch (error) {
