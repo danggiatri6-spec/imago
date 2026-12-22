@@ -12,6 +12,8 @@ export interface SavedOutfitPreset {
   makehumanIds: string[];
   /** Stable IDs of published SL Bento rigged garments worn with this outfit. */
   riggedWearableAssetIds?: string[];
+  /** Published platform Accessory IDs attached to SL Bento bones. */
+  platformAccessoryAssetIds?: string[];
   /** Small JPEG preview captured from the live avatar viewport. */
   thumbnailDataUrl?: string;
   /** Authenticated cloud screenshot endpoint for a persisted outfit. */
@@ -101,6 +103,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
     makehumanIds: isSafeStringArray(obj.makehumanIds) ? obj.makehumanIds : [],
     riggedWearableAssetIds: isSafeStringArray(obj.riggedWearableAssetIds) ? [...new Set(obj.riggedWearableAssetIds)] : [],
+    platformAccessoryAssetIds: isSafeStringArray(obj.platformAccessoryAssetIds) ? [...new Set(obj.platformAccessoryAssetIds)] : [],
     ...(typeof obj.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(obj.thumbnailDataUrl) && obj.thumbnailDataUrl.length <= 60_000
       ? { thumbnailDataUrl: obj.thumbnailDataUrl }
       : {}),
@@ -143,6 +146,7 @@ export function saveOutfitPreset(
     accessories: [...new Set(preset.accessories)],
     makehumanIds: [...new Set(preset.makehumanIds)],
     riggedWearableAssetIds: [...new Set(preset.riggedWearableAssetIds ?? [])],
+    platformAccessoryAssetIds: [...new Set(preset.platformAccessoryAssetIds ?? [])],
     ...(typeof preset.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(preset.thumbnailDataUrl) && preset.thumbnailDataUrl.length <= 60_000
       ? { thumbnailDataUrl: preset.thumbnailDataUrl }
       : {}),
