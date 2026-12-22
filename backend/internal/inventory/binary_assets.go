@@ -33,8 +33,10 @@ func validBinaryAssetMime(assetType, mimeType string) bool {
     switch assetType {
     case "clothing", "object", "animation":
         return mimeType == "model/gltf-binary" || mimeType == "model/obj" || mimeType == "application/xml"
-    case "landmark", "material", "gesture":
+    case "landmark", "material":
         return mimeType == "application/json"
+    case "gesture":
+        return mimeType == "application/x-secondlife-gesture" || mimeType == "text/plain" || mimeType == "application/octet-stream"
     case "texture", "snapshot":
         return mimeType == "image/png" || mimeType == "image/jpeg" || mimeType == "image/webp"
     case "sound":
@@ -78,12 +80,13 @@ func (h *Handler) uploadBinaryAsset(w http.ResponseWriter, r *http.Request) {
     data, err := io.ReadAll(io.LimitReader(file, maxBinaryAssetBytes+1))
     if err != nil || len(data) < 1 || len(data) > maxBinaryAssetBytes { inventoryError(w, 413, "could not read asset or file exceeds 100 MB"); return }
     declared := strings.TrimSpace(header.Header.Get("Content-Type"))
-    ext := strings.ToLower(filepath.Ext(filepath.Base(header.Filename)))
-    switch ext {
+    sourceExt := strings.ToLower(filepath.Ext(filepath.Base(header.Filename)))
+    switch sourceExt {
     case ".glb": declared = "model/gltf-binary"
     case ".obj": declared = "model/obj"
     case ".dae": declared = "application/xml"
     case ".json": declared = "application/json"
+    case ".gesture": declared = "application/x-secondlife-gesture"
     case ".png": declared = "image/png"
     case ".jpg", ".jpeg": declared = "image/jpeg"
     case ".webp": declared = "image/webp"
