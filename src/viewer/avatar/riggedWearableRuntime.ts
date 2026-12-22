@@ -1,0 +1,106 @@
+import * as THREE from "three";
+import { indexSlBentoBones } from "./core/slSkeleton";
+
+export interface SlBentoWearableBindingResult {
+  skinnedMeshCount: number;
+  weightedBoneCount: number;
+  boundBoneCount: number;
+}
+
+/**
+ * Rebinds a loaded SL Bento wearable to the live Imago SL Bento skeleton.
+ * This deliberately accepts SL Bento source rigs only: Mixamo/VRM/MakeHuman
+ * need a proportion-aware retarget pass and must not be bound by name alone.
+ *
+ * The caller owns the scene lifetime and should add it below the avatar root
+ * only after this function succeeds.
+ */
+export function bindSlBentoWearableScene(
+  scene: THREE.Object3D,
+  targetBones: Record<string, THREE.Object3D>,
+): SlBentoWearableBindingResult {
+  const sourceIndex = indexSlBentoBones(scene);
+  const sourceToTarget = new Map<THREE.Object3D, THREE.Object3D>();
+  for (const [canonicalName, sourceBone] of sourceIndex) {
+    const targetBone = targetBones[canonicalName];
+    if (targetBone) sourceToTarget.set(sourceBone, targetBone);
+  }
+
+  let skinnedMeshCount = 0;
+  let weightedBoneCount = 0;
+  let boundBoneCount = 0;
+  const meshes: THREE.SkinnedMesh[] = [];
+  scene.traverse((node) => {
+    const mesh = node as THREE.SkinnedMesh;
+    if (mesh.isSkinnedMesh && mesh.skeleton) meshes.push(mesh);
+  });
+  if (meshes.length === 0) {
+    throw new Error("Rigged Clothing 缺少 SkinnedMesh，无法绑定到 Avatar。");
+  }
+
+  scene.updateMatrixWorld(true);
+  for (const mesh of meshes) {
+    const sourceSkeleton = mesh.skeleton;
+    const skinIndex = mesh.geometry.getAttribute("skinIndex");
+    const skinWeight = mesh.geometry.getAttribute("skinWeight");
+    if (!skinIndex || !skinWeight) {
+      throw new Error(`Rigged Clothing 网格 ${mesh.name || "(unnamed)"} 缺少 skinIndex/skinWeight。`);
+    }
+
+    const weightedIndices = new Set<number>();
+    for (let vertex = 0; vertex < skinWeight.count; vertex += 1) {
+      for (let channel = 0; channel < 4; channel += 1) {
+        if (skinWeight.getComponent(vertex, channel) > 0) {
+          weightedIndices.add(skinIndex.getComponent(vertex, channel));
+        }
+      }
+    }
+    weightedBoneCount += weightedIndices.size;
+
+    const remappedBones = sourceSkeleton.bones.map((sourceBone, index) => {
+      let target = sourceToTarget.get(sourceBone);
+      if (!target) {
+        let ancestor = sourceBone.parent;
+        while (ancestor && !target) {
+          target = sourceToTarget.get(ancestor);
+          ancestor = ancestor.parent;
+        }
+      }
+      if (!target && weightedIndices.has(index)) {
+        throw new Error(`无法将加权骨骼“${sourceBone.name || index}”映射到 SL Bento；请使用 SL Bento Rigged Clothing。`);
+      }
+      if (!target) {
+        target = targetBones.mPelvis;
+      }
+      if (!target) {
+        throw new Error("当前 Avatar 没有可用的 SL Bento Pelvis 骨骼。");
+      }
+      if (weightedIndices.has(index)) boundBoneCount += 1;
+      return target;
+    });
+
+    const inverses = remappedBones.map((bone) => {
+      bone.updateWorldMatrix(true, false);
+      return bone.matrixWorld.clone().invert();
+    });
+    const targetSkeleton = new THREE.Skeleton(remappedBones, inverses);
+    mesh.bind(targetSkeleton, mesh.bindMatrix);
+    mesh.skeleton.update();
+    skinnedMeshCount += 1;
+  }
+
+  return { skinnedMeshCount, weightedBoneCount, boundBoneCount };
+}
+
+/** Releases geometry/material/skeleton resources when a worn asset is removed. */
+export function disposeRiggedWearableScene(scene: THREE.Object3D): void {
+  scene.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) material?.dispose();
+    const skinned = node as THREE.SkinnedMesh;
+    if (skinned.isSkinnedMesh) skinned.skeleton?.dispose();
+  });
+}
