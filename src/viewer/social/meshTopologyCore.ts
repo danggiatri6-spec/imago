@@ -412,8 +412,9 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
   const edgeDirection = pb.clone().sub(pa).normalize();
   const insetOffsets = adjacent.map(({ third }) => {
     const toThird = point(third).sub(pa);
-    const perpendicular = toThird.addScaledVector(edgeDirection, -toThird.dot(edgeDirection));
-    return { perpendicular, altitude: perpendicular.length() };
+    const along = toThird.dot(edgeDirection);
+    const perpendicular = toThird.clone().addScaledVector(edgeDirection, -along);
+    return { perpendicular, altitude: perpendicular.length(), along };
   });
   if (insetOffsets.some(({ altitude }) => altitude < 1e-8 || amount >= altitude)) return null;
   const inset = adjacent.map(({ third }, index) => {
@@ -425,9 +426,14 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
     const aId = positions.length / 3; positions.push(qa.x, qa.y, qa.z);
     const bId = positions.length / 3; positions.push(qb.x, qb.y, qb.z);
     if (uvs) {
-      const uv = (id: number) => new THREE.Vector2(data.uvs![id * 2]!, data.uvs![id * 2 + 1]!);
-      const ua = uv(a).lerp(uv(third), ratio);
-      const ub = uv(b).lerp(uv(third), ratio);
+      const uvA = new THREE.Vector2(data.uvs![a * 2]!, data.uvs![a * 2 + 1]!);
+      const uvB = new THREE.Vector2(data.uvs![b * 2]!, data.uvs![b * 2 + 1]!);
+      const uvC = new THREE.Vector2(data.uvs![third * 2]!, data.uvs![third * 2 + 1]!);
+      const alongRatio = insetOffsets[index]!.along / edgeLength;
+      const weightA = -ratio * alongRatio;
+      const weightB = 1 - ratio * alongRatio;
+      const ua = uvA.multiplyScalar(1 - weightA - ratio).addScaledVector(uvB, weightA).addScaledVector(uvC, ratio);
+      const ub = uvA.multiplyScalar(1 - weightB - ratio).addScaledVector(uvB, weightB).addScaledVector(uvC, ratio);
       uvs.push(ua.x, ua.y, ub.x, ub.y);
     }
     return { aId, bId };
