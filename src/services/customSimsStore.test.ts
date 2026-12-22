@@ -86,7 +86,7 @@ describe("customSimsStore", () => {
     expect(loaded.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-user-1"]);
     expect(loaded.find((sim) => sim.id === "sim-ponlai")?.scenePreset).toBe("ponlai");
     const persisted = JSON.parse(store.get(CUSTOM_SIMS_STORAGE_KEY) ?? "[]") as Array<{ id: string; scenePreset?: string }>;
-    expect(persisted.map((sim) => sim.id)).toEqual(["sim-user-1", "sim-ponlai"]);
+    expect(persisted.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-user-1"]);
   });
 
   it("supports admin role registration and preserves custom Sims in backup export/import", async () => {
