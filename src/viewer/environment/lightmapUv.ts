@@ -418,7 +418,6 @@ export async function bakeDirectionalLightmapAsync(
     });
 
   const triangleCount = position.count / 3;
-  const bounds: Array<{ minX: number; maxX: number; minY: number; maxY: number; denom: number }> = [];
   let totalRows = 0;
   for (let triangle = 0; triangle < triangleCount; triangle += 1) {
     const offset = triangle * 3;
@@ -430,7 +429,6 @@ export async function bakeDirectionalLightmapAsync(
     const maxX = Math.min(resolution - 1, Math.ceil(Math.max(ax, bx, cx) * resolution));
     const minY = Math.max(0, Math.floor((1 - Math.max(ay, by, cy)) * resolution));
     const maxY = Math.min(resolution - 1, Math.ceil((1 - Math.min(ay, by, cy)) * resolution));
-    bounds.push({ minX, maxX, minY, maxY, denom });
     if (Math.abs(denom) >= 1e-10 && maxY >= minY && maxX >= minX) totalRows += maxY - minY + 1;
   }
 
@@ -461,7 +459,11 @@ export async function bakeDirectionalLightmapAsync(
       if (vertexNormals) localNormals[corner]!.fromBufferAttribute(vertexNormals, index);
     }
     const [a, b, c] = uvPoints;
-    const { minX, maxX, minY, maxY, denom } = bounds[triangle]!;
+    const denom = (b![1] - c![1]) * (a![0] - c![0]) + (c![0] - b![0]) * (a![1] - c![1]);
+    const minX = Math.max(0, Math.floor(Math.min(a![0], b![0], c![0]) * resolution));
+    const maxX = Math.min(resolution - 1, Math.ceil(Math.max(a![0], b![0], c![0]) * resolution));
+    const minY = Math.max(0, Math.floor((1 - Math.max(a![1], b![1], c![1])) * resolution));
+    const maxY = Math.min(resolution - 1, Math.ceil((1 - Math.min(a![1], b![1], c![1])) * resolution));
     if (Math.abs(denom) < 1e-10 || maxY < minY || maxX < minX) continue;
 
     for (let y = minY; y <= maxY; y += 1) {
