@@ -7,7 +7,8 @@ import { snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketc
 interface SketchDrawingLayerProps {
   active: boolean;
   planeY: number;
-  onComplete: (width: number, depth: number, centerX: number, centerZ: number) => void;
+  shape: "rectangle" | "circle";
+  onComplete: (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => void;
   onCancel?: () => void;
   snapPoints?: SketchPoint2[];
 }
@@ -15,6 +16,7 @@ interface SketchDrawingLayerProps {
 export function SketchDrawingLayer({
   active,
   planeY,
+  shape,
   onComplete,
   onCancel,
   snapPoints = [],
@@ -57,7 +59,9 @@ export function SketchDrawingLayer({
     const snapPoint = (point: SketchPoint2, origin: SketchPoint2) => {
       const dx = point.x - origin.x;
       const dz = point.z - origin.z;
-      const axisLock = Math.abs(dx) < 0.12 ? "z" : Math.abs(dz) < 0.12 ? "x" : null;
+      const axisLock = shape === "rectangle"
+        ? Math.abs(dx) < 0.12 ? "z" : Math.abs(dz) < 0.12 ? "x" : null
+        : null;
       return snapSketchPoint(point, {
         tolerance: 0.18,
         gridSize: 0.25,
@@ -107,7 +111,13 @@ export function SketchDrawingLayer({
       setStart(null);
       setCurrent(null);
       if (width >= 0.1 && depth >= 0.1) {
-        onComplete(width, depth, (point.x + activeStart.x) / 2, (point.z + activeStart.z) / 2);
+        onComplete(
+          shape,
+          shape === "circle" ? Math.hypot(point.x - activeStart.x, point.z - activeStart.z) * 2 : width,
+          shape === "circle" ? Math.hypot(point.x - activeStart.x, point.z - activeStart.z) * 2 : depth,
+          shape === "circle" ? activeStart.x : (point.x + activeStart.x) / 2,
+          shape === "circle" ? activeStart.z : (point.z + activeStart.z) / 2,
+        );
       }
     };
     const handlePointerCancel = () => {
@@ -127,23 +137,33 @@ export function SketchDrawingLayer({
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", handlePointerCancel, true);
     };
-  }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster, snapPoints]);
+  }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster, shape, snapPoints]);
 
   if (!active || !start || !current) return null;
-  const width = Math.abs(current.x - start.x);
-  const depth = Math.abs(current.z - start.z);
-  const centerX = (current.x + start.x) / 2;
-  const centerZ = (current.z + start.z) / 2;
+  const radius = Math.hypot(current.x - start.x, current.z - start.z);
+  const width = shape === "circle" ? radius * 2 : Math.abs(current.x - start.x);
+  const depth = shape === "circle" ? radius * 2 : Math.abs(current.z - start.z);
+  const centerX = shape === "circle" ? start.x : (current.x + start.x) / 2;
+  const centerZ = shape === "circle" ? start.z : (current.z + start.z) / 2;
   return (
-    <mesh position={[centerX, planeY + 0.025, centerZ]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[Math.max(width, 0.05), Math.max(depth, 0.05)]} />
-      <meshBasicMaterial color="#38bdf8" wireframe transparent opacity={0.95} depthTest={false} />
+    <group position={[centerX, planeY + 0.025, centerZ]}>
+      {shape === "circle" ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[Math.max(radius, 0.05), 48]} />
+          <meshBasicMaterial color="#38bdf8" wireframe transparent opacity={0.95} depthTest={false} />
+        </mesh>
+      ) : (
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[Math.max(width, 0.05), Math.max(depth, 0.05)]} />
+          <meshBasicMaterial color="#38bdf8" wireframe transparent opacity={0.95} depthTest={false} />
+        </mesh>
+      )}
       <Html position={[0, 0.04, 0]} center distanceFactor={12} style={{ pointerEvents: "none", whiteSpace: "nowrap" }}>
         <div style={{ padding: "4px 7px", borderRadius: 4, background: "rgba(10, 20, 34, 0.9)", border: "1px solid #38bdf8", color: "#e0f2fe", fontSize: 11, fontFamily: "monospace" }}>
-          {width.toFixed(2)} × {depth.toFixed(2)} m · {snapKind}
+          {shape === "circle" ? `直径 ${width.toFixed(2)} m` : `${width.toFixed(2)} × ${depth.toFixed(2)} m`} · {snapKind}
         </div>
       </Html>
-    </mesh>
+    </group>
   );
 }
 
