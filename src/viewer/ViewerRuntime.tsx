@@ -8402,6 +8402,7 @@ export function ViewerRuntime({
             onToggleBaseOutfit={handleToggleBaseOutfit}
             equippedAccessories={accessories}
             onToggleAccessory={handleToggleAccessory}
+             onTogglePlatformAccessoryAsset={handleTogglePlatformAccessoryAsset}
             nativeWearables={nativeWearables}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleNativeWearable={handleToggleNativeWearable}
@@ -8419,6 +8420,8 @@ export function ViewerRuntime({
             onApplyPlatformNativeSkinAsset={handleApplyPlatformNativeSkinAsset}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
+             equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+             onTogglePlatformAccessoryAsset={handleTogglePlatformAccessoryAsset}
             mirrorMode={mirrorMode}
             onToggleMirror={() => setMirrorMode((m) => (m === "off" ? "high" : "off"))}
             studioLighting={studioLighting}
@@ -8507,6 +8510,7 @@ export function ViewerRuntime({
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleBaseOutfit={handleToggleBaseOutfit}
             onToggleAccessory={handleToggleAccessory}
+             onTogglePlatformAccessoryAsset={handleTogglePlatformAccessoryAsset}
             onChangeOutfitTheme={setOutfitTheme}
             onToggleNativeWearable={handleToggleNativeWearable}
             onUnequipAll={handleUnequipAll}
@@ -8536,6 +8540,7 @@ export function ViewerRuntime({
                 setAccessories(preset.accessories);
                 setEquippedMakehumanIds(preset.makehumanIds);
                 setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
+                 setEquippedPlatformAccessoryAssetIds(preset.platformAccessoryAssetIds ?? []);
                 if (preset.shapeParams) applyPlatformSlShapeAsset({ format: "inrealm-sl-shape", version: 3, params: preset.shapeParams });
                 if (preset.skinWearableSnapshot) {
                   await applyNativeSkinWearable(preset.skinWearableSnapshot, `My Outfits ${preset.name}`);
