@@ -4,6 +4,7 @@ import {
   collectPlacedObjectSnapEdges,
   collectPlacedObjectSnapVertices,
   createCircleProfile,
+  createLineProfile,
   createPolygonProfile,
   offsetSketchProfile,
   createRectangleProfile,
@@ -173,6 +174,20 @@ describe("sketchModelingCore", () => {
     expect(profile.kind).toBe("polygon");
     expect(profile.points).toHaveLength(4);
     expect(validateSketchProfile(profile.points).valid).toBe(true);
+  });
+
+  it("creates a thin profile from a line segment for wall-like Push/Pull", () => {
+    const profile = createLineProfile("line-wall", { x: 0, z: 0 }, { x: 4, z: 0 }, 0.2);
+    expect(profile.points).toHaveLength(4);
+    expect(profile.points.map(point => point.z)).toEqual(expect.arrayContaining([-0.1, 0.1]));
+    expect(Math.max(...profile.points.map(point => point.x))).toBeCloseTo(4);
+    expect(Math.min(...profile.points.map(point => point.x))).toBeCloseTo(0);
+    expect(validateSketchProfile(profile.points).valid).toBe(true);
+  });
+
+  it("rejects zero-length and invalid-thickness line profiles", () => {
+    expect(() => createLineProfile("bad", { x: 1, z: 1 }, { x: 1, z: 1 })).toThrow();
+    expect(() => createLineProfile("bad", { x: 0, z: 0 }, { x: 1, z: 0 }, 0)).toThrow();
   });
 
   it("offsets a rectangle outward and inward by a metric distance", () => {
