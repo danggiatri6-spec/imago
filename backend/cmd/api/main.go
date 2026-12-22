@@ -70,8 +70,10 @@ func main() {
 	projectHandler := &projects.Handler{DB: db}
 	projectHandler.RegisterRoutes(mux, authService.Require)
 	shapeHandler := shapes.NewHandler(db)
+	shapeHandler.SuperAdminEmails = splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "")
 	shapeHandler.RegisterRoutes(mux, authService.Require)
 	skinHandler := skins.NewHandler(db)
+	skinHandler.SuperAdminEmails = splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "")
 	skinHandler.RegisterRoutes(mux, authService.Require)
 	spaceHandler, err := spaces.NewHandler(db)
 	if err != nil { log.Fatalf("billing configuration: %v", err) }
