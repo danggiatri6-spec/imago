@@ -2404,7 +2404,7 @@ export function ViewerRuntime({
   }, []);
 
   const handleSelectBuiltInAvatarAsset = useCallback(async (assetId: string, label: string) => {
-    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+                  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
     try {
       const response = await fetch(`${apiBase}/api/avatar-assets/${assetId}/file`, { credentials: "include" });
       if (!response.ok) {
@@ -8394,7 +8394,7 @@ export function ViewerRuntime({
             onApplyOutfitPreset={async (preset) => {
               try {
                 if (preset.avatarAssetId) {
-                  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+                  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
                   const response = await fetch(`${apiBase}/api/avatar-assets/${preset.avatarAssetId}/file`, { credentials: "include" });
                   if (!response.ok) throw new Error("无法读取穿搭所引用的平台 Avatar。");
                   const blob = await response.blob();
