@@ -31,3 +31,18 @@ func TestValidJSONObject(t *testing.T) {
 	for _,raw:=range []string{`{}`,`{"rig":"sl-bento"}`} { if !validJSONObject([]byte(raw)) { t.Errorf("expected valid object: %s",raw) } }
 	for _,raw:=range []string{"", "[]", "null", "not-json"} { if validJSONObject([]byte(raw)) { t.Errorf("expected invalid object: %s",raw) } }
 }
+
+func TestValidOutfitScreenshot(t *testing.T) {
+	cases := []struct { contentType string; data []byte; ok bool }{
+		{"image/jpeg", []byte{0xff,0xd8,0xff,0x00}, true},
+		{"image/png", []byte("\\x89PNG\\r\\n\\x1a\\n"), true},
+		{"image/webp", []byte("RIFFxxxxWEBP"), true},
+		{"image/jpeg", []byte("not jpeg"), false},
+		{"application/octet-stream", []byte("RIFFxxxxWEBP"), false},
+	}
+	for _, tc := range cases {
+		if got := validOutfitScreenshot(tc.contentType, tc.data); got != tc.ok {
+			t.Errorf("validOutfitScreenshot(%q)=%v want %v", tc.contentType, got, tc.ok)
+		}
+	}
+}
