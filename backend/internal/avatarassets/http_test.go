@@ -6,7 +6,7 @@ func TestAllowedFormatByAssetType(t *testing.T) {
 	cases:=[]struct{kind,format string; ok bool}{
 		{"avatar","vrm",true},{"avatar","glb",false},{"avatar","obj",false},
 		{"shape","obj",true},{"shape","dae",true},{"shape","png",false},
-		{"skin","imskin",true},{"skin","png",false},
+		{"skin","wearable",true},{"skin","imskin",false},{"skin","png",false},
 		{"clothing","glb",true},{"accessory","vrm",true},
 		{"texture","png",true},{"texture","webp",true},{"texture","glb",false},
 	}
@@ -21,6 +21,7 @@ func TestFileSignatureValidation(t *testing.T) {
 		{"jpg",[]byte{0xff,0xd8,0xff,0x00},true},
 		{"webp",[]byte("RIFFxxxxWEBP"),true},
 		{"imskin",[]byte("PK\x03\x04"),true},
+		{"wearable",[]byte("LLWearable version 22\\nSkin\\n\\ntype 0"),false},
 		{"png",[]byte("not an image"),false},
 		{"glb",[]byte("not a glb file"),false},
 	}
