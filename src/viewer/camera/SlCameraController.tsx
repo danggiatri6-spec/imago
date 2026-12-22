@@ -11,7 +11,7 @@ import type {
   VrmMetaSummary,
   WorldBounds,
 } from "../../types";
-import { classifyVrmWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type VrmNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
+import { classifyAvatarWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type AvatarNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
 import { VrmAvatar } from "../avatar/VrmAvatar";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
@@ -90,7 +90,7 @@ export interface SlCameraControllerProps {
   onStandUp?: () => void;
   enclosedBounds?: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } | null;
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
-  onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
+  onNativeWearablesDetected?: (meshes: AvatarNativeWearableMesh[]) => void;
   onVrmStateChange?: (state: AssetLoadState, error?: string) => void;
   bodyShape?: { heightScale: number; widthScale: number };
   onSelfAvatarClick?: () => void;
@@ -1346,7 +1346,7 @@ export function SlCameraController({
             const isGeneratedAttachment = node.name.startsWith("WorldAccessory_");
             const isNativeAttachment =
               Boolean(node.userData?.__worldWearableId) &&
-              classifyVrmWearableMesh(node.name) === "accessory";
+              classifyAvatarWearableMesh(node.name) === "accessory";
             if (isGeneratedAttachment || isNativeAttachment) {
               attachmentNode = node;
               break;
