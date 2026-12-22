@@ -1,33 +1,29 @@
 package inrealmdecor
 
 import (
-	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/httpx"
+	"github.com/danggiatri6-spec/imago/backend/internal/slauth"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
-	maxOwnedItemsPerUser   = 5000
-	maxInstancesPerParcel  = 2000
-	slSigMaxClockSkewSec   = 300
-	maxRegionExtentMeters  = 1024
+	maxOwnedItemsPerUser        = 5000
+	maxSelfGrantedItemsPerUser  = 500
+	maxInstancesPerParcel       = 2000
+	slSigMaxClockSkewSec        = 300
+	maxRegionExtentMeters       = 1024
 )
 
 type Handler struct {
@@ -40,6 +36,17 @@ type Handler struct {
 	// ViewerSharedSecret is empty.
 	ViewerSharedSecret       string
 	AllowUnverifiedSLHeaders bool
+	// AllowedAssetHosts restricts non-admin owned-item grants to trusted asset
+	// origins (the R2 public host and any explicitly configured CDN hosts).
+	AllowedAssetHosts []string
+	// RequireSLNonce makes single-use nonces mandatory for viewer signatures.
+	RequireSLNonce bool
+	// NonceStore records consumed nonces; required when RequireSLNonce is set.
+	NonceStore slauth.NonceStore
+}
+
+func (h *Handler) verifier() *slauth.Verifier {
+	return &slauth.Verifier{Secret: h.ViewerSharedSecret, RequireNonce: h.RequireSLNonce, Nonces: h.NonceStore}
 }
 
 type actorIdentity struct {
@@ -110,23 +117,12 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, optionalAuth func(http.Hand
 	mux.Handle("PATCH /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}", optionalAuth(http.HandlerFunc(h.updateInstance)))
 	mux.Handle("DELETE /api/v1/inrealm/parcels/{parcelUuid}/instances/{instanceId}", optionalAuth(http.HandlerFunc(h.removeInstance)))
 	mux.Handle("DELETE /api/v1/inrealm/parcels/{parcelUuid}/instances", optionalAuth(http.HandlerFunc(h.removeSameItemInstances)))
+	// Explicit build grants for parcels (admin / parcel owner / space owner only).
+	mux.Handle("POST /api/v1/inrealm/parcels/{parcelUuid}/build-grants", optionalAuth(http.HandlerFunc(h.grantParcelBuild)))
+	mux.Handle("DELETE /api/v1/inrealm/parcels/{parcelUuid}/build-grants", optionalAuth(http.HandlerFunc(h.revokeParcelBuild)))
 }
 
-func normalizeSLUsername(raw string) string {
-	s := strings.ToLower(strings.TrimSpace(raw))
-	if s == "" {
-		return ""
-	}
-	parts := strings.Fields(s)
-	if len(parts) >= 2 {
-		return parts[0] + "." + parts[1]
-	}
-	s = parts[0]
-	if !strings.Contains(s, ".") {
-		return s + ".resident"
-	}
-	return s
-}
+func normalizeSLUsername(raw string) string { return slauth.NormalizeUsername(raw) }
 
 func (h *Handler) resolveActor(r *http.Request) (actorIdentity, bool) {
 	var a actorIdentity
@@ -141,7 +137,7 @@ func (h *Handler) resolveActor(r *http.Request) (actorIdentity, bool) {
 			return actorIdentity{}, false
 		}
 		if h.ViewerSharedSecret != "" {
-			if !h.verifySLSignature(r, avUUID, slName) {
+			if !h.verifier().Verify(r.Context(), r, avUUID, slName) {
 				return actorIdentity{}, false
 			}
 			a.SLVerified = true
@@ -158,34 +154,6 @@ func (h *Handler) resolveActor(r *http.Request) (actorIdentity, bool) {
 	return a, true
 }
 
-func (h *Handler) verifySLSignature(r *http.Request, avUUID, slName string) bool {
-	tsStr := strings.TrimSpace(r.Header.Get("X-InRealm-SL-Timestamp"))
-	sigHex := strings.ToLower(strings.TrimSpace(r.Header.Get("X-InRealm-SL-Signature")))
-	ts, err := strconv.ParseInt(tsStr, 10, 64)
-	if err != nil || sigHex == "" {
-		return false
-	}
-	diff := time.Now().Unix() - ts
-	if diff < -slSigMaxClockSkewSec || diff > slSigMaxClockSkewSec {
-		return false
-	}
-	var bodyBytes []byte
-	if r.Body != nil {
-		b, err := io.ReadAll(io.LimitReader(r.Body, 16<<10))
-		if err != nil {
-			return false
-		}
-		bodyBytes = b
-		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-	}
-	bodySum := sha256.Sum256(bodyBytes)
-	payload := r.Method + "|" + r.URL.Path + "|" + hex.EncodeToString(bodySum[:]) + "|" + avUUID + "|" + slName + "|" + tsStr
-	mac := hmac.New(sha256.New, []byte(h.ViewerSharedSecret))
-	mac.Write([]byte(payload))
-	expected := hex.EncodeToString(mac.Sum(nil))
-	return hmac.Equal([]byte(sigHex), []byte(expected))
-}
-
 func isSafeHTTPSURL(raw string, allowEmpty bool) bool {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -196,6 +164,65 @@ func isSafeHTTPSURL(raw string, allowEmpty bool) bool {
 	}
 	parsed, err := url.Parse(s)
 	return err == nil && parsed.Scheme == "https" && parsed.Hostname() != "" && parsed.User == nil
+}
+
+func (h *Handler) assetHostAllowed(raw string) bool {
+	if !isSafeHTTPSURL(raw, false) {
+		return false
+	}
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	for _, allowed := range h.AllowedAssetHosts {
+		if candidate := strings.ToLower(strings.TrimSpace(allowed)); candidate != "" && host == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+func isValidSHA256Hex(raw string) bool {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if len(s) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
+// authorizeOwnedAsset enforces that non-admin callers can only grant items
+// whose model and thumbnail live on the configured asset CDN, and must supply
+// a SHA-256 digest of the model. Admins retain the ability to deliver
+// manually-reviewed external HTTPS URLs.
+func (h *Handler) authorizeOwnedAsset(role, assetURL, thumbnailURL, assetSHA256 string) bool {
+	if role == "admin" {
+		return true
+	}
+	if !isValidSHA256Hex(assetSHA256) {
+		return false
+	}
+	if !h.assetHostAllowed(assetURL) {
+		return false
+	}
+	if strings.TrimSpace(thumbnailURL) != "" && !h.assetHostAllowed(thumbnailURL) {
+		return false
+	}
+	return true
+}
+
+func validAssetID(raw string) bool {
+	if len(raw) < 1 || len(raw) > 128 {
+		return false
+	}
+	for _, r := range raw {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' || r == ':' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func escapeLikePattern(s string) string {
@@ -275,9 +302,13 @@ func (h *Handler) guestPurchase(w http.ResponseWriter, r *http.Request) {
 	category := strings.ToLower(strings.TrimSpace(in.Category))
 	if category == "" { category = "decor" }
 	if utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 120 ||
-		assetID == "" || len(assetID) > 128 || !isSafeHTTPSURL(assetURL, false) ||
+		!validAssetID(assetID) || !isSafeHTTPSURL(assetURL, false) ||
 		!isSafeHTTPSURL(thumbnailURL, true) || !validCategories[category] {
 		fail(w, 400, "valid name, assetId, HTTPS assetUrl/thumbnailUrl and category are required")
+		return
+	}
+	if !h.authorizeOwnedAsset(actor.Role, assetURL, thumbnailURL, strings.TrimSpace(in.AssetSHA256)) {
+		fail(w, 403, "assetUrl/thumbnailUrl must use an approved asset host and include a valid assetSha256")
 		return
 	}
 
@@ -381,6 +412,13 @@ func (h *Handler) listInventory(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) grantOwnedItem(w http.ResponseWriter, r *http.Request) {
 	actor, ok := h.resolveActor(r)
 	if !ok { fail(w, 401, "Imago session or X-InRealm-SL-Avatar-UUID is required"); return }
+	// Owned items are only created by the settlement path (guest-purchase /
+	// sl-claim) or by an administrator. Self-service grants would let any
+	// logged-in player mint arbitrary inventory entries.
+	if actor.Role != "admin" {
+		fail(w, 403, "owned items can only be granted by the settlement service or an administrator")
+		return
+	}
 	var in struct {
 		SLAvatarUUID  string `json:"slAvatarUuid"`
 		SLUsername    string `json:"slUsername"`
@@ -402,9 +440,13 @@ func (h *Handler) grantOwnedItem(w http.ResponseWriter, r *http.Request) {
 	category := strings.ToLower(strings.TrimSpace(in.Category))
 	if category == "" { category = "decor" }
 	if utf8.RuneCountInString(name) < 1 || utf8.RuneCountInString(name) > 120 ||
-		assetID == "" || len(assetID) > 128 || !isSafeHTTPSURL(assetURL, false) ||
+		!validAssetID(assetID) || !isSafeHTTPSURL(assetURL, false) ||
 		!isSafeHTTPSURL(thumbnailURL, true) || !validCategories[category] {
 		fail(w, 400, "valid name, assetId, HTTPS assetUrl/thumbnailUrl and category are required")
+		return
+	}
+	if !h.authorizeOwnedAsset(actor.Role, assetURL, thumbnailURL, strings.TrimSpace(in.AssetSHA256)) {
+		fail(w, 403, "assetUrl/thumbnailUrl must use an approved asset host and include a valid assetSha256")
 		return
 	}
 
@@ -430,7 +472,7 @@ func (h *Handler) grantOwnedItem(w http.ResponseWriter, r *http.Request) {
 	`, nullableUUIDParam(actor.UserID), avUUID).Scan(&count); err != nil {
 		fail(w, 500, "could not check inventory quota"); return
 	}
-	if count >= maxOwnedItemsPerUser { fail(w, 409, "InRealm inventory quota reached"); return }
+	if count >= maxOwnedItemsPerUser || (actor.Role != "admin" && count >= maxSelfGrantedItemsPerUser) { fail(w, 409, "InRealm inventory quota reached"); return }
 
 	allowCopy, allowModify, allowTransfer := true, true, false
 	if in.AllowCopy != nil { allowCopy = *in.AllowCopy }
@@ -518,6 +560,149 @@ func (h *Handler) listParcelInstances(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, map[string]any{"parcelUuid": parcelUUID, "instances": instances})
 }
 
+// parcelBuildAllowed reports whether actor may create decor instances on the
+// given parcel. It fails closed: unknown parcels are only usable by the
+// HMAC-authenticated InRealm SL Viewer, and known parcels require ownership,
+// estate-manager rights, an explicit build grant, or a verified viewer on a
+// parcel whose flags allow building.
+func (h *Handler) parcelBuildAllowed(ctx context.Context, tx pgx.Tx, actor actorIdentity, parcelUUID string) (bool, string, error) {
+	if actor.Role == "admin" {
+		return true, "", nil
+	}
+	var parcelOwner, spaceOwner string
+	var allowBuild bool
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(p.owner_user_id::text, ''), s.owner_user_id::text,
+		       COALESCE((p.flags->>'allowBuild')::boolean, false)
+		FROM imago_land_parcels p
+		JOIN imago_spaces s ON s.id = p.space_id
+		WHERE p.id = $1::uuid
+	`, parcelUUID).Scan(&parcelOwner, &spaceOwner, &allowBuild)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if actor.SLVerified {
+			return true, "", nil
+		}
+		return false, "parcel is not hosted on this platform; rez through the InRealm SL Viewer", nil
+	}
+	if err != nil {
+		return false, "", err
+	}
+	if actor.UserID != "" && (actor.UserID == parcelOwner || actor.UserID == spaceOwner) {
+		return true, "", nil
+	}
+	if actor.UserID != "" {
+		var isManager bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS(
+				SELECT 1 FROM imago_estate_managers m
+				JOIN imago_land_parcels p ON p.space_id = m.space_id
+				WHERE p.id = $1::uuid AND m.user_id = $2::uuid
+			)
+		`, parcelUUID, actor.UserID).Scan(&isManager); err == nil && isManager {
+			return true, "", nil
+		}
+	}
+	var hasGrant bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM imago_inrealm_parcel_build_grants g
+			WHERE g.parcel_uuid = $1::uuid
+			  AND (($2::uuid IS NOT NULL AND g.grantee_user_id = $2::uuid)
+			    OR ($3 <> '' AND g.grantee_sl_avatar_uuid = $3))
+		)
+	`, parcelUUID, nullableUUIDParam(actor.UserID), actor.SLAvatarUUID).Scan(&hasGrant); err == nil && hasGrant {
+		return true, "", nil
+	}
+	if actor.SLVerified && allowBuild {
+		return true, "", nil
+	}
+	return false, "you do not have build permission on this parcel", nil
+}
+
+// parcelOwnerOrAdmin reports whether actor may manage build grants.
+func (h *Handler) parcelOwnerOrAdmin(ctx context.Context, actor actorIdentity, parcelUUID string) (bool, error) {
+	if actor.Role == "admin" {
+		return true, nil
+	}
+	if actor.UserID == "" {
+		return false, nil
+	}
+	var allowed bool
+	err := h.DB.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM imago_land_parcels p
+			JOIN imago_spaces s ON s.id = p.space_id
+			WHERE p.id = $1::uuid AND (p.owner_user_id = $2::uuid OR s.owner_user_id = $2::uuid)
+		)
+	`, parcelUUID, actor.UserID).Scan(&allowed)
+	if err != nil {
+		return false, err
+	}
+	return allowed, nil
+}
+
+func (h *Handler) grantParcelBuild(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.resolveActor(r)
+	if !ok { fail(w, 401, "Imago session or X-InRealm-SL-Avatar-UUID is required"); return }
+	parcelUUID := strings.TrimSpace(r.PathValue("parcelUuid"))
+	if !isUUID(parcelUUID) { fail(w, 400, "valid parcelUuid is required"); return }
+	var in struct {
+		UserID       string `json:"userId"`
+		SLAvatarUUID string `json:"slAvatarUuid"`
+	}
+	if !decode(w, r, &in) { return }
+	granteeUser := strings.TrimSpace(in.UserID)
+	granteeSL := strings.ToLower(strings.TrimSpace(in.SLAvatarUUID))
+	if granteeUser == "" && granteeSL == "" {
+		fail(w, 400, "userId or slAvatarUuid is required"); return
+	}
+	if granteeUser != "" && !isUUID(granteeUser) { fail(w, 400, "invalid userId"); return }
+	if granteeSL != "" && !isUUID(granteeSL) { fail(w, 400, "invalid slAvatarUuid"); return }
+
+	allowed, err := h.parcelOwnerOrAdmin(r.Context(), actor, parcelUUID)
+	if err != nil { fail(w, 500, "could not verify parcel permissions"); return }
+	if !allowed { fail(w, 403, "only the parcel owner, space owner or an administrator can grant build access"); return }
+
+	id, err := newUUID()
+	if err != nil { fail(w, 500, "could not allocate grant id"); return }
+	var userParam any
+	if granteeUser != "" { userParam = granteeUser }
+	_, err = h.DB.Exec(r.Context(), `
+		INSERT INTO imago_inrealm_parcel_build_grants(id, parcel_uuid, grantee_user_id, grantee_sl_avatar_uuid, granted_by)
+		VALUES($1, $2::uuid, $3, $4, $5)
+		ON CONFLICT DO NOTHING
+	`, id, parcelUUID, userParam, granteeSL, nullableUUIDParam(actor.UserID))
+	if err != nil { fail(w, 500, "could not store build grant"); return }
+	respond(w, http.StatusCreated, map[string]any{"parcelUuid": parcelUUID, "granted": true})
+}
+
+func (h *Handler) revokeParcelBuild(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.resolveActor(r)
+	if !ok { fail(w, 401, "Imago session or X-InRealm-SL-Avatar-UUID is required"); return }
+	parcelUUID := strings.TrimSpace(r.PathValue("parcelUuid"))
+	if !isUUID(parcelUUID) { fail(w, 400, "valid parcelUuid is required"); return }
+	granteeUser := strings.TrimSpace(r.URL.Query().Get("userId"))
+	granteeSL := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("slAvatarUuid")))
+	if granteeUser != "" && !isUUID(granteeUser) { fail(w, 400, "invalid userId"); return }
+	if granteeSL != "" && !isUUID(granteeSL) { fail(w, 400, "invalid slAvatarUuid"); return }
+	if granteeUser == "" && granteeSL == "" { fail(w, 400, "userId or slAvatarUuid query parameter is required"); return }
+
+	allowed, err := h.parcelOwnerOrAdmin(r.Context(), actor, parcelUUID)
+	if err != nil { fail(w, 500, "could not verify parcel permissions"); return }
+	if !allowed { fail(w, 403, "only the parcel owner, space owner or an administrator can revoke build access"); return }
+
+	var userParam any
+	if granteeUser != "" { userParam = granteeUser }
+	tag, err := h.DB.Exec(r.Context(), `
+		DELETE FROM imago_inrealm_parcel_build_grants
+		WHERE parcel_uuid = $1::uuid
+		  AND (($2::uuid IS NOT NULL AND grantee_user_id = $2::uuid)
+		    OR ($3 <> '' AND grantee_sl_avatar_uuid = $3))
+	`, parcelUUID, userParam, granteeSL)
+	if err != nil { fail(w, 500, "could not revoke build grant"); return }
+	respond(w, 200, map[string]any{"parcelUuid": parcelUUID, "removed": tag.RowsAffected()})
+}
+
 func (h *Handler) rezInstance(w http.ResponseWriter, r *http.Request) {
 	actor, ok := h.resolveActor(r)
 	if !ok { fail(w, 401, "Imago session or X-InRealm-SL-Avatar-UUID is required"); return }
@@ -542,6 +727,12 @@ func (h *Handler) rezInstance(w http.ResponseWriter, r *http.Request) {
 	tx, err := h.DB.Begin(r.Context())
 	if err != nil { fail(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
+
+	if allowed, reason, permErr := h.parcelBuildAllowed(r.Context(), tx, actor, parcelUUID); permErr != nil {
+		fail(w, 500, "could not verify parcel permissions"); return
+	} else if !allowed {
+		fail(w, 403, reason); return
+	}
 
 	var item OwnedItem
 	err = tx.QueryRow(r.Context(), `
@@ -638,6 +829,12 @@ func (h *Handler) copyInstance(w http.ResponseWriter, r *http.Request) {
 	tx, err := h.DB.Begin(r.Context())
 	if err != nil { fail(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
+
+	if allowed, reason, permErr := h.parcelBuildAllowed(r.Context(), tx, actor, parcelUUID); permErr != nil {
+		fail(w, 500, "could not verify parcel permissions"); return
+	} else if !allowed {
+		fail(w, 403, reason); return
+	}
 
 	var src ParcelInstance
 	err = tx.QueryRow(r.Context(), `
@@ -845,44 +1042,12 @@ func clampPosition(pos [3]float64) [3]float64 {
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
-func isUUID(s string) bool {
-	if len(s) != 36 { return false }
-	for i := 0; i < 36; i++ {
-		c := s[i]
-		switch i {
-		case 8, 13, 18, 23:
-			if c != '-' { return false }
-		default:
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) { return false }
-		}
-	}
-	return true
-}
+func isUUID(s string) bool { return httpx.IsUUID(s) }
 
-func newUUID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil { return "", err }
-	b[6] = (b[6] & 0x0f) | 0x40
-	b[8] = (b[8] & 0x3f) | 0x80
-	h := hex.EncodeToString(b[:])
-	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:], nil
-}
+func newUUID() (string, error) { return httpx.NewUUID() }
 
-func decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
-	d := json.NewDecoder(r.Body)
-	d.DisallowUnknownFields()
-	if err := d.Decode(v); err != nil { fail(w, 400, "invalid JSON body"); return false }
-	if err := d.Decode(new(any)); !errors.Is(err, io.EOF) { fail(w, 400, "request must contain one JSON object"); return false }
-	return true
-}
+func decode(w http.ResponseWriter, r *http.Request, v any) bool { return httpx.DecodeDefault(w, r, v) }
 
-func respond(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
+func respond(w http.ResponseWriter, status int, v any) { httpx.Respond(w, status, v) }
 
-func fail(w http.ResponseWriter, status int, msg string) {
-	respond(w, status, map[string]string{"error": msg})
-}
+func fail(w http.ResponseWriter, status int, msg string) { httpx.Fail(w, status, msg) }

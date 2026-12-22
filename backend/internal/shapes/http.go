@@ -2,35 +2,63 @@ package shapes
 
 import (
 	"bufio"
-	"bytes"
 	"context"
-	"crypto/rand"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
-	"os"
 	"path"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/httpx"
+	"github.com/danggiatri6-spec/imago/backend/internal/storage"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const maxShapeBytes = 100 << 20
 
+// Client-reported mesh statistics are only sanity-checked: they must stay
+// within sane bounds and cannot exceed the uploaded byte count.
+const (
+	maxReportedVertices  int64 = 50_000_000
+	maxReportedTriangles int64 = 100_000_000
+)
+
+// looksLikeCollada accepts an XML prologue or BOM followed by a COLLADA root.
+func looksLikeCollada(head []byte) bool {
+	trimmed := strings.TrimLeft(string(head), "\ufeff \t\r\n")
+	if !strings.HasPrefix(trimmed, "<?xml") && !strings.HasPrefix(trimmed, "<COLLADA") && !strings.HasPrefix(trimmed, "<!DOCTYPE") {
+		return false
+	}
+	return strings.Contains(strings.ToUpper(trimmed), "COLLADA") || strings.Contains(trimmed, "<?xml")
+}
+
+// looksLikeWavefrontObj requires printable text with at least one OBJ directive.
+func looksLikeWavefrontObj(head []byte) bool {
+	for _, b := range head {
+		if b == 0 { return false }
+	}
+	text := string(head)
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") { continue }
+		if strings.HasPrefix(trimmed, "v ") || strings.HasPrefix(trimmed, "vn ") || strings.HasPrefix(trimmed, "vt ") ||
+			strings.HasPrefix(trimmed, "f ") || strings.HasPrefix(trimmed, "o ") || strings.HasPrefix(trimmed, "mtllib ") {
+			return true
+		}
+	}
+	return false
+}
+
 type Handler struct {
 	DB *pgxpool.Pool
-	Endpoint, Bucket, Region, AccessKey, SecretKey string
-	Client *http.Client
+	// Objects is the shared S3/R2 client (see internal/storage).
+	Objects *storage.Client
 }
 
 type Shape struct {
@@ -50,10 +78,9 @@ type Shape struct {
 }
 
 func NewHandler(db *pgxpool.Pool) *Handler {
-	return &Handler{DB:db, Endpoint:strings.TrimRight(os.Getenv("IMAGO_S3_ENDPOINT"),"/"), Bucket:os.Getenv("IMAGO_S3_BUCKET"), Region:env("IMAGO_S3_REGION","auto"), AccessKey:os.Getenv("IMAGO_S3_ACCESS_KEY_ID"), SecretKey:os.Getenv("IMAGO_S3_SECRET_ACCESS_KEY"), Client:&http.Client{Timeout:2*time.Minute}}
+	return &Handler{DB: db, Objects: storage.New(storage.FromEnv())}
 }
-func env(k, fallback string) string { if v:=os.Getenv(k); v!="" { return v }; return fallback }
-func (h *Handler) configured() bool { return h.Endpoint!=""&&h.Bucket!=""&&h.AccessKey!=""&&h.SecretKey!="" }
+func (h *Handler) configured() bool { return h.Objects.Configured() }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, authenticated func(http.Handler) http.Handler) {
 	mux.Handle("GET /api/shapes",authenticated(http.HandlerFunc(h.list)))
@@ -87,11 +114,24 @@ func (h *Handler) upload(w http.ResponseWriter,r *http.Request) {
 	ext:="."+format
 	fileName:=path.Base(header.Filename)
 	if !strings.HasSuffix(strings.ToLower(fileName),ext){writeError(w,400,"file extension does not match Shape format");return}
+	if stats.VertexCount>maxReportedVertices || stats.TriangleCount>maxReportedTriangles || stats.VertexCount>header.Size {
+		writeError(w,400,"mesh statistics are not plausible for this file size");return
+	}
 	br:=bufio.NewReader(io.LimitReader(file,maxShapeBytes))
-	if format=="glb" {
-		magic,peekErr:=br.Peek(4)
-		if peekErr!=nil || string(magic)!="glTF" {
+	head,peekErr:=br.Peek(1024)
+	if peekErr!=nil && len(head)==0 { writeError(w,400,"could not read model file");return }
+	switch format {
+	case "glb":
+		if len(head)<4 || string(head[:4])!="glTF" {
 			writeError(w,400,"file content is not a valid GLB model");return
+		}
+	case "dae":
+		if !looksLikeCollada(head) {
+			writeError(w,400,"file content is not a valid COLLADA document");return
+		}
+	case "obj":
+		if !looksLikeWavefrontObj(head) {
+			writeError(w,400,"file content is not a valid Wavefront OBJ model");return
 		}
 	}
 	id,err:=newID();if err!=nil{writeError(w,500,"could not allocate Shape id");return}
@@ -137,107 +177,30 @@ func canonicalShapeContentType(format string) string {
 	}
 }
 
-func (h *Handler) signedS3Request(ctx context.Context, method, key string, body io.Reader, contentLength int64, payloadHex, contentType string) (*http.Request, error) {
-	if !h.configured() { return nil, errors.New("object storage is not configured") }
-	base, err := url.Parse(h.Endpoint); if err != nil { return nil, err }
-	base.Path = strings.TrimRight(base.Path, "/") + "/" + h.Bucket + "/" + key
-	now := time.Now().UTC(); amzDate := now.Format("20060102T150405Z"); date := now.Format("20060102")
-	host := base.Host
-	canonicalHeaders := "host:" + host + "\n" + "x-amz-content-sha256:" + payloadHex + "\n" + "x-amz-date:" + amzDate + "\n"
-	signedHeaders := "host;x-amz-content-sha256;x-amz-date"
-	if contentType != "" {
-		canonicalHeaders = "content-type:" + strings.TrimSpace(contentType) + "\n" + canonicalHeaders
-		signedHeaders = "content-type;" + signedHeaders
-	}
-	canonicalRequest := method + "\n" + base.EscapedPath() + "\n\n" + canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHex
-	scope := date + "/" + h.Region + "/s3/aws4_request"
-	crHash := sha256.Sum256([]byte(canonicalRequest))
-	stringToSign := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + hex.EncodeToString(crHash[:])
-	kDate := hmacSHA([]byte("AWS4"+h.SecretKey), date); kRegion := hmacSHA(kDate, h.Region); kService := hmacSHA(kRegion, "s3"); kSigning := hmacSHA(kService, "aws4_request")
-	signature := hex.EncodeToString(hmacSHA(kSigning, stringToSign))
-	authorization := "AWS4-HMAC-SHA256 Credential=" + h.AccessKey + "/" + scope + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature
-	req, err := http.NewRequestWithContext(ctx, method, base.String(), body); if err != nil { return nil, err }
-	req.Header.Set("x-amz-content-sha256", payloadHex); req.Header.Set("x-amz-date", amzDate); req.Header.Set("Authorization", authorization)
-	if contentType != "" { req.Header.Set("Content-Type", contentType) }
-	if contentLength >= 0 { req.ContentLength = contentLength }
-	return req, nil
-}
-
 func (h *Handler) objectPutStream(ctx context.Context, key string, body io.Reader, size int64, contentType string) error {
-	req, err := h.signedS3Request(ctx, http.MethodPut, key, body, size, "UNSIGNED-PAYLOAD", contentType)
-	if err != nil { return err }
-	client := h.Client; if client == nil { client = &http.Client{Timeout: 5 * time.Minute} }
-	resp, err := client.Do(req); if err != nil { return err }
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("object storage returned HTTP %d: %s", resp.StatusCode, string(errBody))
-	}
-	return nil
+	return h.Objects.PutStream(ctx, key, body, size, contentType)
 }
 
 func (h *Handler) objectGetStream(ctx context.Context, key string) (*http.Response, error) {
-	emptyHash := sha256.Sum256(nil)
-	req, err := h.signedS3Request(ctx, http.MethodGet, key, nil, -1, hex.EncodeToString(emptyHash[:]), "")
-	if err != nil { return nil, err }
-	client := h.Client; if client == nil { client = &http.Client{Timeout: 5 * time.Minute} }
-	resp, err := client.Do(req); if err != nil { return nil, err }
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		_ = resp.Body.Close()
-		return nil, fmt.Errorf("object storage returned HTTP %d: %s", resp.StatusCode, string(errBody))
-	}
-	return resp, nil
+	return h.Objects.GetStream(ctx, key)
 }
+
+func (h *Handler) objectRequest(ctx context.Context, method, key string, body []byte, contentType string) error {
+	_, err := h.objectRequestBytes(ctx, method, key, body, contentType)
+	return err
+}
+
+func (h *Handler) objectRequestBytes(ctx context.Context, method, key string, body []byte, contentType string) ([]byte, error) {
+	return h.Objects.RequestBytes(ctx, method, key, body, contentType, maxShapeBytes)
+}
+
 func (h *Handler) find(ctx context.Context,id,owner string)(Shape,error){
 	var s Shape
 	if !isUUID(id){return s,pgx.ErrNoRows}
 	err:=h.DB.QueryRow(ctx,`SELECT id::text,owner_user_id::text,name,format,file_name,content_type,byte_size,mesh_count,vertex_count,triangle_count,created_at,updated_at,storage_key FROM imago_shapes WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`,id,owner).Scan(&s.ID,&s.OwnerUserID,&s.Name,&s.Format,&s.FileName,&s.ContentType,&s.Size,&s.MeshCount,&s.VertexCount,&s.TriangleCount,&s.CreatedAt,&s.UpdatedAt,&s.StorageKey)
 	return s,err
 }
-func isUUID(s string)bool{
-	if len(s)!=36{return false}
-	for i:=0;i<36;i++{
-		c:=s[i]
-		switch i{
-		case 8,13,18,23:
-			if c!='-'{return false}
-		default:
-			if !((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')){return false}
-		}
-	}
-	return true
-}
-func (h *Handler) objectRequest(ctx context.Context,method,key string,body []byte,contentType string)error{_,err:=h.objectRequestBytes(ctx,method,key,body,contentType);return err}
-func (h *Handler) objectRequestBytes(ctx context.Context,method,key string,body []byte,contentType string)([]byte,error){
-	if !h.configured(){return nil,errors.New("object storage is not configured")}
-	base,err:=url.Parse(h.Endpoint);if err!=nil{return nil,err}
-	base.Path=strings.TrimRight(base.Path,"/")+"/"+h.Bucket+"/"+key
-	payloadHash:=sha256.Sum256(body);payloadHex:=hex.EncodeToString(payloadHash[:])
-	now:=time.Now().UTC();amzDate:=now.Format("20060102T150405Z");date:=now.Format("20060102")
-	host:=base.Host
-	canonicalHeaders:="host:"+host+"\n"+"x-amz-content-sha256:"+payloadHex+"\n"+"x-amz-date:"+amzDate+"\n"
-	signedHeaders:="host;x-amz-content-sha256;x-amz-date"
-	if contentType!=""{canonicalHeaders="content-type:"+strings.TrimSpace(contentType)+"\n"+canonicalHeaders;signedHeaders="content-type;"+signedHeaders}
-	canonicalRequest:=method+"\n"+base.EscapedPath()+"\n\n"+canonicalHeaders+"\n"+signedHeaders+"\n"+payloadHex
-	scope:=date+"/"+h.Region+"/s3/aws4_request"
-	crHash:=sha256.Sum256([]byte(canonicalRequest))
-	stringToSign:="AWS4-HMAC-SHA256\n"+amzDate+"\n"+scope+"\n"+hex.EncodeToString(crHash[:])
-	kDate:=hmacSHA([]byte("AWS4"+h.SecretKey),date);kRegion:=hmacSHA(kDate,h.Region);kService:=hmacSHA(kRegion,"s3");kSigning:=hmacSHA(kService,"aws4_request")
-	signature:=hex.EncodeToString(hmacSHA(kSigning,stringToSign))
-	authorization:="AWS4-HMAC-SHA256 Credential="+h.AccessKey+"/"+scope+", SignedHeaders="+signedHeaders+", Signature="+signature
-	var reader io.Reader;if body!=nil{reader=bytes.NewReader(body)}
-	req,err:=http.NewRequestWithContext(ctx,method,base.String(),reader);if err!=nil{return nil,err}
-	req.Header.Set("x-amz-content-sha256",payloadHex);req.Header.Set("x-amz-date",amzDate);req.Header.Set("Authorization",authorization)
-	if contentType!=""{req.Header.Set("Content-Type",contentType)}
-	if body!=nil{req.ContentLength=int64(len(body))}
-	client:=h.Client;if client==nil{client=&http.Client{Timeout:2*time.Minute}}
-	resp,err:=client.Do(req);if err!=nil{return nil,err};defer resp.Body.Close()
-	result,readErr:=io.ReadAll(io.LimitReader(resp.Body,maxShapeBytes+1));if readErr!=nil{return nil,readErr}
-	if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("object storage returned HTTP %d: %s",resp.StatusCode,string(result))}
-	return result,nil
-}
-func hmacSHA(key []byte,value string)[]byte{m:=hmac.New(sha256.New,key);_,_=m.Write([]byte(value));return m.Sum(nil)}
-func newID()(string,error){var b [16]byte;if _,err:=rand.Read(b[:]);err!=nil{return "",err};b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;v:=hex.EncodeToString(b[:]);return v[:8]+"-"+v[8:12]+"-"+v[12:16]+"-"+v[16:20]+"-"+v[20:],nil}
-func writeJSON(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_=json.NewEncoder(w).Encode(v)}
-func writeError(w http.ResponseWriter,status int,msg string){writeJSON(w,status,map[string]string{"error":msg})}
+func isUUID(s string)bool{return httpx.IsUUID(s)}
+func newID()(string,error){return httpx.NewID()}
+func writeJSON(w http.ResponseWriter,status int,v any){httpx.WriteJSON(w,status,v)}
+func writeError(w http.ResponseWriter,status int,msg string){httpx.WriteError(w,status,msg)}

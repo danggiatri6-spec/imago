@@ -33,6 +33,10 @@ Apply Imago migrations in order before using authentication:
 - `migrations/0017_imago_about_land_media_return.sql`
 - `migrations/0018_imago_land_access_lists.sql`
 - `migrations/0019_imago_parcel_users.sql`
+- `migrations/0020_imago_shared_environment.sql`
+- `migrations/0022_imago_inrealm_preview_anchors.sql` through `migrations/0026_imago_password_reset.sql`
+  (number `0021` was never used; the gap is intentional and safe because the runner keys
+  applied migrations by full filename.)
 
 For an existing deployment, run the migration binary once against the configured database before enabling the inventory UI:
 
@@ -220,3 +224,19 @@ Important browser limitation: a GitHub Pages site on `github.io` calling an API 
 Use a dedicated Imago PostgreSQL database. Never point `IMAGO_DATABASE_URL` at an InRealm database. The API image runs as a non-root user. The migration command is idempotent and only applies files not already recorded in the Imago migration ledger.
 
 This deployment wiring does not by itself make the service production-ready. Password reset, payment webhook verification, per-account asset quotas/abuse controls, cleanup worker execution, and operational monitoring remain outstanding. New registrations require Resend email verification; login/register throttling and CSRF/Origin defenses are implemented. The Render flow is documented in `DEPLOYMENT_RENDER.md`.
+
+
+## Security-related configuration
+
+- `IMAGO_UPLOAD_PRESIGN_SECRET`: HMAC-SHA256 secret shared with the Cloudflare Worker
+  (`PRESIGN_TOKEN_SECRET`). `POST /api/upload/presign-token` issues 5-minute tokens only for
+  authenticated Imago sessions; the Worker rejects requests without a valid token.
+- `IMAGO_INREALM_ASSET_HOSTS`: comma-separated asset CDN host allow-list (defaults to
+  `cdn.inrealm.cc`). Non-admin InRealm inventory grants must use these hosts and provide a
+  valid 64-hex `assetSha256`; Admin accounts may still deliver manually reviewed external URLs.
+- Password reset: `POST /api/auth/password-reset/request` emails a one-time 1-hour link;
+  `GET /api/auth/password-reset/reset?token=...` renders a confirmation form and
+  `POST /api/auth/password-reset/confirm` updates the bcrypt hash and revokes all sessions.
+- The admin console (`admin.html`) authenticates only through `/api/auth/login` + `/api/auth/me`.
+  Without `VITE_API_BASE_URL` it offers an explicit local-only demo mode and never grants
+  real server privileges. Backups strip password hashes and never embed session identity.

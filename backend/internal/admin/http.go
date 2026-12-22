@@ -2,12 +2,6 @@ package admin
 
 import (
 	"crypto/subtle"
-	"encoding/json"
-	"crypto/rand"
-	"encoding/hex"
-	"io"
-
-	"golang.org/x/crypto/bcrypt"
 	"errors"
 	"net/http"
 	"net/mail"
@@ -15,7 +9,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/danggiatri6-spec/imago/backend/internal/httpx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -219,27 +216,17 @@ func effectiveRole(role string, trialEnd, paidUntil *time.Time, now time.Time) s
 	if (trialEnd != nil && trialEnd.After(now)) || (paidUntil != nil && paidUntil.After(now)) { return "creator" }
 	return "player"
 }
-func fail(w http.ResponseWriter, status int, message string) { writeJSON(w,status,map[string]string{"error":message}) }
-func writeJSON(w http.ResponseWriter, status int, value any) { w.Header().Set("Content-Type","application/json"); w.WriteHeader(status); _ = json.NewEncoder(w).Encode(value) }
+func fail(w http.ResponseWriter, status int, message string) { httpx.WriteError(w, status, message) }
+func writeJSON(w http.ResponseWriter, status int, value any) { httpx.WriteJSON(w, status, value) }
 func decode(w http.ResponseWriter, r *http.Request, value any) bool {
-	r.Body=http.MaxBytesReader(w,r.Body,16<<10); d:=json.NewDecoder(r.Body); d.DisallowUnknownFields()
-	if err:=d.Decode(value); err!=nil { fail(w,400,"invalid JSON body"); return false }
-	if err:=d.Decode(new(any)); !errors.Is(err,io.EOF) { fail(w,400,"request must contain one JSON object"); return false }
-	return true
+	return httpx.Decode(w, r, value, 16<<10)
 }
 
 func hashPassword(password string) (string,error) {
 	hash,err:=bcrypt.GenerateFromPassword([]byte(password),bcrypt.DefaultCost)
 	return string(hash),err
 }
-func newID() (string,error) {
-	b:=make([]byte,16)
-	if _,err:=rand.Read(b);err!=nil{return "",err}
-	b[6]=(b[6]&0x0f)|0x40
-	b[8]=(b[8]&0x3f)|0x80
-	h:=hex.EncodeToString(b)
-	return h[:8]+"-"+h[8:12]+"-"+h[12:16]+"-"+h[16:20]+"-"+h[20:],nil
-}
+func newID() (string, error) { return httpx.NewID() }
 
 func canAssignRole(role string) bool { return role == "creator" || role == "player" }
 func canModifyAccount(currentRole string) bool { return currentRole != "admin" }
@@ -252,16 +239,4 @@ func validEmail(email string) bool {
 	addr, err := mail.ParseAddress(email)
 	return err == nil && addr.Address == email
 }
-func isUUID(s string) bool {
-	if len(s) != 36 { return false }
-	for i := 0; i < 36; i++ {
-		c := s[i]
-		switch i {
-		case 8, 13, 18, 23:
-			if c != '-' { return false }
-		default:
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) { return false }
-		}
-	}
-	return true
-}
+func isUUID(s string) bool { return httpx.IsUUID(s) }

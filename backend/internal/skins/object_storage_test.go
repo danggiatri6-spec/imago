@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/danggiatri6-spec/imago/backend/internal/storage"
 )
 
 func TestObjectStoragePutGetDelete(t *testing.T) {
@@ -44,8 +46,10 @@ func TestObjectStoragePutGetDelete(t *testing.T) {
 	defer server.Close()
 
 	h := &Handler{
-		Endpoint: server.URL, Bucket: "imago-test", Region: "auto",
-		AccessKey: "test-access", SecretKey: "test-secret", Client: server.Client(),
+		Objects: storage.New(storage.Config{
+			Endpoint: server.URL, Bucket: "imago-test", Region: "auto",
+			AccessKey: "test-access", SecretKey: "test-secret",
+		}),
 	}
 	ctx := context.Background()
 	want := []byte("validated .imskin test package")
