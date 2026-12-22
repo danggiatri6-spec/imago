@@ -806,7 +806,7 @@ export default function App() {
             {t("立即逛 3D 展厅 · 免安装 →")}
           </button>
           <a className="filter ir-hero-secondary" href="#creators">
-            {t("查看 Second Life 卖家展厅")}
+            {t("查看创作者目录")}
           </a>
         </div>
         <div className="ir-hero-metrics" aria-label={t("平台概览数据")}>
