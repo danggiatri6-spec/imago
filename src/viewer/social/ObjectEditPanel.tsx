@@ -1025,7 +1025,7 @@ export function ObjectEditPanel({
                     onCreateSketchPrism(width, depth, height);
                   }}
                 >
-                  ▱ 创建轮廓并推拉成实体
+                  ▱ 按尺寸创建矩形实体
                 </button>
                 {onToggleSketchDraw && (
                   <button
@@ -1033,7 +1033,7 @@ export function ObjectEditPanel({
                     style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 5, background: sketchDrawActive ? "#075985" : "#353b45", borderColor: sketchDrawActive ? "#38bdf8" : "#4b5563" }}
                     onClick={onToggleSketchDraw}
                   >
-                    {sketchDrawActive ? "✓ 正在视口绘制矩形 · Esc 取消" : "✎ 在场景中拖动画{sketchShape === "circle" ? "圆形" : "矩形"}"}
+                    {sketchDrawActive ? "✓ 正在视口绘制" + (sketchShape === "circle" ? "圆形" : "矩形") + " · Esc 取消" : "✎ 在场景中拖动画" + (sketchShape === "circle" ? "圆形" : "矩形")}
                   </button>
                 )}
                 <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
