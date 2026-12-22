@@ -409,20 +409,28 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
   if (adjacent.length !== 2) return null;
   const hasUvs = Boolean(data.uvs && data.uvs.length === count * 2 && data.uvs.every(Number.isFinite));
   const positions = [...data.positions], uvs = hasUvs ? [...data.uvs!] : undefined;
+  const edgeDirection = pb.clone().sub(pa).normalize();
   const inset = adjacent.map(({ third }) => {
     const pc = point(third);
-    const qa = pa.clone().lerp(pc, amount / pa.distanceTo(pc));
-    const qb = pb.clone().lerp(pc, amount / pb.distanceTo(pc));
+    const toThird = pc.clone().sub(pa);
+    const perpendicular = toThird.addScaledVector(edgeDirection, -toThird.dot(edgeDirection));
+    const altitude = perpendicular.length();
+    if (altitude < 1e-8 || amount >= altitude) return null;
+    const ratio = amount / altitude;
+    const offset = perpendicular.multiplyScalar(ratio);
+    const qa = pa.clone().add(offset);
+    const qb = pb.clone().add(offset);
     const aId = positions.length / 3; positions.push(qa.x, qa.y, qa.z);
     const bId = positions.length / 3; positions.push(qb.x, qb.y, qb.z);
     if (uvs) {
       const uv = (id: number) => new THREE.Vector2(data.uvs![id * 2]!, data.uvs![id * 2 + 1]!);
-      const ua = uv(a).lerp(uv(third), amount / pa.distanceTo(pc));
-      const ub = uv(b).lerp(uv(third), amount / pb.distanceTo(pc));
+      const ua = uv(a).lerp(uv(third), ratio);
+      const ub = uv(b).lerp(uv(third), ratio);
       uvs.push(ua.x, ua.y, ub.x, ub.y);
     }
     return { aId, bId };
   });
+  if (inset.some((entry) => entry === null)) return null;
   const rebuilt: number[] = [];
   for (let offset = 0; offset < src.length; offset += 3) {
     const ids = [src[offset]!, src[offset + 1]!, src[offset + 2]!] as [number, number, number];
@@ -433,7 +441,10 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
       rebuilt.push(...ids.map((id) => id === a ? replacement.aId : id === b ? replacement.bId : id));
     }
   }
-  const forward = adjacent[0]!.ids.indexOf(a) < adjacent[0]!.ids.indexOf(b);
+  const hasDirectedEdge = (ids: [number, number, number], from: number, to: number) =>
+    ids.some((id, index) => id === from && ids[(index + 1) % 3] === to);
+  const forward = hasDirectedEdge(adjacent[0]!.ids, a, b);
+  if (hasDirectedEdge(adjacent[1]!.ids, a, b) === forward) return null;
   const q = forward ? [inset[0]!.aId, inset[0]!.bId, inset[1]!.bId, inset[1]!.aId] : [inset[0]!.bId, inset[0]!.aId, inset[1]!.aId, inset[1]!.bId];
   if (uvs) {
     const start = positions.length / 3;
