@@ -22,6 +22,8 @@ export interface SavedOutfitPreset {
   shapeParams?: SlShapeParams;
   /** Compact SL Skin visual-parameter snapshot; texture maps remain external assets. */
   skinParams?: Partial<SlSkinParams>;
+  /** Stable platform catalog IDs for head/upper/lower skin albedo textures. */
+  skinTextureAssetIds?: Partial<Record<"head" | "upper" | "lower", string>>;
 }
 
 export interface OutfitCompatibilityReport {
@@ -87,6 +89,11 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     avatarAssetId: typeof obj.avatarAssetId === "string" && obj.avatarAssetId.trim() ? obj.avatarAssetId.trim() : null,
     ...(obj.shapeParams && typeof obj.shapeParams === "object" && !Array.isArray(obj.shapeParams) ? { shapeParams: sanitizeShapeParams(obj.shapeParams) } : {}),
     ...(obj.skinParams && typeof obj.skinParams === "object" && !Array.isArray(obj.skinParams) ? { skinParams: sanitizeSkinParams(obj.skinParams) } : {}),
+    ...(obj.skinTextureAssetIds && typeof obj.skinTextureAssetIds === "object" && !Array.isArray(obj.skinTextureAssetIds) ? {
+      skinTextureAssetIds: Object.fromEntries((["head", "upper", "lower"] as const)
+        .filter((zone) => typeof (obj.skinTextureAssetIds as Record<string, unknown>)[zone] === "string" && String((obj.skinTextureAssetIds as Record<string, unknown>)[zone]).trim().length > 0)
+        .map((zone) => [zone, String((obj.skinTextureAssetIds as Record<string, unknown>)[zone]).trim().slice(0, 128)])),
+    } : {}),
     baseOutfitEquipped: Boolean(obj.baseOutfitEquipped),
     outfitTheme,
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
@@ -128,6 +135,7 @@ export function saveOutfitPreset(
     avatarAssetId: preset.avatarAssetId ?? null,
     ...(preset.shapeParams ? { shapeParams: sanitizeShapeParams(preset.shapeParams) } : {}),
     ...(preset.skinParams ? { skinParams: sanitizeSkinParams(preset.skinParams) } : {}),
+    ...(preset.skinTextureAssetIds ? { skinTextureAssetIds: { ...preset.skinTextureAssetIds } } : {}),
     baseOutfitEquipped: preset.baseOutfitEquipped,
     outfitTheme: preset.outfitTheme,
     accessories: [...new Set(preset.accessories)],
