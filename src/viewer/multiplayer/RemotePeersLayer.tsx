@@ -8,6 +8,7 @@ import { canEnterChatroom, type ChatroomAccessPolicy } from "../social/chatroomA
 import {
   RoomSyncClient,
   getRoomGuestId,
+  getRoomGuestDisplayName,
   lerpAngle,
   type RemotePeerState,
 } from "./roomSyncClient";
@@ -88,7 +89,7 @@ export function RemotePeersLayer({
       const yaw = horizontalSpeed > 0.08 ? Math.atan2(dx, dz) : 0;
       previousBroadcastPositionRef.current = currentPosition;
       clientRef.current.broadcastTransform(
-        selfDisplayName,
+        getRoomGuestDisplayName(selfDisplayName),
         spaceTier,
         currentPosition,
         yaw,
