@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";\nimport * as THREE from "three";
 import {
-  createCircleProfile,
+  collectPlacedObjectSnapVertices,\n  createCircleProfile,
   createPolygonProfile,
   offsetSketchProfile,
   createRectangleProfile,
@@ -41,6 +41,28 @@ describe("sketchModelingCore", () => {
       { x: 0, z: 0 }, { x: 3, z: 0 }, { x: 3, z: 2 },
       { x: 1, z: 0 }, { x: 0, z: 2 },
     ]).valid).toBe(false);
+  });
+
+  it("collects transformed mesh vertices only from placed object roots", () => {
+    const scene = new THREE.Scene();
+    const placed = new THREE.Group();
+    placed.name = "Placed_wall-1";
+    placed.position.set(10, 0, -4);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), new THREE.MeshBasicMaterial());
+    mesh.position.set(1, 0, 0);
+    placed.add(mesh);
+    scene.add(placed);
+    const unrelated = new THREE.Mesh(new THREE.BoxGeometry(100, 1, 100), new THREE.MeshBasicMaterial());
+    scene.add(unrelated);
+
+    const points = collectPlacedObjectSnapVertices(scene);
+    expect(points).toHaveLength(8);
+    expect(points).toContainEqual({ x: 10, z: -5 });
+    expect(points).toContainEqual({ x: 12, z: -3 });
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    unrelated.geometry.dispose();
+    unrelated.material.dispose();
   });
 
   it("prefers a nearby vertex over grid snapping", () => {
