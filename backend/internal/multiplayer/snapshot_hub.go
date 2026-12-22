@@ -17,7 +17,12 @@ var errSnapshotCapacity = errors.New("room snapshot capacity reached")
 
 type snapshotLoader func(context.Context, string) (snapshot, error)
 
-type snapshotResult struct {\n\tsnapshot snapshot\n\terr error\n}\n\ntype snapshotRoom struct {
+type snapshotResult struct {
+	snapshot snapshot
+	err error
+}
+
+type snapshotRoom struct {
 	cancel context.CancelFunc
 	subs map[chan snapshotResult]struct{}
 }
@@ -56,8 +61,7 @@ func (h *snapshotHub) subscribe(room string) (<-chan snapshotResult, func(), err
 	release := func() {
 		once.Do(func() {
 			h.mu.Lock()
-			current := h.rooms[room]
-			if current == entry {
+			if current := h.rooms[room]; current == entry {
 				delete(current.subs, ch)
 				if len(current.subs) == 0 {
 					delete(h.rooms, room)
@@ -73,26 +77,27 @@ func (h *snapshotHub) subscribe(room string) (<-chan snapshotResult, func(), err
 func (h *snapshotHub) run(ctx context.Context, room string, entry *snapshotRoom) {
 	ticker := time.NewTicker(snapshotInterval)
 	defer ticker.Stop()
-	poll := func() {
+	poll := func() bool {
 		loadCtx, cancel := context.WithTimeout(ctx, snapshotLoadTimeout)
 		snap, err := h.load(loadCtx, room)
 		cancel()
-		if err != nil {
-			h.mu.Lock()
-			if h.rooms[room] == entry {
-				delete(h.rooms, room)
-				for ch := range entry.subs {
-					select { case ch <- snapshotResult{err: err}: default: }
-				}
-				entry.cancel()
-			}
-			h.mu.Unlock()
-			return
-		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		if h.rooms[room] != entry {
-			return
+			return false
+		}
+		if err != nil {
+			delete(h.rooms, room)
+			for ch := range entry.subs {
+				select {
+				case ch <- snapshotResult{err: err}:
+				default:
+					select { case <-ch: default: }
+					select { case ch <- snapshotResult{err: err}: default: }
+				}
+			}
+			entry.cancel()
+			return false
 		}
 		for ch := range entry.subs {
 			// Keep only the newest state. A slow SSE writer must never block
@@ -100,24 +105,19 @@ func (h *snapshotHub) run(ctx context.Context, room string, entry *snapshotRoom)
 			select {
 			case ch <- snapshotResult{snapshot: snap}:
 			default:
-				select {
-				case <-ch:
-				default:
-				}
-				select {
-				case ch <- snap:
-				default:
-				}
+				select { case <-ch: default: }
+				select { case ch <- snapshotResult{snapshot: snap}: default: }
 			}
 		}
+		return true
 	}
-	poll()
+	if !poll() { return }
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			poll()
+			if !poll() { return }
 		}
 	}
 }
