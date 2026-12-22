@@ -4855,6 +4855,7 @@ export function ViewerRuntime({
               accessories={accessories}
               equippedMakehumanIds={equippedMakehumanIds}
               equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+              equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
               hiddenVrmMeshIds={hiddenVrmMeshIds}
               manualGesture={avatarGesture}
               onStandUp={() => setAvatarGesture("idle")}
