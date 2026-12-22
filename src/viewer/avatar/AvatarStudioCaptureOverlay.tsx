@@ -42,7 +42,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onChangeGesture: (gesture: AvatarGesturePreset) => void;
   activeVrmUrl: string | null;
   onSelectVrmUrl: (url: string, label: string) => void;
-  onSelectBuiltInAvatarAsset?: (id: string, label: string) => void | Promise<void>;
+  onSelectBuiltInAvatarAsset?: (id: string, label: string) => void | Promise<unknown>;
   onApplyWelcomePackAsset?: (id: string, label: string, metadata: Record<string, unknown>) => void | Promise<void>;
   onApplyPlatformShapeAsset?: (id: string, label: string) => void;
   onApplyPlatformTextureAsset?: (id: string, label: string, zone: "head" | "upper" | "lower") => void;
