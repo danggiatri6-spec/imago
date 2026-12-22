@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bindSlBentoWearableScene, disposeRiggedWearableScene } from "./riggedWearableRuntime";
-import { createSlSkinUvComposite, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
+import { applySlSkinUv1OverlayShader, createSlSkinUvOverlayTexture, ensureSlSkinUv1Attribute, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
@@ -1260,6 +1260,10 @@ export function VrmAvatar({
         if (targetMaterial.color && sourceMaterial.color) targetMaterial.color.copy(sourceMaterial.color);
         if ("roughness" in targetMaterial && "roughness" in sourceMaterial) targetMaterial.roughness = sourceMaterial.roughness;
         if ("metalness" in targetMaterial && "metalness" in sourceMaterial) targetMaterial.metalness = sourceMaterial.metalness;
+        targetMaterial.onBeforeCompile = sourceMaterial.onBeforeCompile;
+        targetMaterial.customProgramCacheKey = sourceMaterial.customProgramCacheKey;
+        targetMaterial.userData = { ...targetMaterial.userData };
+        delete targetMaterial.userData.imagoSkinUv1Original;
         targetMaterial.needsUpdate = true;
       }
     };
@@ -1287,7 +1291,7 @@ export function VrmAvatar({
         zoneColorHex: string,
         layers: readonly SlSkinUvOverlayLayer[],
       ) => {
-        const albedo = layers.length ? null : loadMap(zoneMaps.albedoUrl, true);
+        const albedo = loadMap(zoneMaps.albedoUrl, true);
         const normal = loadMap(zoneMaps.normalUrl, false);
         const rough = loadMap(zoneMaps.roughnessUrl, false);
         const metal = loadMap(zoneMaps.metallicUrl, false);
@@ -1316,9 +1320,28 @@ export function VrmAvatar({
         };
         if (albedo) applyAlbedo(albedo);
         if (layers.length) {
-          void createSlSkinUvComposite(zoneMaps.albedoUrl, layers)
-            .then((texture) => { if (texture) applyAlbedo(texture); })
-            .catch((error) => console.warn("[Imago] Skin UV overlay could not be composed.", error));
+          void createSlSkinUvOverlayTexture(layers)
+            .then((texture) => {
+              if (!texture) return;
+              if (revision !== skinApplyRevision) {
+                texture.dispose();
+                return;
+              }
+              activeSkinTextures.add(texture);
+              targetRoot.traverse((obj) => {
+                const mesh = obj as THREE.Mesh;
+                if (!mesh.isMesh || !mesh.geometry || !ensureSlSkinUv1Attribute(mesh.geometry)) return;
+                const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+                mats.forEach((mat) => {
+                  const std = mat as THREE.MeshStandardMaterial;
+                  const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
+                  if (match.test(lname) && std?.isMeshStandardMaterial) {
+                    applySlSkinUv1OverlayShader(std, texture, 1);
+                  }
+                });
+              });
+            })
+            .catch((error) => console.warn("[Imago] Skin UV1 overlay could not be applied.", error));
         }
 
         targetRoot.traverse((obj) => {
