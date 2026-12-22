@@ -1448,8 +1448,8 @@ export function SlSkinEditorPanel() {
       setNotice("UV Overlay 必须使用支持透明通道的 PNG 或 WebP。");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
-      setNotice("单个 Overlay 文件不能超过 8 MB；请先压缩透明贴图。");
+    if (file.size > 2 * 1024 * 1024) {
+      setNotice("单个 Overlay 文件不能超过 2 MB，以便本地穿搭预设可靠保存；请先压缩透明贴图。");
       return;
     }
     const reader = new FileReader();
