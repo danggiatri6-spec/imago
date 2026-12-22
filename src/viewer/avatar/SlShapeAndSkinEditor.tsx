@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
+import type { SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 
 function localizeFirestormLabel(label: string): string {
   if (getCurrentAppLanguage() === "en") {
@@ -291,6 +292,8 @@ export interface SlSkinSlots {
   params?: Partial<SlSkinParams>;
   /** Stable published catalog IDs for cross-device texture rehydration. */
   textureAssetIds?: Partial<Record<SkinZoneId, string>>;
+  /** Full-zone transparent UV atlas layers, composited bottom-to-top over each zone albedo. */
+  uvOverlays?: Partial<Record<SkinZoneId, SlSkinUvOverlayLayer[]>>;
   nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds; unsupportedParameterIds?: number[]; unmappedEditorParameterIds?: number[] };
 }
 
