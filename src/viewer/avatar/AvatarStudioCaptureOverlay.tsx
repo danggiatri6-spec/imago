@@ -254,7 +254,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
           {builtInAvatarError&&<p role="alert" style={{fontSize:11,color:"#fca5a5"}}>{builtInAvatarError}</p>}
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:7,marginTop:10}}>
             {builtInAvatars.map(asset=>{
-              const welcome=asset.metadata.welcomePack===true || /welcome\\s*pack/i.test(asset.name);
+              const welcome=asset.metadata.welcomePack===true || /welcome\s*pack/i.test(asset.name);
               return <button key={asset.id} type="button" disabled={!props.onSelectBuiltInAvatarAsset||busy} onClick={()=>props.onSelectBuiltInAvatarAsset?.(asset.id,asset.name)} style={{textAlign:"left",padding:"10px 12px",borderRadius:8,border:welcome?"1px solid #60a5fa":"1px solid rgba(255,255,255,.14)",background:welcome?"rgba(37,99,235,.2)":"rgba(255,255,255,.035)",color:"#f8fafc",cursor:"pointer"}}>
                 <strong style={{display:"block",fontSize:12}}>{welcome?"🎁 ":"🧍 "}{asset.name}</strong><span style={{display:"block",fontSize:10,color:"#94a3b8",marginTop:4}}>{asset.format.toUpperCase()} · {welcome?"Welcome Pack":"完整 Avatar"}</span>
                 <span style={{display:"block",fontSize:10,color:"#93c5fd",marginTop:6}}>{welcome?"加载 Welcome Pack":"加载完整 Avatar"} →</span>
