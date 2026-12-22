@@ -463,6 +463,11 @@ export function UnifiedInventoryTreePanel({
           }}
         >
           {item.name}
+          {item.cloudItem?.isDefault && (
+            <span style={{ color: "#93c5fd", fontSize: 10, marginLeft: 5, fontWeight: 500 }}>
+              {isZh ? "(平台默认)" : "(Platform Default)"}
+            </span>
+          )}
           {item.worn && (
             <span style={{ color: "#86efac", fontSize: 10, marginLeft: 5, fontWeight: 500 }}>
               {isZh ? "(已穿戴)" : "(worn)"}
@@ -1022,7 +1027,7 @@ export function UnifiedInventoryTreePanel({
       </div>
 
       {/* Cloud item move bar when a cloud item is selected */}
-      {selectedCloudItem && !selectedCloudItem.isTrashed && cloudFolders.length > 0 && (
+      {selectedCloudItem && !selectedCloudItem.isTrashed && !selectedCloudItem.isDefault && cloudFolders.length > 0 && (
         <div style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 10.5 }}>
           <select
             aria-label={isZh ? "移动到文件夹" : "Move to folder"}
@@ -1274,7 +1279,7 @@ export function UnifiedInventoryTreePanel({
                   {isZh ? "还原项目" : "Restore Item"}
                 </button>
               )}
-              {contextMenu.item.cloudItem && !contextMenu.item.cloudItem.isTrashed && cloudFolders.some((f) => f.folderKey === "trash") && (
+              {contextMenu.item.cloudItem && !contextMenu.item.cloudItem.isTrashed && !contextMenu.item.cloudItem.isDefault && cloudFolders.some((f) => f.folderKey === "trash") && (
                 <button
                   type="button"
                   style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent", color: "#fca5a5" }}
