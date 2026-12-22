@@ -951,11 +951,12 @@ export function VrmAvatar({
             disposeRiggedWearableScene(gltf.scene);
             return;
           }
+          rig.root.add(gltf.scene);
           try {
             bindSlBentoWearableScene(gltf.scene, rig.slBones);
-            rig.root.add(gltf.scene);
             mounted.push(gltf.scene);
           } catch (error) {
+            rig.root.remove(gltf.scene);
             disposeRiggedWearableScene(gltf.scene);
             throw error;
           }
