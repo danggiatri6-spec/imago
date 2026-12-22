@@ -139,6 +139,15 @@ export function mapCloudFolderKeyToSystem(folderKey?: string): FirestormSystemFo
       return "textures";
     case "materials":
       return "materials";
+    case "animations":
+      return "animations";
+    case "sounds":
+      return "sounds";
+    case "gestures":
+      return "gestures";
+    case "snapshots":
+    case "photo-album":
+      return "snapshots";
     case "received-items":
     case "receiveditems":
     case "inbox":
