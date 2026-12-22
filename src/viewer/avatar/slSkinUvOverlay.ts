@@ -174,7 +174,7 @@ export async function createSlSkinUvOverlayTexture(
     const imageWidth = image.naturalWidth || image.width;
     const imageHeight = image.naturalHeight || image.height;
     const region = layer.uvRect ?? (layer.feature ? SL_SKIN_UV1_FEATURE_REGIONS[layer.feature] : undefined);
-    if (!region && imageWidth !== width || !region && imageHeight !== height) {
+    if (!region && !hasFeatureTiles && (imageWidth !== width || imageHeight !== height)) {
       throw new Error(`Skin UV overlay ${layer.assetId} must match the UV1 atlas dimensions (${width}x${height}) unless it targets a feature tile.`);
     }
     context.globalAlpha = layer.opacity ?? 1;
