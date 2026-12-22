@@ -135,4 +135,16 @@ describe("outfitPresetsStore", () => {
     expect((sanitized?.shapeParams as unknown as Record<string, unknown>)?.invalid).toBeUndefined();
   });
 
+  it("persists and clamps compact SL Skin parameters without embedding texture maps", () => {
+    const storage = createMemoryStorage();
+    const saved = saveOutfitPreset({
+      name: "Skin Look", vrmUrl: null, baseOutfitEquipped: true, outfitTheme: "original", accessories: [], makehumanIds: [],
+      skinParams: { pigment: 68, lipPinkness: 84 },
+    }, storage);
+    expect(loadSavedOutfits(storage)[0].skinParams).toEqual({ pigment: 68, lipPinkness: 84 });
+    const sanitized = sanitizeOutfitPreset({ ...saved[0], skinParams: { pigment: 140, skinMetallic: -4, unknown: "bad" } });
+    expect(sanitized?.skinParams).toEqual({ pigment: 100, skinMetallic: 0 });
+    expect(JSON.stringify(sanitized)).not.toContain("data:image");
+  });
+
 });
