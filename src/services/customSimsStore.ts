@@ -10,7 +10,7 @@ const TRIAL_POLICY_DAYS_KEY = "inrealm_default_trial_days_v1";
 const CLEANUP_AUDIT_LOGS_KEY = "inrealm_cleanup_audit_logs_v1";
 
 export type CustomSimSizeMeters = 64 | 128 | 256 | 512 | 1024;
-export type CustomSimScenePreset = "default" | "ponlai" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
+export type CustomSimScenePreset = "default" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
 export type ScenePublishStatus = "draft" | "published";
 export type SceneBillingTier = "trial" | "paid" | "admin_exempt";
 
@@ -192,8 +192,14 @@ export function loadCustomSims(): CustomSimRecord[] {
     "sim-skybox-aurora",
     "sim-skybox-cloud",
   ]);
-  const cleaned = stored.filter((sim) => !legacySampleIds.has(sim.id));
-  if (cleaned.length !== stored.length) saveCustomSims(cleaned);
+  const withoutSeededSamples = stored.filter((sim) => !legacySampleIds.has(sim.id));
+  // Keep user-owned worlds, but migrate any that referenced the retired Ponlai demo preset.
+  const cleaned = withoutSeededSamples.map((sim) =>
+    (sim.scenePreset as string) === "ponlai" ? { ...sim, scenePreset: "default" as const } : sim,
+  );
+  if (cleaned.length !== stored.length || cleaned.some((sim, index) => sim !== withoutSeededSamples[index])) {
+    saveCustomSims(cleaned);
+  }
   return cleaned;
 }
 
@@ -258,9 +264,7 @@ export function createCustomSim(params: {
       params.description?.trim() ||
       (kind === "skybox"
         ? `${params.sizeMeters}×${params.sizeMeters}㎡ 空中 Skybox 场景（高度 ${params.skyboxAnchorZ ?? 500}m · ${oceanEnabled ? "含海洋" : "纯天空无海洋"}）。`
-        : scenePreset === "ponlai"
-          ? `${params.sizeMeters}×${params.sizeMeters}㎡ Ponlai 蓬莱海岛风貌 Sim（风动竹林、草甸、体积云与碧海）。`
-          : scenePreset === "ultrawater"
+: scenePreset === "ultrawater"
             ? `${params.sizeMeters}×${params.sizeMeters}㎡ Ultra-Water 独立海洋 Sim（4 级联 FFT 海浪、碎浪、水下焦散与浮力物理）。`
             : `${params.sizeMeters}×${params.sizeMeters}㎡ 独立 Sim 区域（${params.terrainPreset} · ${oceanEnabled ? "海洋环绕" : "纯陆地无海洋"}）。`),
     spaceTier,
@@ -385,20 +389,8 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
   const isSkybox = sim.kind === "skybox" || Boolean(sim.scenePreset?.startsWith("skybox-"));
   const oceanEnabled = sim.oceanEnabled ?? !isSkybox;
   const baseWater =
-    sim.scenePreset === "ponlai"
+    sim.scenePreset === "ultrawater"
       ? {
-          enabled: oceanEnabled,
-          mode: "ocean" as const,
-          size: 512,
-          levelY: -0.05,
-          waveHeight: 0.42,
-          waveSpeed: 1.15,
-          deepColor: "#0b4f6c",
-          shallowColor: "#2dd4bf",
-          opacity: 0.86,
-        }
-      : sim.scenePreset === "ultrawater"
-        ? {
             enabled: oceanEnabled,
             mode: "ocean" as const,
             size: 2400,
@@ -436,7 +428,6 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
       sim.terrainPreset,
       sim.spaceTier,
       oceanEnabled ? "ocean-on" : "ocean-off",
-      ...(sim.scenePreset === "ponlai" ? ["ponlai", "bamboo", "ocean", "clouds"] : []),
       ...(sim.scenePreset === "ultrawater" ? ["ultrawater", "fft-ocean", "caustics", "webgl2"] : []),
     ],
     status: "published",
