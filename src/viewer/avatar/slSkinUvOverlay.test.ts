@@ -25,6 +25,13 @@ describe("SL Skin UV overlay layers", () => {
       { assetId: "remote-asset", url: "" },
     ])).toEqual([{ assetId: "local-uv-123", opacity: 0.4, blendMode: "source-over" }]);
   });
+  it("keeps authenticated cloud asset references without persisting signed URLs", () => {
+    expect(normalizeSlSkinUvOverlayLayers([
+      { assetId: "cloud-uv-11111111-1111-4111-8111-111111111111", opacity: 0.7 },
+    ])).toEqual([
+      { assetId: "cloud-uv-11111111-1111-4111-8111-111111111111", opacity: 0.7, blendMode: "source-over" },
+    ]);
+  });
   it("moves layers while preserving the relative order of untouched layers", () => {
     const layers = [{ assetId: "base" }, { assetId: "lipstick" }, { assetId: "liner" }];
     expect(moveSlSkinUvOverlayLayer(layers, "liner", -1).map((layer) => layer.assetId)).toEqual(["base", "liner", "lipstick"]);
