@@ -1773,8 +1773,9 @@ export function ViewerRuntime({
   }, []);
 
   const handleSelectEnvMood = useCallback((mood: EnvironmentMoodId) => {
-    if (!showroomStore.getState().permissions.allowEditEnvironment) {
-      setInteractionNotice("🔒 访客模式禁止修改海洋与天空环境（仅 Creator 可编辑）");
+    const currentStore = showroomStore.getState();
+    if (!currentStore.permissions.allowEditEnvironment || !currentStore.creatorModeActive) {
+      setInteractionNotice("🔒 请先进入 Creator 模式再修改天空与海洋环境");
       return;
     }
     const preset = ENVIRONMENT_MOOD_PRESETS[mood];
@@ -1824,22 +1825,27 @@ export function ViewerRuntime({
   }, [pushHistoryEntry]);
 
   const sunDragSnapshotRef = useRef<EnvironmentSettings | null>(null);
+  const sunDragChangedRef = useRef(false);
   const handleSunDragStart = useCallback(() => {
     const currentStore = showroomStore.getState();
     if (!currentStore.creatorModeActive || !currentStore.permissions.allowEditEnvironment) return;
     sunDragSnapshotRef.current = { ...envSettings };
+    sunDragChangedRef.current = false;
   }, [envSettings]);
 
   const handleSunDragChange = useCallback((sunAzimuth: number, sunElevation: number) => {
     const currentStore = showroomStore.getState();
     if (!currentStore.creatorModeActive || !currentStore.permissions.allowEditEnvironment) return;
+    sunDragChangedRef.current = true;
     setEnvSettings((previous) => ({ ...previous, sunAzimuth, sunElevation }));
   }, []);
 
   const handleSunDragEnd = useCallback(() => {
     const snapshot = sunDragSnapshotRef.current;
     sunDragSnapshotRef.current = null;
-    if (!snapshot) return;
+    const changed = sunDragChangedRef.current;
+    sunDragChangedRef.current = false;
+    if (!snapshot || !changed) return;
     pushHistoryEntry({
       domain: "environment",
       label: "拖动太阳调整光照",
@@ -1871,8 +1877,9 @@ export function ViewerRuntime({
   );
 
   const handleApplyCustomEnvPreset = useCallback((preset: SavedCustomEnvironmentPreset) => {
-    if (!showroomStore.getState().permissions.allowEditEnvironment) {
-      setInteractionNotice("🔒 访客模式禁止应用全局天空/海洋预设");
+    const currentStore = showroomStore.getState();
+    if (!currentStore.permissions.allowEditEnvironment || !currentStore.creatorModeActive) {
+      setInteractionNotice("🔒 请先进入 Creator 模式再应用天空/海洋预设");
       return;
     }
     setEnvSettings({ ...preset.settings });
