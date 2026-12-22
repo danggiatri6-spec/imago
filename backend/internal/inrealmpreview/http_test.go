@@ -1,6 +1,11 @@
 package inrealmpreview
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
 
 func TestParseAllowedInRealmSceneRef(t *testing.T) {
 	valid := map[string]string{
@@ -26,6 +31,33 @@ func TestParseAllowedInRealmSceneRef(t *testing.T) {
 		if got, err := parseAllowedInRealmSceneRef(input); err == nil {
 			t.Fatalf("expected error for %q, got slug %q", input, got)
 		}
+	}
+}
+
+func TestCreatePreviewSessionFailsClosedWithoutViewerSecret(t *testing.T) {
+	h := &Handler{}
+	body := `{"sceneRef":"ocean-retreat","avatarUuid":"11111111-1111-4111-8111-111111111111"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/inrealm/preview-sessions", strings.NewReader(body))
+	req.RemoteAddr = "192.0.2.10:1234"
+	rec := httptest.NewRecorder()
+	h.createPreviewSession(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
+	}
+	if !strings.Contains(rec.Body.String(), "not configured") {
+		t.Fatalf("unexpected body: %s", rec.Body.String())
+	}
+}
+
+func TestCreatePreviewSessionRejectsUnsignedWhenSecretConfigured(t *testing.T) {
+	h := &Handler{ViewerSharedSecret: "test-viewer-secret"}
+	body := `{"sceneRef":"ocean-retreat","avatarUuid":"11111111-1111-4111-8111-111111111111"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/inrealm/preview-sessions", strings.NewReader(body))
+	req.RemoteAddr = "192.0.2.11:1234"
+	rec := httptest.NewRecorder()
+	h.createPreviewSession(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d (body %s)", rec.Code, http.StatusUnauthorized, rec.Body.String())
 	}
 }
 

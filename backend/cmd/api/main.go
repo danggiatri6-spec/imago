@@ -87,11 +87,13 @@ func main() {
 	adminHandler.RegisterRoutes(mux, authService.Require)
 	viewerSecret := strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))
 	requireSLNonce := !strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_INREALM_REQUIRE_SL_NONCE")), "false")
+	allowUnverifiedSLHeaders := strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true")
 	nonceStore := slauth.DBNonceStore{DB: db}
 	inrealmPreviewHandler := &inrealmpreview.Handler{
 		DB:                        db,
 		PublicShareURL:            env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc"),
 		ViewerSharedSecret:        viewerSecret,
+		AllowUnverifiedSLHeaders:  allowUnverifiedSLHeaders,
 		RequireSLNonce:            requireSLNonce,
 		NonceStore:                nonceStore,
 		MaxActiveSessionsPerSpace: envInt("IMAGO_INREALM_PREVIEW_MAX_ACTIVE", 200),
@@ -101,7 +103,7 @@ func main() {
 	inrealmDecorHandler := &inrealmdecor.Handler{
 		DB:                       db,
 		ViewerSharedSecret:       viewerSecret,
-		AllowUnverifiedSLHeaders: strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true"),
+		AllowUnverifiedSLHeaders: allowUnverifiedSLHeaders,
 		AllowedAssetHosts:        splitCSV(os.Getenv("IMAGO_INREALM_ASSET_HOSTS"), "cdn.inrealm.cc"),
 		RequireSLNonce:           requireSLNonce,
 		NonceStore:               nonceStore,

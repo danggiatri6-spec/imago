@@ -123,7 +123,7 @@ backend/migrations/0027_imago_inrealm_sl_nonces_and_build_grants.sql
 
 | 变量 | 位置 | 说明 |
 | --- | --- | --- |
-| `IMAGO_INREALM_VIEWER_SECRET` | 后端 | SL Viewer HMAC 密钥；为空则预览会话接口保持公开（仅限开发） |
+| `IMAGO_INREALM_VIEWER_SECRET` | 后端 | SL Viewer HMAC 密钥；为空则预览会话接口 fail-closed（503），开发环境例外需显式设置 `IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true` |
 | `IMAGO_INREALM_REQUIRE_SL_NONCE` | 后端 | 默认启用；设为 `false` 可临时兼容未发送 Nonce 的旧版 Viewer |
 | `IMAGO_UPLOAD_PRESIGN_SECRET` | 后端 | 与 Worker 的 `PRESIGN_TOKEN_SECRET` 必须一致 |
 | `IMAGO_INREALM_ASSET_HOSTS` | 后端 | 非 admin 库存授予的资产域名白名单，render.yaml 已设 `cdn.inrealm.cc` |
