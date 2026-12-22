@@ -2830,6 +2830,9 @@ export function ViewerRuntime({
   );
 
   const lightmapBakeAbortRef = useRef<AbortController | null>(null);
+  const handleCancelLightmapBake = useCallback(() => {
+    lightmapBakeAbortRef.current?.abort();
+  }, []);
   useEffect(() => () => {
     lightmapBakeAbortRef.current?.abort();
     lightmapBakeAbortRef.current = null;
@@ -6856,7 +6859,7 @@ export function ViewerRuntime({
             placedGlbObjects={placedObjects.filter((o) => o.objectKind === "custom-glb")}
             selectedObjectId={selectedObjectId}
             onBakeSelectedObject={handleBakeSelectedObject}
-            onCancelBake={() => lightmapBakeAbortRef.current?.abort()}
+            onCancelBake={handleCancelLightmapBake}
             onImportGlbUrl={handleImportGlbUrl}
             onPlaceImportedAsset={handlePlaceImportedGlb}
             onRemoveImportedAsset={handleRemoveImportedGlb}
