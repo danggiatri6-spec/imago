@@ -61,12 +61,14 @@ export interface ObjectEditPanelProps {
   onUnlinkAll?: () => void;
   onUnlinkPart?: (partId: string) => void;
   onCreateSlPrim?: (shape: SlPrimShape) => void;
-  onCreateSketchPrism?: (width: number, depth: number, height: number) => void;
+  onCreateSketchPrism?: (width: number, depth: number, height: number, offsetDistance?: number) => void;
   sketchDrawActive?: boolean;
   sketchShape?: "rectangle" | "circle" | "polygon";
   onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon") => void;
   onToggleSketchDraw?: () => void;
   onSketchHeightChange?: (height: number) => void;
+  sketchOffset?: number;
+  onSketchOffsetChange?: (offset: number) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -173,6 +175,8 @@ export function ObjectEditPanel({
   onSketchShapeChange,
   onToggleSketchDraw,
   onSketchHeightChange,
+  sketchOffset = 0,
+  onSketchOffsetChange,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -998,6 +1002,21 @@ export function ObjectEditPanel({
                       />
                     </label>
                   ))}
+                  <label style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10 }}>
+                    Offset 偏移 (m)
+                    <input
+                      type="number"
+                      min="-10"
+                      max="10"
+                      step="0.05"
+                      value={sketchOffset}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value) && value >= -10 && value <= 10) onSketchOffsetChange?.(value);
+                      }}
+                      style={SL_DARK_INPUT_STYLE}
+                    />
+                  </label>
                   <label style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10, gridColumn: "1 / -1" }}>
                     推拉高度 (m)
                     <input
@@ -1023,7 +1042,7 @@ export function ObjectEditPanel({
                     const depth = Number(sketchDepth);
                     const height = Number(sketchHeight);
                     if (![width, depth, height].every((value) => Number.isFinite(value) && value >= 0.1 && value <= 256)) return;
-                    onCreateSketchPrism(width, depth, height);
+                    onCreateSketchPrism(width, depth, height, sketchOffset);
                   }}
                 >
                   ▱ 按尺寸创建矩形实体
