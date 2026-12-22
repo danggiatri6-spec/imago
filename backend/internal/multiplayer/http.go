@@ -36,6 +36,7 @@ type Handler struct {
 	cleanupMu sync.Mutex
 	lastCleanup time.Time
 	streamSlots chan struct{}
+	snapshotHub *snapshotHub
 }
 
 type peer struct {
@@ -84,6 +85,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	h.streamSlots = make(chan struct{}, 256)
 	h.syncLimiter = newTokenBucket(400, 800)
 	h.chatLimiter = newTokenBucket(20, 40)
+	h.snapshotHub = newSnapshotHub(h.loadSnapshot)
 	mux.HandleFunc("GET /api/v1/rooms/{room}/stream", h.stream)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/sync", h.sync)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/messages", h.postMessage)
@@ -151,34 +153,39 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 	if !ok { return }
 	flusher, ok := w.(http.Flusher)
 	if !ok { writeError(w, 500, "streaming is not supported"); return }
+	snapshots, release, err := h.snapshotHub.subscribe(room)
+	if err != nil {
+		w.Header().Set("Retry-After", "5")
+		writeError(w, http.StatusServiceUnavailable, "room snapshot capacity reached")
+		return
+	}
+	defer release()
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache, no-transform")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
 	for {
-		snap, err := h.loadSnapshot(r, room)
-		if err != nil { return }
-		payload, err := json.Marshal(snap)
-		if err != nil { return }
-		if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil { return }
-		flusher.Flush()
 		select {
-		case <-r.Context().Done(): return
-		case <-ticker.C:
+		case <-r.Context().Done():
+			return
+		case snap := <-snapshots:
+			payload, err := json.Marshal(snap)
+			if err != nil { return }
+			if _, err := fmt.Fprintf(w, "data: %s\\n\\n", payload); err != nil { return }
+			flusher.Flush()
 		case <-heartbeat.C:
-			if _, err := io.WriteString(w, ": keep-alive\n\n"); err != nil { return }
+			if _, err := io.WriteString(w, ": keep-alive\\n\\n"); err != nil { return }
 			flusher.Flush()
 		}
 	}
 }
 
-func (h *Handler) loadSnapshot(r *http.Request, room string) (snapshot, error) {
+func (h *Handler) loadSnapshot(ctx context.Context, room string) (snapshot, error) {
 	out := snapshot{RoomID: room, Peers: make([]peer, 0), Messages: make([]message, 0)}
-	rows, err := h.DB.Query(r.Context(), `
+	rows, err := h.DB.Query(ctx, `
 		SELECT user_id::text,display_name,position_x,position_y,position_z,yaw,anim_state,space_tier,has_face_frame,
 		       (extract(epoch FROM last_seen_at)*1000)::bigint
 		FROM imago_room_peers
@@ -194,7 +201,7 @@ func (h *Handler) loadSnapshot(r *http.Request, room string) (snapshot, error) {
 	}
 	if err := rows.Err(); err != nil { return out, err }
 	out.PeerCount = len(out.Peers)
-	msgRows, err := h.DB.Query(r.Context(), `
+	msgRows, err := h.DB.Query(ctx, `
 		SELECT id::text,user_id::text,display_name,channel,body,created_at
 		FROM (SELECT id,user_id,display_name,channel,body,created_at
 		      FROM imago_room_messages WHERE room_id=$1
