@@ -23,6 +23,7 @@ export function SketchDrawingLayer({
   onComplete,
   onLineComplete,
   onPolygonComplete,
+  onArcComplete,
   onCancel,
   snapPoints = [],
 }: SketchDrawingLayerProps) {
