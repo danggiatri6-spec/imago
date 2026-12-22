@@ -59,7 +59,6 @@ func (h *Handler) listOutfits(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) saveOutfit(w http.ResponseWriter, r *http.Request) {
 	userID, ok := outfitUser(r); if !ok { fail(w,401,"authentication required"); return }
-	if !h.configured() { fail(w,503,"cloud object storage is not configured"); return }
 	r.Body=http.MaxBytesReader(w,r.Body,maxOutfitManifestBytes+maxOutfitScreenshotBytes+(1<<20))
 	if err:=r.ParseMultipartForm(2<<20); err!=nil { fail(w,400,"invalid outfit payload or screenshot exceeds 1 MB"); return }
 	if r.MultipartForm!=nil { defer r.MultipartForm.RemoveAll() }
@@ -89,6 +88,7 @@ func (h *Handler) saveOutfit(w http.ResponseWriter, r *http.Request) {
 		id,err=newID(); if err!=nil { fail(w,500,"could not allocate outfit id"); return }
 	}
 	if len(screenshot)>0 {
+		if !h.configured() { fail(w,503,"cloud object storage is not configured"); return }
 		key:="imago/outfit-screenshots/"+userID+"/"+id+".jpg"
 		if screenshotType=="image/png" { key="imago/outfit-screenshots/"+userID+"/"+id+".png" } else if screenshotType=="image/webp" { key="imago/outfit-screenshots/"+userID+"/"+id+".webp" }
 		if err:=h.objectRequest(r.Context(),http.MethodPut,key,screenshot,screenshotType); err!=nil { fail(w,502,"screenshot upload failed"); return }
