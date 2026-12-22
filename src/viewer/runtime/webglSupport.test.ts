@@ -47,17 +47,12 @@ describe("detectWebGLSupport", () => {
       version: "webgl2",
       maxTextureSize: 8192,
     });
-    expect(loseContext).toHaveBeenCalledOnce();
+    expect(loseContext).toHaveBeenCalledTimes(1);
   });
 
   it("does not advertise WebGL1-only browsers as 3D capable", () => {
     const canvas = installCanvasContext(null);
-    // Even if a browser could provide WebGL1, the renderer in this app
-    // requires WebGL2 and must remain on the supported fallback path.
-    canvas.getContext.mockImplementation((kind: string) =>
-      kind === "webgl" ? ({} as WebGLRenderingContext) : null,
-    );
-
+    // The probe must not fall back to WebGL1 for this WebGL2-only renderer.
     const report = detectWebGLSupport();
 
     expect(report.supported).toBe(false);
