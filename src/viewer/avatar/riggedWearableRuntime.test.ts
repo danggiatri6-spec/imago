@@ -45,6 +45,27 @@ describe("SL Bento wearable runtime binding", () => {
     expect(mesh.skeleton.bones[1]).toBe(targetTorso);
   });
 
+
+  it("maps each garment armature independently when a GLB contains multiple rigs", () => {
+    const first = makeRiggedScene(["mPelvis", "mTorso"]);
+    const second = makeRiggedScene(["mPelvis", "mTorso"]);
+    first.scene.add(second.scene);
+    const targetPelvis = new THREE.Bone();
+    const targetTorso = new THREE.Bone();
+    targetPelvis.name = "mPelvis";
+    targetTorso.name = "mTorso";
+    targetPelvis.add(targetTorso);
+
+    const result = bindSlBentoWearableScene(first.scene, {
+      mPelvis: targetPelvis,
+      mTorso: targetTorso,
+    });
+    expect(result.skinnedMeshCount).toBe(2);
+    expect(first.mesh.skeleton.bones[0]).toBe(targetPelvis);
+    const secondMesh = second.scene.children.find((node) => (node as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh;
+    expect(secondMesh.skeleton.bones[0]).toBe(targetPelvis);
+  });
+
   it("rejects weighted bones that cannot be mapped to SL Bento", () => {
     const { scene } = makeRiggedScene(["mPelvis", "customJoint"]);
     const targetPelvis = new THREE.Bone();
