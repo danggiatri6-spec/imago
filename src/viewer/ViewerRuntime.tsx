@@ -184,7 +184,7 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
-import { createRectangleProfile, pushPullProfile } from "./social/sketchModelingCore";
+import { createCircleProfile, createRectangleProfile, pushPullProfile } from "./social/sketchModelingCore";
 import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1113,6 +1113,7 @@ export function ViewerRuntime({
   const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
   const [primPlaceShape, setPrimPlaceShape] = useState<QuickPrimSpec["shape"] | null>(null);
   const [sketchDrawActive, setSketchDrawActive] = useState(false);
+  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle">("rectangle");
   const [sketchDrawHeight, setSketchDrawHeight] = useState(3);
   const [primGridSnap, setPrimGridSnap] = useState(true);
   const [historyMeta, setHistoryMeta] = useState<{
@@ -3272,7 +3273,7 @@ export function ViewerRuntime({
   }, [selectedObjectId, glbSubMeshesById]);
 
   const handleCreateSketchPrism = useCallback(
-    (width: number, depth: number, height: number, centerX?: number, centerZ?: number) => {
+    (width: number, depth: number, height: number, centerX?: number, centerZ?: number, shape: "rectangle" | "circle" = "rectangle") => {
       if (!showroomStore.getState().permissions.allowCreateObjects) {
         setInteractionNotice("🔒 当前权限不允许创建 Sketch 几何体。");
         return;
@@ -3284,11 +3285,14 @@ export function ViewerRuntime({
       const x = centerX ?? avatarPosRef.current.x;
       const z = centerZ ?? (avatarPosRef.current.z - 2.4);
       const y = sampleGroundHeight(x, z);
-      const profile = createRectangleProfile(
-        `sketch-${Date.now().toString(36)}`,
-        { x: -width / 2, z: -depth / 2 },
-        { x: width / 2, z: depth / 2 },
-      );
+      const profileId = `sketch-${Date.now().toString(36)}`;
+      const profile = shape === "circle"
+        ? createCircleProfile(profileId, { x: 0, z: 0 }, width / 2, 64)
+        : createRectangleProfile(
+            profileId,
+            { x: -width / 2, z: -depth / 2 },
+            { x: width / 2, z: depth / 2 },
+          );
       const geometry = pushPullProfile(profile, height, 0);
       const position = geometry.getAttribute("position");
       const normal = geometry.getAttribute("normal");
@@ -3308,7 +3312,7 @@ export function ViewerRuntime({
       const newObject: PlacedWorldObject = {
         instanceId,
         favoriteId: "creator-sketch-prism",
-        name: `Sketch 实体 ${width}×${depth}×${height}m`,
+        name: `Sketch ${shape === "circle" ? "圆柱" : "实体"} ${width}×${depth}×${height}m`,
         objectKind: "sl-prim",
         slPrimShape: "box",
         slMeshData: meshData,
@@ -3329,14 +3333,14 @@ export function ViewerRuntime({
       setSelectedObjectId(instanceId);
       setMultiSelectedIds([instanceId]);
       setSelectedLinkpartName(null);
-      setInteractionNotice(`▱ 已创建 ${width} × ${depth} × ${height} 米的 Sketch 实体，可继续移动、旋转、缩放及撤销。`);
+      setInteractionNotice(`▱ 已创建 Sketch ${shape === "circle" ? "圆柱" : "实体"}：${width} × ${depth} × ${height} 米，可继续编辑及撤销。`);
     },
     [commitPlacedObjects, sampleGroundHeight, trustedSession?.userId],
   );
 
   const handleSketchDrawComplete = useCallback(
-    (width: number, depth: number, centerX: number, centerZ: number) => {
-      handleCreateSketchPrism(width, depth, sketchDrawHeight, centerX, centerZ);
+    (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => {
+      handleCreateSketchPrism(width, depth, sketchDrawHeight, centerX, centerZ, shape);
       setSketchDrawActive(false);
     },
     [handleCreateSketchPrism, sketchDrawHeight],
@@ -4746,6 +4750,7 @@ export function ViewerRuntime({
             <SketchDrawingLayer
               active={sketchDrawActive && creatorModeActive && showroomPerms.allowCreateObjects}
               planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
+              shape={sketchDrawShape}
               onComplete={handleSketchDrawComplete}
               snapPoints={placedObjects.map((object) => ({ x: object.x, z: object.z }))}
             />
@@ -6910,6 +6915,8 @@ export function ViewerRuntime({
             onCreateLightObject={handleCreateLightObject}
             onCreateSketchPrism={creatorModeActive ? handleCreateSketchPrism : undefined}
             sketchDrawActive={sketchDrawActive}
+            sketchShape={sketchDrawShape}
+            onSketchShapeChange={creatorModeActive ? setSketchDrawShape : undefined}
             onToggleSketchDraw={creatorModeActive ? () => setSketchDrawActive((active) => !active) : undefined}
             onSketchHeightChange={creatorModeActive ? setSketchDrawHeight : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
