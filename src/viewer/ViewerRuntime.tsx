@@ -250,6 +250,20 @@ import {
 } from "./social/chatroomAccess";
 import { InteractiveMirror, type MirrorQualityMode } from "./social/InteractiveMirror";
 import { ObjectEditPanel } from "./social/ObjectEditPanel";
+import { BuildWorkspaceBar } from "./ui/BuildWorkspaceBar";
+import {
+  canUndoDomain,
+  createEmptyCreatorHistory,
+  getWorkspaceTabAccess,
+  markCreatorWorkspaceSaved,
+  popCreatorRedo,
+  popCreatorUndo,
+  pushCreatorHistory,
+  resolveActiveWorkspaceTab,
+  type CreatorHistoryEntry,
+  type CreatorHistoryState,
+  type CreatorWorkspaceTab,
+} from "./ui/creatorWorkspaceState";
 import {
   type ObjectEditInteractionMode,
   PlacedObjectsLayer,
@@ -1083,9 +1097,43 @@ export function ViewerRuntime({
   const marqueeRef = useRef<{ startX: number; startY: number; curX: number; curY: number; additive: boolean } | null>(null);
   const placedObjectsRef = useRef(placedObjects);
   placedObjectsRef.current = placedObjects;
-  const undoStackRef = useRef<PlacedWorldObject[][]>([]);
-  const redoStackRef = useRef<PlacedWorldObject[][]>([]);
-  const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
+  const creatorHistoryRef = useRef<CreatorHistoryState<PlacedWorldObject, EnvironmentSettings>>(
+    createEmptyCreatorHistory<PlacedWorldObject, EnvironmentSettings>(),
+  );
+  const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
+  const [historyMeta, setHistoryMeta] = useState<{
+    canUndo: boolean;
+    canRedo: boolean;
+    lastUndoLabel: string | null;
+    lastRedoLabel: string | null;
+    dirtyCount: number;
+    lastSavedAt: number | null;
+  }>({
+    canUndo: false,
+    canRedo: false,
+    lastUndoLabel: null,
+    lastRedoLabel: null,
+    dirtyCount: 0,
+    lastSavedAt: null,
+  });
+  const syncHistoryMeta = useCallback(() => {
+    const h = creatorHistoryRef.current;
+    setHistoryMeta({
+      canUndo: h.undoStack.length > 0,
+      canRedo: h.redoStack.length > 0,
+      lastUndoLabel: h.undoStack[h.undoStack.length - 1]?.label ?? null,
+      lastRedoLabel: h.redoStack[h.redoStack.length - 1]?.label ?? null,
+      dirtyCount: h.dirtyCount,
+      lastSavedAt: h.lastSavedAt,
+    });
+  }, []);
+  const pushHistoryEntry = useCallback(
+    (entry: CreatorHistoryEntry<PlacedWorldObject, EnvironmentSettings>) => {
+      creatorHistoryRef.current = pushCreatorHistory(creatorHistoryRef.current, entry);
+      syncHistoryMeta();
+    },
+    [syncHistoryMeta],
+  );
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
   const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
   lslPlacedObjectsRef.current = placedObjects;
@@ -1720,13 +1768,21 @@ export function ViewerRuntime({
     }
     const preset = ENVIRONMENT_MOOD_PRESETS[mood];
     const isNight = mood === "moonlit" || mood === "sl-midnight-indigo";
-    setEnvSettings((prev) => ({
-      ...prev,
-      mood,
-      ...preset.defaults,
-      sunEnabled: preset.defaults.sunEnabled ?? !isNight,
-      moonEnabled: preset.defaults.moonEnabled ?? isNight,
-    }));
+    setEnvSettings((prev) => {
+      pushHistoryEntry({
+        domain: "environment",
+        label: `环境氛围: ${preset.label}`,
+        timestamp: Date.now(),
+        snapshot: { ...prev },
+      });
+      return {
+        ...prev,
+        mood,
+        ...preset.defaults,
+        sunEnabled: preset.defaults.sunEnabled ?? !isNight,
+        moonEnabled: preset.defaults.moonEnabled ?? isNight,
+      };
+    });
     setInteractionNotice(`已切换环境氛围: ${preset.label}`);
   }, []);
 
@@ -1744,8 +1800,16 @@ export function ViewerRuntime({
       setEnvSettings((prev) => ({ ...prev, ...localOnly }));
       return;
     }
-    setEnvSettings((prev) => ({ ...prev, ...patch }));
-  }, []);
+    setEnvSettings((prev) => {
+      pushHistoryEntry({
+        domain: "environment",
+        label: "环境参数调整",
+        timestamp: Date.now(),
+        snapshot: { ...prev },
+      });
+      return { ...prev, ...patch };
+    });
+  }, [pushHistoryEntry]);
 
   const handleSaveCustomEnvPreset = useCallback(
     (rawName: string) => {
@@ -1981,6 +2045,12 @@ export function ViewerRuntime({
         nextPreset,
         nextSeed,
       );
+      pushHistoryEntry({
+        domain: "terrain",
+        label: `地形预设: ${nextPreset}`,
+        timestamp: Date.now(),
+        snapshot: new Float32Array(heightsRef.current),
+      });
       heightsRef.current = new Float32Array(generated);
       baseHeightsRef.current = new Float32Array(generated);
       setTerrainPreset(nextPreset);
@@ -2705,50 +2775,176 @@ export function ViewerRuntime({
   );
 
 
-  const commitPlacedObjects = useCallback((updater: (prev: PlacedWorldObject[]) => PlacedWorldObject[]) => {
-    setPlacedObjects((prev) => {
-      const next = updater(prev);
-      if (next !== prev) {
-        undoStackRef.current = [...undoStackRef.current.slice(-39), prev];
-        redoStackRef.current = [];
-        setHistoryMeta({ canUndo: true, canRedo: false });
-      }
-      return next;
-    });
-  }, []);
+  const envSettingsRef = useRef(envSettings);
+  envSettingsRef.current = envSettings;
+
+  const commitPlacedObjects = useCallback(
+    (updater: (prev: PlacedWorldObject[]) => PlacedWorldObject[]) => {
+      setPlacedObjects((prev) => {
+        const next = updater(prev);
+        if (next !== prev) {
+          pushHistoryEntry({
+            domain: "object",
+            label: "物体编辑",
+            timestamp: Date.now(),
+            snapshot: prev,
+          });
+        }
+        return next;
+      });
+    },
+    [pushHistoryEntry],
+  );
 
   const handleUndo = useCallback(() => {
-    if (!showroomStore.getState().permissions.allowModifyObjects) {
-      setInteractionNotice("🔒 当前权限不允许撤销物体编辑。");
+    const top = creatorHistoryRef.current.undoStack[creatorHistoryRef.current.undoStack.length - 1];
+    if (!top) return;
+    const perms = showroomStore.getState().permissions;
+    const wsPerms = {
+      allowCreateObjects: perms.allowCreateObjects,
+      allowModifyObjects: perms.allowModifyObjects,
+      canEditLand,
+      allowEditEnvironment: perms.allowEditEnvironment,
+    };
+    if (!canUndoDomain(top.domain, wsPerms)) {
+      setInteractionNotice("🔒 当前权限不允许撤销此项编辑。");
       return;
     }
-    const stack = undoStackRef.current;
-    if (stack.length === 0) return;
-    const prevSnapshot = stack[stack.length - 1];
-    undoStackRef.current = stack.slice(0, -1);
-    setPlacedObjects((cur) => {
-      redoStackRef.current = [...redoStackRef.current.slice(-39), cur];
-      setHistoryMeta({ canUndo: undoStackRef.current.length > 0, canRedo: true });
-      return prevSnapshot;
+    const { nextState, entry } = popCreatorUndo(creatorHistoryRef.current, (domain) => {
+      if (domain === "object") {
+        return { domain: "object", label: top.label, timestamp: Date.now(), snapshot: placedObjectsRef.current };
+      }
+      if (domain === "terrain") {
+        return { domain: "terrain", label: top.label, timestamp: Date.now(), snapshot: new Float32Array(heightsRef.current) };
+      }
+      return { domain: "environment", label: top.label, timestamp: Date.now(), snapshot: { ...envSettingsRef.current } };
     });
-    setInteractionNotice("↶ 已撤销上一步操作");
-  }, []);
+    if (!entry) return;
+    creatorHistoryRef.current = nextState;
+    if (entry.domain === "object") {
+      setPlacedObjects(entry.snapshot);
+    } else if (entry.domain === "terrain") {
+      heightsRef.current = new Float32Array(entry.snapshot);
+      baseHeightsRef.current = new Float32Array(entry.snapshot);
+      setTerrainRevision((r) => r + 1);
+    } else {
+      setEnvSettings(entry.snapshot);
+    }
+    syncHistoryMeta();
+    setInteractionNotice(`↶ 已撤销：${entry.label}`);
+  }, [canEditLand, syncHistoryMeta]);
 
   const handleRedo = useCallback(() => {
-    if (!showroomStore.getState().permissions.allowModifyObjects) {
-      setInteractionNotice("🔒 当前权限不允许重做物体编辑。");
+    const top = creatorHistoryRef.current.redoStack[creatorHistoryRef.current.redoStack.length - 1];
+    if (!top) return;
+    const perms = showroomStore.getState().permissions;
+    const wsPerms = {
+      allowCreateObjects: perms.allowCreateObjects,
+      allowModifyObjects: perms.allowModifyObjects,
+      canEditLand,
+      allowEditEnvironment: perms.allowEditEnvironment,
+    };
+    if (!canUndoDomain(top.domain, wsPerms)) {
+      setInteractionNotice("🔒 当前权限不允许重做此项编辑。");
       return;
     }
-    const stack = redoStackRef.current;
-    if (stack.length === 0) return;
-    const nextSnapshot = stack[stack.length - 1];
-    redoStackRef.current = stack.slice(0, -1);
-    setPlacedObjects((cur) => {
-      undoStackRef.current = [...undoStackRef.current.slice(-39), cur];
-      setHistoryMeta({ canUndo: true, canRedo: redoStackRef.current.length > 0 });
-      return nextSnapshot;
+    const { nextState, entry } = popCreatorRedo(creatorHistoryRef.current, (domain) => {
+      if (domain === "object") {
+        return { domain: "object", label: top.label, timestamp: Date.now(), snapshot: placedObjectsRef.current };
+      }
+      if (domain === "terrain") {
+        return { domain: "terrain", label: top.label, timestamp: Date.now(), snapshot: new Float32Array(heightsRef.current) };
+      }
+      return { domain: "environment", label: top.label, timestamp: Date.now(), snapshot: { ...envSettingsRef.current } };
     });
-    setInteractionNotice("↷ 已重做操作");
+    if (!entry) return;
+    creatorHistoryRef.current = nextState;
+    if (entry.domain === "object") {
+      setPlacedObjects(entry.snapshot);
+    } else if (entry.domain === "terrain") {
+      heightsRef.current = new Float32Array(entry.snapshot);
+      baseHeightsRef.current = new Float32Array(entry.snapshot);
+      setTerrainRevision((r) => r + 1);
+    } else {
+      setEnvSettings(entry.snapshot);
+    }
+    syncHistoryMeta();
+    setInteractionNotice(`↷ 已重做：${entry.label}`);
+  }, [canEditLand, syncHistoryMeta]);
+
+  const handleSelectWorkspaceTab = useCallback(
+    (tab: CreatorWorkspaceTab) => {
+      const perms = showroomStore.getState().permissions;
+      const wsPerms = {
+        allowCreateObjects: perms.allowCreateObjects,
+        allowModifyObjects: perms.allowModifyObjects,
+        canEditLand,
+        allowEditEnvironment: perms.allowEditEnvironment,
+      };
+      const access = getWorkspaceTabAccess(tab, wsPerms);
+      if (!access.allowed) {
+        setInteractionNotice(`🔒 ${access.reason ?? "当前权限不足"}`);
+        return;
+      }
+      if (tab === "object") {
+        setWorkspaceDrawerTab(null);
+        setLandPanelOpen(false);
+        setLandEditMode(false);
+        setLandSelectMode(false);
+        setEnvPanelOpen(false);
+        setInRealmControlOpen(false);
+        setBuildFloaterOpen(true);
+        return;
+      }
+      if (tab === "terrain") {
+        setWorkspaceDrawerTab(null);
+        setBuildFloaterOpen(false);
+        setEnvPanelOpen(false);
+        setInRealmControlOpen(false);
+        setLandSelectMode(false);
+        setLandPanelOpen(true);
+        setLandEditMode(true);
+        return;
+      }
+      if (tab === "land") {
+        setWorkspaceDrawerTab(null);
+        setBuildFloaterOpen(false);
+        setEnvPanelOpen(false);
+        setInRealmControlOpen(false);
+        setLandEditMode(false);
+        setShowParcels(true);
+        setLandPanelOpen(true);
+        setLandSelectMode(true);
+        return;
+      }
+      if (tab === "environment") {
+        setWorkspaceDrawerTab(null);
+        setBuildFloaterOpen(false);
+        setLandPanelOpen(false);
+        setLandEditMode(false);
+        setLandSelectMode(false);
+        setEnvPanelOpen(true);
+        return;
+      }
+      setWorkspaceDrawerTab((prev) => (prev === tab ? null : tab));
+    },
+    [canEditLand],
+  );
+
+  const handleSaveWorkspace = useCallback(() => {
+    creatorHistoryRef.current = markCreatorWorkspaceSaved(creatorHistoryRef.current, Date.now());
+    syncHistoryMeta();
+    setInteractionNotice("✓ 已记录当前 PC 创作工作区保存点（物体 / 地形 / 环境状态已同步）");
+  }, [syncHistoryMeta]);
+
+  const handleCloseWorkspace = useCallback(() => {
+    setWorkspaceDrawerTab(null);
+    setBuildFloaterOpen(false);
+    setLandPanelOpen(false);
+    setLandEditMode(false);
+    setLandSelectMode(false);
+    setEnvPanelOpen(false);
+    setInRealmControlOpen(false);
   }, []);
 
   useEffect(() => {
@@ -3997,7 +4193,15 @@ export function ViewerRuntime({
               showParcels={showParcels}
               landSelectMode={landSelectMode}
               onSelectLandArea={handleSelectLandArea}
-              onSculptStart={() => setIsSculpting(true)}
+              onSculptStart={() => {
+                pushHistoryEntry({
+                  domain: "terrain",
+                  label: `地形雕刻 (${terraformTool})`,
+                  timestamp: Date.now(),
+                  snapshot: new Float32Array(heightsRef.current),
+                });
+                setIsSculpting(true);
+              }}
               onSculptEnd={() => {
                 setIsSculpting(false);
                 // Re-sync coastal water heightmap texture after sculpting land
@@ -4315,9 +4519,12 @@ export function ViewerRuntime({
               onGizmoDraggingChange={(dragging) => {
                 last3DObjectClickRef.current = performance.now();
                 if (dragging) {
-                  undoStackRef.current = [...undoStackRef.current.slice(-39), placedObjects];
-                  redoStackRef.current = [];
-                  setHistoryMeta({ canUndo: true, canRedo: false });
+                  pushHistoryEntry({
+                    domain: "object",
+                    label: "物体变换 (Gizmo)",
+                    timestamp: Date.now(),
+                    snapshot: placedObjects,
+                  });
                 }
                 setIsGizmoDragging(dragging);
               }}
@@ -5893,7 +6100,7 @@ export function ViewerRuntime({
               setSceneOffset((prev) => {
                 const next = { ...prev, [axis]: Number((prev[axis] + delta).toFixed(2)) };
                 if (selectedObjectId) {
-                  setPlacedObjects((objs) =>
+                  commitPlacedObjects((objs) =>
                     objs.map((o) =>
                       o.instanceId === selectedObjectId
                         ? {
@@ -6204,6 +6411,73 @@ export function ViewerRuntime({
             }}
             onOpenWorldMap={() => setLocalMapOpen(true)}
           />
+
+          {!isMobileTouch && (
+            <BuildWorkspaceBar
+              open={
+                resolveActiveWorkspaceTab({
+                  buildFloaterOpen: buildFloaterOpen && showroomPerms.allowCreateObjects,
+                  landPanelOpen: landPanelOpen && canEditLand,
+                  landSelectMode,
+                  envPanelOpen: envPanelOpen && showroomPerms.allowEditEnvironment,
+                  inRealmControlOpen: inRealmControlOpen && showroomPerms.allowEditEnvironment,
+                  drawerTab: workspaceDrawerTab,
+                }) !== null
+              }
+              activeTab={resolveActiveWorkspaceTab({
+                buildFloaterOpen: buildFloaterOpen && showroomPerms.allowCreateObjects,
+                landPanelOpen: landPanelOpen && canEditLand,
+                landSelectMode,
+                envPanelOpen: envPanelOpen && showroomPerms.allowEditEnvironment,
+                inRealmControlOpen: inRealmControlOpen && showroomPerms.allowEditEnvironment,
+                drawerTab: workspaceDrawerTab,
+              })}
+              permissions={{
+                allowCreateObjects: showroomPerms.allowCreateObjects,
+                allowModifyObjects: showroomPerms.allowModifyObjects,
+                canEditLand,
+                allowEditEnvironment: showroomPerms.allowEditEnvironment,
+              }}
+              roleLabel={
+                showroomPerms.allowCreateObjects
+                  ? "Creator"
+                  : canEditLand
+                    ? "Land Owner"
+                    : "Guest"
+              }
+              selectedObjectName={
+                placedObjects.find((o) => o.instanceId === selectedObjectId)?.name ?? null
+              }
+              multiSelectedCount={multiSelectedIds.length}
+              canUndo={historyMeta.canUndo}
+              canRedo={historyMeta.canRedo}
+              lastUndoLabel={historyMeta.lastUndoLabel}
+              lastRedoLabel={historyMeta.lastRedoLabel}
+              dirtyCount={historyMeta.dirtyCount}
+              lastSavedAt={historyMeta.lastSavedAt}
+              inRealmControlOpen={inRealmControlOpen}
+              onSelectTab={handleSelectWorkspaceTab}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              onSaveWorkspace={handleSaveWorkspace}
+              onToggleInRealmControl={() => setInRealmControlOpen((v) => !v)}
+              onCloseWorkspace={handleCloseWorkspace}
+              onImportGlb={() => {
+                setWorkspaceDrawerTab(null);
+                setBuildFloaterOpen(true);
+                setUploadRequest((r) => r + 1);
+              }}
+              onImportSlXml={() => {
+                setWorkspaceDrawerTab(null);
+                setBuildFloaterOpen(true);
+                setUploadRequest((r) => r + 1);
+              }}
+              onImportRawHeightmap={handleImportRawHeightmap}
+              onExportHeightmapPng={handleExportHeightmap}
+              onExportRawHeightmap={handleExportRawHeightmap}
+              onExportOpenSimHeightmap={handleExportOpenSimHeightmap}
+            />
+          )}
 
           <LandEditorPanel
             open={landPanelOpen && canEditLand}
