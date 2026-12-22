@@ -48,6 +48,24 @@ func TestValidOutfitScreenshot(t *testing.T) {
 	}
 }
 
+func TestParseWelcomePackAssetRefs(t *testing.T) {
+	metadata := []byte(`{"welcomePack":{"version":1,"shapeAssetId":"11111111-1111-4111-8111-111111111111","skinAssetId":"22222222-2222-4222-8222-222222222222","clothingAssetIds":["33333333-3333-4333-8333-333333333333"],"accessoryAssetIds":["44444444-4444-4444-8444-444444444444"],"textureAssetIds":{"head":"55555555-5555-4555-8555-555555555555","upper":"66666666-6666-4666-8666-666666666666"}}}`)
+	refs, err := parseWelcomePackAssetRefs(metadata)
+	if err != nil { t.Fatal(err) }
+	if len(refs["shape"])!=1 || len(refs["skin"])!=1 || len(refs["clothing"])!=1 || len(refs["accessory"])!=1 || len(refs["texture"])!=2 {
+		t.Fatalf("unexpected Welcome Pack references: %#v", refs)
+	}
+	for _, raw := range [][]byte{
+		[]byte(`{"welcomePack":{"version":2}}`),
+		[]byte(`{"welcomePack":{"version":1,"shapeAssetId":"not-a-uuid"}}`),
+		[]byte(`{"welcomePack":{"version":1,"textureAssetIds":{"body":"55555555-5555-4555-8555-555555555555"}}}`),
+	} {
+		if _, err := parseWelcomePackAssetRefs(raw); err == nil { t.Errorf("expected invalid Welcome Pack manifest to be rejected: %s", raw) }
+	}
+	legacy, err := parseWelcomePackAssetRefs([]byte(`{"welcomePack":true}`))
+	if err != nil || len(legacy)!=0 { t.Fatalf("legacy boolean marker should remain supported, refs=%#v err=%v",legacy,err) }
+}
+
 func TestCanPublishAvatarAsset(t *testing.T) {
 	cases := []struct {
 		kind, compatibility string
