@@ -60,6 +60,9 @@ type Handler struct {
 	MaxActiveSessionsPerSpace int
 	// RateLimitPerMinute caps preview session creations per source per minute.
 	RateLimitPerMinute int
+	// TrustedProxyCIDRs lists reverse-proxy peer ranges allowed to supply X-Forwarded-For.
+	// Forwarded client IPs are ignored unless the direct TCP peer matches one of these ranges.
+	TrustedProxyCIDRs []*net.IPNet
 }
 
 type previewBucket struct {
@@ -72,6 +75,52 @@ var (
 	previewRateBuckets = map[string]*previewBucket{}
 )
 
+
+func sourceIP(r *http.Request, trusted []*net.IPNet) string {
+	remoteHost, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err != nil || remoteHost == "" {
+		remoteHost = strings.TrimSpace(r.RemoteAddr)
+	}
+	remoteIP := net.ParseIP(remoteHost)
+	if remoteIP == nil {
+		return remoteHost
+	}
+	isTrusted := func(ip net.IP) bool {
+		for _, cidr := range trusted {
+			if cidr != nil && cidr.Contains(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	// Never trust client-supplied forwarding headers unless the direct peer is
+	// an explicitly configured reverse proxy.
+	if !isTrusted(remoteIP) {
+		return remoteIP.String()
+	}
+	raw := strings.TrimSpace(r.Header.Get("X-Forwarded-For"))
+	if raw == "" {
+		return remoteIP.String()
+	}
+	chain := strings.Split(raw, ",")
+	ips := make([]net.IP, 0, len(chain))
+	for _, item := range chain {
+		ip := net.ParseIP(strings.TrimSpace(item))
+		if ip == nil {
+			return remoteIP.String()
+		}
+		ips = append(ips, ip)
+	}
+	// X-Forwarded-For is ordered client -> proxy. Walk from the trusted
+	// ingress backwards and select the first untrusted address.
+	for i := len(ips) - 1; i >= 0; i-- {
+		if !isTrusted(ips[i]) {
+			return ips[i].String()
+		}
+	}
+	return ips[0].String()
+}
+
 // allowPreviewRequest enforces a per-source and a global per-minute budget.
 // The source key is a one-way hash of the TCP peer address; proxy headers are
 // deliberately ignored because they are attacker controlled.
@@ -81,10 +130,7 @@ func (h *Handler) allowPreviewRequest(r *http.Request) bool {
 		perSource = defaultRatePerMinute
 	}
 	global := perSource * 10
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || host == "" {
-		host = r.RemoteAddr
-	}
+	host := sourceIP(r, h.TrustedProxyCIDRs)
 	sum := sha256.Sum256([]byte(host))
 	sourceKey := "ip:" + hex.EncodeToString(sum[:8])
 
