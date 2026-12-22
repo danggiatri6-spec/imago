@@ -67,7 +67,14 @@ export function loadTrustedSession(): TrustedSessionUser | null {
   try {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as TrustedSessionUser;
+    const parsed = JSON.parse(raw) as TrustedSessionUser;
+    const removedSeedFriendIds = new Set(["seedsan_uuid", "alicia_uuid", "mary_uuid"]);
+    return {
+      ...parsed,
+      friendIds: Array.isArray(parsed.friendIds)
+        ? parsed.friendIds.filter((id) => !removedSeedFriendIds.has(id))
+        : [],
+    };
   } catch {
     return null;
   }
@@ -88,16 +95,6 @@ export function saveTrustedSession(user: TrustedSessionUser | null): void {
   }
 }
 
-export function createCreatorDemoSession(displayName = "WORLD 创作者"): TrustedSessionUser {
-  return {
-    userId: "creator-self-001",
-    handle: "@world_creator",
-    displayName,
-    role: "creator",
-    friendIds: [],
-    authenticatedAtIso: new Date().toISOString(),
-  };
-}
 
 export function loadSyncedWorldVisibility(worldId: string): WorldVisibility {
   try {
