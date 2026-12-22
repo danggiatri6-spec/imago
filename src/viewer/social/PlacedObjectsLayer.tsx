@@ -11,7 +11,7 @@ import { UniversalMeshModel } from "../assets/UniversalMeshModel";
 import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
 import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
 import { createPlanarMappedGeometry } from "./planarUvMapping";
-import { generateNonOverlappingTriangleLightmapUVs, validateTriangleLightmapUVs } from "../environment/lightmapUv";
+import { generateNonOverlappingTriangleLightmapUVs } from "../environment/lightmapUv";
 import { findNearestTriangleEdge, findNearestTriangleVertex, getMeshTriangleTopology } from "./meshTopologyCore";
 
 export type MeshEditSelectionMode = "object" | "vertex" | "edge" | "face";
@@ -524,13 +524,9 @@ function ObjectMeshBody({
       const fallbackMapping = layers.mappingType ?? item.mappingType ?? "default";
       const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
       if (merged.bakedLightmapDataUrl) {
-        if (validateTriangleLightmapUVs(sourceGeometry)) {
-          mesh.geometry = sourceGeometry;
-        } else {
-          const unwrapped = generateNonOverlappingTriangleLightmapUVs(sourceGeometry);
-          mesh.geometry = unwrapped.geometry;
-          allocatedGeometries.push(unwrapped.geometry);
-        }
+        const unwrapped = generateNonOverlappingTriangleLightmapUVs(sourceGeometry);
+        mesh.geometry = unwrapped.geometry;
+        allocatedGeometries.push(unwrapped.geometry);
       } else if (fallbackMapping === "planar" || hasPlanarFace) {
         const mapped = createPlanarMappedGeometry(sourceGeometry, fallbackMapping, item.selectedFaceMaterials);
         mesh.geometry = mapped;
