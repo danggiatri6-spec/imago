@@ -238,6 +238,20 @@ func validSpaceTier(tier string) bool {
 	switch tier { case "chatroom","room","town","residential","private-land","anna","sandbox": return true }
 	return false
 }
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSONStatus(w, status, map[string]string{"error": message})
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	writeJSONStatus(w, status, value)
+}
+
+func writeJSONStatus(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
 func newUUID()(string,error) {
 	b:=make([]byte,16)
 	if _,err:=rand.Read(b);err!=nil{return "",err}
