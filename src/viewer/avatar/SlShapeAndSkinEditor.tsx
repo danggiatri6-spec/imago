@@ -586,8 +586,13 @@ export function applyNativeSlWearableSkin(
   const current = loadSavedSlSkin();
   const pbr = ensurePbr(current);
   for (const zone of ["head", "upper", "lower"] as const) {
-    const url = resolvedTextures[zone];
-    if (url) pbr[zone] = { ...pbr[zone], albedoUrl: url };
+    pbr[zone] = {
+      albedoUrl: resolvedTextures[zone] ?? null,
+      normalUrl: null,
+      roughnessUrl: null,
+      metallicUrl: null,
+      aoUrl: null,
+    };
   }
   const next: SlSkinSlots = {
     ...current,
