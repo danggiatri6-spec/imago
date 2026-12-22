@@ -432,8 +432,8 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
       const alongRatio = insetOffsets[index]!.along / edgeLength;
       const weightA = -ratio * alongRatio;
       const weightB = 1 - ratio * alongRatio;
-      const ua = uvA.multiplyScalar(1 - weightA - ratio).addScaledVector(uvB, weightA).addScaledVector(uvC, ratio);
-      const ub = uvA.multiplyScalar(1 - weightB - ratio).addScaledVector(uvB, weightB).addScaledVector(uvC, ratio);
+      const ua = uvA.clone().multiplyScalar(1 - weightA - ratio).addScaledVector(uvB, weightA).addScaledVector(uvC, ratio);
+      const ub = uvA.clone().multiplyScalar(1 - weightB - ratio).addScaledVector(uvB, weightB).addScaledVector(uvC, ratio);
       uvs.push(ua.x, ua.y, ub.x, ub.y);
     }
     return { aId, bId };
