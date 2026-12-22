@@ -203,21 +203,14 @@ func corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL string, next http.H
 	})
 }
 
-func isSameOriginAuthFormPost(r *http.Request, origin, publicAPIOrigin string) bool {
+func isSameOriginAuthFormPost(r *http.Request, _ string, _ string) bool {
 	if r.Method != http.MethodPost {
 		return false
 	}
-	if r.URL.Path != "/api/auth/verify-email" && r.URL.Path != "/api/auth/password-reset/confirm" {
-		return false
-	}
-	if publicAPIOrigin != "" && origin == publicAPIOrigin {
-		return true
-	}
-	// Also allow when Origin matches the request's own scheme+host (e.g. direct form POST).
-	if r.Host != "" && (origin == "https://"+r.Host || origin == "http://"+r.Host) {
-		return true
-	}
-	return false
+	// Token-protected HTML form POST endpoints (one-time 256-bit tokens).
+	// Some mobile browsers / WebViews send `Origin: null` when Referrer-Policy is
+	// `no-referrer`; CSRF protection is handled by the one-time token itself.
+	return r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/auth/password-reset/confirm"
 }
 
 // slHeaderPolicy decides whether the development-only escape hatch that skips

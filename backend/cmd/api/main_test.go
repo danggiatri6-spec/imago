@@ -74,12 +74,21 @@ func TestCORSMiddlewareAllowsSameOriginAuthFormPosts(t *testing.T) {
 			t.Fatalf("%s: expected 303 for same-origin API form post, got %d", path, res.Code)
 		}
 	}
-	// Evil origin must still be rejected.
+	// `Origin: null` (sent by some WebViews under Referrer-Policy: no-referrer)
+	// must also be allowed on token-protected auth form POSTs.
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/verify-email", nil)
-	req.Header.Set("Origin", "https://evil.example")
+	req.Header.Set("Origin", "null")
 	res := httptest.NewRecorder()
 	handler.ServeHTTP(res, req)
-	if res.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for evil origin, got %d", res.Code)
+	if res.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 for Origin: null auth form post, got %d", res.Code)
+	}
+	// Evil origin on normal API endpoints must still be rejected.
+	req2 := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
+	req2.Header.Set("Origin", "https://evil.example")
+	res2 := httptest.NewRecorder()
+	handler.ServeHTTP(res2, req2)
+	if res2.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for evil origin on /api/auth/login, got %d", res2.Code)
 	}
 }
