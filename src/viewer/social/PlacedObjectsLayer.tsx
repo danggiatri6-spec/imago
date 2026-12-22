@@ -11,6 +11,7 @@ import { UniversalMeshModel } from "../assets/UniversalMeshModel";
 import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
 import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
 import { createPlanarMappedGeometry } from "./planarUvMapping";
+import { generateNonOverlappingTriangleLightmapUVs, validateTriangleLightmapUVs } from "../environment/lightmapUv";
 import { findNearestTriangleEdge, findNearestTriangleVertex, getMeshTriangleTopology } from "./meshTopologyCore";
 
 export type MeshEditSelectionMode = "object" | "vertex" | "edge" | "face";
@@ -522,7 +523,15 @@ function ObjectMeshBody({
       const sourceGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry;
       const fallbackMapping = layers.mappingType ?? item.mappingType ?? "default";
       const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
-      if (fallbackMapping === "planar" || hasPlanarFace) {
+      if (merged.bakedLightmapDataUrl) {
+        if (validateTriangleLightmapUVs(sourceGeometry)) {
+          mesh.geometry = sourceGeometry;
+        } else {
+          const unwrapped = generateNonOverlappingTriangleLightmapUVs(sourceGeometry);
+          mesh.geometry = unwrapped.geometry;
+          allocatedGeometries.push(unwrapped.geometry);
+        }
+      } else if (fallbackMapping === "planar" || hasPlanarFace) {
         const mapped = createPlanarMappedGeometry(sourceGeometry, fallbackMapping, item.selectedFaceMaterials);
         mesh.geometry = mapped;
         allocatedGeometries.push(mapped);
@@ -632,6 +641,17 @@ function ObjectMeshBody({
           configureRepeat(t);
           std.emissiveMap = t;
         }
+        if (!legacy && effectiveLayer.bakedLightmapDataUrl) {
+          const lightmap = getOrLoadCachedCustomTexture(effectiveLayer.bakedLightmapDataUrl, THREE.NoColorSpace);
+          allocatedTextures.push(lightmap);
+          lightmap.channel = 1;
+          lightmap.wrapS = THREE.ClampToEdgeWrapping;
+          lightmap.wrapT = THREE.ClampToEdgeWrapping;
+          (std as THREE.MeshStandardMaterial).lightMap = lightmap;
+          (std as THREE.MeshStandardMaterial).lightMapIntensity = THREE.MathUtils.clamp(effectiveLayer.bakedLightmapIntensity ?? 1, 0, 4);
+        } else if (!legacy) {
+          (std as THREE.MeshStandardMaterial).lightMap = null;
+        }
         std.needsUpdate = true;
         return std;
       });
@@ -640,10 +660,10 @@ function ObjectMeshBody({
 
     const hasLinkparts = Boolean(item.linkpartMaterials && Object.keys(item.linkpartMaterials).length > 0);
     const hasMaterialOverrides = Boolean(item.materialLayers && Object.keys(item.materialLayers).length > 0);
-    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customOrmDataUrl || layers.customEmissiveDataUrl);
+    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customOrmDataUrl || layers.customEmissiveDataUrl || layers.bakedLightmapDataUrl);
     const hasFaceOverrides = Object.keys(item.selectedFaceMaterials ?? {}).length > 0;
     const isCustomRepeat = (layers.repeatU ?? layers.repeat) !== 1 || (layers.repeatV ?? layers.repeat) !== 1;
-    if (item.objectKind === "custom-glb" && (hasLinkparts || hasMaterialOverrides || hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy")) {
+    if (item.objectKind === "custom-glb" && (hasLinkparts || hasMaterialOverrides || hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy" || Boolean(layers.bakedLightmapDataUrl))) {
       const timer = window.setTimeout(() => {
         grp.traverse((child) => {
           const mesh = child as THREE.Mesh;
