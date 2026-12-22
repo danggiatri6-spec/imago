@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { Html, Line } from "@react-three/drei";
 import * as THREE from "three";
-import { collectPlacedObjectSnapVertices, snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketchModelingCore";
+import { collectPlacedObjectSnapEdges, collectPlacedObjectSnapVertices, snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketchModelingCore";
 
 interface SketchDrawingLayerProps {
   active: boolean;
@@ -40,6 +40,7 @@ export function SketchDrawingLayer({
   );
   const hit = useMemo(() => new THREE.Vector3(), []);
   const geometrySnapPoints = useMemo(() => collectPlacedObjectSnapVertices(scene), [scene, snapPoints, active, shape]);
+  const geometrySnapEdges = useMemo(() => collectPlacedObjectSnapEdges(scene), [scene, snapPoints, active, shape]);
   const allSnapPoints = useMemo(() => [...snapPoints, ...geometrySnapPoints], [snapPoints, geometrySnapPoints]);
 
   useEffect(() => {
@@ -73,6 +74,7 @@ export function SketchDrawingLayer({
         tolerance: 0.18,
         gridSize: 0.25,
         vertices: allSnapPoints,
+        edges: geometrySnapEdges,
         axisOrigin: origin,
         axisLock,
       });
