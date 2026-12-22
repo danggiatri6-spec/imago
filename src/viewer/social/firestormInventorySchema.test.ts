@@ -141,7 +141,7 @@ describe("firestormInventorySchema", () => {
 
     // Clothing bundle containing object accessories still goes to Clothing.
     expect(classifyReceivedProductFolder({
-      items: [{ category: "shirt" }, { assetType: "inrealm-decor" }],
+      items: [{ assetType: "inrealm-decor", category: "clothing" }, { assetType: "inrealm-decor", category: "object" }],
       children: [{ items: [{ kind: "shoe" }, { kind: "object" }] }],
     })).toBe("clothing");
 
