@@ -1006,7 +1006,8 @@ export function ObjectEditPanel({
                     <input aria-label="网格面内缩比例" type="number" min="0.001" max="0.49" step="0.05" value={meshInsetRatio} onChange={(event) => setMeshInsetRatio(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
                     <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshInsetRatio)) || Number(meshInsetRatio) <= 0 || Number(meshInsetRatio) >= 0.5} onClick={() => onInsetSelectedFace(Number(meshInsetRatio))}>内缩连续面域</button>
                   </div>
-                )}                {meshEditMode === "face" && onDeleteSelectedFaceRegion && (
+                )}
+                {meshEditMode === "face" && onDeleteSelectedFaceRegion && (
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
                     <button type="button" style={{ ...SL_BTN_STYLE, color: "#fecaca", borderColor: "#7f1d1d" }} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData} onClick={onDeleteSelectedFaceRegion}>删除连续面域（开孔）</button>
                     <span style={{ color: "#fca5a5", fontSize: 9 }}>需由周围面完整包围</span>
