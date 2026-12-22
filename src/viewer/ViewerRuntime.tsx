@@ -9,7 +9,7 @@ import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/Ava
 import type { PlatformAccessoryTransform } from "./social/outfitPresetsStore";
 
 import { readSlWearableSkin } from "./avatar/slWearableSkin";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture, applyResolvedSlSkinTextureAssets, loadSavedSlSkin } from "./avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture, applyResolvedSlSkinTextureAssets, loadSavedSlSkin, applySlSkinUvOverlay, removeSlSkinUvOverlay } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -8619,6 +8619,12 @@ export function ViewerRuntime({
                       if (textureAssetId) await handleApplyPlatformTextureAsset(textureAssetId, `My Outfits ${zone}`, zone, true);
                     }
                   }
+                }
+                // Replace the current Skin overlay stack with the exact stack saved by this outfit.
+                const currentSkinOverlays = loadSavedSlSkin().uvOverlays ?? {};
+                for (const zone of ["head", "upper", "lower"] as const) {
+                  for (const layer of currentSkinOverlays[zone] ?? []) removeSlSkinUvOverlay(zone, layer.assetId, true);
+                  for (const layer of preset.skinUvOverlays?.[zone] ?? []) applySlSkinUvOverlay(zone, layer, true);
                 }
                 setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
               } catch (error) {
