@@ -1311,6 +1311,7 @@ export function ViewerRuntime({
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>(initialPrefs?.outfitTheme ?? "original");
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
   const [equippedRiggedWearableAssetIds, setEquippedRiggedWearableAssetIds] = useState<string[]>([]);
+  const [equippedPlatformAccessoryAssetIds, setEquippedPlatformAccessoryAssetIds] = useState<string[]>([]);
   const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(() => {
     const saved = initialPrefs?.accessories;
     if (!saved) return [];
@@ -2559,6 +2560,10 @@ export function ViewerRuntime({
     setBaseOutfitEquipped((prev) => !prev);
   }, []);
 
+  const handleTogglePlatformAccessoryAsset = useCallback((assetId: string) => {
+    setEquippedPlatformAccessoryAssetIds((current) => current.includes(assetId) ? current.filter((id) => id !== assetId) : [...current, assetId]);
+  }, []);
+
   const handleToggleNativeWearable = useCallback((meshId: string) => {
     setHiddenVrmMeshIds((prev) =>
       prev.includes(meshId) ? prev.filter((id) => id !== meshId) : [...prev, meshId],
@@ -2573,6 +2578,7 @@ export function ViewerRuntime({
   const handleUnequipAll = useCallback(() => {
     setAccessories([]);
     setEquippedRiggedWearableAssetIds([]);
+    setEquippedPlatformAccessoryAssetIds([]);
     setOutfitTheme("original");
     setBaseOutfitEquipped(false);
     if (nativeWearables.length > 0) {
