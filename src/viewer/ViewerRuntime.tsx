@@ -184,7 +184,7 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
-import { createCircleProfile, createPolygonProfile, createRectangleProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
+import { createCircleProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
 import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1116,6 +1116,7 @@ export function ViewerRuntime({
   const [sketchDrawActive, setSketchDrawActive] = useState(false);
   const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle" | "polygon">("rectangle");
   const [sketchDrawHeight, setSketchDrawHeight] = useState(3);
+  const [sketchDrawOffset, setSketchDrawOffset] = useState(0);
   const [primGridSnap, setPrimGridSnap] = useState(true);
   const [historyMeta, setHistoryMeta] = useState<{
     canUndo: boolean;
@@ -3274,7 +3275,7 @@ export function ViewerRuntime({
   }, [selectedObjectId, glbSubMeshesById]);
 
   const handleCreateSketchPrism = useCallback(
-    (width: number, depth: number, height: number, centerX?: number, centerZ?: number, shape: "rectangle" | "circle" | "polygon" = "rectangle", polygonPoints?: SketchPoint2[]) => {
+    (width: number, depth: number, height: number, centerX?: number, centerZ?: number, shape: "rectangle" | "circle" | "polygon" = "rectangle", polygonPoints?: SketchPoint2[], offsetDistance = 0) => {
       if (!showroomStore.getState().permissions.allowCreateObjects) {
         setInteractionNotice("🔒 当前权限不允许创建 Sketch 几何体。");
         return;
@@ -3287,7 +3288,7 @@ export function ViewerRuntime({
       const z = centerZ ?? (avatarPosRef.current.z - 2.4);
       const y = sampleGroundHeight(x, z);
       const profileId = `sketch-${Date.now().toString(36)}`;
-      const profile = shape === "circle"
+      let profile = shape === "circle"
         ? createCircleProfile(profileId, { x: 0, z: 0 }, width / 2, 64)
         : shape === "polygon"
           ? createPolygonProfile(profileId, (polygonPoints ?? []).map(point => ({ x: point.x - x, z: point.z - z })))
@@ -3296,6 +3297,14 @@ export function ViewerRuntime({
               { x: -width / 2, z: -depth / 2 },
               { x: width / 2, z: depth / 2 },
             );
+      if (Math.abs(offsetDistance) > 1e-8) {
+        try {
+          profile = offsetSketchProfile(profile, offsetDistance);
+        } catch (error) {
+          setInteractionNotice(error instanceof Error ? error.message : "Offset 偏移失败。");
+          return;
+        }
+      }
       const geometry = pushPullProfile(profile, height, 0);
       const position = geometry.getAttribute("position");
       const normal = geometry.getAttribute("normal");
@@ -3343,10 +3352,10 @@ export function ViewerRuntime({
 
   const handleSketchDrawComplete = useCallback(
     (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => {
-      handleCreateSketchPrism(width, depth, sketchDrawHeight, centerX, centerZ, shape);
+      handleCreateSketchPrism(width, depth, sketchDrawHeight, centerX, centerZ, shape, undefined, sketchDrawOffset);
       setSketchDrawActive(false);
     },
-    [handleCreateSketchPrism, sketchDrawHeight],
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
   );
   const handleSketchPolygonComplete = useCallback(
     (points: SketchPoint2[]) => {
@@ -3356,13 +3365,13 @@ export function ViewerRuntime({
       const maxZ = Math.max(...points.map(point => point.z));
       try {
         handleCreateSketchPrism(maxX - minX, maxZ - minZ, sketchDrawHeight,
-          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", points);
+          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", points, sketchDrawOffset);
       } catch (error) {
         setInteractionNotice(error instanceof Error ? error.message : "多边形轮廓无效。");
       }
       setSketchDrawActive(false);
     },
-    [handleCreateSketchPrism, sketchDrawHeight],
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
   );
 
   const handleCreateSlPrim = useCallback(
@@ -6934,12 +6943,14 @@ export function ViewerRuntime({
             onSurfaceSnap={handleSurfaceSnap}
             landImpactReport={sceneLandImpact}
             onCreateLightObject={handleCreateLightObject}
-            onCreateSketchPrism={creatorModeActive ? handleCreateSketchPrism : undefined}
+            onCreateSketchPrism={creatorModeActive ? ((width, depth, height, offset) => handleCreateSketchPrism(width, depth, height, undefined, undefined, "rectangle", undefined, offset)) : undefined}
             sketchDrawActive={sketchDrawActive}
             sketchShape={sketchDrawShape}
             onSketchShapeChange={creatorModeActive ? setSketchDrawShape : undefined}
             onToggleSketchDraw={creatorModeActive ? () => setSketchDrawActive((active) => !active) : undefined}
             onSketchHeightChange={creatorModeActive ? setSketchDrawHeight : undefined}
+            sketchOffset={sketchDrawOffset}
+            onSketchOffsetChange={creatorModeActive ? setSketchDrawOffset : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
