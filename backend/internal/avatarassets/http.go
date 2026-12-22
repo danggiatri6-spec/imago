@@ -154,7 +154,7 @@ func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 func validType(t string) bool { switch t { case "avatar","shape","skin","clothing","accessory","texture": return true }; return false }
 func allowedFormat(t,f string)(string,bool) {
 	switch t {
-	case "avatar": if f=="vrm" { return "model/vrm",true }; if f=="glb" { return "model/gltf-binary",true }
+	case "avatar": if f=="vrm" { return "model/vrm",true }
 	case "shape": if f=="glb" { return "model/gltf-binary",true }; if f=="obj" { return "text/plain; charset=utf-8",true }; if f=="dae" { return "application/xml",true }
 	case "skin": if f=="imskin" { return "application/vnd.imago.skin+zip",true }
 	case "clothing","accessory": if f=="glb" { return "model/gltf-binary",true }; if f=="vrm" { return "model/vrm",true }
