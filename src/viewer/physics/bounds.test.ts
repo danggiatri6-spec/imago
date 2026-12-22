@@ -16,6 +16,7 @@ const TEST_PRIMITIVES: ScenePrimitiveSpec[] = [{
   scale: { x: 1.5, y: 3, z: 1.5 },
   color: "#ffffff",
   label: "Test block",
+  interactionPrompt: "Inspect test block",
   interactionRadius: 4.5,
 }];
 
