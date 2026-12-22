@@ -1083,7 +1083,7 @@ export function CameraCapturePanel({
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 50,
+        zIndex: "var(--z-popover)" as unknown as number,
         background: "rgba(9, 13, 18, 0.88)",
         backdropFilter: "blur(12px)",
         display: "flex",

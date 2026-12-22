@@ -68,6 +68,18 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
     return () => window.removeEventListener("imago-language-change", sync);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   const [isDragging, setIsDragging] = useState(false);
   const [ingestedFiles, setIngestedFiles] = useState<IngestedFileEntry[]>([]);
   const [inspection, setInspection] = useState<FolderInspectionResult | null>(null);
@@ -465,7 +477,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 9990,
+        zIndex: "var(--z-modal)" as unknown as number,
         background: "rgba(0, 0, 0, 0.82)",
         backdropFilter: "blur(10px)",
         display: "flex",
@@ -484,8 +496,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
           width: "min(1020px, 100%)",
           maxHeight: "92vh",
           overflowY: "auto",
-          background: "#09090b",
-          border: "1px solid #27272a",
+          background: "#0c1020",
+          border: "1px solid rgba(124, 108, 255, 0.22)",
           borderRadius: 12,
           boxShadow: "0 24px 80px rgba(0, 0, 0, 0.85)",
           display: "flex",
@@ -499,12 +511,12 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
             alignItems: "center",
             justifyContent: "space-between",
             padding: "16px 20px",
-            borderBottom: "1px solid #27272a",
+            borderBottom: "1px solid rgba(124, 108, 255, 0.22)",
           }}
         >
           <div>
             <div style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "#a1a1aa" }}>
-              CLIENT-SIDE WORKER COMPRESSION · ZERO SERVER GPU
+              {L("本地浏览器算力压缩 · 无需服务器 GPU", "Client-side compression · zero server GPU")}
             </div>
             <h2 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 600, color: "#ffffff" }}>
               {L("上传展品 · 本地算力压缩导入与多格式导出", "Upload Exhibit · Local Compression & Multi-Format Export")}
@@ -514,9 +526,9 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
             type="button"
             onClick={onClose}
             style={{
-              background: "#18181b",
+              background: "#171b33",
               color: "#ffffff",
-              border: "1px solid #3f3f46",
+              border: "1px solid rgba(148, 163, 184, 0.38)",
               borderRadius: 8,
               width: 34,
               height: 34,
@@ -542,7 +554,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
               style={{
-                border: isDragging ? "1.5px solid #ffffff" : "1.5px dashed #3f3f46",
+                border: isDragging ? "1.5px solid #38bdf8" : "1.5px dashed rgba(124, 108, 255, 0.45)",
                 background: isDragging ? "#18181b" : "#111113",
                 borderRadius: 10,
                 padding: "20px 16px",
@@ -553,12 +565,20 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
               <div style={{ fontSize: 13, fontWeight: 600, color: "#ffffff" }}>
                 {L("拖拽模型文件夹或 .zip 压缩包到此处", "Drop a model folder, .zip archive, or 3D file here")}
               </div>
-              <div style={{ fontSize: 12, color: "#a1a1aa", marginTop: 6 }}>
-                {L(
-                  "支持 .dae / .obj(+mtl) / .fbx / .glb / .gltf / .stl / .ply / .zip · 贴图自动压缩为 <=1024px WebP",
-                  "Supports .dae / .obj(+mtl) / .fbx / .glb / .gltf / .stl / .ply / .zip · Textures auto-compressed to <=1024px WebP",
-                )}
+              <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 6 }}>
+                {L("拖入模型文件夹、压缩包或单个 3D 文件即可在本地完成压缩与预览。", "Drop a folder, archive, or single 3D file to compress and preview locally.")}
               </div>
+              <details style={{ marginTop: 8, textAlign: "left", display: "inline-block", maxWidth: "100%" }}>
+                <summary style={{ cursor: "pointer", fontSize: 11, color: "#c4b5fd" }}>
+                  {L("支持格式与说明（点开查看）", "Supported formats & notes")}
+                </summary>
+                <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 6, lineHeight: 1.55 }}>
+                  {L(
+                    "支持 .dae / .obj(+mtl) / .fbx / .glb / .gltf / .stl / .ply / .zip · 贴图自动压缩为 <=1024px WebP · 全部转换在浏览器本地完成，不上传原始文件。",
+                    "Supports .dae / .obj(+mtl) / .fbx / .glb / .gltf / .stl / .ply / .zip · textures auto-compressed to <=1024px WebP · conversion runs locally in your browser.",
+                  )}
+                </div>
+              </details>
               <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                 <button
                   type="button"
@@ -566,9 +586,9 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                   style={{
                     padding: "7px 14px",
                     borderRadius: 7,
-                    border: "1px solid #ffffff",
-                    background: "#ffffff",
-                    color: "#09090b",
+                    border: "1px solid rgba(124, 108, 255, 0.75)",
+                    background: "linear-gradient(135deg, #7c6cff, #38bdf8)",
+                    color: "#ffffff",
                     fontSize: 12,
                     fontWeight: 600,
                     cursor: "pointer",
@@ -582,8 +602,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                   style={{
                     padding: "7px 14px",
                     borderRadius: 7,
-                    border: "1px solid #3f3f46",
-                    background: "#18181b",
+                    border: "1px solid rgba(148, 163, 184, 0.38)",
+                    background: "#171b33",
                     color: "#ffffff",
                     fontSize: 12,
                     fontWeight: 600,
@@ -599,6 +619,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                 multiple
                 // @ts-expect-error webkitdirectory is standard in Chromium/Safari/Firefox
                 webkitdirectory=""
+                aria-label={L("选择模型文件夹", "Select model folder")}
                 style={{ display: "none" }}
                 onChange={handleFileOrFolderInput}
               />
@@ -606,6 +627,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                 ref={fileOrZipInputRef}
                 type="file"
                 accept=".zip,.dae,.obj,.fbx,.glb,.gltf,.stl,.ply"
+                aria-label={L("选择 .zip 或单个 3D 模型文件", "Select .zip or a single 3D model file")}
                 style={{ display: "none" }}
                 onChange={handleFileOrFolderInput}
               />
@@ -658,9 +680,9 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                     width: "100%",
                     padding: "8px 10px",
                     borderRadius: 8,
-                    background: "#18181b",
+                    background: "#171b33",
                     color: "#ffffff",
-                    border: "1px solid #3f3f46",
+                    border: "1px solid rgba(148, 163, 184, 0.38)",
                     fontSize: 13,
                   }}
                 >
@@ -677,7 +699,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
             {inspection && inspection.missingTextures.length > 0 && (
               <div
                 style={{
-                  background: "#18181b",
+                  background: "#171b33",
                   border: "1px solid #f59e0b",
                   borderRadius: 8,
                   padding: "10px 12px",
@@ -698,19 +720,19 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
 
             {/* Progress / Stats */}
             {converting && (
-              <div style={{ background: "#18181b", border: "1px solid #27272a", borderRadius: 8, padding: 12 }}>
+              <div style={{ background: "#171b33", border: "1px solid rgba(124, 108, 255, 0.22)", borderRadius: 8, padding: 12 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
                   <span>{progressStage}</span>
                   <span>{progressPercent}%</span>
                 </div>
                 <div style={{ height: 4, background: "#27272a", borderRadius: 999, overflow: "hidden" }}>
-                  <div style={{ width: `${progressPercent}%`, height: "100%", background: "#ffffff", transition: "width 160ms ease" }} />
+                  <div style={{ width: `${progressPercent}%`, height: "100%", background: "linear-gradient(135deg, #7c6cff, #38bdf8)", transition: "width 160ms ease" }} />
                 </div>
               </div>
             )}
 
             {convertError && (
-              <div style={{ background: "#18181b", border: "1px solid #ef4444", borderRadius: 8, padding: 10, fontSize: 12, color: "#fca5a5" }}>
+              <div style={{ background: "#171b33", border: "1px solid #ef4444", borderRadius: 8, padding: 10, fontSize: 12, color: "#fca5a5" }}>
                 {convertError}
               </div>
             )}
@@ -718,8 +740,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
             {converted && (
               <div
                 style={{
-                  background: "#111113",
-                  border: "1px solid #27272a",
+                  background: "#121629",
+                  border: "1px solid rgba(124, 108, 255, 0.22)",
                   borderRadius: 8,
                   padding: "10px 12px",
                   fontSize: 12,
@@ -737,7 +759,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
             )}
 
             {converted?.stats.warning && (
-              <div style={{ background: "#18181b", border: "1px solid #f59e0b", borderRadius: 8, padding: 10, fontSize: 12, color: "#fbbf24" }}>
+              <div style={{ background: "#171b33", border: "1px solid #f59e0b", borderRadius: 8, padding: 10, fontSize: 12, color: "#fbbf24" }}>
                 {converted.stats.warning}
               </div>
             )}
@@ -753,8 +775,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                   style={{
                     padding: "9px 11px",
                     borderRadius: 8,
-                    background: "#18181b",
-                    border: "1px solid #27272a",
+                    background: "#171b33",
+                    border: "1px solid rgba(124, 108, 255, 0.22)",
                     color: "#ffffff",
                     fontSize: 13,
                   }}
@@ -767,8 +789,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                   style={{
                     padding: "9px 11px",
                     borderRadius: 8,
-                    background: "#18181b",
-                    border: "1px solid #27272a",
+                    background: "#171b33",
+                    border: "1px solid rgba(124, 108, 255, 0.22)",
                     color: "#ffffff",
                     fontSize: 13,
                   }}
@@ -781,8 +803,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                   style={{
                     padding: "9px 11px",
                     borderRadius: 8,
-                    background: "#18181b",
-                    border: "1px solid #27272a",
+                    background: "#171b33",
+                    border: "1px solid rgba(124, 108, 255, 0.22)",
                     color: "#ffffff",
                     fontSize: 13,
                   }}
@@ -801,9 +823,9 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                     flex: 1,
                     padding: "10px 14px",
                     borderRadius: 8,
-                    border: "1px solid #ffffff",
-                    background: "#ffffff",
-                    color: "#09090b",
+                    border: "1px solid rgba(124, 108, 255, 0.75)",
+                    background: "linear-gradient(135deg, #7c6cff, #38bdf8)",
+                    color: "#ffffff",
                     fontWeight: 700,
                     fontSize: 13,
                     cursor: uploading ? "wait" : "pointer",
@@ -827,8 +849,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                     style={{
                       padding: "10px 14px",
                       borderRadius: 8,
-                      border: "1px solid #3f3f46",
-                      background: "#18181b",
+                      border: "1px solid rgba(148, 163, 184, 0.38)",
+                      background: "#171b33",
                       color: "#ffffff",
                       fontWeight: 600,
                       fontSize: 13,
@@ -842,13 +864,13 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
             )}
 
             {uploadError && (
-              <div style={{ background: "#18181b", border: "1px solid #ef4444", borderRadius: 8, padding: 10, fontSize: 12, color: "#fca5a5" }}>
+              <div style={{ background: "#171b33", border: "1px solid #ef4444", borderRadius: 8, padding: 10, fontSize: 12, color: "#fca5a5" }}>
                 {uploadError}
               </div>
             )}
 
             {uploadResult && (
-              <div style={{ background: "#18181b", border: "1px solid #ffffff", borderRadius: 8, padding: 12, fontSize: 12 }}>
+              <div style={{ background: "#171b33", border: "1px solid rgba(124, 108, 255, 0.75)", borderRadius: 8, padding: 12, fontSize: 12 }}>
                 <div style={{ fontWeight: 600, color: "#ffffff", marginBottom: 4 }}>
                   {copiedLink ? L("直达链接已复制到剪贴板：", "Direct link copied to clipboard:") : L("直达链接：", "Direct link:")}
                 </div>
@@ -869,7 +891,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                   height: 340,
                   borderRadius: 10,
                   overflow: "hidden",
-                  border: "1px solid #27272a",
+                  border: "1px solid rgba(124, 108, 255, 0.22)",
                   background: "#141416",
                 }}
               />
@@ -889,7 +911,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                       cursor: "pointer",
                       background: envPreset === preset.id ? "#ffffff" : "#18181b",
                       color: envPreset === preset.id ? "#09090b" : "#d4d4d8",
-                      border: "1px solid #27272a",
+                      border: "1px solid rgba(124, 108, 255, 0.22)",
                     }}
                   >
                     {isEn ? preset.labelEn : preset.labelZh}
@@ -910,7 +932,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                     cursor: "pointer",
                     background: scaleRefVisible ? "#ffffff" : "#18181b",
                     color: scaleRefVisible ? "#09090b" : "#d4d4d8",
-                    border: "1px solid #3f3f46",
+                    border: "1px solid rgba(148, 163, 184, 0.38)",
                   }}
                 >
                   {L("1.8m 人形比例尺", "1.8m Scale Ref")}: {scaleRefVisible ? "ON" : "OFF"}
@@ -927,7 +949,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                       cursor: "pointer",
                       background: forestMode ? "#ffffff" : "#18181b",
                       color: forestMode ? "#09090b" : "#d4d4d8",
-                      border: "1px solid #3f3f46",
+                      border: "1px solid rgba(148, 163, 184, 0.38)",
                     }}
                   >
                     {forestMode ? L("当前：一键成林 (48棵)", "Mode: Forest (48 Trees)") : L("切换：一键成林", "Toggle: Forest Mode")}
@@ -938,8 +960,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
               {/* Client-Side Multi-Format Export Bar */}
               <div
                 style={{
-                  background: "#111113",
-                  border: "1px solid #27272a",
+                  background: "#121629",
+                  border: "1px solid rgba(124, 108, 255, 0.22)",
                   borderRadius: 8,
                   padding: "10px 12px",
                   display: "flex",
@@ -973,7 +995,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                         cursor: exportBusy ? "wait" : "pointer",
                         background: exportBusy === btn.id ? "#ffffff" : "#18181b",
                         color: exportBusy === btn.id ? "#09090b" : "#f4f4f5",
-                        border: "1px solid #3f3f46",
+                        border: "1px solid rgba(148, 163, 184, 0.38)",
                       }}
                     >
                       {exportBusy === btn.id ? L("处理中...", "Working...") : btn.label}

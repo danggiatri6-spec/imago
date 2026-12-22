@@ -409,7 +409,7 @@ export function SlCameraController({
         inputRef.current.sprint = persistentRunRef.current;
         return;
       }
-      if (event.code === "Home" && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+      if (event.code === "KeyF" && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
         event.preventDefault();
         const nextFly = !(mobileInputRef?.current.flying ?? desktopFlyingRef.current);
         desktopFlyingRef.current = nextFly;
@@ -437,7 +437,7 @@ export function SlCameraController({
         return;
       }
 
-      if (event.code === "KeyM" && !event.ctrlKey && !event.metaKey) {
+      if (event.code === "KeyM" && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
         event.preventDefault();
         onChangeCameraModeRef.current(mode === "mouselook" ? "follow" : "mouselook");
         return;
@@ -485,14 +485,6 @@ export function SlCameraController({
         return;
       }
 
-      if (event.code === "KeyF" && mode !== "flycam" && !event.repeat) {
-        const nextFly = !(mobileInputRef?.current.flying ?? desktopFlyingRef.current);
-        desktopFlyingRef.current = nextFly;
-        if (mobileInputRef?.current) {
-          mobileInputRef.current.flying = nextFly;
-        }
-        return;
-      }
       if (event.code === "KeyQ" || event.code === "Space") {
         if (event.code === "Space") {
           event.preventDefault();

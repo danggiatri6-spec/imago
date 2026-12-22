@@ -110,7 +110,7 @@ export function parseZipCentralDirectory(bytes: Uint8Array): ZipCentralEntry[] {
   return entries;
 }
 
-async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
+async function inflateRaw(compressed: Uint8Array, maxOutputBytes: number): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined") {
     throw new Error("当前浏览器不支持原生 deflate-raw 解压，请升级浏览器或直接拖入文件夹。");
   }
@@ -118,10 +118,43 @@ async function inflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
   const writer = ds.writable.getWriter();
   const copy = new Uint8Array(compressed.byteLength);
   copy.set(compressed);
-  void writer.write(copy);
-  void writer.close();
-  const outBuf = await new Response(ds.readable).arrayBuffer();
-  return new Uint8Array(outBuf);
+  // Attach handlers so a stream error (including our abort below) never becomes
+  // an unhandled rejection on the writer promises.
+  const writePromise = writer.write(copy);
+  const closePromise = writer.close();
+  writePromise.catch(() => undefined);
+  closePromise.catch(() => undefined);
+
+  const reader = ds.readable.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxOutputBytes) {
+        throw new Error(
+          `ZIP 解压后体积超过安全上限（${Math.round(maxOutputBytes / (1024 * 1024))} MB），已拦截以防浏览器内存溢出。`,
+        );
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 /**
@@ -173,6 +206,7 @@ export async function readZipFileToEntries(
   }
 
   const results: IngestedFileEntry[] = [];
+  let extractedBytes = 0;
 
   for (const { entry, cleanPath } of validEntries) {
     const lhOffset = entry.localHeaderOffset;
@@ -188,14 +222,29 @@ export async function readZipFileToEntries(
     const payload = bytes.subarray(dataStart, dataEnd);
     let fileBytes: Uint8Array;
 
+    const remainingBudget = maxUncompressedBytes - extractedBytes;
+    if (remainingBudget <= 0) {
+      throw new Error(
+        `ZIP 解压后体积超过安全上限（${Math.round(maxUncompressedBytes / (1024 * 1024))} MB），已拦截以防浏览器内存溢出。`,
+      );
+    }
+
     if (entry.compressionMethod === 0) {
+      if (payload.byteLength > remainingBudget) {
+        throw new Error(
+          `ZIP 解压后体积超过安全上限（${Math.round(maxUncompressedBytes / (1024 * 1024))} MB），已拦截以防浏览器内存溢出。`,
+        );
+      }
       fileBytes = payload.slice();
     } else if (entry.compressionMethod === 8) {
-      fileBytes = await inflateRaw(payload);
+      // Count actual decompressed bytes while streaming instead of trusting the
+      // central-directory uncompressedSize field, which a malicious archive can forge.
+      fileBytes = await inflateRaw(payload, remainingBudget);
     } else {
       // Unsupported compression method (e.g. Deflate64 / LZMA); skip safely
       continue;
     }
+    extractedBytes += fileBytes.byteLength;
 
     const parts = cleanPath.split("/");
     const name = parts[parts.length - 1] || cleanPath;

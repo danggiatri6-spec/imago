@@ -39,9 +39,9 @@ const PRESET_OPTIONS: Array<{ value: CustomSimScenePreset; label: string }> = [
   { value: "default", label: "标准展厅 / 景观模板" },
   { value: "ponlai", label: "蓬莱风动竹林与碧海" },
   { value: "ultrawater", label: "Ultra-Water 4级联海洋" },
-  { value: "skybox-golden", label: "日落云海 Skybox" },
-  { value: "skybox-aurora", label: "极光银河 Skybox" },
-  { value: "skybox-cloud", label: "晴空云庭 Skybox" },
+  { value: "skybox-golden", label: "日落云海天空盒" },
+  { value: "skybox-aurora", label: "极光银河天空盒" },
+  { value: "skybox-cloud", label: "晴空云庭天空盒" },
 ];
 
 export function CreateSceneModal({
@@ -138,7 +138,7 @@ export function CreateSceneModal({
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 1300,
+        zIndex: "var(--z-modal)" as unknown as number,
         background: "rgba(9, 10, 20, 0.72)",
         backdropFilter: "blur(6px)",
         display: "flex",
@@ -222,7 +222,7 @@ export function CreateSceneModal({
                   if (scenePreset.startsWith("skybox-")) setScenePreset("default");
                 }}
               >
-                地面 Sim
+                地面场景
               </button>
               <button
                 type="button"
@@ -234,7 +234,7 @@ export function CreateSceneModal({
                   if (!scenePreset.startsWith("skybox-")) setScenePreset("skybox-golden");
                 }}
               >
-                空中 Skybox
+                空中天空盒
               </button>
             </div>
           </div>

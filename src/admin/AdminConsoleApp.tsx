@@ -20,13 +20,17 @@ import {
   exportAccountAndWorldBackupJson,
   importAccountAndWorldBackupJson,
   loadRegisteredAccounts,
-  loginLocalAccount,
-  logoutLocalAccount,
-  registerLocalAccount,
-  updateLocalAccountRole,
   type RegisteredAccountRecord,
 } from "../services/localAuthStore";
-import { isAdminRole, isSuperAdminRole, loadTrustedSession, type TrustedSessionUser } from "../services/platformSession";
+import {
+  fetchAdminUsers,
+  fetchCurrentUser,
+  loginAccount,
+  logoutAccount,
+  updateAdminUser,
+  type AdminUserSummary,
+} from "../services/worldApi";
+import { isAdminRole, isSuperAdminRole, type TrustedSessionUser } from "../services/platformSession";
 import {
   hydrateVaultFromIndexedDb,
   hydrateVaultSyncFromWindowName,
@@ -40,25 +44,71 @@ import { t } from "../i18n";
 
 type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
 
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\/+$/, "");
+const API_CONFIGURED = API_BASE.length > 0;
+// The client-side account store is a local prototype. It must never ship as a
+// usable admin authentication path: without a configured API the console is
+// disabled unless the build explicitly opts in (local development only).
+const LOCAL_ADMIN_ENABLED =
+  (import.meta.env.VITE_ENABLE_LOCAL_ADMIN as string | undefined) === "true";
+
+/**
+ * Entry point: refuses to render the console when neither a backend session
+ * source nor an explicit local-development opt-in is available.
+ */
 export function AdminConsoleApp() {
-  const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(() => {
-    hydrateVaultSyncFromWindowName();
-    const s = loadTrustedSession();
-    return s && isAdminRole(s.role) ? s : null;
-  });
-  const [accounts, setAccounts] = useState<RegisteredAccountRecord[]>(() => loadRegisteredAccounts());
+  if (!API_CONFIGURED && !LOCAL_ADMIN_ENABLED) {
+    return (
+      <div style={{ padding: 32, color: "#e2e8f0", background: "#0b1020", minHeight: "100vh", fontSize: 14, lineHeight: 1.7 }}>
+        <h1 style={{ fontSize: 20, marginBottom: 12 }}>管理控制台未启用</h1>
+        <p>
+          本页面需要配置 <code>VITE_API_BASE_URL</code> 并通过服务端会话（<code>/api/auth/me</code> +
+          <code>/api/admin/*</code>）登录管理员账号。
+        </p>
+        <p>
+          客户端本地账号存储属于开发期原型，已在生产构建中停用。如需本地调试，请使用
+          <code>VITE_ENABLE_LOCAL_ADMIN=true</code> 重新构建。
+        </p>
+      </div>
+    );
+  }
+  return <AdminConsoleInner />;
+}
+
+function backendUserToAccount(user: AdminUserSummary): RegisteredAccountRecord {
+  const role =
+    user.accountRole === "admin" ? "admin" : user.accountRole === "creator" ? "creator" : "member";
+  return {
+    userId: user.id,
+    username: user.displayName,
+    email: user.email,
+    handle: `@${(user.displayName || user.email.split("@")[0] || "user").replace(/\s+/g, "")}`,
+    displayName: user.displayName,
+    role,
+    passwordHash: "",
+    createdAtIso: user.createdAt,
+  };
+}
+
+function AdminConsoleInner() {
+  // Never trust localStorage for admin identity. When the API is configured,
+  // the server session (/api/auth/me) is the only authentication source.
+  const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
+  const [serverUsers, setServerUsers] = useState<AdminUserSummary[]>([]);
+  const [accounts, setAccounts] = useState<RegisteredAccountRecord[]>(() =>
+    API_CONFIGURED ? [] : loadRegisteredAccounts(),
+  );
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => loadCustomSims());
   const [activeTab, setActiveTab] = useState<AdminTab>("sims");
 
   // Auth form state
-  const hasAnyAdmin = accounts.some((a) => isAdminRole(a.role));
-  const [authMode, setAuthMode] = useState<"login" | "init-admin" | "reset-password">(hasAnyAdmin ? "login" : "init-admin");
+  const [authMode, setAuthMode] = useState<"login" | "reset-password">("login");
   const [identifier, setIdentifier] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [resetLoading, setResetLoading] = useState(false);
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [deleteTargetSim, setDeleteTargetSim] = useState<CustomSimRecord | null>(null);
@@ -95,58 +145,106 @@ export function AdminConsoleApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
-  const refreshAll = () => {
-    setAccounts(loadRegisteredAccounts());
+  const refreshAll = async () => {
     setCustomSims(loadCustomSims());
-    const s = loadTrustedSession();
-    setAdminUser(s && isAdminRole(s.role) ? s : null);
+    if (API_CONFIGURED) {
+      try {
+        const me = await fetchCurrentUser();
+        if (me.role === "admin") {
+          setAdminUser({
+            userId: me.id,
+            handle: `@${(me.displayName || me.email.split("@")[0] || "admin").replace(/\s+/g, "")}`,
+            displayName: me.displayName,
+            role: "admin",
+            friendIds: [],
+            authenticatedAtIso: new Date().toISOString(),
+          });
+          const users = await fetchAdminUsers();
+          setServerUsers(users);
+          setAccounts(users.map(backendUserToAccount));
+        } else {
+          setAdminUser(null);
+          setServerUsers([]);
+          setAccounts([]);
+        }
+      } catch {
+        setAdminUser(null);
+        setServerUsers([]);
+        setAccounts([]);
+      }
+      return;
+    }
+    setAccounts(loadRegisteredAccounts());
   };
 
   useEffect(() => {
-    let alive = true;
-    void hydrateVaultFromIndexedDb().then((count) => {
-      if (!alive || count <= 0) return;
-      refreshAll();
-    });
-    return () => {
-      alive = false;
-    };
+    if (!API_CONFIGURED) {
+      hydrateVaultSyncFromWindowName();
+      let alive = true;
+      void hydrateVaultFromIndexedDb().then((count) => {
+        if (!alive || count <= 0) return;
+        setAccounts(loadRegisteredAccounts());
+      });
+      return () => {
+        alive = false;
+      };
+    }
+    void refreshAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleAdminLogin = () => {
+  const handleAdminLogin = async () => {
     setAuthError(null);
-    const res = loginLocalAccount(identifier, password);
-    if (!res.ok || !res.user) {
-      setAuthError(res.error ?? "登录失败");
+    if (!API_CONFIGURED) {
+      setAuthError("未配置 VITE_API_BASE_URL：管理员登录已禁用。可在下方进入仅限本机浏览器的演示模式。");
       return;
     }
-    if (!isAdminRole(res.user.role)) {
-      logoutLocalAccount();
-      setAuthError("权限不足：该账号不是系统管理员，无法进入管理后台。");
-      return;
+    try {
+      const user = await loginAccount(identifier.trim(), password);
+      if (user.role !== "admin") {
+        await logoutAccount().catch(() => undefined);
+        setAuthError("权限不足：该账号不是系统管理员，无法进入管理后台。");
+        return;
+      }
+      setAdminUser({
+        userId: user.id,
+        handle: `@${(user.displayName || user.email.split("@")[0] || "admin").replace(/\s+/g, "")}`,
+        displayName: user.displayName,
+        role: "admin",
+        friendIds: [],
+        authenticatedAtIso: new Date().toISOString(),
+      });
+      setPassword("");
+      await refreshAll();
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "登录失败");
     }
-    setAdminUser(res.user);
-    setPassword("");
-    refreshAll();
   };
 
-  const handleInitAdmin = () => {
-    setAuthError(null);
-    const res = registerLocalAccount({
-      username: identifier,
-      password,
-      confirmPassword,
-      role: accounts.some((a) => a.role === "super_admin") ? "admin" : "super_admin",
+  const handleEnterDemoMode = () => {
+    if (API_CONFIGURED) return;
+    hydrateVaultSyncFromWindowName();
+    setAccounts(loadRegisteredAccounts());
+    setDemoMode(true);
+    setAdminUser({
+      userId: "local-demo-admin",
+      handle: "@local_demo",
+      displayName: "本地演示管理员",
+      role: "admin",
+      friendIds: [],
+      authenticatedAtIso: new Date().toISOString(),
     });
-    if (!res.ok || !res.user) {
-      setAuthError(res.error ?? "创建管理员失败");
-      return;
+    setNotice("⚠️ 当前为本地演示模式：数据仅保存在此浏览器，不代表真实服务器权限。");
+  };
+
+  const handleAdminLogout = async () => {
+    if (API_CONFIGURED) {
+      await logoutAccount().catch(() => undefined);
     }
-    setAdminUser(res.user);
-    setPassword("");
-    setConfirmPassword("");
-    refreshAll();
-    setNotice(`✅ 已初始化${res.user.role === "super_admin" ? "超级管理员 (Super Admin)" : "系统管理员"}账号「${res.user.displayName}」`);
+    setAdminUser(null);
+    setDemoMode(false);
+    setServerUsers([]);
+    setAccounts(API_CONFIGURED ? [] : loadRegisteredAccounts());
   };
 
   const handleCreateSim = () => {
@@ -250,7 +348,7 @@ export function AdminConsoleApp() {
                 ☰
               </button>
             )}
-            <InRealmLogo size={28} tone="light" subtitle="ADMIN CONSOLE" />
+            <InRealmLogo size={28} tone="light" subtitle={t("ADMIN CONSOLE")} />
           </div>
           {adminUser && (
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -281,8 +379,7 @@ export function AdminConsoleApp() {
                   cursor: "pointer",
                 }}
                 onClick={() => {
-                  logoutLocalAccount();
-                  setAdminUser(null);
+                  void handleAdminLogout();
                 }}
               >
                 {t("退出管理台")}
@@ -394,6 +491,24 @@ export function AdminConsoleApp() {
           </div>
         )}
 
+        {adminUser && demoMode && (
+          <div
+            role="status"
+            style={{
+              marginBottom: 18,
+              padding: "10px 14px",
+              borderRadius: 10,
+              background: "#fef3c7",
+              border: "1px solid #f59e0b",
+              color: "#92400e",
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
+            ⚠️ 本地演示模式：所有数据仅保存在当前浏览器，不代表真实服务器权限。线上管理请配置 VITE_API_BASE_URL 并使用后端管理员账号登录。
+          </div>
+        )}
+
         {!adminUser ? (
           <section
             style={{
@@ -407,10 +522,10 @@ export function AdminConsoleApp() {
             }}
           >
             <h2 style={{ margin: "0 0 6px", fontSize: 18, color: "#0f172a" }}>
-              {authMode === "login" ? t("系统管理员登录") : t("初始化系统管理员")}
+              {authMode === "login" ? t("系统管理员登录") : t("邮箱重置密码")}
             </h2>
             <p style={{ margin: "0 0 16px", fontSize: 12, color: "#94a3b8", lineHeight: 1.5 }}>
-              此管理页与玩家入口完全物理隔离，仅允许具备 <strong>admin</strong> 权限的系统管理员登录操作 Sim 与账号权限。
+              管理台使用 Imago 后端 <code>/api/auth/*</code> 会话登录，并根据服务端 <strong>effectiveRole</strong> 判定管理员权限，不再信任浏览器本地身份。
             </p>
 
             <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
@@ -424,18 +539,6 @@ export function AdminConsoleApp() {
                 }}
               >
                 {t("管理员登录")}
-              </button>
-              <button
-                type="button"
-                className={authMode === "init-admin" ? "primary" : "filter"}
-                style={{ flex: 1, fontSize: 12 }}
-                onClick={() => {
-                  setAuthError(null);
-                  setResetNotice(null);
-                  setAuthMode("init-admin");
-                }}
-              >
-                {t("创建管理员账号")}
               </button>
               <button
                 type="button"
@@ -454,7 +557,7 @@ export function AdminConsoleApp() {
             {authMode === "reset-password" ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <p style={{ margin: 0, fontSize: 12, color: "#475569", lineHeight: 1.5 }}>
-                  输入管理员 / 超级管理员绑定的注册邮箱，系统将发送一次性密码重置链接（需在 Resend 验证发件域名 <code>inrealm.cc</code> 后可向任意外部邮箱发送）。
+                  输入管理员账号绑定邮箱，系统将发送一次性密码重置链接（1 小时内有效）。重置成功后所有现有会话会被撤销。
                 </p>
                 <input
                   type="email"
@@ -464,7 +567,7 @@ export function AdminConsoleApp() {
                     setAuthError(null);
                     setResetNotice(null);
                   }}
-                  placeholder="管理员绑定邮箱（例如 651213597@qq.com）"
+                  placeholder="管理员绑定邮箱"
                   aria-label="重置密码邮箱"
                   style={{
                     minHeight: 42,
@@ -489,23 +592,22 @@ export function AdminConsoleApp() {
                     setAuthError(null);
                     setResetLoading(true);
                     try {
-                      const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
-                      if (!apiBase) {
-                        setResetNotice("当前为本地模式：请在环境变量配置 VITE_API_BASE_URL 及 Resend 已验证发件域名后发送重置邮件。");
+                      if (!API_CONFIGURED) {
+                        setResetNotice("未配置 VITE_API_BASE_URL，无法连接线上密码重置接口。");
                         return;
                       }
-                      const res = await fetch(`${apiBase}/api/auth/password-reset/request`, {
+                      const res = await fetch(`${API_BASE}/api/auth/password-reset/request`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ email }),
                       });
                       if (res.ok) {
-                        setResetNotice(`已向 ${email} 提交密码重置请求，请查收邮件（如未收到请检查垃圾箱或确认 Resend 发件域名已验证）。`);
+                        setResetNotice(`已提交 ${email} 的密码重置请求。如果该邮箱对应有效账号，将收到重置邮件。`);
                       } else {
-                        setResetNotice(`重置接口暂未启用（HTTP ${res.status}）。请确认后端已部署 /api/auth/password-reset/request 且 Resend 已验证 inrealm.cc 发件域名。`);
+                        setResetNotice(`密码重置请求失败（HTTP ${res.status}）。请检查后端邮件服务（Resend）配置与发件域名。`);
                       }
                     } catch {
-                      setResetNotice("无法连接重置密码接口，请检查网络或 api.inrealm.cc 状态。");
+                      setResetNotice("无法连接密码重置接口，请检查网络或 API 服务状态。");
                     } finally {
                       setResetLoading(false);
                     }
@@ -522,12 +624,13 @@ export function AdminConsoleApp() {
             ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <input
-                type="text"
+                type={API_CONFIGURED ? "email" : "text"}
                 className="auth-input"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="管理员用户名（例如 Admin）"
-                aria-label="管理员用户名"
+                placeholder={API_CONFIGURED ? "管理员邮箱（例如 admin@inrealm.cc）" : "未配置线上 API，请使用本地演示模式"}
+                aria-label="管理员邮箱"
+                autoComplete="username"
               />
               <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 4 }}>
                 <div style={{ display: "flex", gap: 6 }}>
@@ -536,10 +639,11 @@ export function AdminConsoleApp() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && authMode === "login") handleAdminLogin();
+                      if (e.key === "Enter") void handleAdminLogin();
                     }}
-                    placeholder="密码（至少 6 位）"
+                    placeholder="密码（至少 12 位）"
                     aria-label="管理员密码"
+                    autoComplete="current-password"
                     style={{
                       flex: 1,
                       minHeight: 42,
@@ -568,28 +672,15 @@ export function AdminConsoleApp() {
                     {showPassword ? "隐藏" : "显示"}
                   </button>
                 </div>
-                <span style={{ fontSize: 11, color: password.length >= 6 ? "#059669" : "#64748b" }}>
-                  {password.length >= 6 ? "密码长度已符合要求（≥ 6 位）" : `当前 ${password.length} 位，至少需要 6 位`}
+                <span style={{ fontSize: 11, color: password.length >= 12 ? "#059669" : "#64748b" }}>
+                  {password.length >= 12 ? "密码长度已符合要求（≥ 12 位）" : `当前 ${password.length} 位，至少需要 12 位`}
                 </span>
               </div>
-              {authMode === "init-admin" && (
-                <input
-                  type="password"
-                  className="auth-input"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleInitAdmin();
-                  }}
-                  placeholder="确认管理员密码"
-                  aria-label="确认管理员密码"
-                />
-              )}
             </div>
             )}
 
             {authError && (
-              <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "10px 0 0" }}>
+              <p role="alert" style={{ color: "#dc2626", fontSize: 12, margin: "10px 0 0" }}>
                 {authError}
               </p>
             )}
@@ -599,10 +690,27 @@ export function AdminConsoleApp() {
                 type="button"
                 className="primary"
                 style={{ width: "100%", marginTop: 14 }}
-                onClick={authMode === "login" ? handleAdminLogin : handleInitAdmin}
+                onClick={() => void handleAdminLogin()}
+                disabled={!API_CONFIGURED}
               >
-                {authMode === "login" ? "进入系统管理后台" : "初始化并进入管理后台"}
+                {API_CONFIGURED ? "登录系统管理后台" : "管理员登录已禁用（未配置 API）"}
               </button>
+            )}
+
+            {!API_CONFIGURED && (
+              <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px dashed #cbd5e1" }}>
+                <p style={{ margin: "0 0 8px", fontSize: 11, color: "#94a3b8", lineHeight: 1.5 }}>
+                  未配置 <code>VITE_API_BASE_URL</code>。本地演示模式仅操作浏览器本地数据，不提供任何安全边界，且不会授予线上权限。
+                </p>
+                <button
+                  type="button"
+                  className="filter"
+                  style={{ width: "100%", fontSize: 12 }}
+                  onClick={handleEnterDemoMode}
+                >
+                  进入本地演示模式（仅本机数据）
+                </button>
+              </div>
             )}
           </section>
         ) : (
@@ -1139,10 +1247,15 @@ export function AdminConsoleApp() {
               >
                 <h2 style={{ margin: "0 0 12px", fontSize: 16 }}>{t("账号与角色权限管理")}</h2>
                 {accounts.length === 0 ? (
-                  <p style={{ fontSize: 13, color: "#94a3b8" }}>当前本地暂无已注册账号。</p>
+                  <p style={{ fontSize: 13, color: "#94a3b8" }}>
+                    {API_CONFIGURED ? "暂无账号或尚未加载完成。" : "本地演示模式暂无本地账号记录。"}
+                  </p>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {accounts.map((acc) => (
+                    {accounts.map((acc) => {
+                      const remote = serverUsers.find((u) => u.id === acc.userId);
+                      const isRemoteAdmin = remote?.accountRole === "admin";
+                      return (
                       <div
                         key={acc.userId}
                         style={{
@@ -1161,43 +1274,60 @@ export function AdminConsoleApp() {
                           <strong style={{ color: "#f8fafc" }}>{acc.displayName}</strong>
                           <span style={{ marginLeft: 8, fontSize: 12, color: "#94a3b8" }}>
                             {acc.handle} {acc.email ? `· ${acc.email}` : ""}
+                            {remote ? ` · ${remote.accountRole} / ${remote.effectiveRole} / ${remote.accountStatus}` : ""}
                           </span>
                         </div>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          {(["member", "creator", "admin", "super_admin"] as const).map((r) => {
-                            const hasSuper = accounts.some((a) => a.role === "super_admin");
-                            const canAssignSuper = isSuperAdminRole(adminUser.role) || !hasSuper;
-                            const disabled = r === "super_admin" && !canAssignSuper;
-                            return (
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {!API_CONFIGURED ? (
+                            <span style={{ fontSize: 11, color: "#94a3b8" }}>本地演示（只读）</span>
+                          ) : isRemoteAdmin ? (
+                            <span style={{ fontSize: 11, color: "#94a3b8" }}>管理员账号仅由后端 bootstrap 管理</span>
+                          ) : (
+                            <>
+                              {(["creator", "member"] as const).map((r) => {
+                                const active = r === "creator" ? acc.role === "creator" : acc.role === "member";
+                                return (
+                                  <button
+                                    key={r}
+                                    type="button"
+                                    className={active ? "filter active" : "filter"}
+                                    style={{ fontSize: 11, padding: "4px 8px" }}
+                                    onClick={() => {
+                                      const remoteRole = r === "creator" ? "creator" : "player";
+                                      void updateAdminUser(acc.userId, { role: remoteRole })
+                                        .then(() => refreshAll())
+                                        .then(() => setNotice(`已将「${acc.displayName}」的角色更新为 ${r}`))
+                                        .catch((error: unknown) =>
+                                          setNotice(`❌ 角色更新失败：${error instanceof Error ? error.message : "未知错误"}`),
+                                        );
+                                    }}
+                                  >
+                                    {r === "creator" ? "✨ 创作者" : "🧭 探索者"}
+                                  </button>
+                                );
+                              })}
                               <button
-                                key={r}
                                 type="button"
-                                disabled={disabled}
-                                className={acc.role === r ? "filter active" : "filter"}
-                                style={{ fontSize: 11, padding: "4px 8px", opacity: disabled ? 0.45 : 1 }}
+                                className="filter"
+                                style={{ fontSize: 11, padding: "4px 8px" }}
                                 onClick={() => {
-                                  const nextAccounts = updateLocalAccountRole(acc.userId, r);
-                                  setAccounts(nextAccounts);
-                                  if (acc.userId === adminUser.userId) {
-                                    const refreshed = loadTrustedSession();
-                                    setAdminUser(refreshed && isAdminRole(refreshed.role) ? refreshed : null);
-                                  }
-                                  setNotice(`已将「${acc.displayName}」的角色更新为 ${r}`);
+                                  const nextStatus = remote?.accountStatus === "active" ? "suspended" : "active";
+                                  void updateAdminUser(acc.userId, { status: nextStatus })
+                                    .then(() => refreshAll())
+                                    .then(() => setNotice(`已将「${acc.displayName}」设为 ${nextStatus}`))
+                                    .catch((error: unknown) =>
+                                      setNotice(`❌ 状态更新失败：${error instanceof Error ? error.message : "未知错误"}`),
+                                    );
                                 }}
                               >
-                                {r === "super_admin"
-                                  ? "👑 超级管理员"
-                                  : r === "admin"
-                                    ? "🛡️ 管理员"
-                                    : r === "creator"
-                                      ? "✨ 创作者"
-                                      : "🧭 探索者"}
+                                {remote?.accountStatus === "active" ? "⛔ 冻结账号" : "✅ 恢复账号"}
                               </button>
-                            );
-                          })}
+                            </>
+                          )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -1259,7 +1389,7 @@ export function AdminConsoleApp() {
             alignItems: "center",
             justifyContent: "center",
             padding: 16,
-            zIndex: 1000,
+            zIndex: "var(--z-modal)" as unknown as number,
           }}
         >
           <div

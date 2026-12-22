@@ -13,15 +13,26 @@ export interface PresignRequestPayload {
   hasSceneJson: boolean;
   glbByteLength: number;
   thumbByteLength: number;
+  sceneJsonByteLength?: number;
+}
+
+export interface PresignedUploadTarget {
+  url: string;
+  key: string;
+  contentType: string;
+  contentLength?: number;
+  /** Headers covered by the SigV4 signature; they must be sent verbatim. */
+  headers?: Record<string, string>;
 }
 
 export interface PresignResponsePayload {
   itemId: string;
   publicBaseUrl?: string;
+  signedContentLength?: boolean;
   uploads: {
-    model: { url: string; key: string; contentType: string };
-    thumb: { url: string; key: string; contentType: string };
-    sceneJson?: { url: string; key: string; contentType: string };
+    model: PresignedUploadTarget;
+    thumb: PresignedUploadTarget;
+    sceneJson?: PresignedUploadTarget;
   };
 }
 
@@ -35,6 +46,11 @@ export interface R2UploadResult {
 
 const DEFAULT_PRESIGN_ENDPOINT =
   (import.meta.env?.VITE_R2_PRESIGN_API as string | undefined)?.trim() || "/api/upload/presign";
+
+const API_BASE =
+  ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
+
+const DEFAULT_PRESIGN_TOKEN_ENDPOINT = `${API_BASE}/api/upload/presign-token`;
 
 export const DEFAULT_R2_PUBLIC_BASE =
   ((import.meta.env?.VITE_R2_PUBLIC_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
@@ -58,13 +74,39 @@ export function resolveExhibitAssetUrls(itemId: string, publicBaseUrl = DEFAULT_
   };
 }
 
+async function requestUploadPresignToken(endpoint = DEFAULT_PRESIGN_TOKEN_ENDPOINT): Promise<string> {
+  const resp = await fetch(endpoint, {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  if (!resp.ok) {
+    const detail = await resp.text().catch(() => "");
+    throw new Error(
+      `请先登录 Imago 账号后再上传（上传授权失败 ${resp.status}）${detail ? `: ${detail}` : ""}`,
+    );
+  }
+  const data = (await resp.json()) as { token?: string };
+  if (!data.token) {
+    throw new Error("上传授权响应无效：缺少 token");
+  }
+  return data.token;
+}
+
 export async function requestUploadPresign(
   payload: PresignRequestPayload,
   endpoint = DEFAULT_PRESIGN_ENDPOINT,
+  tokenEndpoint?: string,
 ): Promise<PresignResponsePayload> {
+  const token = await requestUploadPresignToken(
+    tokenEndpoint ?? (endpoint === DEFAULT_PRESIGN_ENDPOINT ? DEFAULT_PRESIGN_TOKEN_ENDPOINT : `${API_BASE}/api/upload/presign-token`),
+  );
   const resp = await fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify(payload),
   });
   if (!resp.ok) {
@@ -74,10 +116,24 @@ export async function requestUploadPresign(
   return (await resp.json()) as PresignResponsePayload;
 }
 
-async function putBlobToPresignedUrl(url: string, blob: Blob, contentType: string): Promise<void> {
-  const resp = await fetch(url, {
+async function putBlobToPresignedUrl(target: PresignedUploadTarget, blob: Blob): Promise<void> {
+  if (typeof target.contentLength === "number" && target.contentLength !== blob.size) {
+    throw new Error(
+      `上传文件大小与授权不一致（授权 ${target.contentLength} 字节，实际 ${blob.size} 字节），请重新发起上传`,
+    );
+  }
+  // Content-Length is a forbidden header for fetch(); the browser sends the
+  // real body length, which the signature already binds. Only send the
+  // headers we are allowed to set explicitly.
+  const headers: Record<string, string> = {};
+  const signed = target.headers ?? { "Content-Type": target.contentType };
+  for (const [name, value] of Object.entries(signed)) {
+    if (name.toLowerCase() === "content-length") continue;
+    headers[name] = value;
+  }
+  const resp = await fetch(target.url, {
     method: "PUT",
-    headers: { "Content-Type": contentType },
+    headers,
     body: blob,
   });
   if (!resp.ok) {
@@ -106,31 +162,20 @@ export async function uploadExhibitToR2(params: {
       hasSceneJson: Boolean(params.sceneJsonBlob),
       glbByteLength: params.glbBlob.size,
       thumbByteLength: params.thumbBlob.size,
+      sceneJsonByteLength: params.sceneJsonBlob ? params.sceneJsonBlob.size : undefined,
     },
     params.presignEndpoint,
   );
 
   params.onProgress?.("Uploading model.glb to R2...", 40);
-  await putBlobToPresignedUrl(
-    presign.uploads.model.url,
-    params.glbBlob,
-    presign.uploads.model.contentType || "model/gltf-binary",
-  );
+  await putBlobToPresignedUrl(presign.uploads.model, params.glbBlob);
 
   params.onProgress?.("Uploading thumb.webp to R2...", 75);
-  await putBlobToPresignedUrl(
-    presign.uploads.thumb.url,
-    params.thumbBlob,
-    presign.uploads.thumb.contentType || "image/webp",
-  );
+  await putBlobToPresignedUrl(presign.uploads.thumb, params.thumbBlob);
 
   if (params.sceneJsonBlob && presign.uploads.sceneJson) {
     params.onProgress?.("Uploading scene.json to R2...", 90);
-    await putBlobToPresignedUrl(
-      presign.uploads.sceneJson.url,
-      params.sceneJsonBlob,
-      presign.uploads.sceneJson.contentType || "application/json",
-    );
+    await putBlobToPresignedUrl(presign.uploads.sceneJson, params.sceneJsonBlob);
   }
 
   params.onProgress?.("Upload complete", 100);

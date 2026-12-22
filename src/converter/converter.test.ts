@@ -194,6 +194,20 @@ map_Bump -bm 0.5 C:\\assets\\Roof_Normal.PNG
         bombBytes.buffer.slice(bombBytes.byteOffset, bombBytes.byteOffset + bombBytes.byteLength),
     } as unknown as File;
     await expect(readZipFileToEntries(bombFile)).rejects.toThrow(/解压后体积超过安全上限/);
+
+    // Forged small uncompressedSize header must still be caught by actual output accounting
+    const forgedBytes = buildStoredZip([
+      { name: "large.obj", content: "v 0 0 0\n".repeat(2048), fakeUncompressedSize: 1 },
+    ]);
+    const forgedFile = {
+      name: "forged.zip",
+      size: forgedBytes.byteLength,
+      arrayBuffer: async () =>
+        forgedBytes.buffer.slice(forgedBytes.byteOffset, forgedBytes.byteOffset + forgedBytes.byteLength),
+    } as unknown as File;
+    await expect(readZipFileToEntries(forgedFile, { maxUncompressedBytes: 1024 })).rejects.toThrow(
+      /解压后体积超过安全上限/,
+    );
   });
 
   it("scales textures >1024px proportionally while leaving smaller textures intact", () => {
