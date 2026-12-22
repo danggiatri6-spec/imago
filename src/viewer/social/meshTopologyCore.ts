@@ -105,3 +105,52 @@ export function findNearestTriangleEdge(
   }
   return nearest;
 }
+
+
+/**
+ * Extrudes one triangle of a persisted SL mesh. The original triangle remains
+ * as the bottom cap; a translated cap and three side quads are appended.
+ * This is intentionally limited to editable slMeshData, not arbitrary GLB assets.
+ */
+export function extrudeMeshTriangle(
+  data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] },
+  faceIndex: number,
+  distance: number,
+): { positions: number[]; indices: number[]; uvs?: number[] } | null {
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || !Number.isFinite(distance) || Math.abs(distance) < 1e-6) return null;
+  if (data.positions.length < 9 || data.positions.length % 3 !== 0 || !data.positions.every(Number.isFinite)) return null;
+  const baseIndices = data.indices ? [...data.indices] : Array.from({ length: data.positions.length / 3 }, (_, i) => i);
+  if (baseIndices.length % 3 !== 0 || baseIndices.some((i) => !Number.isInteger(i) || i < 0 || i >= data.positions.length / 3)) return null;
+  const offset = faceIndex * 3;
+  if (offset + 2 >= baseIndices.length) return null;
+  const ids = [baseIndices[offset]!, baseIndices[offset + 1]!, baseIndices[offset + 2]!];
+  const point = (id: number) => new THREE.Vector3(
+    data.positions[id * 3]!, data.positions[id * 3 + 1]!, data.positions[id * 3 + 2]!,
+  );
+  const [a, b, c] = ids.map(point) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+  if (normal.lengthSq() < 1e-12) return null;
+  normal.normalize().multiplyScalar(distance);
+  const positions = [...data.positions];
+  const topIds = ids.map((id) => {
+    const p = point(id).add(normal);
+    const nextId = positions.length / 3;
+    positions.push(p.x, p.y, p.z);
+    return nextId;
+  }) as [number, number, number];
+  const indices = [...baseIndices, ...topIds];
+  for (let edge = 0; edge < 3; edge++) {
+    const next = (edge + 1) % 3;
+    const bottomA = ids[edge]!;
+    const bottomB = ids[next]!;
+    const topA = topIds[edge]!;
+    const topB = topIds[next]!;
+    indices.push(bottomA, bottomB, topB, bottomA, topB, topA);
+  }
+  let uvs: number[] | undefined;
+  if (data.uvs && data.uvs.length === data.positions.length / 3 * 2) {
+    uvs = [...data.uvs];
+    for (const id of ids) uvs.push(data.uvs[id * 2]!, data.uvs[id * 2 + 1]!);
+  }
+  return { positions, indices, ...(uvs ? { uvs } : {}) };
+}

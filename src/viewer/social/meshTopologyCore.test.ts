@@ -4,6 +4,7 @@ import {
   findNearestTriangleEdge,
   findNearestTriangleVertex,
   getMeshTriangleTopology,
+  extrudeMeshTriangle,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -59,5 +60,34 @@ describe("meshTopologyCore", () => {
     expect(findNearestTriangleVertex(topology, new THREE.Vector3(), -1)).toBeNull();
     expect(findNearestTriangleEdge(topology, new THREE.Vector3(Infinity, 0, 0), 1)).toBeNull();
     geometry.dispose();
+  });
+});
+
+
+describe("extrudeMeshTriangle", () => {
+  it("adds a translated cap and three side quads to an indexed triangle", () => {
+    const result = extrudeMeshTriangle({
+      positions: [0, 0, 0, 2, 0, 0, 0, 0, 2],
+      indices: [0, 1, 2],
+      uvs: [0, 0, 1, 0, 0, 1],
+    }, 0, 1);
+    expect(result).not.toBeNull();
+    expect(result!.positions).toHaveLength(18);
+    expect(result!.indices).toEqual([
+      0, 1, 2, 3, 4, 5,
+      0, 1, 4, 0, 4, 3,
+      1, 2, 5, 1, 5, 4,
+      2, 0, 3, 2, 3, 5,
+    ]);
+    expect(result!.positions.slice(9)).toEqual([0, -1, 0, 2, -1, 0, 0, -1, 2]);
+    expect(result!.uvs).toHaveLength(12);
+  });
+
+  it("supports non-indexed geometry and rejects invalid or degenerate faces", () => {
+    const data = { positions: [0, 0, 0, 1, 0, 0, 0, 0, 1] };
+    expect(extrudeMeshTriangle(data, 0, 0.5)?.indices).toHaveLength(24);
+    expect(extrudeMeshTriangle(data, 1, 0.5)).toBeNull();
+    expect(extrudeMeshTriangle(data, 0, 0)).toBeNull();
+    expect(extrudeMeshTriangle({ positions: [0, 0, 0, 1, 0, 0, 2, 0, 0] }, 0, 1)).toBeNull();
   });
 });
