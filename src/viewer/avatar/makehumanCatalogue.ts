@@ -34,15 +34,6 @@ export function getMakeHumanCategoryDir(category: MakeHumanAssetCategory): strin
   return `${mhBase()}/${category}`;
 }
 
-const CUSTOM_MAKEHUMAN_SKINS = new Map<string, MakeHumanAssetEntry>();
-
-export function registerCustomMakeHumanSkinEntry(entry: MakeHumanAssetEntry): void {
-  if (entry.category === "skins" && entry.id.startsWith("mh-custom-skin-")) CUSTOM_MAKEHUMAN_SKINS.set(entry.id, entry);
-}
-
-export function getCustomMakeHumanSkinEntry(id: string): MakeHumanAssetEntry | undefined {
-  return CUSTOM_MAKEHUMAN_SKINS.get(id);
-}
 
 export const MAKEHUMAN_CATALOGUE: readonly MakeHumanAssetEntry[] = [
   // Bodies (MakeHuman base & character presets)
