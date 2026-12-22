@@ -74,7 +74,7 @@ export async function postRoomChatMessage(input: {
   apiBaseUrl: string;
 }): Promise<ServerRoomMessage> {
   const response = await fetch(
-    `${input.apiBaseUrl.replace(/\\/+$/, "")}/api/v1/rooms/${encodeURIComponent(input.roomName)}/messages`,
+    `${input.apiBaseUrl.replace(/\/+$/, "")}/api/v1/rooms/${encodeURIComponent(input.roomName)}/messages`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
