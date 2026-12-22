@@ -62,7 +62,11 @@ export function generateNonOverlappingTriangleLightmapUVs(
     }
   }
 
-  source.setAttribute("uv2", new THREE.BufferAttribute(uv2, 2));
+  // Three r152+ maps texture channel 1 to the `uv1` attribute. Keep `uv2`
+  // as an alias for legacy callers and existing authoring tools.
+  const lightmapUv = new THREE.BufferAttribute(uv2, 2);
+  source.setAttribute("uv1", lightmapUv);
+  source.setAttribute("uv2", lightmapUv);
   source.computeBoundingBox();
   source.computeBoundingSphere();
   return { geometry: source, triangleCount, columns, rows, gutter };
