@@ -98,7 +98,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
       const parameters = wearable.parameters && typeof wearable.parameters === "object" && !Array.isArray(wearable.parameters) ? wearable.parameters as Record<string, unknown> : {};
       const textures = wearable.textures && typeof wearable.textures === "object" && !Array.isArray(wearable.textures) ? wearable.textures as Record<string, unknown> : {};
       const safeParameters: Record<number, number> = {};
-      for (const [id, value] of Object.entries(parameters)) if (/^\\d+$/.test(id) && typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1) safeParameters[Number(id)] = value;
+      for (const [id, value] of Object.entries(parameters)) if (/^\d+$/.test(id) && typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1) safeParameters[Number(id)] = value;
       const safeTextures: Record<string, string> = {};
       for (const zone of ["head", "upper", "lower"] as const) if (typeof textures[zone] === "string" && /^[0-9a-f-]{36}$/i.test(textures[zone] as string)) safeTextures[zone] = (textures[zone] as string).toLowerCase();
       return typeof wearable.name === "string" && wearable.name.trim() ? { skinWearableSnapshot: { name: wearable.name.slice(0, 128), ...(typeof wearable.description === "string" ? { description: wearable.description.slice(0, 2047) } : {}), parameters: safeParameters, textures: safeTextures } } : {};
