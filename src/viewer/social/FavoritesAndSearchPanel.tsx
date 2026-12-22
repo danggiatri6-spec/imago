@@ -47,6 +47,7 @@ export interface FavoritesAndSearchPanelProps {
   baseOutfitEquipped: boolean;
   equippedAccessories: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  equippedRiggedWearableAssetIds?: string[];
   nativeWearables: VrmNativeWearableMesh[];
   hiddenVrmMeshIds: string[];
   onToggleBaseOutfit: () => void;
@@ -95,6 +96,7 @@ export function FavoritesAndSearchPanel({
   baseOutfitEquipped,
   equippedAccessories,
   equippedMakehumanIds,
+  equippedRiggedWearableAssetIds,
   nativeWearables,
   hiddenVrmMeshIds,
   onToggleBaseOutfit,
@@ -265,6 +267,7 @@ export function FavoritesAndSearchPanel({
               activeOutfitTheme={activeOutfitTheme}
               equippedAccessories={equippedAccessories}
               equippedMakehumanIds={equippedMakehumanIds}
+               equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
               onApplyBody={onApplyBody}
               onApplyClothing={onApplyClothing}
               onRezObject={onRezObject}
