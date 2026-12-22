@@ -121,6 +121,7 @@ func BillingConfigFromEnv() (billing.Config, error) {
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) http.Handler) {
 	mux.HandleFunc("GET /api/v1/public/spaces/{slug}", h.publicGet)
+	mux.HandleFunc("GET /api/v1/public/spaces", h.publicList)
 	mux.Handle("GET /api/v1/spaces", require(http.HandlerFunc(h.list)))
 	mux.Handle("POST /api/v1/spaces", require(http.HandlerFunc(h.create)))
 	mux.Handle("GET /api/v1/spaces/{id}", require(http.HandlerFunc(h.get)))

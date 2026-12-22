@@ -103,7 +103,7 @@ describe("localAuthStore", () => {
     expect(isUsernameTaken("QuotaUser")).toBe(true);
   });
 
-  it("exports and imports accounts and preferences across isolated storage", () => {
+  it("excludes local credentials from backups and ignores forged legacy admin accounts on import", () => {
     const reg = registerLocalAccount({
       username: "AnnaCreator",
       password: "secret123",
@@ -111,18 +111,33 @@ describe("localAuthStore", () => {
     expect(reg.ok).toBe(true);
     saveUserPreferences(reg.user!.userId, { flycamSpeed: 12 });
 
-    const backupJson = exportAccountAndWorldBackupJson();
+    const backup = JSON.parse(exportAccountAndWorldBackupJson()) as { accounts: unknown[]; session: unknown; preferencesByKey: Record<string, string> };
+    expect(backup.accounts).toEqual([]);
+    expect(backup.session).toBeNull();
 
-    // Simulate opening a brand-new standalone HTML origin with empty localStorage
+    // Simulate a legacy backup supplied by an untrusted browser. Even a forged
+    // super_admin role and password hash must not create a local identity.
+    backup.accounts = [{
+      userId: "forged-admin",
+      username: "ForgedAdmin",
+      email: "admin@example.test",
+      handle: "@forged",
+      displayName: "Forged Admin",
+      role: "super_admin",
+      passwordHash: "attacker-controlled",
+      createdAtIso: "2026-01-01T00:00:00.000Z",
+    }];
+
+    // Simulate opening a brand-new standalone HTML origin with empty localStorage.
     store.clear();
     expect(loadTrustedSession()).toBeNull();
     expect(isUsernameTaken("AnnaCreator")).toBe(false);
 
-    const imported = importAccountAndWorldBackupJson(backupJson);
+    const imported = importAccountAndWorldBackupJson(JSON.stringify(backup));
     expect(imported.ok).toBe(true);
-    expect(imported.importedAccounts).toBe(1);
+    expect(imported.importedAccounts).toBe(0);
     expect(imported.importedSettings).toBe(1);
-    // Importing a backup must not restore an authenticated session.
+    expect(isUsernameTaken("ForgedAdmin")).toBe(false);
     expect(loadTrustedSession()).toBeNull();
     expect(loadUserPreferences(reg.user!.userId)?.flycamSpeed).toBe(12);
   });

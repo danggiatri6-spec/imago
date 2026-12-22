@@ -2,12 +2,12 @@ name: Imago Backend CI
 
 on:
   push:
-    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools]
+    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools, security/p0-admin-auth-api-contract]
     paths:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/firestorm-pie-menu-parity]
     paths:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
