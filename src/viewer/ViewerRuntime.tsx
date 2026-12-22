@@ -136,7 +136,7 @@ import {
   type VrmMetaSummary,
   type WorldSceneManifest,
 } from "../types";
-import { DEFAULT_DEMO_SCENE } from "../features/discovery/demoCatalogue";
+import { EMPTY_WORLD_SCENE } from "../features/discovery/emptyWorldManifest";
 import { GltfModel } from "./assets/GltfModel";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./avatar/freeAvatarCatalogue";
 import { CameraControlsPanel } from "./camera/CameraControlsPanel";
@@ -166,7 +166,7 @@ import { WATER_MODE_PRESETS } from "./environment/waterConfig";
 import { WaterSurface } from "./environment/WaterSurface";
 import { WorldFilterPostProcess } from "./environment/WorldFilterPostProcess";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "./environment/customFilterPresets";
-import { applyBehaviorEvent, loadBehaviorProfile, saveBehaviorProfile, SpatialHeatmapEngine, type BehaviorEvent, type UserBehaviorProfile } from "./social/hybridBehaviorEngine";
+import { applyBehaviorEvent, loadBehaviorProfile, saveBehaviorProfile, SpatialHeatmapEngine, type BehaviorEvent, type UserBehaviorProfile } from "./social/playerBehaviorTracking";
 import { SceneObject } from "./interaction/SceneObjects";
 import { type RenderMetrics } from "./runtime/budget";
 import {
@@ -453,7 +453,7 @@ function resolveInRealmWaterTint(
 export function ViewerRuntime({
   worldId,
   title,
-  manifest = DEFAULT_DEMO_SCENE,
+  manifest = EMPTY_WORLD_SCENE,
   showHud = true,
   defaultVrmUrl = getDefaultVrmAvatarUrl(),
   sessionUserId = null,
@@ -3658,7 +3658,6 @@ export function ViewerRuntime({
         setWebglError(null);
         setWebglProbeNonce((nonce) => nonce + 1);
       }}
-      imDemoMode={!sessionUserId}
       onTogglePureChatMode={() => {
         setPureChatMode((prev) => {
           const next = !prev;
@@ -3670,11 +3669,7 @@ export function ViewerRuntime({
       roomName={`${worldId}:${spaceTier}`}
       selfDisplayName={trustedSession?.displayName ?? "访客"}
       onClose={() => setChatPanelOpen(false)}
-      chatTargets={[
-        { id: "mary_uuid", name: "玛丽", kind: "avatar" },
-        { id: "seedsan_uuid", name: "Seed-san", kind: "avatar" },
-        { id: "alicia_uuid", name: "Alicia 爱丽丝", kind: "avatar" },
-      ]}
+      chatTargets={[]}
       focusPartnerFace={focusPartnerFace}
       onToggleFocusPartnerFace={(enabled) => {
         setFocusPartnerFace(enabled);
