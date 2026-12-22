@@ -1,7 +1,6 @@
 import { type AppLanguage, getCurrentAppLanguage } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "../social/voiceActivityGate";
-import { buildBehaviorAwareAiReply, loadBehaviorProfile } from "../social/hybridBehaviorEngine";
 import {
   enqueueNonFriendLocalTicker,
   INITIAL_IM_THREADS,
@@ -24,32 +23,7 @@ export interface LocalPublicMessage {
   isVoice?: boolean;
 }
 
-const INITIAL_LOCAL_MESSAGES: LocalPublicMessage[] = [
-  {
-    id: "loc-1",
-    sender: "Alice",
-    isFriend: true,
-    isSelf: false,
-    text: "海边风好舒服，大家快来集合！",
-    time: "刚刚",
-  },
-  {
-    id: "loc-2",
-    sender: "路人旅人",
-    isFriend: false,
-    isSelf: false,
-    text: "请问附近哪里可以拍照？",
-    time: "1分钟前",
-  },
-  {
-    id: "loc-3",
-    sender: "David",
-    isFriend: true,
-    isSelf: false,
-    text: "我在山顶观景台这边～",
-    time: "2分钟前",
-  },
-];
+const INITIAL_LOCAL_MESSAGES: LocalPublicMessage[] = [];
 
 export interface AiFriendRole {
   id: string;
@@ -61,53 +35,7 @@ export interface AiFriendRole {
   greeting: string;
 }
 
-export const AI_FRIEND_ROLES: AiFriendRole[] = [
-  {
-    id: "ai-luna",
-    name: "小星 (Luna)",
-    avatarInitial: "星",
-    accentColor: "#a855f7",
-    tagline: "温柔陪伴 · 倾听日常与看海看星",
-    bio: "你的温柔陪伴型 AI 朋友，喜欢陪你在海边散步、看星星，随时倾听你的想法。",
-    greeting: "嗨！今天心情怎么样？想在海边吹吹风，还是聊聊最近的事？",
-  },
-  {
-    id: "ai-zero",
-    name: "阿哲 (Zero)",
-    avatarInitial: "哲",
-    accentColor: "#0ea5e9",
-    tagline: "赛博建筑师 · 空间搭建与地形创意",
-    bio: "你的赛博建筑师 AI 朋友，擅长地形改造、建筑摆放与光影构图灵感。",
-    greeting: "随时准备开工！想把这块地改造成海景露台还是霓虹广场？",
-  },
-  {
-    id: "ai-soda",
-    name: "苏打 (Soda)",
-    avatarInitial: "苏",
-    accentColor: "#f59e0b",
-    tagline: "活力探险家 · 音乐派对与拍照打卡",
-    bio: "你的活力探险家 AI 朋友，最爱音乐派对、寻找最佳拍照机位和搞笑接梗。",
-    greeting: "走呀！我刚发现一个超适合拍 Live 实况的绝佳角度！",
-  },
-  {
-    id: "ai-moby",
-    name: "墨白 (Moby)",
-    avatarInitial: "墨",
-    accentColor: "#10b981",
-    tagline: "冷静智囊 · 百科问答与创作灵感",
-    bio: "你的冷静智囊型 AI 朋友，擅长知识检索、方案梳理与创作策划。",
-    greeting: "有什么想探讨的灵感或问题，直接丢给我就好。",
-  },
-  {
-    id: "ai-momo",
-    name: "桃子 (Momo)",
-    avatarInitial: "桃",
-    accentColor: "#ec4899",
-    tagline: "治愈向导 · 熟悉世界角落与玩法",
-    bio: "你的治愈系世界向导 AI 朋友，熟悉每个地标、天气彩蛋与社交玩法。",
-    greeting: "欢迎回来～今天想试试哪个天气和时段搭配？",
-  },
-];
+export const AI_FRIEND_ROLES: AiFriendRole[] = [];
 
 export interface BottomLeftChatBarProps {
   tab: BottomChatMenuTab;
@@ -149,15 +77,9 @@ export function BottomLeftChatBar({
     return () => window.removeEventListener("imago-language-change", syncLang);
   }, []);
   const [localScope, setLocalScope] = useState<LocalChatScope>("everyone");
-  const [localMessages, setLocalMessages] = useState<LocalPublicMessage[]>(INITIAL_LOCAL_MESSAGES);
-  const [nonFriendTicker, setNonFriendTicker] = useState<NonFriendLocalTickerItem[]>(() => {
-    const now = Date.now();
-    return INITIAL_LOCAL_MESSAGES.reduce<NonFriendLocalTickerItem[]>(
-      (acc, m) => enqueueNonFriendLocalTicker(acc, m, now),
-      [],
-    );
-  });
-  const seenLocalMsgIdsRef = useRef<Set<string>>(new Set(INITIAL_LOCAL_MESSAGES.map((m) => m.id)));
+  const [localMessages, setLocalMessages] = useState<LocalPublicMessage[]>([]);
+  const [nonFriendTicker, setNonFriendTicker] = useState<NonFriendLocalTickerItem[]>([]);
+  const seenLocalMsgIdsRef = useRef<Set<string>>(new Set());
   const [imThreads, setImThreads] = useState<ImThread[]>(INITIAL_IM_THREADS);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
 
@@ -167,10 +89,7 @@ export function BottomLeftChatBar({
   const [friendMicMenuOpen, setFriendMicMenuOpen] = useState(false);
   const [friendSearchQuery, setFriendSearchQuery] = useState("");
   const [aiPickerOpen, setAiPickerOpen] = useState(false);
-  const [selectedAiFriendId, setSelectedAiFriendId] = useState<string>(() => {
-    if (typeof window === "undefined") return AI_FRIEND_ROLES[0]!.id;
-    return window.localStorage.getItem("world_selected_ai_friend_v1") || AI_FRIEND_ROLES[0]!.id;
-  });
+  const [selectedAiFriendId, setSelectedAiFriendId] = useState<string>("");
   const [liveCallFriendName, setLiveCallFriendName] = useState<string | null>(null);
   const [liveCallSec, setLiveCallSec] = useState(0);
   const [draftText, setDraftText] = useState("");
@@ -379,6 +298,8 @@ export function BottomLeftChatBar({
   const sendImText = () => {
     const text = draftText.trim();
     if (!text || !activeThread) return;
+    setMicError("私信服务尚未接入，消息未发送。");
+    return;
     const msg: ImMessageItem = {
       id: `im-${Date.now()}`,
       sender: "我",
@@ -394,34 +315,6 @@ export function BottomLeftChatBar({
           : t,
       ),
     );
-    if (activeThread.id.startsWith("ai-")) {
-      const targetId = activeThread.id;
-      const targetTitle = activeThread.title;
-      window.setTimeout(() => {
-        const aiReply = buildBehaviorAwareAiReply(targetTitle, text, loadBehaviorProfile());
-        setImThreads((prev) =>
-          prev.map((t) =>
-            t.id === targetId
-              ? {
-                  ...t,
-                  lastTime: "刚刚",
-                  messages: [
-                    ...t.messages,
-                    {
-                      id: `ai-reply-${Date.now()}`,
-                      sender: targetTitle,
-                      isSelf: false,
-                      text: aiReply,
-                      time: "刚刚",
-                      attachmentType: "text",
-                    },
-                  ],
-                }
-              : t,
-          ),
-        );
-      }, 450);
-    }
     setDraftText("");
   };
 
@@ -486,7 +379,7 @@ export function BottomLeftChatBar({
         mediaRecorderRef.current = mr;
       }
     } catch {
-      // Allow simulated/demo voice packet even when mic is blocked
+      // Voice packets require a real microphone recording; never synthesize a placeholder message.
     }
   };
 
@@ -510,8 +403,11 @@ export function BottomLeftChatBar({
 
     const pushVoiceMessage = (audioUrl?: string) => {
       if (!activeThread) return;
-      const transcript =
-        speechTranscriptRef.current || `（语音消息 ${dur} 秒，已支持转文字）`;
+      if (!audioUrl) {
+        setMicError("未录制到真实语音，消息未发送。");
+        return;
+      }
+      const transcript = speechTranscriptRef.current;
       const msg: ImMessageItem = {
         id: `im-v-${Date.now()}`,
         sender: "我",
@@ -545,7 +441,7 @@ export function BottomLeftChatBar({
       );
       mr.stop();
     } else {
-      pushVoiceMessage(undefined);
+      setMicError("浏览器未提供真实语音录音，消息未发送。");
     }
   };
 
@@ -555,27 +451,7 @@ export function BottomLeftChatBar({
       void audio.play().catch(() => {});
       return;
     }
-    // Gentle notification tone for sample/demo voice packets
-    try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.14);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.26);
-        window.setTimeout(() => void ctx.close().catch(() => {}), 320);
-      }
-    } catch {
-      // ignore
-    }
+    // No synthetic audio is played for messages without an audio attachment.
   };
 
   const toggleVoiceTranscribe = (threadId: string, msgId: string) => {
@@ -1060,7 +936,8 @@ export function BottomLeftChatBar({
                       )}
                     </div>
 
-                    {/* 你的 AI 朋友选择 */}
+                    {/* AI/NPC profiles are intentionally not seeded into the live friend list. */}
+                    {AI_FRIEND_ROLES.length > 0 && (
                     <div
                       style={{
                         borderRadius: 10,
@@ -1259,6 +1136,7 @@ export function BottomLeftChatBar({
                         </div>
                       )}
                     </div>
+                    )}
                   </>
                 )}
 
