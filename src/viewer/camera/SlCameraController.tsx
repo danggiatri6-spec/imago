@@ -16,6 +16,7 @@ import { VrmAvatar } from "../avatar/VrmAvatar";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
 import type { VrmLiveFaceState } from "../avatar/expressionPackLibrary";
+import type { PlatformAccessoryTransform } from "../social/outfitPresetsStore";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
 import {
   createForwardDoubleTapTracker,
@@ -75,6 +76,9 @@ export interface SlCameraControllerProps {
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  equippedRiggedWearableAssetIds?: string[];
+  equippedPlatformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, PlatformAccessoryTransform>;
   hiddenVrmMeshIds?: string[];
   manualGesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -92,6 +96,7 @@ export interface SlCameraControllerProps {
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
   onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
   onVrmStateChange?: (state: AssetLoadState, error?: string) => void;
+  onWearableStatus?: (status: "loading" | "loaded" | "failed", message?: string) => void;
   bodyShape?: { heightScale: number; widthScale: number };
   onSelfAvatarClick?: () => void;
   panoramaZoomRequest?: { factor: number; resetPos?: SceneVector3; nonce: number } | null;
@@ -188,6 +193,9 @@ export function SlCameraController({
   baseOutfitEquipped = true,
   accessories = [],
   equippedMakehumanIds = [],
+  equippedRiggedWearableAssetIds = [],
+  equippedPlatformAccessoryAssetIds = [],
+  platformAccessoryTransforms = {},
   hiddenVrmMeshIds = [],
   manualGesture,
   expression,
@@ -205,6 +213,7 @@ export function SlCameraController({
   onMetaLoaded,
   onNativeWearablesDetected,
   onVrmStateChange,
+  onWearableStatus,
   bodyShape,
   onSelfAvatarClick,
   panoramaZoomRequest = null,
@@ -1480,6 +1489,9 @@ export function SlCameraController({
             baseOutfitEquipped={baseOutfitEquipped}
             accessories={accessories}
             equippedMakehumanIds={equippedMakehumanIds}
+            equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+             equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+            platformAccessoryTransforms={platformAccessoryTransforms}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             gesture={activeGesture}
             expression={expression}
@@ -1489,6 +1501,7 @@ export function SlCameraController({
             onMetaLoaded={onMetaLoaded}
             onNativeWearablesDetected={onNativeWearablesDetected}
             onStateChange={onVrmStateChange}
+            onWearableStatus={onWearableStatus}
               />
         </group>
       </group>

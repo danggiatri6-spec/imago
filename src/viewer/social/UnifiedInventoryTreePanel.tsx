@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getCurrentAppLanguage, t } from "../../i18n";
-import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, loadSavedSlShape, loadSavedSlSkin } from "../avatar/SlShapeAndSkinEditor";
 import {
   createInventoryFolder,
   downloadUnifiedInventoryAsset,
@@ -27,6 +27,7 @@ import {
   validateOutfitCompatibility,
   type SavedOutfitPreset,
 } from "./outfitPresetsStore";
+import { deleteCloudOutfit, loadCloudOutfits, saveCloudOutfit } from "./outfitPresetsApi";
 import {
   buildFirestormInventoryTree,
   formatFirestormPermissions,
@@ -40,10 +41,14 @@ import {
 export interface UnifiedInventoryTreePanelProps {
   favorites?: FavoriteItem[];
   activeVrmUrl?: string | null;
+  activeAvatarAssetId?: string | null;
   baseOutfitEquipped?: boolean;
   activeOutfitTheme?: OutfitThemeId;
   equippedAccessories?: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  equippedRiggedWearableAssetIds?: string[];
+  equippedPlatformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, import("./outfitPresetsStore").PlatformAccessoryTransform>;
   onApplyBody?: (item: FavoriteBodyItem) => void;
   onApplyClothing?: (item: FavoriteClothingItem) => void;
   onRezObject?: (item: FavoriteObjectItem) => void;
@@ -73,6 +78,28 @@ const FS_BTN: React.CSSProperties = {
   cursor: "pointer",
   lineHeight: 1.25,
 };
+
+/** Capture a compact preview from the active 3D viewport for an outfit card. */
+function captureOutfitThumbnail(): string | undefined {
+  const source = document.querySelector("canvas");
+  if (!(source instanceof HTMLCanvasElement) || source.width < 2 || source.height < 2) return undefined;
+  try {
+    const preview = document.createElement("canvas");
+    preview.width = 160;
+    preview.height = 240;
+    const context = preview.getContext("2d");
+    if (!context) return undefined;
+    const scale = Math.max(preview.width / source.width, preview.height / source.height);
+    const width = source.width * scale;
+    const height = source.height * scale;
+    context.drawImage(source, (preview.width - width) / 2, (preview.height - height) / 2, width, height);
+    const dataUrl = preview.toDataURL("image/jpeg", 0.42);
+    return dataUrl.length <= 60_000 ? dataUrl : undefined;
+  } catch {
+    // WebGL may not preserve its drawing buffer or may contain a tainted texture.
+    return undefined;
+  }
+}
 
 function matchesFilter(
   item: FirestormInventoryItem,
@@ -113,10 +140,14 @@ function countFolderItemsRecursive(node: FirestormInventoryFolderNode): number {
 export function UnifiedInventoryTreePanel({
   favorites = [],
   activeVrmUrl = null,
+  activeAvatarAssetId = null,
   baseOutfitEquipped = false,
   activeOutfitTheme = "original",
   equippedAccessories = [],
   equippedMakehumanIds = [],
+  equippedRiggedWearableAssetIds = [],
+  equippedPlatformAccessoryAssetIds = [],
+  platformAccessoryTransforms = {},
   onApplyBody,
   onApplyClothing,
   onRezObject,
@@ -182,6 +213,9 @@ export function UnifiedInventoryTreePanel({
 
   useEffect(() => {
     void refresh();
+    void loadCloudOutfits().then((remote) => setSavedOutfits((local) => [ ...remote, ...local.filter((item) => !remote.some((cloud) => cloud.id === item.id)) ])).catch(() => {
+      setOutfitNotice(t("云端衣橱暂不可用；当前显示本机保存的穿搭。"));
+    });
   }, [refresh]);
 
   useEffect(() => {
@@ -919,16 +953,35 @@ export function UnifiedInventoryTreePanel({
                   type="button"
                   style={FS_BTN}
                   onClick={() => {
-                    const next = saveOutfitPreset({
+                    const currentSkin = loadSavedSlSkin();
+                    const draft = {
                       name: `${isZh ? "穿搭" : "Outfit"} ${savedOutfits.length + 1}`,
-                      vrmUrl: activeVrmUrl,
+                      vrmUrl: activeAvatarAssetId ? null : activeVrmUrl,
+                      avatarAssetId: activeAvatarAssetId ?? null,
                       baseOutfitEquipped,
                       outfitTheme: activeOutfitTheme,
                       accessories: equippedAccessories,
                       makehumanIds: equippedMakehumanIds,
+                      riggedWearableAssetIds: equippedRiggedWearableAssetIds,
+                      platformAccessoryAssetIds: equippedPlatformAccessoryAssetIds,
+                      platformAccessoryTransforms,
+                      shapeParams: loadSavedSlShape(),
+                      skinParams: currentSkin.params,
+                      skinTextureAssetIds: currentSkin.textureAssetIds,
+                      skinWearableSnapshot: currentSkin.nativeWearable,
+                      skinUvOverlays: currentSkin.uvOverlays,
+                      thumbnailDataUrl: captureOutfitThumbnail(),
+                    };
+                    void saveCloudOutfit(draft).then((saved) => {
+                      setSavedOutfits((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+                      setOutfitNotice(isZh ? "已保存到云端 My Outfits，可在其他设备使用。" : "Saved to cloud My Outfits.");
+                    }).catch((error: unknown) => {
+                      const next = saveOutfitPreset(draft);
+                      setSavedOutfits(next);
+                      setOutfitNotice(error instanceof Error
+                        ? `${isZh ? "云端保存失败，已暂存本机：" : "Cloud save failed; kept locally: "}${error.message}`
+                        : (isZh ? "云端保存失败，已暂存本机。" : "Cloud save failed; kept locally."));
                     });
-                    setSavedOutfits(next);
-                    setOutfitNotice(isZh ? "已保存当前完整穿搭到 My Outfits。" : "Saved current outfit preset.");
                   }}
                 >
                   {isZh ? "保存穿搭" : "Save Outfit"}
@@ -968,7 +1021,7 @@ export function UnifiedInventoryTreePanel({
                     }}
                   >
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      👗 {preset.name}
+                      {(preset.thumbnailDataUrl || preset.thumbnailUrl) ? <img src={preset.thumbnailDataUrl ?? preset.thumbnailUrl} alt={preset.name} style={{ width: 34, height: 48, objectFit: "cover", borderRadius: 3, marginRight: 6, verticalAlign: "middle" }} /> : "👗"} {preset.name}
                     </span>
                     <div style={{ display: "flex", gap: 4 }}>
                       <button
@@ -986,10 +1039,64 @@ export function UnifiedInventoryTreePanel({
                       >
                         {isZh ? "穿戴" : "Wear"}
                       </button>
+                      {!preset.id.startsWith("outfit-") && (
+                        <>
+                          <button
+                            type="button"
+                            style={FS_BTN}
+                            onClick={() => {
+                              const nextName = window.prompt(isZh ? "穿搭新名称" : "New outfit name", preset.name)?.trim();
+                              if (!nextName || nextName === preset.name) return;
+                              void saveCloudOutfit({ ...preset, name: nextName }).then((saved) => {
+                                setSavedOutfits((current) => current.map((item) => item.id === preset.id ? saved : item));
+                                setOutfitNotice(isZh ? "穿搭名称已更新。" : "Outfit renamed.");
+                              }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Rename failed."));
+                            }}
+                          >
+                            {isZh ? "改名" : "Rename"}
+                          </button>
+                          <button
+                            type="button"
+                            style={FS_BTN}
+                            onClick={() => {
+                              const currentSkin = loadSavedSlSkin();
+                              const updated = {
+                                ...preset,
+                                vrmUrl: activeAvatarAssetId ? null : activeVrmUrl,
+                                avatarAssetId: activeAvatarAssetId ?? null,
+                                baseOutfitEquipped,
+                                outfitTheme: activeOutfitTheme,
+                                accessories: equippedAccessories,
+                                makehumanIds: equippedMakehumanIds,
+                                riggedWearableAssetIds: equippedRiggedWearableAssetIds,
+                                platformAccessoryAssetIds: equippedPlatformAccessoryAssetIds,
+                                platformAccessoryTransforms,
+                                shapeParams: loadSavedSlShape(),
+                                skinParams: currentSkin.params,
+                                skinTextureAssetIds: currentSkin.textureAssetIds,
+                                skinWearableSnapshot: currentSkin.nativeWearable,
+                                skinUvOverlays: currentSkin.uvOverlays,
+                                thumbnailDataUrl: captureOutfitThumbnail(),
+                              };
+                              void saveCloudOutfit(updated).then((saved) => {
+                                setSavedOutfits((current) => current.map((item) => item.id === preset.id ? saved : item));
+                                setOutfitNotice(isZh ? "当前外观已覆盖该穿搭。" : "Current look overwrote this outfit.");
+                              }).catch((error: unknown) => {
+                                const localCopy = saveOutfitPreset({ ...updated, id: undefined, name: updated.name + "（本机副本）" });
+                                setSavedOutfits((current) => [localCopy[0], ...current.filter((item) => item.id !== localCopy[0].id)]);
+                                const detail = error instanceof Error ? error.message : "Cloud overwrite failed.";
+                                setOutfitNotice((isZh ? "云端覆盖失败，已另存本机副本：" : "Cloud overwrite failed; saved a local copy: ") + detail);
+                              });
+                            }}
+                          >
+                            {isZh ? "覆盖" : "Overwrite"}
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         style={FS_BTN}
-                        onClick={() => setSavedOutfits(deleteOutfitPreset(preset.id))}
+                        onClick={() => { if (preset.id.startsWith("outfit-")) { setSavedOutfits(deleteOutfitPreset(preset.id)); setOutfitNotice(isZh ? "已删除本机穿搭。" : "Deleted local outfit."); return; } void deleteCloudOutfit(preset.id).then(() => { setSavedOutfits((current) => current.filter((item) => item.id !== preset.id)); setOutfitNotice(isZh ? "已从云端衣橱删除。" : "Deleted from cloud wardrobe."); }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Delete failed.")); }}
                         aria-label={isZh ? "删除穿搭" : "Delete outfit"}
                       >
                         ✕

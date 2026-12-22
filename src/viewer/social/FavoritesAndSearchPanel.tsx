@@ -42,10 +42,14 @@ export interface FavoritesAndSearchPanelProps {
   favorites: FavoriteItem[];
   placedObjects: PlacedWorldObject[];
   activeVrmUrl: string | null;
+  activeAvatarAssetId?: string | null;
   activeOutfitTheme: OutfitThemeId;
   baseOutfitEquipped: boolean;
   equippedAccessories: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  equippedRiggedWearableAssetIds?: string[];
+  equippedPlatformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, import("./outfitPresetsStore").PlatformAccessoryTransform>;
   nativeWearables: VrmNativeWearableMesh[];
   hiddenVrmMeshIds: string[];
   onToggleBaseOutfit: () => void;
@@ -89,10 +93,14 @@ export function FavoritesAndSearchPanel({
   favorites,
   placedObjects,
   activeVrmUrl,
+  activeAvatarAssetId,
   activeOutfitTheme,
   baseOutfitEquipped,
   equippedAccessories,
   equippedMakehumanIds,
+  equippedRiggedWearableAssetIds,
+  equippedPlatformAccessoryAssetIds,
+  platformAccessoryTransforms,
   nativeWearables,
   hiddenVrmMeshIds,
   onToggleBaseOutfit,
@@ -258,10 +266,14 @@ export function FavoritesAndSearchPanel({
             <UnifiedInventoryTreePanel
               favorites={favorites}
               activeVrmUrl={activeVrmUrl}
+              activeAvatarAssetId={activeAvatarAssetId}
               baseOutfitEquipped={baseOutfitEquipped}
               activeOutfitTheme={activeOutfitTheme}
               equippedAccessories={equippedAccessories}
               equippedMakehumanIds={equippedMakehumanIds}
+               equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+               equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+               platformAccessoryTransforms={platformAccessoryTransforms}
               onApplyBody={onApplyBody}
               onApplyClothing={onApplyClothing}
               onRezObject={onRezObject}

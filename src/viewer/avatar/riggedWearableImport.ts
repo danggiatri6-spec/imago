@@ -85,13 +85,48 @@ function profileForNames(names: string[]): WearableRigProfile {
   return "unknown";
 }
 
+function disposeMaterialResources(
+  material: THREE.Material,
+  disposedMaterials: Set<THREE.Material>,
+  disposedTextures: Set<THREE.Texture>,
+): void {
+  if (disposedMaterials.has(material)) return;
+  disposedMaterials.add(material);
+  const disposeTextureValue = (value: unknown): void => {
+    if ((value as THREE.Texture | null)?.isTexture) {
+      const texture = value as THREE.Texture;
+      if (!disposedTextures.has(texture)) {
+        disposedTextures.add(texture);
+        texture.dispose();
+      }
+    } else if (Array.isArray(value)) {
+      value.forEach(disposeTextureValue);
+    } else if (value && typeof value === "object" && "value" in value) {
+      disposeTextureValue((value as { value: unknown }).value);
+    }
+  };
+  for (const value of Object.values(material)) disposeTextureValue(value);
+  if ("uniforms" in material && material.uniforms) {
+    for (const uniform of Object.values(material.uniforms)) disposeTextureValue(uniform);
+  }
+  material.dispose();
+}
+
 function disposeScene(scene: THREE.Object3D): void {
+  const disposedGeometries = new Set<THREE.BufferGeometry>();
+  const disposedMaterials = new Set<THREE.Material>();
+  const disposedTextures = new Set<THREE.Texture>();
   scene.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.geometry?.dispose();
+    if (mesh.geometry && !disposedGeometries.has(mesh.geometry)) {
+      disposedGeometries.add(mesh.geometry);
+      mesh.geometry.dispose();
+    }
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const material of materials) material?.dispose();
+    for (const material of materials) {
+      if (material) disposeMaterialResources(material, disposedMaterials, disposedTextures);
+    }
   });
 }
 

@@ -1,5 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
+import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
+import { downloadSlSkinUv1Template, moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvFeature, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
+import { resolveSlSkinUvOverlayUrl, storeSlSkinUvOverlayFile } from "./slSkinUvOverlayAssets";
 
 function localizeFirestormLabel(label: string): string {
   if (getCurrentAppLanguage() === "en") {
@@ -287,6 +291,11 @@ export interface SlSkinSlots {
     lower: SkinPbrZoneMaps;
   };
   params?: Partial<SlSkinParams>;
+  /** Stable published catalog IDs for cross-device texture rehydration. */
+  textureAssetIds?: Partial<Record<SkinZoneId, string>>;
+  /** Full-zone transparent UV atlas layers, composited bottom-to-top over each zone albedo. */
+  uvOverlays?: Partial<Record<SkinZoneId, SlSkinUvOverlayLayer[]>>;
+  nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds; unsupportedParameterIds?: number[]; unmappedEditorParameterIds?: number[] };
 }
 
 const EMPTY_PBR_ZONE: SkinPbrZoneMaps = {
@@ -529,6 +538,211 @@ export function loadSavedSlSkin(): SlSkinSlots {
   } catch {
     return { ...DEFAULT_SL_SKIN };
   }
+}
+
+/** Normalize an uploaded catalog Shape without trusting its JSON fields or numeric ranges. */
+export function normalizePlatformSlShapeAsset(raw: unknown): SlShapeParams {
+  const root = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const candidate = root.params && typeof root.params === "object" ? root.params as Record<string, unknown> : root;
+  const next: SlShapeParams = { ...DEFAULT_SL_SHAPE };
+  for (const key of Object.keys(DEFAULT_SL_SHAPE) as Array<keyof SlShapeParams>) {
+    const value = candidate[key];
+    if (key === "sex") {
+      if (value === "male" || value === "female") next.sex = value;
+    } else if (typeof value === "number" && Number.isFinite(value)) {
+      next[key] = Math.max(0, Math.min(100, value)) as never;
+    }
+  }
+  return next;
+}
+
+/** Apply a normalized platform SL Shape through the same live event path as the editor. */
+export function applyPlatformSlShapeAsset(raw: unknown): SlShapeParams {
+  const next = normalizePlatformSlShapeAsset(raw);
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(SL_SHAPE_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    window.dispatchEvent(new CustomEvent(SL_SHAPE_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Apply the compact SL Skin visual-parameter snapshot while preserving texture maps already present on this device. */
+export function applyPlatformSlSkinParams(raw: unknown, persist = true): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const source = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS };
+  for (const key of Object.keys(DEFAULT_SL_SKIN_PARAMS) as Array<keyof SlSkinParams>) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) params[key] = Math.max(0, Math.min(100, value));
+  }
+  const next: SlSkinSlots = { ...current, params };
+  if (typeof window !== "undefined") {
+    if (persist) {
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Official Skin parameters that Imago preserves but does not currently expose as Skin editor sliders. */
+export function getUnmappedSlSkinEditorParameterIds(parameters: Record<number, number>): number[] {
+  const editorIds = new Set(SKIN_PARAM_TABS.flatMap(tab => tab.sliders.map(slider => slider.paramId)));
+  const { recognized } = classifySlSkinVisualParameters(parameters);
+  return Object.keys(recognized).map(Number).filter(id => !editorIds.has(id)).sort((a, b) => a - b);
+}
+
+/** Convert native wearable values to the 0..100 editor scale for IDs with an explicit editor control. */
+export function mapSlSkinWearableParametersToEditorParams(
+  parameters: Record<number, number>,
+): Partial<SlSkinParams> {
+  const mapped: Partial<SlSkinParams> = {};
+  for (const tab of SKIN_PARAM_TABS) {
+    for (const slider of tab.sliders) {
+      const value = parameters[slider.paramId];
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      const definition = getSlSkinVisualParamDefinitions(slider.paramId)[0];
+      if (!definition || definition.max <= definition.min) continue;
+      const normalized = ((value - definition.min) / (definition.max - definition.min)) * 100;
+      mapped[slider.key] = Math.max(0, Math.min(100, normalized));
+    }
+  }
+  return mapped;
+}
+
+/** Apply a validated SL wearable after its referenced Texture UUIDs have been resolved to platform asset URLs. */
+export function applyNativeSlWearableSkin(
+  wearable: SlWearableSkin,
+  resolvedTextures: Partial<Record<"head" | "upper" | "lower", string>>,
+  assetIds: Partial<Record<"head" | "upper" | "lower", string>> = {},
+): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const pbr = ensurePbr(current);
+  for (const zone of ["head", "upper", "lower"] as const) {
+    pbr[zone] = {
+      albedoUrl: resolvedTextures[zone] ?? null,
+      normalUrl: null,
+      roughnessUrl: null,
+      metallicUrl: null,
+      aoUrl: null,
+    };
+  }
+  const textureAssetIds = Object.fromEntries((["head", "upper", "lower"] as const).flatMap(zone => assetIds[zone] ? [[zone, assetIds[zone] as string]] : [])) as Partial<Record<SkinZoneId, string>>;
+  const parameterClassification = classifySlSkinVisualParameters(wearable.parameters);
+  const next: SlSkinSlots = {
+    ...current,
+    params: { ...current.params, ...mapSlSkinWearableParametersToEditorParams(wearable.parameters) },
+    pbr,
+    textureAssetIds,
+    headDataUrl: pbr.head.albedoUrl,
+    upperDataUrl: pbr.upper.albedoUrl,
+    lowerDataUrl: pbr.lower.albedoUrl,
+    nativeWearable: { name: wearable.name, description: wearable.description ?? "", parameters: { ...wearable.parameters }, textures: { ...wearable.textures }, unsupportedParameterIds: Object.keys(parameterClassification.unsupported).map(Number).sort((a, b) => a - b), unmappedEditorParameterIds: getUnmappedSlSkinEditorParameterIds(wearable.parameters) },
+  };
+  if (typeof window !== "undefined") {
+    const persisted: SlSkinSlots = {
+      ...next,
+      headDataUrl: null,
+      upperDataUrl: null,
+      lowerDataUrl: null,
+      pbr: {
+        head: { ...pbr.head, albedoUrl: null },
+        upper: { ...pbr.upper, albedoUrl: null },
+        lower: { ...pbr.lower, albedoUrl: null },
+      },
+    };
+    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain available in session state */ }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Rehydrate all saved native-wearable texture references in one live update without writing image bytes to localStorage. */
+export function applyResolvedSlSkinTextureAssets(
+  resolvedTextures: Partial<Record<"head" | "upper" | "lower", string>>,
+): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const pbr = ensurePbr(current);
+  for (const zone of ["head", "upper", "lower"] as const) {
+    if (resolvedTextures[zone]) pbr[zone] = { ...pbr[zone], albedoUrl: resolvedTextures[zone] ?? null };
+  }
+  const next: SlSkinSlots = {
+    ...current,
+    pbr,
+    headDataUrl: pbr.head.albedoUrl,
+    upperDataUrl: pbr.upper.albedoUrl,
+    lowerDataUrl: pbr.lower.albedoUrl,
+  };
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  return next;
+}
+
+/** Add or replace a transparent full-zone UV atlas layer for one Skin texture zone. */
+export function applySlSkinUvOverlay(
+  zone: SkinZoneId,
+  layer: SlSkinUvOverlayLayer,
+  persist = true,
+): SlSkinSlots {
+  if (!layer.assetId.trim()) throw new Error("Skin UV overlay requires a stable asset ID.");
+  const current = loadSavedSlSkin();
+  const uvOverlays = { ...(current.uvOverlays ?? {}) };
+  const layers = [...(uvOverlays[zone] ?? [])];
+  const existing = layers.findIndex((item) => item.assetId === layer.assetId);
+  if (existing >= 0) layers[existing] = { ...layer };
+  else layers.push({ ...layer });
+  uvOverlays[zone] = layers;
+  const next: SlSkinSlots = { ...current, uvOverlays };
+  if (typeof window !== "undefined") {
+    if (persist) {
+      const persistedOverlays = Object.fromEntries(Object.entries(uvOverlays).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
+      const persisted = { ...next, uvOverlays: persistedOverlays };
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain in session state */ }
+    }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Remove one overlay by its stable catalog asset ID. */
+export function removeSlSkinUvOverlay(zone: SkinZoneId, assetId: string, persist = true): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const uvOverlays = { ...(current.uvOverlays ?? {}) };
+  uvOverlays[zone] = (uvOverlays[zone] ?? []).filter((layer) => layer.assetId !== assetId);
+  const next: SlSkinSlots = { ...current, uvOverlays };
+  if (typeof window !== "undefined") {
+    if (persist) {
+      const persistedOverlays = Object.fromEntries(Object.entries(uvOverlays).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
+      const persisted = { ...next, uvOverlays: persistedOverlays };
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain in session state */ }
+    }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Apply one catalog texture to a selected SL skin zone using the native Skin editor pipeline. */
+export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, assetId?: string, persist = true): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const pbr = ensurePbr(current);
+  pbr[zone] = { ...pbr[zone], albedoUrl: dataUrl };
+  const textureAssetIds = { ...(current.textureAssetIds ?? {}) };
+  if (assetId?.trim()) textureAssetIds[zone] = assetId.trim();
+  else delete textureAssetIds[zone];
+  const next: SlSkinSlots = {
+    ...current,
+    pbr,
+    textureAssetIds,
+    headDataUrl: pbr.head.albedoUrl,
+    upperDataUrl: pbr.upper.albedoUrl,
+    lowerDataUrl: pbr.lower.albedoUrl,
+  };
+  if (typeof window !== "undefined") {
+    if (persist) {
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
 }
 
 function downloadJsonFile(filename: string, payload: unknown): void {
@@ -1096,7 +1310,7 @@ export interface SkinSliderSpec {
 }
 
 /**
- * Exact Firestorm `panel_edit_skin.xml` + `avatar_lad.xml` 4-section accordion & 26 sliders.
+ * Firestorm Skin editor sections; IDs are checked against the pinned official Skin wearable registry.
  */
 export const SKIN_PARAM_TABS: Array<{
   id: Exclude<SkinTabId, "pbr">;
@@ -1116,9 +1330,9 @@ export const SKIN_PARAM_TABS: Array<{
     id: "face",
     label: "Face Detail",
     sliders: [
-      { key: "facialDefinition", paramId: 162, label: "Facial Definition · 面部立体度", minLabel: "Less", maxLabel: "More" },
+      { key: "facialDefinition", paramId: 873, label: "Facial Definition · 面部立体度", minLabel: "Less", maxLabel: "More" },
       { key: "freckles", paramId: 165, label: "Freckles · 雀斑", minLabel: "Less", maxLabel: "More" },
-      { key: "wrinkles", paramId: 163, label: "Wrinkles · 皱纹", minLabel: "Less", maxLabel: "More" },
+      { key: "wrinkles", paramId: 118, label: "Wrinkles · 皱纹", minLabel: "Less", maxLabel: "More" },
       { key: "rosyComplexion", paramId: 116, label: "Rosy Complexion · 气色红润", minLabel: "Less Rosy", maxLabel: "More Rosy" },
       { key: "lipPinkness", paramId: 117, label: "Lip Pinkness · 唇色粉润", minLabel: "Darker", maxLabel: "Pinker" },
     ],
@@ -1149,8 +1363,8 @@ export const SKIN_PARAM_TABS: Array<{
     id: "body",
     label: "Body Detail",
     sliders: [
-      { key: "bodyDefinition", paramId: 150, label: "Body Definition · 肌肉线条", minLabel: "Less", maxLabel: "More" },
-      { key: "bodyFreckles", paramId: 775, label: "Body Freckles · 身体雀斑", minLabel: "Less Freckles", maxLabel: "More Freckles" },
+      { key: "bodyDefinition", paramId: 878, label: "Body Definition · 肌肉线条", minLabel: "Less", maxLabel: "More" },
+      { key: "bodyFreckles", paramId: 777, label: "Body Freckles · 身体雀斑", minLabel: "Less Freckles", maxLabel: "More Freckles" },
     ],
   },
 ];
@@ -1178,12 +1392,35 @@ function ensurePbr(skin: SlSkinSlots): NonNullable<SlSkinSlots["pbr"]> {
 export function SlSkinEditorPanel() {
   const [skin, setSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
   const [baselineSkin, setBaselineSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
+
+  useEffect(() => {
+    let cancelled = false;
+    const zones = ["head", "upper", "lower"] as const;
+    const hasUnresolved = zones.some((zone) => (skin.uvOverlays?.[zone] ?? []).some((layer) => !layer.url));
+    if (!hasUnresolved) return;
+    void (async () => {
+      const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+      let resolvedAny = false;
+      for (const zone of zones) {
+        const layers = [...(uvOverlays[zone] ?? [])];
+        for (let index = 0; index < layers.length; index += 1) {
+          if (layers[index].url) continue;
+          const url = await resolveSlSkinUvOverlayUrl(layers[index].assetId).catch(() => null);
+          if (url) { layers[index] = { ...layers[index], url }; resolvedAny = true; }
+        }
+        uvOverlays[zone] = layers;
+      }
+      if (!cancelled && resolvedAny) setSkin((current) => ({ ...current, uvOverlays }));
+    })();
+    return () => { cancelled = true; };
+  }, [skin.uvOverlays]);
   const [skinName, setSkinName] = useState("Default Skin");
   const [activeZone, setActiveZone] = useState<SkinZoneId>("head");
   const [activeTab, setActiveTab] = useState<SkinTabId>("color");
   const [notice, setNotice] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement | null>(null);
   const slotInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const overlayInputRef = useRef<HTMLInputElement | null>(null);
 
   const pbr = ensurePbr(skin);
   const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS, ...(skin.params ?? {}) };
@@ -1191,11 +1428,13 @@ export function SlSkinEditorPanel() {
 
   const commitSkin = (next: SlSkinSlots) => {
     setSkin(next);
+    const persistedOverlays = Object.fromEntries(Object.entries(next.uvOverlays ?? {}).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
+    const persisted = { ...next, uvOverlays: persistedOverlays };
     try {
-      window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted));
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     } catch {
-      setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
+      setNotice("Skin 数据无法写入本机缓存；当前会话仍然生效。");
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     }
   };
@@ -1215,6 +1454,51 @@ export function SlSkinEditorPanel() {
       lowerDataUrl: nextPbr.lower.albedoUrl,
     };
     commitSkin(next);
+  };
+
+  const updateOverlayLayer = (zone: SkinZoneId, layer: SlSkinUvOverlayLayer) => {
+    const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+    const layers = [...(uvOverlays[zone] ?? [])];
+    const index = layers.findIndex((item) => item.assetId === layer.assetId);
+    if (index >= 0) layers[index] = layer;
+    else layers.push(layer);
+    uvOverlays[zone] = layers;
+    commitSkin({ ...skin, uvOverlays });
+  };
+
+  const moveOverlayLayer = (zone: SkinZoneId, assetId: string, offset: -1 | 1) => {
+    const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+    uvOverlays[zone] = moveSlSkinUvOverlayLayer(uvOverlays[zone] ?? [], assetId, offset);
+    commitSkin({ ...skin, uvOverlays });
+  };
+
+  const removeOverlayLayer = (zone: SkinZoneId, assetId: string) => {
+    const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+    uvOverlays[zone] = (uvOverlays[zone] ?? []).filter((item) => item.assetId !== assetId);
+    commitSkin({ ...skin, uvOverlays });
+  };
+
+  const handleOverlayUpload = async (file: File) => {
+    if (!["image/png", "image/webp"].includes(file.type)) {
+      setNotice("UV Overlay 必须使用支持透明通道的 PNG 或 WebP。");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setNotice("单个 Overlay 文件不能超过 8 MB。");
+      return;
+    }
+    try {
+      const stored = await storeSlSkinUvOverlayFile(file);
+      updateOverlayLayer(activeZone, {
+        assetId: stored.assetId,
+        url: stored.url,
+        opacity: 1,
+        blendMode: "source-over",
+      });
+      setNotice(`已添加到本机 UV Overlay 资产库：${file.name}`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "保存 UV Overlay 失败。");
+    }
   };
 
   const handleSlotUpload = (zone: SkinZoneId, channel: SkinPbrChannel, file: File) => {
@@ -1490,6 +1774,86 @@ export function SlSkinEditorPanel() {
             </div>
           );
         })}
+
+        {/* Transparent SLUV Overlay layers */}
+        <div style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "7px 8px", background: "#32322e" }}>
+            <div>
+              <strong style={{ fontSize: 11, color: "#fff" }}>UV Overlay · {activeZone.toUpperCase()}</strong>
+              <div style={{ fontSize: 9, color: "#94a3b8" }}>透明 PNG / WebP · 按图层顺序合成</div>
+            </div>
+            <div style={{ display: "flex", gap: 5 }}>
+              <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "4px 7px" }} onClick={downloadSlSkinUv1Template}>
+                下载 UV1 模板
+              </button>
+              <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "4px 8px" }} onClick={() => overlayInputRef.current?.click()}>
+                + 添加图层
+              </button>
+            </div>
+            <input
+              ref={overlayInputRef}
+              type="file"
+              accept="image/png,image/webp"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleOverlayUpload(file);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, background: "#1e1e1c" }}>
+            {(skin.uvOverlays?.[activeZone] ?? []).map((layer, index) => (
+              <div key={layer.assetId} style={{ display: "flex", flexDirection: "column", gap: 5, padding: 7, border: "1px solid rgba(255,255,255,.1)", borderRadius: 5 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                  <div style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 4, border: "1px solid #52524c", background: layer.url ? `url(${layer.url}) center/contain no-repeat` : "linear-gradient(135deg, #3f3f46, #27272a)", backgroundColor: "#343430" }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 700 }}>Layer {index + 1}</div>
+                    <div title={layer.assetId} style={{ fontSize: 9, color: "#94a3b8", overflow: "hidden", textOverflow: "ellipsis" }}>{layer.assetId}</div>
+                  </div>
+                  <button type="button" disabled={index === 0} style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 6px", opacity: index === 0 ? 0.4 : 1 }} onClick={() => moveOverlayLayer(activeZone, layer.assetId, -1)} title="上移图层">↑</button>
+                  <button type="button" disabled={index === (skin.uvOverlays?.[activeZone] ?? []).length - 1} style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 6px", opacity: index === (skin.uvOverlays?.[activeZone] ?? []).length - 1 ? 0.4 : 1 }} onClick={() => moveOverlayLayer(activeZone, layer.assetId, 1)} title="下移图层">↓</button>
+                  <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 7px", color: "#fca5a5" }} onClick={() => removeOverlayLayer(activeZone, layer.assetId)}>删除</button>
+                </div>
+                <label style={{ display: "grid", gridTemplateColumns: "58px 1fr 34px", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
+                  <span>Opacity</span>
+                  <input type="range" min={0} max={100} value={Math.round((layer.opacity ?? 1) * 100)} onChange={(e) => updateOverlayLayer(activeZone, { ...layer, opacity: Number(e.target.value) / 100 })} />
+                  <span style={{ textAlign: "right" }}>{Math.round((layer.opacity ?? 1) * 100)}%</span>
+                </label>
+                <label style={{ display: "grid", gridTemplateColumns: "58px 1fr", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
+                  <span>UV1 区域</span>
+                  <select value={layer.feature ?? "full"} onChange={(e) => {
+                    const value = e.target.value;
+                    updateOverlayLayer(activeZone, { ...layer, feature: value === "full" ? undefined : value as SlSkinUvFeature, uvRect: undefined });
+                  }} style={{ fontSize: 10, padding: 4, borderRadius: 4, background: "#dcdcd6", color: "#111110" }}>
+                    <option value="full">完整图集</option>
+                    <option value="lips">嘴唇</option>
+                    <option value="eyeliner">眼线</option>
+                    <option value="eyeshadow">眼影</option>
+                    <option value="blush">腮红</option>
+                    <option value="freckles">雀斑</option>
+                    <option value="nails">指甲</option>
+                    <option value="body-detail">身体细节</option>
+                    <option value="custom">自定义区域</option>
+                  </select>
+                </label>
+                <label style={{ display: "grid", gridTemplateColumns: "58px 1fr", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
+                  <span>Blend</span>
+                  <select value={layer.blendMode ?? "source-over"} onChange={(e) => updateOverlayLayer(activeZone, { ...layer, blendMode: e.target.value as SlSkinUvBlendMode })} style={{ fontSize: 10, padding: 4, borderRadius: 4, background: "#dcdcd6", color: "#111110" }}>
+                    <option value="source-over">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen">Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+            {(skin.uvOverlays?.[activeZone] ?? []).length === 0 && <span style={{ fontSize: 10, color: "#94a3b8" }}>尚无 Overlay。可上传完整 UV 图集，或上传嘴唇、眼线等局部透明 PNG / WebP，再选择对应 UV1 区域。</span>}
+            <div style={{ fontSize: 9, color: "#fbbf24", lineHeight: 1.4 }}>完整图集按 UV1 全区域采样；嘴唇、眼线、眼影等局部图层会放入 4096×4096 标准 UV1 图集的独立 1024×1024 区块。要正确显示局部图层，Avatar GLB 必须提供与标准区块对应的已编辑 UV1；没有 UV1 的旧模型只允许完整图集回退复制 UV0；局部特征图层会安全跳过，避免错误画到脸部其他 UV 岛。Skin 单独保存在本机；保存云端 Outfit 时会上传这些本地 Overlay 资产。</div>
+          </div>
+        </div>
 
         {/* Extended PBR Maps Accordion Tab */}
         <div style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>

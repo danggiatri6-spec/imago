@@ -24,3 +24,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache-dependency-path: backend/go.sum
+      - name: Go tests
+        working-directory: backend
+        run: go test ./...
+      - name: Go vet
+        working-directory: backend
+        run: go vet ./...

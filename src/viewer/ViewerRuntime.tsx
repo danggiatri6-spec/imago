@@ -6,7 +6,10 @@ import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel } from "./avatar/SlShapeAndSkinEditor";
+import type { PlatformAccessoryTransform } from "./social/outfitPresetsStore";
+
+import { readSlWearableSkin } from "./avatar/slWearableSkin";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture, applyResolvedSlSkinTextureAssets, loadSavedSlSkin, applySlSkinUvOverlay, removeSlSkinUvOverlay } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -53,8 +56,6 @@ import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
-import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
-import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
 import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
@@ -745,60 +746,6 @@ export function ViewerRuntime({
 
   // Favorites (5 categories: Body, Clothing, Object, Landmark, Texture) + People/Places Search
   const [equippedMakehumanIds, setEquippedMakehumanIds] = useState<string[]>([]);
-  const [savedCustomMakeHumanSkins, setSavedCustomMakeHumanSkins] = useState<CustomMakeHumanSkin[]>([]);
-  useEffect(() => {
-    let active = true;
-    void hydrateCustomMakeHumanSkinUrls().then((skins) => {
-      if (!active) return;
-      setSavedCustomMakeHumanSkins(skins);
-      for (const skin of skins) registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-    }).catch((error: unknown) => {
-      console.warn("Could not restore local MakeHuman skins", error);
-    });
-    return () => { active = false; };
-  }, []);
-  const handleCreateMakeHumanSkin = async (file: File, name: string) => {
-    const skin = await saveCustomMakeHumanSkin(file, name);
-    registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-    setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
-    setInteractionNotice(`已保存 Skin：${skin.name}。它已写入 Imago 云端账户；尚未自动穿戴。`);
-  };
-  const handleImportMakeHumanSkin = async (file: File) => {
-    try {
-      const skin = await importCustomMakeHumanSkinPackage(file);
-      registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-      setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
-      setEquippedMakehumanIds((previous) => [...previous.filter((id) => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
-      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-      setInteractionNotice(`已导入并穿戴 Skin：${skin.name}`);
-    } catch (error) {
-      setInteractionNotice(error instanceof Error ? `Skin 导入失败：${error.message}` : "Skin 导入失败。");
-    }
-  };
-  const handleWearMakeHumanSkin = (id: string) => {
-    const skin = savedCustomMakeHumanSkins.find((item) => item.id === id);
-    if (!skin) return;
-    setEquippedMakehumanIds((previous) => [...previous.filter((itemId) => getMakeHumanEntryById(itemId)?.category !== "skins"), id]);
-    if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-    setInteractionNotice("已穿戴 Skin：" + skin.name);
-  };
-  const handleExportMakeHumanSkin = async (id: string) => {
-    try {
-      const packageBlob = await exportCustomMakeHumanSkin(id);
-      if (!packageBlob) throw new Error("找不到已保存的 Skin 文件。");
-      const url = URL.createObjectURL(packageBlob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${getMakeHumanEntryById(id)?.name ?? "MakeHuman-Skin"}.imskin`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setInteractionNotice("已导出 .imskin Skin 文件。");
-    } catch (error) {
-      setInteractionNotice(error instanceof Error ? `Skin 导出失败：${error.message}` : "Skin 导出失败。");
-    }
-  };
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
   const [socialPanelTab, setSocialPanelTab] = useState<SocialPanelTab>("favorites");
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() => {
@@ -1362,8 +1309,12 @@ export function ViewerRuntime({
   );
   const [sleepMode, setSleepMode] = useState(false);
   const [vrmUrl, setVrmUrl] = useState<string | null>(defaultVrmUrl);
+  const [activeAvatarAssetId, setActiveAvatarAssetId] = useState<string | null>(null);
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>(initialPrefs?.outfitTheme ?? "original");
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
+  const [equippedRiggedWearableAssetIds, setEquippedRiggedWearableAssetIds] = useState<string[]>([]);
+  const [equippedPlatformAccessoryAssetIds, setEquippedPlatformAccessoryAssetIds] = useState<string[]>([]);
+  const [platformAccessoryTransforms, setPlatformAccessoryTransforms] = useState<Record<string, PlatformAccessoryTransform>>({});
   const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(() => {
     const saved = initialPrefs?.accessories;
     if (!saved) return [];
@@ -2315,6 +2266,13 @@ export function ViewerRuntime({
 
   useEffect(() => {
     return () => {
+      const pending = pendingAvatarSwapRef.current;
+      if (pending) {
+        window.clearTimeout(pending.timeoutId);
+        URL.revokeObjectURL(pending.url);
+        pending.resolve(false);
+        pendingAvatarSwapRef.current = null;
+      }
       if (blobUrlRef.current) {
         URL.revokeObjectURL(blobUrlRef.current);
         blobUrlRef.current = null;
@@ -2366,12 +2324,62 @@ export function ViewerRuntime({
     [],
   );
 
+  const pendingAvatarSwapRef = useRef<{
+    url: string;
+    previousUrl: string | null;
+    previousAssetId: string | null;
+    nextAssetId: string;
+    resolve: (loaded: boolean) => void;
+    timeoutId: number;
+  } | null>(null);
+
   const handleVrmState = useCallback((state: AssetLoadState, error?: string) => {
     setVrmLoadState(state);
     setVrmError(state === "failed" ? (error ?? "Failed to load avatar.") : null);
+    const pending = pendingAvatarSwapRef.current;
+    if (!pending) return;
+    if (state === "loaded") {
+      window.clearTimeout(pending.timeoutId);
+      if (pending.previousUrl?.startsWith("blob:") && pending.previousUrl !== pending.url) {
+        URL.revokeObjectURL(pending.previousUrl);
+      }
+      blobUrlRef.current = pending.url;
+      setActiveAvatarAssetId(pending.nextAssetId);
+      pendingAvatarSwapRef.current = null;
+      pending.resolve(true);
+    } else if (state === "failed") {
+      window.clearTimeout(pending.timeoutId);
+      URL.revokeObjectURL(pending.url);
+      blobUrlRef.current = pending.previousUrl?.startsWith("blob:") ? pending.previousUrl : null;
+      setActiveAvatarAssetId(pending.previousAssetId);
+      setVrmUrl(pending.previousUrl);
+      pendingAvatarSwapRef.current = null;
+      setInteractionNotice("新 Avatar 加载失败，已恢复之前的 Avatar。" + (error ? " " + error : ""));
+      pending.resolve(false);
+    }
   }, []);
 
+  const cancelPendingAvatarSwap = useCallback(() => {
+    const pending = pendingAvatarSwapRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timeoutId);
+    URL.revokeObjectURL(pending.url);
+    pendingAvatarSwapRef.current = null;
+    pending.resolve(false);
+  }, []);
+
+  const handleWearableStatus = useCallback(
+    (status: "loading" | "loaded" | "failed", message?: string) => {
+      if (status === "loading") setInteractionNotice(message ?? "正在加载服装…");
+      else if (status === "failed") setInteractionNotice(message ?? "服装穿戴失败。");
+      else if (message) setInteractionNotice(message);
+    },
+    [],
+  );
+
   const handleSelectVrmUrl = useCallback((url: string) => {
+    cancelPendingAvatarSwap();
+    setActiveAvatarAssetId(null);
     const maxVariant = parseRuthMaxVariantFromUri(url);
     if (maxVariant) {
       if (blobUrlRef.current) {
@@ -2399,17 +2407,342 @@ export function ViewerRuntime({
       setSlCameraMode("follow");
       setFollowPreset("front");
     }
+  }, [cancelPendingAvatarSwap]);
+
+  const platformAvatarAssetUrl = useCallback((assetId: string) => {
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+    return apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file";
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const savedSkin = loadSavedSlSkin();
+    const assetIds = savedSkin.textureAssetIds ?? {};
+    void (async () => {
+      const resolvedTextures: Partial<Record<"head" | "upper" | "lower", string>> = {};
+      for (const zone of ["head", "upper", "lower"] as const) {
+        const assetId = assetIds[zone];
+        const existingUrl = savedSkin.pbr?.[zone]?.albedoUrl ?? savedSkin[zone === "head" ? "headDataUrl" : zone === "upper" ? "upperDataUrl" : "lowerDataUrl"];
+        if (!assetId || existingUrl) continue;
+        try {
+          const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+          if (!response.ok) continue;
+          const blob = await response.blob();
+          if (!blob.size || blob.size > 200 * 1024 * 1024) continue;
+          const bitmap = await createImageBitmap(blob);
+          const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) { bitmap.close(); continue; }
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+          const optimized = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Texture 转换失败。")), "image/webp", 0.9));
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Texture 数据读取失败。"));
+            reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
+            reader.readAsDataURL(optimized);
+          });
+          if (!cancelled) resolvedTextures[zone] = dataUrl;
+        } catch {
+          // Keep the stable asset reference; a later session can retry hydration.
+        }
+      }
+      if (!cancelled && Object.keys(resolvedTextures).length) applyResolvedSlSkinTextureAssets(resolvedTextures);
+    })();
+    return () => { cancelled = true; };
+  }, [platformAvatarAssetUrl, vrmUrl]);
+
+  const handleApplyPlatformShapeAsset = useCallback(async (assetId: string, label: string) => {
+    try {
+      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!response.ok) throw new Error("无法下载平台 Shape 预设。");
+      const preset = await response.json() as { format?: string; version?: number; params?: Record<string, unknown> };
+      if (preset.format !== "inrealm-sl-shape" || preset.version !== 3 || !preset.params) throw new Error("该资产不是受支持的 SL Shape v3 参数预设。");
+      applyPlatformSlShapeAsset(preset);
+      setInteractionNotice("已应用平台 Shape：" + label);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "Shape 应用失败：" + error.message : "Shape 应用失败。");
+    }
+  }, [platformAvatarAssetUrl]);
+
+  const applyNativeSkinWearable = useCallback(async (skin: import("./avatar/slWearableSkin").SlWearableSkin, label: string) => {
+    try {
+      const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+      const catalogResponse = await fetch(apiBase + "/api/avatar-assets?type=texture", { credentials: "include" });
+      if (!catalogResponse.ok) throw new Error("无法读取平台 Texture 资产目录。");
+      const result = await catalogResponse.json() as { assets?: Array<{ id?: string; metadata?: Record<string, unknown> }> };
+      const assets = result.assets ?? [];
+      const resolved: Partial<Record<"head" | "upper" | "lower", string>> = {};
+      const assetIds: Partial<Record<"head" | "upper" | "lower", string>> = {};
+      const missing: string[] = [];
+      for (const zone of ["head", "upper", "lower"] as const) {
+        const uuid = skin.textures[zone];
+        if (!uuid || uuid === "00000000-0000-0000-0000-000000000000") continue;
+        const asset = assets.find(item => String(item.metadata?.slTextureUuid ?? item.id ?? "").toLowerCase() === uuid.toLowerCase());
+        if (!asset?.id) { missing.push(`${zone}: ${uuid}`); continue; }
+        const fileResponse = await fetch(platformAvatarAssetUrl(asset.id), { credentials: "include" });
+        if (!fileResponse.ok) throw new Error(`无法下载 ${zone} 区域的 SL Texture 资产。`);
+        assetIds[zone] = asset.id;
+        const blob = await fileResponse.blob();
+        if (!blob.size || blob.size > 200 * 1024 * 1024) throw new Error(`${zone} 区域 Texture 文件大小无效。`);
+        const bitmap = await createImageBitmap(blob);
+        const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) { bitmap.close(); throw new Error("无法创建 SL Skin 纹理处理画布。"); }
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const optimized = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("SL Skin 纹理转换失败。")), "image/webp", 0.9));
+        resolved[zone] = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Texture 数据读取失败。"));
+          reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
+          reader.readAsDataURL(optimized);
+        });
+      }
+      if (missing.length) throw new Error("平台 Texture 库缺少 wearable 引用的 UUID。请先上传对应图片，并在资产元数据中填写 slTextureUuid：" + missing.join("；"));
+      applyNativeSlWearableSkin(skin, resolved, assetIds);
+      setInteractionNotice(`已穿戴 SL Skin「${label}」；已应用 ${Object.keys(resolved).length} 个区域纹理，原生参数与 UUID 已保存。`);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "SL Skin 穿戴失败：" + error.message : "SL Skin 穿戴失败。");
+      throw error;
+    }
+  }, [platformAvatarAssetUrl]);
+
+  const handleApplyNativeSkinWearable = useCallback((skin: import("./avatar/slWearableSkin").SlWearableSkin) => {
+    void applyNativeSkinWearable(skin, skin.name).catch(() => {
+      // applyNativeSkinWearable already reports the detailed failure to the viewer.
+    });
+  }, [applyNativeSkinWearable]);
+
+  const handleApplyPlatformNativeSkinAsset = useCallback(async (assetId: string, label: string) => {
+    try {
+      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!response.ok) throw new Error("无法下载平台 SL Skin wearable。");
+      const skin = readSlWearableSkin(await response.text());
+      await applyNativeSkinWearable(skin, label);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "平台 Skin 穿戴失败：" + error.message : "平台 Skin 穿戴失败。");
+    }
+  }, [platformAvatarAssetUrl, applyNativeSkinWearable]);
+
+  const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower", silent = false, preparedBlob?: Blob) => {
+    try {
+      let sourceBlob = preparedBlob;
+      if (!sourceBlob) {
+        const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+        if (!response.ok) throw new Error("无法下载平台 Texture。");
+        sourceBlob = await response.blob();
+      }
+      if (!sourceBlob.size || sourceBlob.size > 200 * 1024 * 1024) throw new Error("Texture 文件大小无效。");
+      const bitmap = await createImageBitmap(sourceBlob);
+      const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) { bitmap.close(); throw new Error("无法创建贴图处理画布。"); }
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const optimized = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Texture 转换失败。")), "image/webp", 0.82));
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Texture 数据读取失败。"));
+        reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
+        reader.readAsDataURL(optimized);
+      });
+      applyPlatformSlSkinTexture(zone, dataUrl, assetId);
+      setInteractionNotice("已将平台 Texture「" + label + "」应用到 " + zone.toUpperCase() + " 区域。");
+    } catch (error) {
+      if (silent) throw error;
+      setInteractionNotice(error instanceof Error ? "Texture 应用失败：" + error.message : "Texture 应用失败。");
+    }
+  }, [platformAvatarAssetUrl]);
+
+  const handleSelectBuiltInAvatarAsset = useCallback(async (assetId: string, label: string, preparedBlob?: Blob) => {
+    try {
+      let blob = preparedBlob;
+      if (!blob) {
+        const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+        const response = await fetch(`${apiBase}/api/avatar-assets/${assetId}/file`, { credentials: "include" });
+        if (!response.ok) {
+          let message = "无法下载平台默认 Avatar。";
+          try { message = (await response.json()).error || message; } catch { /* keep fallback */ }
+          throw new Error(message);
+        }
+        blob = await response.blob();
+      }
+      if (!blob.size) throw new Error("默认 Avatar 文件为空。");
+      const nextUrl = URL.createObjectURL(blob);
+      // Stage the candidate and wait for VrmAvatar's actual load result before
+      // committing the asset ID or revoking the currently displayed model.
+      cancelPendingAvatarSwap();
+      const loaded = await new Promise<boolean>((resolve) => {
+        const pending = {
+          url: nextUrl,
+          previousUrl: vrmUrl,
+          previousAssetId: activeAvatarAssetId,
+          nextAssetId: assetId,
+          resolve,
+          timeoutId: 0,
+        };
+        pending.timeoutId = window.setTimeout(() => {
+          if (pendingAvatarSwapRef.current !== pending) return;
+          URL.revokeObjectURL(pending.url);
+          blobUrlRef.current = pending.previousUrl?.startsWith("blob:") ? pending.previousUrl : null;
+          setActiveAvatarAssetId(pending.previousAssetId);
+          setVrmUrl(pending.previousUrl);
+          pendingAvatarSwapRef.current = null;
+          setInteractionNotice("Avatar 加载超时，已恢复之前的 Avatar。");
+          pending.resolve(false);
+        }, 60_000);
+        pendingAvatarSwapRef.current = pending;
+        showroomStore.setActiveRig("sl-bento");
+        setVrmUrl(nextUrl);
+      });
+      if (!loaded) return false;
+      setVrmMeta(null);
+      setVrmError(null);
+      setSlCameraMode("follow");
+      setFollowPreset("front");
+      setInteractionNotice(`已加载平台默认 Avatar：${label}`);
+      return true;
+    } catch (error) {
+      if (pendingAvatarSwapRef.current) {
+        URL.revokeObjectURL(pendingAvatarSwapRef.current.url);
+        pendingAvatarSwapRef.current = null;
+      }
+      setInteractionNotice(error instanceof Error ? `加载 Avatar 失败：${error.message}` : "加载 Avatar 失败。");
+      return false;
+    }
+  }, [vrmUrl, activeAvatarAssetId, cancelPendingAvatarSwap]);
+
+  const handleApplyWelcomePackAsset = useCallback(async (assetId: string, label: string, metadata: Record<string, unknown>) => {
+    const raw = metadata.welcomePack;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      const loaded = await handleSelectBuiltInAvatarAsset(assetId, label);
+      if (!loaded) throw new Error("基础 Avatar 加载失败。");
+      return;
+    }
+    const manifest = raw as {
+      version?: number; shapeAssetId?: string; skinAssetId?: string;
+      clothingAssetIds?: string[]; accessoryAssetIds?: string[];
+      textureAssetIds?: Partial<Record<"head" | "upper" | "lower", string>>;
+    };
+    const validId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+    if (manifest.version !== 1) throw new Error("Welcome Pack 版本不受支持。");
+    const rawTextures = manifest.textureAssetIds ?? {};
+    if (!rawTextures || typeof rawTextures !== "object" || Array.isArray(rawTextures)) throw new Error("Welcome Pack Texture 分区清单格式无效。");
+    const textureKeys = Object.keys(rawTextures);
+    if (textureKeys.some((key) => !["head", "upper", "lower"].includes(key))) throw new Error("Welcome Pack 包含不支持的 Texture 分区。");
+    const textures = rawTextures as Partial<Record<"head" | "upper" | "lower", string>>;
+    if (manifest.clothingAssetIds !== undefined && (!Array.isArray(manifest.clothingAssetIds) || manifest.clothingAssetIds.some((id) => typeof id !== "string"))) throw new Error("Welcome Pack Clothing 清单格式无效。");
+    if (manifest.accessoryAssetIds !== undefined && (!Array.isArray(manifest.accessoryAssetIds) || manifest.accessoryAssetIds.some((id) => typeof id !== "string"))) throw new Error("Welcome Pack Accessory 清单格式无效。");
+    const clothing = Array.isArray(manifest.clothingAssetIds) ? [...new Set(manifest.clothingAssetIds)] : [];
+    const accessories = Array.isArray(manifest.accessoryAssetIds) ? [...new Set(manifest.accessoryAssetIds)] : [];
+    if (clothing.length > 32 || accessories.length > 32) throw new Error("Welcome Pack 的衣服或配件数量超过限制。");
+    for (const id of [...clothing, ...accessories, ...Object.values(textures)]) if (!validId(id)) throw new Error("Welcome Pack 包含无效的资产 ID。");
+    if ((manifest.shapeAssetId && !validId(manifest.shapeAssetId)) || (manifest.skinAssetId && !validId(manifest.skinAssetId))) throw new Error("Welcome Pack 的 Shape 或 Skin ID 无效。");
+
+    // Preflight every referenced file before changing the currently worn Avatar or appearance.
+    const prepared = new Map<string, Blob>();
+    const fetchAsset = async (id: string, purpose: string) => {
+      const cached = prepared.get(id);
+      if (cached) return cached;
+      const response = await fetch(platformAvatarAssetUrl(id), { credentials: "include" });
+      if (!response.ok) throw new Error(purpose + " 下载失败（HTTP " + response.status + "）。");
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 200 * 1024 * 1024) throw new Error(purpose + " 文件大小无效。");
+      prepared.set(id, blob);
+      return blob;
+    };
+    try {
+      const avatarResponse = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!avatarResponse.ok) throw new Error("基础 Avatar 下载失败（HTTP " + avatarResponse.status + "）。");
+      const avatarBlob = await avatarResponse.blob();
+      if (!avatarBlob.size || avatarBlob.size > 200 * 1024 * 1024) throw new Error("基础 Avatar 文件大小无效。");
+      prepared.set(assetId, avatarBlob);
+      if (manifest.shapeAssetId) {
+        const shapeBlob = await fetchAsset(manifest.shapeAssetId, "Shape");
+        const shape = JSON.parse(await shapeBlob.text()) as { format?: string; version?: number; params?: Record<string, unknown> };
+        if (shape.format !== "inrealm-sl-shape" || shape.version !== 3 || !shape.params || typeof shape.params !== "object") throw new Error("Welcome Pack Shape 格式无效。");
+      }
+      if (manifest.skinAssetId) {
+        const skinBlob = await fetchAsset(manifest.skinAssetId, "SL Skin");
+        const skin = readSlWearableSkin(await skinBlob.text());
+        const catalogResponse = await fetch(((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "") + "/api/avatar-assets?type=texture", { credentials: "include" });
+        if (!catalogResponse.ok) throw new Error("无法预检 Skin 引用的 Texture 目录。");
+        const catalog = await catalogResponse.json() as { assets?: Array<{ id?: string; metadata?: Record<string, unknown> }> };
+        for (const zone of ["head", "upper", "lower"] as const) {
+          const uuid = skin.textures[zone];
+          if (!uuid || uuid === "00000000-0000-0000-0000-000000000000") continue;
+          const texture = (catalog.assets ?? []).find(item => String(item.metadata?.slTextureUuid ?? item.id ?? "").toLowerCase() === uuid.toLowerCase());
+          if (!texture?.id) throw new Error("Skin 引用的 " + zone + " Texture 尚未发布，无法完整加载。");
+          await fetchAsset(texture.id, "Skin " + zone + " Texture");
+        }
+      }
+      for (const id of clothing) await fetchAsset(id, "Rigged Clothing");
+      for (const id of accessories) await fetchAsset(id, "Accessory");
+      for (const zone of ["head", "upper", "lower"] as const) {
+        const id = textures[zone];
+        if (!id) continue;
+        const blob = await fetchAsset(id, zone.toUpperCase() + " Texture");
+        const bitmap = await createImageBitmap(blob);
+        bitmap.close();
+      }
+      // Keep the exact validated bytes for the apply phase to avoid duplicate downloads
+      // or a changed server payload between preflight and application.
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "Welcome Pack 预检失败，当前 Avatar 和穿戴状态未更改：" + error.message : "Welcome Pack 预检失败，当前 Avatar 和穿戴状态未更改。");
+      throw error;
+    }
+
+    const loaded = await handleSelectBuiltInAvatarAsset(assetId, label, prepared.get(assetId));
+    if (!loaded) throw new Error("基础 Avatar 加载失败，未继续应用套装。");
+    try {
+      if (manifest.shapeAssetId) {
+        const shapeBlob = prepared.get(manifest.shapeAssetId);
+        if (!shapeBlob) throw new Error("Welcome Pack Shape 未通过预检。");
+        applyPlatformSlShapeAsset(JSON.parse(await shapeBlob.text()));
+      }
+      if (manifest.skinAssetId) {
+        const skinBlob = prepared.get(manifest.skinAssetId);
+        if (!skinBlob) throw new Error("Welcome Pack SL Skin 未通过预检。");
+        await applyNativeSkinWearable(readSlWearableSkin(await skinBlob.text()), label + " Skin");
+      }
+      setEquippedRiggedWearableAssetIds(clothing);
+      setEquippedPlatformAccessoryAssetIds(accessories);
+      for (const zone of ["head", "upper", "lower"] as const) {
+        const textureId = textures[zone];
+        if (textureId) {
+          const textureBlob = prepared.get(textureId);
+          if (!textureBlob) throw new Error("Welcome Pack " + zone.toUpperCase() + " Texture 未通过预检。");
+          await handleApplyPlatformTextureAsset(textureId, label + " " + zone, zone, true, textureBlob);
+        }
+      }
+      setInteractionNotice("🎁 Welcome Pack「" + label + "」已通过资源预检并提交应用。");
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "Welcome Pack 应用阶段失败（资源预检已通过，但运行时穿戴可能部分完成）：" + error.message : "Welcome Pack 应用阶段失败。");
+      throw error;
+    }
+  }, [handleSelectBuiltInAvatarAsset, platformAvatarAssetUrl, applyNativeSkinWearable, handleApplyPlatformTextureAsset]);
+
   const handleResetVrm = useCallback(() => {
+    cancelPendingAvatarSwap();
     if (blobUrlRef.current) {
       URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = null;
     }
     setVrmUrl(null);
+    setActiveAvatarAssetId(null);
     setVrmMeta(null);
     setVrmError(null);
-  }, []);
+  }, [cancelPendingAvatarSwap]);
 
   const handleToggleAccessory = useCallback((id: AvatarAccessoryId) => {
     setAccessories((prev) =>
@@ -2417,8 +2750,20 @@ export function ViewerRuntime({
     );
   }, []);
 
+  const handleToggleRiggedWearableAsset = useCallback((id: string) => {
+    setEquippedRiggedWearableAssetIds((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
+  }, []);
+
   const handleToggleBaseOutfit = useCallback(() => {
     setBaseOutfitEquipped((prev) => !prev);
+  }, []);
+
+  const handleChangePlatformAccessoryTransform = useCallback((assetId: string, transform: PlatformAccessoryTransform) => {
+    setPlatformAccessoryTransforms((current) => ({ ...current, [assetId]: transform }));
+  }, []);
+
+  const handleTogglePlatformAccessoryAsset = useCallback((assetId: string) => {
+    setEquippedPlatformAccessoryAssetIds((current) => current.includes(assetId) ? current.filter((id) => id !== assetId) : [...current, assetId]);
   }, []);
 
   const handleToggleNativeWearable = useCallback((meshId: string) => {
@@ -2434,6 +2779,8 @@ export function ViewerRuntime({
 
   const handleUnequipAll = useCallback(() => {
     setAccessories([]);
+    setEquippedRiggedWearableAssetIds([]);
+    setEquippedPlatformAccessoryAssetIds([]);
     setOutfitTheme("original");
     setBaseOutfitEquipped(false);
     if (nativeWearables.length > 0) {
@@ -4714,6 +5061,9 @@ export function ViewerRuntime({
               baseOutfitEquipped={baseOutfitEquipped}
               accessories={accessories}
               equippedMakehumanIds={equippedMakehumanIds}
+              equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+              equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+              platformAccessoryTransforms={platformAccessoryTransforms}
               hiddenVrmMeshIds={hiddenVrmMeshIds}
               manualGesture={avatarGesture}
               onStandUp={() => setAvatarGesture("idle")}
@@ -4752,6 +5102,7 @@ export function ViewerRuntime({
               onMetaLoaded={setVrmMeta}
               onNativeWearablesDetected={handleNativeWearablesDetected}
               onVrmStateChange={handleVrmState}
+              onWearableStatus={handleWearableStatus}
             />
 
             {showHud && (
@@ -8270,16 +8621,23 @@ export function ViewerRuntime({
             onChangeGesture={setAvatarGesture}
             activeVrmUrl={vrmUrl}
             onSelectVrmUrl={handleSelectVrmUrl}
+            onSelectBuiltInAvatarAsset={handleSelectBuiltInAvatarAsset}
+             onApplyWelcomePackAsset={handleApplyWelcomePackAsset}
+            onApplyPlatformShapeAsset={handleApplyPlatformShapeAsset}
+            onApplyPlatformTextureAsset={handleApplyPlatformTextureAsset}
+            onApplyNativeSkinWearable={handleApplyNativeSkinWearable}
+            onApplyPlatformNativeSkinAsset={async (assetId, label) => { await handleApplyPlatformNativeSkinAsset(assetId, label); }}
+            equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+            onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
+             equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+             onTogglePlatformAccessoryAsset={handleTogglePlatformAccessoryAsset}
+             platformAccessoryTransforms={platformAccessoryTransforms}
+             onChangePlatformAccessoryTransform={handleChangePlatformAccessoryTransform}
             mirrorMode={mirrorMode}
             onToggleMirror={() => setMirrorMode((m) => (m === "off" ? "high" : "off"))}
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
-            onSaveSkin={(file, name) => handleCreateMakeHumanSkin(file, name)}
-            onExportMakeHumanSkin={(id) => { void handleExportMakeHumanSkin(id); }}
-            onImportMakeHumanSkin={(file) => { void handleImportMakeHumanSkin(file); }}
-            savedCustomMakeHumanSkins={savedCustomMakeHumanSkins}
-            onWearMakeHumanSkin={(id) => handleWearMakeHumanSkin(id)}
           />
           <SocialChatVoicePanel
             open={chatPanelOpen}
@@ -8353,10 +8711,14 @@ export function ViewerRuntime({
             favorites={favorites}
             placedObjects={placedObjects}
             activeVrmUrl={vrmUrl}
+            activeAvatarAssetId={activeAvatarAssetId}
             activeOutfitTheme={outfitTheme}
             baseOutfitEquipped={baseOutfitEquipped}
             equippedAccessories={accessories}
             equippedMakehumanIds={equippedMakehumanIds}
+            equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+            equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+             platformAccessoryTransforms={platformAccessoryTransforms}
             nativeWearables={nativeWearables}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleBaseOutfit={handleToggleBaseOutfit}
@@ -8364,13 +8726,48 @@ export function ViewerRuntime({
             onChangeOutfitTheme={setOutfitTheme}
             onToggleNativeWearable={handleToggleNativeWearable}
             onUnequipAll={handleUnequipAll}
-            onApplyOutfitPreset={(preset) => {
-              setVrmUrl(preset.vrmUrl);
-              setBaseOutfitEquipped(preset.baseOutfitEquipped);
-              setOutfitTheme(preset.outfitTheme);
-              setAccessories(preset.accessories);
-              setEquippedMakehumanIds(preset.makehumanIds);
-              setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
+            onApplyOutfitPreset={async (preset) => {
+              try {
+                if (preset.avatarAssetId) {
+                  const loaded = await handleSelectBuiltInAvatarAsset(preset.avatarAssetId, `My Outfits ${preset.name}`);
+                  if (!loaded) throw new Error("穿搭引用的平台 Avatar 加载失败，已保留之前的 Avatar。");
+                } else {
+                  if (blobUrlRef.current) {
+                    URL.revokeObjectURL(blobUrlRef.current);
+                    blobUrlRef.current = null;
+                  }
+                  setVrmUrl(preset.vrmUrl);
+                  setActiveAvatarAssetId(null);
+                }
+                setBaseOutfitEquipped(preset.baseOutfitEquipped);
+                setOutfitTheme(preset.outfitTheme);
+                setAccessories(preset.accessories);
+                setEquippedMakehumanIds(preset.makehumanIds);
+                setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
+                 setEquippedPlatformAccessoryAssetIds(preset.platformAccessoryAssetIds ?? []);
+                 setPlatformAccessoryTransforms(preset.platformAccessoryTransforms ?? {});
+                if (preset.shapeParams) applyPlatformSlShapeAsset({ format: "inrealm-sl-shape", version: 3, params: preset.shapeParams });
+                if (preset.skinWearableSnapshot) {
+                  await applyNativeSkinWearable(preset.skinWearableSnapshot, `My Outfits ${preset.name}`);
+                } else {
+                  if (preset.skinParams) applyPlatformSlSkinParams(preset.skinParams);
+                  if (preset.skinTextureAssetIds) {
+                    for (const zone of ["head", "upper", "lower"] as const) {
+                      const textureAssetId = preset.skinTextureAssetIds[zone];
+                      if (textureAssetId) await handleApplyPlatformTextureAsset(textureAssetId, `My Outfits ${zone}`, zone, true);
+                    }
+                  }
+                }
+                // Replace the current Skin overlay stack with the exact stack saved by this outfit.
+                const currentSkinOverlays = loadSavedSlSkin().uvOverlays ?? {};
+                for (const zone of ["head", "upper", "lower"] as const) {
+                  for (const layer of currentSkinOverlays[zone] ?? []) removeSlSkinUvOverlay(zone, layer.assetId, true);
+                  for (const layer of preset.skinUvOverlays?.[zone] ?? []) applySlSkinUvOverlay(zone, layer, true);
+                }
+                setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
+              } catch (error) {
+                setInteractionNotice(error instanceof Error ? `穿搭加载失败：${error.message}` : "穿搭加载失败。");
+              }
             }}
             onApplyBody={handleApplyFavoriteBody}
             onApplyClothing={handleApplyFavoriteClothing}

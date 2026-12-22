@@ -1,6 +1,9 @@
 import { type MutableRefObject, useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { bindSlBentoWearableScene, disposeRiggedWearableScene } from "./riggedWearableRuntime";
+import { applySlSkinUv1OverlayShader, createSlSkinUvOverlayTexture, ensureSlSkinUv1Attribute, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
@@ -65,6 +68,11 @@ export interface VrmAvatarProps {
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  /** Published platform catalog Clothing asset IDs to wear on the active SL Bento body. */
+  equippedRiggedWearableAssetIds?: string[];
+  /** Published static accessory asset IDs attached to named SL Bento attachment bones. */
+  equippedPlatformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, { position: [number, number, number]; rotation: [number, number, number]; scale: number }>;
   hiddenVrmMeshIds?: string[];
   gesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -74,6 +82,7 @@ export interface VrmAvatarProps {
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
   onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
   onStateChange?: (state: AssetLoadState, error?: string) => void;
+  onWearableStatus?: (status: "loading" | "loaded" | "failed", message?: string) => void;
 }
 
 
@@ -838,6 +847,9 @@ export function VrmAvatar({
   baseOutfitEquipped = true,
   accessories = [],
   equippedMakehumanIds = [],
+  equippedRiggedWearableAssetIds = [],
+  equippedPlatformAccessoryAssetIds = [],
+  platformAccessoryTransforms = {},
   gesture,
   expression,
   reducedMotion = false,
@@ -845,12 +857,15 @@ export function VrmAvatar({
   liveFaceStateRef,
   onMetaLoaded,
   onStateChange,
+  onWearableStatus,
 }: VrmAvatarProps) {
   const makehumanBodyId = parseMakeHumanBodyIdFromUri(vrmUrl);
   const effectiveRuthMaxVariant: RuthMaxVariant =
     parseRuthMaxVariantFromUri(vrmUrl) ?? ruthMaxVariant;
   const [ruthMaxRig, setRuthMaxRig] = useState<RuthMaxRigInstance | null>(null);
   const ruthMaxRigRef = useRef<RuthMaxRigInstance | null>(null);
+  const activePlatformWearablesRef = useRef<THREE.Group | null>(null);
+  const activePlatformAccessoriesRef = useRef<THREE.Object3D[]>([]);
   const [makehumanGroup, setMakehumanGroup] = useState<THREE.Group | null>(null);
   const [makehumanRig, setMakehumanRig] = useState<MakeHumanRigInstance | null>(null);
   const makehumanRigRef = useRef<MakeHumanRigInstance | null>(null);
@@ -909,6 +924,187 @@ export function VrmAvatar({
     };
   }, [makehumanBodyId, activeMakehumanSkinId, onMetaLoaded, onStateChange]);
 
+  // Published Rigged Clothing: download by stable catalog ID and bind the garment's skinning to this live SL Bento rig.
+  const riggedWearableAssetKey = JSON.stringify([...new Set(equippedRiggedWearableAssetIds)].sort());
+  useEffect(() => {
+    const assetIds = JSON.parse(riggedWearableAssetKey) as string[];
+    if (assetIds.length === 0) {
+      const previous = activePlatformWearablesRef.current;
+      activePlatformWearablesRef.current = null;
+      if (previous) {
+        previous.parent?.remove(previous);
+        disposeRiggedWearableScene(previous);
+      }
+      onWearableStatus?.("loaded", "");
+      return;
+    }
+    if (!useSlBuiltinAvatar || makehumanBodyId) {
+      onWearableStatus?.("failed", "平台骨骼服装目前只能穿戴在 SL Bento 基础 Avatar 上。");
+      return;
+    }
+    const rig = ruthMaxRig;
+    if (!rig) {
+      onWearableStatus?.("loading", "正在等待 SL Bento Avatar 骨架…");
+      return;
+    }
+    let cancelled = false;
+    const staged = new THREE.Group();
+    staged.name = "StagedPlatformRiggedWearables";
+    let committed = false;
+    const loader = new GLTFLoader();
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+
+    onWearableStatus?.("loading", `正在准备 ${assetIds.length} 件平台服装…`);
+    void (async () => {
+      try {
+        for (const assetId of assetIds) {
+          const response = await fetch(apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file", { credentials: "include" });
+          if (!response.ok) throw new Error(`${assetId}: 下载失败（HTTP ${response.status}）。`);
+          const buffer = await response.arrayBuffer();
+          const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
+          if (cancelled) {
+            disposeRiggedWearableScene(gltf.scene);
+            return;
+          }
+          staged.add(gltf.scene);
+          try {
+            bindSlBentoWearableScene(gltf.scene, rig.slBones);
+          } catch (error) {
+            throw new Error(`${assetId}: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+        if (cancelled) return;
+        // Keep the currently equipped set visible until the complete replacement is ready.
+        const previous = activePlatformWearablesRef.current;
+        rig.root.add(staged);
+        activePlatformWearablesRef.current = staged;
+        committed = true;
+        if (previous && previous !== staged) {
+          previous.parent?.remove(previous);
+          disposeRiggedWearableScene(previous);
+        }
+        onWearableStatus?.("loaded", `已替换为 ${assetIds.length} 件平台服装。`);
+      } catch (error) {
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
+        if (!cancelled) onWearableStatus?.("failed", `平台服装未更改：${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (!committed) {
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
+      }
+    };
+  }, [ruthMaxRig, riggedWearableAssetKey, useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
+
+  // Published static platform Accessories: attach GLB scene roots to explicit SL Bento anchors.
+  const platformAccessoryAssetKey = JSON.stringify([...new Set(equippedPlatformAccessoryAssetIds)].sort());
+  useEffect(() => {
+    const assetIds = JSON.parse(platformAccessoryAssetKey) as string[];
+    if (assetIds.length === 0) {
+      const previous = activePlatformAccessoriesRef.current;
+      activePlatformAccessoriesRef.current = [];
+      for (const object of previous) {
+        object.parent?.remove(object);
+        disposeRiggedWearableScene(object);
+      }
+      return;
+    }
+    if (!useSlBuiltinAvatar || makehumanBodyId) {
+      onWearableStatus?.("failed", "平台 Accessory 目前只能附着在 SL Bento 基础 Avatar 上。");
+      return;
+    }
+    const rig = ruthMaxRig;
+    if (!rig) {
+      onWearableStatus?.("loading", "正在等待 SL Bento 附着骨骼…");
+      return;
+    }
+    let cancelled = false;
+    const staged = new THREE.Group();
+    staged.name = "StagedPlatformAccessories";
+    const pending: Array<{ object: THREE.Group; anchor: THREE.Object3D }> = [];
+    let committed = false;
+    const loader = new GLTFLoader();
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+    const anchors: Record<string, THREE.Object3D | null> = {
+      head: rig.anchors.head,
+      chest: rig.anchors.upperChest,
+      pelvis: rig.anchors.hips,
+      left_hand: rig.anchors.leftHand,
+      right_hand: rig.anchors.rightHand,
+      left_foot: rig.anchors.leftFoot,
+      right_foot: rig.anchors.rightFoot,
+    };
+    onWearableStatus?.("loading", `正在准备 ${assetIds.length} 件平台附着物…`);
+    void (async () => {
+      try {
+        const response = await fetch(apiBase + "/api/avatar-assets?type=accessory", { credentials: "include" });
+        if (!response.ok) throw new Error("无法读取 Accessory 目录。");
+        const payload = await response.json() as { assets?: Array<{ id: string; metadata?: Record<string, unknown>; compatibility?: Record<string, unknown> }> };
+        const catalog = payload.assets ?? [];
+        for (const assetId of assetIds) {
+          const record = catalog.find((item) => item.id === assetId);
+          const point = String(record?.metadata?.attachmentPoint ?? record?.compatibility?.attachmentPoint ?? "chest").toLowerCase();
+          const anchor = anchors[point];
+          if (!anchor) throw new Error(`${assetId}: 未知或不可用的附着点：${point}`);
+          const fileResponse = await fetch(apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file", { credentials: "include" });
+          if (!fileResponse.ok) throw new Error(`${assetId}: 下载失败（HTTP ${fileResponse.status}）。`);
+          const buffer = await fileResponse.arrayBuffer();
+          const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
+          if (cancelled) { disposeRiggedWearableScene(gltf.scene); return; }
+          let containsSkinnedMesh = false;
+          gltf.scene.traverse((node) => { if ((node as THREE.SkinnedMesh).isSkinnedMesh) containsSkinnedMesh = true; });
+          if (containsSkinnedMesh) {
+            disposeRiggedWearableScene(gltf.scene);
+            throw new Error(`${assetId}: Accessory 必须是静态模型；带骨骼蒙皮的资源请使用 Rigged Clothing。`);
+          }
+          const transform = platformAccessoryTransforms[assetId] ?? record?.metadata?.attachmentTransform as Record<string, unknown> | undefined;
+          const vector3 = (value: unknown, fallback: [number, number, number]): [number, number, number] => {
+            if (!Array.isArray(value) || value.length !== 3 || !value.every((n) => typeof n === "number" && Number.isFinite(n))) return fallback;
+            return value as [number, number, number];
+          };
+          gltf.scene.position.set(...vector3(transform?.position, [0, 0, 0]));
+          gltf.scene.rotation.set(...vector3(transform?.rotation, [0, 0, 0]));
+          const scale = typeof transform?.scale === "number" && Number.isFinite(transform.scale) ? THREE.MathUtils.clamp(transform.scale, 0.001, 100) : 1;
+          gltf.scene.scale.setScalar(scale);
+          gltf.scene.name = `PlatformAccessory_${assetId}`;
+          gltf.scene.userData.platformAccessoryAssetId = assetId;
+          staged.add(gltf.scene);
+          pending.push({ object: gltf.scene, anchor });
+        }
+        if (cancelled) return;
+        // Mount the complete replacement first; only then remove the previous accessory set.
+        for (const item of pending) item.anchor.add(item.object);
+        const previous = activePlatformAccessoriesRef.current;
+        activePlatformAccessoriesRef.current = pending.map((item) => item.object);
+        committed = true;
+        for (const object of previous) {
+          object.parent?.remove(object);
+          disposeRiggedWearableScene(object);
+        }
+        onWearableStatus?.("loaded", `已替换为 ${pending.length} 件平台 Accessory。`);
+      } catch (error) {
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
+        if (!cancelled) onWearableStatus?.("failed", `平台附着物未更改：${error instanceof Error ? error.message : String(error)}`);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (!committed) {
+        for (const item of pending) {
+          item.object.parent?.remove(item.object);
+          disposeRiggedWearableScene(item.object);
+        }
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
+      }
+    };
+  }, [ruthMaxRig, platformAccessoryAssetKey, JSON.stringify(platformAccessoryTransforms), useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
+
   // MakeHuman Wearables (.obj clothes, hair, eyes) loader — attaches skinned to MakeHuman rig, or static overlay on RuthMax/VRM
   useEffect(() => {
     const wearableIds = equippedMakehumanIds.filter((id) => {
@@ -942,6 +1138,22 @@ export function VrmAvatar({
       cancelled = true;
     };
   }, [equippedMakehumanIds, makehumanNorm, makehumanBodyId, makehumanRig]);
+
+  // Dispose committed platform sets when this Avatar instance is actually removed.
+  useEffect(() => () => {
+    const wearables = activePlatformWearablesRef.current;
+    activePlatformWearablesRef.current = null;
+    if (wearables) {
+      wearables.parent?.remove(wearables);
+      disposeRiggedWearableScene(wearables);
+    }
+    const accessories = activePlatformAccessoriesRef.current;
+    activePlatformAccessoriesRef.current = [];
+    for (const object of accessories) {
+      object.parent?.remove(object);
+      disposeRiggedWearableScene(object);
+    }
+  }, []);
 
   // Built-in default avatar: GitHub RuthAndRoth/Max (SL Bento)
   // Renders built-in sculpted SL Bento rig immediately, then upgrades in-place to GitHub RuthAndRoth/Max .dae/.glb when available.
@@ -1027,15 +1239,49 @@ export function VrmAvatar({
       if (rig.bones.rightFoot) rig.bones.rightFoot.scale.setScalar(m.footScale);
     };
 
+    const originalSkinMaterials = new Map<THREE.Material, THREE.Material>();
+    const activeSkinTextures = new Set<THREE.Texture>();
+    let skinApplyRevision = 0;
+    rig.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      materials.forEach((material) => { if (!originalSkinMaterials.has(material)) originalSkinMaterials.set(material, material.clone()); });
+    });
+    const restoreSkinMaterials = () => {
+      for (const [material, baseline] of originalSkinMaterials) {
+        const targetMaterial = material as THREE.MeshStandardMaterial;
+        const sourceMaterial = baseline as THREE.MeshStandardMaterial;
+        if ("map" in targetMaterial) targetMaterial.map = sourceMaterial.map ?? null;
+        if ("normalMap" in targetMaterial) targetMaterial.normalMap = sourceMaterial.normalMap ?? null;
+        if ("roughnessMap" in targetMaterial) targetMaterial.roughnessMap = sourceMaterial.roughnessMap ?? null;
+        if ("metalnessMap" in targetMaterial) targetMaterial.metalnessMap = sourceMaterial.metalnessMap ?? null;
+        if ("aoMap" in targetMaterial) targetMaterial.aoMap = sourceMaterial.aoMap ?? null;
+        if (targetMaterial.color && sourceMaterial.color) targetMaterial.color.copy(sourceMaterial.color);
+        if ("roughness" in targetMaterial && "roughness" in sourceMaterial) targetMaterial.roughness = sourceMaterial.roughness;
+        if ("metalness" in targetMaterial && "metalness" in sourceMaterial) targetMaterial.metalness = sourceMaterial.metalness;
+        targetMaterial.onBeforeCompile = sourceMaterial.onBeforeCompile;
+        targetMaterial.customProgramCacheKey = sourceMaterial.customProgramCacheKey;
+        targetMaterial.userData = { ...targetMaterial.userData };
+        delete targetMaterial.userData.imagoSkinUv1Original;
+        targetMaterial.needsUpdate = true;
+      }
+    };
+
     const texLoader = new THREE.TextureLoader();
     const loadMap = (url: string | null | undefined, isSrgb: boolean): THREE.Texture | null => {
       if (!url) return null;
       const tex = texLoader.load(url);
+      activeSkinTextures.add(tex);
       tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       tex.flipY = false;
       return tex;
     };
     const applySkin = (slots: SlSkinSlots) => {
+      const revision = ++skinApplyRevision;
+      activeSkinTextures.forEach((texture) => texture.dispose());
+      activeSkinTextures.clear();
+      restoreSkinMaterials();
       const style = computeSlSkinVisualStyle(slots.params);
       const targetRoot = rig.root;
 
@@ -1043,13 +1289,80 @@ export function VrmAvatar({
         zoneMaps: { albedoUrl?: string | null; normalUrl?: string | null; roughnessUrl?: string | null; metallicUrl?: string | null; aoUrl?: string | null },
         match: RegExp,
         zoneColorHex: string,
+        layers: readonly SlSkinUvOverlayLayer[],
       ) => {
         const albedo = loadMap(zoneMaps.albedoUrl, true);
         const normal = loadMap(zoneMaps.normalUrl, false);
         const rough = loadMap(zoneMaps.roughnessUrl, false);
         const metal = loadMap(zoneMaps.metallicUrl, false);
         const ao = loadMap(zoneMaps.aoUrl, false);
-        if (!albedo && !normal && !rough && !metal && !ao && !slots.params) return;
+        if (!albedo && layers.length === 0 && !normal && !rough && !metal && !ao && !slots.params) return;
+
+        const applyAlbedo = (texture: THREE.Texture) => {
+          if (revision !== skinApplyRevision) {
+            texture.dispose();
+            return;
+          }
+          activeSkinTextures.add(texture);
+          targetRoot.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            mats.forEach((mat) => {
+              const std = mat as THREE.MeshStandardMaterial;
+              const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
+              if (match.test(lname) && std) {
+                std.map = texture;
+                std.needsUpdate = true;
+              }
+            });
+          });
+        };
+        if (albedo) applyAlbedo(albedo);
+        if (layers.length) {
+          const fullAtlasLayers = layers.filter((layer) => !layer.feature && !layer.uvRect);
+          const featureLayers = layers.filter((layer) => Boolean(layer.feature || layer.uvRect));
+          void Promise.all([
+            createSlSkinUvOverlayTexture(layers),
+            featureLayers.length && fullAtlasLayers.length ? createSlSkinUvOverlayTexture(fullAtlasLayers) : Promise.resolve(null),
+          ])
+            .then(([featureCapableTexture, legacyTexture]) => {
+              if (revision !== skinApplyRevision) {
+                featureCapableTexture?.dispose();
+                legacyTexture?.dispose();
+                return;
+              }
+              if (featureCapableTexture) activeSkinTextures.add(featureCapableTexture);
+              if (legacyTexture) activeSkinTextures.add(legacyTexture);
+              let skippedFeatureMeshes = 0;
+              targetRoot.traverse((obj) => {
+                const mesh = obj as THREE.Mesh;
+                if (!mesh.isMesh || !mesh.geometry) return;
+                const hasAuthoredUv1 = Boolean(mesh.geometry.getAttribute("uv1"));
+                // Feature tiles need authored UV1 islands; legacy meshes still receive full-atlas layers on UV0-derived coordinates.
+                const texture = hasAuthoredUv1
+                  ? featureCapableTexture
+                  : legacyTexture ?? (featureLayers.length === 0 ? featureCapableTexture : null);
+                if (!texture) {
+                  skippedFeatureMeshes += 1;
+                  return;
+                }
+                if (!ensureSlSkinUv1Attribute(mesh.geometry)) return;
+                const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+                mats.forEach((mat) => {
+                  const std = mat as THREE.MeshStandardMaterial;
+                  const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
+                  if (match.test(lname) && std?.isMeshStandardMaterial) {
+                    applySlSkinUv1OverlayShader(std, texture, 1);
+                  }
+                });
+              });
+              if (skippedFeatureMeshes > 0) {
+                console.warn("[Imago] UV1 feature overlays were skipped on legacy meshes without authored UV1; full-atlas layers remain available.");
+              }
+            })
+            .catch((error) => console.warn("[Imago] Skin UV1 overlay could not be applied.", error));
+        }
 
         targetRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
@@ -1059,13 +1372,7 @@ export function VrmAvatar({
             const std = mat as THREE.MeshStandardMaterial;
             const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
             if (!match.test(lname) || !std) return;
-            if (albedo) {
-              std.map = albedo;
-            }
-            if (std.color && typeof std.color.set === "function") {
-              // Apply Firestorm Skin Color / Face Detail tint directly onto skin material
-              std.color.set(zoneColorHex);
-            }
+            if (std.color && typeof std.color.set === "function") std.color.set(zoneColorHex);
             if (normal) std.normalMap = normal;
             if (rough) std.roughnessMap = rough;
             if (metal) std.metalnessMap = metal;
@@ -1078,19 +1385,54 @@ export function VrmAvatar({
       };
       assignZone(
         { ...(slots.pbr?.head ?? {}), albedoUrl: slots.pbr?.head?.albedoUrl ?? slots.headDataUrl },
-        /head|face|neck|skin_head/,
+        /head|face|neck/,
         style.headColorHex,
+        slots.uvOverlays?.head ?? [],
       );
       assignZone(
         { ...(slots.pbr?.upper ?? {}), albedoUrl: slots.pbr?.upper?.albedoUrl ?? slots.upperDataUrl },
-        /upper|torso|chest|arm|hand|body|skin/,
+        /upper|torso|chest|arm|hand|body/,
         style.bodyColorHex,
+        slots.uvOverlays?.upper ?? [],
       );
       assignZone(
         { ...(slots.pbr?.lower ?? {}), albedoUrl: slots.pbr?.lower?.albedoUrl ?? slots.lowerDataUrl },
         /lower|pelvis|hip|leg|foot|feet/,
         style.bodyColorHex,
+        slots.uvOverlays?.lower ?? [],
       );
+
+      // Localized material accents are applied only when the avatar asset exposes
+      // separately named lip/eye/cheek/nail materials. This is not a substitute
+      // for SLUV/BoM texture baking; generic face/body materials are never painted.
+      const params = slots.params ?? {};
+      const unit = (value: number | undefined) => Math.max(0, Math.min(100, value ?? 0)) / 100;
+      const applyNamedAccent = (match: RegExp, color: THREE.Color, strength: number, roughness?: number) => {
+        if (strength <= 0) return;
+        targetRoot.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((material) => {
+            const std = material as THREE.MeshStandardMaterial;
+            const name = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
+            if (!std?.color || !match.test(name)) return;
+            std.color.lerp(color, Math.min(1, strength));
+            if (typeof roughness === "number") std.roughness = Math.max(0.04, Math.min(1, roughness));
+            std.needsUpdate = true;
+          });
+        });
+      };
+      const lipstickColor = new THREE.Color().setHSL(0.94 - unit(params.lipstickColor) * 0.94, 0.72, 0.43);
+      applyNamedAccent(/lip|mouth/, lipstickColor, unit(params.lipstick) * Math.max(0.15, unit(params.lipPinkness)), 0.72 - unit(params.lipgloss) * 0.58);
+      const blushColor = new THREE.Color().setHSL(0.98 - unit(params.blushColor) * 0.9, 0.62, 0.58);
+      applyNamedAccent(/cheek|blush/, blushColor, unit(params.blush) * unit(params.blushOpacity));
+      const eyeShadowColor = new THREE.Color().setHSL(0, 0, 0.12 + unit(params.innerShadowColor) * 0.38);
+      applyNamedAccent(/eyeshadow|eye_shadow|eyelid/, eyeShadowColor, Math.max(unit(params.innerShadow), unit(params.outerShadow)) * Math.max(unit(params.innerShadowOpacity), unit(params.outerShadowOpacity)));
+      const eyelinerColor = new THREE.Color().setHSL(0.28 * (1 - unit(params.eyelinerColor)), 0.18, 0.08 + unit(params.eyelinerColor) * 0.08);
+      applyNamedAccent(/eyeliner|eye_line/, eyelinerColor, unit(params.eyeliner));
+      const nailColor = new THREE.Color().setHSL(0.94 - unit(params.nailPolishColor) * 0.94, 0.72, 0.42);
+      applyNamedAccent(/nail|fingernail|toenail/, nailColor, unit(params.nailPolish), 0.28);
     };
 
     applyShape(loadSavedSlShape());
@@ -1103,6 +1445,10 @@ export function VrmAvatar({
     return () => {
       window.removeEventListener(SL_SHAPE_EVENT, onShape);
       window.removeEventListener(SL_SKIN_EVENT, onSkin);
+      restoreSkinMaterials();
+      activeSkinTextures.forEach((texture) => texture.dispose());
+      activeSkinTextures.clear();
+      originalSkinMaterials.forEach((material) => material.dispose());
     };
   }, [ruthMaxRig]);
 
