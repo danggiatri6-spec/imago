@@ -3,7 +3,7 @@
 ## Implemented behavior
 
 - Admin uploads create draft platform assets. Only explicit admin publication exposes an asset in the published catalog; publishing is protected by server-side admin checks.
-- Supported catalog records: complete Avatar (VRM), Shape (GLB/OBJ/DAE), Skin (.imskin), Clothing (GLB/VRM), Accessory (GLB/VRM), and Texture (PNG/JPEG/WebP).
+- Supported catalog records: complete Avatar (VRM), Shape (GLB/OBJ/DAE), Skin (.wearable / LLWearable v22), Clothing (GLB/VRM), Accessory (GLB/VRM), and Texture (PNG/JPEG/WebP).
 - Complete VRM Avatar assets can be loaded from the Welcome Pack section in the Avatar floater. The current Welcome Pack action loads one complete VRM asset; it is not yet a multi-file atomic manifest of independent Shape/Skin/Clothing/Texture assets.
 - Published SL Bento Rigged Clothing can be selected from the Avatar floater. The runtime downloads the garment by stable catalog ID and binds its SkinnedMesh to the active SL Bento skeleton. Only direct SL Bento matches are eligible for publication as automatically wearable Clothing.
 - Saved My Outfits presets support cloud create, rename, overwrite, delete, and apply. Presets retain the complete Avatar catalog ID, accessory and MakeHuman selections, SL Bento Rigged Clothing catalog IDs, a sanitized SL Shape v3 slider snapshot, and a viewport screenshot stored in S3-compatible object storage. Applying an outfit restores the saved Shape values through the same live editor event path.
@@ -27,7 +27,7 @@ The migration has not been applied to production. Production use also requires v
 ## Remaining work
 
 - Published SL Shape v3 parameter assets, MakeHuman-compatible .imskin assets, and per-zone Albedo Texture assets are wired to their existing live editor slots. Accessory catalog entries still lack a complete platform accessory equip workflow.
-- Skin and texture application still needs the final SLUV/BoM compatibility and material-slot mapping path.
+- Native Skin upload accepts and validates LLWearable v22 files. Viewer-side wearable application, SL texture UUID resolution, SLUV/BoM material mapping, and original-material restoration are still outstanding.
 - Mixamo/VRM/MakeHuman clothing needs proportion-aware retargeting, bone-length compensation, and fit-preview validation.
 - The complete Welcome Pack should eventually become a versioned manifest that atomically applies independent Avatar, Shape, Skin, Clothing, Accessory, and Texture assets.
 - Apply migration 0026 and run authenticated end-to-end tests against the configured production database and object store before launch.
