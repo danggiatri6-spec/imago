@@ -288,6 +288,8 @@ export interface SlSkinSlots {
     lower: SkinPbrZoneMaps;
   };
   params?: Partial<SlSkinParams>;
+  /** Stable published catalog IDs for cross-device texture rehydration. */
+  textureAssetIds?: Partial<Record<SkinZoneId, string>>;
   nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds };
 }
 
@@ -587,9 +589,13 @@ export function applyNativeSlWearableSkin(
     const url = resolvedTextures[zone];
     if (url) pbr[zone] = { ...pbr[zone], albedoUrl: url };
   }
+  const textureAssetIds = { ...(current.textureAssetIds ?? {}) };
+  if (assetId?.trim()) textureAssetIds[zone] = assetId.trim();
+  else delete textureAssetIds[zone];
   const next: SlSkinSlots = {
     ...current,
     pbr,
+    textureAssetIds,
     headDataUrl: pbr.head.albedoUrl,
     upperDataUrl: pbr.upper.albedoUrl,
     lowerDataUrl: pbr.lower.albedoUrl,
@@ -603,7 +609,7 @@ export function applyNativeSlWearableSkin(
 }
 
 /** Apply one catalog texture to a selected SL skin zone using the native Skin editor pipeline. */
-export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string): SlSkinSlots {
+export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, assetId?: string): SlSkinSlots {
   const current = loadSavedSlSkin();
   const pbr = ensurePbr(current);
   pbr[zone] = { ...pbr[zone], albedoUrl: dataUrl };
