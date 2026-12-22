@@ -50,7 +50,15 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   form.set("description", "");
   const { thumbnailDataUrl, ...manifest } = preset;
   delete manifest.thumbnailUrl;
-  form.set("manifest", JSON.stringify({ version: 1, ...manifest }));
+  const overlayLayers = Object.values(preset.skinUvOverlays ?? {}).flat();
+  if (overlayLayers.some((layer) => layer.url.startsWith("data:"))) {
+    throw new Error("该穿搭包含本机 UV Overlay 图片；云端 Overlay 资产上传尚未接通，已由调用方保留本机副本。");
+  }
+  const manifestJson = JSON.stringify({ version: 1, ...manifest });
+  if (new TextEncoder().encode(manifestJson).byteLength > 64 * 1024) {
+    throw new Error("穿搭数据超过云端 64 KB 限制；请先将贴图保存为云端资产引用。");
+  }
+  form.set("manifest", manifestJson);
   if (thumbnailDataUrl) {
     const blob = await (await fetch(thumbnailDataUrl)).blob();
     form.set("screenshot", blob, "outfit-preview.jpg");
