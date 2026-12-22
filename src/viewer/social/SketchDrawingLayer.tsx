@@ -38,7 +38,7 @@ export function SketchDrawingLayer({
     () => new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY),
     [planeY],
   );
-  const hit = useMemo(() => new THREE.Vector3(), []);\n  const geometrySnapPoints = useMemo(() => collectPlacedObjectSnapVertices(scene), [scene, snapPoints]);\n  const allSnapPoints = useMemo(() => [...snapPoints, ...geometrySnapPoints], [snapPoints, geometrySnapPoints]);
+  const hit = useMemo(() => new THREE.Vector3(), []);\n  const geometrySnapPoints = useMemo(() => collectPlacedObjectSnapVertices(scene), [scene, snapPoints, active, shape]);\n  const allSnapPoints = useMemo(() => [...snapPoints, ...geometrySnapPoints], [snapPoints, geometrySnapPoints]);
 
   useEffect(() => {
     if (!active || shape === "polygon") {
