@@ -77,7 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
-import { bevelMeshEdge, extrudeMeshCoplanarRegion, insetMeshFace, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
+import { bevelMeshEdge, deleteMeshCoplanarRegion, extrudeMeshCoplanarRegion, insetMeshFace, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -2986,6 +2986,18 @@ export function ViewerRuntime({
     setInteractionNotice(`已内缩连续共面面域（${inset.faceCount} 个三角面），比例 ${ratio.toFixed(3)}。`);
   }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
 
+  const handleDeleteSelectedFaceRegion = useCallback(() => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "face") return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) { setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能删除面域。"); return; }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) { setInteractionNotice("当前仅支持对 Sketch/SL 可编辑网格开孔；GLB 子网格暂不支持直接改写。"); return; }
+    const result = deleteMeshCoplanarRegion(selected.slMeshData, selection.faceIndex);
+    if (!result) { setInteractionNotice("无法开孔：所选共面面域必须由周围非共面面完整包围，且边界为单一流形闭环；不支持开放边界、多环或非流形结构。"); return; }
+    commitPlacedObjects((previous) => previous.map((object) => object.instanceId === selected.instanceId ? { ...object, slMeshData: { ...result } } : object));
+    setInteractionNotice(`已删除连续共面面域（${result.faceCount} 个三角面），形成真实开口；可撤销恢复。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
   const handleUndo = useCallback(() => {
     const top = creatorHistoryRef.current.undoStack[creatorHistoryRef.current.undoStack.length - 1];
     if (!top) return;
@@ -7187,6 +7199,7 @@ export function ViewerRuntime({
             onWeldSelectedMesh={creatorModeActive ? handleWeldSelectedMesh : undefined}
             onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
             onInsetSelectedFace={creatorModeActive ? handleInsetSelectedFace : undefined}
+            onDeleteSelectedFaceRegion={creatorModeActive ? handleDeleteSelectedFaceRegion : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
