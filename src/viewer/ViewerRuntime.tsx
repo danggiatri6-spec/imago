@@ -4211,12 +4211,16 @@ export function ViewerRuntime({
                     handleQualityChange("low");
                     setInteractionNotice("⚠️ 检测到显存重置，正在自动切换省电模式恢复 3D 场景…");
                     if (webglRecoveryTimer !== null) window.clearTimeout(webglRecoveryTimer);
+                    // Give the browser time to restore this context in place.
+                    // Remounting immediately can interrupt the browser's restore
+                    // event and discard Three.js resources before it can recover.
                     webglRecoveryTimer = window.setTimeout(() => {
                       webglRecoveryTimer = null;
                       if (!eventController.signal.aborted) {
-                        setCanvasResetKey((k) => k + 1);
+                        setWebglError("WebGL context could not be restored. Retry in low-power mode or continue in chat.");
+                        setLifecycle("failed");
                       }
-                    }, 350);
+                    }, 8000);
                     return;
                   }
                   setWebglError("WebGL context was lost.");
