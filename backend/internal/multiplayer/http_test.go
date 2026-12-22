@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"math"
 	"testing"
+	"time"
 )
 
 func TestDecodePacket(t *testing.T) {
@@ -37,4 +38,26 @@ func TestGuestAndRoomValidation(t *testing.T) {
 	if validGuest("self-abcdef") { t.Fatal("legacy short guest id accepted") }
 	if !validDisplayName("Visitor 10") || validDisplayName(" ") { t.Fatal("display-name validation failed") }
 	if !validSpaceTier("town") || validSpaceTier("root") { t.Fatal("space-tier validation failed") }
+}
+
+func TestTokenBucketEnforcesBurstAndRefills(t *testing.T) {
+	now := time.Unix(100, 0)
+	limiter := &tokenBucket{
+		ratePerSecond: 2,
+		burst: 2,
+		tokens: 2,
+		last: now,
+	}
+	if !limiter.allow(now) || !limiter.allow(now) {
+		t.Fatal("initial burst should be allowed")
+	}
+	if limiter.allow(now) {
+		t.Fatal("request beyond burst should be rejected")
+	}
+	if !limiter.allow(now.Add(500*time.Millisecond)) {
+		t.Fatal("one token should refill after 500ms")
+	}
+	if limiter.allow(now.Add(500*time.Millisecond)) {
+		t.Fatal("bucket should be empty after consuming refilled token")
+	}
 }
