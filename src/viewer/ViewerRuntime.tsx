@@ -8712,16 +8712,8 @@ export function ViewerRuntime({
             onApplyOutfitPreset={async (preset) => {
               try {
                 if (preset.avatarAssetId) {
-                  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
-                  const response = await fetch(`${apiBase}/api/avatar-assets/${preset.avatarAssetId}/file`, { credentials: "include" });
-                  if (!response.ok) throw new Error("无法读取穿搭所引用的平台 Avatar。");
-                  const blob = await response.blob();
-                  const nextUrl = URL.createObjectURL(blob);
-                  if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
-                  blobUrlRef.current = nextUrl;
-                  setVrmUrl(nextUrl);
-                  setActiveAvatarAssetId(preset.avatarAssetId);
-                  showroomStore.setActiveRig("sl-bento");
+                  const loaded = await handleSelectBuiltInAvatarAsset(preset.avatarAssetId, `My Outfits ${preset.name}`);
+                  if (!loaded) throw new Error("穿搭引用的平台 Avatar 加载失败，已保留之前的 Avatar。");
                 } else {
                   if (blobUrlRef.current) {
                     URL.revokeObjectURL(blobUrlRef.current);
