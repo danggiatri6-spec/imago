@@ -3,6 +3,8 @@ import * as THREE from "three";
 import {
   generateNonOverlappingTriangleLightmapUVs,
   validateTriangleLightmapUVs,
+  bakeDirectionalLightmap,
+  applyBakedLightmap,
 } from "./lightmapUv";
 
 describe("lightmapUv", () => {
@@ -39,5 +41,46 @@ describe("lightmapUv", () => {
     input.setAttribute("position", new THREE.Float32BufferAttribute([0,0,0, 1,0,0, 0,1,0, 1,1,0], 3));
     expect(() => generateNonOverlappingTriangleLightmapUVs(input)).toThrow(/triangle-list/);
     input.dispose();
+  });
+});
+
+
+describe("directional lightmap baking", () => {
+  it("rasterizes uv2 charts into a real linear DataTexture", () => {
+    const source = new THREE.PlaneGeometry(2, 2);
+    const { geometry } = generateNonOverlappingTriangleLightmapUVs(source);
+    source.dispose();
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(geometry, material);
+    const texture = bakeDirectionalLightmap(mesh, [], { resolution: 32, ambientIntensity: 0.25, lights: [] });
+    const data = texture.image.data as Uint8Array;
+    expect(texture.isDataTexture).toBe(true);
+    expect(texture.image.width).toBe(32);
+    expect(data.some((value, index) => index % 4 === 0 && value >= 63)).toBe(true);
+    expect(data.some((value, index) => index % 4 === 3 && value === 255)).toBe(true);
+    texture.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it("adds directional Lambert lighting and assigns the baked map to material slots", () => {
+    const source = new THREE.PlaneGeometry(2, 2);
+    const { geometry } = generateNonOverlappingTriangleLightmapUVs(source);
+    source.dispose();
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(geometry, material);
+    const texture = bakeDirectionalLightmap(mesh, [], {
+      resolution: 32,
+      ambientIntensity: 0.1,
+      lights: [{ direction: [0, 0, 1], color: "#ffffff", intensity: 1 }],
+    });
+    const data = texture.image.data as Uint8Array;
+    expect(Math.max(...Array.from({ length: data.length / 4 }, (_, i) => data[i * 4]!))).toBeGreaterThan(220);
+    applyBakedLightmap(mesh, texture, 0.8);
+    expect(material.lightMap).toBe(texture);
+    expect(material.lightMapIntensity).toBe(0.8);
+    texture.dispose();
+    geometry.dispose();
+    material.dispose();
   });
 });
