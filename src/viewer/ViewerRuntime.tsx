@@ -184,7 +184,7 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
-import { createCircleProfile, createRectangleProfile, pushPullProfile } from "./social/sketchModelingCore";
+import { createCircleProfile, createPolygonProfile, createRectangleProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
 import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1114,7 +1114,7 @@ export function ViewerRuntime({
   const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
   const [primPlaceShape, setPrimPlaceShape] = useState<QuickPrimSpec["shape"] | null>(null);
   const [sketchDrawActive, setSketchDrawActive] = useState(false);
-  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle">("rectangle");
+  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle" | "polygon">("rectangle");
   const [sketchDrawHeight, setSketchDrawHeight] = useState(3);
   const [primGridSnap, setPrimGridSnap] = useState(true);
   const [historyMeta, setHistoryMeta] = useState<{
@@ -3274,7 +3274,7 @@ export function ViewerRuntime({
   }, [selectedObjectId, glbSubMeshesById]);
 
   const handleCreateSketchPrism = useCallback(
-    (width: number, depth: number, height: number, centerX?: number, centerZ?: number, shape: "rectangle" | "circle" = "rectangle") => {
+    (width: number, depth: number, height: number, centerX?: number, centerZ?: number, shape: "rectangle" | "circle" | "polygon" = "rectangle", polygonPoints?: SketchPoint2[]) => {
       if (!showroomStore.getState().permissions.allowCreateObjects) {
         setInteractionNotice("🔒 当前权限不允许创建 Sketch 几何体。");
         return;
@@ -3289,11 +3289,13 @@ export function ViewerRuntime({
       const profileId = `sketch-${Date.now().toString(36)}`;
       const profile = shape === "circle"
         ? createCircleProfile(profileId, { x: 0, z: 0 }, width / 2, 64)
-        : createRectangleProfile(
-            profileId,
-            { x: -width / 2, z: -depth / 2 },
-            { x: width / 2, z: depth / 2 },
-          );
+        : shape === "polygon"
+          ? createPolygonProfile(profileId, (polygonPoints ?? []).map(point => ({ x: point.x - x, z: point.z - z })))
+          : createRectangleProfile(
+              profileId,
+              { x: -width / 2, z: -depth / 2 },
+              { x: width / 2, z: depth / 2 },
+            );
       const geometry = pushPullProfile(profile, height, 0);
       const position = geometry.getAttribute("position");
       const normal = geometry.getAttribute("normal");
@@ -3342,6 +3344,22 @@ export function ViewerRuntime({
   const handleSketchDrawComplete = useCallback(
     (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => {
       handleCreateSketchPrism(width, depth, sketchDrawHeight, centerX, centerZ, shape);
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight],
+  );
+  const handleSketchPolygonComplete = useCallback(
+    (points: SketchPoint2[]) => {
+      const minX = Math.min(...points.map(point => point.x));
+      const maxX = Math.max(...points.map(point => point.x));
+      const minZ = Math.min(...points.map(point => point.z));
+      const maxZ = Math.max(...points.map(point => point.z));
+      try {
+        handleCreateSketchPrism(maxX - minX, maxZ - minZ, sketchDrawHeight,
+          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", points);
+      } catch (error) {
+        setInteractionNotice(error instanceof Error ? error.message : "多边形轮廓无效。");
+      }
       setSketchDrawActive(false);
     },
     [handleCreateSketchPrism, sketchDrawHeight],
@@ -4753,6 +4771,8 @@ export function ViewerRuntime({
               planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
               shape={sketchDrawShape}
               onComplete={handleSketchDrawComplete}
+              onPolygonComplete={handleSketchPolygonComplete}
+              onCancel={() => setSketchDrawActive(false)}
               snapPoints={placedObjects.map((object) => ({ x: object.x, z: object.z }))}
             />
 
