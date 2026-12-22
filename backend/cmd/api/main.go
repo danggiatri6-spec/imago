@@ -183,6 +183,10 @@ func parseTrustedProxyCIDRs(raw string) ([]*net.IPNet, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parse %q: %w", value, err)
 		}
+		prefix, _ := cidr.Mask.Size()
+		if prefix == 0 {
+			return nil, fmt.Errorf("parse %q: unrestricted /0 proxy ranges are not allowed", value)
+		}
 		ranges = append(ranges, cidr)
 	}
 	return ranges, nil
