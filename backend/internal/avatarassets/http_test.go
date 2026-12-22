@@ -20,8 +20,8 @@ func TestFileSignatureValidation(t *testing.T) {
 		{"png",[]byte("\x89PNG\r\n\x1a\n"),true},
 		{"jpg",[]byte{0xff,0xd8,0xff,0x00},true},
 		{"webp",[]byte("RIFFxxxxWEBP"),true},
-		{"wearable",[]byte("LLWearable version 22\nSkin\n\ntype 1"),true},
-		{"wearable",[]byte("LLWearable version 22\nSkin\n\ntype 0"),false},
+		{"wearable",[]byte("LLWearable version 22\nSkin\n\npermissions 0\n{\ncreator_id       00000000-0000-0000-0000-000000000000\nowner_id         00000000-0000-0000-0000-000000000000\nlast_owner_id    00000000-0000-0000-0000-000000000000\ngroup_id         00000000-0000-0000-0000-000000000000\nbase_mask        7fffffff\nowner_mask       7fffffff\ngroup_mask       00000000\neveryone_mask    00000000\nnext_owner_mask  00082000\n}\nsale_info 0\n{\nsale_type       not\nsale_price      0\n}\ntype 1\nparameters 0\ntextures 0\n"),true},
+		{"wearable",[]byte("LLWearable version 22\nSkin\n\npermissions 0\n{\ncreator_id       00000000-0000-0000-0000-000000000000\nowner_id         00000000-0000-0000-0000-000000000000\nlast_owner_id    00000000-0000-0000-0000-000000000000\ngroup_id         00000000-0000-0000-0000-000000000000\nbase_mask        7fffffff\nowner_mask       7fffffff\ngroup_mask       00000000\neveryone_mask    00000000\nnext_owner_mask  00082000\n}\nsale_info 0\n{\nsale_type       not\nsale_price      0\n}\ntype 0\nparameters 0\ntextures 0\n"),false},
 		{"png",[]byte("not an image"),false},
 		{"glb",[]byte("not a glb file"),false},
 	}
