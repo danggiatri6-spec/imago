@@ -3377,24 +3377,6 @@ export function ViewerRuntime({
   const handleSketchArcComplete = useCallback(
     (start: SketchPoint2, through: SketchPoint2, end: SketchPoint2) => {
       try {
-        const profile = createArcProfile(`sketch-arc-${Date.now().toString(36)}`, start, through, end, 0.1);
-        const minX = Math.min(...profile.points.map(point => point.x));
-        const maxX = Math.max(...profile.points.map(point => point.x));
-        const minZ = Math.min(...profile.points.map(point => point.z));
-        const maxZ = Math.max(...profile.points.map(point => point.z));
-        handleCreateSketchPrism(maxX - minX, maxZ - minZ, sketchDrawHeight,
-          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", profile.points, sketchDrawOffset);
-      } catch (error) {
-        setInteractionNotice(error instanceof Error ? error.message : "圆弧轮廓无效。");
-      }
-      setSketchDrawActive(false);
-    },
-    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
-  );
-
-  const handleSketchArcComplete = useCallback(
-    (start: SketchPoint2, through: SketchPoint2, end: SketchPoint2) => {
-      try {
         const profile = createArcProfile(`sketch-arc-${Date.now().toString(36)}`, start, through, end, 0.1, 32);
         const minX = Math.min(...profile.points.map(point => point.x));
         const maxX = Math.max(...profile.points.map(point => point.x));
