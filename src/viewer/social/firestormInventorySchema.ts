@@ -193,7 +193,7 @@ export function classifyReceivedProductFolder(
     for (const item of node.items ?? []) {
       // Collect every descriptor: a generic storage assetType such as
       // "inrealm-decor" must not mask its semantic category (e.g. clothing).
-      for ( (const raw of [item.kind, item.assetType, item.category]) {
+      for (const raw of [item.kind, item.assetType, item.category]) {
         const normalized = (raw ?? "").trim().toLowerCase().replace(/[ _]/g, "-");
         if (normalized) kinds.add(normalized);
       }
