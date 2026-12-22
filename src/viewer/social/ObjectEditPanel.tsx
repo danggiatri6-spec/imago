@@ -63,8 +63,8 @@ export interface ObjectEditPanelProps {
   onCreateSlPrim?: (shape: SlPrimShape) => void;
   onCreateSketchPrism?: (width: number, depth: number, height: number, offsetDistance?: number) => void;
   sketchDrawActive?: boolean;
-  sketchShape?: "rectangle" | "circle" | "polygon" | "line";
-  onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon" | "line") => void;
+  sketchShape?: "rectangle" | "circle" | "polygon" | "line" | "arc";
+  onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon" | "line" | "arc") => void;
   onToggleSketchDraw?: () => void;
   onSketchHeightChange?: (height: number) => void;
   sketchOffset?: number;
@@ -960,15 +960,16 @@ export function ObjectEditPanel({
             {onCreateSketchPrism && (
               <div style={{ marginTop: 8, padding: 7, border: "1px solid #3b82f6", borderRadius: 4, background: "#1d2735" }}>
                 <div style={{ fontSize: 10, color: "#bfdbfe", fontWeight: 700, marginBottom: 5 }}>
-                  Sketch · 直线 / 矩形 / 圆形 / 多边形 + Push/Pull
+                  Sketch · 直线 / 矩形 / 圆形 / 多边形 / 圆弧 + Push/Pull
                 </div>
                 {onSketchShapeChange && (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5, marginBottom: 6 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 5, marginBottom: 6 }}>
                     {([
                       ["rectangle", "▱ 矩形"],
                       ["circle", "○ 圆形"],
                       ["polygon", "⬡ 多边形"],
                       ["line", "／ 直线"],
+                      ["arc", "⌒ 圆弧"],
                     ] as const).map(([shape, label]) => (
                       <button
                         key={shape}
