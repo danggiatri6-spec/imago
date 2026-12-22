@@ -122,8 +122,8 @@ func sourceIP(r *http.Request, trusted []*net.IPNet) string {
 }
 
 // allowPreviewRequest enforces a per-source and a global per-minute budget.
-// The source key is a one-way hash of the TCP peer address; proxy headers are
-// deliberately ignored because they are attacker controlled.
+// Forwarded client addresses are accepted only when the direct TCP peer is in
+// the explicitly configured trusted-proxy CIDRs.
 func (h *Handler) allowPreviewRequest(r *http.Request) bool {
 	perSource := h.RateLimitPerMinute
 	if perSource <= 0 {
