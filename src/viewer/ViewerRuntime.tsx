@@ -2434,7 +2434,7 @@ export function ViewerRuntime({
     }
   }, [platformAvatarAssetUrl, applyNativeSkinWearable]);
 
-  const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower") => {
+  const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower", silent = false) => {
     try {
       const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
       if (!response.ok) throw new Error("无法下载平台 Texture。");
@@ -2456,9 +2456,10 @@ export function ViewerRuntime({
         reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
         reader.readAsDataURL(optimized);
       });
-      applyPlatformSlSkinTexture(zone, dataUrl);
+      applyPlatformSlSkinTexture(zone, dataUrl, assetId);
       setInteractionNotice("已将平台 Texture「" + label + "」应用到 " + zone.toUpperCase() + " 区域。");
     } catch (error) {
+      if (silent) throw error;
       setInteractionNotice(error instanceof Error ? "Texture 应用失败：" + error.message : "Texture 应用失败。");
     }
   }, [platformAvatarAssetUrl]);
@@ -8488,6 +8489,12 @@ export function ViewerRuntime({
                 setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
                 if (preset.shapeParams) applyPlatformSlShapeAsset({ format: "inrealm-sl-shape", version: 3, params: preset.shapeParams });
                 if (preset.skinParams) applyPlatformSlSkinParams(preset.skinParams);
+                if (preset.skinTextureAssetIds) {
+                  for (const zone of ["head", "upper", "lower"] as const) {
+                    const textureAssetId = preset.skinTextureAssetIds[zone];
+                    if (textureAssetId) await handleApplyPlatformTextureAsset(textureAssetId, `My Outfits ${zone}`, zone, true);
+                  }
+                }
                 setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
               } catch (error) {
                 setInteractionNotice(error instanceof Error ? `穿搭加载失败：${error.message}` : "穿搭加载失败。");
