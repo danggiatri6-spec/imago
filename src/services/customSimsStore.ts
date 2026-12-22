@@ -450,12 +450,12 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
       bio: "System Administrator",
     },
     sceneManifest: {
-      ...DEFAULT_DEMO_SCENE,
-      modelAssetUrl: sim.modelAssetUrl || DEFAULT_DEMO_SCENE.modelAssetUrl,
+      ...EMPTY_WORLD_SCENE,
+      modelAssetUrl: sim.modelAssetUrl || EMPTY_WORLD_SCENE.modelAssetUrl,
       spawnPoint:
         sim.scenePreset === "ultrawater"
           ? { x: 148, y: 1.3, z: -256.3 }
-          : DEFAULT_DEMO_SCENE.spawnPoint,
+          : EMPTY_WORLD_SCENE.spawnPoint,
       water: baseWater,
       primitives: [],
     },
@@ -474,7 +474,7 @@ export function customSimToWorldSummary(sim: CustomSimRecord): WorldSummary {
     status: detail.status,
     visibility: detail.visibility,
     updatedAt: detail.updatedAt,
-    isDemo: true,
+    isDemo: false,
     creator: detail.creator,
   };
 }
