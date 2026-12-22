@@ -1291,7 +1291,7 @@ export function VrmAvatar({
       // Localized material accents are applied only when the avatar asset exposes
       // separately named lip/eye/cheek/nail materials. This is not a substitute
       // for SLUV/BoM texture baking; generic face/body materials are never painted.
-      const params = slots.params;
+      const params = slots.params ?? {};
       const unit = (value: number | undefined) => Math.max(0, Math.min(100, value ?? 0)) / 100;
       const applyNamedAccent = (match: RegExp, color: THREE.Color, strength: number, roughness?: number) => {
         if (strength <= 0) return;
