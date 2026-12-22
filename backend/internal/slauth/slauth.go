@@ -120,6 +120,21 @@ func NormalizeUsername(raw string) string {
 	return s
 }
 
+
+// singleHeaderValue rejects missing required headers and ambiguous duplicate
+// security headers. net/http Header.Get silently selects one value when a
+// request contains repeated fields, which can differ across intermediaries.
+func singleHeaderValue(r *http.Request, name string, required bool) (string, bool) {
+	values := r.Header.Values(name)
+	if len(values) == 0 {
+		return "", !required
+	}
+	if len(values) != 1 {
+		return "", false
+	}
+	return strings.TrimSpace(values[0]), true
+}
+
 // Verify checks the signature (and, when required, the nonce) for a request
 // that already carries a validated avatar UUID and normalized username.
 // It returns false when the request must be rejected.
@@ -127,8 +142,23 @@ func (v *Verifier) Verify(ctx context.Context, r *http.Request, avatarUUID, user
 	if v == nil || v.Secret == "" {
 		return false
 	}
-	tsStr := strings.TrimSpace(r.Header.Get(HeaderTimestamp))
-	sigHex := strings.ToLower(strings.TrimSpace(r.Header.Get(HeaderSignature)))
+	avatarHeader, ok := singleHeaderValue(r, HeaderAvatarUUID, true)
+	if !ok || !strings.EqualFold(avatarHeader, avatarUUID) || avatarUUID == "" {
+		return false
+	}
+	usernameHeader, ok := singleHeaderValue(r, HeaderUsername, true)
+	if !ok || NormalizeUsername(usernameHeader) != username || username == "" {
+		return false
+	}
+	tsStr, ok := singleHeaderValue(r, HeaderTimestamp, true)
+	if !ok {
+		return false
+	}
+	sigValue, ok := singleHeaderValue(r, HeaderSignature, true)
+	if !ok {
+		return false
+	}
+	sigHex := strings.ToLower(sigValue)
 	ts, err := strconv.ParseInt(tsStr, 10, 64)
 	if err != nil || sigHex == "" {
 		return false
@@ -137,17 +167,18 @@ func (v *Verifier) Verify(ctx context.Context, r *http.Request, avatarUUID, user
 	if diff < -MaxClockSkewSec || diff > MaxClockSkewSec {
 		return false
 	}
-	nonce := strings.TrimSpace(r.Header.Get(HeaderNonce))
-	if v.RequireNonce {
-		if len(nonce) < MinNonceLen || len(nonce) > MaxNonceLen {
-			return false
-		}
+	nonce, ok := singleHeaderValue(r, HeaderNonce, v.RequireNonce)
+	if !ok {
+		return false
+	}
+	if v.RequireNonce && (len(nonce) < MinNonceLen || len(nonce) > MaxNonceLen) {
+		return false
 	}
 
 	var bodyBytes []byte
 	if r.Body != nil {
-		b, readErr := io.ReadAll(io.LimitReader(r.Body, MaxSignedBodyBytes))
-		if readErr != nil {
+		b, readErr := io.ReadAll(io.LimitReader(r.Body, MaxSignedBodyBytes+1))
+		if readErr != nil || len(b) > MaxSignedBodyBytes {
 			return false
 		}
 		bodyBytes = b
