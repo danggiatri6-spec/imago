@@ -97,6 +97,34 @@ describe("Sprint 4/6 Frontend roomSyncClient", () => {
     isolated.dispose();
   });
 
+  it("removes departed server peers as soon as an authoritative snapshot omits them", () => {
+    const client = new RoomSyncClient("world-42:town", "self");
+    const peer = {
+      userId: "guest-a",
+      displayName: "A",
+      position: [1, 0, 0] as [number, number, number],
+      yaw: 0.5,
+      animState: "idle" as const,
+      spaceTier: "town" as const,
+      hasFaceFrame: false,
+      updatedAtMs: Date.now(),
+    };
+    client.ingestServerSnapshot({
+      roomId: "world-42:town",
+      peerCount: 1,
+      peers: [peer],
+    });
+    expect(client.getLivePeers()).toHaveLength(1);
+
+    client.ingestServerSnapshot({
+      roomId: "world-42:town",
+      peerCount: 0,
+      peers: [],
+    });
+    expect(client.getLivePeers()).toHaveLength(0);
+    client.dispose();
+  });
+
   it("interpolates shortest-arc yaw and initializes demo peers", () => {
     expect(Math.abs(lerpAngle(0.05, Math.PI * 2 - 0.05, 0.5))).toBeLessThan(0.01);
     expect(inferMovementYaw(1.25, 0, 0)).toBe(1.25);
