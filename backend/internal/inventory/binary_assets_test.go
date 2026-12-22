@@ -26,3 +26,19 @@ func TestGestureAssetTypeIsIndependent(t *testing.T) {
         t.Fatal("animation validation should remain independent")
     }
 }
+
+func TestGestureAndAnimationHaveDistinctSystemFolders(t *testing.T) {
+    folders := make(map[string]string, len(defaultSystemFolders))
+    for _, folder := range defaultSystemFolders {
+        folders[folder.key] = folder.name
+    }
+    if folders["animations"] != "Animations" {
+        t.Fatalf("Animations system folder missing: %q", folders["animations"])
+    }
+    if folders["gestures"] != "Gestures" {
+        t.Fatalf("Gestures system folder missing: %q", folders["gestures"])
+    }
+    if folders["animations"] == folders["gestures"] {
+        t.Fatal("Gesture and Animation must not share a system folder")
+    }
+}
