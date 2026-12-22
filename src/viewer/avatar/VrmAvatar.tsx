@@ -1320,22 +1320,30 @@ export function VrmAvatar({
         };
         if (albedo) applyAlbedo(albedo);
         if (layers.length) {
-          void createSlSkinUvOverlayTexture(layers)
-            .then((texture) => {
-              if (!texture) return;
+          const fullAtlasLayers = layers.filter((layer) => !layer.feature && !layer.uvRect);
+          const featureLayers = layers.filter((layer) => Boolean(layer.feature || layer.uvRect));
+          void Promise.all([
+            createSlSkinUvOverlayTexture(layers),
+            featureLayers.length && fullAtlasLayers.length ? createSlSkinUvOverlayTexture(fullAtlasLayers) : Promise.resolve(null),
+          ])
+            .then(([featureCapableTexture, legacyTexture]) => {
               if (revision !== skinApplyRevision) {
-                texture.dispose();
+                featureCapableTexture?.dispose();
+                legacyTexture?.dispose();
                 return;
               }
-              activeSkinTextures.add(texture);
-              const containsFeatureTiles = layers.some((layer) => Boolean(layer.feature || layer.uvRect));
+              if (featureCapableTexture) activeSkinTextures.add(featureCapableTexture);
+              if (legacyTexture) activeSkinTextures.add(legacyTexture);
               let skippedFeatureMeshes = 0;
               targetRoot.traverse((obj) => {
                 const mesh = obj as THREE.Mesh;
                 if (!mesh.isMesh || !mesh.geometry) return;
                 const hasAuthoredUv1 = Boolean(mesh.geometry.getAttribute("uv1"));
-                // Never paint a feature tile against a copied UV0 layout: it could land on an unrelated face island.
-                if (containsFeatureTiles && !hasAuthoredUv1) {
+                // Feature tiles need authored UV1 islands; legacy meshes still receive full-atlas layers on UV0-derived coordinates.
+                const texture = hasAuthoredUv1
+                  ? featureCapableTexture
+                  : legacyTexture ?? (featureLayers.length === 0 ? featureCapableTexture : null);
+                if (!texture) {
                   skippedFeatureMeshes += 1;
                   return;
                 }
@@ -1350,7 +1358,7 @@ export function VrmAvatar({
                 });
               });
               if (skippedFeatureMeshes > 0) {
-                console.warn("[Imago] UV1 feature overlays require an authored GLB uv1 attribute; legacy meshes were left unchanged.");
+                console.warn("[Imago] UV1 feature overlays were skipped on legacy meshes without authored UV1; full-atlas layers remain available.");
               }
             })
             .catch((error) => console.warn("[Imago] Skin UV1 overlay could not be applied.", error));
