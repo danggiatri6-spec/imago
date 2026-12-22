@@ -13,7 +13,7 @@ export interface SketchProfile {
   closed: true;
 }
 
-export type SketchSnapKind = "vertex" | "midpoint" | "grid" | "axis";
+export type SketchSnapKind = "vertex" | "edge" | "midpoint" | "grid" | "axis";
 
 export interface SketchSnapResult {
   point: SketchPoint2;
@@ -149,7 +149,7 @@ export function snapSketchPoint(point: SketchPoint2, options: SketchSnapOptions)
   for (const vertex of options.vertices ?? []) add(vertex, "vertex");
   for (const edge of options.edges ?? []) {
     add({ x: (edge.a.x + edge.b.x) / 2, z: (edge.a.z + edge.b.z) / 2 }, "midpoint");
-    add(closestPointOnSegment(point, edge.a, edge.b), "midpoint");
+    add(closestPointOnSegment(point, edge.a, edge.b), "edge");
   }
   if (options.axisOrigin && options.axisLock) {
     add(
@@ -207,8 +207,8 @@ export function pushPullProfile(
   const capTriangles = THREE.ShapeUtils.triangulateShape(contour, []);
   for (const triangle of capTriangles) {
     // Bottom faces point down; top faces point up.
-    indices.push(triangle[2]!, triangle[1]!, triangle[0]!);
-    indices.push(triangle[0]! + count, triangle[1]! + count, triangle[2]! + count);
+    indices.push(triangle[0]!, triangle[1]!, triangle[2]!);
+    indices.push(triangle[2]! + count, triangle[1]! + count, triangle[0]! + count);
   }
   for (let i = 0; i < count; i += 1) {
     const next = (i + 1) % count;
@@ -216,7 +216,7 @@ export function pushPullProfile(
     const b = next;
     const c = next + count;
     const d = i + count;
-    indices.push(a, b, d, b, c, d);
+    indices.push(a, d, b, b, d, c);
   }
 
   const geometry = new THREE.BufferGeometry();
