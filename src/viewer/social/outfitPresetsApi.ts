@@ -51,7 +51,7 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   const { thumbnailDataUrl, ...manifest } = preset;
   delete manifest.thumbnailUrl;
   const overlayLayers = Object.values(preset.skinUvOverlays ?? {}).flat();
-  if (overlayLayers.some((layer) => layer.url.startsWith("data:"))) {
+  if (overlayLayers.some((layer) => layer.assetId.startsWith("local-uv-") || layer.url?.startsWith("data:"))) {
     throw new Error("该穿搭包含本机 UV Overlay 图片；云端 Overlay 资产上传尚未接通，已由调用方保留本机副本。");
   }
   const manifestJson = JSON.stringify({ version: 1, ...manifest });
