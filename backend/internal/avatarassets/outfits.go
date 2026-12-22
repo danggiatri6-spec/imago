@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -125,7 +126,7 @@ func (h *Handler) outfitScreenshot(w http.ResponseWriter,r *http.Request) {
 	w.WriteHeader(200); _,_=io.Copy(w,io.LimitReader(resp.Body,maxOutfitScreenshotBytes))
 }
 
-func int64Header(value int64) string { return strconvFormatInt(value) }
+func int64Header(value int64) string { return strconv.FormatInt(value, 10) }
 
 func validOutfitScreenshot(contentType string, data []byte) bool {
 	switch contentType {
