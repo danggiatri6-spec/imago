@@ -1,0 +1,33 @@
+package avatarassets
+
+import "testing"
+
+func TestAllowedFormatByAssetType(t *testing.T) {
+	cases:=[]struct{kind,format string; ok bool}{
+		{"avatar","vrm",true},{"avatar","glb",true},{"avatar","obj",false},
+		{"shape","obj",true},{"shape","dae",true},{"shape","png",false},
+		{"skin","imskin",true},{"skin","png",false},
+		{"clothing","glb",true},{"accessory","vrm",true},
+		{"texture","png",true},{"texture","webp",true},{"texture","glb",false},
+	}
+	for _,tc:=range cases { _,ok:=allowedFormat(tc.kind,tc.format); if ok!=tc.ok { t.Errorf("allowedFormat(%q,%q)=%v want %v",tc.kind,tc.format,ok,tc.ok) } }
+}
+
+func TestFileSignatureValidation(t *testing.T) {
+	cases:=[]struct{format string; data []byte; ok bool}{
+		{"glb",[]byte("glTF\x02\x00\x00\x00xxxx"),true},
+		{"vrm",[]byte("glTF\x02\x00\x00\x00xxxx"),true},
+		{"png",[]byte("\x89PNG\r\n\x1a\n"),true},
+		{"jpg",[]byte{0xff,0xd8,0xff,0x00},true},
+		{"webp",[]byte("RIFFxxxxWEBP"),true},
+		{"imskin",[]byte("PK\x03\x04"),true},
+		{"png",[]byte("not an image"),false},
+		{"glb",[]byte("not a glb file"),false},
+	}
+	for _,tc:=range cases { if got:=validFileSignature(tc.format,tc.data); got!=tc.ok { t.Errorf("validFileSignature(%q)=%v want %v",tc.format,got,tc.ok) } }
+}
+
+func TestValidJSONObject(t *testing.T) {
+	for _,raw:=range []string{`{}`,`{"rig":"sl-bento"}`} { if !validJSONObject([]byte(raw)) { t.Errorf("expected valid object: %s",raw) } }
+	for _,raw:=range []string{"", "[]", "null", "not-json"} { if validJSONObject([]byte(raw)) { t.Errorf("expected invalid object: %s",raw) } }
+}
