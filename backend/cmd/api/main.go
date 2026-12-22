@@ -85,10 +85,12 @@ func main() {
 	adminHandler.RegisterRoutes(mux, authService.Require)
 	inrealmPreviewHandler := &inrealmpreview.Handler{DB: db, PublicShareURL: env("IMAGO_INREALM_SHARE_URL", "https://inrealm.cc")}
 	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require)
+	allowUnverifiedSLHeaders, err := parseAllowUnverifiedSLHeaders(env("IMAGO_ENV", "production"), os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS"))
+	if err != nil { log.Fatal(err) }
 	inrealmDecorHandler := &inrealmdecor.Handler{
 		DB:                       db,
 		ViewerSharedSecret:       strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET")),
-		AllowUnverifiedSLHeaders: strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true"),
+		AllowUnverifiedSLHeaders: allowUnverifiedSLHeaders,
 	}
 	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
 
@@ -119,6 +121,16 @@ func main() {
 func env(key, fallback string) string {
 	if value := os.Getenv(key); value != "" { return value }
 	return fallback
+}
+
+// parseAllowUnverifiedSLHeaders keeps raw SL identity headers strictly local-development-only.
+func parseAllowUnverifiedSLHeaders(runtimeEnv, raw string) (bool, error) {
+	allow := strings.EqualFold(strings.TrimSpace(raw), "true")
+	if !allow { return false, nil }
+	if !strings.EqualFold(strings.TrimSpace(runtimeEnv), "development") {
+		return false, errors.New("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true is only permitted when IMAGO_ENV=development")
+	}
+	return true, nil
 }
 
 func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
