@@ -41,6 +41,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onChangeGesture: (gesture: AvatarGesturePreset) => void;
   activeVrmUrl: string | null;
   onSelectVrmUrl: (url: string, label: string) => void;
+  onSelectBuiltInAvatarAsset?: (id: string, label: string) => void;
   mirrorMode: MirrorQualityMode;
   onToggleMirror: () => void;
   studioLighting: StudioLightingSettings;
@@ -75,6 +76,8 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [savedShapes, setSavedShapes] = useState<ShapeAsset[]>([]);
   const [shapeBusy, setShapeBusy] = useState(false);
   const [shapeError, setShapeError] = useState("");
+  const [builtInAvatars, setBuiltInAvatars] = useState<Array<{id:string;name:string;format:string;metadata:Record<string,unknown>}>>([]);
+  const [builtInAvatarError, setBuiltInAvatarError] = useState("");
 
   const refreshShapes = async () => {
     setSavedShapes(await listShapeAssets());
@@ -85,6 +88,17 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     setTextures(records);
     setSelectedTextureId((current) => current && records.some((item) => item.id === current) ? current : records[0]?.id ?? "");
   };
+
+  useEffect(() => {
+    if (!props.open) return;
+    let cancelled=false;
+    const apiBase=((import.meta.env.VITE_API_BASE_URL as string|undefined)??"").replace(/\\/+$/,"");
+    void fetch(apiBase+"/api/avatar-assets?type=avatar",{credentials:"include"})
+      .then(async response=>{if(!response.ok)throw new Error("无法读取平台默认 Avatar 资产。");return response.json() as Promise<{assets?:Array<{id:string;name:string;format:string;metadata?:Record<string,unknown>}>}>;})
+      .then(result=>{if(!cancelled)setBuiltInAvatars((result.assets??[]).map(asset=>({id:asset.id,name:asset.name,format:asset.format,metadata:asset.metadata??{}})));})
+      .catch(error=>{if(!cancelled)setBuiltInAvatarError(error instanceof Error?error.message:"默认 Avatar 目录不可用。");});
+    return ()=>{cancelled=true;};
+  },[props.open]);
 
   useEffect(() => {
     if (!props.open) return;
@@ -232,6 +246,23 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
       <section aria-label="Skin 与 Shape 编辑器" style={{ position: "fixed", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: "min(920px,calc(100vw - 28px))", maxHeight: "min(86vh,900px)", overflowY: "auto", padding: 20, borderRadius: 16, border: "1px solid rgba(255,255,255,.16)", background: "rgba(8,15,30,.96)", color: "#f8fafc", pointerEvents: "auto", boxShadow: "0 24px 80px rgba(0,0,0,.45)" }}>
         <h2 style={{ margin: "0 0 4px", fontSize: 20 }}>Skin / Shape</h2>
         <p style={{ margin: "0 0 16px", color: "#94a3b8", fontSize: 12 }}>上传原始贴图与创建 Skin 是两个独立步骤。贴图可以重复用于不同 Skin。</p>
+        <div style={{ ...panelStyle, marginBottom: 14 }}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            <div><h3 style={{margin:"0 0 4px",fontSize:15}}>Welcome Pack · 平台默认 Avatar</h3><p style={{margin:0,color:"#94a3b8",fontSize:11}}>管理员发布的完整 Avatar 会出现在这里。选择后加载整套身体形象；服装与贴图的逐件替换由下方装扮与 Skin 工具继续完成。</p></div>
+            <span style={{fontSize:10,color:"#94a3b8"}}>{builtInAvatars.length} 个可用</span>
+          </div>
+          {builtInAvatarError&&<p role="alert" style={{fontSize:11,color:"#fca5a5"}}>{builtInAvatarError}</p>}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:7,marginTop:10}}>
+            {builtInAvatars.map(asset=>{
+              const welcome=asset.metadata.welcomePack===true || /welcome\\s*pack/i.test(asset.name);
+              return <button key={asset.id} type="button" disabled={!props.onSelectBuiltInAvatarAsset||busy} onClick={()=>props.onSelectBuiltInAvatarAsset?.(asset.id,asset.name)} style={{textAlign:"left",padding:"10px 12px",borderRadius:8,border:welcome?"1px solid #60a5fa":"1px solid rgba(255,255,255,.14)",background:welcome?"rgba(37,99,235,.2)":"rgba(255,255,255,.035)",color:"#f8fafc",cursor:"pointer"}}>
+                <strong style={{display:"block",fontSize:12}}>{welcome?"🎁 ":"🧍 "}{asset.name}</strong><span style={{display:"block",fontSize:10,color:"#94a3b8",marginTop:4}}>{asset.format.toUpperCase()} · {welcome?"Welcome Pack":"完整 Avatar"}</span>
+                <span style={{display:"block",fontSize:10,color:"#93c5fd",marginTop:6}}>{welcome?"加载 Welcome Pack":"加载完整 Avatar"} →</span>
+              </button>;
+            })}
+            {builtInAvatars.length===0&&!builtInAvatarError&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布完整 Avatar。发布后会自动出现在这里。</p>}
+          </div>
+        </div>
 
         <div style={{ ...panelStyle, marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
