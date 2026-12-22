@@ -165,6 +165,15 @@ export function mapCloudAssetTypeToSystemFolder(item: UnifiedInventoryRecord): F
       return "scripts";
     case "object-notecard":
       return "notecards";
+    case "clothing": return "clothing";
+    case "object": return "objects";
+    case "landmark": return "landmarks";
+    case "texture": return "textures";
+    case "material": return "materials";
+    case "animation": return "animations";
+    case "sound": return "sounds";
+    case "gesture": return "gestures";
+    case "snapshot": return "snapshots";
     default:
       return "lostandfound";
   }
@@ -462,7 +471,19 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
             ? "skin"
             : ci.assetType === "object-script"
               ? "script"
-              : "notecard";
+              : ci.assetType === "object-notecard"
+                ? "notecard"
+                : ci.assetType === "clothing"
+                  ? "clothing"
+                  : ci.assetType === "landmark"
+                    ? "landmark"
+                    : ci.assetType === "texture"
+                      ? "texture"
+                      : ci.assetType === "material"
+                        ? "material"
+                        : ci.assetType === "object" || ci.assetType === "inrealm-decor"
+                          ? "object"
+                          : "object";
     const icon =
       ci.isTrashed
         ? "🗑️"
@@ -474,7 +495,25 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
               ? "🎨"
               : ci.assetType === "object-script"
                 ? "📜"
-                : "📝";
+                : ci.assetType === "object-notecard"
+                  ? "📝"
+                  : ci.assetType === "clothing"
+                    ? "👕"
+                    : ci.assetType === "landmark"
+                      ? "📍"
+                      : ci.assetType === "texture"
+                        ? "🖼️"
+                        : ci.assetType === "material"
+                          ? "🧱"
+                          : ci.assetType === "animation"
+                            ? "🎬"
+                            : ci.assetType === "sound"
+                              ? "🔊"
+                              : ci.assetType === "gesture"
+                                ? "🙌"
+                                : ci.assetType === "snapshot"
+                                  ? "📷"
+                                  : "📦";
 
     pushItem(targetNodeId, {
       id: `cloud:${ci.assetType}:${ci.id}`,
