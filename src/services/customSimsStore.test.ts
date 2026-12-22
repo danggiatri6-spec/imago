@@ -75,8 +75,8 @@ describe("customSimsStore", () => {
     expect(remaining.some((s) => s.id === "sim-ponlai")).toBe(true);
   });
 
-  it("supports admin role registration and preserves custom Sims in backup export/import", () => {
-    const reg = registerLocalAccount({
+  it("supports admin role registration and preserves custom Sims in backup export/import", async () => {
+    const reg = await registerLocalAccount({
       username: "SysAdmin",
       password: "adminpassword",
       role: "admin",

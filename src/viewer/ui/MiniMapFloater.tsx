@@ -122,7 +122,7 @@ export function MiniMapFloater({
         position: "fixed",
         right: 14,
         bottom: 58,
-        zIndex: 55,
+        zIndex: "var(--z-popover)" as unknown as number,
         width: MINIMAP_PX + 16,
         background: "rgba(15, 23, 42, 0.92)",
         border: "1px solid rgba(148, 163, 184, 0.35)",

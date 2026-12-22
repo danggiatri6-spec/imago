@@ -167,7 +167,7 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Region and Estate 管理" style={{ position: "fixed", inset: 0, zIndex: 180, background: "rgba(0,0,0,0.76)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+    <div role="dialog" aria-modal="true" aria-label="Region and Estate 管理" style={{ position: "fixed", inset: 0, zIndex: "var(--z-modal)" as unknown as number, background: "rgba(0,0,0,0.76)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
       <section style={{ width: "min(760px, 96vw)", maxHeight: "92vh", overflowY: "auto", background: "#171c24", border: "1px solid #596579", borderRadius: 8, padding: 14, color: "#e5e7eb", boxShadow: "0 20px 60px rgba(0,0,0,.65)" }}>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
           <div>

@@ -947,7 +947,7 @@ export function FavoritesAndSearchPanel({
           style={{
             position: "fixed",
             inset: 0,
-            zIndex: 1450,
+            zIndex: "var(--z-modal)" as unknown as number,
             background: "rgba(9, 10, 20, 0.52)",
             display: "flex",
             alignItems: "center",
@@ -995,7 +995,7 @@ export function FavoritesAndSearchPanel({
           style={{
             position: "fixed",
             inset: 0,
-            zIndex: 1500,
+            zIndex: "var(--z-modal)" as unknown as number,
             background: "rgba(9, 10, 20, 0.78)",
             backdropFilter: "blur(6px)",
             display: "flex",

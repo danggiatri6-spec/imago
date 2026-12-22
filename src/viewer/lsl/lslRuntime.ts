@@ -46,6 +46,10 @@ class JumpSignal {
 
 const MAX_EXEC_STEPS = 100_000;
 const MAX_CALL_DEPTH = 64;
+// A single top-level event dispatch may not bounce between states forever:
+// transitionState() re-enters dispatchEvent, which used to reset the step
+// budget and bypass the call-depth guard.
+const MAX_STATE_TRANSITIONS_PER_TICK = 8;
 const MAX_LISTENERS_PER_SCRIPT = 65;
 const MAX_EVENT_QUEUE_PER_SCRIPT = 64;
 const MAX_LISTEN_DISPATCH_PER_TICK = 64;
@@ -71,6 +75,8 @@ export class LslScriptInstance {
   public detectedStack: DetectedAgentContext[] = [];
   private steps = 0;
   private callDepth = 0;
+  private dispatchDepth = 0;
+  private stateTransitions = 0;
 
   constructor(
     public readonly scriptId: string,
@@ -117,7 +123,17 @@ export class LslScriptInstance {
 
     const prevDetected = this.detectedStack;
     if (detected) this.detectedStack = detected;
-    this.steps = 0;
+
+    // Budgets belong to the whole top-level dispatch: state transitions
+    // re-enter this method and must not get a fresh step budget.
+    if (this.dispatchDepth === 0) {
+      this.steps = 0;
+      this.stateTransitions = 0;
+    }
+    if (this.dispatchDepth >= MAX_CALL_DEPTH) {
+      throw new Error(`LSL event dispatch depth limit (${MAX_CALL_DEPTH}) exceeded in ${this.scriptId}`);
+    }
+    this.dispatchDepth += 1;
 
     const scope = new Map<string, LslValue>();
     handler.params.forEach((p, idx) => {
@@ -136,12 +152,19 @@ export class LslScriptInstance {
         throw err;
       }
     } finally {
+      this.dispatchDepth -= 1;
       this.detectedStack = prevDetected;
     }
   }
 
   private transitionState(target: string): void {
     if (!this.ast.states[target] || target === this.currentState) return;
+    this.stateTransitions += 1;
+    if (this.stateTransitions > MAX_STATE_TRANSITIONS_PER_TICK) {
+      throw new Error(
+        `LSL state transition limit (${MAX_STATE_TRANSITIONS_PER_TICK}) exceeded in ${this.scriptId}`,
+      );
+    }
     this.dispatchEvent("state_exit", []);
     this.currentState = target;
     this.dispatchEvent("state_entry", []);

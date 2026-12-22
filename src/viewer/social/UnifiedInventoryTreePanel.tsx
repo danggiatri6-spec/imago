@@ -1171,7 +1171,7 @@ export function UnifiedInventoryTreePanel({
             position: "fixed",
             left: Math.min(contextMenu.x, window.innerWidth - 190),
             top: Math.min(contextMenu.y, window.innerHeight - 180),
-            zIndex: 1600,
+            zIndex: "var(--z-modal)" as unknown as number,
             minWidth: 165,
             background: "#262624",
             border: "1px solid #5a5a52",
@@ -1295,7 +1295,7 @@ export function UnifiedInventoryTreePanel({
           style={{
             position: "fixed",
             inset: 0,
-            zIndex: 1550,
+            zIndex: "var(--z-modal)" as unknown as number,
             background: "rgba(9,10,20,0.65)",
             display: "flex",
             alignItems: "center",

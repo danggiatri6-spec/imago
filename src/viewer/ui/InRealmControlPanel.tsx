@@ -180,7 +180,7 @@ export function InRealmControlPanel({
         position: "fixed",
         top: 66,
         right: 16,
-        zIndex: 62,
+        zIndex: "var(--z-popover)" as unknown as number,
         width: 344,
         maxWidth: "calc(100vw - 32px)",
         background: "rgba(22, 24, 30, 0.94)",

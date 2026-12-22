@@ -204,7 +204,7 @@ export function EnvironmentPanel({
         position: "fixed",
         left: 14,
         bottom: 18,
-        zIndex: 46,
+        zIndex: "var(--z-floater)" as unknown as number,
         pointerEvents: "none",
       }}
       aria-label={t("圆形环境菜单")}

@@ -726,7 +726,7 @@ export function TerrainStudioModal({
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 1400,
+        zIndex: "var(--z-modal)" as unknown as number,
         display: "flex",
         flexDirection: "column",
         background: "#090a14",

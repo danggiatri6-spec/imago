@@ -175,8 +175,8 @@ export function MobileLobbyHome({
     <div className="vrc-lobby-root" role="region" aria-label={L("2D 移动端大厅", "Mobile 2D Lobby")}>
       {/* Top Bar: Speech-Bubble Logo + Language Switcher + Teal Enter 3D Pill */}
       <header className="vrc-lobby-header">
-        <div className="vrc-lobby-logo" aria-label="WORLD">
-          <span>WORLD</span>
+        <div className="vrc-lobby-logo" aria-label="InRealm">
+          <span>InRealm</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button

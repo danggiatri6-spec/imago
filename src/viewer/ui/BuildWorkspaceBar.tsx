@@ -97,7 +97,7 @@ export const BuildWorkspaceBar: React.FC<BuildWorkspaceBarProps> = ({
         top: 86,
         left: "50%",
         transform: "translateX(-50%)",
-        zIndex: 92,
+        zIndex: "var(--z-floater)" as unknown as number,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",

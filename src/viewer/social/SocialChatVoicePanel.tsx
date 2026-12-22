@@ -7,6 +7,7 @@ import {
   DEFAULT_CHATBOX_CONFIG,
   getTotalUnreadImCount,
   INITIAL_IM_THREADS,
+  type ImMessageItem,
   type ImThread,
   type SpatialVoiceScope,
 } from "./inRealmMessaging";
@@ -47,6 +48,12 @@ export interface SocialChatVoicePanelProps {
   onSendExpressionPack?: (pack: ExpressionPackItem) => void;
   mimicControlSlot?: ReactNode;
   acceptedFriends?: Array<{ userId: string; displayName: string }>;
+  /** Guest / offline demo IM threads should be clearly labelled as samples. */
+  imDemoMode?: boolean;
+  /** Whether WebGL is currently available (controls the 3D return entry in pure chat). */
+  webglSupported?: boolean;
+  /** Re-run WebGL detection from the pure-chat header when WebGL is unavailable. */
+  onRetryWebGL?: () => void;
 }
 
 export function shouldEmitPublicScreenSubtitle(
@@ -68,10 +75,80 @@ const INITIAL_MESSAGES: SocialChatMessage[] = [
     channel: "local",
     sender: "Seed-san",
     isSelf: false,
-    text: "欢迎来到 WORLD！可以直接输入聊天，或用 *向 @玛丽 走过去挥手* 触发 3D 动作。",
+    text: "欢迎来到 InRealm！可以直接输入聊天，或用 *向 @玛丽 走过去挥手* 触发 3D 动作。",
     time: "刚刚",
   },
 ];
+
+function ImVoiceMessage({ message }: { message: ImMessageItem }) {
+  const duration = Math.max(1, message.durationSec ?? 4);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (!playing) return;
+    if (message.audioUrl) {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const onTime = () => {
+        if (audio.duration && Number.isFinite(audio.duration)) {
+          setProgress(Math.min(1, audio.currentTime / audio.duration));
+        }
+      };
+      const onEnd = () => {
+        setPlaying(false);
+        setProgress(0);
+      };
+      audio.addEventListener("timeupdate", onTime);
+      audio.addEventListener("ended", onEnd);
+      void audio.play().catch(() => setPlaying(false));
+      return () => {
+        audio.pause();
+        audio.removeEventListener("timeupdate", onTime);
+        audio.removeEventListener("ended", onEnd);
+      };
+    }
+    const startedAt = Date.now();
+    const id = window.setInterval(() => {
+      const ratio = Math.min(1, (Date.now() - startedAt) / (duration * 1000));
+      setProgress(ratio);
+      if (ratio >= 1) {
+        window.clearInterval(id);
+        setPlaying(false);
+        setProgress(0);
+      }
+    }, 80);
+    return () => window.clearInterval(id);
+  }, [playing, message.audioUrl, duration]);
+
+  if (message.audioUrl) {
+    return (
+      <div className="im-voice-player">
+        <audio ref={audioRef} controls src={message.audioUrl} style={{ width: "100%", height: 30 }} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="im-voice-player">
+      <button
+        type="button"
+        className="im-voice-btn"
+        aria-label={playing ? t("暂停语音播放") : t("播放语音消息")}
+        aria-pressed={playing}
+        onClick={() => setPlaying((prev) => !prev)}
+      >
+        {playing ? "⏸" : "▶"}
+      </button>
+      <div className="im-voice-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={t("语音播放进度")}>
+        <div className="im-voice-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
+      </div>
+      <span style={{ fontSize: 10, color: "#cbd5e1", whiteSpace: "nowrap" }}>{duration}″</span>
+      <span className="im-demo-tag">{t("示例语音")}</span>
+    </div>
+  );
+}
 
 export function SocialChatVoicePanel({
   open,
@@ -92,6 +169,9 @@ export function SocialChatVoicePanel({
   requestedChannel = null,
   onSendExpressionPack,
   acceptedFriends,
+  imDemoMode = false,
+  webglSupported = true,
+  onRetryWebGL,
 }: SocialChatVoicePanelProps) {
   const [channel, setChannel] = useState<ChatChannelId>("local");
   const [messages, setMessages] = useState<SocialChatMessage[]>(INITIAL_MESSAGES);
@@ -163,11 +243,49 @@ export function SocialChatVoicePanel({
   const clipChunksRef = useRef<Blob[]>([]);
   const clipStartRef = useRef<number>(0);
   const listEndRef = useRef<HTMLDivElement | null>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const stickerButtonRef = useRef<HTMLButtonElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!requestedChannel) return;
     setChannel(requestedChannel.id === "group" ? "im" : requestedChannel.id);
   }, [requestedChannel]);
+
+  // Selecting / opening a thread immediately consumes its unread count so the
+  // top-bar envelope badge and thread badges stay in sync.
+  useEffect(() => {
+    if (channel !== "im") return;
+    setImThreads((prev) => {
+      const current = prev.find((thread) => thread.id === activeImThreadId);
+      if (!current || current.unreadCount === 0) return prev;
+      return prev.map((thread) =>
+        thread.id === activeImThreadId ? { ...thread, unreadCount: 0 } : thread,
+      );
+    });
+  }, [channel, activeImThreadId]);
+
+  // Escape closes the settings / sticker popovers and returns focus to their trigger.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (showStickerPicker) {
+        event.preventDefault();
+        setShowStickerPicker(false);
+        stickerButtonRef.current?.focus();
+      } else if (showSettings) {
+        event.preventDefault();
+        setShowSettings(false);
+        settingsButtonRef.current?.focus();
+      } else if (showMentionMenu) {
+        event.preventDefault();
+        setShowMentionMenu(false);
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showStickerPicker, showSettings, showMentionMenu]);
 
   useEffect(() => {
     onVoiceStateChange?.({ micLive: micActive && !micMuted });
@@ -400,6 +518,10 @@ export function SocialChatVoicePanel({
   if (!open && !pureChatMode) return null;
 
   const isImTab = channel === "im";
+  const selectImThread = (threadId: string) => {
+    setActiveImThreadId(threadId);
+    setImThreads((prev) => prev.map((x) => (x.id === threadId ? { ...x, unreadCount: 0 } : x)));
+  };
   const localMessages = messages.filter((m) => m.channel === "local");
 
   return (
@@ -412,23 +534,38 @@ export function SocialChatVoicePanel({
       <div className="avatar-panel-header" style={{ paddingBottom: 6 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {pureChatMode && onTogglePureChatMode ? (
-            <button
-              type="button"
-              className="primary"
-              style={{ fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
-              onClick={onTogglePureChatMode}
-            >
-              {t("← 返回 3D 模式")}
-            </button>
+            webglSupported ? (
+              <button
+                type="button"
+                className="primary"
+                style={{ fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
+                onClick={onTogglePureChatMode}
+                aria-label={t("返回 3D 模式")}
+              >
+                {t("← 返回 3D 模式")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="filter"
+                style={{ fontSize: 11, padding: "4px 10px", whiteSpace: "nowrap" }}
+                onClick={() => onRetryWebGL?.()}
+                aria-label={t("当前浏览器不支持 WebGL，重新检测")}
+                title={t("当前浏览器不支持 WebGL")}
+              >
+                {t("重新检测 WebGL")}
+              </button>
+            )
           ) : (
-            <strong title="聊天">💬</strong>
+            <strong title={t("聊天")}>💬</strong>
           )}
           <button
             type="button"
             className={channel === "local" ? "filter active" : "filter"}
             style={{ fontSize: 13, padding: "3px 9px" }}
-            title="世界 Chatbox"
-            aria-label="世界 Chatbox"
+            title={t("世界 Chatbox")}
+            aria-label={t("世界 Chatbox")}
+            aria-pressed={channel === "local"}
             onClick={() => setChannel("local")}
           >
             💬
@@ -437,8 +574,9 @@ export function SocialChatVoicePanel({
             type="button"
             className={isImTab ? "filter active" : "filter"}
             style={{ fontSize: 13, padding: "3px 9px" }}
-            title="私人 IM"
-            aria-label="私人 IM"
+            title={t("私人 IM")}
+            aria-label={t("私人 IM")}
+            aria-pressed={isImTab}
             onClick={() => setChannel("im")}
           >
             ✉️{totalUnreadIm > 0 ? ` ${totalUnreadIm}` : ""}
@@ -451,16 +589,22 @@ export function SocialChatVoicePanel({
             className={micActive && !micMuted ? "primary" : "filter"}
             style={{ fontSize: 11, padding: "4px 8px" }}
             onClick={() => void toggleVoiceMic()}
-            title={micActive ? "关闭语音连麦" : "开启空间语音连麦"}
+            title={t(micActive ? "关闭语音连麦" : "开启空间语音连麦")}
+            aria-label={t(micActive ? "关闭语音连麦" : "开启空间语音连麦")}
+            aria-pressed={micActive}
           >
             {micActive ? (micMuted ? "🔇" : vadOnlySpeak ? (vadSpeaking ? "🗣️ 传输中" : "🤫 待命") : "🎙️ 连麦中") : "🎙️"}
           </button>
           <button
+            ref={settingsButtonRef}
             type="button"
             className={showSettings ? "filter active" : "filter"}
             style={{ fontSize: 11, padding: "4px 7px" }}
             onClick={() => setShowSettings((v) => !v)}
-            title="语音与聊天设置"
+            title={t("语音与聊天设置")}
+            aria-label={t("语音与聊天设置")}
+            aria-expanded={showSettings}
+            aria-controls="pure-chat-settings"
           >
             ⚙️
           </button>
@@ -472,9 +616,18 @@ export function SocialChatVoicePanel({
         </div>
       </div>
 
+      {pureChatMode && !webglSupported && (
+        <div className="pure-chat-warning" role="status">
+          {t("当前浏览器不支持 WebGL，暂时无法进入 3D 模式。请开启浏览器硬件加速后点击「重新检测 WebGL」，或继续使用纯聊天。")}
+        </div>
+      )}
+
       {/* Collapsible Settings Drawer (hidden by default to keep chat clean) */}
       {showSettings && (
         <div
+          id="pure-chat-settings"
+          role="dialog"
+          aria-label={t("语音与聊天设置")}
           style={{
             padding: 8,
             borderRadius: 10,
@@ -487,12 +640,12 @@ export function SocialChatVoicePanel({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-            <span className="muted">语音范围:</span>
+            <span className="muted">{t("语音范围")}:</span>
             {(
               [
-                { id: "nearby", label: "附近" },
-                { id: "private", label: "私人" },
-                { id: "group", label: "群组" },
+                { id: "nearby", label: t("附近") },
+                { id: "private", label: t("私人") },
+                { id: "group", label: t("群组") },
               ] as const
             ).map((vs) => (
               <button
@@ -500,6 +653,7 @@ export function SocialChatVoicePanel({
                 type="button"
                 className={voiceScope === vs.id ? "filter active" : "filter"}
                 style={{ fontSize: 10, padding: "2px 7px" }}
+                aria-pressed={voiceScope === vs.id}
                 onClick={() => setVoiceScope(vs.id)}
               >
                 {vs.label}
@@ -520,8 +674,10 @@ export function SocialChatVoicePanel({
               className={recordingClip ? "primary" : "filter"}
               style={{ fontSize: 10, padding: "2px 7px", marginLeft: "auto" }}
               onClick={() => void toggleRecordVoiceClip()}
+              aria-pressed={recordingClip}
+              aria-label={recordingClip ? t("停止录音并发送") : t("录制语音消息")}
             >
-              {recordingClip ? "⏹ 发送语音" : "⏺ 录语音"}
+              {recordingClip ? t("⏹ 停止录音") : t("🎙 录语音")}
             </button>
           </div>
 
@@ -551,6 +707,8 @@ export function SocialChatVoicePanel({
               type="button"
               className={vadOnlySpeak ? "filter active" : "filter"}
               style={{ fontSize: 10, padding: "2px 7px" }}
+              aria-pressed={vadOnlySpeak}
+              aria-label={vadOnlySpeak ? t("仅说话传输：已开启") : t("仅说话传输：已关闭（麦克风常开）")}
               onClick={() => {
                 setVadOnlySpeak((prev) => {
                   const next = !prev;
@@ -559,7 +717,7 @@ export function SocialChatVoicePanel({
                 });
               }}
             >
-              {vadOnlySpeak ? "🗣️ 仅说话传输" : "🎙️ 麦克风常开"}
+              {vadOnlySpeak ? t("✓ 仅说话传输") : t("🎙️ 麦克风常开")}
             </button>
             {vadOnlySpeak && (
               <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10 }}>
@@ -620,14 +778,14 @@ export function SocialChatVoicePanel({
                 👁️ 聚焦对方脸部
               </label>
             )}
-            {onTogglePureChatMode && (
+            {onTogglePureChatMode && !pureChatMode && (
               <button
                 type="button"
-                className={pureChatMode ? "primary" : "filter"}
+                className="filter"
                 style={{ fontSize: 10, padding: "2px 8px" }}
                 onClick={onTogglePureChatMode}
               >
-                {pureChatMode ? "🌐 返回 3D" : "📱 纯聊天省电"}
+                {t("📱 纯聊天省电")}
               </button>
             )}
           </div>
@@ -662,22 +820,29 @@ export function SocialChatVoicePanel({
 
       {/* IM Thread Pills (only when in Private IM tab) */}
       {isImTab && (
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {imThreads.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={activeImThread.id === t.id ? "filter active" : "filter"}
-              style={{ fontSize: 11, padding: "3px 8px" }}
-              onClick={() => {
-                setActiveImThreadId(t.id);
-                setImThreads((prev) => prev.map((x) => (x.id === t.id ? { ...x, unreadCount: 0 } : x)));
-              }}
-            >
-              {t.isGroup ? "👥 " : ""}{t.title}{t.unreadCount > 0 ? ` (${t.unreadCount})` : ""}
-            </button>
-          ))}
-        </div>
+        <>
+          {imDemoMode && (
+            <div className="im-demo-banner" role="note">
+              {t("当前为示例会话（演示数据），登录后将同步真实私信。")}
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            {imThreads.map((thread) => (
+              <button
+                key={thread.id}
+                type="button"
+                className={activeImThread.id === thread.id ? "filter active" : "filter"}
+                style={{ fontSize: 11, padding: "3px 8px" }}
+                aria-pressed={activeImThread.id === thread.id}
+                onClick={() => selectImThread(thread.id)}
+              >
+                {thread.isGroup ? "👥 " : ""}{thread.title}
+                {thread.unreadCount > 0 ? ` (${thread.unreadCount})` : ""}
+                {imDemoMode && <span className="im-thread-demo-badge">{t("示例")}</span>}
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       {/* Clean Message List */}
@@ -689,7 +854,14 @@ export function SocialChatVoicePanel({
                 <strong>{m.sender}</strong>
                 <span>{m.time}</span>
               </div>
-              <div className="chat-bubble-text">{m.text}</div>
+              {m.attachmentType === "voice" ? (
+                <>
+                  <div className="chat-bubble-text">{t(m.text)}</div>
+                  <ImVoiceMessage message={m} />
+                </>
+              ) : (
+                <div className="chat-bubble-text">{m.text}</div>
+              )}
             </div>
           ))
         ) : localMessages.length === 0 ? (
@@ -757,7 +929,12 @@ export function SocialChatVoicePanel({
 
       {/* Expression Sticker Picker Popover */}
       {showStickerPicker && (
-        <div className="mention-picker-bar" style={{ maxHeight: 140, overflowY: "auto" }}>
+        <div
+          role="dialog"
+          aria-label={t("表情包面板")}
+          className="mention-picker-bar"
+          style={{ maxHeight: 140, overflowY: "auto" }}
+        >
           {BUILTIN_EXPRESSION_PACKS.map((pack) => (
             <button
               key={pack.id}
@@ -781,13 +958,15 @@ export function SocialChatVoicePanel({
         }}
       >
         <input
+          ref={inputRef}
           type="text"
           className="auth-input"
+          aria-label={t("聊天消息输入框")}
           style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
           placeholder={
             isImTab
-              ? `私信 ${activeImThread.title}...`
-              : "输入消息，或 *动作* / @人物…"
+              ? `${t("私信")} ${activeImThread.title}...`
+              : t("输入消息，或 *动作* / @人物…")
           }
           value={draft}
           onChange={(e) => {
@@ -798,11 +977,14 @@ export function SocialChatVoicePanel({
           }}
         />
         <button
+          ref={stickerButtonRef}
           type="button"
           className={showStickerPicker ? "filter active" : "filter"}
           style={{ fontSize: 14, padding: "4px 9px" }}
           onClick={() => setShowStickerPicker((v) => !v)}
-          title="发送表情包"
+          title={t("发送表情包")}
+          aria-label={t("发送表情包")}
+          aria-expanded={showStickerPicker}
         >
           🎭
         </button>

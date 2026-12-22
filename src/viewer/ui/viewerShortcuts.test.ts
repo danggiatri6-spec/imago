@@ -64,21 +64,22 @@ describe("Unified PC Viewer Shortcuts", () => {
     expect(conflicts[0].shortcutIds).toEqual(["menu.camera", "dup.camera"]);
   });
 
-  it("matches core Firestorm PC shortcuts consistently (Ctrl+K, B, I, H, Shift+H, M, Shift+M, P, Shift+1, 1-5)", () => {
+  it("matches core Firestorm PC shortcuts consistently (Alt migration for browser-conflicting bindings)", () => {
     const cases: Array<[Partial<KeyboardEventLike>, string]> = [
       [{ key: "k", ctrlKey: true }, "me.camera"],
       [{ key: "b", ctrlKey: true }, "build.open"],
-      [{ key: "i", ctrlKey: true }, "content.inventory"],
-      [{ key: "h", ctrlKey: true }, "comm.nearbyChat"],
+      [{ key: "i", altKey: true }, "content.inventory"],
+      [{ key: "h", altKey: true }, "comm.nearbyChat"],
       [{ key: "H", ctrlKey: true, shiftKey: true }, "world.teleportHome"],
-      [{ key: "m", ctrlKey: true }, "world.map"],
+      [{ key: "m", altKey: true }, "world.map"],
       [{ key: "M", ctrlKey: true, shiftKey: true }, "world.miniMap"],
-      [{ key: "p", ctrlKey: true }, "me.preferences"],
+      [{ key: "p", altKey: true }, "me.preferences"],
       [{ key: "!", code: "Digit1", ctrlKey: true, shiftKey: true }, "adv.stats"],
-      [{ key: "C", ctrlKey: true, shiftKey: true }, "build.creatorMode"],
-      [{ key: "1", code: "Digit1", ctrlKey: true }, "build.tool.focus"],
-      [{ key: "2", code: "Digit2", ctrlKey: true }, "build.tool.move"],
-      [{ key: "3", code: "Digit3", ctrlKey: true }, "build.tool.rotate"],
+      [{ key: "C", altKey: true, shiftKey: true }, "build.creatorMode"],
+      [{ key: "s", altKey: true }, "adv.snapshot"],
+      [{ key: "1", code: "Digit1", altKey: true }, "build.tool.focus"],
+      [{ key: "2", code: "Digit2", altKey: true }, "build.tool.move"],
+      [{ key: "3", code: "Digit3", altKey: true }, "build.tool.rotate"],
       [{ key: "4", code: "Digit4", ctrlKey: true }, "build.tool.create"],
       [{ key: "5", code: "Digit5", ctrlKey: true }, "build.terrain"],
     ];
@@ -109,11 +110,31 @@ describe("Unified PC Viewer Shortcuts", () => {
     const sliderMatch = findMatchingMenuShortcut(
       makeKeyEvent({
         key: "i",
-        ctrlKey: true,
+        altKey: true,
         target: { tagName: "INPUT", type: "range" } as unknown as EventTarget,
       }),
     );
     expect(sliderMatch?.actionId).toBe("content.inventory");
+
+    // Alt-based bindings must also pass through when a text input is focused
+    for (const ev of [
+      { key: "p", altKey: true },
+      { key: "i", altKey: true },
+      { key: "s", altKey: true },
+      { key: "C", altKey: true, shiftKey: true },
+      { key: "1", code: "Digit1", altKey: true },
+    ]) {
+      const matched = findMatchingMenuShortcut(
+        makeKeyEvent({ ...ev, target: { tagName: "INPUT", type: "text" } as unknown as EventTarget }),
+      );
+      expect(matched).toBeNull();
+    }
+  });
+
+  it("binds walk/run/fly toggle to F instead of browser Home", () => {
+    const fly = VIEWER_SHORTCUTS.find((item) => item.id === "move.flyToggle");
+    expect(fly?.key).toBe("f");
+    expect(fly?.displayKeys).toBe("F");
   });
 
   it("supports user shortcut customization with conflict rejection and reset to defaults", () => {

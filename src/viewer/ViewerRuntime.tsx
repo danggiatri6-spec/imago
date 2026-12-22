@@ -359,6 +359,8 @@ export interface ViewerRuntimeProps {
   showHud?: boolean;
   defaultVrmUrl?: string | null;
   sessionUserId?: string | null;
+  /** Server-derived platform role from /api/auth/me; never read from localStorage for authorization. */
+  sessionRole?: string | null;
   initialSpaceTier?: SpaceTierId;
   initialTerrainPreset?: TerrainPreset;
   scenePreset?: "default" | "ponlai" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
@@ -369,6 +371,8 @@ export interface ViewerRuntimeProps {
   exhibitCategory?: ExhibitCategory;
   exhibitSceneJsonUrl?: string | null;
   onOpenLocalPipeline?: () => void;
+  /** Notify the host shell when pure-chat mode takes over so global HUD/Home buttons can unmount. */
+  onPureChatModeChange?: (active: boolean) => void;
 }
 
 
@@ -449,6 +453,7 @@ export function ViewerRuntime({
   showHud = true,
   defaultVrmUrl = getDefaultVrmAvatarUrl(),
   sessionUserId = null,
+  sessionRole = null,
   initialSpaceTier,
   initialTerrainPreset,
   scenePreset,
@@ -459,6 +464,7 @@ export function ViewerRuntime({
   exhibitCategory = "other",
   exhibitSceneJsonUrl = null,
   onOpenLocalPipeline,
+  onPureChatModeChange,
 }: ViewerRuntimeProps) {
   const [showcaseEnvEnabled, setShowcaseEnvEnabled] = useState<boolean>(Boolean(exhibitModelUrl));
   const [showcaseEnvPreset, setShowcaseEnvPreset] = useState<ShowcaseEnvPresetId>("minimal-studio");
@@ -567,7 +573,8 @@ export function ViewerRuntime({
       : false,
   );
   const criticalQualityStreakRef = useRef(0);
-  const webglSupport = useMemo(() => detectWebGLSupport(), []);
+  const [webglProbeNonce, setWebglProbeNonce] = useState(0);
+  const webglSupport = useMemo(() => detectWebGLSupport(), [webglProbeNonce]);
   const isMobileTouch = useMemo(() => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent), []);
   const initialSpaceTierResolved: SpaceTierId = initialSpaceTier ?? initialPrefs?.spaceTier ?? "town";
   const initialAvatarLocationKey = `${worldId}:${initialSpaceTierResolved}`;
@@ -710,9 +717,13 @@ export function ViewerRuntime({
   const [underwaterPreset, setUnderwaterPreset] = useState<UnderwaterOpticalPresetId>(
     initialPrefs?.underwaterPreset ?? "tropical-clear",
   );
+  // Legacy local profile is only used as a display-name/id fallback for
+  // offline demo mode. Authorization checks below use sessionUserId /
+  // sessionRole supplied by the verified API session.
   const [trustedSession] = useState<TrustedSessionUser | null>(() =>
     typeof window === "undefined" ? null : loadTrustedSession(),
   );
+  const effectiveUserId: string | undefined = sessionUserId ?? trustedSession?.userId ?? undefined;
   const [worldVisibility] = useState<WorldVisibility>(() =>
     typeof window === "undefined" ? "public" : loadSyncedWorldVisibility(title),
   );
@@ -723,7 +734,7 @@ export function ViewerRuntime({
     [worldId],
   );
   const isCurrentSceneOwner = Boolean(
-    currentSceneRecord && canManageScene(currentSceneRecord, trustedSession?.userId ?? sessionUserId, trustedSession?.role ?? null),
+    currentSceneRecord && canManageScene(currentSceneRecord, effectiveUserId ?? null, sessionRole),
   );
   const canEditLand = showroomPerms.allowTerraform || (isCurrentSceneOwner && landOwnerCreatorModeActive);
   const [multiplayerEnabled, setMultiplayerEnabled] = useState(
@@ -1381,7 +1392,7 @@ export function ViewerRuntime({
   const [avatarGesture, setAvatarGesture] = useState<AvatarGesturePreset>("idle");
   const blobUrlRef = useRef<string | null>(null);
 
-  const activeUserPrefKey = sessionUserId ?? trustedSession?.userId ?? "guest";
+  const activeUserPrefKey = sessionUserId ?? effectiveUserId ?? "guest";
   const hydratedUserPrefKeyRef = useRef<string>(activeUserPrefKey);
 
   useEffect(() => {
@@ -2703,7 +2714,7 @@ export function ViewerRuntime({
             x: rx,
             y: ry,
             z: rz,
-            ownerId: trustedSession?.userId,
+            ownerId: effectiveUserId,
           }
         : {
             instanceId: `obj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
@@ -2715,14 +2726,14 @@ export function ViewerRuntime({
             y: ry,
             z: rz,
             rotationY: 0,
-            ownerId: trustedSession?.userId,
+            ownerId: effectiveUserId,
           };
       setPlacedObjects((prev) => [...prev, { ...placed, scale: 1, elevationOffset: 0 }]);
       setSelectedObjectId(placed.instanceId);
       setInteractionNotice(`已摆放「${item.name}」· 双击可进 90° 顶视图建造，长按 0.3 秒上下升降`);
       return true;
     },
-    [placedObjects.length, sampleGroundHeight, trustedSession?.userId],
+    [placedObjects.length, sampleGroundHeight, effectiveUserId],
   );
 
   const handleRezUnifiedDecor = useCallback(
@@ -2757,14 +2768,14 @@ export function ViewerRuntime({
           },
           { x: rx, y: ry, z: rz },
         ),
-        ownerId: trustedSession?.userId,
+        ownerId: effectiveUserId,
       };
       setPlacedObjects((prev) => [...prev, placed]);
       setSelectedObjectId(placed.instanceId);
       setInteractionNotice(`🪄 已摆放云端库存物品「${item.name}」· 可直接拖拽或调节缩放旋转`);
       return true;
     },
-    [placedObjects.length, sampleGroundHeight, trustedSession?.userId],
+    [placedObjects.length, sampleGroundHeight, effectiveUserId],
   );
 
   const handlePlaceImportedGlb = useCallback(
@@ -2775,7 +2786,7 @@ export function ViewerRuntime({
       const rx = Number((ax + Math.sin(offsetAngle) * 2.4).toFixed(2));
       const rz = Number((az + Math.cos(offsetAngle) * 2.4).toFixed(2));
       const ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
-      const placed = { ...createPlacedGlbObject(asset, { x: rx, y: ry, z: rz }), ownerId: trustedSession?.userId };
+      const placed = { ...createPlacedGlbObject(asset, { x: rx, y: ry, z: rz }), ownerId: effectiveUserId };
       setPlacedObjects((prev) => [...prev, placed]);
       setSelectedObjectId(placed.instanceId);
       setInteractionNotice(`🧩 已摆放 GLB 模型「${asset.name}」· 可直接拖拽或调节缩放旋转`);
@@ -2963,6 +2974,11 @@ export function ViewerRuntime({
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
         return;
       }
+      if ((e.key === "?" || e.key === "F1") && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
@@ -3058,7 +3074,7 @@ export function ViewerRuntime({
         rotationY: 0,
         scale: 1,
         elevationOffset: kind === "neon-strip" ? 0.15 : 1.2,
-        ownerId: trustedSession?.userId,
+        ownerId: effectiveUserId,
       };
       commitPlacedObjects((prev) => [...prev, placed]);
       setSelectedObjectId(placed.instanceId);
@@ -3066,7 +3082,7 @@ export function ViewerRuntime({
       setBuildFloaterOpen(true);
       setInteractionNotice(`💡 已添加「${placed.name}」，可在 Features 标签调节亮度与颜色`);
     },
-    [commitPlacedObjects, placedObjects.length, sampleGroundHeight, trustedSession?.userId],
+    [commitPlacedObjects, placedObjects.length, sampleGroundHeight, effectiveUserId],
   );
 
   const handleAlignSelected = useCallback(
@@ -3298,7 +3314,7 @@ export function ViewerRuntime({
         scaleY: 1,
         scaleZ: 1,
         walkable: true,
-        ownerId: trustedSession?.userId,
+        ownerId: effectiveUserId,
         perms: { modify: true, copy: true, transfer: true },
       };
       commitPlacedObjects((prev) => [...prev, newObj]);
@@ -3311,7 +3327,7 @@ export function ViewerRuntime({
           : `🧱 已创建 SL 原语：${meta.label}（可 Ctrl+Z 撤销）`,
       );
     },
-    [commitPlacedObjects, primGridSnap, sampleGroundHeight, trustedSession?.userId],
+    [commitPlacedObjects, primGridSnap, sampleGroundHeight, effectiveUserId],
   );
 
   const handleLinkObject = useCallback(
@@ -3621,6 +3637,74 @@ export function ViewerRuntime({
 
   const budgetStatus = evaluateBudget(metrics, budget);
 
+  const buildSocialChatPanel = () => (
+    <SocialChatVoicePanel
+      open={chatPanelOpen}
+      acceptedFriends={acceptedFriends}
+      pureChatMode={pureChatMode}
+      webglSupported={webglSupport.supported && !webglError}
+      onRetryWebGL={() => {
+        setWebglError(null);
+        setWebglProbeNonce((nonce) => nonce + 1);
+      }}
+      imDemoMode={!sessionUserId}
+      onTogglePureChatMode={() => {
+        setPureChatMode((prev) => {
+          const next = !prev;
+          if (next) setChatPanelOpen(true);
+          setInteractionNotice(next ? "已进入纯聊天省电界面（3D 渲染已暂停）" : "已返回 3D 世界");
+          return next;
+        });
+      }}
+      spaceLabel={spaceTier === "chatroom" ? "🏠 我的房间" : spaceTier === "room" ? "🏠 房间" : spaceTier === "town" ? "🏙️ 海滨城镇" : "🏝️ 私人地块"}
+      onClose={() => setChatPanelOpen(false)}
+      chatTargets={[
+        { id: "mary_uuid", name: "玛丽", kind: "avatar" },
+        { id: "seedsan_uuid", name: "Seed-san", kind: "avatar" },
+        { id: "alicia_uuid", name: "Alicia 爱丽丝", kind: "avatar" },
+      ]}
+      focusPartnerFace={focusPartnerFace}
+      onToggleFocusPartnerFace={(enabled) => {
+        setFocusPartnerFace(enabled);
+        setInteractionNotice(enabled ? "👁️ 聊天镜头已聚焦对方脸部" : "已恢复正常跟随视角");
+      }}
+      requestedChannel={requestedChatChannel}
+      currentLandId={spaceTier}
+      partnerLandMap={Object.fromEntries(chatAvatarTargets.map((p) => [p.id, p.landId]))}
+      activePartnerId={activeChatPartnerId}
+      onSelectPartner={(pid) => {
+        setClickedPeerFocus(null);
+        if (!pid || pid === activeChatPartnerId) {
+          setActiveChatPartnerId(null);
+          setInteractionNotice("已取消聊天镜头锁定，恢复自由视角");
+          return;
+        }
+        setActiveChatPartnerId(pid);
+        const found = chatAvatarTargets.find((p) => p.id === pid);
+        if (!found) return;
+        if (found.landId === spaceTier) {
+          setFocusPartnerFace(true);
+          setInteractionNotice(`👁️ 已确认聊天对象「${found.name}」，镜头跟随对方脸部`);
+        } else {
+          setInteractionNotice(`💬 已确认聊天对象「${found.name}」（对方不在当前土地，保持当前视角）`);
+        }
+      }}
+      onLiveSubtitleChange={setLiveSubtitle}
+      onVoiceStateChange={setVoiceLiveState}
+      onSendExpressionPack={(pack) => {
+        setAvatarExpression(pack.expressionPreset);
+        setAvatarGesture(pack.gesture);
+        liveFaceStateRef.current = getExpressionPackPeakFrame(pack);
+      }}
+      onNotice={(msg) => setInteractionNotice(msg)}
+    />
+  );
+
+  useEffect(() => {
+    onPureChatModeChange?.(pureChatMode);
+    return () => onPureChatModeChange?.(false);
+  }, [pureChatMode, onPureChatModeChange]);
+
   // IMPORTANT: Keep all hooks above any conditional early return (prevents React error #310
   // when transitioning from the WebGL fallback screen into pure-chat mode).
   useEffect(() => {
@@ -3709,7 +3793,7 @@ export function ViewerRuntime({
         style={{
           position: "fixed",
           inset: 0,
-          zIndex: 9999,
+          zIndex: "var(--z-pure-chat)" as unknown as number,
           display: "flex",
           flexDirection: "column",
           gap: 12,
@@ -3717,14 +3801,19 @@ export function ViewerRuntime({
           justifyContent: "center",
           textAlign: "center",
           padding: 24,
-          background: "rgba(9, 13, 22, 0.96)",
+          background: "rgba(9, 13, 22, 0.97)",
         }}
       >
         <strong>当前环境不支持 WebGL 3D 渲染</strong>
-        <p style={{ maxWidth: 440, margin: 0, color: "#94a3b8", fontSize: 13 }}>
+        <p style={{ maxWidth: 460, margin: 0, color: "#cbd5e1", fontSize: 13, lineHeight: 1.6 }}>
           {webglSupport.reason ?? "请开启浏览器硬件加速或更换支持 WebGL 的浏览器。"}
           你仍然可以切换到纯聊天模式查看空间信息与文字互动。
         </p>
+        <ul style={{ maxWidth: 460, margin: 0, paddingLeft: 20, textAlign: "left", color: "#cbd5e1", fontSize: 12, lineHeight: 1.7 }}>
+          <li>Chrome / Edge：设置 → 系统 → 开启「使用图形加速（如果可用）」，然后重启浏览器。</li>
+          <li>Safari（macOS）：Safari 设置 → 安全性 → 勾选「允许 WebGL 与硬件加速」，并确认「高级」中的显卡加速已启用。</li>
+          <li>更新显卡驱动，或换用桌面版 Chrome / Edge / Firefox；远程桌面与部分虚拟机可能禁用 WebGL。</li>
+        </ul>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
           <button
             type="button"
@@ -3736,6 +3825,13 @@ export function ViewerRuntime({
           >
             💬 进入纯聊天/无 3D 入口
           </button>
+          <button
+            type="button"
+            className="filter"
+            onClick={() => setWebglProbeNonce((nonce) => nonce + 1)}
+          >
+            🔄 重新检测 WebGL
+          </button>
         </div>
       </div>
     );
@@ -3743,7 +3839,7 @@ export function ViewerRuntime({
 
   if (webglError && !pureChatMode) {
     return (
-      <div className="viewer-fallback" role="alert" style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24, background: "rgba(9, 13, 22, 0.96)" }}>
+      <div className="viewer-fallback" role="alert" style={{ position: "fixed", inset: 0, zIndex: "var(--z-pure-chat)" as unknown as number, display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24, background: "rgba(9, 13, 22, 0.97)" }}>
         <strong>3D 渲染上下文已重置（WebGL Context Lost）</strong>
         <p style={{ maxWidth: 420, margin: 0, color: "#94a3b8", fontSize: 13 }}>
           浏览器释放了当前标签页的显存上下文（常见于多标签页切换、休眠唤醒或低显存环境）。点击下方按钮即可一键恢复 3D 场景。
@@ -3773,6 +3869,14 @@ export function ViewerRuntime({
             💬 进入纯聊天模式
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (pureChatMode) {
+    return (
+      <div className="viewer-runtime-container pure-chat-container">
+        {buildSocialChatPanel()}
       </div>
     );
   }
@@ -3970,7 +4074,7 @@ export function ViewerRuntime({
           style={{
             position: "absolute",
             inset: 0,
-            zIndex: 80,
+            zIndex: "var(--z-toast)" as unknown as number,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -4794,7 +4898,7 @@ export function ViewerRuntime({
                 bottom: 18,
                 left: "50%",
                 transform: "translateX(-50%)",
-                zIndex: 80,
+                zIndex: "var(--z-toast)" as unknown as number,
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
@@ -4902,7 +5006,7 @@ export function ViewerRuntime({
             background: "rgba(56, 189, 248, 0.16)",
             boxShadow: "0 0 0 1px rgba(15, 23, 42, 0.45)",
             pointerEvents: "none",
-            zIndex: 95,
+            zIndex: "var(--z-toast)" as unknown as number,
           }}
         />
       )}
@@ -4914,7 +5018,7 @@ export function ViewerRuntime({
             position: "absolute",
             inset: 0,
             pointerEvents: "none",
-            zIndex: 6,
+            zIndex: "var(--z-canvas)" as unknown as number,
             background: UNDERWATER_OPTICAL_PRESETS[underwaterPreset].scatterColorHex,
             opacity:
               UNDERWATER_OPTICAL_PRESETS[underwaterPreset].overlayAlpha *
@@ -4949,7 +5053,7 @@ export function ViewerRuntime({
             position: "absolute",
             top: 10,
             right: 10,
-            zIndex: 45,
+            zIndex: "var(--z-floater)" as unknown as number,
             display: "flex",
             alignItems: "center",
             gap: 6,
@@ -4988,7 +5092,7 @@ export function ViewerRuntime({
         </div>
       )}
 
-      {showHud && !broadcastConfig.cleanHud && (
+      {showHud && !broadcastConfig.cleanHud && !pureChatMode && (
         <>
           {isMobileLayout ? (() => {
             const displayPlaceTitle =
@@ -5119,7 +5223,7 @@ export function ViewerRuntime({
                       right: 14,
                       width: "auto",
                       maxWidth: 360,
-                      zIndex: 45,
+                      zIndex: "var(--z-floater)" as unknown as number,
                       padding: 14,
                     }}
                   >
@@ -5353,7 +5457,7 @@ export function ViewerRuntime({
                       setInteractionNotice("无法拿回：找不到这个场景物体");
                       break;
                     }
-                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== effectiveUserId && String(showroomRole) !== "admin")) {
                       setInteractionNotice("🔒 你没有权限拿回这个物体");
                       break;
                     }
@@ -5397,7 +5501,7 @@ export function ViewerRuntime({
                       setInteractionNotice("复制失败：找不到这个场景物体。");
                       break;
                     }
-                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== effectiveUserId && String(showroomRole) !== "admin")) {
                       setInteractionNotice("🔒 你没有权限复制这个物体。");
                       break;
                     }
@@ -5751,7 +5855,7 @@ export function ViewerRuntime({
                       setInteractionNotice("PBR 材质编辑目前仅支持场景物体；附着物 PBR 编辑器尚未接通。");
                       break;
                     }
-                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== trustedSession?.userId && String(showroomRole) !== "admin")) {
+                    if (!perms.allowModifyObjects || (target.ownerId && target.ownerId !== effectiveUserId && String(showroomRole) !== "admin")) {
                       setInteractionNotice("🔒 你没有权限修改这个物体的 PBR 材质。");
                       break;
                     }
@@ -6115,7 +6219,7 @@ export function ViewerRuntime({
                 borderRadius: 12,
                 padding: 12,
                 color: "#f8fafc",
-                zIndex: 35,
+                zIndex: "var(--z-floater)" as unknown as number,
                 fontSize: 12,
                 boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
               }}
@@ -6188,8 +6292,16 @@ export function ViewerRuntime({
 
           {!landEditMode && !hintDismissed && slCameraMode === "follow" && (
             <div className="viewer-hint" role="status">
-              <span>{t("WASD 移动 · 左键拖拽转镜头 · 滚轮或按 M 切第一人称")}</span>
-              <button type="button" className="filter" style={{ padding: "1px 6px", fontSize: 10 }} onClick={() => setHintDismissed(true)} title={t("隐藏底部操作提示")}>×</button>
+              <span>{t("WASD 移动 · 左键拖拽转镜头 · 滚轮或按 M 切第一人称 · F 切换飞行 · 按 ? 查看全部快捷键")}</span>
+              <button
+                type="button"
+                className="filter"
+                style={{ padding: "2px 8px", fontSize: 10 }}
+                onClick={() => setShortcutsOpen(true)}
+              >
+                {t("⌨️ 快捷键")}
+              </button>
+              <button type="button" className="filter" style={{ padding: "2px 6px", fontSize: 10 }} onClick={() => setHintDismissed(true)} aria-label={t("隐藏底部操作提示")} title={t("隐藏底部操作提示")}>×</button>
             </div>
           )}
 
@@ -6410,7 +6522,7 @@ export function ViewerRuntime({
               setLandEditMode(true);
             }}
             currentUserDisplayName={trustedSession?.displayName || "当前用户"}
-            userOwnedItemCount={filterUserPlacedObjects(placedObjects, trustedSession?.userId).length}
+            userOwnedItemCount={filterUserPlacedObjects(placedObjects, effectiveUserId).length}
             creatorModeEnabled={creatorModeEnabled}
             onToggleCreatorMode={(enabled) => {
               showroomStore.setCreatorModeActive(enabled);
@@ -6452,7 +6564,7 @@ export function ViewerRuntime({
               const { blob, summary } = await exportUserItemsAndTexturesToGlb({
                 scene: sceneRef.current,
                 placedObjects,
-                ownerUserId: trustedSession?.userId,
+                ownerUserId: effectiveUserId,
                 ownerDisplayName: ownerName,
               });
               const dlUrl = URL.createObjectURL(blob);
@@ -7566,7 +7678,7 @@ export function ViewerRuntime({
                   bottom: "auto",
                   transform: "translate(-50%, -50%)",
                   width: "min(90vw, 310px)",
-                  zIndex: 49,
+                  zIndex: "var(--z-popover)" as unknown as number,
                   background: "rgba(15, 23, 34, 0.82)",
                   backdropFilter: "blur(12px)",
                 }}
@@ -7843,7 +7955,7 @@ export function ViewerRuntime({
                 top: 64,
                 right: 14,
                 maxWidth: 320,
-                zIndex: 45,
+                zIndex: "var(--z-floater)" as unknown as number,
                 padding: 12,
               }}
               aria-label={t("Create Landmark")}
@@ -7908,7 +8020,7 @@ export function ViewerRuntime({
                 inset: 0,
                 background: "rgba(255,255,255,0.85)",
                 pointerEvents: "none",
-                zIndex: 60,
+                zIndex: "var(--z-modal)" as unknown as number,
               }}
             />
           )}
@@ -7922,7 +8034,7 @@ export function ViewerRuntime({
                 alignItems: "center",
                 justifyContent: "center",
                 pointerEvents: "none",
-                zIndex: 55,
+                zIndex: "var(--z-popover)" as unknown as number,
               }}
             >
               <span
@@ -8276,60 +8388,7 @@ export function ViewerRuntime({
             savedCustomMakeHumanSkins={savedCustomMakeHumanSkins}
             onWearMakeHumanSkin={(id) => handleWearMakeHumanSkin(id)}
           />
-          <SocialChatVoicePanel
-            open={chatPanelOpen}
-            acceptedFriends={acceptedFriends}
-            pureChatMode={pureChatMode}
-            onTogglePureChatMode={() => {
-              setPureChatMode((prev) => {
-                const next = !prev;
-                if (next) setChatPanelOpen(true);
-                setInteractionNotice(next ? "已进入纯聊天省电界面（3D 渲染已暂停）" : "已返回 3D 世界");
-                return next;
-              });
-            }}
-            spaceLabel={spaceTier === "chatroom" ? "🏠 我的房间" : spaceTier === "room" ? "🏠 Room" : spaceTier === "town" ? "🏙️ Town" : "🏝️ Private Land"}
-            onClose={() => setChatPanelOpen(false)}
-            chatTargets={[
-              { id: "mary_uuid", name: "玛丽", kind: "avatar" },
-              { id: "seedsan_uuid", name: "Seed-san", kind: "avatar" },
-              { id: "alicia_uuid", name: "Alicia 爱丽丝", kind: "avatar" },
-            ]}
-            focusPartnerFace={focusPartnerFace}
-            onToggleFocusPartnerFace={(enabled) => {
-              setFocusPartnerFace(enabled);
-              setInteractionNotice(enabled ? "👁️ 聊天镜头已聚焦对方脸部" : "已恢复正常跟随视角");
-            }}
-            requestedChannel={requestedChatChannel}
-            currentLandId={spaceTier}
-            partnerLandMap={Object.fromEntries(chatAvatarTargets.map((p) => [p.id, p.landId]))}
-            activePartnerId={activeChatPartnerId}
-            onSelectPartner={(pid) => {
-              setClickedPeerFocus(null);
-              if (!pid || pid === activeChatPartnerId) {
-                setActiveChatPartnerId(null);
-                setInteractionNotice("已取消聊天镜头锁定，恢复自由视角");
-                return;
-              }
-              setActiveChatPartnerId(pid);
-              const found = chatAvatarTargets.find((p) => p.id === pid);
-              if (!found) return;
-              if (found.landId === spaceTier) {
-                setFocusPartnerFace(true);
-                setInteractionNotice(`👁️ 已确认聊天对象「${found.name}」，镜头跟随对方脸部`);
-              } else {
-                setInteractionNotice(`💬 已确认聊天对象「${found.name}」（对方不在当前土地，保持当前视角）`);
-              }
-            }}
-            onLiveSubtitleChange={setLiveSubtitle}
-            onVoiceStateChange={setVoiceLiveState}
-            onSendExpressionPack={(pack) => {
-              setAvatarExpression(pack.expressionPreset);
-              setAvatarGesture(pack.gesture);
-              liveFaceStateRef.current = getExpressionPackPeakFrame(pack);
-            }}
-            onNotice={(msg) => setInteractionNotice(msg)}
-          />
+          {buildSocialChatPanel()}
 
           {liveSubtitle && slCameraMode === "mouselook" && (
             <div className="live-subtitle-bar" role="status" aria-live="polite">
@@ -8449,7 +8508,7 @@ export function ViewerRuntime({
             position: "fixed",
             top: 62,
             left: 14,
-            zIndex: 1450,
+            zIndex: "var(--z-modal)" as unknown as number,
             width: "min(360px, calc(100vw - 28px))",
             maxHeight: "calc(100vh - 118px)",
             overflowY: "auto",
