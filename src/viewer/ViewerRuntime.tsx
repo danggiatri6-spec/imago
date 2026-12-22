@@ -2415,6 +2415,7 @@ export function ViewerRuntime({
       const nextUrl = URL.createObjectURL(blob);
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = nextUrl;
+      showroomStore.setActiveRig("sl-bento");
       setVrmUrl(nextUrl);
       setVrmMeta(null);
       setVrmError(null);
