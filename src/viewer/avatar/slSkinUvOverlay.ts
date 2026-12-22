@@ -44,12 +44,10 @@ export async function createSlSkinUvComposite(
 ): Promise<THREE.CanvasTexture | null> {
   const layers = normalizeSlSkinUvOverlayLayers(sourceLayers);
   if (!baseUrl && layers.length === 0) return null;
-  const [base, ...overlays] = await Promise.all([
-    ...(baseUrl ? [loadImage(baseUrl)] : []),
-    ...layers.map((layer) => loadImage(layer.url)),
+  const [baseImage, overlayImages] = await Promise.all([
+    baseUrl ? loadImage(baseUrl) : Promise.resolve(null),
+    Promise.all(layers.map((layer) => loadImage(layer.url))),
   ]);
-  const overlayImages = baseUrl ? overlays : [base, ...overlays].filter((item): item is HTMLImageElement => Boolean(item));
-  const baseImage = baseUrl ? base : null;
   const first = baseImage ?? overlayImages[0];
   if (!first) return null;
   const canvas = document.createElement("canvas");
@@ -59,9 +57,8 @@ export async function createSlSkinUvComposite(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas 2D is unavailable for Skin UV compositing.");
   if (baseImage) context.drawImage(baseImage, 0, 0, canvas.width, canvas.height);
-  const layerOffset = baseImage ? 0 : 1;
   layers.forEach((layer, index) => {
-    const image = overlayImages[index + layerOffset];
+    const image = overlayImages[index];
     if (!image) return;
     context.globalAlpha = layer.opacity ?? 1;
     context.globalCompositeOperation = layer.blendMode ?? "source-over";
