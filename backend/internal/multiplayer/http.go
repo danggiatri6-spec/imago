@@ -80,6 +80,10 @@ type chatInput struct {
 	Text string `json:"text"`
 }
 
+type leaveInput struct {
+	UserID string `json:"userId"`
+}
+
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// Bound open SSE connections per API process; edge-level per-IP limits are still required.
 	h.streamSlots = make(chan struct{}, 256)
@@ -88,6 +92,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	h.snapshotHub = newSnapshotHub(h.loadSnapshot)
 	mux.HandleFunc("GET /api/v1/rooms/{room}/stream", h.stream)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/sync", h.sync)
+	mux.HandleFunc("POST /api/v1/rooms/{room}/leave", h.leave)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/messages", h.postMessage)
 }
 
@@ -119,7 +124,26 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 			last_seen_at=now()
 	`, room, in.UserID, in.DisplayName, in.SpaceTier, state.position[0], state.position[1], state.position[2], state.yaw, state.anim, state.hasFace)
 	if err != nil { writeError(w, 503, "room sync storage unavailable"); return }
+	h.snapshotHub.notify(room)
 	h.cleanupExpiredRows(ctx)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+
+func (h *Handler) leave(w http.ResponseWriter, r *http.Request) {
+	room, ok := roomName(w, r)
+	if !ok { return }
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
+	var in leaveInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || !validGuest(in.UserID) {
+		writeError(w, 400, "invalid guest identity")
+		return
+	}
+	if _, err := h.DB.Exec(r.Context(), `DELETE FROM imago_room_peers WHERE room_id=$1 AND user_id=$2`, room, in.UserID); err != nil {
+		writeError(w, 503, "room leave storage unavailable")
+		return
+	}
+	h.snapshotHub.notify(room)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -268,6 +292,7 @@ func (h *Handler) postMessage(w http.ResponseWriter, r *http.Request) {
 		VALUES($1,$2,$3,$4,$5,$6) RETURNING created_at
 	`,id,room,in.UserID,in.DisplayName,in.Channel,in.Text).Scan(&created)
 	if err != nil { writeError(w,503,"chat storage unavailable"); return }
+	h.snapshotHub.notify(room)
 	writeJSON(w,201,message{ID:id,UserID:in.UserID,DisplayName:in.DisplayName,Channel:in.Channel,Text:in.Text,CreatedAt:created.UTC().Format(time.RFC3339Nano)})
 }
 
