@@ -112,4 +112,27 @@ describe("outfitPresetsStore", () => {
     expect(corrupted?.thumbnailDataUrl).toBeUndefined();
   });
 
+
+  it("persists and safely restores SL Shape parameters with an outfit", () => {
+    const storage = createMemoryStorage();
+    const saved = saveOutfitPreset({
+      name: "Shape Look",
+      vrmUrl: null,
+      baseOutfitEquipped: true,
+      outfitTheme: "original",
+      accessories: [],
+      makehumanIds: [],
+      shapeParams: { height: 74, headSize: 58 } as never,
+    }, storage);
+    expect(loadSavedOutfits(storage)[0].shapeParams?.height).toBe(74);
+    const sanitized = sanitizeOutfitPreset({
+      ...saved[0],
+      shapeParams: { height: 180, headSize: -5, sex: "male", invalid: "bad" },
+    });
+    expect(sanitized?.shapeParams?.height).toBe(100);
+    expect(sanitized?.shapeParams?.headSize).toBe(0);
+    expect(sanitized?.shapeParams?.sex).toBe("male");
+    expect((sanitized?.shapeParams as unknown as Record<string, unknown>)?.invalid).toBeUndefined();
+  });
+
 });
