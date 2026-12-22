@@ -620,7 +620,7 @@ export function SocialChatVoicePanel({
             ⚙️
           </button>
           {!pureChatMode && (
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭聊天面板">
+            <button type="button" className="icon-btn" data-imago-window-close onClick={onClose} aria-label="关闭聊天面板">
               ×
             </button>
           )}

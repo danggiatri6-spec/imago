@@ -119,6 +119,7 @@ export function CreatorMenuPanel({
         <button
           type="button"
           className="avatar-panel-close"
+          data-imago-window-close
           onClick={onClose}
           aria-label="关闭创造者菜单"
         >
