@@ -94,7 +94,7 @@ export function createCreatorDemoSession(displayName = "WORLD 创作者"): Trust
     handle: "@world_creator",
     displayName,
     role: "creator",
-    friendIds: ["seedsan_uuid", "alicia_uuid", "mary_uuid"],
+    friendIds: [],
     authenticatedAtIso: new Date().toISOString(),
   };
 }
