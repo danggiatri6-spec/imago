@@ -62,6 +62,9 @@ export interface ObjectEditPanelProps {
   onUnlinkPart?: (partId: string) => void;
   onCreateSlPrim?: (shape: SlPrimShape) => void;
   onCreateSketchPrism?: (width: number, depth: number, height: number) => void;
+  sketchDrawActive?: boolean;
+  onToggleSketchDraw?: () => void;
+  onSketchHeightChange?: (height: number) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -163,6 +166,9 @@ export function ObjectEditPanel({
   onUnlinkPart,
   onCreateSlPrim,
   onCreateSketchPrism,
+  sketchDrawActive = false,
+  onToggleSketchDraw,
+  onSketchHeightChange,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -952,7 +958,6 @@ export function ObjectEditPanel({
                   {([
                     ["宽度", sketchWidth, setSketchWidth],
                     ["深度", sketchDepth, setSketchDepth],
-                    ["高度", sketchHeight, setSketchHeight],
                   ] as const).map(([label, value, setter]) => (
                     <label key={label} style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10 }}>
                       {label} (m)
@@ -967,6 +972,22 @@ export function ObjectEditPanel({
                       />
                     </label>
                   ))}
+                  <label style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10, gridColumn: "1 / -1" }}>
+                    推拉高度 (m)
+                    <input
+                      type="number"
+                      min="0.1"
+                      max="256"
+                      step="0.1"
+                      value={sketchHeight}
+                      onChange={(event) => {
+                        setSketchHeight(event.target.value);
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value) && value >= 0.1 && value <= 256) onSketchHeightChange?.(value);
+                      }}
+                      style={SL_DARK_INPUT_STYLE}
+                    />
+                  </label>
                 </div>
                 <button
                   type="button"
@@ -981,8 +1002,17 @@ export function ObjectEditPanel({
                 >
                   ▱ 创建轮廓并推拉成实体
                 </button>
+                {onToggleSketchDraw && (
+                  <button
+                    type="button"
+                    style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 5, background: sketchDrawActive ? "#075985" : "#353b45", borderColor: sketchDrawActive ? "#38bdf8" : "#4b5563" }}
+                    onClick={onToggleSketchDraw}
+                  >
+                    {sketchDrawActive ? "✓ 正在视口绘制矩形 · Esc 取消" : "✎ 在场景中拖动画矩形"}
+                  </button>
+                )}
                 <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
-                  当前为尺寸驱动的首版；视口内拖动画线和动态吸附正在接入。
+                  拖动画出矩形轮廓后，按设定高度自动 Push/Pull 成实体。
                 </div>
               </div>
             )}
