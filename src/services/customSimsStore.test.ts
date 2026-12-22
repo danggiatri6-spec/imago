@@ -40,9 +40,9 @@ describe("customSimsStore", () => {
     });
   });
 
-  it("seeds the ponlai Sim by default and creates additional independent Sims without overwriting", () => {
+  it("starts without sample Sims and creates independent user-owned Sims", () => {
     const initial = loadCustomSims();
-    expect(initial.some((s) => s.id === "sim-ponlai" && s.title === "ponlai" && s.scenePreset === "ponlai")).toBe(true);
+    expect(initial).toEqual([]);
 
     const sim1 = createCustomSim({
       title: "蓬莱二号 Sim",
@@ -65,14 +65,13 @@ describe("customSimsStore", () => {
     expect(sim2.spaceTier).toBe("sandbox");
 
     const all = loadCustomSims();
-    expect(all.map((s) => s.title)).toContain("ponlai");
     expect(all.map((s) => s.title)).toContain("蓬莱二号 Sim");
     expect(all.map((s) => s.title)).toContain("翡翠沙盒 Sim");
 
     const remaining = deleteCustomSim(sim1.id);
     expect(remaining.some((s) => s.id === sim1.id)).toBe(false);
     expect(remaining.some((s) => s.id === sim2.id)).toBe(true);
-    expect(remaining.some((s) => s.id === "sim-ponlai")).toBe(true);
+    expect(remaining).toHaveLength(1);
   });
 
   it("supports admin role registration and preserves custom Sims in backup export/import", async () => {
@@ -99,6 +98,6 @@ describe("customSimsStore", () => {
     expect(restored.ok).toBe(true);
     const titles = loadCustomSims().map((s) => s.title);
     expect(titles).toContain("管理员专属岛");
-    expect(titles).toContain("ponlai");
+    expect(titles).not.toContain("ponlai");
   });
 });
