@@ -207,3 +207,74 @@ export function moveMeshEdge(
     ...(data.uvs && data.uvs.length === vertexCount * 2 ? { uvs: [...data.uvs] } : {}),
   };
 }
+
+
+/**
+ * Welds coincident editable mesh vertices within a local-space tolerance.
+ * When UVs exist, vertices are merged only when their UVs also match, so
+ * texture seams remain split. Degenerate triangles created by welding are
+ * removed and normals are omitted for renderer recomputation.
+ */
+export function weldMeshVertices(
+  data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] },
+  tolerance = 0.001,
+): { positions: number[]; indices: number[]; uvs?: number[]; weldedCount: number } | null {
+  if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 1) return null;
+  if (!Array.isArray(data.positions) || data.positions.length < 9 || data.positions.length % 3 !== 0 || !data.positions.every(Number.isFinite)) return null;
+  const vertexCount = data.positions.length / 3;
+  const sourceIndices = data.indices ? [...data.indices] : Array.from({ length: vertexCount }, (_, i) => i);
+  if (sourceIndices.length % 3 !== 0 || sourceIndices.some((id) => !Number.isInteger(id) || id < 0 || id >= vertexCount)) return null;
+  const hasUvs = Boolean(data.uvs && data.uvs.length === vertexCount * 2 && data.uvs.every(Number.isFinite));
+  const uvTolerance = Math.max(1e-6, tolerance);
+  const buckets = new Map<string, number[]>();
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const remap = new Array<number>(vertexCount);
+  const cell = (value: number) => Math.floor(value / tolerance);
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  for (let source = 0; source < vertexCount; source++) {
+    const x = data.positions[source * 3]!;
+    const y = data.positions[source * 3 + 1]!;
+    const z = data.positions[source * 3 + 2]!;
+    const cx = cell(x), cy = cell(y), cz = cell(z);
+    const uvx = hasUvs ? data.uvs![source * 2]! : 0;
+    const uvy = hasUvs ? data.uvs![source * 2 + 1]! : 0;
+    let match = -1;
+    for (let dx = -1; dx <= 1 && match < 0; dx++) {
+      for (let dy = -1; dy <= 1 && match < 0; dy++) {
+        for (let dz = -1; dz <= 1 && match < 0; dz++) {
+          for (const candidate of buckets.get(key(cx + dx, cy + dy, cz + dz)) ?? []) {
+            const px = positions[candidate * 3]!;
+            const py = positions[candidate * 3 + 1]!;
+            const pz = positions[candidate * 3 + 2]!;
+            if (Math.hypot(x - px, y - py, z - pz) > tolerance) continue;
+            if (hasUvs && Math.hypot(uvx - uvs[candidate * 2]!, uvy - uvs[candidate * 2 + 1]!) > uvTolerance) continue;
+            match = candidate;
+            break;
+          }
+        }
+      }
+    }
+    if (match >= 0) {
+      remap[source] = match;
+    } else {
+      const next = positions.length / 3;
+      positions.push(x, y, z);
+      if (hasUvs) uvs.push(uvx, uvy);
+      remap[source] = next;
+      const bucketKey = key(cx, cy, cz);
+      const bucket = buckets.get(bucketKey) ?? [];
+      bucket.push(next);
+      buckets.set(bucketKey, bucket);
+    }
+  }
+  const indices: number[] = [];
+  for (let i = 0; i < sourceIndices.length; i += 3) {
+    const a = remap[sourceIndices[i]!]!;
+    const b = remap[sourceIndices[i + 1]!]!;
+    const c = remap[sourceIndices[i + 2]!]!;
+    if (a !== b && b !== c && c !== a) indices.push(a, b, c);
+  }
+  if (indices.length === 0) return null;
+  return { positions, indices, ...(hasUvs ? { uvs } : {}), weldedCount: vertexCount - positions.length / 3 };
+}

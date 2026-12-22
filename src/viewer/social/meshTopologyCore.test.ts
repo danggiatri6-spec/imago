@@ -7,6 +7,7 @@ import {
   extrudeMeshTriangle,
   moveMeshVertex,
   moveMeshEdge,
+  weldMeshVertices,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -140,5 +141,37 @@ describe("moveMeshEdge", () => {
     expect(moveMeshEdge(data, [1, 1], [1, 0, 0])).toBeNull();
     expect(moveMeshEdge(data, [0, 1], [1, Infinity, 0])).toBeNull();
     expect(moveMeshEdge({ ...data, indices: [0, 1, 9] }, [0, 1], [1, 0, 0])).toBeNull();
+  });
+});
+
+
+describe("weldMeshVertices", () => {
+  it("welds coincident non-indexed vertices and removes degenerate triangles", () => {
+    const result = weldMeshVertices({
+      positions: [
+        0, 0, 0, 1, 0, 0, 0, 0, 1,
+        1, 0, 0, 1, 0, 1, 0, 0, 1,
+      ],
+    });
+    expect(result?.positions).toHaveLength(12);
+    expect(result?.indices).toEqual([0, 1, 2, 1, 3, 2]);
+    expect(result?.weldedCount).toBe(2);
+  });
+
+  it("preserves UV seams rather than merging vertices with different UVs", () => {
+    const result = weldMeshVertices({
+      positions: [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0],
+      uvs: [0, 0, 1, 0, 0, 1, 0.5, 0.5],
+    });
+    expect(result?.positions).toHaveLength(12);
+    expect(result?.uvs).toHaveLength(8);
+    expect(result?.weldedCount).toBe(0);
+  });
+
+  it("rejects invalid tolerance, malformed indices and fully collapsed geometry", () => {
+    const data = { positions: [0, 0, 0, 0, 0, 0, 0, 0, 0] };
+    expect(weldMeshVertices(data, 0)).toBeNull();
+    expect(weldMeshVertices({ ...data, indices: [0, 1, 9] })).toBeNull();
+    expect(weldMeshVertices(data)).toBeNull();
   });
 });
