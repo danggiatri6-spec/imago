@@ -52,6 +52,12 @@ services:
       # Required (fail-closed) for HMAC-SHA256 verification of X-InRealm-SL-* requests.
       - key: IMAGO_INREALM_VIEWER_SECRET
         sync: false
+      # Single-use SL Viewer nonces are mandatory by default; never disable in production.
+      - key: IMAGO_INREALM_REQUIRE_SL_NONCE
+        value: "true"
+      # Comma-separated emails of super admins (protected from user-management edits).
+      - key: IMAGO_SUPER_ADMIN_EMAIL
+        sync: false
       # Shared with the Cloudflare Worker PRESIGN_TOKEN_SECRET for /api/upload/presign.
       - key: IMAGO_UPLOAD_PRESIGN_SECRET
         sync: false
@@ -74,3 +80,19 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
+      # Optional: override the same-origin presign endpoint and the R2 public CDN base.
+      # Defaults are /api/upload/presign and empty (URLs returned by the Worker).
+      - key: VITE_R2_PRESIGN_API
+        sync: false
+      - key: VITE_R2_PUBLIC_BASE_URL
+        sync: false
+      - key: VITE_ENABLE_LOCAL_ADMIN
+        value: "false"
+
+# Cloudflare Worker (worker/index.ts, deployed separately with `wrangler deploy`):
+# configure these 7 variables/secrets in the Cloudflare dashboard — they are NOT
+# synced by this Blueprint:
+#   R2_ACCOUNT_ID, R2_BUCKET_NAME, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY,
+#   R2_PUBLIC_BASE_URL, ALLOWED_ORIGIN (exact, no "*"),
+#   PRESIGN_TOKEN_SECRET (must equal IMAGO_UPLOAD_PRESIGN_SECRET above)
+# Optional KV binding for cross-isolate upload quotas: UPLOAD_RATE_LIMIT.
