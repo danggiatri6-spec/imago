@@ -42,6 +42,8 @@ export interface AvatarStudioCaptureOverlayProps {
   activeVrmUrl: string | null;
   onSelectVrmUrl: (url: string, label: string) => void;
   onSelectBuiltInAvatarAsset?: (id: string, label: string) => void;
+  equippedRiggedWearableAssetIds?: string[];
+  onToggleRiggedWearableAsset?: (id: string) => void;
   mirrorMode: MirrorQualityMode;
   onToggleMirror: () => void;
   studioLighting: StudioLightingSettings;
@@ -78,6 +80,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [shapeError, setShapeError] = useState("");
   const [builtInAvatars, setBuiltInAvatars] = useState<Array<{id:string;name:string;format:string;metadata:Record<string,unknown>}>>([]);
   const [builtInAvatarError, setBuiltInAvatarError] = useState("");
+  const [builtInClothing, setBuiltInClothing] = useState<Array<{id:string;name:string;format:string;compatibility:Record<string,unknown>}>>([]);
 
   const refreshShapes = async () => {
     setSavedShapes(await listShapeAssets());
@@ -93,10 +96,20 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     if (!props.open) return;
     let cancelled=false;
     const apiBase=((import.meta.env.VITE_API_BASE_URL as string|undefined)??"").replace(/\/+$/, "");
-    void fetch(apiBase+"/api/avatar-assets?type=avatar",{credentials:"include"})
-      .then(async response=>{if(!response.ok)throw new Error("无法读取平台默认 Avatar 资产。");return response.json() as Promise<{assets?:Array<{id:string;name:string;format:string;metadata?:Record<string,unknown>}>}>;})
-      .then(result=>{if(!cancelled)setBuiltInAvatars((result.assets??[]).map(asset=>({id:asset.id,name:asset.name,format:asset.format,metadata:asset.metadata??{}})));})
-      .catch(error=>{if(!cancelled)setBuiltInAvatarError(error instanceof Error?error.message:"默认 Avatar 目录不可用。");});
+    void Promise.all([
+      fetch(apiBase+"/api/avatar-assets?type=avatar",{credentials:"include"}),
+      fetch(apiBase+"/api/avatar-assets?type=clothing",{credentials:"include"}),
+    ]).then(async ([avatarResponse,clothingResponse])=>{
+      if(!avatarResponse.ok)throw new Error("无法读取平台默认 Avatar 资产。");
+      if(!clothingResponse.ok)throw new Error("无法读取平台 Rigged Clothing 目录。");
+      const [avatarResult,clothingResult]=await Promise.all([
+        avatarResponse.json() as Promise<{assets?:Array<{id:string;name:string;format:string;metadata?:Record<string,unknown>}>}>,
+        clothingResponse.json() as Promise<{assets?:Array<{id:string;name:string;format:string;compatibility?:Record<string,unknown>}>}>,
+      ]);
+      if(cancelled)return;
+      setBuiltInAvatars((avatarResult.assets??[]).map(asset=>({id:asset.id,name:asset.name,format:asset.format,metadata:asset.metadata??{}})));
+      setBuiltInClothing((clothingResult.assets??[]).map(asset=>({id:asset.id,name:asset.name,format:asset.format,compatibility:asset.compatibility??{}})));
+    }).catch(error=>{if(!cancelled)setBuiltInAvatarError(error instanceof Error?error.message:"默认 Avatar 目录不可用。");});
     return ()=>{cancelled=true;};
   },[props.open]);
 
@@ -261,6 +274,25 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               </button>;
             })}
             {builtInAvatars.length===0&&!builtInAvatarError&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布完整 Avatar。发布后会自动出现在这里。</p>}
+          </div>
+        </div>
+
+        <div style={{ ...panelStyle, marginBottom: 14 }}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            <div><h3 style={{margin:"0 0 4px",fontSize:15}}>Rigged Clothing · SL Bento</h3><p style={{margin:0,color:"#94a3b8",fontSize:11}}>已发布且通过 SL Bento 直接骨架匹配的衣服可一键穿戴；其他骨架目前只显示兼容状态，不会强行绑定。</p></div>
+            <span style={{fontSize:10,color:"#94a3b8"}}>{builtInClothing.length} 件</span>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:7,marginTop:10}}>
+            {builtInClothing.map(asset=>{
+              const direct=asset.compatibility.match==="direct"&&asset.compatibility.rigProfile==="sl-bento";
+              const equipped=(props.equippedRiggedWearableAssetIds??[]).includes(asset.id);
+              return <button key={asset.id} type="button" disabled={!direct||!props.onToggleRiggedWearableAsset} onClick={()=>props.onToggleRiggedWearableAsset?.(asset.id)} style={{textAlign:"left",padding:"10px 12px",borderRadius:8,border:equipped?"1px solid #60a5fa":"1px solid rgba(255,255,255,.14)",background:equipped?"rgba(37,99,235,.2)":"rgba(255,255,255,.035)",color:"#f8fafc",cursor:direct?"pointer":"not-allowed",opacity:direct?1:.58}}>
+                <strong style={{display:"block",fontSize:12}}>{asset.name}</strong>
+                <span style={{display:"block",fontSize:10,color:"#94a3b8",marginTop:4}}>{asset.format.toUpperCase()} · {String(asset.compatibility.rigProfile??"unknown")} · {String(asset.compatibility.match??"review")}</span>
+                <span style={{display:"block",fontSize:10,color:direct?"#86efac":"#fcd34d",marginTop:6}}>{direct?(equipped?"点击卸下":"点击穿戴"):"尚不支持自动穿戴，需完成重定向适配"}</span>
+              </button>;
+            })}
+            {builtInClothing.length===0&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布 Rigged Clothing。</p>}
           </div>
         </div>
 
