@@ -234,3 +234,32 @@ export function resolveActiveWorkspaceTab(flags: {
   if (flags.envPanelOpen || flags.inRealmControlOpen) return "environment";
   return null;
 }
+
+
+export interface QuickPrimSpec {
+  shape: "box" | "cylinder" | "sphere" | "prism" | "torus" | "tube";
+  label: string;
+  icon: string;
+}
+
+export const CORE_QUICK_PRIMS: readonly QuickPrimSpec[] = [
+  { shape: "box", label: "Box", icon: "⬜" },
+  { shape: "cylinder", label: "Cylinder", icon: "🛢️" },
+  { shape: "sphere", label: "Sphere", icon: "⚪" },
+  { shape: "prism", label: "Prism", icon: "🔺" },
+  { shape: "torus", label: "Torus", icon: "🍩" },
+  { shape: "tube", label: "Tube", icon: "⭕" },
+] as const;
+
+export function snapPrimPlacementPoint(
+  point: { x: number; y: number; z: number },
+  gridStep = 0.25,
+): { x: number; y: number; z: number } {
+  const snap = (v: number) =>
+    gridStep > 0 ? Number((Math.round(v / gridStep) * gridStep).toFixed(2)) : Number(v.toFixed(2));
+  return {
+    x: snap(point.x),
+    y: Number(Math.max(-0.4, point.y).toFixed(2)),
+    z: snap(point.z),
+  };
+}

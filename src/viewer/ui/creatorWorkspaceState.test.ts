@@ -7,7 +7,9 @@ import {
   popCreatorRedo,
   popCreatorUndo,
   pushCreatorHistory,
+  CORE_QUICK_PRIMS,
   resolveActiveWorkspaceTab,
+  snapPrimPlacementPoint,
 } from "./creatorWorkspaceState";
 
 describe("creatorWorkspaceState", () => {
@@ -156,5 +158,26 @@ describe("creatorWorkspaceState", () => {
         drawerTab: "export",
       }),
     ).toBe("export");
+  });
+
+  it("exposes 6 core quick prims and snaps placement points cleanly", () => {
+    expect(CORE_QUICK_PRIMS.map((p) => p.shape)).toEqual([
+      "box",
+      "cylinder",
+      "sphere",
+      "prism",
+      "torus",
+      "tube",
+    ]);
+    expect(snapPrimPlacementPoint({ x: 1.13, y: 2.345, z: -0.62 }, 0.25)).toEqual({
+      x: 1.25,
+      y: 2.35,
+      z: -0.5,
+    });
+    expect(snapPrimPlacementPoint({ x: 0.1, y: -3, z: 0.1 }, 0)).toEqual({
+      x: 0.1,
+      y: -0.4,
+      z: 0.1,
+    });
   });
 });

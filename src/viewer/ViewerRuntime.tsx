@@ -265,7 +265,9 @@ import {
   popCreatorUndo,
   pushCreatorHistory,
   resolveActiveWorkspaceTab,
+  snapPrimPlacementPoint,
   type CreatorHistoryEntry,
+  type QuickPrimSpec,
   type CreatorHistoryState,
   type CreatorWorkspaceTab,
 } from "./ui/creatorWorkspaceState";
@@ -1106,6 +1108,8 @@ export function ViewerRuntime({
     createEmptyCreatorHistory<PlacedWorldObject, EnvironmentSettings>(),
   );
   const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
+  const [primPlaceShape, setPrimPlaceShape] = useState<QuickPrimSpec["shape"] | null>(null);
+  const [primGridSnap, setPrimGridSnap] = useState(true);
   const [historyMeta, setHistoryMeta] = useState<{
     canUndo: boolean;
     canRedo: boolean;
@@ -2944,6 +2948,7 @@ export function ViewerRuntime({
 
   const handleCloseWorkspace = useCallback(() => {
     setWorkspaceDrawerTab(null);
+    setPrimPlaceShape(null);
     setBuildFloaterOpen(false);
     setLandPanelOpen(false);
     setLandEditMode(false);
@@ -3262,10 +3267,19 @@ export function ViewerRuntime({
   }, [selectedObjectId, glbSubMeshesById]);
 
   const handleCreateSlPrim = useCallback(
-    (shape: SlPrimShape) => {
-      const ax = avatarPosRef.current.x;
-      const az = avatarPosRef.current.z - 2.4;
-      const ay = Math.max(-0.4, sampleGroundHeight(ax, az));
+    (shape: SlPrimShape, targetPoint?: { x: number; y: number; z: number }) => {
+      if (!showroomStore.getState().permissions.allowCreateObjects) {
+        setInteractionNotice("🔒 当前权限不允许创建 Prim 物体。");
+        return;
+      }
+      const rawPoint = targetPoint
+        ? targetPoint
+        : {
+            x: avatarPosRef.current.x,
+            y: sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z - 2.4),
+            z: avatarPosRef.current.z - 2.4,
+          };
+      const placedPoint = snapPrimPlacementPoint(rawPoint, targetPoint && primGridSnap ? 0.25 : 0);
       const meta = SL_PRIM_CATALOG.find((c) => c.shape === shape) ?? SL_PRIM_CATALOG[0];
       const newObj: PlacedWorldObject = {
         instanceId: `sl-prim-${shape}-${Date.now().toString(36)}`,
@@ -3274,9 +3288,9 @@ export function ViewerRuntime({
         objectKind: "sl-prim",
         slPrimShape: shape,
         accentHex: meta.defaultColor,
-        x: Number(ax.toFixed(2)),
-        y: Number(ay.toFixed(2)),
-        z: Number(az.toFixed(2)),
+        x: placedPoint.x,
+        y: placedPoint.y,
+        z: placedPoint.z,
         elevationOffset: 0,
         rotationY: 0,
         scale: 1,
@@ -3287,12 +3301,17 @@ export function ViewerRuntime({
         ownerId: trustedSession?.userId,
         perms: { modify: true, copy: true, transfer: true },
       };
-      setPlacedObjects((prev) => [...prev, newObj]);
+      commitPlacedObjects((prev) => [...prev, newObj]);
       setSelectedObjectId(newObj.instanceId);
+      setMultiSelectedIds([newObj.instanceId]);
       setSelectedLinkpartName(null);
-      setInteractionNotice(`🧱 已创建 SL 原语：${meta.label}，已自动选中可编辑`);
+      setInteractionNotice(
+        targetPoint
+          ? `🧱 已在 (${placedPoint.x}, ${placedPoint.z}) 创建 ${meta.label}（可 Ctrl+Z 撤销）`
+          : `🧱 已创建 SL 原语：${meta.label}（可 Ctrl+Z 撤销）`,
+      );
     },
-    [sampleGroundHeight, trustedSession?.userId],
+    [commitPlacedObjects, primGridSnap, sampleGroundHeight, trustedSession?.userId],
   );
 
   const handleLinkObject = useCallback(
@@ -3307,7 +3326,7 @@ export function ViewerRuntime({
         setInteractionNotice("无法联结：OpenSim 风格 Linkset 上限为 512 个 Prim。");
         return;
       }
-      setPlacedObjects((prev) => {
+      commitPlacedObjects((prev) => {
         const root = prev.find((o) => o.instanceId === selectedObjectId);
         const target = prev.find((o) => o.instanceId === targetInstanceId);
         if (!root || !target) return prev;
@@ -3316,14 +3335,14 @@ export function ViewerRuntime({
           .filter((o) => o.instanceId !== targetInstanceId)
           .map((o) => (o.instanceId === root.instanceId ? nextRoot : o));
       });
-      setInteractionNotice("🔗 已链接为组合部件 (Linkset)，可切换子部件独立编辑或随时解散");
+      setInteractionNotice("🔗 已链接为组合部件 (Linkset)（可 Ctrl+Z 撤销）");
     },
-    [selectedObjectId],
+    [commitPlacedObjects, selectedObjectId],
   );
 
   const handleUnlinkAll = useCallback(() => {
     if (!selectedObjectId) return;
-    setPlacedObjects((prev) => {
+    commitPlacedObjects((prev) => {
       const root = prev.find((o) => o.instanceId === selectedObjectId);
       if (!root || !root.linkedParts || root.linkedParts.length === 0) return prev;
       const { updatedRoot, detachedObjects } = unlinkAllParts(root);
@@ -3333,8 +3352,8 @@ export function ViewerRuntime({
       ];
     });
     setSelectedLinkpartName(null);
-    setInteractionNotice("⛓️‍💥 已解散 Linkset 为独立物体");
-  }, [selectedObjectId]);
+    setInteractionNotice("⛓️‍💥 已解散 Linkset 为独立物体（可 Ctrl+Z 撤销）");
+  }, [commitPlacedObjects, selectedObjectId]);
 
   // SL linkset shortcuts: Ctrl+L links the active root to another selected object;
   // Ctrl+Shift+L breaks the selected root's linkset apart.
@@ -3357,10 +3376,22 @@ export function ViewerRuntime({
     return () => window.removeEventListener("keydown", onLinkShortcut);
   }, [buildFloaterOpen, objectEditMode, selectedObjectId, isGizmoDragging, multiSelectedIds, handleLinkObject, handleUnlinkAll]);
 
+  useEffect(() => {
+    if (!primPlaceShape) return;
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPrimPlaceShape(null);
+        setInteractionNotice("已退出点地创建 Prim 模式");
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [primPlaceShape]);
+
   const handleUnlinkPart = useCallback(
     (partId: string) => {
       if (!selectedObjectId) return;
-      setPlacedObjects((prev) => {
+      commitPlacedObjects((prev) => {
         const root = prev.find((o) => o.instanceId === selectedObjectId);
         if (!root) return prev;
         const { updatedRoot, detachedObject } = unlinkSinglePart(root, partId);
@@ -3371,9 +3402,9 @@ export function ViewerRuntime({
         ];
       });
       setSelectedLinkpartName(null);
-      setInteractionNotice("⛓️‍💥 已拆出选中子部件为独立物体");
+      setInteractionNotice("⛓️‍💥 已拆出选中子部件为独立物体（可 Ctrl+Z 撤销）");
     },
-    [selectedObjectId],
+    [commitPlacedObjects, selectedObjectId],
   );
 
   const handleImportLocalGlb = useCallback(
@@ -4213,6 +4244,11 @@ export function ViewerRuntime({
                 setTerrainRevision((r) => r + 1);
               }}
               onSelectParcel={setSelectedParcelId}
+              onClickTerrainPoint={
+                primPlaceShape && showroomPerms.allowCreateObjects
+                  ? (pt) => handleCreateSlPrim(primPlaceShape, pt)
+                  : undefined
+              }
               onLongPressTerrain={() => {
                 if (pureChatMode || capturePanelOpen) return;
                 setEnvPanelOpen(false);
@@ -5953,6 +5989,8 @@ export function ViewerRuntime({
                   case "build.tool.create":
                     if (!perms.allowCreateObjects) return;
                     setBuildFloaterOpen(true);
+                    setPrimPlaceShape("box");
+                    setInteractionNotice("🪄 已启用点地创建 Prim（点击地面放置 Box，按 Esc 退出）");
                     break;
                   case "build.tool.move":
                     if (!perms.allowModifyObjects) return;
@@ -6598,6 +6636,17 @@ export function ViewerRuntime({
               onExportHeightmapPng={handleExportHeightmap}
               onExportRawHeightmap={handleExportRawHeightmap}
               onExportOpenSimHeightmap={handleExportOpenSimHeightmap}
+              primPlaceShape={primPlaceShape}
+              primGridSnap={primGridSnap}
+              onSelectPrimPlaceShape={(shape) => {
+                setPrimPlaceShape(shape);
+                setInteractionNotice(
+                  shape
+                    ? `🪄 点地创建模式：点击地面放置 ${shape}（按 Esc 退出）`
+                    : "已退出点地创建模式",
+                );
+              }}
+              onTogglePrimGridSnap={() => setPrimGridSnap((v) => !v)}
             />
           )}
 

@@ -1,9 +1,11 @@
 import React, { useRef } from "react";
 import {
+  CORE_QUICK_PRIMS,
   CREATOR_WORKSPACE_TABS,
   getWorkspaceTabAccess,
   type CreatorWorkspacePermissions,
   type CreatorWorkspaceTab,
+  type QuickPrimSpec,
 } from "./creatorWorkspaceState";
 
 export interface BuildWorkspaceBarProps {
@@ -33,6 +35,10 @@ export interface BuildWorkspaceBarProps {
   onExportHeightmapPng: () => void;
   onExportRawHeightmap: () => void;
   onExportOpenSimHeightmap: () => void;
+  primPlaceShape?: QuickPrimSpec["shape"] | null;
+  primGridSnap?: boolean;
+  onSelectPrimPlaceShape?: (shape: QuickPrimSpec["shape"] | null) => void;
+  onTogglePrimGridSnap?: () => void;
 }
 
 function formatSavedTime(ts: number): string {
@@ -66,6 +72,10 @@ export const BuildWorkspaceBar: React.FC<BuildWorkspaceBarProps> = ({
   onExportHeightmapPng,
   onExportRawHeightmap,
   onExportOpenSimHeightmap,
+  primPlaceShape = null,
+  primGridSnap = true,
+  onSelectPrimPlaceShape,
+  onTogglePrimGridSnap,
 }) => {
   const rawInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -320,6 +330,83 @@ export const BuildWorkspaceBar: React.FC<BuildWorkspaceBarProps> = ({
           ×
         </button>
       </div>
+
+      {/* Quick Prim Wand Strip when Object tab is active */}
+      {activeTab === "object" && permissions.allowCreateObjects && onSelectPrimPlaceShape && (
+        <div
+          style={{
+            pointerEvents: "auto",
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 5,
+            padding: "5px 10px",
+            borderRadius: 9,
+            background: "rgba(15, 23, 42, 0.9)",
+            border: primPlaceShape
+              ? "1px solid rgba(56, 189, 248, 0.65)"
+              : "1px solid rgba(148, 163, 184, 0.28)",
+            boxShadow: "0 8px 20px rgba(2, 6, 23, 0.35)",
+            color: "#e2e8f0",
+            fontSize: 11.5,
+          }}
+        >
+          <span style={{ color: "#94a3b8", fontSize: 11 }}>🪄 点地创建 Prim:</span>
+          {CORE_QUICK_PRIMS.map((prim) => {
+            const active = primPlaceShape === prim.shape;
+            return (
+              <button
+                key={prim.shape}
+                type="button"
+                onClick={() => onSelectPrimPlaceShape(active ? null : prim.shape)}
+                title={active ? `取消点地创建 ${prim.label}` : `启用点地创建：点击地面生成 ${prim.label}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 3,
+                  padding: "3px 7px",
+                  borderRadius: 5,
+                  border: active
+                    ? "1px solid rgba(56, 189, 248, 0.85)"
+                    : "1px solid rgba(148, 163, 184, 0.22)",
+                  background: active ? "rgba(14, 165, 233, 0.3)" : "rgba(30, 41, 59, 0.8)",
+                  color: active ? "#f0f9ff" : "#cbd5e1",
+                  cursor: "pointer",
+                  fontSize: 11,
+                }}
+              >
+                <span>{prim.icon}</span>
+                <span>{prim.label}</span>
+              </button>
+            );
+          })}
+          {onTogglePrimGridSnap && (
+            <button
+              type="button"
+              onClick={onTogglePrimGridSnap}
+              title="切换 0.25m 网格吸附落点"
+              style={{
+                padding: "3px 7px",
+                borderRadius: 5,
+                border: primGridSnap
+                  ? "1px solid rgba(52, 211, 153, 0.55)"
+                  : "1px solid rgba(148, 163, 184, 0.22)",
+                background: primGridSnap ? "rgba(16, 185, 129, 0.18)" : "rgba(30, 41, 59, 0.65)",
+                color: primGridSnap ? "#6ee7b7" : "#94a3b8",
+                cursor: "pointer",
+                fontSize: 10.5,
+              }}
+            >
+              {primGridSnap ? "🧲 0.25m 吸附" : "自由落点"}
+            </button>
+          )}
+          {primPlaceShape && (
+            <span style={{ color: "#38bdf8", fontSize: 11, marginLeft: 2 }}>
+              点击地面落点生成（按 Esc 退出）
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Attached Import / Export Quick Drawer */}
       {(activeTab === "import" || activeTab === "export") && (

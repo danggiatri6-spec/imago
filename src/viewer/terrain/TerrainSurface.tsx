@@ -43,6 +43,7 @@ export interface TerrainSurfaceProps {
   onSelectParcel?: (parcelId: string) => void;
   onSelectLandArea?: (bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => void;
   onLongPressTerrain?: () => void;
+  onClickTerrainPoint?: (point: { x: number; y: number; z: number }) => void;
 }
 
 const TERRAIN_VERTEX_SHADER = /* glsl */ `
@@ -329,6 +330,7 @@ export function TerrainSurface({
   onSelectParcel,
   onSelectLandArea,
   onLongPressTerrain,
+  onClickTerrainPoint,
 }: TerrainSurfaceProps) {
   const meshRef = useRef<THREE.Mesh>(null);
   const sculptingRef = useRef(false);
@@ -573,6 +575,12 @@ export function TerrainSurface({
       return;
     }
     if (!editMode) {
+      if (e.button === 0 && !e.altKey && !e.ctrlKey && !e.metaKey && onClickTerrainPoint) {
+        cancelLongPress();
+        e.stopPropagation();
+        onClickTerrainPoint({ x: e.point.x, y: e.point.y, z: e.point.z });
+        return;
+      }
       if (e.button === 0 && onLongPressTerrain) {
         cancelLongPress();
         longPressStartRef.current = { x: e.clientX, y: e.clientY };
