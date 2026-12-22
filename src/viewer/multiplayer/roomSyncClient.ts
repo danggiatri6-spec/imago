@@ -221,11 +221,15 @@ export class RoomSyncClient {
   private lastHttpPostMs = 0;
   private leaveRequested = false;
   private readonly seenMessageIds = new Set<string>();
+  private readonly handlePageHide = () => this.dispose();
 
   constructor(roomName: string, selfUserId: string, apiBaseUrl?: string) {
     this.roomName = roomName;
     this.selfUserId = selfUserId;
     this.apiBaseUrl = apiBaseUrl?.replace(/\/+$/, "");
+    if (typeof window !== "undefined") {
+      window.addEventListener("pagehide", this.handlePageHide);
+    }
 
     if (typeof BroadcastChannel !== "undefined") {
       this.channel = new BroadcastChannel(`world_room_sync_${roomName}`);
@@ -372,6 +376,9 @@ export class RoomSyncClient {
   }
 
   dispose(): void {
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pagehide", this.handlePageHide);
+    }
     if (!this.leaveRequested && this.apiBaseUrl && typeof fetch === "function") {
       this.leaveRequested = true;
       const leaveUrl = `${this.apiBaseUrl}/api/v1/rooms/${encodeURIComponent(this.roomName)}/leave`;
