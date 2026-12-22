@@ -6,7 +6,7 @@ import type { StudioLightingSettings } from "../social/CameraCapturePanel";
 import type { AvatarStyleConfig } from "./avatarStyleConverter";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
-import { readSlWearableSkin } from "./slWearableSkin";
+import { readSlWearableSkin, type SlWearableSkin } from "./slWearableSkin";
 import { SL_INTERNAL_ANIMATIONS } from "./core/slInternalAnimations";
 import { SL_ANIMATION_STATE_CATALOG } from "./core/slAnimationStateCatalog";
 import * as THREE from "three";
@@ -43,6 +43,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onSelectBuiltInAvatarAsset?: (id: string, label: string) => void;
   onApplyPlatformShapeAsset?: (id: string, label: string) => void;
   onApplyPlatformTextureAsset?: (id: string, label: string, zone: "head" | "upper" | "lower") => void;
+  onApplyNativeSkinWearable?: (skin: SlWearableSkin) => void | Promise<void>;
   equippedRiggedWearableAssetIds?: string[];
   onToggleRiggedWearableAsset?: (id: string) => void;
   mirrorMode: MirrorQualityMode;
@@ -66,6 +67,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [selectedTextureId, setSelectedTextureId] = useState("");
   const [wearableText, setWearableText] = useState("");
   const [wearableName, setWearableName] = useState("");
+  const [wearableSkin, setWearableSkin] = useState<SlWearableSkin | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [shapeFile, setShapeFile] = useState<File | null>(null);
@@ -148,7 +150,8 @@ if (!props.open) return null;
       const skin = readSlWearableSkin(source);
       setWearableText(source);
       setWearableName(skin.name);
-      props.onStatusNotice?.(`已读取 SL Skin wearable：${skin.name}（${Object.keys(skin.textures).length} 个纹理 UUID，${Object.keys(skin.parameters).length} 个参数）。目前只完成原生文件解析，尚未连接纹理资产服务并实时穿戴。`);
+      setWearableSkin(skin);
+      props.onStatusNotice?.(`已读取 SL Skin wearable：${skin.name}（${Object.keys(skin.textures).length} 个纹理 UUID，${Object.keys(skin.parameters).length} 个参数）。已解析原生纹理 UUID；点击“穿戴 Skin”将从平台 Texture 资产库解析并应用。`);
     } catch (error) {
       props.onStatusNotice?.(error instanceof Error ? `SL Skin 导入失败：${error.message}` : "SL Skin 导入失败。");
     }
@@ -395,7 +398,7 @@ if (!props.open) return null;
             {wearableText ? <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: "rgba(16,185,129,.08)" }}>
               <strong style={{ display: "block", fontSize: 13 }}>{wearableName}</strong>
               <span style={{ display: "block", marginTop: 4, color: "#94a3b8", fontSize: 11 }}>已通过 SL 原生结构校验 · 可原样导出</span>
-              <button type="button" onClick={exportNativeSkinWearable} style={{ marginTop: 10, padding: "8px 12px", border: 0, borderRadius: 7, background: "#059669", color: "white", fontWeight: 700 }}>导出 .wearable</button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}><button type="button" disabled={!wearableSkin || !props.onApplyNativeSkinWearable || busy} onClick={() => { if (wearableSkin) void props.onApplyNativeSkinWearable?.(wearableSkin); }} style={{ padding: "8px 12px", border: 0, borderRadius: 7, background: "#2563eb", color: "white", fontWeight: 700 }}>穿戴 Skin</button><button type="button" onClick={exportNativeSkinWearable} style={{ padding: "8px 12px", border: 0, borderRadius: 7, background: "#059669", color: "white", fontWeight: 700 }}>导出 .wearable</button></div>
             </div> : <p style={{ margin: "10px 0 0", color: "#94a3b8", fontSize: 12 }}>尚未导入原生 Skin wearable。</p>}
           </div>
         </div>
