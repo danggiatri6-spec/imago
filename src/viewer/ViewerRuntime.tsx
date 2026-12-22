@@ -8289,7 +8289,7 @@ export function ViewerRuntime({
               });
             }}
             spaceLabel={spaceTier === "chatroom" ? "🏠 我的房间" : spaceTier === "room" ? "🏠 Room" : spaceTier === "town" ? "🏙️ Town" : "🏝️ Private Land"}
-            roomName={title}
+            roomName={`${worldId}:${spaceTier}`}
             selfDisplayName={trustedSession?.displayName ?? "访客"}
             onClose={() => setChatPanelOpen(false)}
             chatTargets={[
