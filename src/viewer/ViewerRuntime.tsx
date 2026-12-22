@@ -2552,7 +2552,7 @@ export function ViewerRuntime({
   const handleApplyWelcomePackAsset = useCallback(async (assetId: string, label: string, metadata: Record<string, unknown>) => {
     const raw = metadata.welcomePack;
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-      const loaded = await handleSelectBuiltInAvatarAsset(assetId, label, prepared.get(assetId));
+      const loaded = await handleSelectBuiltInAvatarAsset(assetId, label);
       if (!loaded) throw new Error("基础 Avatar 加载失败。");
       return;
     }
@@ -2627,7 +2627,7 @@ export function ViewerRuntime({
       throw error;
     }
 
-    const loaded = await handleSelectBuiltInAvatarAsset(assetId, label);
+    const loaded = await handleSelectBuiltInAvatarAsset(assetId, label, prepared.get(assetId));
     if (!loaded) throw new Error("基础 Avatar 加载失败，未继续应用套装。");
     try {
       if (manifest.shapeAssetId) {
