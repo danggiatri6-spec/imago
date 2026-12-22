@@ -2557,37 +2557,85 @@ export function ViewerRuntime({
     };
     const validId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
     if (manifest.version !== 1) throw new Error("Welcome Pack 版本不受支持。");
-    const clothing = Array.isArray(manifest.clothingAssetIds) ? manifest.clothingAssetIds : [];
-    const accessories = Array.isArray(manifest.accessoryAssetIds) ? manifest.accessoryAssetIds : [];
+    const clothing = Array.isArray(manifest.clothingAssetIds) ? [...new Set(manifest.clothingAssetIds)] : [];
+    const accessories = Array.isArray(manifest.accessoryAssetIds) ? [...new Set(manifest.accessoryAssetIds)] : [];
     const textures = manifest.textureAssetIds ?? {};
     if (clothing.length > 32 || accessories.length > 32) throw new Error("Welcome Pack 的衣服或配件数量超过限制。");
     for (const id of [...clothing, ...accessories, ...Object.values(textures)]) if (!validId(id)) throw new Error("Welcome Pack 包含无效的资产 ID。");
     if ((manifest.shapeAssetId && !validId(manifest.shapeAssetId)) || (manifest.skinAssetId && !validId(manifest.skinAssetId))) throw new Error("Welcome Pack 的 Shape 或 Skin ID 无效。");
+
+    // Preflight every referenced file before changing the currently worn Avatar or appearance.
+    const prepared = new Map<string, Blob>();
+    const fetchAsset = async (id: string, purpose: string) => {
+      const response = await fetch(platformAvatarAssetUrl(id), { credentials: "include" });
+      if (!response.ok) throw new Error(purpose + " 下载失败（HTTP " + response.status + "）。");
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 200 * 1024 * 1024) throw new Error(purpose + " 文件大小无效。");
+      prepared.set(id, blob);
+      return blob;
+    };
+    try {
+      const avatarResponse = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!avatarResponse.ok) throw new Error("基础 Avatar 下载失败（HTTP " + avatarResponse.status + "）。");
+      const avatarBlob = await avatarResponse.blob();
+      if (!avatarBlob.size || avatarBlob.size > 200 * 1024 * 1024) throw new Error("基础 Avatar 文件大小无效。");
+      if (manifest.shapeAssetId) {
+        const shapeBlob = await fetchAsset(manifest.shapeAssetId, "Shape");
+        const shape = JSON.parse(await shapeBlob.text()) as { format?: string; version?: number; params?: Record<string, unknown> };
+        if (shape.format !== "inrealm-sl-shape" || shape.version !== 3 || !shape.params || typeof shape.params !== "object") throw new Error("Welcome Pack Shape 格式无效。");
+      }
+      if (manifest.skinAssetId) {
+        const skinBlob = await fetchAsset(manifest.skinAssetId, "SL Skin");
+        const skin = readSlWearableSkin(await skinBlob.text());
+        const catalogResponse = await fetch(((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "") + "/api/avatar-assets?type=texture", { credentials: "include" });
+        if (!catalogResponse.ok) throw new Error("无法预检 Skin 引用的 Texture 目录。");
+        const catalog = await catalogResponse.json() as { assets?: Array<{ id?: string; metadata?: Record<string, unknown> }> };
+        for (const zone of ["head", "upper", "lower"] as const) {
+          const uuid = skin.textures[zone];
+          if (!uuid || uuid === "00000000-0000-0000-0000-000000000000") continue;
+          const texture = (catalog.assets ?? []).find(item => String(item.metadata?.slTextureUuid ?? item.id ?? "").toLowerCase() === uuid.toLowerCase());
+          if (!texture?.id) throw new Error("Skin 引用的 " + zone + " Texture 尚未发布，无法完整加载。");
+          await fetchAsset(texture.id, "Skin " + zone + " Texture");
+        }
+      }
+      for (const id of clothing) await fetchAsset(id, "Rigged Clothing");
+      for (const id of accessories) await fetchAsset(id, "Accessory");
+      for (const zone of ["head", "upper", "lower"] as const) {
+        const id = textures[zone];
+        if (!id) continue;
+        const blob = await fetchAsset(id, zone.toUpperCase() + " Texture");
+        const bitmap = await createImageBitmap(blob);
+        bitmap.close();
+      }
+      // The preflight map intentionally remains local to this operation; no appearance state has changed yet.
+      void prepared;
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "Welcome Pack 预检失败，当前 Avatar 和穿戴状态未更改：" + error.message : "Welcome Pack 预检失败，当前 Avatar 和穿戴状态未更改。");
+      throw error;
+    }
+
     const loaded = await handleSelectBuiltInAvatarAsset(assetId, label);
-    if (!loaded) throw new Error("基础 Avatar 加载失败，未继续穿戴其他资产。");
+    if (!loaded) throw new Error("基础 Avatar 加载失败，未继续应用套装。");
     try {
       if (manifest.shapeAssetId) {
         const response = await fetch(platformAvatarAssetUrl(manifest.shapeAssetId), { credentials: "include" });
         if (!response.ok) throw new Error("无法下载 Welcome Pack Shape。");
-        const shape = await response.json() as { format?: string; version?: number; params?: Record<string, unknown> };
-        if (shape.format !== "inrealm-sl-shape" || shape.version !== 3 || !shape.params) throw new Error("Welcome Pack Shape 格式无效。");
-        applyPlatformSlShapeAsset(shape);
+        applyPlatformSlShapeAsset(await response.json());
       }
       if (manifest.skinAssetId) {
         const response = await fetch(platformAvatarAssetUrl(manifest.skinAssetId), { credentials: "include" });
         if (!response.ok) throw new Error("无法下载 Welcome Pack SL Skin。");
-        const skin = readSlWearableSkin(await response.text());
-        await applyNativeSkinWearable(skin, label + " Skin");
+        await applyNativeSkinWearable(readSlWearableSkin(await response.text()), label + " Skin");
       }
-      setEquippedRiggedWearableAssetIds([...new Set(clothing)]);
-      setEquippedPlatformAccessoryAssetIds([...new Set(accessories)]);
+      setEquippedRiggedWearableAssetIds(clothing);
+      setEquippedPlatformAccessoryAssetIds(accessories);
       for (const zone of ["head", "upper", "lower"] as const) {
         const textureId = textures[zone];
         if (textureId) await handleApplyPlatformTextureAsset(textureId, label + " " + zone, zone, true);
       }
-      setInteractionNotice("🎁 Welcome Pack「" + label + "」已加载：Avatar、Shape、Skin、衣服、Accessory 与指定 Texture。");
+      setInteractionNotice("🎁 Welcome Pack「" + label + "」已通过资源预检并提交应用。");
     } catch (error) {
-      setInteractionNotice(error instanceof Error ? "Welcome Pack 部分加载失败：" + error.message : "Welcome Pack 部分加载失败。");
+      setInteractionNotice(error instanceof Error ? "Welcome Pack 应用阶段失败（资源预检已通过，但运行时穿戴可能部分完成）：" + error.message : "Welcome Pack 应用阶段失败。");
       throw error;
     }
   }, [handleSelectBuiltInAvatarAsset, platformAvatarAssetUrl, applyNativeSkinWearable, handleApplyPlatformTextureAsset]);
