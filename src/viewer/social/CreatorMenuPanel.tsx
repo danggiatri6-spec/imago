@@ -96,7 +96,8 @@ export function CreatorMenuPanel({
   const [exporting, setExporting] = useState(false);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
   const [regionEstateOpen, setRegionEstateOpen] = useState(false);
-  const [bakingLightmap, setBakingLightmap] = useState(false);\n  const [bakeStatus, setBakeStatus] = useState<string | null>(null);
+  const [bakingLightmap, setBakingLightmap] = useState(false);
+  const [bakeStatus, setBakeStatus] = useState<string | null>(null);
 
   if (!open) return null;
 
