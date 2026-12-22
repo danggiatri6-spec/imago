@@ -53,7 +53,6 @@ export interface FavoritesAndSearchPanelProps {
   hiddenVrmMeshIds: string[];
   onToggleBaseOutfit: () => void;
   onToggleAccessory: (id: AvatarAccessoryId) => void;
-  onTogglePlatformAccessoryAsset?: (id: string) => void;
   onChangeOutfitTheme: (id: OutfitThemeId) => void;
   onToggleNativeWearable: (meshId: string) => void;
   onUnequipAll: () => void;
@@ -104,7 +103,6 @@ export function FavoritesAndSearchPanel({
   hiddenVrmMeshIds,
   onToggleBaseOutfit,
   onToggleAccessory,
-  onTogglePlatformAccessoryAsset,
   onChangeOutfitTheme,
   onUnequipAll,
   onApplyOutfitPreset,
