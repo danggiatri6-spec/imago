@@ -19,6 +19,12 @@ describe("SL Skin UV overlay layers", () => {
       { assetId: "b", url: " " },
     ])).toEqual([]);
   });
+  it("keeps local IndexedDB references when the object URL is not persisted", () => {
+    expect(normalizeSlSkinUvOverlayLayers([
+      { assetId: "local-uv-123", opacity: 0.4 },
+      { assetId: "remote-asset", url: "" },
+    ])).toEqual([{ assetId: "local-uv-123", opacity: 0.4, blendMode: "source-over" }]);
+  });
   it("moves layers while preserving the relative order of untouched layers", () => {
     const layers = [{ assetId: "base" }, { assetId: "lipstick" }, { assetId: "liner" }];
     expect(moveSlSkinUvOverlayLayer(layers, "liner", -1).map((layer) => layer.assetId)).toEqual(["base", "liner", "lipstick"]);
