@@ -324,6 +324,27 @@ if (!props.open) return null;
             })}
             {builtInAccessories.length===0&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布平台 Accessory。</p>}
           </div>
+          {builtInAccessories.length>0&&<div style={{marginTop:10,padding:10,border:"1px solid rgba(96,165,250,.3)",borderRadius:8}}>
+            <label style={{fontSize:11,color:"#cbd5e1"}}>配件位置 / 旋转编辑
+              <select value={selectedAccessoryForEdit} onChange={e=>setSelectedAccessoryForEdit(e.target.value)} style={{display:"block",width:"100%",marginTop:5,padding:7,background:"#0f172a",color:"white",border:"1px solid #475569",borderRadius:5}}>
+                <option value="">选择一个配件</option>{builtInAccessories.map(asset=><option key={asset.id} value={asset.id}>{asset.name}</option>)}
+              </select>
+            </label>
+            {selectedAccessoryForEdit&&(()=>{
+              const v=props.platformAccessoryTransforms?.[selectedAccessoryForEdit]??{position:[0,0,0] as [number,number,number],rotation:[0,0,0] as [number,number,number],scale:1};
+              const change=(kind:"position"|"rotation",axis:0|1|2,n:number)=>props.onChangePlatformAccessoryTransform?.(selectedAccessoryForEdit,{...v,[kind]:v[kind].map((old,index)=>index===axis?n:old) as [number,number,number]});
+              return <div style={{marginTop:8}}>
+                {(["position","rotation"] as const).map(kind=><div key={kind} style={{marginTop:7}}>
+                  <div style={{fontSize:10,color:"#94a3b8"}}>{kind==="position"?"位置 X/Y/Z（米）":"旋转 X/Y/Z（弧度）"}</div>
+                  <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>
+                    {[0,1,2].map(axis=><input key={axis} aria-label={kind+" "+axis} type="number" min="-2" max="2" step="0.01" value={v[kind][axis]} onChange={e=>change(kind,axis as 0|1|2,Math.max(-2,Math.min(2,Number(e.target.value)||0)))} style={{width:"100%",boxSizing:"border-box",padding:5,background:"#0f172a",color:"white",border:"1px solid #475569",borderRadius:4}}/>)}
+                  </div>
+                </div>)}
+                <label style={{display:"block",fontSize:10,color:"#cbd5e1",marginTop:8}}>缩放 {v.scale.toFixed(2)}×<input type="range" min="0.05" max="5" step="0.05" value={v.scale} onChange={e=>props.onChangePlatformAccessoryTransform?.(selectedAccessoryForEdit,{...v,scale:Number(e.target.value)})} style={{display:"block",width:"100%"}}/></label>
+                <button type="button" onClick={()=>props.onChangePlatformAccessoryTransform?.(selectedAccessoryForEdit,{position:[0,0,0],rotation:[0,0,0],scale:1})} style={{marginTop:8,padding:"5px 9px",background:"#334155",color:"white",border:"1px solid #64748b",borderRadius:5}}>重置变换</button>
+              </div>;
+            })()}
+          </div>}
         </div>
 
         <div style={{ ...panelStyle, marginBottom: 14 }}>
