@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { AVATAR_ACCESSORIES, FREE_VRM_AVATARS, OUTFIT_THEMES } from "./freeAvatarCatalogue";
+import { AVATAR_ACCESSORIES, BASE_AVATAR_PRESETS, OUTFIT_THEMES } from "./freeAvatarCatalogue";
 
 describe("default avatar catalogue", () => {
   it("ships only the two approved base avatars", () => {
-    expect(FREE_VRM_AVATARS.map((avatar) => avatar.id)).toEqual([
+    expect(BASE_AVATAR_PRESETS.map((avatar) => avatar.id)).toEqual([
       "base-female-avatar",
       "base-male-avatar",
     ]);
-    expect(FREE_VRM_AVATARS.map((avatar) => avatar.name)).toEqual([
+    expect(BASE_AVATAR_PRESETS.map((avatar) => avatar.name)).toEqual([
       "Base Female Avatar",
       "Base Male Avatar",
     ]);
