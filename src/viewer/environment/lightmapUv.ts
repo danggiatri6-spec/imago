@@ -58,11 +58,15 @@ export function filterLightmapOccluders(objects: THREE.Object3D[]): THREE.Object
         transmission?: number;
         alphaTest?: number;
         alphaMap?: THREE.Texture | null;
+        wireframe?: boolean;
       };
-      return !candidate.transparent
+      return candidate.visible
+        && !candidate.transparent
         && candidate.opacity >= 0.99
         && (candidate.alphaTest ?? 0) <= 0
         && !candidate.alphaMap
+        && !(candidate.clippingPlanes?.length)
+        && !candidate.wireframe
         && !(typeof candidate.transmission === "number" && candidate.transmission > 0);
     });
   });
