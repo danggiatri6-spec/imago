@@ -111,11 +111,12 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
     const applied = applyNativeSlWearableSkin(wearable, {
       head: "data:image/webp;base64,aGVhZA==",
       upper: "data:image/webp;base64,dXBwZXI=",
-    });
+    }, { head: "texture-head-asset", upper: "texture-upper-asset" });
     expect(applied.pbr?.head.albedoUrl).toContain("aGVhZA==");
     expect(applied.pbr?.upper.albedoUrl).toContain("dXBwZXI=");
     expect(applied.nativeWearable?.parameters).toEqual(wearable.parameters);
     expect(applied.nativeWearable?.textures).toEqual(wearable.textures);
+    expect(applied.textureAssetIds).toEqual({ head: "texture-head-asset", upper: "texture-upper-asset" });
   });
 
 });
