@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getCurrentAppLanguage, t } from "../../i18n";
-import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, loadSavedSlShape } from "../avatar/SlShapeAndSkinEditor";
 import {
   createInventoryFolder,
   downloadUnifiedInventoryAsset,
@@ -958,6 +958,7 @@ export function UnifiedInventoryTreePanel({
                       accessories: equippedAccessories,
                       makehumanIds: equippedMakehumanIds,
                       riggedWearableAssetIds: equippedRiggedWearableAssetIds,
+                      shapeParams: loadSavedSlShape(),
                       thumbnailDataUrl: captureOutfitThumbnail(),
                     };
                     void saveCloudOutfit(draft).then((saved) => {
