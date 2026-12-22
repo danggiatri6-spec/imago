@@ -6907,10 +6907,10 @@ export function ViewerRuntime({
             onSurfaceSnap={handleSurfaceSnap}
             landImpactReport={sceneLandImpact}
             onCreateLightObject={handleCreateLightObject}
-            onCreateSketchPrism={handleCreateSketchPrism}
+            onCreateSketchPrism={creatorModeActive ? handleCreateSketchPrism : undefined}
             sketchDrawActive={sketchDrawActive}
-            onToggleSketchDraw={() => setSketchDrawActive((active) => !active)}
-            onSketchHeightChange={setSketchDrawHeight}
+            onToggleSketchDraw={creatorModeActive ? () => setSketchDrawActive((active) => !active) : undefined}
+            onSketchHeightChange={creatorModeActive ? setSketchDrawHeight : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
