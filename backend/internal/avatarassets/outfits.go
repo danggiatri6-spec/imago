@@ -22,6 +22,7 @@ const (
 type outfitManifestAssetRefs struct {
 	AvatarAssetID string `json:"avatarAssetId"`
 	RiggedWearableAssetIDs []string `json:"riggedWearableAssetIds"`
+	PlatformAccessoryAssetIDs []string `json:"platformAccessoryAssetIds"`
 }
 
 func parseOutfitManifestAssetRefs(raw []byte) (outfitManifestAssetRefs, error) {
@@ -48,6 +49,20 @@ func parseOutfitManifestAssetRefs(raw []byte) (outfitManifestAssetRefs, error) {
 		unique = append(unique, id)
 	}
 	refs.RiggedWearableAssetIDs = unique
+	if len(refs.PlatformAccessoryAssetIDs) > 32 {
+		return refs, errors.New("an outfit can reference at most 32 platform Accessory assets")
+	}
+	seenAccessories := make(map[string]struct{}, len(refs.PlatformAccessoryAssetIDs))
+	uniqueAccessories := refs.PlatformAccessoryAssetIDs[:0]
+	for _, id := range refs.PlatformAccessoryAssetIDs {
+		if !isUUID(id) {
+			return refs, errors.New("platformAccessoryAssetIds must contain platform asset UUIDs")
+		}
+		if _, exists := seenAccessories[id]; exists { continue }
+		seenAccessories[id] = struct{}{}
+		uniqueAccessories = append(uniqueAccessories, id)
+	}
+	refs.PlatformAccessoryAssetIDs = uniqueAccessories
 	return refs, nil
 }
 
@@ -69,12 +84,14 @@ func (h *Handler) validateOutfitManifestAssets(r *http.Request, raw []byte) erro
 	for _, id := range refs.RiggedWearableAssetIDs {
 		var exists bool
 		err = h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_avatar_assets WHERE id=$1 AND asset_type='clothing' AND publication_state='published' AND compatibility->>'rigProfile'='sl-bento' AND compatibility->>'match'='direct')`, id).Scan(&exists)
-		if err != nil {
-			return errors.New("could not validate outfit Rigged Clothing")
-		}
-		if !exists {
-			return errors.New("outfit contains missing, unpublished, or incompatible Rigged Clothing")
-		}
+		if err != nil { return errors.New("could not validate outfit Rigged Clothing") }
+		if !exists { return errors.New("outfit contains missing, unpublished, or incompatible Rigged Clothing") }
+	}
+	for _, id := range refs.PlatformAccessoryAssetIDs {
+		var exists bool
+		err = h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_avatar_assets WHERE id=$1 AND asset_type='accessory' AND publication_state='published')`, id).Scan(&exists)
+		if err != nil { return errors.New("could not validate outfit platform Accessory") }
+		if !exists { return errors.New("outfit contains missing or unpublished platform Accessory") }
 	}
 	return nil
 }
