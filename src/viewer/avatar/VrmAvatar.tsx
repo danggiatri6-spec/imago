@@ -1,6 +1,8 @@
 import { type MutableRefObject, useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { bindSlBentoWearableScene, disposeRiggedWearableScene } from "./riggedWearableRuntime";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
@@ -65,6 +67,8 @@ export interface VrmAvatarProps {
   baseOutfitEquipped?: boolean;
   accessories?: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  /** Published platform catalog Clothing asset IDs to wear on the active SL Bento body. */
+  equippedRiggedWearableAssetIds?: string[];
   hiddenVrmMeshIds?: string[];
   gesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -837,7 +841,7 @@ export function VrmAvatar({
   outfitTheme = "original",
   baseOutfitEquipped = true,
   accessories = [],
-  equippedMakehumanIds = [],
+  equippedMakehumanIds = [],\n  equippedRiggedWearableAssetIds = [],
   gesture,
   expression,
   reducedMotion = false,
@@ -908,6 +912,51 @@ export function VrmAvatar({
       cancelled = true;
     };
   }, [makehumanBodyId, activeMakehumanSkinId, onMetaLoaded, onStateChange]);
+
+  // Published Rigged Clothing: download by stable catalog ID and bind the garment's skinning to this live SL Bento rig.
+  const riggedWearableAssetKey = JSON.stringify([...new Set(equippedRiggedWearableAssetIds)].sort());
+  useEffect(() => {
+    const rig = ruthMaxRig;
+    if (!rig || !useSlBuiltinAvatar || makehumanBodyId) return;
+    let cancelled = false;
+    const mounted: THREE.Object3D[] = [];
+    const loader = new GLTFLoader();
+    const assetIds = JSON.parse(riggedWearableAssetKey) as string[];
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+
+    void (async () => {
+      for (const assetId of assetIds) {
+        try {
+          const response = await fetch(apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file", { credentials: "include" });
+          if (!response.ok) throw new Error(`Clothing 下载失败（HTTP ${response.status}）。`);
+          const buffer = await response.arrayBuffer();
+          const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
+          if (cancelled) {
+            disposeRiggedWearableScene(gltf.scene);
+            return;
+          }
+          try {
+            bindSlBentoWearableScene(gltf.scene, rig.slBones);
+            rig.root.add(gltf.scene);
+            mounted.push(gltf.scene);
+          } catch (error) {
+            disposeRiggedWearableScene(gltf.scene);
+            throw error;
+          }
+        } catch (error) {
+          if (!cancelled) onStateChange?.("failed", error instanceof Error ? error.message : String(error));
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      for (const scene of mounted) {
+        scene.parent?.remove(scene);
+        disposeRiggedWearableScene(scene);
+      }
+    };
+  }, [ruthMaxRig, riggedWearableAssetKey, useSlBuiltinAvatar, makehumanBodyId, onStateChange]);
 
   // MakeHuman Wearables (.obj clothes, hair, eyes) loader — attaches skinned to MakeHuman rig, or static overlay on RuthMax/VRM
   useEffect(() => {
