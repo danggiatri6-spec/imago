@@ -29,15 +29,16 @@ type FaceRecord = {
 const POSITION_EPSILON = 1e-5;
 
 /**
- * Keeps conservative, opaque static candidates for baked hard-shadow rays.
- * Avatar and remote-peer hierarchies are runtime-driven and must not be
- * permanently captured into a scene lightmap. Transparent/transmissive meshes
- * are also excluded because this baker does not implement transparent shadows.
+ * Keeps conservative candidates that can cast reliable opaque hard shadows.
+ * Runtime-driven avatar/peer hierarchies, skinned or morphed meshes, non-shadow
+ * casters, and materials requiring per-pixel transparency are excluded because
+ * this CPU Raycaster baker does not evaluate animation or texture alpha.
  */
 export function filterLightmapOccluders(objects: THREE.Object3D[]): THREE.Object3D[] {
   return objects.filter((object) => {
     const mesh = object as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.visible) return false;
+    if (!mesh.isMesh || !mesh.visible || !mesh.castShadow) return false;
+    if (mesh.isSkinnedMesh || (mesh.morphTargetInfluences?.length ?? 0) > 0) return false;
 
     let ancestor: THREE.Object3D | null = mesh;
     while (ancestor) {
@@ -49,12 +50,19 @@ export function filterLightmapOccluders(objects: THREE.Object3D[]): THREE.Object
 
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     if (materials.length === 0) return false;
-    // Keep a multi-material mesh if at least one slot can cast an opaque shadow.
-    return materials.some((material) => {
+    // Raycaster treats a mesh as one collider; every slot must be opaque or
+    // transparent faces in a mixed-material mesh would incorrectly block light.
+    return materials.every((material) => {
       if (!material) return false;
-      const candidate = material as THREE.Material & { transmission?: number };
+      const candidate = material as THREE.Material & {
+        transmission?: number;
+        alphaTest?: number;
+        alphaMap?: THREE.Texture | null;
+      };
       return !candidate.transparent
         && candidate.opacity >= 0.99
+        && (candidate.alphaTest ?? 0) <= 0
+        && !candidate.alphaMap
         && !(typeof candidate.transmission === "number" && candidate.transmission > 0);
     });
   });
