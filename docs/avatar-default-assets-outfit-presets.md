@@ -28,3 +28,10 @@ The migration is only the persistence foundation. It does not by itself implemen
 ## Current incremental UI work
 
 The current branch adds a bounded JPEG screenshot thumbnail to local outfit presets as a temporary preview path. It is intentionally capped and validated; cloud-backed screenshot storage replaces this local preview path in the completed feature.
+
+
+## Rigged Clothing import contract
+- Platform Clothing uploads accept rigged GLB/VRM files and automatically inspect their SkinnedMesh count, skeleton bone names, and actually weighted bones before upload.
+- The importer identifies SL Bento, MakeHuman, Mixamo, and VRM-style humanoid naming; stores the detected rig profile, match confidence, weighted-bone coverage, and unmapped bone names in compatibility metadata.
+- Static meshes are rejected from the Rigged Clothing upload path. Unknown or incompletely mapped rigs remain drafts for review instead of being advertised as compatible.
+- This is the import-time skeleton inspection and compatibility gate. Runtime retargeting/attachment of uploaded catalog garments onto the live Avatar remains a separate implementation step; detection is not represented as completed garment wearing.
