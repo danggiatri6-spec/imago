@@ -60,6 +60,42 @@ describe("lightmapUv", () => {
     expect(result.chartCount).toBe(6);
   });
 
+  it("preserves chart proportions when atlas tiles are rectangular", () => {
+    const positions: number[] = [];
+    const addRect = (x0: number, z0: number, x1: number, z1: number) => {
+      positions.push(
+        x0, 0, z0, x1, 0, z0, x1, 0, z1,
+        x0, 0, z0, x1, 0, z1, x0, 0, z1,
+      );
+    };
+    // Two disconnected charts with opposite projected aspect ratios.
+    addRect(0, 0, 4, 1);
+    addRect(10, 0, 11, 4);
+    const input = new THREE.BufferGeometry();
+    input.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    const result = generateNonOverlappingTriangleLightmapUVs(input);
+    generated = result.geometry;
+    input.dispose();
+
+    expect(result.chartCount).toBe(2);
+    const uv = generated.getAttribute("uv1");
+    const tileWidth = 1 / result.columns;
+    const tileHeight = 1 / result.rows;
+    const pixelAspect = (start: number, end: number) => {
+      let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+      for (let i = start; i < end; i += 1) {
+        minU = Math.min(minU, uv.getX(i));
+        maxU = Math.max(maxU, uv.getX(i));
+        minV = Math.min(minV, uv.getY(i));
+        maxV = Math.max(maxV, uv.getY(i));
+      }
+      return ((maxU - minU) * tileWidth) / ((maxV - minV) * tileHeight);
+    };
+    // Projection uses Z for U and X for V on this horizontal plane.
+    expect(pixelAspect(0, 6)).toBeCloseTo(0.25, 3);
+    expect(pixelAspect(6, 12)).toBeCloseTo(4, 3);
+  });
+
   it("rejects non-triangle-list geometry", () => {
     const input = new THREE.BufferGeometry();
     input.setAttribute("position", new THREE.Float32BufferAttribute([0,0,0, 1,0,0, 0,1,0, 1,1,0], 3));
