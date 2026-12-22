@@ -12,6 +12,7 @@ describe("firestormInventorySchema", () => {
   it("defines the canonical Firestorm system folders including Body Parts, Clothing, Objects, Landmarks, Scripts, Notecards, Textures, and Trash", () => {
     const keys = FIRESTORM_SYSTEM_FOLDERS.map((f) => f.key);
     expect(keys).toContain("animations");
+    expect(keys).toContain("gestures");
     expect(keys).toContain("bodyparts");
     expect(keys).toContain("clothing");
     expect(keys).toContain("currentoutfit");
@@ -30,6 +31,8 @@ describe("firestormInventorySchema", () => {
     expect(mapCloudFolderKeyToSystem("scripts")).toBe("scripts");
     expect(mapCloudFolderKeyToSystem("notecards")).toBe("notecards");
     expect(mapCloudFolderKeyToSystem("trash")).toBe("trash");
+    expect(mapCloudFolderKeyToSystem("gestures")).toBe("gestures");
+    expect(mapCloudFolderKeyToSystem("gesture")).toBe("gestures");
     expect(mapCloudFolderKeyToSystem("received-items")).toBe("inbox");
     expect(mapCloudFolderKeyToSystem("lost-and-found")).toBe("lostandfound");
 
@@ -150,6 +153,12 @@ describe("firestormInventorySchema", () => {
       children: [{ items: [{ kind: "object" }, { assetType: "mesh" }] }],
     })).toBe("objects");
 
+    // Gesture and Animation remain distinct destination folders.
+    expect(classifyReceivedProductFolder({ items: [{ assetType: "gesture" }] })).toBe("gestures");
+    expect(classifyReceivedProductFolder({ items: [{ assetType: "animation" }] })).toBe("animations");
+    // A mixed package stays intact in Received Items rather than conflating types.
+    expect(classifyReceivedProductFolder({ items: [{ assetType: "gesture" }, { assetType: "animation" }] })).toBe("inbox");
+
     // Shape/Skin has higher priority than clothing when both appear in one avatar pack.
     expect(classifyReceivedProductFolder({
       items: [{ kind: "clothing" }, { kind: "skin" }],
@@ -176,6 +185,7 @@ describe("firestormInventorySchema", () => {
         makeItem("shirt", "clothing-pack", "inrealm-decor", "clothing"),
         makeItem("accessory", "clothing-pack", "inrealm-decor", "object"),
         makeItem("landscape", "scene-pack", "inrealm-decor", "object"),
+        { id: "wave", assetType: "gesture", name: "Wave", allowCopy: true, allowModify: true, allowTransfer: false, isTrashed: false, createdAt: now, updatedAt: now },
       ],
       favorites: [],
       activeVrmUrl: null,
@@ -190,6 +200,8 @@ describe("firestormInventorySchema", () => {
     expect(findFolder("Avatar Deluxe Pack")?.parentId).toBe("fs-sys-bodyparts");
     expect(findFolder("Winter Outfit Bundle")?.parentId).toBe("fs-sys-clothing");
     expect(findFolder("Island Landscape")?.parentId).toBe("fs-sys-objects");
+    const gestures = built.root.children.find((node) => node.systemKey === "gestures");
+    expect(gestures?.items.some((item) => item.name === "Wave" && item.kind === "gesture")).toBe(true);
     // The items stay in their original cloud package folder.
     expect(findFolder("Avatar Deluxe Pack")?.items).toHaveLength(0);
   });
