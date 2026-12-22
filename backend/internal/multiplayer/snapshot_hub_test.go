@@ -95,3 +95,32 @@ func TestSnapshotHubLoadErrorNotifiesSubscribersAndReleasesRoom(t *testing.T) {
 	}
 	if got := hub.roomCount(); got != 0 { t.Fatalf("failed room was not evicted: %d", got) }
 }
+
+func TestSnapshotHubNotifyPublishesWithoutWaitingForPollInterval(t *testing.T) {
+	var loads atomic.Int32
+	hub := newSnapshotHub(func(context.Context, string) (snapshot, error) {
+		loads.Add(1)
+		return snapshot{RoomID: "world:town", Peers: []peer{}, Messages: []message{}}, nil
+	})
+	updates, release, err := hub.subscribe("world:town")
+	if err != nil { t.Fatal(err) }
+	defer release()
+
+	receiveSnapshot(t, updates)
+	before := loads.Load()
+	start := time.Now()
+	hub.notify("world:town")
+
+	select {
+	case result := <-updates:
+		if result.err != nil { t.Fatalf("snapshot load failed: %v", result.err) }
+		if elapsed := time.Since(start); elapsed >= 500*time.Millisecond {
+			t.Fatalf("notified snapshot took too long: %s", elapsed)
+		}
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("room notification did not trigger an immediate snapshot")
+	}
+	if got := loads.Load(); got <= before {
+		t.Fatalf("expected a new snapshot load after notify; before=%d after=%d", before, got)
+	}
+}

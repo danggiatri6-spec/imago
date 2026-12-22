@@ -25,6 +25,7 @@ type snapshotResult struct {
 type snapshotRoom struct {
 	cancel context.CancelFunc
 	subs map[chan snapshotResult]struct{}
+	wake chan struct{}
 }
 
 type snapshotHub struct {
@@ -50,7 +51,7 @@ func (h *snapshotHub) subscribe(room string) (<-chan snapshotResult, func(), err
 			return nil, nil, errSnapshotCapacity
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		entry = &snapshotRoom{cancel: cancel, subs: make(map[chan snapshotResult]struct{})}
+		entry = &snapshotRoom{cancel: cancel, subs: make(map[chan snapshotResult]struct{}), wake: make(chan struct{}, 1)}
 		h.rooms[room] = entry
 		go h.run(ctx, room, entry)
 	}
@@ -73,6 +74,21 @@ func (h *snapshotHub) subscribe(room string) (<-chan snapshotResult, func(), err
 	}
 	return ch, release, nil
 }
+
+
+ // notify requests an immediate coalesced snapshot after a room write.
+ // The periodic poll remains as a cross-process fallback.
+ func (h *snapshotHub) notify(room string) {
+ 	h.mu.Lock()
+ 	entry := h.rooms[room]
+ 	if entry != nil {
+ 		select {
+ 		case entry.wake <- struct{}{}:
+ 		default:
+ 		}
+ 	}
+ 	h.mu.Unlock()
+ }
 
 func (h *snapshotHub) run(ctx context.Context, room string, entry *snapshotRoom) {
 	ticker := time.NewTicker(snapshotInterval)
@@ -117,6 +133,8 @@ func (h *snapshotHub) run(ctx context.Context, room string, entry *snapshotRoom)
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			if !poll() { return }
+		case <-entry.wake:
 			if !poll() { return }
 		}
 	}
