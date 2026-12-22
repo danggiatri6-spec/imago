@@ -77,7 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
-import { extrudeMeshTriangle, moveMeshVertex } from "./social/meshTopologyCore";
+import { extrudeMeshTriangle, moveMeshEdge, moveMeshVertex } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -2837,6 +2837,30 @@ export function ViewerRuntime({
     },
     [pushHistoryEntry],
   );
+
+  const handleMoveSelectedEdge = useCallback((delta: [number, number, number]) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "edge" || !selection.edgeVertexIndices || !delta.every(Number.isFinite) || delta.every((value) => Math.abs(value) < 1e-8)) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能移动网格边。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持移动 Sketch/SL 可编辑网格的边；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const moved = moveMeshEdge(selected.slMeshData, selection.edgeVertexIndices, delta);
+    if (!moved) {
+      setInteractionNotice("无法移动该边：请检查边端点索引或网格数据。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...moved } }
+      : object));
+    setInteractionNotice(`已平移边（顶点 ${selection.edgeVertexIndices.join("–")}）：Δ(${delta.map((value) => value.toFixed(2)).join(", ")}) m。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
 
   const handleMoveSelectedVertex = useCallback((delta: [number, number, number]) => {
     const selection = meshTopologySelection;
@@ -7079,7 +7103,9 @@ export function ViewerRuntime({
             onMeshEditModeChange={creatorModeActive ? (mode) => { setMeshEditMode(mode); setMeshTopologySelection(null); } : undefined}
             selectedTopologyFaceIndex={meshTopologySelection?.mode === "face" ? meshTopologySelection.faceIndex : null}
             selectedTopologyVertexIndex={meshTopologySelection?.mode === "vertex" ? meshTopologySelection.vertexIndex ?? null : null}
+            selectedTopologyEdgeIndices={meshTopologySelection?.mode === "edge" ? meshTopologySelection.edgeVertexIndices ?? null : null}
             onMoveSelectedVertex={creatorModeActive ? handleMoveSelectedVertex : undefined}
+            onMoveSelectedEdge={creatorModeActive ? handleMoveSelectedEdge : undefined}
             onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}

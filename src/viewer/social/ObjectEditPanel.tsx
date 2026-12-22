@@ -73,8 +73,10 @@ export interface ObjectEditPanelProps {
   onMeshEditModeChange?: (mode: "object" | "vertex" | "edge" | "face") => void;
   selectedTopologyFaceIndex?: number | null;
   selectedTopologyVertexIndex?: number | null;
+  selectedTopologyEdgeIndices?: [number, number] | null;
   onExtrudeSelectedFace?: (distance: number) => void;
   onMoveSelectedVertex?: (delta: [number, number, number]) => void;
+  onMoveSelectedEdge?: (delta: [number, number, number]) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -187,8 +189,10 @@ export function ObjectEditPanel({
   onMeshEditModeChange,
   selectedTopologyFaceIndex = null,
   selectedTopologyVertexIndex = null,
+  selectedTopologyEdgeIndices = null,
   onExtrudeSelectedFace,
   onMoveSelectedVertex,
+  onMoveSelectedEdge,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -996,7 +1000,17 @@ export function ObjectEditPanel({
                     <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyVertexIndex === null || !item?.slMeshData || !meshVertexDelta.every((value) => Number.isFinite(Number(value)))} onClick={() => onMoveSelectedVertex(meshVertexDelta.map(Number) as [number, number, number])}>移动顶点</button>
                   </div>
                 )}
-                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持三角面挤出。边仍为选择定位；GLB 子网格、倒角和开洞仍待实现。切回“物体”恢复普通对象选择。</div>
+                {meshEditMode === "edge" && onMoveSelectedEdge && (
+                  <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 6 }}>
+                    {(["X", "Y", "Z"] as const).map((axis, index) => (
+                      <label key={axis} style={{ color: "#cbd5e1", fontSize: 9, display: "flex", alignItems: "center", gap: 2 }}>
+                        {axis}<input aria-label={`边移动 ${axis}`} type="number" step="0.1" value={meshVertexDelta[index]} onChange={(event) => setMeshVertexDelta((current) => current.map((value, i) => i === index ? event.target.value : value) as [string, string, string])} style={{ ...SL_DARK_INPUT_STYLE, width: 48 }} />
+                      </label>
+                    ))}
+                    <button type="button" style={SL_BTN_STYLE} disabled={!selectedTopologyEdgeIndices || !item?.slMeshData || !meshVertexDelta.every((value) => Number.isFinite(Number(value)))} onClick={() => onMoveSelectedEdge(meshVertexDelta.map(Number) as [number, number, number])}>移动边</button>
+                  </div>
+                )}
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持三角面挤出。边模式可移动选中边的两个端点；GLB 子网格、倒角和开洞仍待实现。切回“物体”恢复普通对象选择。</div>
               </div>
             )}
             {onCreateSketchPrism && (
