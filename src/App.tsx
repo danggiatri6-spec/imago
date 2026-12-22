@@ -685,7 +685,7 @@ export default function App() {
         setSelectedSpace(null);
         return;
       }
-      const candidates = [...allSpaces, ...DEMO_WORLDS];
+      const candidates = allSpaces;
       const matched = candidates.find(
         (space) =>
           slugifySpaceName(space.title, space.id).toLowerCase() === slug ||
