@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   RoomSyncClient,
   bytesToBase64,
@@ -123,6 +123,26 @@ describe("Sprint 4/6 Frontend roomSyncClient", () => {
     });
     expect(client.getLivePeers()).toHaveLength(0);
     client.dispose();
+  });
+
+
+  it("sends one keepalive leave request when a server-backed room client disposes", () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new RoomSyncClient("world-42:town", "c6a9bcb5-f62e-4f57-8f0a-80e5a1e1f5a2", "https://api.example.test");
+    client.dispose();
+    client.dispose();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.example.test/api/v1/rooms/world-42%3Atown/leave",
+      expect.objectContaining({
+        method: "POST",
+        keepalive: true,
+        body: JSON.stringify({ userId: "c6a9bcb5-f62e-4f57-8f0a-80e5a1e1f5a2" }),
+      }),
+    );
+    vi.unstubAllGlobals();
   });
 
   it("interpolates shortest-arc yaw and initializes demo peers", () => {
