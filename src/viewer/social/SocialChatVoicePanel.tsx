@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { getRoomGuestId, postRoomChatMessage } from "../multiplayer/roomSyncClient";
+import { getRoomGuestDisplayName, getRoomGuestId, postRoomChatMessage } from "../multiplayer/roomSyncClient";
 import { getApiBaseUrl } from "../../services/worldApi";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "./voiceActivityGate";
@@ -270,7 +270,7 @@ export function SocialChatVoicePanel({
       void postRoomChatMessage({
         roomName,
         userId: getRoomGuestId(),
-        displayName: selfDisplayName || "访客",
+        displayName: getRoomGuestDisplayName(selfDisplayName),
         text: clean.slice(0, 500),
         channel: roomChannel,
         apiBaseUrl: getApiBaseUrl(),
