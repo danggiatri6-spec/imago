@@ -2378,7 +2378,7 @@ export function ViewerRuntime({
 
   const applyNativeSkinWearable = useCallback(async (skin: import("./avatar/slWearableSkin").SlWearableSkin, label: string) => {
     try {
-      const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+      const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
       const catalogResponse = await fetch(apiBase + "/api/avatar-assets?type=texture", { credentials: "include" });
       if (!catalogResponse.ok) throw new Error("无法读取平台 Texture 资产目录。");
       const result = await catalogResponse.json() as { assets?: Array<{ id?: string; metadata?: Record<string, unknown> }> };
