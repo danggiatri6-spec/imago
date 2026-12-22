@@ -71,7 +71,7 @@ function canonicalForBone(name: string): CanonicalBoneId | null {
   return null;
 }
 
-function profileForNames(names: string[], recognized: number): WearableRigProfile {
+function profileForNames(names: string[]): WearableRigProfile {
   const normalized = names.map(normalizeBoneName);
   const has = (name: string) => normalized.includes(normalizeBoneName(name));
   const slHits = names.filter(isSlBentoBoneName).length;
@@ -101,17 +101,15 @@ export function analyzeWearableBoneNames(
   skinnedMeshCount = 1,
 ): RiggedWearableReport {
   const canonical = new Set<CanonicalBoneId>();
-  const boneToCanonical = new Map<string, CanonicalBoneId>();
   for (const name of boneNames) {
     const id = canonicalForBone(name);
     if (id) {
       canonical.add(id);
-      boneToCanonical.set(name, id);
     }
   }
   const mappedWeighted = weightedBoneNames.filter((name) => canonicalForBone(name) !== null);
   const missing = weightedBoneNames.filter((name) => canonicalForBone(name) === null);
-  const profile = profileForNames(boneNames, canonical.size);
+  const profile = profileForNames(boneNames);
   const coverage = weightedBoneNames.length ? mappedWeighted.length / weightedBoneNames.length : 0;
   const match: WearableRigMatch = boneNames.length === 0
     ? "not-rigged"
