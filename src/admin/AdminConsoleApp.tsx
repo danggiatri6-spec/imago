@@ -137,7 +137,7 @@ function AdminConsoleInner() {
   const [simDesc, setSimDesc] = useState("");
   const [simSize, setSimSize] = useState<CustomSimSizeMeters>(512);
   const [simTerrain, setSimTerrain] = useState<TerrainPreset>("island");
-  const [simScenePreset, setSimScenePreset] = useState<CustomSimScenePreset>("ponlai");
+  const [simScenePreset, setSimScenePreset] = useState<CustomSimScenePreset>("default");
   const [simOceanEnabled, setSimOceanEnabled] = useState<boolean>(true);
   const [skyboxAnchorZ, setSkyboxAnchorZ] = useState<number>(500);
   const [simModelUrl, setSimModelUrl] = useState("");
