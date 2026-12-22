@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { Html, Line } from "@react-three/drei";
 import * as THREE from "three";
-import { snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketchModelingCore";
+import { collectPlacedObjectSnapVertices, snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketchModelingCore";
 
 interface SketchDrawingLayerProps {
   active: boolean;
@@ -23,7 +23,7 @@ export function SketchDrawingLayer({
   onCancel,
   snapPoints = [],
 }: SketchDrawingLayerProps) {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
   const [start, setStart] = useState<SketchPoint2 | null>(null);
   const [current, setCurrent] = useState<SketchPoint2 | null>(null);
   const [snapKind, setSnapKind] = useState<SketchSnapKind>("grid");
@@ -38,7 +38,7 @@ export function SketchDrawingLayer({
     () => new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY),
     [planeY],
   );
-  const hit = useMemo(() => new THREE.Vector3(), []);
+  const hit = useMemo(() => new THREE.Vector3(), []);\n  const geometrySnapPoints = useMemo(() => collectPlacedObjectSnapVertices(scene), [scene, snapPoints]);\n  const allSnapPoints = useMemo(() => [...snapPoints, ...geometrySnapPoints], [snapPoints, geometrySnapPoints]);
 
   useEffect(() => {
     if (!active || shape === "polygon") {
@@ -70,7 +70,7 @@ export function SketchDrawingLayer({
       return snapSketchPoint(point, {
         tolerance: 0.18,
         gridSize: 0.25,
-        vertices: snapPoints,
+        vertices: allSnapPoints,
         axisOrigin: origin,
         axisLock,
       });
