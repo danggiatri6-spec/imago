@@ -26,12 +26,12 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
   const [name,setName]=useState("");
   const [description,setDescription]=useState("");
   const [file,setFile]=useState<File|null>(null);
-  const [rigReport,setRigReport]=useState<RiggedWearableReport|null>(null);
-  const [inspectingRig,setInspectingRig]=useState(false);
   const [compatibility,setCompatibility]=useState("{}");
   const [metadata,setMetadata]=useState("{}");
   const [assets,setAssets]=useState<AvatarAsset[]>([]);
   const [busy,setBusy]=useState(false);
+  const [rigInspecting,setRigInspecting]=useState(false);
+  const [rigReport,setRigReport]=useState<RiggedWearableReport|null>(null);
   const [error,setError]=useState("");
   const refresh=useCallback(async()=>{try{const result=await api("/api/admin/avatar-assets");setAssets(Array.isArray(result.assets)?result.assets:[]);setError("");}catch(e){setError(e instanceof Error?e.message:"读取失败");}},[]);
   useEffect(()=>{void refresh();},[refresh]);
@@ -44,47 +44,44 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
       const body=new FormData();body.set("type",type);body.set("name",name.trim());body.set("description",description);
       body.set("compatibility",compatibility);body.set("metadata",metadata);body.set("file",file);
       await api("/api/admin/avatar-assets",{method:"POST",body});
-      setName("");setDescription("");setFile(null);setRigReport(null);onNotice("资产已上传，当前为草稿；发布后才会进入用户默认资产库。");await refresh();
+      setName("");setDescription("");setFile(null);onNotice("资产已上传，当前为草稿；发布后才会进入用户默认资产库。");await refresh();
     }catch(e){setError(e instanceof Error?e.message:"上传失败");}
     finally{setBusy(false);}
   };
   const setPublication=async(asset:AvatarAsset,state:"published"|"archived"|"draft")=>{
-    if(state==="published"&&asset.type==="clothing"&&(asset.compatibility?.match!=="direct"||asset.compatibility?.rigProfile!=="sl-bento")){
-      setError("当前只能发布 SL Bento 直接匹配的 Rigged Clothing；其他骨架请保留草稿，等待重定向适配。");return;
-    }
+    if(state==="published"&&asset.type==="clothing"&&(asset.compatibility?.match!=="direct"||asset.compatibility?.rigProfile!=="sl-bento")){setError("当前只能发布 SL Bento 直接匹配的 Rigged Clothing；其他骨架请保留草稿，等待重定向适配。");return;}
     setBusy(true);setError("");
     try{await api(`/api/admin/avatar-assets/${asset.id}/publication`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({state})});onNotice(state==="published"?"已发布为平台默认资产。":state==="archived"?"已从默认资产库撤下。":"已退回草稿。");await refresh();}
     catch(e){setError(e instanceof Error?e.message:"发布状态更新失败");}
     finally{setBusy(false);}
   };
   const selected=TYPES.find(item=>item.value===type)!;
+  const selectFile=async(next:File|null)=>{
+    setFile(next);setRigReport(null);
+    if(!next||type!=="clothing")return;
+    setRigInspecting(true);
+    try{
+      const report=await inspectRiggedWearable(next);setRigReport(report);
+      setCompatibility(JSON.stringify({rigProfile:report.rigProfile,match:report.match,skinnedMeshCount:report.skinnedMeshCount,sourceBoneCount:report.sourceBoneCount,recognizedBoneCount:report.recognizedBoneCount,weightedBoneCount:report.weightedBoneCount,mappedWeightedBoneCount:report.mappedWeightedBoneCount,missingWeightedBones:report.missingWeightedBones,canonicalBones:report.canonicalBones,boneNames:report.boneNames},null,2));
+    }catch(error){setError(error instanceof Error?`骨架检测失败：${error.message}`:"骨架检测失败。");}
+    finally{setRigInspecting(false);}
+  };
   return <div style={{display:"flex",flexDirection:"column",gap:16,color:"#e2e8f0"}}>
     <section style={{padding:18,borderRadius:14,background:"rgba(15,23,42,.84)",border:"1px solid rgba(56,189,248,.28)"}}>
       <h2 style={{margin:"0 0 6px",fontSize:17}}>Avatar 默认资产库</h2>
       <p style={{fontSize:12,color:"#94a3b8",margin:"0 0 14px"}}>管理员上传的 Shape、Skin、Clothing、Accessory、Texture 和完整 Avatar 先进入草稿。发布后，所有用户都能在 Avatar 面板中使用。</p>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10}}>
-        <label style={{fontSize:12}}>资产类型<select className="auth-input" style={{width:"100%",marginTop:5}} value={type} onChange={e=>{setType(e.target.value as AssetType);setFile(null);setRigReport(null);}}>{TYPES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+        <label style={{fontSize:12}}>资产类型<select className="auth-input" style={{width:"100%",marginTop:5}} value={type} onChange={e=>{setType(e.target.value as AssetType);setFile(null);setRigReport(null);setCompatibility("{}");setCompatibility("{}");}}>{TYPES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label style={{fontSize:12}}>资产名称<input className="auth-input" style={{width:"100%",marginTop:5}} value={name} maxLength={120} onChange={e=>setName(e.target.value)} placeholder="例如 Welcome Avatar / SL Bento Skin"/></label>
       </div>
       <label style={{display:"block",fontSize:12,marginTop:10}}>说明<textarea className="auth-input" style={{width:"100%",marginTop:5}} rows={2} value={description} maxLength={2000} onChange={e=>setDescription(e.target.value)}/></label>
-      <label style={{display:"block",fontSize:12,marginTop:10}}>文件（{selected.accept}，最大 200 MB）<input type="file" accept={selected.accept} style={{display:"block",marginTop:6}} onChange={e=>{
-        const next=e.target.files?.[0]??null;setFile(next);setRigReport(null);
-        if(type==="clothing"&&next){setInspectingRig(true);void inspectRiggedWearable(next).then(report=>{
-          setRigReport(report);setCompatibility(JSON.stringify({rigProfile:report.rigProfile,match:report.match,sourceBoneCount:report.sourceBoneCount,weightedBoneCount:report.weightedBoneCount,mappedWeightedBoneCount:report.mappedWeightedBoneCount,canonicalBones:report.canonicalBones},null,2));
-        }).catch(err=>setError(err instanceof Error?err.message:"无法解析服装骨架")).finally(()=>setInspectingRig(false));}
-      }}/></label>
-      {type==="clothing"&&<div style={{marginTop:8,padding:10,borderRadius:8,background:"rgba(2,6,23,.55)",fontSize:12}}>
-        {inspectingRig?<span>正在分析骨架与蒙皮权重…</span>:rigReport?<><strong>{rigReport.rigProfile} · {rigReport.match}</strong>
-          <div style={{color:"#94a3b8",marginTop:4}}>SkinnedMesh {rigReport.skinnedMeshCount} · 骨骼 {rigReport.sourceBoneCount} · 已映射权重骨骼 {rigReport.mappedWeightedBoneCount}/{rigReport.weightedBoneCount}</div>
-          <div style={{marginTop:5,color:rigReport.match==="direct"?"#86efac":rigReport.match==="not-rigged"?"#fca5a5":"#fcd34d"}}>{rigReport.recommendation}</div>
-          {rigReport.missingWeightedBones.length>0&&<div style={{marginTop:5,color:"#fca5a5"}}>未识别：{rigReport.missingWeightedBones.slice(0,12).join(", ")}</div>}
-        </>:<span style={{color:"#94a3b8"}}>选择服装文件后自动检测 SL Bento / Mixamo / VRM / MakeHuman 骨架。</span>}
-      </div>
+      <label style={{display:"block",fontSize:12,marginTop:10}}>文件（{selected.accept}，最大 200 MB）<input type="file" accept={selected.accept} style={{display:"block",marginTop:6}} onChange={e=>void selectFile(e.target.files?.[0]??null)}/></label>
+      {type==="clothing"&&<div role="status" style={{marginTop:10,padding:12,borderRadius:10,background:"rgba(30,41,59,.72)",border:"1px solid rgba(56,189,248,.28)",fontSize:12}}><strong>{rigInspecting?"正在自动识别衣服骨架…":rigReport?({direct:"SL Bento 骨架匹配成功",retargetable:"已识别人形骨架，可映射到 Avatar", "manual-review":"骨骼映射需要检查","not-rigged":"未检测到 Rigged 骨架"}[rigReport.match]):"选择 GLB/VRM 后自动检查骨架"}</strong>{rigReport&&<><p style={{margin:"6px 0",color:"#cbd5e1"}}>{rigReport.recommendation}</p><div style={{color:"#94a3b8"}}>骨骼：{rigReport.sourceBoneCount} · 已识别：{rigReport.recognizedBoneCount} · 蒙皮网格：{rigReport.skinnedMeshCount} · 权重骨骼映射：{rigReport.mappedWeightedBoneCount}/{rigReport.weightedBoneCount}</div>{rigReport.missingWeightedBones.length>0&&<div style={{marginTop:5,color:"#fbbf24"}}>未识别：{rigReport.missingWeightedBones.slice(0,8).join(", ")}</div>}</>}</div>}
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:10}}>
         <label style={{fontSize:12}}>身体 / UV 兼容性 JSON<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={compatibility} onChange={e=>setCompatibility(e.target.value)}/></label>
         <label style={{fontSize:12}}>额外元数据 JSON（Welcome Pack 请设置 welcomePack: true）<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={metadata} onChange={e=>setMetadata(e.target.value)}/></label>
       </div>
-      <button type="button" className="primary" disabled={busy||inspectingRig||!file||!name.trim()||(type==="clothing"&&(!rigReport||rigReport.match==="not-rigged"))} style={{marginTop:12}} onClick={()=>void upload()}>{busy?"处理中…":"上传为草稿"}</button>
+      <button type="button" className="primary" disabled={busy||rigInspecting||!file||!name.trim()||(type==="clothing"&&(!rigReport||rigReport.match==="not-rigged"))} style={{marginTop:12}} onClick={()=>void upload()}>{busy?"处理中…":"上传为草稿"}</button>
       {error&&<p role="alert" style={{color:"#fca5a5",fontSize:12}}>{error}</p>}
     </section>
     <section style={{padding:18,borderRadius:14,background:"rgba(15,23,42,.84)",border:"1px solid rgba(148,163,184,.22)"}}>
