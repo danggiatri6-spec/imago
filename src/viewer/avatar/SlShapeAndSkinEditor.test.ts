@@ -8,6 +8,8 @@ import {
   getVisibleShapeSliders,
   parseFirestormShapeXml,
   normalizePlatformSlShapeAsset,
+  applyNativeSlWearableSkin,
+  loadSavedSlSkin,
 } from "./SlShapeAndSkinEditor";
 
 describe("Firestorm Edit Shape & Edit Skin parity", () => {
@@ -100,4 +102,22 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
     expect(knockKneed.kneeAngleZ).toBeLessThan(0);
     expect(bowLegged.armThickness).toBeGreaterThan(knockKneed.armThickness);
   });
+  it("applies native SL wearable texture UUIDs to Bento skin slots and retains source parameters", () => {
+    const wearable = {
+      name: "Native SL Skin",
+      description: "Imported wearable",
+      parameters: { 100: 0.5, 101: 0.75 },
+      textures: { head: "11111111-1111-4111-8111-111111111111", upper: "22222222-2222-4222-8222-222222222222" },
+    };
+    const applied = applyNativeSlWearableSkin(wearable, {
+      head: "data:image/webp;base64,aGVhZA==",
+      upper: "data:image/webp;base64,dXBwZXI=",
+    });
+    expect(applied.pbr?.head.albedoUrl).toContain("aGVhZA==");
+    expect(applied.pbr?.upper.albedoUrl).toContain("dXBwZXI=");
+    expect(applied.nativeWearable?.parameters).toEqual(wearable.parameters);
+    expect(applied.nativeWearable?.textures).toEqual(wearable.textures);
+    expect(loadSavedSlSkin().nativeWearable?.name).toBe("Native SL Skin");
+  });
+
 });
