@@ -11,6 +11,7 @@ import {
   normalizePlatformSlShapeAsset,
   applyNativeSlWearableSkin,
   mapSlSkinWearableParametersToEditorParams,
+  getUnmappedSlSkinEditorParameterIds,
 } from "./SlShapeAndSkinEditor";
 
 describe("Firestorm Edit Shape & Edit Skin parity", () => {
@@ -125,6 +126,7 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
   it("validates native Skin wearable parameter IDs against the official registry without losing unknown values", () => {
     expect(getSlSkinVisualParamDefinitions(118).length).toBeGreaterThan(0);
     expect(getSlSkinVisualParamDefinitions(163)).toEqual([]);
+    expect(getUnmappedSlSkinEditorParameterIds({ 111: 0.2, 873: 0.5 })).toEqual([873]);
     const result = classifySlSkinVisualParameters({ 111: 0.45, 118: 0.2, 163: 0.8, 999999: 0.4 });
     expect(result.recognized).toEqual({ 111: 0.45, 118: 0.2 });
     expect(result.unsupported).toEqual({ 163: 0.8, 999999: 0.4 });
@@ -136,6 +138,7 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
     expect(mapped.ruddiness).toBe(50);
     expect(mapped.wrinkles).toBe(50);
     expect(Object.keys(mapped)).toEqual(["pigment", "ruddiness", "wrinkles"]);
+    expect(getUnmappedSlSkinEditorParameterIds({ 111: 0.5, 873: 0.5, 163: 0.9 })).toEqual([873]);
   });
 
 });
