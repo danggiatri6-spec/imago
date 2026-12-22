@@ -32,3 +32,14 @@ CREATE TABLE IF NOT EXISTS imago_room_messages (
 );
 CREATE INDEX IF NOT EXISTS imago_room_messages_recent_idx
     ON imago_room_messages(room_id, created_at DESC);
+
+
+-- Atomic guest chat cooldown. This prevents concurrent requests from racing
+-- through a SELECT-then-INSERT cooldown check.
+CREATE TABLE IF NOT EXISTS imago_room_chat_rate_limits (
+    room_id TEXT NOT NULL,
+    user_id UUID NOT NULL,
+    last_sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (room_id, user_id),
+    CHECK (char_length(room_id) BETWEEN 1 AND 120)
+);
