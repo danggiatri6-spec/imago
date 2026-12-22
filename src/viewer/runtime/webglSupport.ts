@@ -37,12 +37,13 @@ export function detectWebGLSupport(): WebGLCapabilityReport {
     if (!gl2) {
       const gl1 = canvas.getContext("webgl", { failIfMajorPerformanceCaveat: false }) as WebGLRenderingContext | null;
       if (gl1) {
+        const maxTextureSize = Number(gl1.getParameter(gl1.MAX_TEXTURE_SIZE)) || 0;
         releaseProbeContext(gl1);
         return {
           supported: false,
           version: "webgl1",
           rendererName: "WebGL 1 only",
-          maxTextureSize: Number(gl1.getParameter(gl1.MAX_TEXTURE_SIZE)) || 0,
+          maxTextureSize,
           isSoftwareRenderer: false,
           lowMemoryDevice,
           reason: "检测到 WebGL 1，但 Imago 当前使用的 Three.js 需要 WebGL 2。请更新浏览器或启用兼容的图形加速。",
