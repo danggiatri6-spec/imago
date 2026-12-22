@@ -65,6 +65,11 @@ export function getRoomGuestId(): string {
   return roomGuestId;
 }
 
+export function getRoomGuestDisplayName(preferredName?: string): string {
+  const clean = preferredName?.trim();
+  return clean || `访客-${getRoomGuestId().slice(-4)}`;
+}
+
 export async function postRoomChatMessage(input: {
   roomName: string;
   userId: string;
