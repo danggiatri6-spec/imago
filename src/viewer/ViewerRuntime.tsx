@@ -7,7 +7,7 @@ import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
 import { readSlWearableSkin } from "./avatar/slWearableSkin";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture } from "./avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture, loadSavedSlSkin } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -2363,6 +2363,45 @@ export function ViewerRuntime({
     return apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file";
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const savedSkin = loadSavedSlSkin();
+    const assetIds = savedSkin.textureAssetIds ?? {};
+    void (async () => {
+      for (const zone of ["head", "upper", "lower"] as const) {
+        const assetId = assetIds[zone];
+        const existingUrl = savedSkin.pbr?.[zone]?.albedoUrl ?? savedSkin[zone === "head" ? "headDataUrl" : zone === "upper" ? "upperDataUrl" : "lowerDataUrl"];
+        if (!assetId || existingUrl) continue;
+        try {
+          const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+          if (!response.ok) continue;
+          const blob = await response.blob();
+          if (!blob.size || blob.size > 200 * 1024 * 1024) continue;
+          const bitmap = await createImageBitmap(blob);
+          const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) { bitmap.close(); continue; }
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+          const optimized = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Texture 转换失败。")), "image/webp", 0.9));
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Texture 数据读取失败。"));
+            reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
+            reader.readAsDataURL(optimized);
+          });
+          if (!cancelled) applyPlatformSlSkinTexture(zone, dataUrl, assetId, false);
+        } catch {
+          // Keep the stable asset reference; a later session can retry hydration.
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [platformAvatarAssetUrl]);
+
   const handleApplyPlatformShapeAsset = useCallback(async (assetId: string, label: string) => {
     try {
       const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
@@ -2384,6 +2423,7 @@ export function ViewerRuntime({
       const result = await catalogResponse.json() as { assets?: Array<{ id?: string; metadata?: Record<string, unknown> }> };
       const assets = result.assets ?? [];
       const resolved: Partial<Record<"head" | "upper" | "lower", string>> = {};
+      const assetIds: Partial<Record<"head" | "upper" | "lower", string>> = {};
       const missing: string[] = [];
       for (const zone of ["head", "upper", "lower"] as const) {
         const uuid = skin.textures[zone];
@@ -2392,6 +2432,7 @@ export function ViewerRuntime({
         if (!asset?.id) { missing.push(`${zone}: ${uuid}`); continue; }
         const fileResponse = await fetch(platformAvatarAssetUrl(asset.id), { credentials: "include" });
         if (!fileResponse.ok) throw new Error(`无法下载 ${zone} 区域的 SL Texture 资产。`);
+        assetIds[zone] = asset.id;
         const blob = await fileResponse.blob();
         if (!blob.size || blob.size > 200 * 1024 * 1024) throw new Error(`${zone} 区域 Texture 文件大小无效。`);
         const bitmap = await createImageBitmap(blob);
@@ -2412,7 +2453,7 @@ export function ViewerRuntime({
         });
       }
       if (missing.length) throw new Error("平台 Texture 库缺少 wearable 引用的 UUID。请先上传对应图片，并在资产元数据中填写 slTextureUuid：" + missing.join("；"));
-      applyNativeSlWearableSkin(skin, resolved);
+      applyNativeSlWearableSkin(skin, resolved, assetIds);
       setInteractionNotice(`已穿戴 SL Skin「${label}」；已应用 ${Object.keys(resolved).length} 个区域纹理，原生参数与 UUID 已保存。`);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? "SL Skin 穿戴失败：" + error.message : "SL Skin 穿戴失败。");
