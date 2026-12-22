@@ -86,12 +86,13 @@ function sanitizeSkinUvOverlays(raw: unknown): Partial<Record<SkinZoneId, SlSkin
       const assetId = typeof layer.assetId === "string" ? layer.assetId.trim().slice(0, 128) : "";
       const url = typeof layer.url === "string" ? layer.url : "";
       const safeUrl = /^https:\/\//i.test(url) || (/^data:image\/(png|webp);base64,/i.test(url) && url.length <= 2_800_000);
-      if (!assetId || !safeUrl) continue;
+      const localIndexedDbAsset = assetId.startsWith("local-uv-") && !url;
+      if (!assetId || (!safeUrl && !localIndexedDbAsset)) continue;
       const opacity = typeof layer.opacity === "number" && Number.isFinite(layer.opacity) ? Math.max(0, Math.min(1, layer.opacity)) : 1;
       const blendMode = typeof layer.blendMode === "string" && blendModes.has(layer.blendMode as SlSkinUvBlendMode)
         ? layer.blendMode as SlSkinUvBlendMode
         : "source-over";
-      safe.push({ assetId, url, opacity, blendMode });
+      safe.push({ assetId, ...(url ? { url } : {}), opacity, blendMode });
     }
     if (safe.length) result[zone] = safe;
   }
