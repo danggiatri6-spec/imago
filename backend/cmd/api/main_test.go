@@ -61,6 +61,108 @@ func TestCORSMiddlewareRejectsUnlistedOrigin(t *testing.T) {
 	}
 }
 
+func TestParseAllowedOrigins(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want []string
+	}{
+		{"", nil},
+		{"https://inrealm.cc", []string{"https://inrealm.cc"}},
+		{"https://inrealm.cc, https://imago-web.onrender.com", []string{"https://inrealm.cc", "https://imago-web.onrender.com"}},
+		{" https://inrealm.cc/ ,https://imago-web.onrender.com, ,https://inrealm.cc", []string{"https://inrealm.cc", "https://imago-web.onrender.com"}},
+	}
+	for _, tc := range cases {
+		got := parseAllowedOrigins(tc.raw)
+		if len(got) != len(tc.want) {
+			t.Fatalf("parseAllowedOrigins(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Fatalf("parseAllowedOrigins(%q) = %v, want %v", tc.raw, got, tc.want)
+			}
+		}
+	}
+}
+
+func TestCORSMiddlewareSupportsCommaSeparatedOrigins(t *testing.T) {
+	const primary = "https://inrealm.cc"
+	const backup = "https://imago-web.onrender.com"
+	for _, origin := range []string{primary, backup} {
+		called := false
+		handler := corsMiddleware(primary+","+backup, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			called = true
+			w.WriteHeader(http.StatusOK)
+		}))
+		req := httptest.NewRequest(http.MethodOptions, "/api/auth/login", nil)
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Access-Control-Request-Method", "POST")
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != http.StatusNoContent || called {
+			t.Fatalf("%s: expected 204 preflight, got %d", origin, res.Code)
+		}
+		if res.Header().Get("Access-Control-Allow-Origin") != origin {
+			t.Fatalf("%s: allow-origin must echo the matched origin, got %q", origin, res.Header().Get("Access-Control-Allow-Origin"))
+		}
+		if res.Header().Get("Access-Control-Allow-Credentials") != "true" {
+			t.Fatalf("%s: credentialed CORS missing", origin)
+		}
+	}
+	// An unlisted origin must still be rejected even with several configured.
+	handler := corsMiddleware(primary+","+backup, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	req := httptest.NewRequest(http.MethodGet, "/api/projects", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for unlisted origin, got %d", res.Code)
+	}
+}
+
+func TestCORSPreflightAllowsSLNonceHeader(t *testing.T) {
+	handler := corsMiddleware("https://inrealm.cc", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	req := httptest.NewRequest(http.MethodOptions, "/api/v1/inrealm/preview-sessions", nil)
+	req.Header.Set("Origin", "https://inrealm.cc")
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	allowed := res.Header().Get("Access-Control-Allow-Headers")
+	if !strings.Contains(allowed, "X-InRealm-SL-Nonce") {
+		t.Fatalf("preflight allow-headers must include X-InRealm-SL-Nonce, got %q", allowed)
+	}
+	for _, h := range []string{"X-InRealm-SL-Avatar-UUID", "X-InRealm-SL-Username", "X-InRealm-SL-Timestamp", "X-InRealm-SL-Signature"} {
+		if !strings.Contains(allowed, h) {
+			t.Fatalf("preflight allow-headers lost %s: %q", h, allowed)
+		}
+	}
+}
+
+func TestSameOriginAuthFormPostOnlyAllowsAPIOriginOrNull(t *testing.T) {
+	const apiOrigin = "https://api.inrealm.cc"
+	for _, tc := range []struct {
+		origin string
+		want   bool
+	}{
+		{apiOrigin, true},
+		{"null", true},
+		{"", true},
+		{"https://evil.example", false},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/verify-email", nil)
+		req.Header.Set("Origin", tc.origin)
+		if got := isSameOriginAuthFormPost(req, tc.origin, apiOrigin); got != tc.want {
+			t.Fatalf("origin %q: got %v, want %v", tc.origin, got, tc.want)
+		}
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/verify-email", nil)
+	if isSameOriginAuthFormPost(req, apiOrigin, apiOrigin) {
+		t.Fatal("GET must not bypass the origin allow-list")
+	}
+	req = httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
+	if isSameOriginAuthFormPost(req, apiOrigin, apiOrigin) {
+		t.Fatal("unrelated path must not bypass the origin allow-list")
+	}
+}
+
 func TestCORSMiddlewareAllowsSameOriginAuthFormPosts(t *testing.T) {
 	handler := corsMiddlewareWithAPIOrigin("https://inrealm.cc", "https://api.inrealm.cc", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusSeeOther)

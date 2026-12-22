@@ -14,6 +14,10 @@ services:
     envVars:
       - key: IMAGO_DATABASE_URL
         sync: false
+      # Comma-separated exact origins accepted by both the CORS and CSRF layers.
+      # Set every web origin that calls the API, e.g.
+      # https://inrealm.cc,https://imago-web.onrender.com
+      # The CORS response echoes the matched origin and sends Vary: Origin.
       - key: IMAGO_ALLOWED_ORIGIN
         sync: false
       - key: IMAGO_COOKIE_SECURE

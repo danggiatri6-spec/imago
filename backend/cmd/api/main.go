@@ -131,7 +131,7 @@ func main() {
 	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
 	publicAPIURL := strings.TrimSpace(os.Getenv("IMAGO_API_PUBLIC_URL"))
 	handler = csrfMiddleware(allowedOrigin, handler)
-	if allowedOrigin != "" {
+	if len(parseAllowedOrigins(allowedOrigin)) > 0 {
 		handler = corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL, handler)
 	}
 	server := &http.Server{
@@ -171,11 +171,43 @@ func env(key, fallback string) string {
 	return fallback
 }
 
+// parseAllowedOrigins splits the comma-separated IMAGO_ALLOWED_ORIGIN value.
+// Entries are trimmed of whitespace and a trailing slash; empty entries and
+// duplicates are dropped. Values are otherwise kept verbatim so the CORS
+// response can echo exactly the origin the browser sent.
+func parseAllowedOrigins(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]bool, len(parts))
+	for _, part := range parts {
+		origin := strings.TrimRight(strings.TrimSpace(part), "/")
+		if origin == "" || seen[origin] {
+			continue
+		}
+		seen[origin] = true
+		out = append(out, origin)
+	}
+	return out
+}
+
+// originAllowed performs the exact, case-sensitive Origin comparison used by
+// both the CORS and CSRF layers. Browsers cannot forge Origin on cross-site
+// requests, so an exact allow-list match stays a strong CSRF control.
+func originAllowed(allowed []string, origin string) bool {
+	for _, candidate := range allowed {
+		if origin == candidate {
+			return true
+		}
+	}
+	return false
+}
+
 func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 	return corsMiddlewareWithAPIOrigin(allowedOrigin, "", next)
 }
 
 func corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL string, next http.Handler) http.Handler {
+	allowedOrigins := parseAllowedOrigins(allowedOrigin)
 	publicAPIOrigin := strings.TrimRight(strings.TrimSpace(publicAPIURL), "/")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := strings.TrimSpace(r.Header.Get("Origin"))
@@ -184,17 +216,19 @@ func corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL string, next http.H
 				next.ServeHTTP(w, r)
 				return
 			}
-			if origin != allowedOrigin {
+			if !originAllowed(allowedOrigins, origin) {
 				http.Error(w, "origin not allowed", http.StatusForbidden)
 				return
 			}
-			w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+			// Echo the matched origin rather than the first configured value
+			// when IMAGO_ALLOWED_ORIGIN contains several origins.
+			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Add("Vary", "Origin")
 		}
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token, X-InRealm-SL-Avatar-UUID, X-InRealm-SL-Username, X-InRealm-SL-Timestamp, X-InRealm-SL-Signature")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token, X-InRealm-SL-Avatar-UUID, X-InRealm-SL-Username, X-InRealm-SL-Timestamp, X-InRealm-SL-Nonce, X-InRealm-SL-Signature")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -203,14 +237,22 @@ func corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL string, next http.H
 	})
 }
 
-func isSameOriginAuthFormPost(r *http.Request, _ string, _ string) bool {
+// isSameOriginAuthFormPost reports whether a token-protected HTML form POST may
+// bypass the exact Origin allow-list. Only the API's own origin qualifies;
+// `Origin: null` is accepted because some mobile browsers / WebViews send it
+// under Referrer-Policy: no-referrer, where the one-time 256-bit token is the
+// sole CSRF control. All other origins must pass the normal allow-list check.
+func isSameOriginAuthFormPost(r *http.Request, origin, publicAPIOrigin string) bool {
 	if r.Method != http.MethodPost {
 		return false
 	}
-	// Token-protected HTML form POST endpoints (one-time 256-bit tokens).
-	// Some mobile browsers / WebViews send `Origin: null` when Referrer-Policy is
-	// `no-referrer`; CSRF protection is handled by the one-time token itself.
-	return r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/auth/password-reset/confirm"
+	if r.URL.Path != "/api/auth/verify-email" && r.URL.Path != "/api/auth/password-reset/confirm" {
+		return false
+	}
+	if origin == "" || origin == "null" {
+		return true
+	}
+	return publicAPIOrigin != "" && origin == publicAPIOrigin
 }
 
 // slHeaderPolicy decides whether the development-only escape hatch that skips

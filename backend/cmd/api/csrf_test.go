@@ -110,6 +110,34 @@ func TestCSRFMiddlewareAllowsTokenProtectedEndpointsWithoutOrigin(t *testing.T) 
 	}
 }
 
+func TestCSRFMiddlewareSupportsCommaSeparatedOrigins(t *testing.T) {
+	const primary = "https://inrealm.cc"
+	const backup = "https://imago-web.onrender.com"
+	for _, origin := range []string{primary, backup} {
+		called := false
+		h := csrfMiddleware(primary+", "+backup, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			w.WriteHeader(http.StatusNoContent)
+		}))
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Sec-Fetch-Site", "cross-site")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNoContent || !called {
+			t.Fatalf("%s: expected allow-listed origin accepted, got %d", origin, rec.Code)
+		}
+	}
+	h := csrfMiddleware(primary+","+backup, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	req := httptest.NewRequest(http.MethodDelete, "/api/resource", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected unlisted origin rejected, got %d", rec.Code)
+	}
+}
+
 func TestCSRFMiddlewareRequiresOriginForGuestPurchase(t *testing.T) {
 	h := csrfMiddleware("https://app.example.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
