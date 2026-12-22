@@ -929,6 +929,12 @@ export function VrmAvatar({
   useEffect(() => {
     const assetIds = JSON.parse(riggedWearableAssetKey) as string[];
     if (assetIds.length === 0) {
+      const previous = activePlatformWearablesRef.current;
+      activePlatformWearablesRef.current = null;
+      if (previous) {
+        previous.parent?.remove(previous);
+        disposeRiggedWearableScene(previous);
+      }
       onWearableStatus?.("loaded", "");
       return;
     }
@@ -963,7 +969,6 @@ export function VrmAvatar({
           staged.add(gltf.scene);
           try {
             bindSlBentoWearableScene(gltf.scene, rig.slBones);
-            mounted.push(gltf.scene);
           } catch (error) {
             throw new Error(`${assetId}: ${error instanceof Error ? error.message : String(error)}`);
           }
@@ -999,7 +1004,15 @@ export function VrmAvatar({
   const platformAccessoryAssetKey = JSON.stringify([...new Set(equippedPlatformAccessoryAssetIds)].sort());
   useEffect(() => {
     const assetIds = JSON.parse(platformAccessoryAssetKey) as string[];
-    if (assetIds.length === 0) return;
+    if (assetIds.length === 0) {
+      const previous = activePlatformAccessoriesRef.current;
+      activePlatformAccessoriesRef.current = [];
+      for (const object of previous) {
+        object.parent?.remove(object);
+        disposeRiggedWearableScene(object);
+      }
+      return;
+    }
     if (!useSlBuiltinAvatar || makehumanBodyId) {
       onWearableStatus?.("failed", "平台 Accessory 目前只能附着在 SL Bento 基础 Avatar 上。");
       return;
