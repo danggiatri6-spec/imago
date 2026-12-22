@@ -246,6 +246,7 @@ export function MobileLobbyHome({
               <h2>{L("消息中心 (私人 IM)", "Messages (Private IM)")}</h2>
               <p>{L("独立于世界 Chatbox · 私信服务尚未连接", "Separate from local chat · Private messaging service is not connected yet")}</p>
             </div>
+            {imNotice && <p role="status" className="muted">{imNotice}</p>}
             {activeImThread ? (
               <div className="vrc-lobby-card-list">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
