@@ -55,7 +55,7 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   const cloudSkinUvOverlays = Object.fromEntries(await Promise.all(
     Object.entries(preset.skinUvOverlays ?? {}).map(async ([zone, layers]) => [
       zone,
-      await Promise.all(layers.map(async (layer) => {
+      await Promise.all((layers ?? []).map(async (layer) => {
         const cloudId = uploadedIds.get(layer.assetId) ?? await uploadSlSkinUvOverlayAsset(layer.assetId);
         uploadedIds.set(layer.assetId, cloudId);
         const { url: _ephemeralUrl, ...stableLayer } = layer;
