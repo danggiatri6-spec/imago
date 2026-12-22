@@ -1316,8 +1316,8 @@ export const SKIN_PARAM_TABS: Array<{
     id: "body",
     label: "Body Detail",
     sliders: [
-      { key: "bodyDefinition", paramId: 150, label: "Body Definition · 肌肉线条", minLabel: "Less", maxLabel: "More" },
-      { key: "bodyFreckles", paramId: 775, label: "Body Freckles · 身体雀斑", minLabel: "Less Freckles", maxLabel: "More Freckles" },
+      { key: "bodyDefinition", paramId: 878, label: "Body Definition · 肌肉线条", minLabel: "Less", maxLabel: "More" },
+      { key: "bodyFreckles", paramId: 777, label: "Body Freckles · 身体雀斑", minLabel: "Less Freckles", maxLabel: "More Freckles" },
     ],
   },
 ];
