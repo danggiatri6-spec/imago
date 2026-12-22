@@ -67,6 +67,50 @@ export function collectPlacedObjectSnapVertices(
   return points;
 }
 
+/** Collect unique projected triangle edges for midpoint and nearest-edge snapping. */
+export function collectPlacedObjectSnapEdges(
+  scene: THREE.Object3D,
+  maxEdges = 10000,
+): Array<{ a: SketchPoint2; b: SketchPoint2 }> {
+  const edges: Array<{ a: SketchPoint2; b: SketchPoint2 }> = [];
+  const seen = new Set<string>();
+  const a3 = new THREE.Vector3();
+  const b3 = new THREE.Vector3();
+  scene.updateMatrixWorld(true);
+
+  scene.traverse((root) => {
+    if (!root.name.startsWith("Placed_") || edges.length >= maxEdges) return;
+    root.traverse((node) => {
+      if (edges.length >= maxEdges) return;
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      const position = mesh.geometry.getAttribute("position");
+      if (!position) return;
+      const index = mesh.geometry.getIndex();
+      const count = index ? index.count : position.count;
+      for (let i = 0; i + 2 < count && edges.length < maxEdges; i += 3) {
+        const ids = [0, 1, 2].map((offset) => index ? index.getX(i + offset) : i + offset);
+        for (let side = 0; side < 3 && edges.length < maxEdges; side += 1) {
+          const from = ids[side]!;
+          const to = ids[(side + 1) % 3]!;
+          a3.fromBufferAttribute(position, from).applyMatrix4(mesh.matrixWorld);
+          b3.fromBufferAttribute(position, to).applyMatrix4(mesh.matrixWorld);
+          const a = { x: a3.x, z: a3.z };
+          const b = { x: b3.x, z: b3.z };
+          if (!finitePoint(a) || !finitePoint(b) || distance2(a, b) <= EPSILON) continue;
+          const keyA = `${Math.round(a.x * 1000)}:${Math.round(a.z * 1000)}`;
+          const keyB = `${Math.round(b.x * 1000)}:${Math.round(b.z * 1000)}`;
+          const key = keyA < keyB ? `${keyA}|${keyB}` : `${keyB}|${keyA}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          edges.push({ a, b });
+        }
+      }
+    });
+  });
+  return edges;
+}
+
 const EPSILON = 1e-8;
 
 function finitePoint(point: SketchPoint2): boolean {
