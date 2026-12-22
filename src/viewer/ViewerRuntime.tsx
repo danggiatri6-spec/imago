@@ -184,7 +184,7 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
-import { createArcProfile, createCircleProfile, createLineProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
+import { createArcProfile, createArcProfile, createCircleProfile, createLineProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
 import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1114,7 +1114,7 @@ export function ViewerRuntime({
   const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
   const [primPlaceShape, setPrimPlaceShape] = useState<QuickPrimSpec["shape"] | null>(null);
   const [sketchDrawActive, setSketchDrawActive] = useState(false);
-  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle" | "polygon" | "line">("rectangle");
+  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle" | "polygon" | "line" | "arc">("rectangle");
   const [sketchDrawHeight, setSketchDrawHeight] = useState(3);
   const [sketchDrawOffset, setSketchDrawOffset] = useState(0);
   const [primGridSnap, setPrimGridSnap] = useState(true);
@@ -3392,6 +3392,26 @@ export function ViewerRuntime({
     [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
   );
 
+  const handleSketchArcComplete = useCallback(
+    (start: SketchPoint2, through: SketchPoint2, end: SketchPoint2) => {
+      try {
+        const profile = createArcProfile(`sketch-arc-${Date.now().toString(36)}`, start, through, end, 0.1, 32);
+        const minX = Math.min(...profile.points.map(point => point.x));
+        const maxX = Math.max(...profile.points.map(point => point.x));
+        const minZ = Math.min(...profile.points.map(point => point.z));
+        const maxZ = Math.max(...profile.points.map(point => point.z));
+        handleCreateSketchPrism(
+          maxX - minX, maxZ - minZ, sketchDrawHeight,
+          (minX + maxX) / 2, (minZ + minZ) / 2, "polygon", profile.points, sketchDrawOffset,
+        );
+        setInteractionNotice("⌒ 已创建三点圆弧墙体轮廓，可继续 Push/Pull 编辑。");
+      } catch (error) {
+        setInteractionNotice(error instanceof Error ? error.message : "圆弧轮廓无效。");
+      }
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
+  );
   const handleSketchPolygonComplete = useCallback(
     (points: SketchPoint2[]) => {
       const minX = Math.min(...points.map(point => point.x));
