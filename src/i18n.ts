@@ -787,6 +787,9 @@ const translations: Record<string, string> = {
 
 const bilingualChineseOverrides: Record<string, string> = {
   "管理后台": "Admin Console",
+  "关于我们": "About Us",
+  "联系我们": "Contact Us",
+  "收起": "Collapse",
   "我的场景": "My Scenes",
   "创建新场景": "Create New Scene",
   "我的形象": "My Avatar",

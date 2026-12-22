@@ -274,8 +274,11 @@ export default function App() {
   const [thumbLoadedIds, setThumbLoadedIds] = useState<Record<string, boolean>>({});
 
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
-  const [showAdminPanel, setShowAdminPanel] = useState(false);
-  const adminPanelRef = useRef<HTMLElement | null>(null);
+  // About / Contact / Admin Console all live at the bottom of the page and
+  // share one slot, so opening one closes the others.
+  const [footerPanel, setFooterPanel] = useState<"about" | "contact" | "admin" | null>(null);
+  const showAdminPanel = footerPanel === "admin";
+  const footerPanelRef = useRef<HTMLDivElement | null>(null);
   const [adminUsers, setAdminUsers] = useState<AdminUserSummary[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
@@ -443,7 +446,7 @@ export default function App() {
     try { if (apiEnabled) await logoutAccount(); } catch { /* Clear UI even if the server is unreachable. */ }
     setSessionUser(null);
     setEnterCreatorMode(false);
-    setShowAdminPanel(false);
+    setFooterPanel((panel) => (panel === "admin" ? null : panel));
     setAdminUsers([]);
     setBoundVrmUrl(null);
   };
@@ -523,11 +526,11 @@ export default function App() {
     if (showAdminPanel && sessionUser?.role === "admin") void loadAdminUsers();
   }, [showAdminPanel, sessionUser?.role, loadAdminUsers]);
 
-  // The console lives at the bottom of the page, so bring it into view when opened.
+  // The panels live at the bottom of the page, so bring them into view when opened.
   useEffect(() => {
-    if (!showAdminPanel) return;
-    adminPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [showAdminPanel]);
+    if (!footerPanel) return;
+    footerPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [footerPanel]);
 
   const handleAdminUserChange = async (id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }) => {
     setAdminError(null);
@@ -1228,8 +1231,29 @@ export default function App() {
         </div>
       </section>
 
+      <div ref={footerPanelRef}>
+      {footerPanel === "about" && (
+        <section className="discover" id="about-us" aria-labelledby="about-us-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="about-us-title">{t("关于我们")}</h2></div>
+            <button type="button" className="filter" onClick={() => setFooterPanel(null)}>{t("收起")}</button>
+          </div>
+          {/* TODO(owner): 补充平台介绍文案。 */}
+        </section>
+      )}
+
+      {footerPanel === "contact" && (
+        <section className="discover" id="contact-us" aria-labelledby="contact-us-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="contact-us-title">{t("联系我们")}</h2></div>
+            <button type="button" className="filter" onClick={() => setFooterPanel(null)}>{t("收起")}</button>
+          </div>
+          {/* TODO(owner): 填入真实联系方式（邮箱 / 微信 / 反馈表单）。 */}
+        </section>
+      )}
+
       {showAdminPanel && sessionUser?.role === "admin" && (
-        <section className="discover" id="admin-console" ref={adminPanelRef} aria-labelledby="admin-panel-title">
+        <section className="discover" id="admin-console" aria-labelledby="admin-panel-title">
           <div className="section-heading">
             <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
             <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
@@ -1260,23 +1284,44 @@ export default function App() {
           )}
         </section>
       )}
+      </div>
 
       <footer id="about">
         <span className="brand">
           InRealm<span>.</span>
         </span>
         <span>{t("Built for imagination.")}</span>
-        {sessionUser?.role === "admin" && (
+        <span className="footer-links">
           <button
             type="button"
             className="filter"
-            onClick={() => setShowAdminPanel((value) => !value)}
-            aria-pressed={showAdminPanel}
-            aria-controls="admin-console"
+            onClick={() => setFooterPanel((panel) => (panel === "about" ? null : "about"))}
+            aria-pressed={footerPanel === "about"}
+            aria-controls="about-us"
           >
-            {t("Admin Console")}
+            {t("关于我们")}
           </button>
-        )}
+          <button
+            type="button"
+            className="filter"
+            onClick={() => setFooterPanel((panel) => (panel === "contact" ? null : "contact"))}
+            aria-pressed={footerPanel === "contact"}
+            aria-controls="contact-us"
+          >
+            {t("联系我们")}
+          </button>
+          {sessionUser?.role === "admin" && (
+            <button
+              type="button"
+              className="filter"
+              onClick={() => setFooterPanel((panel) => (panel === "admin" ? null : "admin"))}
+              aria-pressed={showAdminPanel}
+              aria-controls="admin-console"
+            >
+              {t("Admin Console")}
+            </button>
+          )}
+        </span>
       </footer>
         </>
       )}
