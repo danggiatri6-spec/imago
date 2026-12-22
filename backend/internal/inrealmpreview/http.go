@@ -45,9 +45,13 @@ type Handler struct {
 	PublicShareURL string // defaults to "https://inrealm.cc"
 
 	// ViewerSharedSecret enables HMAC verification of InRealm SL Viewer
-	// requests. When empty the endpoint stays public and only the rate
-	// limits below protect it (development only).
+	// requests. When empty the endpoint fails closed (503) unless
+	// AllowUnverifiedSLHeaders is explicitly enabled for local development.
 	ViewerSharedSecret string
+	// AllowUnverifiedSLHeaders must be explicitly enabled for local dev only.
+	// Without it, preview sessions are rejected while ViewerSharedSecret is
+	// empty instead of trusting self-reported avatar UUIDs.
+	AllowUnverifiedSLHeaders bool
 	// RequireSLNonce makes single-use nonces mandatory for viewer signatures.
 	RequireSLNonce bool
 	// NonceStore records consumed nonces; required when RequireSLNonce is set.
@@ -249,6 +253,12 @@ func (h *Handler) putPlacement(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
+	if h.ViewerSharedSecret == "" && !h.AllowUnverifiedSLHeaders {
+		// Fail closed: without a shared secret the viewer HMAC cannot be
+		// verified, so self-reported avatar UUIDs must not be trusted.
+		fail(w, http.StatusServiceUnavailable, "preview service is not configured")
+		return
+	}
 	if !h.allowPreviewRequest(r) {
 		w.Header().Set("Retry-After", "60")
 		fail(w, http.StatusTooManyRequests, "too many preview session requests; try again later")

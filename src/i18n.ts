@@ -899,7 +899,7 @@ const bilingualChineseOverrides: Record<string, string> = {
   "📸 实景截图": "📸 Live Capture",
   "📸 3D 预览": "📸 3D Preview",
   "Second Life 卖家 3D 品牌展厅开放入驻 · 网页 4 秒直达试穿与实景看货": "Second Life Seller 3D Showrooms Open · 4s Web Try-On & Live Viewing",
-  "打开网页，直接走进 Second Life 卖家的 3D 品牌展厅": "Open your browser and step straight into Second Life sellers' 3D showrooms",
+  "打开网页，直接走进 Second Life 卖家的 3D 品牌展厅": "Open your browser and step straight into 3D virtual world",
   "免下载客户端，手机 / 电脑浏览器 360° 逛花草树木、房子建筑、皮肤与服饰；原生兼容 Roth/Ruth 骨骼与零脚本门窗、微风、四季换色交互。": "No client download required. Explore flora, architecture, skins, and apparel in 360° on mobile or desktop — natively compatible with Roth/Ruth Bento rigs and zero-script doors, breeze, and seasonal color switching.",
   "立即逛 3D 展厅 · 免安装 →": "Explore 3D Showrooms · No Install →",
   "查看 Second Life 卖家展厅": "View Second Life Seller Showrooms",

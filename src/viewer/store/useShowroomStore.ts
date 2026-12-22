@@ -117,7 +117,6 @@ export interface NearbyChatEntry {
 export interface FirestormBarPrefs {
   showNavBar: boolean;
   showSearchInNav: boolean;
-  showFavoritesBar: boolean;
   showCoordinates: boolean;
   showFpsIndicator: boolean;
   showNameTags: boolean;
@@ -227,7 +226,6 @@ let state: ShowroomState = {
   barPrefs: {
     showNavBar: true,
     showSearchInNav: true,
-    showFavoritesBar: true,
     showCoordinates: true,
     showFpsIndicator: true,
     showNameTags: true,

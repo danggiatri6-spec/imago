@@ -125,7 +125,6 @@ import {
   type AssetLoadState,
   type AvatarExpressionPreset,
   type AvatarGesturePreset,
-  DEFAULT_PERFORMANCE_BUDGET,
   type PerformanceBudget,
   type ScenePrimitiveSpec,
   type SceneVector3,
@@ -165,7 +164,7 @@ import { WorldFilterPostProcess } from "./environment/WorldFilterPostProcess";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "./environment/customFilterPresets";
 import { applyBehaviorEvent, loadBehaviorProfile, saveBehaviorProfile, SpatialHeatmapEngine, type BehaviorEvent, type UserBehaviorProfile } from "./social/hybridBehaviorEngine";
 import { SceneObject } from "./interaction/SceneObjects";
-import { evaluateBudget, type RenderMetrics } from "./runtime/budget";
+import { type RenderMetrics } from "./runtime/budget";
 import {
   getQualitySettings,
   loadSavedQualityPreset,
@@ -371,7 +370,9 @@ export interface ViewerRuntimeProps {
   exhibitCategory?: ExhibitCategory;
   exhibitSceneJsonUrl?: string | null;
   onOpenLocalPipeline?: () => void;
-  /** Notify the host shell when pure-chat mode takes over so global HUD/Home buttons can unmount. */
+  /** Return to the host home shell; invoked from the InRealm logo in the desktop menu bar. */
+  onGoHome?: () => void;
+  /** Notify the host shell when pure-chat mode takes over so global HUD can unmount. */
   onPureChatModeChange?: (active: boolean) => void;
 }
 
@@ -449,7 +450,6 @@ export function ViewerRuntime({
   worldId,
   title,
   manifest = DEFAULT_DEMO_SCENE,
-  budget = DEFAULT_PERFORMANCE_BUDGET,
   showHud = true,
   defaultVrmUrl = getDefaultVrmAvatarUrl(),
   sessionUserId = null,
@@ -464,6 +464,7 @@ export function ViewerRuntime({
   exhibitCategory = "other",
   exhibitSceneJsonUrl = null,
   onOpenLocalPipeline,
+  onGoHome,
   onPureChatModeChange,
 }: ViewerRuntimeProps) {
   const [showcaseEnvEnabled, setShowcaseEnvEnabled] = useState<boolean>(Boolean(exhibitModelUrl));
@@ -3296,12 +3297,7 @@ export function ViewerRuntime({
             z: avatarPosRef.current.z - 2.4,
           };
       const placedPoint = snapPrimPlacementPoint(rawPoint, targetPoint && primGridSnap ? 0.25 : 0);
-      const meta = SL_PRIM_CATALOG.find((c) => c.shape === shape);
-      if (!meta) {
-        const legacyLabel = shape === "tree" ? "Tree" : shape === "grass" ? "Grass" : shape;
-        setInteractionNotice(`${legacyLabel} 属于旧版兼容形状，不能作为新 Prim 创建；请导入真实模型。`);
-        return;
-      }
+      const meta = SL_PRIM_CATALOG.find((c) => c.shape === shape) ?? SL_PRIM_CATALOG[0];
       const newObj: PlacedWorldObject = {
         instanceId: `sl-prim-${shape}-${Date.now().toString(36)}`,
         favoriteId: `sl-prim-${shape}`,
@@ -3640,7 +3636,6 @@ export function ViewerRuntime({
     });
   }, [handleSelectEnvMood]);
 
-  const budgetStatus = evaluateBudget(metrics, budget);
 
   const buildSocialChatPanel = () => (
     <SocialChatVoicePanel
@@ -5266,6 +5261,7 @@ export function ViewerRuntime({
             );
           })() : (
             <SlDesktopShell
+              onGoHome={onGoHome}
               landOwnerModeAvailable={isCurrentSceneOwner}
               landOwnerModeActive={landOwnerCreatorModeActive}
               mobileInputRef={mobileInputRef}
@@ -8489,15 +8485,6 @@ export function ViewerRuntime({
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
           />
 
-          <div className="viewer-hud-bottom" aria-label="Render performance metrics">
-            <span className={budgetStatus.withinBudget ? "metrics-ok" : "metrics-warn"}>
-              {perfBaseline?.avgFps ?? 60} FPS (P95 {perfBaseline?.p95FrameMs ?? 16.7}ms) · DC:{" "}
-              {metrics.drawCalls}/{budget.maxDrawCalls} · Tris:{" "}
-              {metrics.triangles.toLocaleString()} · Tex: {metrics.textures} ·{" "}
-              {qualityPreset.toUpperCase()}
-              {reducedMotion ? " · 减弱动态" : ""}
-            </span>
-          </div>
           <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {interactionNotice ?? ""}
           </div>
