@@ -1328,9 +1328,18 @@ export function VrmAvatar({
                 return;
               }
               activeSkinTextures.add(texture);
+              const containsFeatureTiles = layers.some((layer) => Boolean(layer.feature || layer.uvRect));
+              let skippedFeatureMeshes = 0;
               targetRoot.traverse((obj) => {
                 const mesh = obj as THREE.Mesh;
-                if (!mesh.isMesh || !mesh.geometry || !ensureSlSkinUv1Attribute(mesh.geometry)) return;
+                if (!mesh.isMesh || !mesh.geometry) return;
+                const hasAuthoredUv1 = Boolean(mesh.geometry.getAttribute("uv1"));
+                // Never paint a feature tile against a copied UV0 layout: it could land on an unrelated face island.
+                if (containsFeatureTiles && !hasAuthoredUv1) {
+                  skippedFeatureMeshes += 1;
+                  return;
+                }
+                if (!ensureSlSkinUv1Attribute(mesh.geometry)) return;
                 const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
                 mats.forEach((mat) => {
                   const std = mat as THREE.MeshStandardMaterial;
@@ -1340,6 +1349,9 @@ export function VrmAvatar({
                   }
                 });
               });
+              if (skippedFeatureMeshes > 0) {
+                console.warn("[Imago] UV1 feature overlays require an authored GLB uv1 attribute; legacy meshes were left unchanged.");
+              }
             })
             .catch((error) => console.warn("[Imago] Skin UV1 overlay could not be applied.", error));
         }
