@@ -14,7 +14,7 @@ export interface SlSkinUvOverlayLayer {
 
 export function normalizeSlSkinUvOverlayLayers(layers: readonly SlSkinUvOverlayLayer[]): SlSkinUvOverlayLayer[] {
   return layers.flatMap((layer) => {
-    if (!layer.assetId.trim()) return [];
+    if (!layer.assetId.trim() || (!layer.url?.trim() && !layer.assetId.startsWith("local-uv-"))) return [];
     return [{
       ...layer,
       assetId: layer.assetId.trim(),
