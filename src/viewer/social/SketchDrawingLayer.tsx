@@ -170,7 +170,10 @@ export function SketchDrawingLayer({
       return intersection ? { x: intersection.x, z: intersection.z } : null;
     };
     const snap = (point: SketchPoint2) => snapSketchPoint(point, {
-      tolerance: 0.18, gridSize: 0.25, vertices: snapPoints,
+      tolerance: 0.18,
+      gridSize: 0.25,
+      vertices: allSnapPoints,
+      edges: geometrySnapEdges,
     }).point;
     const finish = () => {
       const points = polygonPointsRef.current;
@@ -232,7 +235,7 @@ export function SketchDrawingLayer({
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [active, shape, gl, pointer, raycaster, camera, drawPlane, hit, snapPoints, onPolygonComplete, onCancel]);
+  }, [active, shape, gl, pointer, raycaster, camera, drawPlane, hit, allSnapPoints, geometrySnapEdges, onPolygonComplete, onCancel]);
 
   if (active && shape === "polygon") {
     const visiblePoints = polygonCursor && polygonPoints.length > 0
