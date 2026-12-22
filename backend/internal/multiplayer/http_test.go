@@ -60,4 +60,21 @@ func TestTokenBucketEnforcesBurstAndRefills(t *testing.T) {
 	if limiter.allow(now.Add(500*time.Millisecond)) {
 		t.Fatal("bucket should be empty after consuming refilled token")
 	}
+}\n
+func TestSSEWireFormatUsesEventDelimiters(t *testing.T) {
+	var data bytes.Buffer
+	if err := writeSSEData(&data, []byte(`{"roomId":"town"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := data.String(), "data: {\"roomId\":\"town\"}\n\n"; got != want {
+		t.Fatalf("unexpected SSE data frame: %q", got)
+	}
+
+	data.Reset()
+	if err := writeSSEKeepalive(&data); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := data.String(), ": keep-alive\n\n"; got != want {
+		t.Fatalf("unexpected SSE keepalive frame: %q", got)
+	}
 }
