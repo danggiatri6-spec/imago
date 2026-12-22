@@ -144,7 +144,8 @@ export interface InventoryFolderRecord {
 export interface UnifiedInventoryRecord {
   id: string;
   folderId?: string;
-  assetType: "object-script" | "object-notecard" | "inrealm-decor" | "shape" | "skin";
+  assetType: "object-script" | "object-notecard" | "inrealm-decor" | "shape" | "skin" | "clothing" | "object" | "landmark" | "texture" | "material" | "animation" | "sound" | "gesture" | "snapshot";
+  contentType?: string;
   format?: string;
   fileName?: string;
   size?: number;
