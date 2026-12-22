@@ -62,6 +62,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("GET /api/avatar-assets/{id}/file", require(http.HandlerFunc(h.download)))
 	mux.Handle("POST /api/admin/avatar-assets", require(http.HandlerFunc(h.upload)))
 	mux.Handle("PATCH /api/admin/avatar-assets/{id}/publication", require(http.HandlerFunc(h.setPublication)))
+	h.registerOutfitRoutes(mux, require)
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
