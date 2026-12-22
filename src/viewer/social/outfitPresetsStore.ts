@@ -9,6 +9,8 @@ export interface SavedOutfitPreset {
   outfitTheme: OutfitThemeId;
   accessories: AvatarAccessoryId[];
   makehumanIds: string[];
+  /** Compressed data URL thumbnail of the outfit; null when not captured yet. */
+  previewImageUrl: string | null;
 }
 
 export interface OutfitCompatibilityReport {
@@ -17,6 +19,8 @@ export interface OutfitCompatibilityReport {
 }
 
 const STORAGE_KEY = "imago_saved_outfits_v1";
+const MAX_PREVIEW_BYTES = 240_000;
+const PREVIEW_DATA_URL = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
 const VALID_THEMES = new Set<string>([
   "original",
@@ -28,6 +32,72 @@ const VALID_THEMES = new Set<string>([
 
 function isSafeStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim().length > 0);
+}
+
+/** Only compact, inline raster data URLs are stored; SVG/JS/external URLs are rejected. */
+export function isSafeOutfitPreviewUrl(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= MAX_PREVIEW_BYTES &&
+    PREVIEW_DATA_URL.test(value)
+  );
+}
+
+type PreviewSource = Pick<HTMLCanvasElement, "width" | "height" | "toDataURL">;
+
+/** Center-crop a 3:4 portrait thumbnail from the 3D canvas and compress it for localStorage. */
+export function makeOutfitPreviewDataUrl(
+  source: PreviewSource | null | undefined,
+  maxWidth = 180,
+  maxHeight = 240,
+): string | null {
+  if (!source || typeof document === "undefined" || !source.width || !source.height) return null;
+  try {
+    const ratio = 3 / 4;
+    let cropW = source.width;
+    let cropH = cropW / ratio;
+    if (cropH > source.height) {
+      cropH = source.height;
+      cropW = cropH * ratio;
+    }
+    const sx = (source.width - cropW) / 2;
+    const sy = (source.height - cropH) / 2;
+    const scale = Math.min(maxWidth / cropW, maxHeight / cropH, 1);
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(cropW * scale));
+    out.height = Math.max(1, Math.round(cropH * scale));
+    const ctx = out.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(source as CanvasImageSource, sx, sy, cropW, cropH, 0, 0, out.width, out.height);
+    for (const quality of [0.72, 0.55, 0.4]) {
+      const url = out.toDataURL("image/jpeg", quality);
+      if (isSafeOutfitPreviewUrl(url)) return url;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function persistOutfits(
+  updated: SavedOutfitPreset[],
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): SavedOutfitPreset[] {
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
+    if (!store) return updated;
+    try {
+      store.setItem(STORAGE_KEY, JSON.stringify(updated));
+      return updated;
+    } catch {
+      // localStorage quota exceeded: drop thumbnails rather than losing the outfit itself.
+      const withoutPreviews = updated.map((preset) => ({ ...preset, previewImageUrl: null }));
+      store.setItem(STORAGE_KEY, JSON.stringify(withoutPreviews));
+      return withoutPreviews;
+    }
+  } catch {
+    return updated;
+  }
 }
 
 export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
@@ -49,6 +119,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     outfitTheme,
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
     makehumanIds: isSafeStringArray(obj.makehumanIds) ? obj.makehumanIds : [],
+    previewImageUrl: isSafeOutfitPreviewUrl(obj.previewImageUrl) ? obj.previewImageUrl : null,
   };
 }
 
@@ -69,7 +140,11 @@ export function loadSavedOutfits(storage?: Pick<Storage, "getItem">): SavedOutfi
 }
 
 export function saveOutfitPreset(
-  preset: Omit<SavedOutfitPreset, "id" | "savedAtMs"> & { id?: string; savedAtMs?: number },
+  preset: Omit<SavedOutfitPreset, "id" | "savedAtMs" | "previewImageUrl"> & {
+    id?: string;
+    savedAtMs?: number;
+    previewImageUrl?: string | null;
+  },
   storage?: Pick<Storage, "getItem" | "setItem">,
 ): SavedOutfitPreset[] {
   const existing = loadSavedOutfits(storage);
@@ -83,15 +158,24 @@ export function saveOutfitPreset(
     outfitTheme: preset.outfitTheme,
     accessories: [...new Set(preset.accessories)],
     makehumanIds: [...new Set(preset.makehumanIds)],
+    previewImageUrl: isSafeOutfitPreviewUrl(preset.previewImageUrl) ? preset.previewImageUrl : null,
   };
   const updated = [nextItem, ...existing.filter((item) => item.id !== nextItem.id)].slice(0, 32);
-  try {
-    const store = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
-    store?.setItem(STORAGE_KEY, JSON.stringify(updated));
-  } catch {
-    // Graceful degradation if storage quota is full
-  }
-  return updated;
+  return persistOutfits(updated, storage);
+}
+
+export function updateOutfitPresetPreview(
+  id: string,
+  previewImageUrl: string | null,
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): SavedOutfitPreset[] {
+  const safeUrl = previewImageUrl !== null && isSafeOutfitPreviewUrl(previewImageUrl)
+    ? previewImageUrl
+    : null;
+  const updated = loadSavedOutfits(storage).map((preset) =>
+    preset.id === id ? { ...preset, previewImageUrl: safeUrl } : preset,
+  );
+  return persistOutfits(updated, storage);
 }
 
 export function deleteOutfitPreset(

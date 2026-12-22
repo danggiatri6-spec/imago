@@ -245,6 +245,7 @@ import {
   FavoritesAndSearchPanel,
   type SocialPanelTab,
 } from "./social/FavoritesAndSearchPanel";
+import { makeOutfitPreviewDataUrl } from "./social/outfitPresetsStore";
 import {
   canTeleportToChatroom,
   type ChatroomAccessPolicy,
@@ -8461,6 +8462,9 @@ export function ViewerRuntime({
               setEquippedMakehumanIds(preset.makehumanIds);
               setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
             }}
+            onCaptureOutfitPreview={() =>
+              isMobileTouch ? null : makeOutfitPreviewDataUrl(rendererRef.current?.domElement)
+            }
             onApplyBody={handleApplyFavoriteBody}
             onApplyClothing={handleApplyFavoriteClothing}
             onRezObject={handleRezObject}
