@@ -8393,6 +8393,7 @@ export function ViewerRuntime({
             baseOutfitEquipped={baseOutfitEquipped}
             equippedAccessories={accessories}
             equippedMakehumanIds={equippedMakehumanIds}
+            equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             nativeWearables={nativeWearables}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleBaseOutfit={handleToggleBaseOutfit}
@@ -8425,6 +8426,7 @@ export function ViewerRuntime({
                 setOutfitTheme(preset.outfitTheme);
                 setAccessories(preset.accessories);
                 setEquippedMakehumanIds(preset.makehumanIds);
+                setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
                 setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
               } catch (error) {
                 setInteractionNotice(error instanceof Error ? `穿搭加载失败：${error.message}` : "穿搭加载失败。");
