@@ -8433,6 +8433,8 @@ export function ViewerRuntime({
             onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
              equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
              onTogglePlatformAccessoryAsset={handleTogglePlatformAccessoryAsset}
+             platformAccessoryTransforms={platformAccessoryTransforms}
+             onChangePlatformAccessoryTransform={handleChangePlatformAccessoryTransform}
             mirrorMode={mirrorMode}
             onToggleMirror={() => setMirrorMode((m) => (m === "off" ? "high" : "off"))}
             studioLighting={studioLighting}
