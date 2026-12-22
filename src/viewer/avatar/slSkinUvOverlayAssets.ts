@@ -124,3 +124,16 @@ export async function uploadSlSkinUvOverlayAsset(assetId: string): Promise<strin
   }
   return payload.id;
 }
+
+
+/** Deletes an overlay created by the current cloud-save attempt. */
+export async function deleteSlSkinUvOverlayAsset(assetId: string): Promise<void> {
+  if (!assetId.startsWith("cloud-uv-")) return;
+  const response = await fetch(apiBase() + "/api/skin-uv-overlays/" + encodeURIComponent(assetId), {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`UV Overlay 云端清理失败（HTTP ${response.status}）。`);
+  }
+}
