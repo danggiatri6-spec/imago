@@ -19,6 +19,7 @@ export type FirestormSystemFolderKey =
   | "clothing"
   | "currentoutfit"
   | "favorites"
+  | "gestures"
   | "landmarks"
   | "lostandfound"
   | "myoutfits"
@@ -51,6 +52,7 @@ export const FIRESTORM_SYSTEM_FOLDERS: readonly FirestormSystemFolderSpec[] = [
   { key: "clothing", label: "Clothing", labelZh: "服装", icon: "👕", sortOrder: 40 },
   { key: "currentoutfit", label: "Current Outfit", labelZh: "当前穿搭", icon: "✨", sortOrder: 50 },
   { key: "favorites", label: "Favorites", labelZh: "收藏夹", icon: "★", sortOrder: 60 },
+  { key: "gestures", label: "Gestures", labelZh: "手势", icon: "🙌", sortOrder: 70 },
   { key: "landmarks", label: "Landmarks", labelZh: "地标", icon: "📍", sortOrder: 80 },
   { key: "lostandfound", label: "Lost And Found", labelZh: "失物招领", icon: "📦", sortOrder: 90 },
   { key: "myoutfits", label: "My Outfits", labelZh: "我的套装", icon: "👗", sortOrder: 110 },
@@ -75,7 +77,11 @@ export type FirestormItemKind =
   | "texture"
   | "script"
   | "notecard"
-  | "material";
+  | "material"
+  | "animation"
+  | "gesture"
+  | "sound"
+  | "snapshot";
 
 export interface FirestormInventoryItem {
   id: string;
@@ -142,7 +148,7 @@ export function mapCloudFolderKeyToSystem(folderKey?: string): FirestormSystemFo
       return "sounds";
     case "gestures":
     case "gesture":
-      return "animations";
+      return "gestures";
     case "snapshots":
     case "photo-album":
       return "snapshots";
@@ -179,7 +185,7 @@ export function mapCloudAssetTypeToSystemFolder(item: UnifiedInventoryRecord): F
     case "material": return "textures";
     case "animation": return "animations";
     case "sound": return "sounds";
-    case "gesture": return "animations";
+    case "gesture": return "gestures";
     case "snapshot": return "snapshots";
     default:
       return "lostandfound";
@@ -224,7 +230,9 @@ export function classifyReceivedProductFolder(
   if (has("object", "objects", "inrealm-decor", "decor", "prim", "mesh")) return "objects";
   if (has("landmark", "landmarks")) return "landmarks";
   if (has("texture", "textures", "image", "material", "materials")) return "textures";
-  if (has("animation", "animations", "gesture", "gestures")) return "animations";
+  if (has("gesture", "gestures") && has("animation", "animations")) return "inbox";
+  if (has("gesture", "gestures")) return "gestures";
+  if (has("animation", "animations")) return "animations";
   if (has("script", "object-script")) return "scripts";
   if (has("notecard", "object-notecard")) return "notecards";
   return "inbox";
@@ -488,9 +496,17 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
                       ? "texture"
                       : ci.assetType === "material"
                         ? "texture"
-                        : ci.assetType === "object" || ci.assetType === "inrealm-decor"
-                          ? "object"
-                          : "object";
+                        : ci.assetType === "animation"
+                          ? "animation"
+                          : ci.assetType === "gesture"
+                            ? "gesture"
+                            : ci.assetType === "sound"
+                              ? "sound"
+                              : ci.assetType === "snapshot"
+                                ? "snapshot"
+                                : ci.assetType === "object"
+                                  ? "object"
+                                  : "object";
     const icon =
       ci.isTrashed
         ? "🗑️"
@@ -510,9 +526,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
                       ? "📍"
                       : ci.assetType === "texture" || ci.assetType === "material"
                         ? "🖼️"
-                        : ci.assetType === "material"
-                          ? "🧱"
-                          : ci.assetType === "animation"
+                        : ci.assetType === "animation"
                             ? "🎬"
                             : ci.assetType === "sound"
                               ? "🔊"
