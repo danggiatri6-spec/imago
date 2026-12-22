@@ -1024,6 +1024,46 @@ export function UnifiedInventoryTreePanel({
                       >
                         {isZh ? "穿戴" : "Wear"}
                       </button>
+                      {!preset.id.startsWith("outfit-") && (
+                        <>
+                          <button
+                            type="button"
+                            style={FS_BTN}
+                            onClick={() => {
+                              const nextName = window.prompt(isZh ? "穿搭新名称" : "New outfit name", preset.name)?.trim();
+                              if (!nextName || nextName === preset.name) return;
+                              void saveCloudOutfit({ ...preset, name: nextName }).then((saved) => {
+                                setSavedOutfits((current) => current.map((item) => item.id === preset.id ? saved : item));
+                                setOutfitNotice(isZh ? "穿搭名称已更新。" : "Outfit renamed.");
+                              }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Rename failed."));
+                            }}
+                          >
+                            {isZh ? "改名" : "Rename"}
+                          </button>
+                          <button
+                            type="button"
+                            style={FS_BTN}
+                            onClick={() => {
+                              const updated = {
+                                ...preset,
+                                vrmUrl: activeAvatarAssetId ? null : activeVrmUrl,
+                                avatarAssetId: activeAvatarAssetId ?? null,
+                                baseOutfitEquipped,
+                                outfitTheme: activeOutfitTheme,
+                                accessories: equippedAccessories,
+                                makehumanIds: equippedMakehumanIds,
+                                thumbnailDataUrl: captureOutfitThumbnail(),
+                              };
+                              void saveCloudOutfit(updated).then((saved) => {
+                                setSavedOutfits((current) => current.map((item) => item.id === preset.id ? saved : item));
+                                setOutfitNotice(isZh ? "当前外观已覆盖该穿搭。" : "Current look overwrote this outfit.");
+                              }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Overwrite failed."));
+                            }}
+                          >
+                            {isZh ? "覆盖" : "Overwrite"}
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         style={FS_BTN}
