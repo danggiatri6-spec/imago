@@ -1188,7 +1188,7 @@ export function UnifiedInventoryTreePanel({
               boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
             }}
           >
-            <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} onClick={() => { setCreatingFolder(true); setOpenMenu(null); }}>
+            <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} onClick={() => { if (selectedFolderNode?.isDefault) setSelectedFolderNode(null); setCreatingFolder(true); setOpenMenu(null); }}>
               📁 {isZh ? "新建文件夹" : "New Folder"}
             </button>
             <div style={{ display: "flex", gap: 4, alignItems: "center", padding: "3px 4px" }}>
