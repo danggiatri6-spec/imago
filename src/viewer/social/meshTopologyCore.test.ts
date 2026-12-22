@@ -160,12 +160,15 @@ describe("weldMeshVertices", () => {
 
   it("preserves UV seams rather than merging vertices with different UVs", () => {
     const result = weldMeshVertices({
-      positions: [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0],
-      uvs: [0, 0, 1, 0, 0, 1, 0.5, 0.5],
+      positions: [
+        0, 0, 0, 1, 0, 0, 0, 0, 1,
+        0, 0, 0, 1, 0, 0, 0, 0, 1,
+      ],
+      uvs: [0, 0, 1, 0, 0, 1, 0.5, 0.5, 1, 0, 0, 1],
     });
     expect(result?.positions).toHaveLength(12);
     expect(result?.uvs).toHaveLength(8);
-    expect(result?.weldedCount).toBe(0);
+    expect(result?.weldedCount).toBe(2);
   });
 
   it("rejects invalid tolerance, malformed indices and fully collapsed geometry", () => {
