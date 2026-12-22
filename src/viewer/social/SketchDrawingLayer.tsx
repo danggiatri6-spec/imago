@@ -7,8 +7,9 @@ import { snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketc
 interface SketchDrawingLayerProps {
   active: boolean;
   planeY: number;
-  shape: "rectangle" | "circle";
+  shape: "rectangle" | "circle" | "polygon";
   onComplete: (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => void;
+  onPolygonComplete?: (points: SketchPoint2[]) => void;
   onCancel?: () => void;
   snapPoints?: SketchPoint2[];
 }
@@ -18,6 +19,7 @@ export function SketchDrawingLayer({
   planeY,
   shape,
   onComplete,
+  onPolygonComplete,
   onCancel,
   snapPoints = [],
 }: SketchDrawingLayerProps) {
@@ -25,6 +27,9 @@ export function SketchDrawingLayer({
   const [start, setStart] = useState<SketchPoint2 | null>(null);
   const [current, setCurrent] = useState<SketchPoint2 | null>(null);
   const [snapKind, setSnapKind] = useState<SketchSnapKind>("grid");
+  const [polygonPoints, setPolygonPoints] = useState<SketchPoint2[]>([]);
+  const [polygonCursor, setPolygonCursor] = useState<SketchPoint2 | null>(null);
+  const polygonPointsRef = useRef<SketchPoint2[]>([]);
   const startRef = useRef<SketchPoint2 | null>(null);
   const currentRef = useRef<SketchPoint2 | null>(null);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
@@ -36,7 +41,7 @@ export function SketchDrawingLayer({
   const hit = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
-    if (!active) {
+    if (!active || shape === "polygon") {
       startRef.current = null;
       currentRef.current = null;
       setStart(null);
@@ -142,6 +147,115 @@ export function SketchDrawingLayer({
     };
   }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster, shape, snapPoints]);
 
+
+  useEffect(() => {
+    if (!active || shape !== "polygon") {
+      polygonPointsRef.current = [];
+      setPolygonPoints([]);
+      setPolygonCursor(null);
+      return;
+    }
+    const canvas = gl.domElement;
+    const pointFromEvent = (event: PointerEvent): SketchPoint2 | null => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const intersection = raycaster.ray.intersectPlane(drawPlane, hit);
+      return intersection ? { x: intersection.x, z: intersection.z } : null;
+    };
+    const snap = (point: SketchPoint2) => snapSketchPoint(point, {
+      tolerance: 0.18, gridSize: 0.25, vertices: snapPoints,
+    }).point;
+    const finish = () => {
+      const points = polygonPointsRef.current;
+      if (points.length < 3) return;
+      onPolygonComplete?.(points.map(point => ({ ...point })));
+      polygonPointsRef.current = [];
+      setPolygonPoints([]);
+      setPolygonCursor(null);
+    };
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      const raw = pointFromEvent(event);
+      if (!raw) return;
+      const point = snap(raw);
+      const points = polygonPointsRef.current;
+      if (points.length >= 3 && Math.hypot(point.x - points[0]!.x, point.z - points[0]!.z) <= 0.3) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        finish();
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const next = [...points, point];
+      polygonPointsRef.current = next;
+      setPolygonPoints(next);
+      setPolygonCursor(point);
+    };
+    const onMove = (event: PointerEvent) => {
+      if (polygonPointsRef.current.length === 0) return;
+      const raw = pointFromEvent(event);
+      if (raw) setPolygonCursor(snap(raw));
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finish();
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        const next = polygonPointsRef.current.slice(0, -1);
+        polygonPointsRef.current = next;
+        setPolygonPoints(next);
+      } else if (event.key === "Escape") {
+        polygonPointsRef.current = [];
+        setPolygonPoints([]);
+        setPolygonCursor(null);
+        onCancel?.();
+      }
+    };
+    canvas.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      canvas.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [active, shape, gl, pointer, raycaster, camera, drawPlane, hit, snapPoints, onPolygonComplete, onCancel]);
+
+  if (active && shape === "polygon") {
+    const visiblePoints = polygonCursor && polygonPoints.length > 0
+      ? [...polygonPoints, polygonCursor]
+      : polygonPoints;
+    const vertices = visiblePoints.map(point => new THREE.Vector3(point.x, planeY + 0.035, point.z));
+    const lineGeometry = new THREE.BufferGeometry().setFromPoints(vertices);
+    return (
+      <group>
+        {visiblePoints.length > 1 && (
+          <line geometry={lineGeometry}>
+            <lineBasicMaterial color="#38bdf8" depthTest={false} />
+          </line>
+        )}
+        {polygonPoints.map((point, index) => (
+          <mesh key={index} position={[point.x, planeY + 0.04, point.z]}>
+            <sphereGeometry args={[0.07, 8, 8]} />
+            <meshBasicMaterial color="#38bdf8" depthTest={false} />
+          </mesh>
+        ))}
+        {polygonPoints.length > 0 && (
+          <Html position={[polygonPoints[0]!.x, planeY + 0.2, polygonPoints[0]!.z]} center
+            style={{ pointerEvents: "none", whiteSpace: "nowrap" }}>
+            <div style={{ padding: "4px 7px", borderRadius: 4, background: "rgba(10, 20, 34, 0.9)", border: "1px solid #38bdf8", color: "#e0f2fe", fontSize: 11 }}>
+              多边形：{polygonPoints.length} 个顶点 · 点击添加 · Enter / 点击起点闭合 · Backspace 撤销
+            </div>
+          </Html>
+        )}
+      </group>
+    );
+  }
   if (!active || !start || !current) return null;
   const radius = Math.hypot(current.x - start.x, current.z - start.z);
   const width = shape === "circle" ? radius * 2 : Math.abs(current.x - start.x);
