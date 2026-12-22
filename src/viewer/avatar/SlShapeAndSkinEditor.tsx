@@ -557,6 +557,23 @@ export function applyPlatformSlShapeAsset(raw: unknown): SlShapeParams {
   return next;
 }
 
+/** Apply the compact SL Skin visual-parameter snapshot while preserving texture maps already present on this device. */
+export function applyPlatformSlSkinParams(raw: unknown): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const source = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS };
+  for (const key of Object.keys(DEFAULT_SL_SKIN_PARAMS) as Array<keyof SlSkinParams>) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) params[key] = Math.max(0, Math.min(100, value));
+  }
+  const next: SlSkinSlots = { ...current, params };
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
 /** Apply one catalog texture to a selected SL skin zone using the native Skin editor pipeline. */
 export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string): SlSkinSlots {
   const current = loadSavedSlSkin();
