@@ -45,10 +45,10 @@ describe("customSimsStore", () => {
     expect(initial).toEqual([]);
 
     const sim1 = createCustomSim({
-      title: "蓬莱二号 Sim",
+      title: "测试海岛 Sim",
       sizeMeters: 512,
       terrainPreset: "island",
-      scenePreset: "ponlai",
+      scenePreset: "default",
       createdByUserId: "admin-1",
       createdByName: "RootAdmin",
     });
@@ -65,7 +65,7 @@ describe("customSimsStore", () => {
     expect(sim2.spaceTier).toBe("sandbox");
 
     const all = loadCustomSims();
-    expect(all.map((s) => s.title)).toContain("蓬莱二号 Sim");
+    expect(all.map((s) => s.title)).toContain("测试海岛 Sim");
     expect(all.map((s) => s.title)).toContain("翡翠沙盒 Sim");
 
     const remaining = deleteCustomSim(sim1.id);
