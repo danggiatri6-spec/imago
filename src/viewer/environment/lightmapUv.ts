@@ -28,6 +28,38 @@ type FaceRecord = {
 
 const POSITION_EPSILON = 1e-5;
 
+/**
+ * Keeps conservative, opaque static candidates for baked hard-shadow rays.
+ * Avatar and remote-peer hierarchies are runtime-driven and must not be
+ * permanently captured into a scene lightmap. Transparent/transmissive meshes
+ * are also excluded because this baker does not implement transparent shadows.
+ */
+export function filterLightmapOccluders(objects: THREE.Object3D[]): THREE.Object3D[] {
+  return objects.filter((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.visible) return false;
+
+    let ancestor: THREE.Object3D | null = mesh;
+    while (ancestor) {
+      if (!ancestor.visible || ancestor.userData.isAvatar === true || ancestor.name === "RemotePeersLayer") {
+        return false;
+      }
+      ancestor = ancestor.parent;
+    }
+
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (materials.length === 0) return false;
+    // Keep a multi-material mesh if at least one slot can cast an opaque shadow.
+    return materials.some((material) => {
+      if (!material) return false;
+      const candidate = material as THREE.Material & { transmission?: number };
+      return !candidate.transparent
+        && candidate.opacity >= 0.99
+        && !(typeof candidate.transmission === "number" && candidate.transmission > 0);
+    });
+  });
+}
+
 function positionKey(point: THREE.Vector3): string {
   return `${Math.round(point.x / POSITION_EPSILON)},${Math.round(point.y / POSITION_EPSILON)},${Math.round(point.z / POSITION_EPSILON)}`;
 }
