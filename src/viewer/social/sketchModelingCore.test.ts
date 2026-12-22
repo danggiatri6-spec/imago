@@ -58,4 +58,44 @@ describe("sketchModelingCore", () => {
     expect(geometry.boundingBox?.min.y).toBe(1);
     expect(geometry.boundingBox?.max.y).toBe(3);
   });
+  it.each([2, -2])("keeps every face normal outward for push/pull height %s", (height) => {
+    geometry = pushPullProfile(createRectangleProfile("normal-check", { x: -2, z: -1 }, { x: 2, z: 1 }), height, 0);
+    const positions = geometry.getAttribute("position");
+    const normals = geometry.getAttribute("normal");
+    const lowerY = Math.min(0, height);
+    const upperY = Math.max(0, height);
+    for (let i = 0; i < positions.count; i += 3) {
+      const ax = positions.getX(i), ay = positions.getY(i), az = positions.getZ(i);
+      const bx = positions.getX(i + 1), by = positions.getY(i + 1), bz = positions.getZ(i + 1);
+      const cx = positions.getX(i + 2), cy = positions.getY(i + 2), cz = positions.getZ(i + 2);
+      const ab = { x: bx - ax, y: by - ay, z: bz - az };
+      const ac = { x: cx - ax, y: cy - ay, z: cz - az };
+      const faceNormal = {
+        x: ab.y * ac.z - ab.z * ac.y,
+        y: ab.z * ac.x - ab.x * ac.z,
+        z: ab.x * ac.y - ab.y * ac.x,
+      };
+      const center = { x: (ax + bx + cx) / 3, y: (ay + by + cy) / 3, z: (az + bz + cz) / 3 };
+      const expected = Math.abs(center.y - lowerY) < 1e-5
+        ? { x: 0, y: -1, z: 0 }
+        : Math.abs(center.y - upperY) < 1e-5
+          ? { x: 0, y: 1, z: 0 }
+          : { x: center.x, y: 0, z: center.z };
+      expect(faceNormal.x * expected.x + faceNormal.y * expected.y + faceNormal.z * expected.z).toBeGreaterThan(0);
+      expect(Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i))).toBeCloseTo(1);
+    }
+  });
+
+  it("uses wall-local UVs for side faces", () => {
+    geometry = pushPullProfile(createRectangleProfile("uv-check", { x: 0, z: 0 }, { x: 4, z: 3 }), 2, 0);
+    const uv = geometry.getAttribute("uv");
+    const position = geometry.getAttribute("position");
+    const sideUvs: Array<[number, number]> = [];
+    for (let i = 0; i < position.count; i += 1) {
+      sideUvs.push([uv.getX(i), uv.getY(i)]);
+    }
+    expect(Math.max(...sideUvs.map(([u]) => u))).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...sideUvs.map(([, v]) => v))).toBe(2);
+  });
+
 });
