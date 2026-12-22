@@ -192,7 +192,8 @@ describe("extrudeMeshCoplanarRegion", () => {
     expect(result?.positions).toHaveLength(24);
     expect(result?.indices).toHaveLength(36);
     expect(result?.uvs).toHaveLength(16);
-    expect(result?.positions.slice(12)).toEqual([0, -0.5, 0, 1, -0.5, 0, 1, -0.5, 1, 0, -0.5, 1]);
+    // Top vertices follow the region's deterministic first-seen triangle traversal order.
+    expect(result?.positions.slice(12)).toEqual([0, -0.5, 0, 1, -0.5, 0, 0, -0.5, 1, 1, -0.5, 1]);
   });
 
   it("does not include adjacent non-coplanar triangles and rejects invalid inputs", () => {
