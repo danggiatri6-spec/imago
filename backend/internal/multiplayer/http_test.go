@@ -61,7 +61,8 @@ func TestTokenBucketEnforcesBurstAndRefills(t *testing.T) {
 	if limiter.allow(now.Add(500*time.Millisecond)) {
 		t.Fatal("bucket should be empty after consuming refilled token")
 	}
-}\n
+}
+
 func TestSSEWireFormatUsesEventDelimiters(t *testing.T) {
 	var data bytes.Buffer
 	if err := writeSSEData(&data, []byte(`{"roomId":"town"}`)); err != nil {
