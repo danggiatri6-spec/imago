@@ -105,6 +105,11 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:10}}>
         <label style={{fontSize:12}}>身体 / UV 兼容性 JSON<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={compatibility} onChange={e=>setCompatibility(e.target.value)}/></label>
         <label style={{fontSize:12}}>额外元数据 JSON（Texture 可填写 slTextureUuid；Welcome Pack 请设置 welcomePack: true）<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={metadata} onChange={e=>setMetadata(e.target.value)}/></label>
+        {type==="avatar"&&<div style={{fontSize:11,color:"#93c5fd",lineHeight:1.6,marginTop:6}}>
+          多资产 Welcome Pack：先上传并发布所引用的 Shape、Skin、SL Bento Clothing、Accessory、Texture，再上传 Avatar。将 metadata.welcomePack 设置为版本 1 清单；所有 ID 必须是已发布资产 UUID。
+          <pre style={{whiteSpace:"pre-wrap",wordBreak:"break-word",background:"rgba(2,6,23,.7)",padding:9,borderRadius:7,color:"#cbd5e1"}}>{'{"welcomePack":{"version":1,"shapeAssetId":"UUID","skinAssetId":"UUID","clothingAssetIds":["UUID"],"accessoryAssetIds":["UUID"],"textureAssetIds":{"head":"UUID","upper":"UUID","lower":"UUID"}}}'}</pre>
+          Shape、Skin 和 Texture 分区均可省略；Clothing 仅接受通过 SL Bento 直接匹配的已发布资产。
+        </div>}
         {type==="texture"&&<p style={{fontSize:11,color:"#93c5fd",margin:"-4px 0 0"}}>若该图片对应 SL wearable 的纹理 UUID，请在 JSON 元数据中设置 slTextureUuid 字段，值必须与 wearable 文件中的 UUID 完全一致。</p>}
       </div>
       <button type="button" className="primary" disabled={busy||rigInspecting||!file||!name.trim()||(type==="clothing"&&(!rigReport||rigReport.match==="not-rigged"))} style={{marginTop:12}} onClick={()=>void upload()}>{busy?"处理中…":"上传为草稿"}</button>
