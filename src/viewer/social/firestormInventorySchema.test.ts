@@ -118,7 +118,9 @@ describe("firestormInventorySchema", () => {
 
     expect(objectsFolder?.items.map((i) => i.name)).toEqual(["Sakura Tree", "Wooden Crate"]);
     expect(bodyPartsFolder?.items.some((i) => i.name === "Base Female Avatar")).toBe(true);
-    expect(bodyPartsFolder?.items.some((i) => i.name === "Default Avatar Shape")).toBe(true);
+    expect(bodyPartsFolder?.items).toHaveLength(0);
+    expect(bodyPartsFolder?.children.find((c) => c.name === "Shapes")?.items.some((i) => i.name === "Default Avatar Shape")).toBe(true);
+    expect(bodyPartsFolder?.children.find((c) => c.name === "Skins")?.items.some((i) => i.name === "Default Avatar Skin")).toBe(true);
     expect(scriptsFolder?.items.map((i) => i.name)).toEqual(["Door Opener"]);
     expect(customFolder?.name).toBe("My Builds");
     expect(built.wornItems.some((i) => i.name === "Base Female Avatar")).toBe(true);
