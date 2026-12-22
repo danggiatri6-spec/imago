@@ -54,22 +54,22 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   const uploadedIds = new Map<string, Promise<string>>();
   const newlyUploadedIds = new Set<string>();
   try {
-    const cloudSkinUvOverlays = Object.fromEntries(await Promise.all(
-      Object.entries(preset.skinUvOverlays ?? {}).map(async ([zone, layers]) => [
-        zone,
-        await Promise.all((layers ?? []).map(async (layer) => {
-          let uploadPromise = uploadedIds.get(layer.assetId);
-          if (!uploadPromise) {
-            uploadPromise = uploadSlSkinUvOverlayAsset(layer.assetId);
-            uploadedIds.set(layer.assetId, uploadPromise);
-          }
-          const cloudId = await uploadPromise;
-          if (layer.assetId.startsWith("local-uv-")) newlyUploadedIds.add(cloudId);
-          const { url: _ephemeralUrl, ...stableLayer } = layer;
-          return { ...stableLayer, assetId: cloudId };
-        })),
-      ]),
-    ));
+    const cloudSkinUvOverlays: Record<string, Array<Record<string, unknown>>> = {};
+    for (const [zone, layers] of Object.entries(preset.skinUvOverlays ?? {})) {
+      const convertedLayers: Array<Record<string, unknown>> = [];
+      for (const layer of layers ?? []) {
+        let uploadPromise = uploadedIds.get(layer.assetId);
+        if (!uploadPromise) {
+          uploadPromise = uploadSlSkinUvOverlayAsset(layer.assetId);
+          uploadedIds.set(layer.assetId, uploadPromise);
+        }
+        const cloudId = await uploadPromise;
+        if (layer.assetId.startsWith("local-uv-")) newlyUploadedIds.add(cloudId);
+        const { url: _ephemeralUrl, ...stableLayer } = layer;
+        convertedLayers.push({ ...stableLayer, assetId: cloudId });
+      }
+      if (convertedLayers.length) cloudSkinUvOverlays[zone] = convertedLayers;
+    }
     const cloudManifest = {
       ...manifest,
       ...(Object.keys(cloudSkinUvOverlays).length > 0 ? { skinUvOverlays: cloudSkinUvOverlays } : {}),
