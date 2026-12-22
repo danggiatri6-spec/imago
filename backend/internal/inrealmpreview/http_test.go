@@ -8,8 +8,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -121,6 +121,13 @@ func TestSourceIPTrustsCloudflareHeaderOnlyWhenExplicitlyEnabled(t *testing.T) {
 	req.Header.Set("CF-Connecting-IP", "198.51.100.24, 203.0.113.99")
 	if got := sourceIP(req, nil, true); got != "10.0.0.10" {
 		t.Fatalf("invalid multi-address CF-Connecting-IP returned %q, want direct peer", got)
+	}
+
+	req.Header.Del("CF-Connecting-IP")
+	req.Header.Add("CF-Connecting-IP", "198.51.100.24")
+	req.Header.Add("CF-Connecting-IP", "203.0.113.99")
+	if got := sourceIP(req, nil, true); got != "10.0.0.10" {
+		t.Fatalf("duplicate CF-Connecting-IP headers returned %q, want direct peer", got)
 	}
 }
 
