@@ -96,8 +96,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("invalid IMAGO_TRUSTED_PROXY_CIDRS: %v", err)
 	}
-	if len(trustedProxyCIDRs) == 0 && strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true") {
-		log.Printf("WARN: IMAGO_TRUSTED_PROXY_CIDRS is empty; preview rate limiting uses the direct TCP peer address. Configure the actual trusted ingress proxy CIDRs if requests arrive through a reverse proxy.")
+	trustCloudflareClientIP, err := strconv.ParseBool(env("IMAGO_TRUST_CF_CONNECTING_IP", "false"))
+	if err != nil {
+		log.Fatal("IMAGO_TRUST_CF_CONNECTING_IP must be true or false")
+	}
+	isRender := strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true")
+	if isRender && !trustCloudflareClientIP && len(trustedProxyCIDRs) == 0 {
+		log.Printf("WARN: preview rate limiting uses the direct TCP peer address. For public Render ingress, set IMAGO_TRUST_CF_CONNECTING_IP=true only if this API is not reachable by untrusted private-network callers; otherwise configure verified IMAGO_TRUSTED_PROXY_CIDRS.")
+	}
+	if isRender && trustCloudflareClientIP {
+		log.Printf("INFO: preview rate limiting trusts CF-Connecting-IP; ensure this API is reached only through Render's public Cloudflare ingress, not by untrusted private-network callers.")
 	}
 	viewerSecret := strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))
 	requireSLNonce := !strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_INREALM_REQUIRE_SL_NONCE")), "false")
@@ -120,6 +128,7 @@ func main() {
 		MaxActiveSessionsPerSpace: envInt("IMAGO_INREALM_PREVIEW_MAX_ACTIVE", 200),
 		RateLimitPerMinute:        envInt("IMAGO_INREALM_PREVIEW_RATE_PER_MINUTE", 30),
 		TrustedProxyCIDRs:          trustedProxyCIDRs,
+		TrustCloudflareClientIP:    trustCloudflareClientIP,
 	}
 	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require)
 	inrealmDecorHandler := &inrealmdecor.Handler{
