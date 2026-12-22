@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   formatGlbFileSize,
   stripMeshExtension,
@@ -100,6 +100,10 @@ export function CreatorMenuPanel({
   const [regionEstateOpen, setRegionEstateOpen] = useState(false);
   const [bakingLightmap, setBakingLightmap] = useState(false);
   const [bakeStatus, setBakeStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) onCancelBake?.();
+  }, [open, onCancelBake]);
 
   if (!open) return null;
 
