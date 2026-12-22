@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
+import { SL_PRIM_CATALOG } from "./favoritesAndSearch";
 
 function bounds(geometry: THREE.BufferGeometry) {
   geometry.computeBoundingBox();
@@ -31,7 +32,13 @@ describe("buildSculptGridIndices", () => {
 });
 
 describe("buildParametricPrimGeometry", () => {
-  it("builds all supported primitive presets with finite vertices", () => {
+  it("does not expose legacy Tree and Grass placeholders as creatable Prim types", () => {
+    const creatableShapes = SL_PRIM_CATALOG.map((entry) => entry.shape);
+    expect(creatableShapes).not.toContain("tree");
+    expect(creatableShapes).not.toContain("grass");
+  });
+
+  it("builds all supported and legacy compatibility shapes with finite vertices", () => {
     const shapes = [
       "box", "cylinder", "sphere", "torus", "cone", "prism",
       "pyramid", "tetrahedron", "hemi-sphere", "hemi-cylinder",
