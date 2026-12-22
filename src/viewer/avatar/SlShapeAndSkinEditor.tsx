@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
-import { moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
+import { moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvFeature, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 import { resolveSlSkinUvOverlayUrl, storeSlSkinUvOverlayFile } from "./slSkinUvOverlayAssets";
 
 function localizeFirestormLabel(label: string): string {
@@ -1816,6 +1816,23 @@ export function SlSkinEditorPanel() {
                   <span style={{ textAlign: "right" }}>{Math.round((layer.opacity ?? 1) * 100)}%</span>
                 </label>
                 <label style={{ display: "grid", gridTemplateColumns: "58px 1fr", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
+                  <span>UV1 区域</span>
+                  <select value={layer.feature ?? "full"} onChange={(e) => {
+                    const value = e.target.value;
+                    updateOverlayLayer(activeZone, { ...layer, feature: value === "full" ? undefined : value as SlSkinUvFeature, uvRect: undefined });
+                  }} style={{ fontSize: 10, padding: 4, borderRadius: 4, background: "#dcdcd6", color: "#111110" }}>
+                    <option value="full">完整图集</option>
+                    <option value="lips">嘴唇</option>
+                    <option value="eyeliner">眼线</option>
+                    <option value="eyeshadow">眼影</option>
+                    <option value="blush">腮红</option>
+                    <option value="freckles">雀斑</option>
+                    <option value="nails">指甲</option>
+                    <option value="body-detail">身体细节</option>
+                    <option value="custom">自定义区域</option>
+                  </select>
+                </label>
+                <label style={{ display: "grid", gridTemplateColumns: "58px 1fr", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
                   <span>Blend</span>
                   <select value={layer.blendMode ?? "source-over"} onChange={(e) => updateOverlayLayer(activeZone, { ...layer, blendMode: e.target.value as SlSkinUvBlendMode })} style={{ fontSize: 10, padding: 4, borderRadius: 4, background: "#dcdcd6", color: "#111110" }}>
                     <option value="source-over">Normal</option>
@@ -1829,7 +1846,7 @@ export function SlSkinEditorPanel() {
               </div>
             ))}
             {(skin.uvOverlays?.[activeZone] ?? []).length === 0 && <span style={{ fontSize: 10, color: "#94a3b8" }}>尚无 Overlay。请上传与当前 {activeZone.toUpperCase()} Skin UV 图集尺寸一致的透明 PNG / WebP。</span>}
-            <div style={{ fontSize: 9, color: "#fbbf24", lineHeight: 1.4 }}>当前图层保存在本机 Skin 数据中；还未上传至云端资产库。请使用与当前身体区域相同 UV 布局、方向和尺寸的透明图集。</div>
+            <div style={{ fontSize: 9, color: "#fbbf24", lineHeight: 1.4 }}>完整图集按 UV1 全区域采样；嘴唇、眼线、眼影等局部图层会放入 4096×4096 标准 UV1 图集的独立 1024×1024 区块。要正确显示局部图层，Avatar GLB 必须提供与标准区块对应的已编辑 UV1；没有 UV1 的旧模型会回退复制 UV0，不会自动拆分 UV 岛。</div>
           </div>
         </div>
 
