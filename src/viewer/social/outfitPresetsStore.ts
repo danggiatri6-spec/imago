@@ -1,5 +1,5 @@
 import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
-import type { SlShapeParams } from "../avatar/SlShapeAndSkinEditor";
+import type { SlShapeParams, SlSkinParams } from "../avatar/SlShapeAndSkinEditor";
 
 export interface SavedOutfitPreset {
   id: string;
@@ -20,6 +20,8 @@ export interface SavedOutfitPreset {
   avatarAssetId?: string | null;
   /** Versioned SL Shape v3 slider snapshot captured with this outfit. */
   shapeParams?: SlShapeParams;
+  /** Compact SL Skin visual-parameter snapshot; texture maps remain external assets. */
+  skinParams?: Partial<SlSkinParams>;
 }
 
 export interface OutfitCompatibilityReport {
@@ -39,6 +41,22 @@ const VALID_THEMES = new Set<string>([
 
 function isSafeStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim().length > 0);
+}
+
+function sanitizeSkinParams(raw: unknown): Partial<SlSkinParams> {
+  const source = raw as Record<string, unknown>;
+  const safe: Record<string, number> = {};
+  const keys: Array<keyof SlSkinParams> = [
+    "pigment", "ruddiness", "rainbowColor", "facialDefinition", "freckles", "wrinkles", "rosyComplexion", "lipPinkness",
+    "lipstick", "lipstickColor", "lipgloss", "blush", "blushColor", "blushOpacity", "innerShadow", "innerShadowColor",
+    "innerShadowOpacity", "outerShadow", "outerShadowColor", "outerShadowOpacity", "eyeliner", "eyelinerColor", "nailPolish",
+    "nailPolishColor", "bodyDefinition", "bodyFreckles", "bodyHair", "skinRoughness", "skinMetallic",
+  ];
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) safe[key] = Math.max(0, Math.min(100, value));
+  }
+  return safe;
 }
 
 function sanitizeShapeParams(raw: unknown): SlShapeParams {
@@ -68,6 +86,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     vrmUrl: typeof obj.vrmUrl === "string" && /^https?:\/\//i.test(obj.vrmUrl.trim()) ? obj.vrmUrl.trim() : null,
     avatarAssetId: typeof obj.avatarAssetId === "string" && obj.avatarAssetId.trim() ? obj.avatarAssetId.trim() : null,
     ...(obj.shapeParams && typeof obj.shapeParams === "object" && !Array.isArray(obj.shapeParams) ? { shapeParams: sanitizeShapeParams(obj.shapeParams) } : {}),
+    ...(obj.skinParams && typeof obj.skinParams === "object" && !Array.isArray(obj.skinParams) ? { skinParams: sanitizeSkinParams(obj.skinParams) } : {}),
     baseOutfitEquipped: Boolean(obj.baseOutfitEquipped),
     outfitTheme,
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
@@ -108,6 +127,7 @@ export function saveOutfitPreset(
     vrmUrl: preset.vrmUrl,
     avatarAssetId: preset.avatarAssetId ?? null,
     ...(preset.shapeParams ? { shapeParams: sanitizeShapeParams(preset.shapeParams) } : {}),
+    ...(preset.skinParams ? { skinParams: sanitizeSkinParams(preset.skinParams) } : {}),
     baseOutfitEquipped: preset.baseOutfitEquipped,
     outfitTheme: preset.outfitTheme,
     accessories: [...new Set(preset.accessories)],
