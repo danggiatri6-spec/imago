@@ -230,7 +230,7 @@ export function ObjectEditPanel({
   const [sketchWidth, setSketchWidth] = useState("4");
   const [sketchDepth, setSketchDepth] = useState("4");
   const [sketchHeight, setSketchHeight] = useState("3");
-  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");
+  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");\n  const [meshVertexDelta, setMeshVertexDelta] = useState<[string, string, string]>(["0", "0", "0"]);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
   // Face-material clipboard is intentionally transient; applied face materials are persisted on the object.
@@ -981,7 +981,17 @@ export function ObjectEditPanel({
                     <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshExtrudeDistance)) || Math.abs(Number(meshExtrudeDistance)) < 0.0001} onClick={() => onExtrudeSelectedFace(Number(meshExtrudeDistance))}>挤出选中面</button>
                   </div>
                 )}
-                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点/边目前仍为选择定位；面模式已支持对 Sketch/SL 可编辑网格执行三角面挤出。GLB 子网格、倒角和开洞仍待实现。切回“物体”恢复普通对象选择。</div>
+                {meshEditMode === "vertex" && onMoveSelectedVertex && (
+                  <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 6 }}>
+                    {(["X", "Y", "Z"] as const).map((axis, index) => (
+                      <label key={axis} style={{ color: "#cbd5e1", fontSize: 9, display: "flex", alignItems: "center", gap: 2 }}>
+                        {axis}<input aria-label={`顶点移动 ${axis}`} type="number" step="0.1" value={meshVertexDelta[index]} onChange={(event) => setMeshVertexDelta((current) => current.map((value, i) => i === index ? event.target.value : value) as [string, string, string])} style={{ ...SL_DARK_INPUT_STYLE, width: 48 }} />
+                      </label>
+                    ))}
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyVertexIndex === null || !item?.slMeshData || !meshVertexDelta.every((value) => Number.isFinite(Number(value)))} onClick={() => onMoveSelectedVertex(meshVertexDelta.map(Number) as [number, number, number])}>移动顶点</button>
+                  </div>
+                )}
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持三角面挤出。边仍为选择定位；GLB 子网格、倒角和开洞仍待实现。切回“物体”恢复普通对象选择。</div>
               </div>
             )}
             {onCreateSketchPrism && (

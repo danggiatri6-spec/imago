@@ -4,7 +4,7 @@ import {
   findNearestTriangleEdge,
   findNearestTriangleVertex,
   getMeshTriangleTopology,
-  extrudeMeshTriangle,
+  extrudeMeshTriangle,\n  moveMeshVertex,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -89,5 +89,29 @@ describe("extrudeMeshTriangle", () => {
     expect(extrudeMeshTriangle(data, 1, 0.5)).toBeNull();
     expect(extrudeMeshTriangle(data, 0, 0)).toBeNull();
     expect(extrudeMeshTriangle({ positions: [0, 0, 0, 1, 0, 0, 2, 0, 0] }, 0, 1)).toBeNull();
+  });
+});
+
+
+describe("moveMeshVertex", () => {
+  it("moves one indexed vertex in local space and preserves indices and UVs", () => {
+    const result = moveMeshVertex({
+      positions: [0, 0, 0, 1, 0, 0, 0, 0, 1],
+      indices: [0, 1, 2],
+      uvs: [0, 0, 1, 0, 0, 1],
+      normals: [0, 1, 0, 0, 1, 0, 0, 1, 0],
+    }, 1, [0.25, -0.5, 1]);
+    expect(result?.positions).toEqual([0, 0, 0, 1.25, -0.5, 1, 0, 0, 1]);
+    expect(result?.indices).toEqual([0, 1, 2]);
+    expect(result?.uvs).toEqual([0, 0, 1, 0, 0, 1]);
+    expect(result).not.toHaveProperty("normals");
+  });
+
+  it("rejects invalid vertex indices, malformed meshes and non-finite deltas", () => {
+    const data = { positions: [0, 0, 0, 1, 0, 0, 0, 0, 1] };
+    expect(moveMeshVertex(data, -1, [1, 0, 0])).toBeNull();
+    expect(moveMeshVertex(data, 3, [1, 0, 0])).toBeNull();
+    expect(moveMeshVertex(data, 0, [1, Infinity, 0])).toBeNull();
+    expect(moveMeshVertex({ positions: [0, 0, 0], indices: [0, 1, 2] }, 0, [1, 0, 0])).toBeNull();
   });
 });

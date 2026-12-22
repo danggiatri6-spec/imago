@@ -154,3 +154,27 @@ export function extrudeMeshTriangle(
   }
   return { positions, indices, ...(uvs ? { uvs } : {}) };
 }
+
+
+/**
+ * Moves one editable mesh vertex in object-local metres. Normals are omitted
+ * because the renderer recomputes them after geometry changes.
+ */
+export function moveMeshVertex(
+  data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] },
+  vertexIndex: number,
+  delta: [number, number, number],
+): { positions: number[]; indices?: number[]; uvs?: number[] } | null {
+  const vertexCount = data.positions.length / 3;
+  if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || !Number.isInteger(vertexCount) || vertexIndex >= vertexCount) return null;
+  if (!Array.isArray(delta) || delta.length !== 3 || !delta.every(Number.isFinite)) return null;
+  if (!data.positions.every(Number.isFinite)) return null;
+  if (data.indices && (data.indices.length % 3 !== 0 || data.indices.some((id) => !Number.isInteger(id) || id < 0 || id >= vertexCount))) return null;
+  const positions = [...data.positions];
+  for (let axis = 0; axis < 3; axis++) positions[vertexIndex * 3 + axis] = positions[vertexIndex * 3 + axis]! + delta[axis]!;
+  return {
+    positions,
+    ...(data.indices ? { indices: [...data.indices] } : {}),
+    ...(data.uvs && data.uvs.length === vertexCount * 2 ? { uvs: [...data.uvs] } : {}),
+  };
+}
