@@ -11,7 +11,7 @@ interface CloudOutfitRow {
 }
 
 function apiBase(): string {
-  return ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+  return ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 }
 
 async function readError(response: Response): Promise<string> {
