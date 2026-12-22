@@ -736,28 +736,6 @@ export default function App() {
         </a>
         <nav aria-label={t("Main navigation")}>
           <a href="#discover">{t("Discover")}</a>
-          <a href="#sellers">{t("SL Sellers")}</a>
-          <a href="#creators">{t("Creators")}</a>
-          <a href="#about">{t("About")}</a>
-          <button
-            type="button"
-            className="primary"
-            style={{ padding: "6px 14px", fontSize: 13, borderRadius: 999 }}
-            onClick={() => runCreatorAction(() => {
-              const target =
-                spaces.find((w) => w.id === "demo-sandbox-1024") ??
-                selectedSpace ??
-                spaces[0] ??
-                DEMO_WORLDS[0];
-              if (target) {
-                setSelectedSpace(target);
-                setEnterCreatorMode(true);
-                setEnteredPreview(true);
-              }
-            })}
-          >
-            {t("✨ Create")}
-          </button>
         </nav>
         <select
           className="filter language-select"
