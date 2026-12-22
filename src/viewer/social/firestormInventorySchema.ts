@@ -416,7 +416,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     const cloudParent = cf.parentId ? folderById.get(cf.parentId) : undefined;
     const mappedParentSystem = cloudParent?.isSystem ? mapCloudFolderKeyToSystem(cloudParent.folderKey) : null;
     const classifiedSystem = classifyReceivedProductFolder(folderContents(cf.id));
-    const shouldAutoRouteReceivedFolder = !cf.parentId || mappedParentSystem === "inbox" || mappedParentSystem === "lostandfound";
+    const shouldAutoRouteReceivedFolder = mappedParentSystem === "inbox" || mappedParentSystem === "lostandfound";
     const parentNodeId = shouldAutoRouteReceivedFolder
       ? `fs-sys-${classifiedSystem}`
       : cloudFolderIdToNodeId.get(cf.parentId ?? "") ?? root.id;
