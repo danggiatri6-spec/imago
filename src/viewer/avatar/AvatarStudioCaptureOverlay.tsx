@@ -7,6 +7,8 @@ import type { AvatarStyleConfig } from "./avatarStyleConverter";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
 import { readSlWearableSkin, type SlWearableSkin } from "./slWearableSkin";
+import { classifySlSkinVisualParameters } from "./slSkinVisualParamRegistry";
+import { getUnmappedSlSkinEditorParameterIds } from "./SlShapeAndSkinEditor";
 import { SL_INTERNAL_ANIMATIONS } from "./core/slInternalAnimations";
 import { SL_ANIMATION_STATE_CATALOG } from "./core/slAnimationStateCatalog";
 import * as THREE from "three";
@@ -156,7 +158,10 @@ if (!props.open) return null;
       setWearableText(source);
       setWearableName(skin.name);
       setWearableSkin(skin);
-      props.onStatusNotice?.(`已读取 SL Skin wearable：${skin.name}（${Object.keys(skin.textures).length} 个纹理 UUID，${Object.keys(skin.parameters).length} 个参数）。已解析原生纹理 UUID；点击“穿戴 Skin”将从平台 Texture 资产库解析并应用。`);
+      const parameterReport = classifySlSkinVisualParameters(skin.parameters);
+      const unmappedCount = getUnmappedSlSkinEditorParameterIds(skin.parameters).length;
+      const unknownCount = Object.keys(parameterReport.unsupported).length;
+      props.onStatusNotice?.(`已读取 SL Skin wearable：${skin.name}（${Object.keys(skin.textures).length} 个纹理 UUID，${Object.keys(skin.parameters).length} 个参数）。${unknownCount} 个未知参数 ID、${unmappedCount} 个尚无编辑器控件的官方参数；原始参数值均会保留。点击“穿戴 Skin”将从平台 Texture 资产库解析并应用。`);
     } catch (error) {
       props.onStatusNotice?.(error instanceof Error ? `SL Skin 导入失败：${error.message}` : "SL Skin 导入失败。");
     }
