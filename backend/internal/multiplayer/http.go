@@ -175,10 +175,10 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 			if result.err != nil { return }
 			payload, err := json.Marshal(result.snapshot)
 			if err != nil { return }
-			if _, err := fmt.Fprintf(w, "data: %s\\n\\n", payload); err != nil { return }
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil { return }
 			flusher.Flush()
 		case <-heartbeat.C:
-			if _, err := io.WriteString(w, ": keep-alive\\n\\n"); err != nil { return }
+			if _, err := io.WriteString(w, ": keep-alive\n\n"); err != nil { return }
 			flusher.Flush()
 		}
 	}
