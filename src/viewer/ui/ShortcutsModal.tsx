@@ -108,8 +108,8 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
       aria-labelledby="shortcuts-modal-title"
       onClick={onClose}
     >
-      <div className="auth-modal" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "82vh", overflowY: "auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+      <div className="auth-modal" data-imago-window="shortcuts" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "82vh", overflowY: "auto" }}>
+        <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, margin: "-24px -24px 12px", padding: "16px 24px 10px", background: "rgba(15, 23, 42, 0.98)", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
           <h3 id="shortcuts-modal-title" style={{ margin: 0 }}>
             {t("快捷键与键盘操作")}
           </h3>

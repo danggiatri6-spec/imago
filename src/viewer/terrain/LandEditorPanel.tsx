@@ -126,6 +126,7 @@ export function LandEditorPanel({
   return (
     <aside
       className="avatar-panel"
+      data-imago-window="land-editor"
       style={{
         right: "auto",
         left: 14,
@@ -136,7 +137,7 @@ export function LandEditorPanel({
       }}
       aria-label="Land Generation, Ground Textures, and Terraforming Editor"
     >
-      <div className="avatar-panel-header">
+      <div className="avatar-panel-header" data-imago-window-header>
         <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
           <strong>{t("土地生成与编辑")}</strong>
           {ownerModeOnly && <span className="muted" style={{ fontSize: 10 }}>🏡 土地拥有者 Creator 模式 · 仅管理当前土地</span>}

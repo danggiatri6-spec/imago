@@ -16,8 +16,8 @@ export function SlDialogModal({ onSelectButton }: SlDialogModalProps) {
   const visibleButtons = dialog.buttons.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   return (
-    <div className="sl-dialog-modal" role="dialog" aria-label={`SL Dialog: ${dialog.objectName}`}>
-      <div className="sl-dialog-header">
+    <div className="sl-dialog-modal" data-imago-window="sl-dialog" role="dialog" aria-label={`SL Dialog: ${dialog.objectName}`}>
+      <div className="sl-dialog-header" data-imago-window-header>
         <div className="sl-dialog-title">
           <strong>{dialog.objectName}</strong>
           <span>Owner: {dialog.ownerName}</span>

@@ -110,8 +110,8 @@ export function CreatorMenuPanel({
   };
 
   return (
-    <aside className="avatar-panel" aria-label="创造者菜单">
-      <div className="avatar-panel-header">
+    <aside className="avatar-panel" data-imago-window="creator-menu" aria-label="创造者菜单">
+      <div className="avatar-panel-header" data-imago-window-header>
         <div>
           <p className="avatar-panel-kicker">{t("CREATOR STUDIO · ALL MESH")}</p>
           <h2>✨ 创造者菜单</h2>

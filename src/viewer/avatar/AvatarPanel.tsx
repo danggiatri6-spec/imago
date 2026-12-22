@@ -82,8 +82,8 @@ export function AvatarPanel({
     baseOutfitEquipped;
 
   return (
-    <aside className="avatar-panel" aria-label="Avatar and Wardrobe controls">
-      <div className="avatar-panel-header">
+    <aside className="avatar-panel" data-imago-window="avatar-wardrobe" aria-label="Avatar and Wardrobe controls">
+      <div className="avatar-panel-header" data-imago-window-header>
         <strong>{t("Avatar 形象与服装道具")}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close avatar panel")}>
           ×

@@ -254,6 +254,8 @@ import {
 import { InteractiveMirror, type MirrorQualityMode } from "./social/InteractiveMirror";
 import { ObjectEditPanel } from "./social/ObjectEditPanel";
 import { BuildWorkspaceBar } from "./ui/BuildWorkspaceBar";
+import { attachWindowDragManager, IMAGO_WINDOW_SELECTOR } from "./ui/windowDrag";
+import { decodeInventoryDrop, isInventoryDragTypes } from "./ui/inventoryDropPayload";
 import {
   buildScriptInfoSummary,
   serializeObjectToBackupJson,
@@ -489,6 +491,7 @@ export function ViewerRuntime({
     window.addEventListener("imago-language-change", onLanguageChange);
     return () => window.removeEventListener("imago-language-change", onLanguageChange);
   }, []);
+  useEffect(() => attachWindowDragManager(), []);
   const initialPrefs = useMemo(
     () =>
       loadUserPreferences(
@@ -4040,44 +4043,28 @@ export function ViewerRuntime({
         });
       }}
       onDragOver={(e) => {
-        const types = Array.from(e.dataTransfer.types ?? []);
-        const isInventoryDrag =
-          types.includes("application/x-inrealm-favorite-id") ||
-          types.includes("application/x-inrealm-unified-decor") ||
-          types.includes("text/plain");
-        if (!isInventoryDrag) return;
-        if ((e.target as HTMLElement | null)?.closest(".avatar-panel")) return;
+        if (!isInventoryDragTypes(e.dataTransfer.types)) return;
+        if ((e.target as HTMLElement | null)?.closest(IMAGO_WINDOW_SELECTOR)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
       }}
       onDrop={(e) => {
-        if ((e.target as HTMLElement | null)?.closest(".avatar-panel")) return;
-        const plain = e.dataTransfer.getData("text/plain");
-        const favId =
-          e.dataTransfer.getData("application/x-inrealm-favorite-id") ||
-          (plain.startsWith("inrealm-fav:") ? plain.slice("inrealm-fav:".length) : "");
-        const decorRaw =
-          e.dataTransfer.getData("application/x-inrealm-unified-decor") ||
-          (plain.startsWith("inrealm-decor:") ? plain.slice("inrealm-decor:".length) : "");
-        if (!favId && !decorRaw) return;
+        if ((e.target as HTMLElement | null)?.closest(IMAGO_WINDOW_SELECTOR)) return;
+        const payload = decodeInventoryDrop(e.dataTransfer);
+        if (!payload) return;
         e.preventDefault();
         const dropPos = resolveDropWorldPosition(e.clientX, e.clientY);
-        if (favId) {
-          const found = favorites.find((f) => f.id === favId && f.category === "object");
+        if (payload.kind === "favorite-object") {
+          const found =
+            payload.object ??
+            favorites.find((f) => f.id === payload.favoriteId && f.category === "object");
           if (found && found.category === "object" && handleRezObject(found, dropPos)) {
             setInteractionNotice(`已拖入放置物品：${found.name}`);
           }
           return;
         }
-        if (decorRaw) {
-          try {
-            const parsed = JSON.parse(decorRaw) as { id: string; name: string; assetUrl?: string; fileName?: string };
-            if (parsed?.id && parsed?.assetUrl && handleRezUnifiedDecor(parsed, dropPos)) {
-              setInteractionNotice(`已拖入放置云端物品：${parsed.name}`);
-            }
-          } catch {
-            // ignore malformed drag payload
-          }
+        if (handleRezUnifiedDecor(payload.item, dropPos)) {
+          setInteractionNotice(`已拖入放置云端物品：${payload.item.name}`);
         }
       }}
     >
@@ -5229,6 +5216,7 @@ export function ViewerRuntime({
                     className="avatar-panel"
                     role="dialog"
                     aria-label="当前地标放大详情"
+                    data-imago-window="landmark-detail"
                     style={{
                       top: 56,
                       left: 14,
@@ -6246,6 +6234,7 @@ export function ViewerRuntime({
             <div
               role="dialog"
               aria-label={t("Creator publish preflight panel")}
+              data-imago-window="publish-preflight"
               style={{
                 position: "absolute",
                 top: 64,
@@ -6261,7 +6250,7 @@ export function ViewerRuntime({
                 boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "-12px -12px 8px", padding: "10px 12px 8px", background: "rgba(15, 23, 42, 0.98)", borderBottom: "1px solid rgba(148, 163, 184, 0.22)" }}>
                 <strong>{t("🚀 创作者发布闭环检核")}</strong>
                 <button type="button" className="filter" onClick={() => setPublishModalOpen(false)}>✕</button>
               </div>
@@ -7506,6 +7495,7 @@ export function ViewerRuntime({
                 className="avatar-panel avatar-center-modal avatar-profile-large"
                 role="dialog"
                 aria-label="个人档案编辑"
+                data-imago-window="self-profile"
                 style={{
                   background: "rgba(15, 23, 34, 0.9)",
                   backdropFilter: "blur(14px)",
@@ -7711,6 +7701,7 @@ export function ViewerRuntime({
                 className="avatar-panel avatar-center-modal"
                 role="dialog"
                 aria-label="身材编辑"
+                data-imago-window="self-body-editor"
                 style={{
                   top: "50%",
                   left: "50%",
@@ -7823,6 +7814,7 @@ export function ViewerRuntime({
                 className="avatar-panel avatar-center-modal avatar-profile-large"
                 role="dialog"
                 aria-label={t("Avatar 个人档案")}
+                data-imago-window="peer-profile"
                 style={{
                   background: "rgba(15, 23, 34, 0.9)",
                   backdropFilter: "blur(14px)",
@@ -7991,6 +7983,7 @@ export function ViewerRuntime({
           {createLandmarkOpen && (
             <div
               className="avatar-panel"
+              data-imago-window="create-landmark"
               style={{
                 top: 64,
                 right: 14,
@@ -8535,6 +8528,7 @@ export function ViewerRuntime({
           role="dialog"
           aria-modal="false"
           aria-label={pieAppearanceModal === "shape" ? "Editing Shape" : "Editing Skin"}
+          data-imago-window="appearance-editor"
           style={{
             position: "fixed",
             top: 62,
@@ -8550,6 +8544,7 @@ export function ViewerRuntime({
           }}
         >
           <div
+            data-imago-window-header
             style={{
               display: "flex",
               alignItems: "center",

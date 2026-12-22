@@ -117,6 +117,7 @@ export function MiniMapFloater({
   return (
     <aside
       className="sl-floater"
+      data-imago-window="minimap"
       aria-label={t("Mini-Map")}
       style={{
         position: "fixed",
@@ -132,7 +133,7 @@ export function MiniMapFloater({
         boxShadow: "0 10px 28px rgba(0,0,0,0.45)",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, fontSize: 11 }}>
+      <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "-8px -8px 6px", padding: "6px 8px", background: "rgba(17, 23, 34, 0.98)", borderBottom: "none", fontSize: 11 }}>
         <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>
           {t("Mini-Map")} · {spaceLabel}
         </strong>

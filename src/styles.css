@@ -656,14 +656,16 @@ footer .footer-links { display: flex; align-items: center; gap: 8px; flex-wrap: 
   width: 304px;
   max-height: calc(100% - 122px);
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--glass-bg-strong);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 18px;
-  padding: 14px;
+  padding: 0 14px 14px;
   color: #eef5f0;
   backdrop-filter: blur(20px) saturate(160%);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   animation: hudPopIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
   scrollbar-width: thin;
@@ -673,13 +675,57 @@ footer .footer-links { display: flex; align-items: center; gap: 8px; flex-wrap: 
 .avatar-panel::-webkit-scrollbar-track { background: transparent; }
 .avatar-panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 999px; }
 
-.avatar-panel-header {
+/* Frozen titlebar: the ✕ close button stays pinned at the top-right while the panel scrolls. */
+.avatar-panel-header,
+[data-imago-window-header] {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(160%);
   font-size: 13px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.avatar-panel-header {
+  margin: 0 -14px;
+  padding: 14px 14px 8px;
+}
+.avatar-panel-header button,
+[data-imago-window-header] button {
+  cursor: pointer;
+}
+.imago-window-dragging,
+.imago-window-dragging .avatar-panel-header,
+.imago-window-dragging .sl-floater-header,
+.imago-window-dragging [data-imago-window-header] {
+  cursor: grabbing !important;
+}
+
+/* Delegated window drag: overrides `!important` centering rules on modals. */
+.imago-window-positioned,
+.avatar-panel.imago-window-positioned,
+.avatar-panel.avatar-center-modal.imago-window-positioned,
+.viewer-mobile-layout .avatar-panel.imago-window-positioned,
+.viewer-mobile-layout .avatar-panel.avatar-center-modal.imago-window-positioned {
+  position: fixed !important;
+  top: var(--imago-window-top) !important;
+  left: var(--imago-window-left) !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: var(--imago-window-width, auto) !important;
+  max-width: calc(100vw - 16px) !important;
+  transform: none !important;
+  margin: 0 !important;
+  z-index: var(--imago-window-z, var(--z-modal)) !important;
 }
 .avatar-panel-section {
   display: grid;
@@ -2537,16 +2583,28 @@ textarea:focus-visible,
   color: #e2e8f0;
   font-size: 12px;
   z-index: var(--z-floater);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px);
+  overflow: hidden;
 }
 
 .sl-floater-header {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 6px 10px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(17, 23, 34, 0.98);
   font-weight: 600;
   color: #7dd3fc;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
 .sl-floater-header button {
@@ -2556,11 +2614,31 @@ textarea:focus-visible,
   cursor: pointer;
 }
 
+.sl-floater-body,
+.sl-stats-rows,
+.sl-hud-swatches {
+  overflow-y: auto;
+  min-height: 0;
+}
+
 .sl-floater-body {
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.inrealm-sl-floater {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px);
+}
+
+.inrealm-sl-floater > [data-imago-window-header] {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  flex: 0 0 auto;
 }
 
 .sl-quickprefs {

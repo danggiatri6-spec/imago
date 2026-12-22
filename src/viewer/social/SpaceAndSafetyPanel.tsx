@@ -182,8 +182,8 @@ export function SpaceAndSafetyPanel({
   if (!open) return null;
 
   return (
-    <aside className="avatar-panel" aria-label="Three-Tier Space Teleport, Mirror and Safety Shield">
-      <div className="avatar-panel-header">
+    <aside className="avatar-panel" data-imago-window="space-safety" aria-label="Three-Tier Space Teleport, Mirror and Safety Shield">
+      <div className="avatar-panel-header" data-imago-window-header>
         <strong>空间传送 · 落地镜 · 安全盾</strong>
         <button type="button" className="filter" onClick={onClose} aria-label="Close space panel">
           ×

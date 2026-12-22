@@ -50,10 +50,11 @@ export function CameraControlsPanel({
   return (
     <aside
       className="avatar-panel"
+      data-imago-window="camera-controls"
       style={{ right: 14, top: 64, width: 300 }}
       aria-label={t("视角控制")}
     >
-      <div className="avatar-panel-header">
+      <div className="avatar-panel-header" data-imago-window-header>
         <strong>{t("视角控制 (跟随 / 第一人称)")}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close camera panel")}>
           ×

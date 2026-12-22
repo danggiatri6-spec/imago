@@ -175,6 +175,7 @@ export function InRealmControlPanel({
   return (
     <aside
       className="inrealm-sl-floater"
+      data-imago-window="inrealm-controls"
       aria-label={t("InRealm Controls")}
       style={{
         position: "fixed",
@@ -197,6 +198,7 @@ export function InRealmControlPanel({
     >
       {/* Titlebar (matches SL floater header) */}
       <div
+        data-imago-window-header
         style={{
           display: "flex",
           alignItems: "center",

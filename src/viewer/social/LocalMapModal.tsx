@@ -201,10 +201,11 @@ export function LocalMapModal({
     >
       <div
         className="auth-modal"
+        data-imago-window="local-map"
         style={{ width: "min(490px, 94vw)", padding: 16 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "-16px -16px 10px", padding: "12px 16px 8px", background: "rgba(15, 23, 42, 0.98)", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
           <div>
             <h3 style={{ margin: 0, fontSize: 15 }}>🗺️ 本地地图 · {spaceLabel}</h3>
             <p className="muted" style={{ margin: "2px 0 0", fontSize: 11 }}>

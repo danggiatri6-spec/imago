@@ -226,8 +226,8 @@ export function FavoritesAndSearchPanel({
     (hasCustomVrm && nativeWearables.some((m) => !hiddenVrmMeshIds.includes(m.id)));
 
   return (
-    <aside className="avatar-panel" aria-label={t("Favorites and People/Places Search")}>
-      <div className="avatar-panel-header">
+    <aside className="avatar-panel" data-imago-window="inventory-search" aria-label={t("Favorites and People/Places Search")}>
+      <div className="avatar-panel-header" data-imago-window-header>
         <strong>{activeTab === "favorites" ? t("Inventory") : t("Search")}</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close panel")}>
           ×
