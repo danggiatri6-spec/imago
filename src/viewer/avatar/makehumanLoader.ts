@@ -297,7 +297,10 @@ export async function loadMakeHumanBodyGroup(
   bodyId: string,
   equippedSkinId?: string | null,
 ): Promise<{ root: THREE.Group; normalization: MakeHumanNormalization }> {
-  const entry = getMakeHumanEntryById(bodyId) ?? getMakeHumanEntryById("mh-base-body")!;
+  const entry = getMakeHumanEntryById(bodyId);
+  if (!entry) {
+    throw new Error("Bundled MakeHuman sample bodies were removed. Select Base Female Avatar or Base Male Avatar, or import your own supported avatar asset.");
+  }
   const objPath = entry.objPath ?? "bodies/mh_base_body.obj";
   const bodyObj = await loadObjTemplate(objPath);
 
