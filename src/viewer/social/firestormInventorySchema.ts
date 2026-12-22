@@ -395,10 +395,13 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     const childFolders = childrenByParent.get(folderId) ?? [];
     return {
       items: (itemsByFolder.get(folderId) ?? []).map((item) => ({
-        kind: item.assetType === "shape" || item.assetType === "skin"
+        kind: item.assetType === "shape" || item.assetType === "skin" ||
+          item.assetType === "clothing" || item.assetType === "object" ||
+          item.assetType === "landmark" || item.assetType === "texture" ||
+          item.assetType === "material" || item.assetType === "animation" ||
+          item.assetType === "gesture"
           ? item.assetType
-          : item.assetType === "inrealm-decor" ? "object"
-            : item.category ?? item.assetType,
+          : item.assetType === "inrealm-decor" ? "object" : "unknown",
         assetType: item.assetType,
         category: item.category,
       })),
