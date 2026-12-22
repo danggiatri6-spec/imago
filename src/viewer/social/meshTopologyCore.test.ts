@@ -12,6 +12,7 @@ import {
   bevelMeshEdge,
   insetMeshFace,
   insetMeshCoplanarRegion,
+  deleteMeshCoplanarRegion,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -289,5 +290,20 @@ describe("insetMeshCoplanarRegion", () => {
     const nonManifold = { positions: [0,0,0,1,0,0,0,0,1,0,0,-1,0,0,2], indices: [0,1,2,1,0,3,0,1,4] };
     expect(insetMeshCoplanarRegion(nonManifold, 0, 0.2)).toBeNull();
     expect(insetMeshCoplanarRegion(triangle, 0, 0.5)).toBeNull();
+  });
+});
+
+describe("deleteMeshCoplanarRegion", () => {
+  it("removes a surrounded connected patch and leaves a real opening", () => {
+    const positions = [0,0,0, 2,0,0, 2,0,2, 0,0,2, 0,1,-1, 3,1,0, 2,1,3, -1,1,2];
+    const indices = [0,1,3, 1,2,3, 1,0,4, 2,1,5, 3,2,6, 0,3,7];
+    const result = deleteMeshCoplanarRegion({ positions, indices }, 0);
+    expect(result?.faceCount).toBe(2);
+    expect(result?.indices).toEqual([1,0,4, 2,1,5, 3,2,6, 0,3,7]);
+  });
+  it("rejects exposed patch boundaries and invalid face indices", () => {
+    const openQuad = { positions: [0,0,0, 2,0,0, 2,0,2, 0,0,2], indices: [0,1,3, 1,2,3] };
+    expect(deleteMeshCoplanarRegion(openQuad, 0)).toBeNull();
+    expect(deleteMeshCoplanarRegion(openQuad, 8)).toBeNull();
   });
 });
