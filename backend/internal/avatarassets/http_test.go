@@ -20,8 +20,8 @@ func TestFileSignatureValidation(t *testing.T) {
 		{"png",[]byte("\x89PNG\r\n\x1a\n"),true},
 		{"jpg",[]byte{0xff,0xd8,0xff,0x00},true},
 		{"webp",[]byte("RIFFxxxxWEBP"),true},
-		{"imskin",[]byte("PK\x03\x04"),true},
-		{"wearable",[]byte("LLWearable version 22\\nSkin\\n\\ntype 0"),false},
+		{"wearable",[]byte("LLWearable version 22\nSkin\n\ntype 1"),true},
+		{"wearable",[]byte("LLWearable version 22\nSkin\n\ntype 0"),false},
 		{"png",[]byte("not an image"),false},
 		{"glb",[]byte("not a glb file"),false},
 	}
