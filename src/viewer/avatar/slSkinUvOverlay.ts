@@ -60,6 +60,11 @@ export async function createSlSkinUvComposite(
   layers.forEach((layer, index) => {
     const image = overlayImages[index];
     if (!image) return;
+    const imageWidth = image.naturalWidth || image.width;
+    const imageHeight = image.naturalHeight || image.height;
+    if (imageWidth !== canvas.width || imageHeight !== canvas.height) {
+      throw new Error(`Skin UV overlay ${layer.assetId} must match the base atlas dimensions (${canvas.width}x${canvas.height}).`);
+    }
     context.globalAlpha = layer.opacity ?? 1;
     context.globalCompositeOperation = layer.blendMode ?? "source-over";
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
