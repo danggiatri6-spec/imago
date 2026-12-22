@@ -48,6 +48,7 @@ export interface UnifiedInventoryTreePanelProps {
   equippedMakehumanIds?: string[];
   equippedRiggedWearableAssetIds?: string[];
   equippedPlatformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, import("./outfitPresetsStore").PlatformAccessoryTransform>;
   onApplyBody?: (item: FavoriteBodyItem) => void;
   onApplyClothing?: (item: FavoriteClothingItem) => void;
   onRezObject?: (item: FavoriteObjectItem) => void;
@@ -146,6 +147,7 @@ export function UnifiedInventoryTreePanel({
   equippedMakehumanIds = [],
   equippedRiggedWearableAssetIds = [],
   equippedPlatformAccessoryAssetIds = [],
+  platformAccessoryTransforms = {},
   onApplyBody,
   onApplyClothing,
   onRezObject,
@@ -961,6 +963,7 @@ export function UnifiedInventoryTreePanel({
                       makehumanIds: equippedMakehumanIds,
                       riggedWearableAssetIds: equippedRiggedWearableAssetIds,
                       platformAccessoryAssetIds: equippedPlatformAccessoryAssetIds,
+                      platformAccessoryTransforms,
                       shapeParams: loadSavedSlShape(),
                       skinParams: loadSavedSlSkin().params,
                       skinTextureAssetIds: loadSavedSlSkin().textureAssetIds,
