@@ -2373,6 +2373,15 @@ export function ViewerRuntime({
     setVrmError(state === "failed" ? (error ?? "Failed to load avatar.") : null);
   }, []);
 
+  const handleWearableStatus = useCallback(
+    (status: "loading" | "loaded" | "failed", message?: string) => {
+      if (status === "loading") setInteractionNotice(message ?? "正在加载服装…");
+      else if (status === "failed") setInteractionNotice(message ?? "服装穿戴失败。");
+      else if (message) setInteractionNotice(message);
+    },
+    [],
+  );
+
   const handleSelectVrmUrl = useCallback((url: string) => {
     setActiveAvatarAssetId(null);
     const maxVariant = parseRuthMaxVariantFromUri(url);
@@ -4784,11 +4793,7 @@ export function ViewerRuntime({
               onMetaLoaded={setVrmMeta}
               onNativeWearablesDetected={handleNativeWearablesDetected}
               onVrmStateChange={handleVrmState}
-              onWearableStatus={(status, message) => {
-                if (status === "loading") setInteractionNotice(message ?? "正在加载服装…");
-                else if (status === "failed") setInteractionNotice(message ?? "服装穿戴失败。");
-                else if (message) setInteractionNotice(message);
-              }}
+              onWearableStatus={handleWearableStatus}
             />
 
             {showHud && (
