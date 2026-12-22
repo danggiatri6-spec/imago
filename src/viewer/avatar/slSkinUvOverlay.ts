@@ -47,8 +47,9 @@ export function normalizeSlSkinUvOverlayLayers(layers: readonly SlSkinUvOverlayL
       && rect.x + rect.width <= 1 && rect.y + rect.height <= 1
       ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
       : undefined;
+    const { feature: _rawFeature, uvRect: _rawUvRect, ...stableLayer } = layer;
     return [{
-      ...layer,
+      ...stableLayer,
       assetId: layer.assetId.trim(),
       opacity: Math.max(0, Math.min(1, Number.isFinite(layer.opacity) ? layer.opacity as number : 1)),
       blendMode: layer.blendMode ?? "source-over",
