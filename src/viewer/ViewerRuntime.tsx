@@ -4747,6 +4747,7 @@ export function ViewerRuntime({
               active={sketchDrawActive && creatorModeActive && showroomPerms.allowCreateObjects}
               planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
               onComplete={handleSketchDrawComplete}
+              snapPoints={placedObjects.map((object) => ({ x: object.x, z: object.z }))}
             />
 
             </group>
