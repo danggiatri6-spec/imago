@@ -23,6 +23,7 @@ const CANONICAL_IDS = Object.keys(SL_BENTO_BONE_ALIASES) as CanonicalBoneId[];
 
 function normalizeBoneName(value: string): string {
   return value.toLowerCase().replace(/^mixamorig[:_]?/, "").replace(/^j_bip_/, "")
+    .replace(/^[cr]_/, "")
     .replace(/[^a-z0-9]/g, "");
 }
 
