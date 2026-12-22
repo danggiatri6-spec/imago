@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -90,6 +92,10 @@ func main() {
 		SuperAdminEmails: splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), ""),
 	}
 	adminHandler.RegisterRoutes(mux, authService.Require)
+	trustedProxyCIDRs, err := parseTrustedProxyCIDRs(os.Getenv("IMAGO_TRUSTED_PROXY_CIDRS"))
+	if err != nil {
+		log.Fatalf("invalid IMAGO_TRUSTED_PROXY_CIDRS: %v", err)
+	}
 	viewerSecret := strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))
 	requireSLNonce := !strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_INREALM_REQUIRE_SL_NONCE")), "false")
 	allowUnverifiedSLHeaders := strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true")
@@ -110,6 +116,7 @@ func main() {
 		NonceStore:                nonceStore,
 		MaxActiveSessionsPerSpace: envInt("IMAGO_INREALM_PREVIEW_MAX_ACTIVE", 200),
 		RateLimitPerMinute:        envInt("IMAGO_INREALM_PREVIEW_RATE_PER_MINUTE", 30),
+		TrustedProxyCIDRs:          trustedProxyCIDRs,
 	}
 	inrealmPreviewHandler.RegisterRoutes(mux, authService.Require)
 	inrealmDecorHandler := &inrealmdecor.Handler{
@@ -150,6 +157,23 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil { log.Printf("shutdown: %v", err) }
+}
+
+
+func parseTrustedProxyCIDRs(raw string) ([]*net.IPNet, error) {
+	var ranges []*net.IPNet
+	for _, item := range strings.Split(raw, ",") {
+		value := strings.TrimSpace(item)
+		if value == "" {
+			continue
+		}
+		_, cidr, err := net.ParseCIDR(value)
+		if err != nil {
+			return nil, fmt.Errorf("parse %q: %w", value, err)
+		}
+		ranges = append(ranges, cidr)
+	}
+	return ranges, nil
 }
 
 func splitCSV(raw, fallback string) []string {
@@ -194,7 +218,7 @@ func corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL string, next http.H
 		}
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token, X-InRealm-SL-Avatar-UUID, X-InRealm-SL-Username, X-InRealm-SL-Timestamp, X-InRealm-SL-Signature")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token, X-InRealm-SL-Avatar-UUID, X-InRealm-SL-Username, X-InRealm-SL-Timestamp, X-InRealm-SL-Signature, X-InRealm-SL-Nonce")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
