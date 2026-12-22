@@ -291,7 +291,7 @@ export interface SlSkinSlots {
   params?: Partial<SlSkinParams>;
   /** Stable published catalog IDs for cross-device texture rehydration. */
   textureAssetIds?: Partial<Record<SkinZoneId, string>>;
-  nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds; unsupportedParameterIds?: number[] };
+  nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds; unsupportedParameterIds?: number[]; unmappedEditorParameterIds?: number[] };
 }
 
 const EMPTY_PBR_ZONE: SkinPbrZoneMaps = {
@@ -581,6 +581,13 @@ export function applyPlatformSlSkinParams(raw: unknown, persist = true): SlSkinS
   return next;
 }
 
+/** Official Skin parameters that Imago preserves but does not currently expose as Skin editor sliders. */
+export function getUnmappedSlSkinEditorParameterIds(parameters: Record<number, number>): number[] {
+  const editorIds = new Set(SKIN_PARAM_TABS.flatMap(tab => tab.sliders.map(slider => slider.paramId)));
+  const { recognized } = classifySlSkinVisualParameters(parameters);
+  return Object.keys(recognized).map(Number).filter(id => !editorIds.has(id)).sort((a, b) => a - b);
+}
+
 /** Convert native wearable values to the 0..100 editor scale for IDs with an explicit editor control. */
 export function mapSlSkinWearableParametersToEditorParams(
   parameters: Record<number, number>,
@@ -626,7 +633,7 @@ export function applyNativeSlWearableSkin(
     headDataUrl: pbr.head.albedoUrl,
     upperDataUrl: pbr.upper.albedoUrl,
     lowerDataUrl: pbr.lower.albedoUrl,
-    nativeWearable: { name: wearable.name, description: wearable.description ?? "", parameters: { ...wearable.parameters }, textures: { ...wearable.textures }, unsupportedParameterIds: Object.keys(parameterClassification.unsupported).map(Number).sort((a, b) => a - b) },
+    nativeWearable: { name: wearable.name, description: wearable.description ?? "", parameters: { ...wearable.parameters }, textures: { ...wearable.textures }, unsupportedParameterIds: Object.keys(parameterClassification.unsupported).map(Number).sort((a, b) => a - b), unmappedEditorParameterIds: getUnmappedSlSkinEditorParameterIds(wearable.parameters) },
   };
   if (typeof window !== "undefined") {
     const persisted: SlSkinSlots = {
