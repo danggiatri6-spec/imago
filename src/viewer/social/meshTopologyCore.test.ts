@@ -253,7 +253,10 @@ describe("insetMeshFace", () => {
     expect(result!.positions).toHaveLength(18);
     expect(result!.indices).toHaveLength(21);
     expect(result!.uvs).toHaveLength(12);
-    expect(result!.positions.slice(9)).toEqual([1 / 6, 0, 1 / 6, 1.6666666666666667, 0, 1 / 6, 1 / 6, 0, 1.6666666666666667]);
+    const expectedInsetPositions = [1 / 6, 0, 1 / 6, 5 / 3, 0, 1 / 6, 1 / 6, 0, 5 / 3];
+    result!.positions.slice(9).forEach((value, index) => {
+      expect(value).toBeCloseTo(expectedInsetPositions[index]!, 12);
+    });
   });
 
   it("preserves untouched faces and rejects invalid ratios or degenerate triangles", () => {
