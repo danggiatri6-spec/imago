@@ -74,7 +74,7 @@ export function releaseSlSkinUvOverlayUrl(assetId: string): void {
 
 
 function apiBase(): string {
-  return ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+  return ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 }
 
 async function readLocalOverlayBlob(assetId: string): Promise<Blob | null> {
