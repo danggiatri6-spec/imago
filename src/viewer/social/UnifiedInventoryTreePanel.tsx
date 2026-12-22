@@ -137,6 +137,7 @@ function countFolderItemsRecursive(node: FirestormInventoryFolderNode): number {
 export function UnifiedInventoryTreePanel({
   favorites = [],
   activeVrmUrl = null,
+  activeAvatarAssetId = null,
   baseOutfitEquipped = false,
   activeOutfitTheme = "original",
   equippedAccessories = [],
