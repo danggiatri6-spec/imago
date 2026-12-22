@@ -13,6 +13,8 @@ export interface SavedOutfitPreset {
   thumbnailDataUrl?: string;
   /** Authenticated cloud screenshot endpoint for a persisted outfit. */
   thumbnailUrl?: string;
+  /** Stable platform catalog reference; never persist a temporary blob URL as the avatar identity. */
+  avatarAssetId?: string | null;
 }
 
 export interface OutfitCompatibilityReport {
@@ -48,7 +50,8 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     id: obj.id.trim(),
     name: obj.name.trim().slice(0, 64),
     savedAtMs: typeof obj.savedAtMs === "number" && Number.isFinite(obj.savedAtMs) ? obj.savedAtMs : Date.now(),
-    vrmUrl: typeof obj.vrmUrl === "string" && obj.vrmUrl.trim() ? obj.vrmUrl.trim() : null,
+    vrmUrl: typeof obj.vrmUrl === "string" && /^https?:\\/\\//i.test(obj.vrmUrl.trim()) ? obj.vrmUrl.trim() : null,
+    avatarAssetId: typeof obj.avatarAssetId === "string" && obj.avatarAssetId.trim() ? obj.avatarAssetId.trim() : null,
     baseOutfitEquipped: Boolean(obj.baseOutfitEquipped),
     outfitTheme,
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
@@ -86,6 +89,7 @@ export function saveOutfitPreset(
     name: cleanName,
     savedAtMs: preset.savedAtMs ?? Date.now(),
     vrmUrl: preset.vrmUrl,
+    avatarAssetId: preset.avatarAssetId ?? null,
     baseOutfitEquipped: preset.baseOutfitEquipped,
     outfitTheme: preset.outfitTheme,
     accessories: [...new Set(preset.accessories)],
