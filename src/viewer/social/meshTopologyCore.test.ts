@@ -8,7 +8,8 @@ import {
   extrudeMeshCoplanarRegion,
   moveMeshVertex,
   moveMeshEdge,
-  weldMeshVertices,\n  bevelMeshEdge,
+  weldMeshVertices,
+  bevelMeshEdge,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
