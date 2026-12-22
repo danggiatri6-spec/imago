@@ -110,6 +110,7 @@ func (h *Handler) upload(w http.ResponseWriter,r *http.Request) {
 	file,header,err:=r.FormFile("file"); if err!=nil { fail(w,400,"asset file is required"); return }; defer file.Close()
 	if header.Size<1 || header.Size>maxAssetBytes { fail(w,400,"asset file must be between 1 byte and 200 MB"); return }
 	format:=strings.TrimPrefix(strings.ToLower(path.Ext(header.Filename)),".")
+	if assetType=="shape" && strings.HasSuffix(strings.ToLower(header.Filename),".shape.json") { format="shape" }
 	contentType,ok:=allowedFormat(assetType,format); if !ok { fail(w,400,"file format is not supported for this asset type"); return }
 	reader:=bufio.NewReader(io.LimitReader(file,maxAssetBytes+1))
 	data,err:=io.ReadAll(reader); if err!=nil || len(data)<1 || int64(len(data))>maxAssetBytes { fail(w,400,"could not read asset file"); return }
@@ -152,7 +153,7 @@ func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 	id:=r.PathValue("id"); if !isUUID(id) { fail(w,404,"asset not found"); return }
 	var key,filename string
 	var size int64
-	err:=h.DB.QueryRow(r.Context(),`SELECT storage_key,name||'.'||format,byte_size FROM imago_avatar_assets WHERE id=$1 AND publication_state='published'`,id).Scan(&key,&filename,&size)
+	err:=h.DB.QueryRow(r.Context(),`SELECT storage_key,name||CASE WHEN format='shape' THEN '.shape.json' ELSE '.'||format END,byte_size FROM imago_avatar_assets WHERE id=$1 AND publication_state='published'`,id).Scan(&key,&filename,&size)
 	if errors.Is(err,pgx.ErrNoRows) { fail(w,404,"asset not found"); return }
 	if err!=nil { fail(w,500,"could not load avatar asset"); return }
 	resp,err:=h.objectGet(r.Context(),key); if err!=nil { fail(w,502,"cloud storage download failed"); return }; defer resp.Body.Close()
@@ -179,7 +180,7 @@ func validType(t string) bool { switch t { case "avatar","shape","skin","clothin
 func allowedFormat(t,f string)(string,bool) {
 	switch t {
 	case "avatar": if f=="vrm" { return "model/vrm",true }
-	case "shape": if f=="glb" { return "model/gltf-binary",true }; if f=="obj" { return "text/plain; charset=utf-8",true }; if f=="dae" { return "application/xml",true }
+	case "shape": if f=="shape" { return "application/json",true }; if f=="glb" { return "model/gltf-binary",true }; if f=="obj" { return "text/plain; charset=utf-8",true }; if f=="dae" { return "application/xml",true }
 	case "skin": if f=="imskin" { return "application/vnd.imago.skin+zip",true }
 	case "clothing","accessory": if f=="glb" { return "model/gltf-binary",true }; if f=="vrm" { return "model/vrm",true }
 	case "texture": if f=="png" { return "image/png",true }; if f=="jpg"||f=="jpeg" { return "image/jpeg",true }; if f=="webp" { return "image/webp",true }
@@ -194,11 +195,22 @@ func validFileSignature(format string,b []byte) bool {
 	case "jpg","jpeg": return len(b)>=3 && b[0]==0xff && b[1]==0xd8 && b[2]==0xff
 	case "webp": return len(b)>=12 && string(b[:4])=="RIFF" && string(b[8:12])=="WEBP"
 	case "imskin": return len(b)>=4 && string(b[:2])=="PK"
+	case "shape": return validShapeAssetJSON(b)
 	case "obj","dae": return len(b)>0 && (strings.Contains(string(b[:min(len(b),4096)]),"v ") || strings.Contains(string(b[:min(len(b),4096)]),"<COLLADA"))
 	}
 	return false
 }
 func validJSONObject(raw json.RawMessage) bool { var v map[string]any; return json.Unmarshal(raw,&v)==nil && v!=nil }
+func validShapeAssetJSON(raw []byte) bool {
+	var document struct {
+		Format string ` + "`json:"format"`" + `
+		Version int ` + "`json:"version"`" + `
+		Params map[string]json.RawMessage ` + "`json:"params"`" + `
+	}
+	if err := json.Unmarshal(raw, &document); err != nil { return false }
+	return document.Format == "inrealm-sl-shape" && document.Version == 3 && len(document.Params) > 0
+}
+
 func (h *Handler) signedRequest(ctx context.Context,method,key string,body []byte,contentType string)(*http.Request,error) {
 	if !h.configured(){return nil,errors.New("object storage is not configured")}
 	base,err:=url.Parse(h.Endpoint); if err!=nil{return nil,err}; base.Path=strings.TrimRight(base.Path,"/")+"/"+h.Bucket+"/"+key
