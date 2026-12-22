@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createCreatorDemoSession,
   evaluateWorldAccess,
   loadSyncedWorldVisibility,
   loadTrustedSession,
@@ -8,6 +7,15 @@ import {
   saveTrustedSession,
   type TrustedSessionUser,
 } from "./platformSession";
+
+const creatorSession: TrustedSessionUser = {
+  userId: "creator-test-1",
+  handle: "@creator_test",
+  displayName: "星海创作者",
+  role: "creator",
+  friendIds: [],
+  authenticatedAtIso: "2026-12-10T00:00:00.000Z",
+};
 
 function installMemoryStorage() {
   const store = new Map<string, string>();
@@ -35,7 +43,7 @@ describe("Phase 5 platformSession", () => {
 
   it("persists and clears trusted login sessions", () => {
     expect(loadTrustedSession()).toBeNull();
-    const session = createCreatorDemoSession("星海创作者");
+    const session = creatorSession;
     saveTrustedSession(session);
     const loaded = loadTrustedSession();
     expect(loaded).not.toBeNull();
