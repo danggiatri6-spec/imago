@@ -578,9 +578,7 @@ export function applyPlatformSlSkinParams(raw: unknown, persist = true): SlSkinS
   const next: SlSkinSlots = { ...current, params };
   if (typeof window !== "undefined") {
     if (persist) {
-      const persistedOverlays = Object.fromEntries(Object.entries(uvOverlays).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
-      const persisted = { ...next, uvOverlays: persistedOverlays };
-      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain in session state */ }
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
     }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
   }
