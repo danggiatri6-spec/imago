@@ -3,6 +3,7 @@ import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
 import { moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
+import { storeSlSkinUvOverlayFile } from "./slSkinUvOverlayAssets";
 
 function localizeFirestormLabel(label: string): string {
   if (getCurrentAppLanguage() === "en") {
@@ -577,7 +578,9 @@ export function applyPlatformSlSkinParams(raw: unknown, persist = true): SlSkinS
   const next: SlSkinSlots = { ...current, params };
   if (typeof window !== "undefined") {
     if (persist) {
-      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+      const persistedOverlays = Object.fromEntries(Object.entries(uvOverlays).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
+      const persisted = { ...next, uvOverlays: persistedOverlays };
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain in session state */ }
     }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
   }
@@ -682,7 +685,7 @@ export function applySlSkinUvOverlay(
   layer: SlSkinUvOverlayLayer,
   persist = true,
 ): SlSkinSlots {
-  if (!layer.assetId.trim() || !layer.url.trim()) throw new Error("Skin UV overlay requires a stable asset ID and a resolved image URL.");
+  if (!layer.assetId.trim()) throw new Error("Skin UV overlay requires a stable asset ID.");
   const current = loadSavedSlSkin();
   const uvOverlays = { ...(current.uvOverlays ?? {}) };
   const layers = [...(uvOverlays[zone] ?? [])];
@@ -693,7 +696,9 @@ export function applySlSkinUvOverlay(
   const next: SlSkinSlots = { ...current, uvOverlays };
   if (typeof window !== "undefined") {
     if (persist) {
-      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+      const persistedOverlays = Object.fromEntries(Object.entries(uvOverlays).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
+      const persisted = { ...next, uvOverlays: persistedOverlays };
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain in session state */ }
     }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
   }
@@ -1449,29 +1454,27 @@ export function SlSkinEditorPanel() {
     commitSkin({ ...skin, uvOverlays });
   };
 
-  const handleOverlayUpload = (file: File) => {
+  const handleOverlayUpload = async (file: File) => {
     if (!["image/png", "image/webp"].includes(file.type)) {
       setNotice("UV Overlay 必须使用支持透明通道的 PNG 或 WebP。");
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setNotice("单个 Overlay 文件不能超过 2 MB，以便本地穿搭预设可靠保存；请先压缩透明贴图。");
+    if (file.size > 8 * 1024 * 1024) {
+      setNotice("单个 Overlay 文件不能超过 8 MB。");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-      const assetId = `skin-overlay-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+    try {
+      const stored = await storeSlSkinUvOverlayFile(file);
       updateOverlayLayer(activeZone, {
-        assetId,
-        url: reader.result,
+        assetId: stored.assetId,
+        url: stored.url,
         opacity: 1,
         blendMode: "source-over",
       });
-      setNotice(`已添加 ${activeZone.toUpperCase()} UV Overlay：${file.name}`);
-    };
-    reader.onerror = () => setNotice("读取 UV Overlay 文件失败。");
-    reader.readAsDataURL(file);
+      setNotice(`已添加到本机 UV Overlay 资产库：${file.name}`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "保存 UV Overlay 失败。");
+    }
   };
 
   const handleSlotUpload = (zone: SkinZoneId, channel: SkinPbrChannel, file: File) => {
@@ -1774,7 +1777,7 @@ export function SlSkinEditorPanel() {
             {(skin.uvOverlays?.[activeZone] ?? []).map((layer, index) => (
               <div key={layer.assetId} style={{ display: "flex", flexDirection: "column", gap: 5, padding: 7, border: "1px solid rgba(255,255,255,.1)", borderRadius: 5 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                  <div style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 4, border: "1px solid #52524c", background: `url(${layer.url}) center/contain no-repeat`, backgroundColor: "#343430" }} />
+                  <div style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 4, border: "1px solid #52524c", background: layer.url ? `url(${layer.url}) center/contain no-repeat` : "linear-gradient(135deg, #3f3f46, #27272a)", backgroundColor: "#343430" }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 700 }}>Layer {index + 1}</div>
                     <div title={layer.assetId} style={{ fontSize: 9, color: "#94a3b8", overflow: "hidden", textOverflow: "ellipsis" }}>{layer.assetId}</div>
