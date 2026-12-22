@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import {
   DEFAULT_SL_SHAPE,
   SHAPE_TABS,
@@ -117,6 +118,14 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
     expect(applied.nativeWearable?.parameters).toEqual(wearable.parameters);
     expect(applied.nativeWearable?.textures).toEqual(wearable.textures);
     expect(applied.textureAssetIds).toEqual({ head: "texture-head-asset", upper: "texture-upper-asset" });
+  });
+
+  it("validates native Skin wearable parameter IDs against the official registry without losing unknown values", () => {
+    expect(getSlSkinVisualParamDefinitions(118).length).toBeGreaterThan(0);
+    expect(getSlSkinVisualParamDefinitions(163)).toEqual([]);
+    const result = classifySlSkinVisualParameters({ 111: 0.45, 118: 0.2, 163: 0.8, 999999: 0.4 });
+    expect(result.recognized).toEqual({ 111: 0.45, 118: 0.2 });
+    expect(result.unsupported).toEqual({ 163: 0.8, 999999: 0.4 });
   });
 
 });
