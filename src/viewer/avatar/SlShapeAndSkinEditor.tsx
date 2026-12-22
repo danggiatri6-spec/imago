@@ -531,8 +531,8 @@ export function loadSavedSlSkin(): SlSkinSlots {
   }
 }
 
-/** Apply a validated platform SL Shape preset through the same live event path as the editor. */
-export function applyPlatformSlShapeAsset(raw: unknown): SlShapeParams {
+/** Normalize an uploaded catalog Shape without trusting its JSON fields or numeric ranges. */
+export function normalizePlatformSlShapeAsset(raw: unknown): SlShapeParams {
   const root = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const candidate = root.params && typeof root.params === "object" ? root.params as Record<string, unknown> : root;
   const next: SlShapeParams = { ...DEFAULT_SL_SHAPE };
@@ -544,6 +544,12 @@ export function applyPlatformSlShapeAsset(raw: unknown): SlShapeParams {
       next[key] = Math.max(0, Math.min(100, value)) as never;
     }
   }
+  return next;
+}
+
+/** Apply a normalized platform SL Shape through the same live event path as the editor. */
+export function applyPlatformSlShapeAsset(raw: unknown): SlShapeParams {
+  const next = normalizePlatformSlShapeAsset(raw);
   if (typeof window !== "undefined") {
     try { window.localStorage.setItem(SL_SHAPE_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
     window.dispatchEvent(new CustomEvent(SL_SHAPE_EVENT, { detail: next }));
