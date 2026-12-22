@@ -44,6 +44,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onApplyPlatformShapeAsset?: (id: string, label: string) => void;
   onApplyPlatformTextureAsset?: (id: string, label: string, zone: "head" | "upper" | "lower") => void;
   onApplyNativeSkinWearable?: (skin: SlWearableSkin) => void | Promise<void>;
+  onApplyPlatformNativeSkinAsset?: (id: string, label: string) => void | Promise<void>;
   equippedRiggedWearableAssetIds?: string[];
   onToggleRiggedWearableAsset?: (id: string) => void;
   mirrorMode: MirrorQualityMode;
@@ -304,9 +305,9 @@ if (!props.open) return null;
 
         <div style={{ ...panelStyle, marginBottom: 14 }}>
           <h3 style={{margin:"0 0 5px",fontSize:15}}>Skin · 平台皮肤资产</h3>
-          <p style={{margin:"0 0 10px",fontSize:11,color:"#94a3b8"}}>平台 Skin 仅接收 SL 原生 .wearable（LLWearable v22 / type 1）。目前可在下方导入并校验文件；实时穿戴需等 SL Texture UUID 资产解析与 Bento 材质恢复完成。</p>
+          <p style={{margin:"0 0 10px",fontSize:11,color:"#94a3b8"}}>平台 Skin 使用 SL 原生 .wearable（LLWearable v22 / type 1）。管理员发布的资产可直接穿戴；纹理 UUID 必须能在平台 Texture 库中解析。</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))",gap:7}}>
-            {builtInSkins.map(asset=><div key={asset.id} style={{padding:"9px 11px",borderRadius:8,border:"1px solid rgba(255,255,255,.14)",background:"rgba(255,255,255,.04)"}}><strong style={{display:"block",fontSize:12}}>{asset.name}</strong><span style={{fontSize:10,color:"#93c5fd"}}>{asset.format.toUpperCase()} · SL 原生 wearable 资产</span></div>)}
+            {builtInSkins.map(asset=><button key={asset.id} type="button" disabled={!props.onApplyPlatformNativeSkinAsset||busy} onClick={()=>void props.onApplyPlatformNativeSkinAsset?.(asset.id,asset.name)} style={{textAlign:"left",padding:"9px 11px",borderRadius:8,border:"1px solid rgba(255,255,255,.14)",background:"rgba(255,255,255,.04)",color:"#f8fafc",cursor:"pointer"}}><strong style={{display:"block",fontSize:12}}>{asset.name}</strong><span style={{fontSize:10,color:"#93c5fd"}}>{asset.format.toUpperCase()} · 点击穿戴 SL 原生 Skin</span></button>)}
             {builtInSkins.length===0&&<span style={{fontSize:11,color:"#94a3b8"}}>尚无已发布 Skin。</span>}
           </div>
         </div>
