@@ -83,7 +83,7 @@ export function bindSlBentoWearableScene(
       bone.updateWorldMatrix(true, false);
       return bone.matrixWorld.clone().invert();
     });
-    const targetSkeleton = new THREE.Skeleton(remappedBones, inverses);
+    const targetSkeleton = new THREE.Skeleton(remappedBones as THREE.Bone[], inverses);
     mesh.bind(targetSkeleton, mesh.bindMatrix);
     mesh.skeleton.update();
     skinnedMeshCount += 1;
