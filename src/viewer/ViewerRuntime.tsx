@@ -2374,21 +2374,6 @@ export function ViewerRuntime({
     }
   }, [platformAvatarAssetUrl]);
 
-  const handleApplyPlatformSkinAsset = useCallback(async (assetId: string, label: string) => {
-    try {
-      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
-      if (!response.ok) throw new Error("无法下载平台 Skin。");
-      const skin = await registerPlatformMakeHumanSkinAsset(assetId, label, await response.blob());
-      registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-      setSavedCustomMakeHumanSkins(previous => [skin, ...previous.filter(item => item.id !== skin.id)]);
-      setEquippedMakehumanIds(previous => [...previous.filter(id => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
-      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-      setInteractionNotice("已应用平台 Skin：" + label + "（MakeHuman UV）");
-    } catch (error) {
-      setInteractionNotice(error instanceof Error ? "Skin 应用失败：" + error.message : "Skin 应用失败。");
-    }
-  }, [platformAvatarAssetUrl, vrmUrl, handleSelectVrmUrl]);
-
   const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower") => {
     try {
       const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
@@ -8319,7 +8304,6 @@ export function ViewerRuntime({
             onSelectVrmUrl={handleSelectVrmUrl}
             onSelectBuiltInAvatarAsset={handleSelectBuiltInAvatarAsset}
             onApplyPlatformShapeAsset={handleApplyPlatformShapeAsset}
-            onApplyPlatformSkinAsset={handleApplyPlatformSkinAsset}
             onApplyPlatformTextureAsset={handleApplyPlatformTextureAsset}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
@@ -8328,11 +8312,6 @@ export function ViewerRuntime({
             studioLighting={studioLighting}
             onChangeStudioLighting={setStudioLighting}
             onStatusNotice={setInteractionNotice}
-            onSaveSkin={(file, name) => handleCreateMakeHumanSkin(file, name)}
-            onExportMakeHumanSkin={(id) => { void handleExportMakeHumanSkin(id); }}
-            onImportMakeHumanSkin={(file) => { void handleImportMakeHumanSkin(file); }}
-            savedCustomMakeHumanSkins={savedCustomMakeHumanSkins}
-            onWearMakeHumanSkin={(id) => handleWearMakeHumanSkin(id)}
           />
           <SocialChatVoicePanel
             open={chatPanelOpen}
