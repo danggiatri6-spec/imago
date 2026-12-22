@@ -244,3 +244,48 @@ export function applySlSkinUv1OverlayShader(
   material.customProgramCacheKey = () => `${baseProgramKey.call(material)}|imago-skin-uv1-overlay`;
   material.needsUpdate = true;
 }
+
+
+/** Downloads the standard 4x4 UV1 atlas guide for authoring compatible GLB secondary UVs. */
+export function downloadSlSkinUv1Template(): void {
+  const canvas = document.createElement("canvas");
+  canvas.width = SL_SKIN_UV1_ATLAS_SIZE;
+  canvas.height = SL_SKIN_UV1_ATLAS_SIZE;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("无法创建 UV1 模板画布。");
+  context.fillStyle = "#20252d";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = "#8b98a8";
+  context.lineWidth = 8;
+  context.font = "bold 72px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      const x = column * canvas.width / 4;
+      const y = row * canvas.height / 4;
+      context.strokeRect(x, y, canvas.width / 4, canvas.height / 4);
+    }
+  }
+  for (const [feature, region] of Object.entries(SL_SKIN_UV1_FEATURE_REGIONS)) {
+    const x = (region.x + region.width / 2) * canvas.width;
+    const y = (region.y + region.height / 2) * canvas.height;
+    context.fillStyle = "#e2e8f0";
+    context.fillText(feature.toUpperCase(), x, y);
+  }
+  context.fillStyle = "#94a3b8";
+  context.font = "48px sans-serif";
+  context.fillText("RESERVED", canvas.width * 0.125, canvas.height * 0.625);
+  context.fillText("RESERVED", canvas.width * 0.375, canvas.height * 0.625);
+  context.fillText("RESERVED", canvas.width * 0.625, canvas.height * 0.625);
+  context.fillText("RESERVED", canvas.width * 0.875, canvas.height * 0.625);
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "imago-sl-skin-uv1-template-4096.png";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, "image/png");
+}
