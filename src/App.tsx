@@ -986,6 +986,11 @@ export default function App() {
               {allSpaces.length > 0
                 ? t("Showing cached worlds; live directory status is temporarily unavailable.")
                 : apiErrorMessage ?? t("Could not load live worlds.")}
+              {allSpaces.length > 0 && apiErrorMessage && (
+                <small style={{ display: "block", marginTop: 4, opacity: 0.82 }}>
+                  {apiErrorMessage}
+                </small>
+              )}
             </span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
               {t("Retry")}
