@@ -54,10 +54,24 @@ export function SketchDrawingLayer({
       const intersection = raycaster.ray.intersectPlane(drawPlane, hit);
       return intersection ? { x: intersection.x, z: intersection.z } : null;
     };
+    const snapPoint = (point: SketchPoint2, origin: SketchPoint2) => {
+      const dx = point.x - origin.x;
+      const dz = point.z - origin.z;
+      const axisLock = Math.abs(dx) < 0.12 ? "z" : Math.abs(dz) < 0.12 ? "x" : null;
+      return snapSketchPoint(point, {
+        tolerance: 0.18,
+        gridSize: 0.25,
+        vertices: snapPoints,
+        axisOrigin: origin,
+        axisLock,
+      });
+    };
     const onDown = (event: PointerEvent) => {
       if (event.button !== 0 || !event.isPrimary) return;
-      const point = pointFromEvent(event);
-      if (!point) return;
+      const rawPoint = pointFromEvent(event);
+      if (!rawPoint) return;
+      const initialSnap = snapPoint(rawPoint, rawPoint);
+      const point = initialSnap.point;
       event.preventDefault();
       event.stopImmediatePropagation();
       canvas.setPointerCapture?.(event.pointerId);
@@ -65,6 +79,7 @@ export function SketchDrawingLayer({
       currentRef.current = point;
       setStart(point);
       setCurrent(point);
+      setSnapKind(initialSnap.kind);
     };
     const onMove = (event: PointerEvent) => {
       const activeStart = startRef.current;
@@ -73,16 +88,7 @@ export function SketchDrawingLayer({
       if (!rawPoint) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      const dx = rawPoint.x - activeStart.x;
-      const dz = rawPoint.z - activeStart.z;
-      const axisLock = Math.abs(dx) < 0.12 ? "z" : Math.abs(dz) < 0.12 ? "x" : null;
-      const snapped = snapSketchPoint(rawPoint, {
-        tolerance: 0.18,
-        gridSize: 0.25,
-        vertices: snapPoints,
-        axisOrigin: activeStart,
-        axisLock,
-      });
+      const snapped = snapPoint(rawPoint, activeStart);
       currentRef.current = snapped.point;
       setSnapKind(snapped.kind);
       setCurrent(snapped.point);
@@ -90,7 +96,8 @@ export function SketchDrawingLayer({
     const onUp = (event: PointerEvent) => {
       const activeStart = startRef.current;
       if (!activeStart) return;
-      const point = pointFromEvent(event) ?? currentRef.current ?? activeStart;
+      const rawPoint = pointFromEvent(event) ?? currentRef.current ?? activeStart;
+      const point = snapPoint(rawPoint, activeStart).point;
       event.preventDefault();
       event.stopImmediatePropagation();
       const width = Math.abs(point.x - activeStart.x);
