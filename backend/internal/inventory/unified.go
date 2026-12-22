@@ -44,11 +44,12 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     if err := h.ensureSystemFolders(r, tx, u.ID); err != nil { inventoryError(w, 500, "could not initialize inventory folders"); return }
     defaultOwnerID, err := h.platformDefaultOwnerID(r.Context())
     if err != nil { inventoryError(w, 500, "could not resolve platform default inventory"); return }
-    if defaultOwnerID != "" && defaultOwnerID != u.ID {
+    if defaultOwnerID == "" { defaultOwnerID = u.ID }
+    if defaultOwnerID != u.ID {
         if err := h.ensureSystemFolders(r, tx, defaultOwnerID); err != nil { inventoryError(w, 500, "could not initialize platform inventory folders"); return }
     }
     defaultFolderMap := make(map[string]string)
-    if defaultOwnerID != "" && defaultOwnerID != u.ID {
+    if defaultOwnerID != u.ID {
         folderRows, err := tx.Query(r.Context(), "SELECT source.id::text, target.id::text FROM imago_inventory_folders source JOIN imago_inventory_folders target ON target.owner_user_id=$1 AND target.folder_key=source.folder_key WHERE source.owner_user_id=$2 AND source.is_system=TRUE", u.ID, defaultOwnerID)
         if err != nil { inventoryError(w, 500, "could not map platform inventory folders"); return }
         for folderRows.Next() { var sourceID, targetID string; if err := folderRows.Scan(&sourceID, &targetID); err != nil { folderRows.Close(); inventoryError(w, 500, "could not map platform inventory folders"); return }; defaultFolderMap[sourceID] = targetID }
@@ -117,6 +118,18 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     `, u.ID)
     if err != nil { inventoryError(w, 500, "could not migrate legacy Gesture assets"); return }
 
+    if defaultOwnerID != u.ID {
+        _, err = tx.Exec(r.Context(), "UPDATE imago_inventory_items SET folder_id=CASE WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash') WHEN item_type='script' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='scripts') ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='notecards') END WHERE owner_user_id=$1 AND folder_id IS NULL", defaultOwnerID)
+        if err != nil { inventoryError(w, 500, "could not migrate platform script and notecard folders"); return }
+        _, err = tx.Exec(r.Context(), "UPDATE imago_shapes SET folder_id=CASE WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash') ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='shapes') END WHERE owner_user_id=$1 AND folder_id IS NULL", defaultOwnerID)
+        if err != nil { inventoryError(w, 500, "could not migrate platform Shape folders"); return }
+        _, err = tx.Exec(r.Context(), "UPDATE imago_skins SET folder_id=CASE WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash') ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='skins') END WHERE owner_user_id=$1 AND folder_id IS NULL", defaultOwnerID)
+        if err != nil { inventoryError(w, 500, "could not migrate platform Skin folders"); return }
+        _, err = tx.Exec(r.Context(), "UPDATE imago_inrealm_owned_items SET folder_id=CASE WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash') ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='inrealm-decor') END WHERE owner_user_id=$1 AND folder_id IS NULL", defaultOwnerID)
+        if err != nil { inventoryError(w, 500, "could not migrate platform InRealm folders"); return }
+        _, err = tx.Exec(r.Context(), "UPDATE imago_inventory_assets SET folder_id=CASE WHEN deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash') WHEN asset_type='clothing' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='clothing') WHEN asset_type='landmark' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='landmarks') WHEN asset_type IN ('texture','material') THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='textures') WHEN asset_type='animation' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='animations') WHEN asset_type='gesture' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='gestures') WHEN asset_type='sound' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='sounds') WHEN asset_type='snapshot' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='snapshots') ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='objects') END WHERE owner_user_id=$1 AND folder_id IS NULL", defaultOwnerID)
+        if err != nil { inventoryError(w, 500, "could not migrate platform binary asset folders"); return }
+    }
     items := make([]UnifiedItem, 0, 64)
     rows, err := tx.Query(r.Context(), `
         SELECT owner_user_id::text, id::text, COALESCE(folder_id::text,''), item_type, name, content,
@@ -127,7 +140,7 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     for rows.Next() {
         var item UnifiedItem
         var ownerID string
-        if err := rows.Scan(&ownerID, &item.ID, &item.FolderID, &item.AssetType, &item.Name,
+        if err := rows.Scan(&ownerID, &item.ID, &item.FolderID, &item.AssetType, &item.Name, &item.Content,
             &item.AllowCopy, &item.AllowModify, &item.AllowTransfer, &item.IsTrashed, &item.CreatedAt, &item.UpdatedAt); err != nil {
             rows.Close(); inventoryError(w, 500, "could not read account inventory"); return
         }
