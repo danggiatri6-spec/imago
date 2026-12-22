@@ -4784,6 +4784,11 @@ export function ViewerRuntime({
               onMetaLoaded={setVrmMeta}
               onNativeWearablesDetected={handleNativeWearablesDetected}
               onVrmStateChange={handleVrmState}
+              onWearableStatus={(status, message) => {
+                if (status === "loading") setInteractionNotice(message ?? "正在加载服装…");
+                else if (status === "failed") setInteractionNotice(message ?? "服装穿戴失败。");
+                else if (message) setInteractionNotice(message);
+              }}
             />
 
             {showHud && (
