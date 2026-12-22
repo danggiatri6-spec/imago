@@ -864,6 +864,8 @@ export function VrmAvatar({
     parseRuthMaxVariantFromUri(vrmUrl) ?? ruthMaxVariant;
   const [ruthMaxRig, setRuthMaxRig] = useState<RuthMaxRigInstance | null>(null);
   const ruthMaxRigRef = useRef<RuthMaxRigInstance | null>(null);
+  const activePlatformWearablesRef = useRef<THREE.Group | null>(null);
+  const activePlatformAccessoriesRef = useRef<THREE.Object3D[]>([]);
   const [makehumanGroup, setMakehumanGroup] = useState<THREE.Group | null>(null);
   const [makehumanRig, setMakehumanRig] = useState<MakeHumanRigInstance | null>(null);
   const makehumanRigRef = useRef<MakeHumanRigInstance | null>(null);
@@ -942,7 +944,7 @@ export function VrmAvatar({
     let cancelled = false;
     const staged = new THREE.Group();
     staged.name = "StagedPlatformRiggedWearables";
-    const mounted: THREE.Object3D[] = [];
+    let committed = false;
     const loader = new GLTFLoader();
     const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 
@@ -967,9 +969,16 @@ export function VrmAvatar({
           }
         }
         if (cancelled) return;
-        // Commit only after every garment has parsed and bound successfully.
+        // Keep the currently equipped set visible until the complete replacement is ready.
+        const previous = activePlatformWearablesRef.current;
         rig.root.add(staged);
-        onWearableStatus?.("loaded", `已原子穿戴 ${mounted.length} 件平台服装。`);
+        activePlatformWearablesRef.current = staged;
+        committed = true;
+        if (previous && previous !== staged) {
+          previous.parent?.remove(previous);
+          disposeRiggedWearableScene(previous);
+        }
+        onWearableStatus?.("loaded", `已替换为 ${assetIds.length} 件平台服装。`);
       } catch (error) {
         staged.parent?.remove(staged);
         disposeRiggedWearableScene(staged);
@@ -979,8 +988,10 @@ export function VrmAvatar({
 
     return () => {
       cancelled = true;
-      staged.parent?.remove(staged);
-      disposeRiggedWearableScene(staged);
+      if (!committed) {
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
+      }
     };
   }, [ruthMaxRig, riggedWearableAssetKey, useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
 
@@ -1002,6 +1013,7 @@ export function VrmAvatar({
     const staged = new THREE.Group();
     staged.name = "StagedPlatformAccessories";
     const pending: Array<{ object: THREE.Group; anchor: THREE.Object3D }> = [];
+    let committed = false;
     const loader = new GLTFLoader();
     const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
     const anchors: Record<string, THREE.Object3D | null> = {
@@ -1051,9 +1063,16 @@ export function VrmAvatar({
           pending.push({ object: gltf.scene, anchor });
         }
         if (cancelled) return;
-        // Move all prepared objects to their anchors only after the complete pack validates.
+        // Mount the complete replacement first; only then remove the previous accessory set.
         for (const item of pending) item.anchor.add(item.object);
-        onWearableStatus?.("loaded", `已原子附着 ${pending.length} 件平台 Accessory。`);
+        const previous = activePlatformAccessoriesRef.current;
+        activePlatformAccessoriesRef.current = pending.map((item) => item.object);
+        committed = true;
+        for (const object of previous) {
+          object.parent?.remove(object);
+          disposeRiggedWearableScene(object);
+        }
+        onWearableStatus?.("loaded", `已替换为 ${pending.length} 件平台 Accessory。`);
       } catch (error) {
         staged.parent?.remove(staged);
         disposeRiggedWearableScene(staged);
@@ -1062,12 +1081,14 @@ export function VrmAvatar({
     })();
     return () => {
       cancelled = true;
-      for (const item of pending) {
-        item.object.parent?.remove(item.object);
-        disposeRiggedWearableScene(item.object);
+      if (!committed) {
+        for (const item of pending) {
+          item.object.parent?.remove(item.object);
+          disposeRiggedWearableScene(item.object);
+        }
+        staged.parent?.remove(staged);
+        disposeRiggedWearableScene(staged);
       }
-      staged.parent?.remove(staged);
-      disposeRiggedWearableScene(staged);
     };
   }, [ruthMaxRig, platformAccessoryAssetKey, JSON.stringify(platformAccessoryTransforms), useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
 
@@ -1104,6 +1125,22 @@ export function VrmAvatar({
       cancelled = true;
     };
   }, [equippedMakehumanIds, makehumanNorm, makehumanBodyId, makehumanRig]);
+
+  // Dispose committed platform sets when this Avatar instance is actually removed.
+  useEffect(() => () => {
+    const wearables = activePlatformWearablesRef.current;
+    activePlatformWearablesRef.current = null;
+    if (wearables) {
+      wearables.parent?.remove(wearables);
+      disposeRiggedWearableScene(wearables);
+    }
+    const accessories = activePlatformAccessoriesRef.current;
+    activePlatformAccessoriesRef.current = [];
+    for (const object of accessories) {
+      object.parent?.remove(object);
+      disposeRiggedWearableScene(object);
+    }
+  }, []);
 
   // Built-in default avatar: GitHub RuthAndRoth/Max (SL Bento)
   // Renders built-in sculpted SL Bento rig immediately, then upgrades in-place to GitHub RuthAndRoth/Max .dae/.glb when available.
