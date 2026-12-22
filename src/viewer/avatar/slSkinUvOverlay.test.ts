@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { ensureSlSkinUv1Attribute, moveSlSkinUvOverlayLayer, normalizeSlSkinUvOverlayLayers, SL_SKIN_UV1_ATLAS_SIZE, SL_SKIN_UV1_FEATURE_REGIONS } from "./slSkinUvOverlay";
+import { ensureSlSkinUv1Attribute, moveSlSkinUvOverlayLayer, normalizeSlSkinUvOverlayLayers, partitionSlSkinUvOverlayLayers, SL_SKIN_UV1_ATLAS_SIZE, SL_SKIN_UV1_FEATURE_REGIONS } from "./slSkinUvOverlay";
 
 describe("SL Skin UV overlay layers", () => {
   it("keeps stable asset references and clamps opacity", () => {
@@ -44,6 +44,16 @@ describe("SL Skin UV overlay layers", () => {
     expect(layers[0]?.feature).toBe("lips");
     expect(layers[1]?.uvRect).toEqual({ x: 0.25, y: 0, width: 0.25, height: 0.25 });
     expect(layers[2]?.uvRect).toBeUndefined();
+  });
+
+  it("keeps full-atlas layers available separately from feature-only UV1 layers", () => {
+    const partition = partitionSlSkinUvOverlayLayers([
+      { assetId: "base-detail", url: "/base.png" },
+      { assetId: "lips", url: "/lips.png", feature: "lips" },
+      { assetId: "custom-rect", url: "/custom.png", uvRect: { x: 0.5, y: 0.5, width: 0.25, height: 0.25 } },
+    ]);
+    expect(partition.fullAtlasLayers.map((layer) => layer.assetId)).toEqual(["base-detail"]);
+    expect(partition.featureLayers.map((layer) => layer.assetId)).toEqual(["lips", "custom-rect"]);
   });
 
   it("creates an independent UV1 attribute from UV0 without mutating UV0", () => {
