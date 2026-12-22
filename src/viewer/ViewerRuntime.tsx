@@ -2366,20 +2366,10 @@ export function ViewerRuntime({
     setLifecycle("initializing");
     setAssetError(null);
     setInteractionNotice(null);
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!ctx) {
-        setWebglError("WebGL is unavailable in this browser.");
-        setLifecycle("failed");
-        return;
-      }
-      setWebglError(null);
-      setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
-    } catch {
-      setWebglError("Unable to initialize WebGL context.");
-      setLifecycle("failed");
-    }
+    // WebGL2 capability is checked once by detectWebGLSupport. Avoid creating a
+    // second throwaway context here; Three.js will create the actual renderer context.
+    setWebglError(null);
+    setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
     return () => {
       setLifecycle("disposing");
     };
