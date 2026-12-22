@@ -487,7 +487,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
                     : ci.assetType === "texture"
                       ? "texture"
                       : ci.assetType === "material"
-                        ? "material"
+                        ? "texture"
                         : ci.assetType === "object" || ci.assetType === "inrealm-decor"
                           ? "object"
                           : "object";
@@ -508,7 +508,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
                     ? "👕"
                     : ci.assetType === "landmark"
                       ? "📍"
-                      : ci.assetType === "texture"
+                      : ci.assetType === "texture" || ci.assetType === "material"
                         ? "🖼️"
                         : ci.assetType === "material"
                           ? "🧱"
