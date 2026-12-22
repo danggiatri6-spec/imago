@@ -11,9 +11,10 @@
 
 ## Persistence and deployment
 
-Migration `0026_imago_avatar_catalog_and_outfits.sql` introduces:
+Migrations `0026_imago_avatar_catalog_and_outfits.sql` and `0027_imago_skin_uv_overlays.sql` introduce:
 - `imago_avatar_assets`: admin-managed platform asset catalog with publication state, compatibility and metadata.
 - `imago_avatar_outfit_presets`: private user outfit manifests and screenshot object-storage references.
+- `imago_skin_uv_overlays`: private, owner-scoped PNG/WebP overlay references, content hashes and object-storage keys.
 
 The migration has not been applied to production. Production use also requires valid S3/R2 endpoint, bucket, region, access-key and secret-key configuration. Cloud storage and database behavior have not yet been verified end-to-end against the production deployment.
 
@@ -29,7 +30,7 @@ The migration has not been applied to production. Production use also requires v
 - Published SL Shape v3 parameter assets and per-zone Albedo Texture assets are wired to their existing live editor slots. Outfit presets persist and restore bounded SL Skin visual parameters, stable per-zone catalog Texture IDs, and native LLWearable v22 snapshots. The Viewer resolves wearable texture UUIDs, applies the Skin to Bento materials, and restores original materials when switching Skin. This remains an Imago material approximation: full SLUV/BoM baking, exact per-mesh `avatar_lad.xml` deformation and Firestorm-equivalent rendering are not implemented. PBR normal/roughness/metallic/AO references and arbitrary local texture uploads are not yet portable. Published static Accessory assets now have a viewer equip/unequip path on SL Bento; accessory attachment metadata and visual fit still require asset-by-asset validation.
 - Mixamo/VRM/MakeHuman clothing needs proportion-aware retargeting, bone-length compensation, and fit-preview validation.
 - Welcome Pack application still needs transactional staging/rollback, a preview screenshot and explicit manifest editor in the admin UI. The admin UI now includes a guided picker for published Shape, Skin, direct-match SL Bento Clothing, Accessory, and Head/Upper/Lower Texture assets; manual JSON editing remains available. Welcome Pack still needs one cross-category transaction that stages the base Avatar, Shape, Skin, Clothing, Accessory, and Texture payloads together and preserves the previous appearance until a single commit. Current Clothing and Accessory staging is independent per category; it does not roll back a successfully committed category if another category later fails. A preview screenshot workflow and authenticated end-to-end tests are also outstanding.
-- Apply migration 0026 and run authenticated end-to-end tests against the configured production database and object store before launch.
+- Apply migrations 0026 and 0027 and run authenticated end-to-end tests against the configured production database and object store before launch. Cloud UV Overlay upload/download has unit/CI coverage for surrounding manifest behavior, but has not yet been verified against the production identity, database and R2/S3 configuration.
 
 
 Avatar Studio now provides numeric per-accessory position/rotation/scale controls. Per-outfit transforms are bounded and persisted with My Outfits; viewport drag-gizmo editing remains future work.
@@ -61,5 +62,5 @@ Place this object in the Avatar asset's `metadata.welcomePack` field. Upload and
 ### Skin UV Overlay status
 
 - The Skin editor supports per-zone transparent PNG/WebP Overlay layers for Head, Upper and Lower, with layer ordering, opacity and blend mode controls. The compositor combines full-zone atlas images against the current zone Albedo; input images must use the same UV layout/orientation and exact dimensions.
-- Overlay image bytes are stored in browser IndexedDB under stable `local-uv-*` IDs; Skin localStorage and Outfit manifests persist only IDs plus layer settings, never blob URLs or Base64 image bytes. Applying a local Outfit resolves the ID back to its IndexedDB Blob and creates a runtime object URL. The cloud Outfit API rejects these local-only IDs until an authenticated cloud overlay-asset upload/reference endpoint is implemented; such outfits remain available as local copies.
+- Overlay image bytes are stored in browser IndexedDB under stable `local-uv-*` IDs; Skin localStorage and Outfit manifests persist only IDs plus layer settings, never blob URLs or Base64 image bytes. Applying a local Outfit resolves the ID back to its IndexedDB Blob and creates a runtime object URL. When a cloud Outfit is saved, local IndexedDB overlay Blobs are uploaded through authenticated `POST /api/skin-uv-overlays`; the returned `cloud-uv-*` IDs replace local IDs in the cloud manifest. Authenticated `GET /api/skin-uv-overlays/{id}` restores the image on another device. The endpoint enforces owner isolation, PNG/WebP content signatures, an 8 MB file limit, and PNG dimension/pixel limits. Local Outfit manifests continue to use IndexedDB IDs; no object URLs or Base64 images are persisted. Production deployment must apply migration 0027 and configure the existing S3/R2 credentials.
 - This is currently a UV0/full-atlas compositing path. It does not yet implement UV1 dual-UV rendering, per-feature UV masks/island extraction, separate lip/eyeliner templates, or SL BoM baking.
