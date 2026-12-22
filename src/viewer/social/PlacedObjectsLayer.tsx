@@ -11,6 +11,17 @@ import { UniversalMeshModel } from "../assets/UniversalMeshModel";
 import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
 import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
 import { createPlanarMappedGeometry } from "./planarUvMapping";
+import { findNearestTriangleEdge, findNearestTriangleVertex, getMeshTriangleTopology } from "./meshTopologyCore";
+
+export type MeshEditSelectionMode = "object" | "vertex" | "edge" | "face";
+export interface MeshTopologySelection {
+  objectId: string;
+  meshName: string;
+  mode: Exclude<MeshEditSelectionMode, "object">;
+  faceIndex: number;
+  vertexIndex?: number;
+  edgeVertexIndices?: [number, number];
+}
 
 export type ObjectEditInteractionMode = "sl" | "mobile-topdown";
 export type SlGizmoMode = "translate" | "rotate" | "scale";
@@ -988,6 +999,8 @@ export interface PlacedObjectsLayerProps {
   onScriptGreeterClick?: (item: PlacedWorldObject) => void;
   onObjectClick?: (item: PlacedWorldObject) => void;
   onDiscoveredGlbSubMeshes?: (instanceId: string, subMeshes: GlbSubMeshInfo[]) => void;
+  meshEditMode?: MeshEditSelectionMode;
+  onMeshTopologySelect?: (selection: MeshTopologySelection) => void;
 }
 
 export function PlacedObjectsLayer({
@@ -1011,6 +1024,8 @@ export function PlacedObjectsLayer({
   onScriptGreeterClick,
   onObjectClick,
   onDiscoveredGlbSubMeshes,
+  meshEditMode = "object",
+  onMeshTopologySelect,
 }: PlacedObjectsLayerProps) {
   const { camera, gl } = useThree();
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -1330,6 +1345,36 @@ export function PlacedObjectsLayer({
               onPointerDown={(e) => beginObjectPointerDown(e, item)}
               onClick={(e) => {
                 e.stopPropagation();
+                if (meshEditMode !== "object" && Number.isInteger(e.faceIndex)) {
+                  const hitObject = e.object as THREE.Mesh;
+                  const geometry = hitObject?.geometry;
+                  if (geometry?.isBufferGeometry) {
+                    const topology = getMeshTriangleTopology(geometry, e.faceIndex!);
+                    if (topology) {
+                      const localHit = e.point.clone();
+                      hitObject.worldToLocal(localHit);
+                      if (meshEditMode === "face") {
+                        onMeshTopologySelect?.({ objectId: item.instanceId, meshName: hitObject.name || "mesh", mode: "face", faceIndex: topology.faceIndex });
+                        return;
+                      }
+                      if (meshEditMode === "vertex") {
+                        const hit = findNearestTriangleVertex(topology, localHit, 0.35 / Math.max(hitObject.getWorldScale(new THREE.Vector3()).length() / Math.sqrt(3), 0.001));
+                        if (hit) {
+                          onMeshTopologySelect?.({ objectId: item.instanceId, meshName: hitObject.name || "mesh", mode: "vertex", faceIndex: topology.faceIndex, vertexIndex: hit.vertexIndex });
+                          return;
+                        }
+                      }
+                      if (meshEditMode === "edge") {
+                        const hit = findNearestTriangleEdge(topology, localHit, 0.25 / Math.max(hitObject.getWorldScale(new THREE.Vector3()).length() / Math.sqrt(3), 0.001));
+                        if (hit) {
+                          onMeshTopologySelect?.({ objectId: item.instanceId, meshName: hitObject.name || "mesh", mode: "edge", faceIndex: topology.faceIndex, edgeVertexIndices: hit.vertexIndices });
+                          return;
+                        }
+                      }
+                    }
+                  }
+                  return;
+                }
                 if (item.selectFaceMode && typeof e.face?.materialIndex === "number") {
                   onUpdateObject(item.instanceId, { selectedFaceIndex: e.face.materialIndex });
                   return;
