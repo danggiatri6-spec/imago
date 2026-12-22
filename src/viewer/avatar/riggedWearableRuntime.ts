@@ -82,15 +82,15 @@ export function bindSlBentoWearableScene(
 
     const remappedBones = sourceSkeleton.bones.map((sourceBone, index) => {
       let target = sourceToTarget.get(sourceBone);
+      if (!target && weightedIndices.has(index)) {
+        throw new Error(`无法将加权骨骼“${sourceBone.name || index}”映射到 SL Bento；请使用 SL Bento Rigged Clothing。`);
+      }
       if (!target) {
         let ancestor = sourceBone.parent;
         while (ancestor && !target) {
           target = sourceToTarget.get(ancestor);
           ancestor = ancestor.parent;
         }
-      }
-      if (!target && weightedIndices.has(index)) {
-        throw new Error(`无法将加权骨骼“${sourceBone.name || index}”映射到 SL Bento；请使用 SL Bento Rigged Clothing。`);
       }
       if (!target) target = targetBones.mPelvis;
       if (!target) {
