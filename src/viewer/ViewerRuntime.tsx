@@ -2266,6 +2266,13 @@ export function ViewerRuntime({
 
   useEffect(() => {
     return () => {
+      const pending = pendingAvatarSwapRef.current;
+      if (pending) {
+        window.clearTimeout(pending.timeoutId);
+        URL.revokeObjectURL(pending.url);
+        pending.resolve(false);
+        pendingAvatarSwapRef.current = null;
+      }
       if (blobUrlRef.current) {
         URL.revokeObjectURL(blobUrlRef.current);
         blobUrlRef.current = null;
