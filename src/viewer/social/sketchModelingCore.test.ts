@@ -35,6 +35,10 @@ describe("sketchModelingCore", () => {
     expect(validateSketchProfile([
       { x: 0, z: 0 }, { x: 1, z: 0 }, { x: 2, z: 0 },
     ]).valid).toBe(false);
+    expect(validateSketchProfile([
+      { x: 0, z: 0 }, { x: 3, z: 0 }, { x: 3, z: 2 },
+      { x: 1, z: 0 }, { x: 0, z: 2 },
+    ]).valid).toBe(false);
   });
 
   it("prefers a nearby vertex over grid snapping", () => {
