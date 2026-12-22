@@ -184,7 +184,7 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
-import { createCircleProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
+import { createCircleProfile, createLineProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
 import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
@@ -1114,7 +1114,7 @@ export function ViewerRuntime({
   const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
   const [primPlaceShape, setPrimPlaceShape] = useState<QuickPrimSpec["shape"] | null>(null);
   const [sketchDrawActive, setSketchDrawActive] = useState(false);
-  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle" | "polygon">("rectangle");
+  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle" | "polygon" | "line">("rectangle");
   const [sketchDrawHeight, setSketchDrawHeight] = useState(3);
   const [sketchDrawOffset, setSketchDrawOffset] = useState(0);
   const [primGridSnap, setPrimGridSnap] = useState(true);
@@ -3357,6 +3357,23 @@ export function ViewerRuntime({
     },
     [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
   );
+  const handleSketchLineComplete = useCallback(
+    (start: SketchPoint2, end: SketchPoint2) => {
+      try {
+        const profile = createLineProfile(`sketch-line-${Date.now().toString(36)}`, start, end, 0.1);
+        const minX = Math.min(...profile.points.map(point => point.x));
+        const maxX = Math.max(...profile.points.map(point => point.x));
+        const minZ = Math.min(...profile.points.map(point => point.z));
+        const maxZ = Math.max(...profile.points.map(point => point.z));
+        handleCreateSketchPrism(maxX - minX, maxZ - minZ, sketchDrawHeight,
+          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", profile.points, sketchDrawOffset);
+      } catch (error) {
+        setInteractionNotice(error instanceof Error ? error.message : "直线轮廓无效。");
+      }
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
+  );
   const handleSketchPolygonComplete = useCallback(
     (points: SketchPoint2[]) => {
       const minX = Math.min(...points.map(point => point.x));
@@ -4780,6 +4797,7 @@ export function ViewerRuntime({
               planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
               shape={sketchDrawShape}
               onComplete={handleSketchDrawComplete}
+              onLineComplete={handleSketchLineComplete}
               onPolygonComplete={handleSketchPolygonComplete}
               onCancel={() => setSketchDrawActive(false)}
               snapPoints={placedObjects.map((object) => ({ x: object.x, z: object.z }))}
