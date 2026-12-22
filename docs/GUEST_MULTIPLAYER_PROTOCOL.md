@@ -1,0 +1,86 @@
+# Guest multiplayer room protocol
+
+This protocol is for anonymous visitors in an Imago world. It is separate from the authenticated account/session API and does not grant editing permissions.
+
+## Room identity
+
+The browser creates one UUID v4 guest ID for the current page session. A room key is the stable world ID plus the selected space tier:
+
+`{worldId}:{spaceTier}`
+
+All visitors must use the same world ID and tier to see one another. The backend validates UUID syntax, display-name length, space tier, room-name length, and packet size. Guest IDs and display names are client-provided identifiers; do not treat them as verified account identity.
+
+## Endpoints
+
+### `GET /api/v1/rooms/{room}/stream`
+
+Server-Sent Events stream. Each event is a JSON room snapshot:
+
+- `roomId`
+- `peerCount`
+- `peers[]`: user ID, display name, position, yaw, animation state, space tier, face-frame presence, update timestamp
+- `messages[]`: the most recent 30 room chat messages
+
+The server emits an initial snapshot and polls the shared PostgreSQL tables once per second. SSE reconnects automatically; the next snapshot restores current presence and recent chat.
+
+### `POST /api/v1/rooms/{room}/sync`
+
+Request JSON:
+
+```json
+{
+  "userId": "UUID",
+  "displayName": "Visitor",
+  "spaceTier": "town",
+  "packetBase64": "..."
+}
+```
+
+The base64 packet is the existing 10-byte compact transform format, optionally followed by face-frame bytes:
+
+| Offset | Encoding | Meaning |
+|---|---|---|
+| 0 | uint8 | Version 1 in low 7 bits; high bit indicates face-frame payload |
+| 1–2 | int16 LE | X position in centimetres |
+| 3–4 | int16 LE | Y position in centimetres |
+| 5–6 | int16 LE | Z position in centimetres |
+| 7–8 | uint16 LE | Yaw normalized over 0–2π |
+| 9 | uint8 | Animation index: idle, walk, run, jump, swim, sit, emote |
+| 10+ | bytes | Optional face-frame payload |
+
+The frontend posts a heartbeat at approximately 4 Hz. Presence is considered live for 20 seconds after the last update.
+
+### `POST /api/v1/rooms/{room}/messages`
+
+Request JSON:
+
+```json
+{
+  "userId": "UUID",
+  "displayName": "Visitor",
+  "channel": "local",
+  "text": "Hello everyone"
+}
+```
+
+Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 bytes. A per-guest cooldown rejects messages sent within 700 ms of the previous message. Messages are persisted and appear in SSE snapshots.
+
+## Deployment
+
+1. Deploy the API and frontend from the same PR.
+2. Run `cd backend && go run ./cmd/migrate` against the dedicated Imago database; this applies `0026_imago_multiplayer_rooms.sql`.
+3. Set API `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin, including scheme and hostname, with no trailing slash.
+4. Set frontend build variable `VITE_API_BASE_URL` to the API origin. If omitted, the viewer falls back to `https://api.inrealm.cc`.
+5. Verify the three endpoints using two independent browsers before scaling the test to ten.
+
+## Ten-guest smoke test
+
+- Open the same world and space tier in ten independent browser profiles/devices.
+- Confirm each browser establishes an EventSource connection to `/stream`.
+- Confirm each browser sends `/sync` at approximately 4 Hz and receives the other nine guest IDs in snapshots.
+- Walk and turn each avatar; confirm position and yaw update in the other sessions.
+- Send a unique local and group chat message from each guest; confirm delivery to the other sessions within two seconds.
+- Close one browser; confirm its peer disappears after the 20-second presence lease.
+- Repeat after an API restart to verify snapshots recover from PostgreSQL.
+
+The current peer model is a lightweight remote-avatar representation. Full avatar appearance, outfit, inventory, voice transport, and authenticated identity replication are separate features.
