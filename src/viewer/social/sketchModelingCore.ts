@@ -87,6 +87,21 @@ export function validateSketchProfile(points: SketchPoint2[]): { valid: boolean;
   }
   if (Math.abs(signedArea(points)) <= EPSILON) return { valid: false, reason: "Profile area is zero." };
   for (let i = 0; i < points.length; i += 1) {
+    const previous = points[(i - 1 + points.length) % points.length]!;
+    const current = points[i]!;
+    const next = points[(i + 1) % points.length]!;
+    const incomingX = current.x - previous.x;
+    const incomingZ = current.z - previous.z;
+    const outgoingX = next.x - current.x;
+    const outgoingZ = next.z - current.z;
+    if (
+      Math.abs(orientation(previous, current, next)) <= EPSILON
+      && incomingX * outgoingX + incomingZ * outgoingZ < -EPSILON
+    ) {
+      return { valid: false, reason: "Profile contains overlapping adjacent edges." };
+    }
+  }
+  for (let i = 0; i < points.length; i += 1) {
     const iNext = (i + 1) % points.length;
     for (let j = i + 1; j < points.length; j += 1) {
       const jNext = (j + 1) % points.length;
