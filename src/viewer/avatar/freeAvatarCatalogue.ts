@@ -31,7 +31,6 @@ export interface BaseAvatarPreset {
   id: string;
   name: string;
   labelZh: string;
-  vrmVersion: "1.0" | "0.x";
   license: string;
   url: string;
 }
