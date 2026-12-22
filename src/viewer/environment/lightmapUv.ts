@@ -157,17 +157,20 @@ export function generateNonOverlappingTriangleLightmapUVs(
     }
     const width = Math.max(maxU - minU, 1e-8);
     const height = Math.max(maxV - minV, 1e-8);
-    const maxDimension = Math.max(width, height);
-    const aspectU = width / maxDimension;
-    const aspectV = height / maxDimension;
     const column = chartIndex % columns;
     const row = Math.floor(chartIndex / columns);
     const tileWidth = 1 / columns, tileHeight = 1 / rows;
+    // Preserve physical texel aspect, accounting for rectangular atlas tiles.
+    const projectedAspect = width / height;
+    const tileAspect = tileWidth / tileHeight;
+    const uvAspect = projectedAspect / tileAspect;
+    const aspectU = uvAspect >= 1 ? 1 : uvAspect;
+    const aspectV = uvAspect >= 1 ? 1 / uvAspect : 1;
     for (const faceIndex of members) {
       const values = projected.get(faceIndex)!;
       for (let corner = 0; corner < 3; corner += 1) {
         const [u, v] = values[corner]!;
-        // Preserve the chart aspect ratio instead of stretching every chart square.
+        // Preserve chart proportions in texel space, not merely normalized UV space.
         const localU = 0.5 + ((u - minU) / width - 0.5) * aspectU;
         const localV = 0.5 + ((v - minV) / height - 0.5) * aspectV;
         const vertexIndex = faceIndex * 3 + corner;
