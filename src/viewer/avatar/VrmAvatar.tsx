@@ -1062,7 +1062,10 @@ export function VrmAvatar({
     })();
     return () => {
       cancelled = true;
-      for (const item of pending) item.object.parent?.remove(item.object);
+      for (const item of pending) {
+        item.object.parent?.remove(item.object);
+        disposeRiggedWearableScene(item.object);
+      }
       staged.parent?.remove(staged);
       disposeRiggedWearableScene(staged);
     };
