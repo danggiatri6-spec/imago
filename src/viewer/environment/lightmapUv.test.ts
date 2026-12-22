@@ -57,6 +57,7 @@ describe("directional lightmap baking", () => {
     const data = texture.image.data as Uint8Array;
     expect(texture.isDataTexture).toBe(true);
     expect(texture.image.width).toBe(32);
+    expect(texture.flipY).toBe(true);
     expect(data.some((value, index) => index % 4 === 0 && value >= 63)).toBe(true);
     expect(data.some((value, index) => index % 4 === 3 && value === 255)).toBe(true);
     texture.dispose();
