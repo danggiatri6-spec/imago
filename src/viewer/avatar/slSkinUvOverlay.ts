@@ -275,10 +275,11 @@ export function downloadSlSkinUv1Template(): void {
   }
   context.fillStyle = "#94a3b8";
   context.font = "48px sans-serif";
-  context.fillText("RESERVED", canvas.width * 0.125, canvas.height * 0.625);
-  context.fillText("RESERVED", canvas.width * 0.375, canvas.height * 0.625);
-  context.fillText("RESERVED", canvas.width * 0.625, canvas.height * 0.625);
-  context.fillText("RESERVED", canvas.width * 0.875, canvas.height * 0.625);
+  for (const row of [2, 3]) {
+    for (let column = 0; column < 4; column += 1) {
+      context.fillText("RESERVED", (column + 0.5) * canvas.width / 4, (row + 0.5) * canvas.height / 4);
+    }
+  }
   canvas.toBlob((blob) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
@@ -286,6 +287,6 @@ export function downloadSlSkinUv1Template(): void {
     anchor.href = url;
     anchor.download = "imago-sl-skin-uv1-template-4096.png";
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, "image/png");
 }
