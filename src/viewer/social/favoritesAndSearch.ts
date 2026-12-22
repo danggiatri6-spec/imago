@@ -1,15 +1,8 @@
 import * as THREE from "three";
 import type { ObjectMaterialLayers } from "./objectTextureEngine";
 import type { SlPrimShape } from "./slXmlObjectImport";
-import {
-  AVATAR_ACCESSORIES,
-  type AvatarAccessoryId,
-  FREE_VRM_AVATARS,
-  OUTFIT_THEMES,
-  type OutfitThemeId,
-} from "../avatar/freeAvatarCatalogue";
-import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
-import { getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
+import { FREE_VRM_AVATARS } from "../avatar/freeAvatarCatalogue";
+import type { MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 
@@ -343,49 +336,6 @@ export function createDefaultFavorites(): FavoriteItem[] {
       subtitle: vrm.labelZh,
       vrmUrl: vrm.url,
       bodyFolder: "secondlife" as const,
-    })),
-  ];
-
-  const mhCategoryLabel: Record<MakeHumanAssetCategory, string> = {
-    bodies: "MakeHuman 身体素体 (bodies/)",
-    skins: "MakeHuman 皮肤材质 (skins/)",
-    clothes: "MakeHuman 服装 (clothes/)",
-    hair: "MakeHuman 发型 (hair/)",
-    eyes: "MakeHuman 眼眉五官 (eyes/)",
-  };
-
-  // Include ALL MakeHuman CC0 items first, followed by modular 3D clothing, accessories, props, and color themes
-  const clothing: FavoriteClothingItem[] = [
-    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies" && mh.category !== "skins").map((mh) => ({
-      id: `fav-mh-${mh.id}`,
-      category: "clothing" as const,
-      name: mh.name,
-      subtitle: `${mhCategoryLabel[mh.category]} · ${mh.license}`,
-      kind: "makehuman" as const,
-      makehumanId: mh.id,
-      makehumanCategory: mh.category,
-      thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
-    })),
-    ...AVATAR_ACCESSORIES.map((acc) => ({
-      id: `fav-cloth-${acc.id}`,
-      category: "clothing" as const,
-      name: acc.label,
-      subtitle:
-        acc.slot === "clothing"
-          ? "3D 服装部件"
-          : acc.slot === "prop"
-            ? "手持道具"
-            : "头饰/背饰",
-      kind: "accessory" as const,
-      accessoryId: acc.id,
-    })),
-    ...OUTFIT_THEMES.filter((t) => t.id !== "original").map((theme) => ({
-      id: `fav-theme-${theme.id}`,
-      category: "clothing" as const,
-      name: theme.label,
-      subtitle: "服装配色染色主题",
-      kind: "theme" as const,
-      themeId: theme.id,
     })),
   ];
 
