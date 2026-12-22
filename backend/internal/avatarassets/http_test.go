@@ -4,7 +4,7 @@ import "testing"
 
 func TestAllowedFormatByAssetType(t *testing.T) {
 	cases:=[]struct{kind,format string; ok bool}{
-		{"avatar","vrm",true},{"avatar","glb",true},{"avatar","obj",false},
+		{"avatar","vrm",true},{"avatar","glb",false},{"avatar","obj",false},
 		{"shape","obj",true},{"shape","dae",true},{"shape","png",false},
 		{"skin","imskin",true},{"skin","png",false},
 		{"clothing","glb",true},{"accessory","vrm",true},
