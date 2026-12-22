@@ -87,7 +87,8 @@ function sanitizeSkinUvOverlays(raw: unknown): Partial<Record<SkinZoneId, SlSkin
       const url = typeof layer.url === "string" ? layer.url : "";
       const safeUrl = /^https:\/\//i.test(url) || (/^data:image\/(png|webp);base64,/i.test(url) && url.length <= 2_800_000);
       const localIndexedDbAsset = assetId.startsWith("local-uv-") && !url;
-      if (!assetId || (!safeUrl && !localIndexedDbAsset)) continue;
+      const cloudOverlayAsset = assetId.startsWith("cloud-uv-") && !url;
+      if (!assetId || (!safeUrl && !localIndexedDbAsset && !cloudOverlayAsset)) continue;
       const opacity = typeof layer.opacity === "number" && Number.isFinite(layer.opacity) ? Math.max(0, Math.min(1, layer.opacity)) : 1;
       const blendMode = typeof layer.blendMode === "string" && blendModes.has(layer.blendMode as SlSkinUvBlendMode)
         ? layer.blendMode as SlSkinUvBlendMode
