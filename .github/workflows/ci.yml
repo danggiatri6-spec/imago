@@ -2,9 +2,9 @@ name: Viewer CI
 
 on:
   push:
-    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools]
+    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools, security/p0-admin-auth-api-contract]
   pull_request:
-    branches: [main]
+    branches: [main, feat/firestorm-pie-menu-parity]
 
 permissions:
   contents: read
@@ -21,6 +21,12 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - name: Typecheck
+        id: typecheck
+        run: pnpm typecheck
+      - name: Unit tests
+        id: tests
+        run: pnpm test
+      - name: Production build
+        if: ${{ always() && steps.typecheck.outcome == 'success' }}
+        run: pnpm build
