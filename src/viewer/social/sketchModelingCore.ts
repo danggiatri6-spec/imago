@@ -405,6 +405,32 @@ export function createPolygonProfile(id: string, points: SketchPoint2[]): Sketch
   return { id, kind: "polygon", closed: true, points: normalized.map((point) => ({ ...point })) };
 }
 
+/** Creates a thin rectangular profile from a two-point line, suitable for wall-like Push/Pull. */
+export function createLineProfile(
+  id: string,
+  start: SketchPoint2,
+  end: SketchPoint2,
+  thickness = 0.05,
+): SketchProfile {
+  if (![start.x, start.z, end.x, end.z, thickness].every(Number.isFinite)
+    || thickness <= EPSILON
+    || distance2(start, end) <= EPSILON) {
+    throw new Error("Line requires two distinct finite points and a positive thickness.");
+  }
+  const half = thickness / 2;
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const length = Math.hypot(dx, dz);
+  const nx = -dz / length * half;
+  const nz = dx / length * half;
+  return createPolygonProfile(id, [
+    { x: start.x + nx, z: start.z + nz },
+    { x: end.x + nx, z: end.z + nz },
+    { x: end.x - nx, z: end.z - nz },
+    { x: start.x - nx, z: start.z - nz },
+  ]);
+}
+
 function lineIntersection(
   a: SketchPoint2,
   directionA: SketchPoint2,
