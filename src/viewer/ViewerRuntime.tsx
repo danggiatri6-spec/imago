@@ -52,6 +52,7 @@ import {
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
+import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
