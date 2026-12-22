@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { getCurrentAppLanguage, t } from "../../i18n";
 
 function localizeFirestormLabel(label: string): string {
@@ -287,6 +288,7 @@ export interface SlSkinSlots {
     lower: SkinPbrZoneMaps;
   };
   params?: Partial<SlSkinParams>;
+  nativeWearable?: { name: string; description: string; parameters: Record<number, number>; textures: SlSkinTextureIds };
 }
 
 const EMPTY_PBR_ZONE: SkinPbrZoneMaps = {
@@ -567,6 +569,32 @@ export function applyPlatformSlSkinParams(raw: unknown): SlSkinSlots {
     if (typeof value === "number" && Number.isFinite(value)) params[key] = Math.max(0, Math.min(100, value));
   }
   const next: SlSkinSlots = { ...current, params };
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Apply a validated SL wearable after its referenced Texture UUIDs have been resolved to platform asset URLs. */
+export function applyNativeSlWearableSkin(
+  wearable: SlWearableSkin,
+  resolvedTextures: Partial<Record<"head" | "upper" | "lower", string>>,
+): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const pbr = ensurePbr(current);
+  for (const zone of ["head", "upper", "lower"] as const) {
+    const url = resolvedTextures[zone];
+    if (url) pbr[zone] = { ...pbr[zone], albedoUrl: url };
+  }
+  const next: SlSkinSlots = {
+    ...current,
+    pbr,
+    headDataUrl: pbr.head.albedoUrl,
+    upperDataUrl: pbr.upper.albedoUrl,
+    lowerDataUrl: pbr.lower.albedoUrl,
+    nativeWearable: { name: wearable.name, description: wearable.description ?? "", parameters: { ...wearable.parameters }, textures: { ...wearable.textures } },
+  };
   if (typeof window !== "undefined") {
     try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
