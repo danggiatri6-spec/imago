@@ -85,7 +85,7 @@ export function setDefaultTrialDays(days: number): number {
 }
 
 export function loadCleanupAuditLogs(): CleanupAuditLogEntry[] {
-  if (typeof window === "undefined") return [...DEFAULT_ADMIN_SEED_SIMS];
+  if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(CLEANUP_AUDIT_LOGS_KEY);
     if (!raw) return [];
@@ -185,7 +185,7 @@ function markSeedDeleted(simId: string): void {
 }
 
 export function loadCustomSims(): CustomSimRecord[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined") return [...DEFAULT_ADMIN_SEED_SIMS];
   let stored: CustomSimRecord[] = [];
   try {
     const raw = window.localStorage.getItem(CUSTOM_SIMS_STORAGE_KEY);
@@ -214,7 +214,7 @@ export function loadCustomSims(): CustomSimRecord[] {
     (seed) => !existingIds.has(seed.id) && !deletedSeeds.has(seed.id),
   );
   const merged = [...cleanedStored, ...missingSeeds];
-  if (merged.length !== stored.length) saveCustomSims(merged);
+  if (merged.length !== stored.length || cleanedStored.length !== stored.length) saveCustomSims(merged);
   return merged;
 }
 
