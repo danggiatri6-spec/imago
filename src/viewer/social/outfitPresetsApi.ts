@@ -51,15 +51,19 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   form.set("description", "");
   const { thumbnailDataUrl, ...manifest } = preset;
   delete manifest.thumbnailUrl;
-  const uploadedIds = new Map<string, string>();
+  const uploadedIds = new Map<string, Promise<string>>();
   const newlyUploadedIds = new Set<string>();
   try {
     const cloudSkinUvOverlays = Object.fromEntries(await Promise.all(
       Object.entries(preset.skinUvOverlays ?? {}).map(async ([zone, layers]) => [
         zone,
         await Promise.all((layers ?? []).map(async (layer) => {
-          const cloudId = uploadedIds.get(layer.assetId) ?? await uploadSlSkinUvOverlayAsset(layer.assetId);
-          uploadedIds.set(layer.assetId, cloudId);
+          let uploadPromise = uploadedIds.get(layer.assetId);
+          if (!uploadPromise) {
+            uploadPromise = uploadSlSkinUvOverlayAsset(layer.assetId);
+            uploadedIds.set(layer.assetId, uploadPromise);
+          }
+          const cloudId = await uploadPromise;
           if (layer.assetId.startsWith("local-uv-")) newlyUploadedIds.add(cloudId);
           const { url: _ephemeralUrl, ...stableLayer } = layer;
           return { ...stableLayer, assetId: cloudId };
