@@ -17,9 +17,9 @@ var errSnapshotCapacity = errors.New("room snapshot capacity reached")
 
 type snapshotLoader func(context.Context, string) (snapshot, error)
 
-type snapshotRoom struct {
+type snapshotResult struct {\n\tsnapshot snapshot\n\terr error\n}\n\ntype snapshotRoom struct {
 	cancel context.CancelFunc
-	subs map[chan snapshot]struct{}
+	subs map[chan snapshotResult]struct{}
 }
 
 type snapshotHub struct {
@@ -35,8 +35,8 @@ func newSnapshotHub(load snapshotLoader) *snapshotHub {
 // subscribe shares one polling loop among all SSE clients in a room.
 // The returned release function is idempotent. Subscriber channels are never
 // closed; cancellation is driven by the request context and release function.
-func (h *snapshotHub) subscribe(room string) (<-chan snapshot, func(), error) {
-	ch := make(chan snapshot, 1)
+func (h *snapshotHub) subscribe(room string) (<-chan snapshotResult, func(), error) {
+	ch := make(chan snapshotResult, 1)
 	h.mu.Lock()
 	entry := h.rooms[room]
 	if entry == nil {
@@ -45,7 +45,7 @@ func (h *snapshotHub) subscribe(room string) (<-chan snapshot, func(), error) {
 			return nil, nil, errSnapshotCapacity
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		entry = &snapshotRoom{cancel: cancel, subs: make(map[chan snapshot]struct{})}
+		entry = &snapshotRoom{cancel: cancel, subs: make(map[chan snapshotResult]struct{})}
 		h.rooms[room] = entry
 		go h.run(ctx, room, entry)
 	}
@@ -78,6 +78,15 @@ func (h *snapshotHub) run(ctx context.Context, room string, entry *snapshotRoom)
 		snap, err := h.load(loadCtx, room)
 		cancel()
 		if err != nil {
+			h.mu.Lock()
+			if h.rooms[room] == entry {
+				delete(h.rooms, room)
+				for ch := range entry.subs {
+					select { case ch <- snapshotResult{err: err}: default: }
+				}
+				entry.cancel()
+			}
+			h.mu.Unlock()
 			return
 		}
 		h.mu.Lock()
@@ -89,7 +98,7 @@ func (h *snapshotHub) run(ctx context.Context, room string, entry *snapshotRoom)
 			// Keep only the newest state. A slow SSE writer must never block
 			// the shared poller or other subscribers.
 			select {
-			case ch <- snap:
+			case ch <- snapshotResult{snapshot: snap}:
 			default:
 				select {
 				case <-ch:
