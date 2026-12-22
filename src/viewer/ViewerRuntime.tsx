@@ -8514,7 +8514,6 @@ export function ViewerRuntime({
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             onToggleBaseOutfit={handleToggleBaseOutfit}
             onToggleAccessory={handleToggleAccessory}
-             onTogglePlatformAccessoryAsset={handleTogglePlatformAccessoryAsset}
             onChangeOutfitTheme={setOutfitTheme}
             onToggleNativeWearable={handleToggleNativeWearable}
             onUnequipAll={handleUnequipAll}
