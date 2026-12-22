@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { inspectRiggedWearable, type RiggedWearableReport } from "../viewer/avatar/riggedWearableImport";
 
 type AssetType = "avatar" | "shape" | "skin" | "clothing" | "accessory" | "texture";
@@ -33,6 +33,7 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
   const [rigInspecting,setRigInspecting]=useState(false);
   const [rigReport,setRigReport]=useState<RiggedWearableReport|null>(null);
   const [error,setError]=useState("");
+  const rigInspectionSequence=useRef(0);
   const refresh=useCallback(async()=>{try{const result=await api("/api/admin/avatar-assets");setAssets(Array.isArray(result.assets)?result.assets:[]);setError("");}catch(e){setError(e instanceof Error?e.message:"读取失败");}},[]);
   useEffect(()=>{void refresh();},[refresh]);
   const upload=async()=>{
@@ -57,21 +58,24 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
   };
   const selected=TYPES.find(item=>item.value===type)!;
   const selectFile=async(next:File|null)=>{
+    const sequence=++rigInspectionSequence.current;
     setFile(next);setRigReport(null);
     if(!next||type!=="clothing")return;
     setRigInspecting(true);
     try{
-      const report=await inspectRiggedWearable(next);setRigReport(report);
+      const report=await inspectRiggedWearable(next);
+      if(sequence!==rigInspectionSequence.current)return;
+      setRigReport(report);
       setCompatibility(JSON.stringify({rigProfile:report.rigProfile,match:report.match,skinnedMeshCount:report.skinnedMeshCount,sourceBoneCount:report.sourceBoneCount,recognizedBoneCount:report.recognizedBoneCount,weightedBoneCount:report.weightedBoneCount,mappedWeightedBoneCount:report.mappedWeightedBoneCount,missingWeightedBones:report.missingWeightedBones,canonicalBones:report.canonicalBones,boneNames:report.boneNames},null,2));
-    }catch(error){setError(error instanceof Error?`骨架检测失败：${error.message}`:"骨架检测失败。");}
-    finally{setRigInspecting(false);}
+    }catch(error){if(sequence===rigInspectionSequence.current)setError(error instanceof Error?`骨架检测失败：${error.message}`:"骨架检测失败。");}
+    finally{if(sequence===rigInspectionSequence.current)setRigInspecting(false);}
   };
   return <div style={{display:"flex",flexDirection:"column",gap:16,color:"#e2e8f0"}}>
     <section style={{padding:18,borderRadius:14,background:"rgba(15,23,42,.84)",border:"1px solid rgba(56,189,248,.28)"}}>
       <h2 style={{margin:"0 0 6px",fontSize:17}}>Avatar 默认资产库</h2>
       <p style={{fontSize:12,color:"#94a3b8",margin:"0 0 14px"}}>管理员上传的 Shape、Skin、Clothing、Accessory、Texture 和完整 Avatar 先进入草稿。发布后，所有用户都能在 Avatar 面板中使用。</p>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10}}>
-        <label style={{fontSize:12}}>资产类型<select className="auth-input" style={{width:"100%",marginTop:5}} value={type} onChange={e=>{setType(e.target.value as AssetType);setFile(null);setRigReport(null);setCompatibility("{}");setCompatibility("{}");}}>{TYPES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+        <label style={{fontSize:12}}>资产类型<select className="auth-input" style={{width:"100%",marginTop:5}} value={type} onChange={e=>{setType(e.target.value as AssetType);rigInspectionSequence.current+=1;setRigInspecting(false);setFile(null);setRigReport(null);setCompatibility("{}");}}>{TYPES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label style={{fontSize:12}}>资产名称<input className="auth-input" style={{width:"100%",marginTop:5}} value={name} maxLength={120} onChange={e=>setName(e.target.value)} placeholder="例如 Welcome Avatar / SL Bento Skin"/></label>
       </div>
       <label style={{display:"block",fontSize:12,marginTop:10}}>说明<textarea className="auth-input" style={{width:"100%",marginTop:5}} rows={2} value={description} maxLength={2000} onChange={e=>setDescription(e.target.value)}/></label>
