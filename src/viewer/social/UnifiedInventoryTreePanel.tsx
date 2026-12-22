@@ -144,7 +144,7 @@ export function UnifiedInventoryTreePanel({
   const [kindFilter, setKindFilter] = useState<"all" | FirestormItemKind>("all");
   const [sortMode, setSortMode] = useState<FirestormInventorySort>("name");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
-    () => new Set(["fs-root", "fs-sys-bodyparts", "fs-sys-clothing", "fs-sys-objects", "fs-sys-landmarks"]),
+    () => new Set(["fs-root", "fs-sys-bodyparts", "fs-sys-clothing", "fs-sys-objects", "fs-sys-landmarks", "fs-sys-gestures"]),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedFolderNode, setSelectedFolderNode] = useState<FirestormInventoryFolderNode | null>(null);
@@ -303,15 +303,29 @@ export function UnifiedInventoryTreePanel({
 
   const handleRestoreCloudItem = async (item: UnifiedInventoryRecord) => {
     const key =
-      item.assetType === "inrealm-decor"
-        ? "inrealm-decor"
+      item.assetType === "inrealm-decor" || item.assetType === "object"
+        ? "objects"
         : item.assetType === "shape"
           ? "shapes"
           : item.assetType === "skin"
             ? "skins"
-            : item.assetType === "object-script"
-              ? "scripts"
-              : "notecards";
+            : item.assetType === "clothing"
+              ? "clothing"
+              : item.assetType === "landmark"
+                ? "landmarks"
+                : item.assetType === "texture" || item.assetType === "material"
+                  ? "textures"
+                  : item.assetType === "animation"
+                    ? "animations"
+                    : item.assetType === "gesture"
+                      ? "gestures"
+                      : item.assetType === "sound"
+                        ? "sounds"
+                        : item.assetType === "snapshot"
+                          ? "snapshots"
+                          : item.assetType === "object-script"
+                            ? "scripts"
+                            : "notecards";
     const target = cloudFolders.find((f) => f.folderKey === key);
     if (target) await handleMoveCloudItem(item, target.id);
   };
@@ -523,7 +537,7 @@ export function UnifiedInventoryTreePanel({
                 {isZh ? "恢复" : "Restore"}
               </button>
             )}
-            {item.cloudItem && (item.cloudItem.assetType === "shape" || item.cloudItem.assetType === "skin") && (
+            {item.cloudItem && !item.cloudItem.isTrashed && ["shape", "skin", "clothing", "object", "landmark", "texture", "material", "animation", "gesture", "sound", "snapshot"].includes(item.cloudItem.assetType) && (
               <button
                 type="button"
                 style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10 }}
@@ -730,6 +744,10 @@ export function UnifiedInventoryTreePanel({
           <option value="texture">{isZh ? "贴图 (Textures)" : "Textures"}</option>
           <option value="script">{isZh ? "脚本 (Scripts)" : "Scripts"}</option>
           <option value="notecard">{isZh ? "记事卡 (Notecards)" : "Notecards"}</option>
+          <option value="animation">{isZh ? "动画 (Animations)" : "Animations"}</option>
+          <option value="gesture">{isZh ? "手势 (Gestures)" : "Gestures"}</option>
+          <option value="sound">{isZh ? "声音 (Sounds)" : "Sounds"}</option>
+          <option value="snapshot">{isZh ? "照片 (Snapshots)" : "Snapshots"}</option>
         </select>
         <button
           type="button"
