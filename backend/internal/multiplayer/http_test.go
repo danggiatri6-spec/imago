@@ -14,6 +14,7 @@ func TestDecodePacket(t *testing.T) {
 	binary.LittleEndian.PutUint16(packet[5:7], uint16(int16(410)))
 	binary.LittleEndian.PutUint16(packet[7:9], 32768)
 	packet[9] = 2
+	packet = append(packet, 0x7f)
 	state, err := decodePacket(packet)
 	if err != nil { t.Fatal(err) }
 	if math.Abs(state.position[0]-5.25)>0.001 || math.Abs(state.position[1]+0.8)>0.001 || math.Abs(state.position[2]-4.1)>0.001 {
