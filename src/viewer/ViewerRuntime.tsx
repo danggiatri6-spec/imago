@@ -279,6 +279,8 @@ import {
   PlacedObjectsLayer,
   type SlGizmoMode,
   type SlGizmoSpace,
+  type MeshEditSelectionMode,
+  type MeshTopologySelection,
 } from "./social/PlacedObjectsLayer";
 import {
   buildSafetyPreset,
@@ -1152,6 +1154,8 @@ export function ViewerRuntime({
     [syncHistoryMeta],
   );
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
+  const [meshEditMode, setMeshEditMode] = useState<MeshEditSelectionMode>("object");
+  const [meshTopologySelection, setMeshTopologySelection] = useState<MeshTopologySelection | null>(null);
   const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
   lslPlacedObjectsRef.current = placedObjects;
   const previousLslObjectIdsRef = useRef(new Set(placedObjects.map((object) => object.instanceId)));
@@ -4680,6 +4684,12 @@ export function ViewerRuntime({
               selectedObjectId={selectedObjectId}
               multiSelectedIds={multiSelectedIds}
               selectedLinkpartName={selectedLinkpartName}
+              meshEditMode={meshEditMode}
+              onMeshTopologySelect={(selection) => {
+                setMeshTopologySelection(selection);
+                const detail = selection.mode === "vertex" ? `顶点 ${selection.vertexIndex}` : selection.mode === "edge" ? `边 ${selection.edgeVertexIndices?.join("–")}` : `三角面 ${selection.faceIndex}`;
+                setInteractionNotice(`已选择网格${detail}（${selection.meshName}）`);
+              }}
               interactionMode={objectEditMode}
               slGizmoMode={slGizmoMode}
               slGizmoSpace={slGizmoSpace}
@@ -6990,6 +7000,8 @@ export function ViewerRuntime({
             onSketchHeightChange={creatorModeActive ? setSketchDrawHeight : undefined}
             sketchOffset={sketchDrawOffset}
             onSketchOffsetChange={creatorModeActive ? setSketchDrawOffset : undefined}
+            meshEditMode={meshEditMode}
+            onMeshEditModeChange={creatorModeActive ? (mode) => { setMeshEditMode(mode); setMeshTopologySelection(null); } : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
