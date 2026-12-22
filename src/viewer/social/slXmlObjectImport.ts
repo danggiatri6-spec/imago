@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import type { PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
 
+// "tree" and "grass" remain parseable for legacy SL/OpenSim XML only;
+// they are intentionally excluded from Imago's user-creatable Prim catalog.
 export type SlPrimShape =
   | "box" | "cylinder" | "sphere" | "torus" | "cone" | "prism"
   | "pyramid" | "tetrahedron" | "hemi-sphere" | "hemi-cylinder"

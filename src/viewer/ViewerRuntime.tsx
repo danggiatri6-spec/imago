@@ -3280,7 +3280,12 @@ export function ViewerRuntime({
             z: avatarPosRef.current.z - 2.4,
           };
       const placedPoint = snapPrimPlacementPoint(rawPoint, targetPoint && primGridSnap ? 0.25 : 0);
-      const meta = SL_PRIM_CATALOG.find((c) => c.shape === shape) ?? SL_PRIM_CATALOG[0];
+      const meta = SL_PRIM_CATALOG.find((c) => c.shape === shape);
+      if (!meta) {
+        const legacyLabel = shape === "tree" ? "Tree" : shape === "grass" ? "Grass" : shape;
+        setInteractionNotice(`${legacyLabel} 属于旧版兼容形状，不能作为新 Prim 创建；请导入真实模型。`);
+        return;
+      }
       const newObj: PlacedWorldObject = {
         instanceId: `sl-prim-${shape}-${Date.now().toString(36)}`,
         favoriteId: `sl-prim-${shape}`,

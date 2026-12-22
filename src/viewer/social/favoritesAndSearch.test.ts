@@ -102,8 +102,6 @@ describe("favorites and people/places search", () => {
       "tube",
       "ring",
       "torus",
-      "tree",
-      "grass",
       "sculpt",
       "cone",
     ]);

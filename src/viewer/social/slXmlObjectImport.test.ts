@@ -239,4 +239,18 @@ describe("slXmlObjectImport", () => {
     expect(res.objects[1].x).toBeCloseTo(6.5, 2);
     expect(res.objects[1].y).toBeCloseTo(3.0, 2);
   });
+
+  it.each(["tree", "grass"] as const)("keeps legacy %s prims importable for old-scene compatibility", (shape) => {
+    const xml = `
+      <llsd><array><map>
+        <key>Name</key><string>Legacy ${shape}</string>
+        <key>PrimType</key><string>${shape}</string>
+      </map></array></llsd>
+    `;
+    const result = parseSecondLifeXmlToObjects(xml, { x: 0, y: 0, z: 0 });
+    expect(result.ok).toBe(true);
+    expect(result.objects).toHaveLength(1);
+    expect(result.objects[0].objectKind).toBe("sl-prim");
+    expect(result.objects[0].slPrimShape).toBe(shape);
+  });
 });
