@@ -166,6 +166,7 @@ export interface InventoryFolderRecord {
   folderKey: string;
   name: string;
   isSystem: boolean;
+  isDefault?: boolean;
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
@@ -189,6 +190,7 @@ export interface UnifiedInventoryRecord {
   allowModify: boolean;
   allowTransfer: boolean;
   isTrashed: boolean;
+  isDefault?: boolean;
   createdAt: string;
   updatedAt: string;
 }
