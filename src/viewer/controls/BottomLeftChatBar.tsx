@@ -939,7 +939,7 @@ export function BottomLeftChatBar({
                   </div>
                 ))}
 
-                {tab === "friends" && q && filteredFriends.length === 0 && filteredAiRoles.length === 0 && (
+                {tab === "friends" && q && filteredFriends.length === 0 && (
                   <div style={{ fontSize: 11, color: "#94a3b8", textAlign: "center", padding: "10px 0" }}>
                     未找到匹配“{friendSearchQuery.trim()}”的人
                   </div>
