@@ -2460,11 +2460,14 @@ export function ViewerRuntime({
       setInteractionNotice(`已穿戴 SL Skin「${label}」；已应用 ${Object.keys(resolved).length} 个区域纹理，原生参数与 UUID 已保存。`);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? "SL Skin 穿戴失败：" + error.message : "SL Skin 穿戴失败。");
+      throw error;
     }
   }, [platformAvatarAssetUrl]);
 
   const handleApplyNativeSkinWearable = useCallback((skin: import("./avatar/slWearableSkin").SlWearableSkin) => {
-    void applyNativeSkinWearable(skin, skin.name);
+    void applyNativeSkinWearable(skin, skin.name).catch(() => {
+      // applyNativeSkinWearable already reports the detailed failure to the viewer.
+    });
   }, [applyNativeSkinWearable]);
 
   const handleApplyPlatformNativeSkinAsset = useCallback(async (assetId: string, label: string) => {
