@@ -121,7 +121,7 @@ import {
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { bakeDirectionalLightmapAsync, generateNonOverlappingTriangleLightmapUVs, serializeLightmapDataTexture } from "./environment/lightmapUv";
+import { bakeDirectionalLightmapAsync, filterLightmapOccluders, generateNonOverlappingTriangleLightmapUVs, serializeLightmapDataTexture } from "./environment/lightmapUv";
 import { Environment, Grid, Lightformer } from "@react-three/drei";
 import {
   type AssetLoadState,
@@ -2875,11 +2875,11 @@ export function ViewerRuntime({
     lightmapBakeAbortRef.current?.abort();
     const controller = new AbortController();
     lightmapBakeAbortRef.current = controller;
-    const occluders: THREE.Object3D[] = [];
+    const sceneMeshes: THREE.Object3D[] = [];
     scene.traverse((child) => {
-      const mesh = child as THREE.Mesh;
-      if (mesh.isMesh) occluders.push(mesh);
+      if ((child as THREE.Mesh).isMesh) sceneMeshes.push(child);
     });
+    const occluders = filterLightmapOccluders(sceneMeshes);
     const bakedParts: Record<string, Partial<NonNullable<PlacedWorldObject["materialLayers"]>>> = {};
     const directionalLights: Array<{ direction: [number, number, number]; color: string; intensity: number }> = [];
     scene.traverse((object) => {
