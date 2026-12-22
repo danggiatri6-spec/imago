@@ -6,6 +6,8 @@ import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
+import type { PlatformAccessoryTransform } from "./social/outfitPresetsStore";
+
 import { readSlWearableSkin } from "./avatar/slWearableSkin";
 import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture, applyResolvedSlSkinTextureAssets, loadSavedSlSkin } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
@@ -1312,6 +1314,7 @@ export function ViewerRuntime({
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
   const [equippedRiggedWearableAssetIds, setEquippedRiggedWearableAssetIds] = useState<string[]>([]);
   const [equippedPlatformAccessoryAssetIds, setEquippedPlatformAccessoryAssetIds] = useState<string[]>([]);
+  const [platformAccessoryTransforms, setPlatformAccessoryTransforms] = useState<Record<string, PlatformAccessoryTransform>>({});
   const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(() => {
     const saved = initialPrefs?.accessories;
     if (!saved) return [];
@@ -2561,6 +2564,10 @@ export function ViewerRuntime({
 
   const handleToggleBaseOutfit = useCallback(() => {
     setBaseOutfitEquipped((prev) => !prev);
+  }, []);
+
+  const handleChangePlatformAccessoryTransform = useCallback((assetId: string, transform: PlatformAccessoryTransform) => {
+    setPlatformAccessoryTransforms((current) => ({ ...current, [assetId]: transform }));
   }, []);
 
   const handleTogglePlatformAccessoryAsset = useCallback((assetId: string) => {
@@ -4859,6 +4866,7 @@ export function ViewerRuntime({
               equippedMakehumanIds={equippedMakehumanIds}
               equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
               equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
+              platformAccessoryTransforms={platformAccessoryTransforms}
               hiddenVrmMeshIds={hiddenVrmMeshIds}
               manualGesture={avatarGesture}
               onStandUp={() => setAvatarGesture("idle")}
@@ -8544,6 +8552,7 @@ export function ViewerRuntime({
                 setEquippedMakehumanIds(preset.makehumanIds);
                 setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
                  setEquippedPlatformAccessoryAssetIds(preset.platformAccessoryAssetIds ?? []);
+                 setPlatformAccessoryTransforms(preset.platformAccessoryTransforms ?? {});
                 if (preset.shapeParams) applyPlatformSlShapeAsset({ format: "inrealm-sl-shape", version: 3, params: preset.shapeParams });
                 if (preset.skinWearableSnapshot) {
                   await applyNativeSkinWearable(preset.skinWearableSnapshot, `My Outfits ${preset.name}`);
