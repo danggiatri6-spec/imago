@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";\nimport * as THREE from "three";
+import { afterEach, describe, expect, it } from "vitest";
+import * as THREE from "three";
 import {
-  collectPlacedObjectSnapVertices,\n  createCircleProfile,
+  collectPlacedObjectSnapVertices,
+  createCircleProfile,
   createPolygonProfile,
   offsetSketchProfile,
   createRectangleProfile,
