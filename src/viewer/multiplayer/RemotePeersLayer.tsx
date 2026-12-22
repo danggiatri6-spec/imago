@@ -7,7 +7,6 @@ import * as THREE from "three";
 import { canEnterChatroom, type ChatroomAccessPolicy } from "../social/chatroomAccess";
 import {
   RoomSyncClient,
-  createDemoRoomPeers,
   lerpAngle,
   type RemotePeerState,
 } from "./roomSyncClient";
@@ -47,24 +46,18 @@ export function RemotePeersLayer({
   spaceTier,
   chatroomPolicy,
   avatarPosRef,
-  sampleGroundHeight,
   onPeerCountChange,
   onPeerSelect,
 }: RemotePeersLayerProps) {
   const clientRef = useRef<RoomSyncClient | null>(null);
   const peerGroupsRef = useRef<Array<THREE.Group | null>>([]);
   const renderedPeersRef = useRef<Array<RemotePeerState | null>>([]);
-  const demoPeersRef = useRef<RemotePeerState[]>(createDemoRoomPeers(spaceTier));
-  const interpRef = useRef<Map<string, { x: number; y: number; z: number; yaw: number }>>(new Map());
+    const interpRef = useRef<Map<string, { x: number; y: number; z: number; yaw: number }>>(new Map());
   const broadcastAccumRef = useRef(0);
   const lastCountRef = useRef(0);
-  const timeRef = useRef(0);
   const [peerNames, setPeerNames] = useState<string[]>([]);
   const lastNamesKeyRef = useRef("");
 
-  useEffect(() => {
-    demoPeersRef.current = createDemoRoomPeers(spaceTier);
-  }, [spaceTier]);
 
   useEffect(() => {
     if (!enabled) {
@@ -87,7 +80,6 @@ export function RemotePeersLayer({
   useFrame((_, delta) => {
     if (!enabled) return;
     const dt = Math.min(delta, 0.05);
-    timeRef.current += dt;
     broadcastAccumRef.current += dt;
 
     // 15 Hz compact binary transform broadcast
