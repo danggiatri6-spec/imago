@@ -1003,7 +1003,7 @@ export function VrmAvatar({
     const mounted: THREE.Object3D[] = [];
     const failures: string[] = [];
     const loader = new GLTFLoader();
-    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
     const anchors: Record<string, THREE.Object3D | null> = {
       head: rig.anchors.head,
       chest: rig.anchors.upperChest,
