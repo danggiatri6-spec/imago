@@ -10,7 +10,7 @@ interface AvatarAsset {
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 const TYPES: Array<{value:AssetType;label:string;accept:string}> = [
   {value:"avatar",label:"完整 Avatar",accept:".vrm"},
-  {value:"shape",label:"Shape",accept:".glb,.obj,.dae"},
+  {value:"shape",label:"Shape（参数预设 / 模型）",accept:".shape.json,.glb,.obj,.dae"},
   {value:"skin",label:"Skin（.imskin）",accept:".imskin"},
   {value:"clothing",label:"Clothing",accept:".glb,.vrm"},
   {value:"accessory",label:"Accessory",accept:".glb,.vrm"},
@@ -60,7 +60,18 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
   const selectFile=async(next:File|null)=>{
     const sequence=++rigInspectionSequence.current;
     setFile(next);setRigReport(null);
-    if(!next||type!=="clothing")return;
+    if(!next)return;
+    if(type==="shape"&&next.name.toLowerCase().endsWith(".shape.json")){
+      try{
+        const preset=JSON.parse(await next.text()) as {format?:string;version?:number;params?:Record<string,unknown>};
+        if(preset.format!=="inrealm-sl-shape"||preset.version!==3||!preset.params||typeof preset.params!=="object")throw new Error("Shape 文件必须是 Imago SL Shape v3 参数预设。");
+        if(sequence!==rigInspectionSequence.current)return;
+        setCompatibility(JSON.stringify({bodyStandard:"sl-bento",shapeFormat:preset.format,shapeVersion:preset.version},null,2));
+        setMetadata(JSON.stringify({shapeName:typeof preset.name==="string"?preset.name:next.name,applyMode:"sl-shape-parameters"},null,2));
+      }catch(error){setError(error instanceof Error?error.message:"Shape 参数文件无法读取。");setFile(null);}
+      return;
+    }
+    if(type!=="clothing")return;
     setRigInspecting(true);
     try{
       const report=await inspectRiggedWearable(next);
