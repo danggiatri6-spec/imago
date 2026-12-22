@@ -1,28 +1,51 @@
 import * as THREE from "three";
 
 export interface LightmapUvOptions {
-  /** Fraction of each atlas tile reserved as an edge gutter. */
+  /** Fraction of each chart tile reserved as an edge gutter. */
   gutter?: number;
   /** Optional maximum atlas columns; defaults to a square-ish grid. */
   columns?: number;
+  /** Minimum face-normal dot product for joining adjacent faces. */
+  normalThreshold?: number;
+  /** Maximum distance from a chart's representative plane, relative to mesh size. */
+  planarityTolerance?: number;
 }
 
 export interface LightmapUvResult {
   geometry: THREE.BufferGeometry;
   triangleCount: number;
+  chartCount: number;
   columns: number;
   rows: number;
   gutter: number;
 }
 
+type FaceRecord = {
+  vertices: [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  normal: THREE.Vector3;
+  center: THREE.Vector3;
+};
+
+const POSITION_EPSILON = 1e-5;
+
+function positionKey(point: THREE.Vector3): string {
+  return `${Math.round(point.x / POSITION_EPSILON)},${Math.round(point.y / POSITION_EPSILON)},${Math.round(point.z / POSITION_EPSILON)}`;
+}
+
+function edgeKey(a: THREE.Vector3, b: THREE.Vector3): string {
+  const ka = positionKey(a);
+  const kb = positionKey(b);
+  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+}
+
 /**
- * Builds a conservative, non-overlapping UV2 layout by assigning one atlas tile
- * to each triangle. This is a safe fallback for arbitrary imported meshes; it
- * deliberately favors no-overlap correctness over texel efficiency. A later
- * chart-merging unwrap can replace it without changing the bake pipeline API.
+ * Creates UV2 charts by joining edge-adjacent, consistently oriented,
+ * approximately coplanar triangles. Each chart receives its own padded atlas
+ * tile and uses a planar projection, substantially reducing wasted texels on
+ * ordinary walls, floors, and other broad surfaces compared with one tile per
+ * triangle. Highly curved or folded surfaces are split into separate charts.
  *
- * The returned geometry is de-indexed because shared vertices can have different
- * lightmap UVs on adjacent triangle charts.
+ * The geometry is de-indexed because chart boundaries may require UV seams.
  */
 export function generateNonOverlappingTriangleLightmapUVs(
   input: THREE.BufferGeometry,
@@ -36,40 +59,128 @@ export function generateNonOverlappingTriangleLightmapUVs(
   }
 
   const triangleCount = position.count / 3;
-  const columns = Math.max(1, Math.min(triangleCount, Math.floor(options.columns ?? Math.ceil(Math.sqrt(triangleCount)))));
-  const rows = Math.ceil(triangleCount / columns);
-  const gutter = THREE.MathUtils.clamp(options.gutter ?? 0.08, 0.01, 0.2);
-  const uv2 = new Float32Array(position.count * 2);
-
+  const faces: FaceRecord[] = [];
+  const bounds = new THREE.Box3();
+  const point = new THREE.Vector3();
   for (let triangle = 0; triangle < triangleCount; triangle += 1) {
-    const column = triangle % columns;
-    const row = Math.floor(triangle / columns);
-    const left = column / columns;
-    const top = row / rows;
-    const tileWidth = 1 / columns;
-    const tileHeight = 1 / rows;
-    const insetX = tileWidth * gutter;
-    const insetY = tileHeight * gutter;
-    const points: Array<[number, number]> = [
-      [left + insetX, top + insetY],
-      [left + tileWidth - insetX, top + insetY],
-      [left + insetX, top + tileHeight - insetY],
-    ];
-    for (let corner = 0; corner < 3; corner += 1) {
-      const vertex = triangle * 3 + corner;
-      uv2[vertex * 2] = points[corner]![0];
-      uv2[vertex * 2 + 1] = 1 - points[corner]![1];
+    const vertices = [0, 1, 2].map((corner) => {
+      const value = new THREE.Vector3().fromBufferAttribute(position, triangle * 3 + corner);
+      bounds.expandByPoint(value);
+      return value;
+    }) as FaceRecord["vertices"];
+    const normal = new THREE.Vector3().subVectors(vertices[1], vertices[0])
+      .cross(new THREE.Vector3().subVectors(vertices[2], vertices[0]));
+    if (normal.lengthSq() > 1e-16) normal.normalize();
+    faces.push({
+      vertices,
+      normal,
+      center: vertices[0].clone().add(vertices[1]).add(vertices[2]).multiplyScalar(1 / 3),
+    });
+  }
+
+  const parent = faces.map((_, index) => index);
+  const find = (value: number): number => {
+    let root = value;
+    while (parent[root] !== root) root = parent[root]!;
+    while (parent[value] !== value) {
+      const next = parent[value]!;
+      parent[value] = root;
+      value = next;
+    }
+    return root;
+  };
+  const join = (a: number, b: number) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+  const edges = new Map<string, number[]>();
+  for (let faceIndex = 0; faceIndex < faces.length; faceIndex += 1) {
+    const vertices = faces[faceIndex]!.vertices;
+    for (let edge = 0; edge < 3; edge += 1) {
+      const key = edgeKey(vertices[edge]!, vertices[(edge + 1) % 3]!);
+      const adjacent = edges.get(key) ?? [];
+      adjacent.push(faceIndex);
+      edges.set(key, adjacent);
     }
   }
 
-  // Three r152+ maps texture channel 1 to the `uv1` attribute. Keep `uv2`
-  // as an alias for legacy callers and existing authoring tools.
-  const lightmapUv = new THREE.BufferAttribute(uv2, 2);
+  const normalThreshold = THREE.MathUtils.clamp(options.normalThreshold ?? 0.985, -1, 1);
+  const meshSize = Math.max(bounds.getSize(point).length(), 1);
+  const planeTolerance = meshSize * Math.max(0, options.planarityTolerance ?? 1e-4);
+  for (const adjacent of edges.values()) {
+    if (adjacent.length !== 2) continue;
+    const a = adjacent[0]!, b = adjacent[1]!;
+    const faceA = faces[a]!, faceB = faces[b]!;
+    if (faceA.normal.lengthSq() < 0.5 || faceB.normal.lengthSq() < 0.5) continue;
+    if (faceA.normal.dot(faceB.normal) < normalThreshold) continue;
+    const planeDistance = Math.abs(faceA.normal.dot(
+      new THREE.Vector3().subVectors(faceB.center, faceA.vertices[0]),
+    ));
+    if (planeDistance <= planeTolerance) join(a, b);
+  }
+
+  const chartFaces = new Map<number, number[]>();
+  for (let face = 0; face < triangleCount; face += 1) {
+    const root = find(face);
+    const members = chartFaces.get(root) ?? [];
+    members.push(face);
+    chartFaces.set(root, members);
+  }
+  const charts = [...chartFaces.values()];
+  const columns = Math.max(1, Math.min(charts.length, Math.floor(options.columns ?? Math.ceil(Math.sqrt(charts.length)))));
+  const rows = Math.ceil(charts.length / columns);
+  const gutter = THREE.MathUtils.clamp(options.gutter ?? 0.08, 0.01, 0.2);
+  const uv1 = new Float32Array(position.count * 2);
+
+  charts.forEach((members, chartIndex) => {
+    const normal = new THREE.Vector3();
+    const origin = faces[members[0]!]!.vertices[0]!;
+    for (const faceIndex of members) normal.add(faces[faceIndex]!.normal);
+    if (normal.lengthSq() < 1e-12) normal.copy(faces[members[0]!]!.normal);
+    normal.normalize();
+    const reference = Math.abs(normal.y) < 0.9
+      ? new THREE.Vector3(0, 1, 0)
+      : new THREE.Vector3(1, 0, 0);
+    const axisU = new THREE.Vector3().crossVectors(reference, normal).normalize();
+    const axisV = new THREE.Vector3().crossVectors(normal, axisU).normalize();
+    const projected = new Map<number, Array<[number, number]>>();
+    let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
+    for (const faceIndex of members) {
+      const values = faces[faceIndex]!.vertices.map((vertex) => {
+        const relative = new THREE.Vector3().subVectors(vertex, origin);
+        const u = relative.dot(axisU), v = relative.dot(axisV);
+        minU = Math.min(minU, u); maxU = Math.max(maxU, u);
+        minV = Math.min(minV, v); maxV = Math.max(maxV, v);
+        return [u, v] as [number, number];
+      });
+      projected.set(faceIndex, values);
+    }
+    const width = Math.max(maxU - minU, 1e-8);
+    const height = Math.max(maxV - minV, 1e-8);
+    const cellScale = Math.min(1 - 2 * gutter, (1 - 2 * gutter) * width / Math.max(width, height),
+      (1 - 2 * gutter) * height / Math.max(width, height));
+    const column = chartIndex % columns;
+    const row = Math.floor(chartIndex / columns);
+    const tileWidth = 1 / columns, tileHeight = 1 / rows;
+    for (const faceIndex of members) {
+      const values = projected.get(faceIndex)!;
+      for (let corner = 0; corner < 3; corner += 1) {
+        const [u, v] = values[corner]!;
+        const localU = 0.5 + ((u - minU) / width - 0.5) * cellScale;
+        const localV = 0.5 + ((v - minV) / height - 0.5) * cellScale;
+        const vertexIndex = faceIndex * 3 + corner;
+        uv1[vertexIndex * 2] = (column + gutter + localU * (1 - 2 * gutter)) * tileWidth;
+        uv1[vertexIndex * 2 + 1] = 1 - (row + gutter + localV * (1 - 2 * gutter)) * tileHeight;
+      }
+    }
+  });
+
+  const lightmapUv = new THREE.BufferAttribute(uv1, 2);
   source.setAttribute("uv1", lightmapUv);
   source.setAttribute("uv2", lightmapUv);
   source.computeBoundingBox();
   source.computeBoundingSphere();
-  return { geometry: source, triangleCount, columns, rows, gutter };
+  return { geometry: source, triangleCount, chartCount: charts.length, columns, rows, gutter };
 }
 
 /** Validates that UV2 exists, matches the triangle-list vertex count, and stays in [0,1]. */
