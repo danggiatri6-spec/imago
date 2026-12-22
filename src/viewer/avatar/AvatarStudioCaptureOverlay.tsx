@@ -42,7 +42,6 @@ export interface AvatarStudioCaptureOverlayProps {
   onSelectVrmUrl: (url: string, label: string) => void;
   onSelectBuiltInAvatarAsset?: (id: string, label: string) => void;
   onApplyPlatformShapeAsset?: (id: string, label: string) => void;
-  onApplyPlatformSkinAsset?: (id: string, label: string) => void;
   onApplyPlatformTextureAsset?: (id: string, label: string, zone: "head" | "upper" | "lower") => void;
   equippedRiggedWearableAssetIds?: string[];
   onToggleRiggedWearableAsset?: (id: string) => void;
@@ -307,9 +306,9 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
 
         <div style={{ ...panelStyle, marginBottom: 14 }}>
           <h3 style={{margin:"0 0 5px",fontSize:15}}>Skin · 平台皮肤资产</h3>
-          <p style={{margin:"0 0 10px",fontSize:11,color:"#94a3b8"}}>.imskin 当前声明 MakeHuman UV 标准，只会应用到匹配的 MakeHuman 身体，不会错误套用到 SL Bento UV。</p>
+          <p style={{margin:"0 0 10px",fontSize:11,color:"#94a3b8"}}>平台 Skin 仅接收 SL 原生 .wearable（LLWearable v22 / type 1）。目前可在下方导入并校验文件；实时穿戴需等 SL Texture UUID 资产解析与 Bento 材质恢复完成。</p>
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))",gap:7}}>
-            {builtInSkins.map(asset=>{const compatible=asset.compatibility.bodyStandard==="makehuman"&&asset.compatibility.uvStandard===MAKEHUMAN_UV_STANDARD&&asset.compatibility.uvPolicy==="exact-uv-match";return <button key={asset.id} type="button" disabled={!compatible||!props.onApplyPlatformSkinAsset||busy} onClick={()=>props.onApplyPlatformSkinAsset?.(asset.id,asset.name)} style={{textAlign:"left",padding:"9px 11px",borderRadius:8,border:"1px solid rgba(255,255,255,.14)",background:"rgba(255,255,255,.04)",color:"#f8fafc",cursor:compatible?"pointer":"not-allowed",opacity:compatible?1:.55}}><strong style={{display:"block",fontSize:12}}>{asset.name}</strong><span style={{fontSize:10,color:compatible?"#93c5fd":"#fbbf24"}}>{asset.format.toUpperCase()} · {compatible?"MakeHuman UV 匹配":"UV 不兼容 / 待检查"}</span></button>})}
+            {builtInSkins.map(asset=><div key={asset.id} style={{padding:"9px 11px",borderRadius:8,border:"1px solid rgba(255,255,255,.14)",background:"rgba(255,255,255,.04)"}}><strong style={{display:"block",fontSize:12}}>{asset.name}</strong><span style={{fontSize:10,color:"#93c5fd"}}>{asset.format.toUpperCase()} · SL 原生 wearable 资产</span></div>)}
             {builtInSkins.length===0&&<span style={{fontSize:11,color:"#94a3b8"}}>尚无已发布 Skin。</span>}
           </div>
         </div>
