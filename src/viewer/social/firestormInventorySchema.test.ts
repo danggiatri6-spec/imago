@@ -154,4 +154,42 @@ describe("firestormInventorySchema", () => {
     })).toBe("bodyparts");
   });
 
+  it("auto-routes intact received folders into Body Parts, Clothing, or Objects", () => {
+    const now = "2026-12-23T00:00:00Z";
+    const folders = [
+      { id: "received", folderKey: "received-items", name: "Received Items", isSystem: true, sortOrder: 1, createdAt: now, updatedAt: now },
+      { id: "avatar-pack", parentId: "received", folderKey: "product", name: "Avatar Deluxe Pack", isSystem: false, sortOrder: 1, createdAt: now, updatedAt: now },
+      { id: "clothing-pack", parentId: "received", folderKey: "product", name: "Winter Outfit Bundle", isSystem: false, sortOrder: 2, createdAt: now, updatedAt: now },
+      { id: "scene-pack", parentId: "received", folderKey: "product", name: "Island Landscape", isSystem: false, sortOrder: 3, createdAt: now, updatedAt: now },
+    ];
+    const makeItem = (id: string, folderId: string, assetType: "shape" | "skin" | "inrealm-decor", category?: string) => ({
+      id, folderId, assetType, name: id, category, allowCopy: true, allowModify: true,
+      allowTransfer: true, isTrashed: false, createdAt: now, updatedAt: now,
+    });
+    const built = buildFirestormInventoryTree({
+      cloudFolders: folders,
+      cloudItems: [
+        makeItem("pack-shape", "avatar-pack", "shape"),
+        makeItem("pack-object", "avatar-pack", "inrealm-decor"),
+        makeItem("shirt", "clothing-pack", "inrealm-decor", "clothing"),
+        makeItem("accessory", "clothing-pack", "inrealm-decor", "object"),
+        makeItem("landscape", "scene-pack", "inrealm-decor", "object"),
+      ],
+      favorites: [],
+      activeVrmUrl: null,
+      baseOutfitEquipped: false,
+      activeOutfitTheme: "original",
+      equippedAccessories: [],
+      sort: "name",
+    });
+    const findFolder = (name: string) => built.root.children
+      .flatMap((node) => [node, ...node.children])
+      .find((node) => node.name === name);
+    expect(findFolder("Avatar Deluxe Pack")?.parentId).toBe("fs-sys-bodyparts");
+    expect(findFolder("Winter Outfit Bundle")?.parentId).toBe("fs-sys-clothing");
+    expect(findFolder("Island Landscape")?.parentId).toBe("fs-sys-objects");
+    // The items stay in their original cloud package folder.
+    expect(findFolder("Avatar Deluxe Pack")?.items).toHaveLength(0);
+  });
+
 });
