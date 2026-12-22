@@ -6,6 +6,7 @@ import {
   bakeDirectionalLightmap,
   bakeDirectionalLightmapAsync,
   applyBakedLightmap,
+  filterLightmapOccluders,
 } from "./lightmapUv";
 
 describe("lightmapUv", () => {
@@ -104,6 +105,48 @@ describe("lightmapUv", () => {
   });
 });
 
+
+
+  it("filters invisible, avatar, remote-peer, and transparent shadow candidates", () => {
+    const opaque = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    const transparent = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5 }));
+    const invisible = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    invisible.visible = false;
+
+    const avatarRoot = new THREE.Group();
+    avatarRoot.userData.isAvatar = true;
+    const avatarMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    avatarRoot.add(avatarMesh);
+
+    const peersRoot = new THREE.Group();
+    peersRoot.name = "RemotePeersLayer";
+    const peerMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    peersRoot.add(peerMesh);
+
+    const candidates = [opaque, transparent, invisible, avatarMesh, peerMesh];
+    expect(filterLightmapOccluders(candidates)).toEqual([opaque]);
+
+    for (const object of candidates) {
+      const mesh = object as THREE.Mesh;
+      mesh.geometry.dispose();
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      materials.forEach((material) => material.dispose());
+    }
+  });
+
+  it("retains opaque slots on mixed-material meshes and rejects fully transmissive meshes", () => {
+    const geometry = new THREE.BoxGeometry();
+    const opaque = new THREE.MeshStandardMaterial();
+    const glass = new THREE.MeshPhysicalMaterial({ transmission: 0.9 });
+    const mixed = new THREE.Mesh(geometry, [glass, opaque]);
+    const glassOnly = new THREE.Mesh(new THREE.BoxGeometry(), glass);
+    expect(filterLightmapOccluders([mixed, glassOnly])).toEqual([mixed]);
+    geometry.dispose();
+    mixed.geometry.dispose();
+    glassOnly.geometry.dispose();
+    opaque.dispose();
+    glass.dispose();
+  });
 
 describe("directional lightmap baking", () => {
   it("rasterizes uv2 charts into a real linear DataTexture", () => {
