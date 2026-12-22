@@ -410,12 +410,14 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
   const hasUvs = Boolean(data.uvs && data.uvs.length === count * 2 && data.uvs.every(Number.isFinite));
   const positions = [...data.positions], uvs = hasUvs ? [...data.uvs!] : undefined;
   const edgeDirection = pb.clone().sub(pa).normalize();
-  const inset = adjacent.map(({ third }) => {
-    const pc = point(third);
-    const toThird = pc.clone().sub(pa);
+  const insetOffsets = adjacent.map(({ third }) => {
+    const toThird = point(third).sub(pa);
     const perpendicular = toThird.addScaledVector(edgeDirection, -toThird.dot(edgeDirection));
-    const altitude = perpendicular.length();
-    if (altitude < 1e-8 || amount >= altitude) return null;
+    return { perpendicular, altitude: perpendicular.length() };
+  });
+  if (insetOffsets.some(({ altitude }) => altitude < 1e-8 || amount >= altitude)) return null;
+  const inset = adjacent.map(({ third }, index) => {
+    const { perpendicular, altitude } = insetOffsets[index]!;
     const ratio = amount / altitude;
     const offset = perpendicular.multiplyScalar(ratio);
     const qa = pa.clone().add(offset);
@@ -430,7 +432,6 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
     }
     return { aId, bId };
   });
-  if (inset.some((entry) => entry === null)) return null;
   const rebuilt: number[] = [];
   for (let offset = 0; offset < src.length; offset += 3) {
     const ids = [src[offset]!, src[offset + 1]!, src[offset + 2]!] as [number, number, number];
