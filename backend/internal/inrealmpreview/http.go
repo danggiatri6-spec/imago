@@ -60,6 +60,10 @@ type Handler struct {
 	MaxActiveSessionsPerSpace int
 	// RateLimitPerMinute caps preview session creations per source per minute.
 	RateLimitPerMinute int
+	// TrustCloudflareClientIP allows CF-Connecting-IP for requests known to arrive
+	// through Render's public Cloudflare ingress. Do not enable when untrusted
+	// private-network callers can reach this handler.
+	TrustCloudflareClientIP bool
 	// TrustedProxyCIDRs lists reverse-proxy peer ranges allowed to supply X-Forwarded-For.
 	// Forwarded client IPs are ignored unless the direct TCP peer matches one of these ranges.
 	TrustedProxyCIDRs []*net.IPNet
@@ -76,7 +80,7 @@ var (
 )
 
 
-func sourceIP(r *http.Request, trusted []*net.IPNet) string {
+func sourceIP(r *http.Request, trusted []*net.IPNet, trustCloudflare bool) string {
 	remoteHost, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
 	if err != nil || remoteHost == "" {
 		remoteHost = strings.TrimSpace(r.RemoteAddr)
@@ -84,6 +88,14 @@ func sourceIP(r *http.Request, trusted []*net.IPNet) string {
 	remoteIP := net.ParseIP(remoteHost)
 	if remoteIP == nil {
 		return remoteHost
+	}
+	// Render's public ingress is Cloudflare-backed. Trust this single-address
+	// header only behind an explicit deployment opt-in; private-network traffic
+	// bypasses Cloudflare and must not be allowed to assert it.
+	if trustCloudflare {
+		if forwarded := net.ParseIP(strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))); forwarded != nil {
+			return forwarded.String()
+		}
 	}
 	isTrusted := func(ip net.IP) bool {
 		for _, cidr := range trusted {
@@ -127,15 +139,15 @@ func sourceIP(r *http.Request, trusted []*net.IPNet) string {
 }
 
 // allowPreviewRequest enforces a per-source and a global per-minute budget.
-// Forwarded client addresses are accepted only when the direct TCP peer is in
-// the explicitly configured trusted-proxy CIDRs.
+// Forwarded client addresses are accepted only from the explicitly enabled
+// Cloudflare ingress header or a configured trusted-proxy CIDR.
 func (h *Handler) allowPreviewRequest(r *http.Request) bool {
 	perSource := h.RateLimitPerMinute
 	if perSource <= 0 {
 		perSource = defaultRatePerMinute
 	}
 	global := perSource * 10
-	host := sourceIP(r, h.TrustedProxyCIDRs)
+	host := sourceIP(r, h.TrustedProxyCIDRs, h.TrustCloudflareClientIP)
 	sum := sha256.Sum256([]byte(host))
 	sourceKey := "ip:" + hex.EncodeToString(sum[:8])
 
