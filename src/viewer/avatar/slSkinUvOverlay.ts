@@ -3,6 +3,29 @@ import { resolveSlSkinUvOverlayUrl } from "./slSkinUvOverlayAssets";
 
 export type SlSkinUvBlendMode = "source-over" | "multiply" | "screen" | "overlay" | "darken" | "lighten";
 
+export type SlSkinUvFeature = "lips" | "eyeliner" | "eyeshadow" | "blush" | "freckles" | "nails" | "body-detail" | "custom";
+
+export interface SlSkinUvRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const SL_SKIN_UV1_ATLAS_SIZE = 4096;
+
+/** 4x4 UV1 atlas slots: each feature receives a 1024x1024 high-resolution tile. */
+export const SL_SKIN_UV1_FEATURE_REGIONS: Record<SlSkinUvFeature, SlSkinUvRect> = {
+  lips: { x: 0, y: 0, width: 0.25, height: 0.25 },
+  eyeliner: { x: 0.25, y: 0, width: 0.25, height: 0.25 },
+  eyeshadow: { x: 0.5, y: 0, width: 0.25, height: 0.25 },
+  blush: { x: 0.75, y: 0, width: 0.25, height: 0.25 },
+  freckles: { x: 0, y: 0.25, width: 0.25, height: 0.25 },
+  nails: { x: 0.25, y: 0.25, width: 0.25, height: 0.25 },
+  "body-detail": { x: 0.5, y: 0.25, width: 0.25, height: 0.25 },
+  custom: { x: 0.75, y: 0.25, width: 0.25, height: 0.25 },
+};
+
 export interface SlSkinUvOverlayLayer {
   /** Stable platform asset ID; URL is resolved by the viewer before applying the layer. */
   assetId: string;
@@ -15,11 +38,22 @@ export interface SlSkinUvOverlayLayer {
 export function normalizeSlSkinUvOverlayLayers(layers: readonly SlSkinUvOverlayLayer[]): SlSkinUvOverlayLayer[] {
   return layers.flatMap((layer) => {
     if (!layer.assetId.trim() || (!layer.url?.trim() && !layer.assetId.startsWith("local-uv-") && !layer.assetId.startsWith("cloud-uv-"))) return [];
+    const feature = ["lips", "eyeliner", "eyeshadow", "blush", "freckles", "nails", "body-detail", "custom"].includes(String(layer.feature))
+      ? layer.feature as SlSkinUvFeature
+      : undefined;
+    const rect = layer.uvRect;
+    const uvRect = rect && [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)
+      && rect.x >= 0 && rect.y >= 0 && rect.width > 0 && rect.height > 0
+      && rect.x + rect.width <= 1 && rect.y + rect.height <= 1
+      ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      : undefined;
     return [{
       ...layer,
       assetId: layer.assetId.trim(),
       opacity: Math.max(0, Math.min(1, Number.isFinite(layer.opacity) ? layer.opacity as number : 1)),
       blendMode: layer.blendMode ?? "source-over",
+      ...(feature ? { feature } : {}),
+      ...(uvRect ? { uvRect } : {}),
     }];
   });
 }
@@ -121,8 +155,9 @@ export async function createSlSkinUvOverlayTexture(
   }));
   const first = images[0];
   if (!first) return null;
-  const width = first.naturalWidth || first.width;
-  const height = first.naturalHeight || first.height;
+  const hasFeatureTiles = layers.some((layer) => layer.feature || layer.uvRect);
+  const width = hasFeatureTiles ? SL_SKIN_UV1_ATLAS_SIZE : first.naturalWidth || first.width;
+  const height = hasFeatureTiles ? SL_SKIN_UV1_ATLAS_SIZE : first.naturalHeight || first.height;
   if (!width || !height) throw new Error("Skin UV overlay atlas has invalid dimensions.");
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -134,12 +169,17 @@ export async function createSlSkinUvOverlayTexture(
     if (!image) return;
     const imageWidth = image.naturalWidth || image.width;
     const imageHeight = image.naturalHeight || image.height;
-    if (imageWidth !== width || imageHeight !== height) {
-      throw new Error(`Skin UV overlay ${layer.assetId} must match the UV1 atlas dimensions (${width}x${height}).`);
+    const region = layer.uvRect ?? (layer.feature ? SL_SKIN_UV1_FEATURE_REGIONS[layer.feature] : undefined);
+    if (!region && imageWidth !== width || !region && imageHeight !== height) {
+      throw new Error(`Skin UV overlay ${layer.assetId} must match the UV1 atlas dimensions (${width}x${height}) unless it targets a feature tile.`);
     }
     context.globalAlpha = layer.opacity ?? 1;
     context.globalCompositeOperation = layer.blendMode ?? "source-over";
-    context.drawImage(image, 0, 0, width, height);
+    if (region) {
+      context.drawImage(image, region.x * width, region.y * height, region.width * width, region.height * height);
+    } else {
+      context.drawImage(image, 0, 0, width, height);
+    }
   });
   context.globalAlpha = 1;
   context.globalCompositeOperation = "source-over";
