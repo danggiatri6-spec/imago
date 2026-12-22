@@ -191,15 +191,19 @@ export function classifyReceivedProductFolder(
   const kinds = new Set<string>();
   const visit = (node: ReceivedProductFolderContents): void => {
     for (const item of node.items ?? []) {
-      const raw = (item.kind ?? item.assetType ?? item.category ?? "").trim().toLowerCase();
-      if (raw) kinds.add(raw);
+      // Collect every descriptor: a generic storage assetType such as
+      // "inrealm-decor" must not mask its semantic category (e.g. clothing).
+      for ( (const raw of [item.kind, item.assetType, item.category]) {
+        const normalized = (raw ?? "").trim().toLowerCase().replace(/[ _]/g, "-");
+        if (normalized) kinds.add(normalized);
+      }
     }
     for (const child of node.children ?? []) visit(child);
   };
   visit(folder);
 
   const has = (...values: string[]) => values.some((value) => kinds.has(value));
-  if (has("shape", "skin", "bodypart", "body-part", "body_parts")) return "bodyparts";
+  if (has("shape", "skin", "bodypart", "body-part", "body-parts")) return "bodyparts";
   if (has("clothing", "wearable", "wearables", "shirt", "pants", "shoe", "shoes", "hair")) return "clothing";
   if (has("object", "objects", "inrealm-decor", "decor", "prim", "mesh")) return "objects";
   if (has("landmark", "landmarks")) return "landmarks";
