@@ -960,6 +960,7 @@ export function UnifiedInventoryTreePanel({
                       riggedWearableAssetIds: equippedRiggedWearableAssetIds,
                       shapeParams: loadSavedSlShape(),
                       skinParams: loadSavedSlSkin().params,
+                      skinTextureAssetIds: loadSavedSlSkin().textureAssetIds,
                       thumbnailDataUrl: captureOutfitThumbnail(),
                     };
                     void saveCloudOutfit(draft).then((saved) => {
@@ -1060,6 +1061,7 @@ export function UnifiedInventoryTreePanel({
                                 riggedWearableAssetIds: equippedRiggedWearableAssetIds,
                                 shapeParams: loadSavedSlShape(),
                                 skinParams: loadSavedSlSkin().params,
+                      skinTextureAssetIds: loadSavedSlSkin().textureAssetIds,
                                 thumbnailDataUrl: captureOutfitThumbnail(),
                               };
                               void saveCloudOutfit(updated).then((saved) => {
