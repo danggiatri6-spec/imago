@@ -22,6 +22,7 @@ export interface CreatorMenuPanelProps {
   onPlaceImportedAsset: (asset: ImportedGlbAsset) => void;
   onRemoveImportedAsset: (assetId: string) => void;
   onSelectPlacedObject: (instanceId: string) => void;
+  onBakeSelectedObject?: () => Promise<string | void> | string | void;
   onRemovePlacedObject: (instanceId: string) => void;
   onOpenTopDownBuild?: () => void;
   onOpenLandEditor?: () => void;
@@ -93,7 +94,7 @@ export function CreatorMenuPanel({
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
-  const [regionEstateOpen, setRegionEstateOpen] = useState(false);
+  const [regionEstateOpen, setRegionEstateOpen] = useState(false);\n  const [bakingLightmap, setBakingLightmap] = useState(false);\n  const [bakeStatus, setBakeStatus] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -437,6 +438,36 @@ export function CreatorMenuPanel({
         </div>
       )}
 
+
+      {onBakeSelectedObject && (
+        <div className="avatar-panel-section">
+          <p className="avatar-panel-label">☀️ 光照烘焙</p>
+          <button
+            type="button"
+            className="primary"
+            style={{ width: "100%", fontSize: 12 }}
+            disabled={bakingLightmap || !selectedObjectId || !placedGlbObjects.some((obj) => obj.instanceId === selectedObjectId)}
+            onClick={async () => {
+              setBakingLightmap(true);
+              setBakeStatus(null);
+              try {
+                const result = await onBakeSelectedObject();
+                setBakeStatus(result || "烘焙完成，贴图已保存到选中对象。");
+              } catch (error) {
+                setBakeStatus(error instanceof Error ? error.message : "光照烘焙失败");
+              } finally {
+                setBakingLightmap(false);
+              }
+            }}
+          >
+            {bakingLightmap ? "正在烘焙选中 GLB..." : "对选中 GLB 执行光照烘焙"}
+          </button>
+          <p className="muted" style={{ fontSize: 10, margin: "5px 0 0" }}>
+            当前支持静态 GLB 子网格；每个子网格独立生成 UV2 与 128² 光照贴图。
+          </p>
+          {bakeStatus && <p className="muted" style={{ fontSize: 11, margin: "6px 0 0", color: "#93c5fd" }}>{bakeStatus}</p>}
+        </div>
+      )}
 
       {/* Export Same-User Objects & Textures as GLB */}
       {onExportUserBundleGlb && (
