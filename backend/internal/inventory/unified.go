@@ -81,7 +81,7 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
             WHEN asset_type='material' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='textures')
             WHEN asset_type='animation' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='animations')
             WHEN asset_type='sound' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='sounds')
-            WHEN asset_type='gesture' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='animations')
+            WHEN asset_type='gesture' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='gestures')
             WHEN asset_type='snapshot' THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='snapshots')
             ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='objects') END
         WHERE owner_user_id=$1 AND folder_id IS NULL
