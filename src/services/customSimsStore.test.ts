@@ -83,7 +83,7 @@ describe("customSimsStore", () => {
     ]));
 
     const loaded = loadCustomSims();
-    expect(loaded.map((sim) => sim.id)).toEqual(["sim-user-1", "sim-ponlai"]);
+    expect(loaded.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-user-1"]);
     expect(loaded.find((sim) => sim.id === "sim-ponlai")?.scenePreset).toBe("ponlai");
     const persisted = JSON.parse(store.get(CUSTOM_SIMS_STORAGE_KEY) ?? "[]") as Array<{ id: string; scenePreset?: string }>;
     expect(persisted.map((sim) => sim.id)).toEqual(["sim-user-1", "sim-ponlai"]);
