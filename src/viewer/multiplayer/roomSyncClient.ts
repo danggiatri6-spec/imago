@@ -213,6 +213,8 @@ export class RoomSyncClient {
   private channel: BroadcastChannel | null = null;
   private eventSource: EventSource | null = null;
   private peers = new Map<string, RemotePeerState>();
+  private readonly serverPeerIds = new Set<string>();
+  private readonly broadcastPeerIds = new Set<string>();
   private readonly roomName: string;
   private readonly selfUserId: string;
   private readonly apiBaseUrl?: string;
@@ -239,6 +241,7 @@ export class RoomSyncClient {
         if (!msg || msg.type !== "transform" || msg.userId === this.selfUserId) return;
         try {
           const decoded = decodeCompactPlayerPacket(new Uint8Array(msg.packet));
+          this.broadcastPeerIds.add(msg.userId);
           this.peers.set(msg.userId, {
             userId: msg.userId,
             displayName: msg.displayName,
@@ -289,8 +292,11 @@ export class RoomSyncClient {
         window.dispatchEvent(new CustomEvent("inrealm:room-chat-message", { detail: message }));
       }
     }
+    const currentServerPeerIds = new Set<string>();
     for (const p of snap.peers) {
       if (p.userId === this.selfUserId) continue;
+      currentServerPeerIds.add(p.userId);
+      this.serverPeerIds.add(p.userId);
       this.peers.set(p.userId, {
         userId: p.userId,
         displayName: p.displayName,
@@ -302,6 +308,13 @@ export class RoomSyncClient {
         faceSmileWeight: p.hasFaceFrame ? 0.8 : 0.4,
         updatedAtMs: now,
       });
+    }
+    // A server snapshot is authoritative for backend peers. Remove departed peers
+    // immediately instead of waiting for the separate client cache timeout.
+    for (const id of this.serverPeerIds) {
+      if (currentServerPeerIds.has(id)) continue;
+      this.serverPeerIds.delete(id);
+      if (!this.broadcastPeerIds.has(id)) this.peers.delete(id);
     }
   }
 
@@ -348,6 +361,8 @@ export class RoomSyncClient {
     for (const [id, peer] of this.peers.entries()) {
       if (nowMs - peer.updatedAtMs > timeoutMs) {
         this.peers.delete(id);
+        this.serverPeerIds.delete(id);
+        this.broadcastPeerIds.delete(id);
       } else {
         active.push(peer);
       }
@@ -361,6 +376,8 @@ export class RoomSyncClient {
     this.eventSource?.close();
     this.eventSource = null;
     this.peers.clear();
+    this.serverPeerIds.clear();
+    this.broadcastPeerIds.clear();
     this.seenMessageIds.clear();
   }
 }
