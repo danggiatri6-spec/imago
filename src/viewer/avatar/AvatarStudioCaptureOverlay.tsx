@@ -51,6 +51,8 @@ export interface AvatarStudioCaptureOverlayProps {
   onToggleRiggedWearableAsset?: (id: string) => void;
   equippedPlatformAccessoryAssetIds?: string[];
   onTogglePlatformAccessoryAsset?: (id: string) => void;
+  platformAccessoryTransforms?: Record<string, { position: [number, number, number]; rotation: [number, number, number]; scale: number }>;
+  onChangePlatformAccessoryTransform?: (id: string, transform: { position: [number, number, number]; rotation: [number, number, number]; scale: number }) => void;
   mirrorMode: MirrorQualityMode;
   onToggleMirror: () => void;
   studioLighting: StudioLightingSettings;
@@ -89,6 +91,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [builtInSkins, setBuiltInSkins] = useState<Array<{id:string;name:string;format:string;compatibility:Record<string,unknown>}>>([]);
   const [builtInTextures, setBuiltInTextures] = useState<Array<{id:string;name:string;format:string}>>([]);
   const [platformTextureZone, setPlatformTextureZone] = useState<"head"|"upper"|"lower">("upper");
+  const [selectedAccessoryForEdit, setSelectedAccessoryForEdit] = useState("");
 
   const refreshShapes = async () => {
     setSavedShapes(await listShapeAssets());
