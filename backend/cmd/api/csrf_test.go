@@ -100,12 +100,26 @@ func TestCSRFMiddlewareAllowsTokenProtectedEndpointsWithoutOrigin(t *testing.T) 
 	h := csrfMiddleware("https://app.example.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	for _, path := range []string{"/api/auth/verify-email", "/api/admin/bootstrap"} {
+	for _, path := range []string{"/api/auth/verify-email", "/api/admin/bootstrap", "/api/auth/password-reset/confirm"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("%s: expected token-protected endpoint allowed, got %d", path, rec.Code)
 		}
+	}
+}
+
+func TestCSRFMiddlewareRequiresOriginForGuestPurchase(t *testing.T) {
+	h := csrfMiddleware("https://app.example.com", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/inrealm/guest-purchase", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected guest-purchase cross-site mutation blocked, got %d", rec.Code)
 	}
 }

@@ -98,7 +98,7 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if !validEmail(email) { writeError(w, 400, "invalid email"); return }
-	if !s.checkRateLimit(w, r, "register", "resend:"+email, 3, time.Hour) { return }
+	if !s.checkRateLimits(w, r, "register", "resend:"+email, 3, 10, time.Hour) { return }
 	if !s.mailConfigured() { writeError(w, 503, "email delivery is not configured"); return }
 	var userID string
 	var verifiedAt *time.Time

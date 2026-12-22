@@ -2,7 +2,7 @@ name: Viewer CI
 
 on:
   push:
-    branches: [main, feat/sl-camera-modifier-keys-reset, feat/eep-windlight-phototools]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -24,3 +24,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Dependency audit
+        # Fails the build on known-vulnerable packages; moderate findings are
+        # reported but do not block until they are triaged.
+        run: pnpm audit --prod --audit-level high

@@ -40,3 +40,26 @@ func TestEscapeLikePattern(t *testing.T) {
 		t.Fatalf("unexpected escaped pattern: %q", got)
 	}
 }
+
+func TestAuthorizeOwnedAsset(t *testing.T) {
+	h := &Handler{AllowedAssetHosts: []string{"cdn.inrealm.cc", "assets.example.com"}}
+	sha := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	if !h.authorizeOwnedAsset("player", "https://cdn.inrealm.cc/items/a/model.glb", "https://cdn.inrealm.cc/items/a/thumb.webp", sha) {
+		t.Fatal("expected approved host + sha256 to pass")
+	}
+	if h.authorizeOwnedAsset("player", "https://evil.example/a.glb", "", sha) {
+		t.Fatal("expected unapproved host rejected")
+	}
+	if h.authorizeOwnedAsset("player", "https://cdn.inrealm.cc/a.glb", "", "not-a-sha") {
+		t.Fatal("expected invalid sha256 rejected")
+	}
+	if h.authorizeOwnedAsset("player", "https://cdn.inrealm.cc/a.glb", "https://evil.example/t.webp", sha) {
+		t.Fatal("expected unapproved thumbnail host rejected")
+	}
+	if !h.authorizeOwnedAsset("admin", "https://external.example/a.glb", "", "") {
+		t.Fatal("admin should be able to deliver manually reviewed external assets")
+	}
+	if !validAssetID("decor-chair-01") || validAssetID("bad id/../x") {
+		t.Fatal("asset id validation failed")
+	}
+}

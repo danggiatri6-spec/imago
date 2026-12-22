@@ -16,7 +16,11 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, "index.html"),
-        admin: resolve(__dirname, "admin.html"),
+        // admin.html relies on a client-side account store unless the API is
+        // configured, so it is only emitted when explicitly enabled.
+        ...(process.env.VITE_ENABLE_LOCAL_ADMIN === "true"
+          ? { admin: resolve(__dirname, "admin.html") }
+          : {}),
       },
       output: {
         manualChunks(id) {

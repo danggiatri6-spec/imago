@@ -224,6 +224,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	slug := normalizeSlug(in.Slug)
 	capacity := int64(defaultCapacityLI)
 	if in.LiCapacity != nil {
+		// liCapacity is a paid platform entitlement: only admins may set a
+		// custom value, exactly like the PATCH handler already enforces.
+		if u.EffectiveRole != "admin" {
+			fail(w, http.StatusForbidden, "only platform admins may set a custom space liCapacity")
+			return
+		}
 		capacity = *in.LiCapacity
 	}
 	if !validName(name) {
@@ -420,8 +426,8 @@ func (h *Handler) recordUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	var owner, status string
-	if err := tx.QueryRow(r.Context(), `SELECT owner_user_id::text, status FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID).Scan(&owner, &status); err != nil {
+	var status string
+	if err := tx.QueryRow(r.Context(), `SELECT status FROM imago_spaces WHERE id=$1 FOR UPDATE`, spaceID).Scan(&status); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			fail(w, http.StatusNotFound, "space not found")
 		} else {
@@ -429,15 +435,13 @@ func (h *Handler) recordUsage(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if u.EffectiveRole != "admin" && owner != u.ID {
-		fail(w, http.StatusNotFound, "space not found")
-		return
-	}
+	// recordUsage is admin-only (enforced above), so there is no per-owner
+	// branch here; keep suspended/deleting spaces from being mutated.
 	if status == "deletion_pending" {
 		fail(w, http.StatusConflict, "space is pending deletion")
 		return
 	}
-	if u.EffectiveRole == "creator" && status == "suspended" {
+	if status == "suspended" {
 		fail(w, http.StatusConflict, "space is suspended")
 		return
 	}
