@@ -72,7 +72,9 @@ export interface ObjectEditPanelProps {
   meshEditMode?: "object" | "vertex" | "edge" | "face";
   onMeshEditModeChange?: (mode: "object" | "vertex" | "edge" | "face") => void;
   selectedTopologyFaceIndex?: number | null;
+  selectedTopologyVertexIndex?: number | null;
   onExtrudeSelectedFace?: (distance: number) => void;
+  onMoveSelectedVertex?: (delta: [number, number, number]) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -184,7 +186,9 @@ export function ObjectEditPanel({
   meshEditMode = "object",
   onMeshEditModeChange,
   selectedTopologyFaceIndex = null,
+  selectedTopologyVertexIndex = null,
   onExtrudeSelectedFace,
+  onMoveSelectedVertex,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -230,7 +234,8 @@ export function ObjectEditPanel({
   const [sketchWidth, setSketchWidth] = useState("4");
   const [sketchDepth, setSketchDepth] = useState("4");
   const [sketchHeight, setSketchHeight] = useState("3");
-  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");\n  const [meshVertexDelta, setMeshVertexDelta] = useState<[string, string, string]>(["0", "0", "0"]);
+  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");
+  const [meshVertexDelta, setMeshVertexDelta] = useState<[string, string, string]>(["0", "0", "0"]);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
   // Face-material clipboard is intentionally transient; applied face materials are persisted on the object.
