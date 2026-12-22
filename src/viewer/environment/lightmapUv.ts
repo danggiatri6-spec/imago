@@ -157,8 +157,9 @@ export function generateNonOverlappingTriangleLightmapUVs(
     }
     const width = Math.max(maxU - minU, 1e-8);
     const height = Math.max(maxV - minV, 1e-8);
-    const cellScale = Math.min(1 - 2 * gutter, (1 - 2 * gutter) * width / Math.max(width, height),
-      (1 - 2 * gutter) * height / Math.max(width, height));
+    const maxDimension = Math.max(width, height);
+    const aspectU = width / maxDimension;
+    const aspectV = height / maxDimension;
     const column = chartIndex % columns;
     const row = Math.floor(chartIndex / columns);
     const tileWidth = 1 / columns, tileHeight = 1 / rows;
@@ -166,8 +167,9 @@ export function generateNonOverlappingTriangleLightmapUVs(
       const values = projected.get(faceIndex)!;
       for (let corner = 0; corner < 3; corner += 1) {
         const [u, v] = values[corner]!;
-        const localU = 0.5 + ((u - minU) / width - 0.5) * cellScale;
-        const localV = 0.5 + ((v - minV) / height - 0.5) * cellScale;
+        // Preserve the chart aspect ratio instead of stretching every chart square.
+        const localU = 0.5 + ((u - minU) / width - 0.5) * aspectU;
+        const localV = 0.5 + ((v - minV) / height - 0.5) * aspectV;
         const vertexIndex = faceIndex * 3 + corner;
         uv1[vertexIndex * 2] = (column + gutter + localU * (1 - 2 * gutter)) * tileWidth;
         uv1[vertexIndex * 2 + 1] = 1 - (row + gutter + localV * (1 - 2 * gutter)) * tileHeight;
