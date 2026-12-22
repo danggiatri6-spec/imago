@@ -21,7 +21,7 @@ describe("lightmapUv", () => {
     input.dispose();
     expect(result.triangleCount).toBe(12);
     expect(generated.index).toBeNull();
-    expect(generated.getAttribute("uv2").count).toBe(36);
+    expect(generated.getAttribute("uv1").count).toBe(36);\n    expect(generated.getAttribute("uv2").count).toBe(36);
     expect(validateTriangleLightmapUVs(generated)).toBe(true);
   });
 
