@@ -4377,7 +4377,7 @@ export function ViewerRuntime({
             <RemotePeersLayer
               enabled={multiplayerEnabled}
               roomName={`${worldId}:${spaceTier}`}
-              selfDisplayName={trustedSession?.displayName ?? "访客"}
+              selfDisplayName={trustedSession?.displayName ?? ""}
               spaceTier={spaceTier}
               chatroomPolicy={chatroomPolicy}
               avatarPosRef={avatarPosRef}
