@@ -105,6 +105,25 @@ func TestVerifierRunsBeforeDecodeAndPreservesSignedBody(t *testing.T) {
 	}
 }
 
+func TestSourceIPTrustsCloudflareHeaderOnlyWhenExplicitlyEnabled(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/", nil)
+	req.RemoteAddr = "10.0.0.10:443"
+	req.Header.Set("CF-Connecting-IP", "198.51.100.24")
+	req.Header.Set("X-Forwarded-For", "203.0.113.99")
+
+	if got := sourceIP(req, nil, true); got != "198.51.100.24" {
+		t.Fatalf("explicit Cloudflare trust returned %q, want 198.51.100.24", got)
+	}
+	if got := sourceIP(req, nil, false); got != "10.0.0.10" {
+		t.Fatalf("disabled Cloudflare trust returned %q, want direct peer", got)
+	}
+
+	req.Header.Set("CF-Connecting-IP", "198.51.100.24, 203.0.113.99")
+	if got := sourceIP(req, nil, true); got != "10.0.0.10" {
+		t.Fatalf("invalid multi-address CF-Connecting-IP returned %q, want direct peer", got)
+	}
+}
+
 func TestSourceIPUsesForwardedAddressOnlyFromTrustedProxy(t *testing.T) {
 	_, trusted, err := net.ParseCIDR("10.0.0.0/8")
 	if err != nil { t.Fatal(err) }
@@ -112,7 +131,7 @@ func TestSourceIPUsesForwardedAddressOnlyFromTrustedProxy(t *testing.T) {
 	proxied := httptest.NewRequest(http.MethodPost, "/", nil)
 	proxied.RemoteAddr = "10.0.0.10:443"
 	proxied.Header.Set("X-Forwarded-For", "198.51.100.24, 10.0.0.20")
-	if got := sourceIP(proxied, []*net.IPNet{trusted}); got != "198.51.100.24" {
+	if got := sourceIP(proxied, []*net.IPNet{trusted}, false); got != "198.51.100.24" {
 		t.Fatalf("trusted proxy client IP = %q, want 198.51.100.24", got)
 	}
 
@@ -120,14 +139,14 @@ func TestSourceIPUsesForwardedAddressOnlyFromTrustedProxy(t *testing.T) {
 	multipleHeaders.RemoteAddr = "10.0.0.10:443"
 	multipleHeaders.Header.Add("X-Forwarded-For", "198.51.100.24")
 	multipleHeaders.Header.Add("X-Forwarded-For", "10.0.0.20")
-	if got := sourceIP(multipleHeaders, []*net.IPNet{trusted}); got != "198.51.100.24" {
+	if got := sourceIP(multipleHeaders, []*net.IPNet{trusted}, false); got != "198.51.100.24" {
 		t.Fatalf("multiple X-Forwarded-For fields resolved to %q, want 198.51.100.24", got)
 	}
 
 	direct := httptest.NewRequest(http.MethodPost, "/", nil)
 	direct.RemoteAddr = "203.0.113.9:1234"
 	direct.Header.Set("X-Forwarded-For", "198.51.100.24")
-	if got := sourceIP(direct, []*net.IPNet{trusted}); got != "203.0.113.9" {
+	if got := sourceIP(direct, []*net.IPNet{trusted}, false); got != "203.0.113.9" {
 		t.Fatalf("untrusted forwarded header changed source IP: got %q", got)
 	}
 }
