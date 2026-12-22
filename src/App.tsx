@@ -1065,6 +1065,7 @@ export default function App() {
               exhibitModelUrl={activeExhibit?.modelUrl ?? null}
               exhibitCategory={activeExhibit?.category ?? "other"}
               exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
+              onOpenLocalPipeline={() => setUploadModalOpen(true)}
               initialSpaceTier={
                 activeCustomSim
                   ? activeCustomSim.spaceTier

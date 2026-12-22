@@ -84,7 +84,6 @@ import {
   type AvatarStyleConfig,
 } from "./avatar/avatarStyleConverter";
 import { SocialChatVoicePanel } from "./social/SocialChatVoicePanel";
-import type { OpenSimOarPackage } from "./social/openSimOarImport";
 import { resolveChatFaceFocusTarget, type ChatPartnerTarget } from "./social/chatFocusPolicy";
 import {
   MobileTouchOverlay,
@@ -190,7 +189,7 @@ import { InRealmControlPanel } from "./ui/InRealmControlPanel";
 import { LocalMapModal } from "./social/LocalMapModal";
 import { createPlacedGlbObject, stripMeshExtension, validateMeshFile, validateMeshUrl, type ImportedGlbAsset } from "./social/creatorGlbImport";
 import { exportEntireSkyboxToGlb, exportUserItemsAndTexturesToGlb, filterUserPlacedObjects } from "./social/userGlbBundleExporter";
-import { parseSecondLifeXmlToObjects, type SlPrimShape } from "./social/slXmlObjectImport";
+import type { SlPrimShape } from "./social/slXmlObjectImport";
 import { registerLocalMeshFile, registerObjCompanionAssets, type ObjCompanionAssets } from "./assets/UniversalMeshModel";
 import {
   ANNA_OCEAN_SIZE,
@@ -347,6 +346,7 @@ export interface ViewerRuntimeProps {
   exhibitModelUrl?: string | null;
   exhibitCategory?: ExhibitCategory;
   exhibitSceneJsonUrl?: string | null;
+  onOpenLocalPipeline?: () => void;
 }
 
 
@@ -436,6 +436,7 @@ export function ViewerRuntime({
   exhibitModelUrl = null,
   exhibitCategory = "other",
   exhibitSceneJsonUrl = null,
+  onOpenLocalPipeline,
 }: ViewerRuntimeProps) {
   const [showcaseEnvEnabled, setShowcaseEnvEnabled] = useState<boolean>(Boolean(exhibitModelUrl));
   const [showcaseEnvPreset, setShowcaseEnvPreset] = useState<ShowcaseEnvPresetId>("minimal-studio");
@@ -3160,26 +3161,6 @@ export function ViewerRuntime({
       setInteractionNotice("⛓️‍💥 已拆出选中子部件为独立物体");
     },
     [selectedObjectId],
-  );
-
-  const handleImportSecondLifeXml = useCallback(
-    (xmlText: string, sourceName?: string): { ok: boolean; count?: number; error?: string } => {
-      const ax = avatarPosRef.current.x;
-      const az = avatarPosRef.current.z - 2.6;
-      const ay = Math.max(-0.4, sampleGroundHeight(ax, az));
-      const parsed = parseSecondLifeXmlToObjects(xmlText, { x: ax, y: ay, z: az }, trustedSession?.userId);
-      if (!parsed.ok) {
-        setInteractionNotice(parsed.error ?? "Second Life XML 解析失败");
-        return { ok: false, error: parsed.error };
-      }
-      setPlacedObjects((prev) => [...prev, ...parsed.objects]);
-      setSelectedObjectId(parsed.objects[0]?.instanceId ?? null);
-      setInteractionNotice(
-        `🧱 已从 ${sourceName || "Second Life XML"} 导入 ${parsed.objects.length} 个 SL 物体`,
-      );
-      return { ok: true, count: parsed.objects.length };
-    },
-    [sampleGroundHeight, trustedSession?.userId],
   );
 
   const handleImportLocalGlb = useCallback(
@@ -6031,14 +6012,7 @@ export function ViewerRuntime({
               setInteractionNotice(enabled ? "✨ 已开启创造者模式" : "已关闭创造者模式");
             }}
             onCreateSlPrim={handleCreateSlPrim}
-            onImportSecondLifeXml={handleImportSecondLifeXml}
-            onImportOpenSimOar={(archive: OpenSimOarPackage) => {
-              if (archive.objectXmlFiles.length === 0) {
-                return { ok: false, error: "OAR 中没有可识别的场景对象 XML；地形与资产暂不支持自动应用。" };
-              }
-              const combinedXml = `<OpenSimOarObjects>${archive.objectXmlFiles.map((entry) => entry.text).join("\n")}</OpenSimOarObjects>`;
-              return handleImportSecondLifeXml(combinedXml, archive.fileName);
-            }}
+            onOpenLocalPipeline={onOpenLocalPipeline}
             panoramaActive={slCameraMode === "alt-zoom"}
             onTogglePanorama={() => {
               if (slCameraMode === "alt-zoom") {
@@ -6352,7 +6326,6 @@ export function ViewerRuntime({
               setLandEditMode(true);
             }}
             onImportLocalMesh={handleImportLocalGlb}
-            onImportSecondLifeXml={handleImportSecondLifeXml}
             onRunInventoryScript={(objectId, entry) => {
               if (entry.kind !== "script" || entry.language !== "lsl") {
                 setInteractionNotice("当前只支持运行 LSL；Lua 与 Mono/C# 执行器尚未接入。");

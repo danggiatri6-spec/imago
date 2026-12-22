@@ -37,10 +37,8 @@ import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
 import { AdminBillingPanel } from "./AdminBillingPanel";
 import { InRealmLogo } from "../components/InRealmLogo";
 import { t } from "../i18n";
-import { OpenSimOarImportPanel } from "../components/OpenSimOarImportPanel";
-import { deleteStoredOpenSimOar, downloadStoredOpenSimOar, listStoredOpenSimOars, saveOpenSimOarForSim, type StoredOpenSimOarSummary } from "../services/openSimOarStore";
 
-type AdminTab = "sims" | "billing" | "pipeline" | "oar" | "accounts" | "backup";
+type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
 
 export function AdminConsoleApp() {
   const [adminUser, setAdminUser] = useState<TrustedSessionUser | null>(() => {
@@ -51,8 +49,6 @@ export function AdminConsoleApp() {
   const [accounts, setAccounts] = useState<RegisteredAccountRecord[]>(() => loadRegisteredAccounts());
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => loadCustomSims());
   const [activeTab, setActiveTab] = useState<AdminTab>("sims");
-  const [oarTargetSimId, setOarTargetSimId] = useState<string>(() => loadCustomSims()[0]?.id ?? "");
-  const [storedOarArchives, setStoredOarArchives] = useState<StoredOpenSimOarSummary[]>([]);
 
   // Auth form state
   const hasAnyAdmin = accounts.some((a) => isAdminRole(a.role));
@@ -98,19 +94,6 @@ export function AdminConsoleApp() {
   const [simOwnerUserId, setSimOwnerUserId] = useState<string>("");
   const [notice, setNotice] = useState<string | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
-
-  const refreshOarArchives = async () => {
-    try {
-      setStoredOarArchives(await listStoredOpenSimOars());
-    } catch (error) {
-      setNotice(`❌ 无法读取本机 OAR 档案库：${error instanceof Error ? error.message : "未知错误"}`);
-    }
-  };
-
-  useEffect(() => {
-    if (activeTab !== "oar") return;
-    void refreshOarArchives();
-  }, [activeTab]);
 
   const refreshAll = () => {
     setAccounts(loadRegisteredAccounts());
@@ -365,7 +348,6 @@ export function AdminConsoleApp() {
                 { id: "sims", label: "Sim / Skybox" },
                 { id: "billing", label: t("计费") },
                 { id: "pipeline", label: t("资产管线") },
-                { id: "oar", label: "OpenSim OAR 导入 / Import" },
                 { id: "accounts", label: t("账号权限") },
                 { id: "backup", label: t("备份恢复") },
               ] as Array<{ id: AdminTab; label: string }>
@@ -631,7 +613,6 @@ export function AdminConsoleApp() {
                   { id: "sims", label: `🗺️ Sim / Skybox 管理 (${customSims.length})` },
                   { id: "billing", label: "💰 空间与流量计费" },
                   { id: "pipeline", label: "🚀 渲染管线与高模资产 (GLB/KTX2)" },
-                  { id: "oar", label: "🗺️ OpenSim OAR 导入 / Import" },
                   { id: "accounts", label: `👥 账号与权限 (${accounts.length})` },
                   { id: "backup", label: "💾 备份与跨文件同步" },
                 ] as const
@@ -1145,81 +1126,6 @@ export function AdminConsoleApp() {
                 customSims={customSims}
                 onNotice={(msg) => setNotice(msg)}
               />
-            )}
-
-            {activeTab === "oar" && (
-              <section style={{ padding: 18, borderRadius: 14, background: "rgba(15, 23, 42, 0.82)", border: "1px solid rgba(148, 163, 184, 0.22)", display: "flex", flexDirection: "column", gap: 12 }}>
-                <div>
-                  <h2 style={{ margin: "0 0 6px", fontSize: 16, color: "#f8fafc" }}>{"OpenSim OAR 区域归档导入 / Region Archive Import"}</h2>
-                  <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: "#94a3b8" }}>
-                    {"管理员可检查 OAR 归档并暂存到所选 Sim 的本机档案库 / Inspect and stage an OAR for the selected Sim in this browser。不会上传服务器或覆盖线上区域 / No cloud upload or live-region replacement。"}
-                  </p>
-                </div>
-                <label style={{ display: "flex", flexDirection: "column", gap: 6, maxWidth: 520, color: "#cbd5e1", fontSize: 12 }}>
-                  {"目标 Sim / Target region"}
-                  <select value={oarTargetSimId} onChange={(event) => setOarTargetSimId(event.target.value)} disabled={customSims.length === 0}
-                    style={{ minHeight: 40, borderRadius: 8, padding: "8px 10px", background: "#0f172a", color: "#f8fafc", border: "1px solid #475569" }}>
-                    {customSims.length === 0 && <option value="">暂无可选 Sim</option>}
-                    {customSims.map((sim) => <option key={sim.id} value={sim.id}>{sim.title} · {sim.id}</option>)}
-                  </select>
-                </label>
-                {customSims.length > 0 && oarTargetSimId ? (
-                  <OpenSimOarImportPanel
-                    mode="admin"
-                    targetLabel={customSims.find((sim) => sim.id === oarTargetSimId)?.title ?? oarTargetSimId}
-                    onImport={async (archive, file) => {
-                      if (storedOarArchives.some((item) => item.simId === oarTargetSimId) &&
-                          !window.confirm("该 Sim 已有暂存的 OAR 归档。继续将替换原归档，是否继续？")) {
-                        throw new Error("已取消：保留现有 OAR 归档。");
-                      }
-                      const saved = await saveOpenSimOarForSim(oarTargetSimId, file, {
-                        regionName: archive.regionName,
-                        objectXmlCount: archive.objectXmlFiles.length,
-                        terrainFileCount: archive.terrainFiles.length,
-                        assetFileCount: archive.assetFiles.length,
-                      });
-                      await refreshOarArchives();
-                      setNotice(`📦 已将 ${saved.fileName} 暂存到 ${saved.simId} 的本机 OAR 档案库。此归档尚未部署到云端区域。`);
-                    }}
-                  />
-                ) : (
-                  <p style={{ color: "#fbbf24", fontSize: 12 }}>{"请先创建至少一个 Sim / Create a Sim before choosing an OAR import target。"}</p>
-                )}
-                {oarTargetSimId && (
-                  <div style={{ borderTop: "1px solid rgba(148,163,184,.22)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                    <h3 style={{ margin: 0, fontSize: 13, color: "#e2e8f0" }}>已暂存 OAR 归档 / Staged OAR archive</h3>
-                    {storedOarArchives.filter((item) => item.simId === oarTargetSimId).length === 0 ? (
-                      <p style={{ margin: 0, color: "#94a3b8", fontSize: 11 }}>当前 Sim 尚无本机暂存归档 / No staged archive for this Sim.</p>
-                    ) : storedOarArchives.filter((item) => item.simId === oarTargetSimId).map((item) => (
-                      <div key={item.simId} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 10, borderRadius: 9, background: "rgba(30,41,59,.72)" }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ color: "#f8fafc", fontSize: 12, fontWeight: 700, overflowWrap: "anywhere" }}>{item.fileName}</div>
-                          <div style={{ color: "#94a3b8", fontSize: 10, marginTop: 3 }}>
-                            {item.regionName || "Region name unavailable"} · {item.objectXmlCount} objects · {item.terrainFileCount} terrain files · {item.assetFileCount} assets
-                          </div>
-                        </div>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <button type="button" className="filter" style={{ fontSize: 11 }} onClick={async () => {
-                            const stored = await downloadStoredOpenSimOar(item.simId);
-                            if (!stored) return;
-                            const url = URL.createObjectURL(stored.blob);
-                            const link = document.createElement("a");
-                            link.href = url;
-                            link.download = stored.fileName;
-                            link.click();
-                            URL.revokeObjectURL(url);
-                          }}>下载 / Download</button>
-                          <button type="button" className="filter" style={{ fontSize: 11 }} onClick={async () => {
-                            if (!window.confirm("删除本机暂存的 OAR 归档？此操作不会影响线上 Sim。")) return;
-                            await deleteStoredOpenSimOar(item.simId);
-                            await refreshOarArchives();
-                          }}>删除 / Delete</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
             )}
 
             {activeTab === "accounts" && (

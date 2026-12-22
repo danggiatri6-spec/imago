@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   formatGlbFileSize,
   stripMeshExtension,
@@ -7,12 +7,10 @@ import {
   type ImportedGlbAsset,
 } from "./creatorGlbImport";
 import { SL_PRIM_CATALOG, type PlacedWorldObject } from "./favoritesAndSearch";
-import { readSlXmlOrOxpFile, type SlPrimShape } from "./slXmlObjectImport";
+import type { SlPrimShape } from "./slXmlObjectImport";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "../environment/customFilterPresets";
 import { CreatorFilterStudioSection } from "./CreatorFilterStudioSection";
 import { RegionEstatePanel } from "./RegionEstatePanel";
-import { OpenSimOarImportPanel } from "../../components/OpenSimOarImportPanel";
-import type { OpenSimOarPackage } from "./openSimOarImport";
 
 export interface CreatorMenuPanelProps {
   open: boolean;
@@ -39,8 +37,7 @@ export interface CreatorMenuPanelProps {
   creatorModeEnabled?: boolean;
   onToggleCreatorMode?: (enabled: boolean) => void;
   onCreateSlPrim?: (shape: SlPrimShape) => void;
-  onImportSecondLifeXml?: (xmlText: string, sourceName?: string) => { ok: boolean; count?: number; error?: string };
-  onImportOpenSimOar?: (archive: OpenSimOarPackage) => { ok: boolean; count?: number; error?: string };
+  onOpenLocalPipeline?: () => void;
   customFilterPresets?: CustomFilterPreset[];
   activeCustomWorldFilterId?: string | null;
   activeCustomPhotoFilterId?: string | null;
@@ -78,8 +75,7 @@ export function CreatorMenuPanel({
   creatorModeEnabled = true,
   onToggleCreatorMode,
   onCreateSlPrim,
-  onImportSecondLifeXml,
-  onImportOpenSimOar,
+  onOpenLocalPipeline,
   customFilterPresets = [],
   activeCustomWorldFilterId = null,
   activeCustomPhotoFilterId = null,
@@ -91,9 +87,6 @@ export function CreatorMenuPanel({
   onCaptureFilterThumbnail,
   onFilterNotice,
 }: CreatorMenuPanelProps) {
-  const xmlInputRef = useRef<HTMLInputElement | null>(null);
-  const [slXmlText, setSlXmlText] = useState("");
-  const [slXmlStatus, setSlXmlStatus] = useState<string | null>(null);
   const [urlInput, setUrlInput] = useState("");
   const [nameInput, setNameInput] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -251,78 +244,42 @@ export function CreatorMenuPanel({
         </div>
       )}
 
-      {/* Second Life XML Object Import */}
-      {onImportSecondLifeXml && (
-        <div className="avatar-panel-section">
-          <p className="avatar-panel-label">{t("🧱 物体 XML 导入 (.xml)")}</p>
-          <input
-            ref={xmlInputRef}
-            type="file"
-            accept=".xml,.oxp,text/xml,application/xml"
-            style={{ display: "none" }}
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (!file) return;
-              const text = await readSlXmlOrOxpFile(file);
-              const res = onImportSecondLifeXml(text, file.name);
-              setSlXmlStatus(
-                res.ok
-                  ? `✅ 已从 ${file.name} 导入 ${res.count ?? 1} 个物体`
-                  : `❌ ${res.error ?? "XML 解析失败"}`,
-              );
-            }}
-          />
-          <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-            <button
-              type="button"
-              className="filter"
-              style={{ flex: 1, fontSize: 11 }}
-              onClick={() => xmlInputRef.current?.click()}
-            >
-              📄 选择 .xml 文件导入
-            </button>
-          </div>
-          <textarea
-            className="auth-input"
-            rows={3}
-            style={{ width: "100%", padding: "6px 8px", fontSize: 11, resize: "vertical" }}
-            value={slXmlText}
-            onChange={(e) => setSlXmlText(e.target.value)}
-            placeholder="或直接粘贴 <llsd> / <SceneObjectGroup> XML..."
-          />
+      {/* Local-Compute Import & Export Pipeline */}
+      {onOpenLocalPipeline && (
+        <div
+          className="avatar-panel-section"
+          style={{
+            border: "1px solid rgba(255, 255, 255, 0.22)",
+            background: "rgba(10, 10, 12, 0.85)",
+          }}
+        >
+          <p className="avatar-panel-label" style={{ color: "#ffffff", letterSpacing: "0.04em" }}>
+            {t("⚡ 本地算力压缩导入 / 导出管线")}
+          </p>
+          <p className="muted" style={{ fontSize: 11, margin: "0 0 8px", color: "#d4d4d8", lineHeight: 1.5 }}>
+            {t("100% 浏览器本地转换与 WebP 贴图压缩：支持 DAE / OBJ / FBX / GLB / GLTF / STL / PLY 及整文件夹 / .zip，可导出 GLB / USDZ / OBJ / STL / 360° 视频。")}
+          </p>
           <button
             type="button"
-            className="primary"
-            style={{ width: "100%", fontSize: 11, marginTop: 6 }}
+            style={{
+              width: "100%",
+              padding: "8px 10px",
+              fontSize: 12,
+              fontWeight: 700,
+              background: "#ffffff",
+              color: "#09090b",
+              border: "1px solid #ffffff",
+              borderRadius: 4,
+              cursor: "pointer",
+            }}
             onClick={() => {
-              const res = onImportSecondLifeXml(slXmlText, "粘贴 XML");
-              if (res.ok) {
-                setSlXmlStatus(`✅ 已导入 ${res.count ?? 1} 个物体`);
-                setSlXmlText("");
-              } else {
-                setSlXmlStatus(`❌ ${res.error ?? "XML 解析失败"}`);
-              }
+              onClose();
+              onOpenLocalPipeline();
             }}
           >
-            解析并导入 SL 物体
+            {t("打开本地转换与上传工作台")}
           </button>
-          {slXmlStatus && (
-            <p className="muted" style={{ fontSize: 11, margin: "6px 0 0", color: "#93c5fd" }}>
-              {slXmlStatus}
-            </p>
-          )}
         </div>
-      )}
-
-      {onImportOpenSimOar && (
-        <OpenSimOarImportPanel
-          mode="creator"
-          onImport={(archive) => {
-            const result = onImportOpenSimOar(archive);
-            if (!result.ok) throw new Error(result.error ?? "OAR 对象导入失败");
-          }}
-        />
       )}
 
       {/* Remote GLB URL Import */}

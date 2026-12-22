@@ -1,13 +1,17 @@
 /**
- * Minimalist high-contrast monochrome upload & local-conversion modal.
+ * Minimalist high-contrast monochrome upload, local-compute compression & multi-format export modal.
  * Lazy-loaded via React.lazy() so conversion loaders/exporters never impact main Viewer first paint.
  *
- * Flow:
- *   1. Drag folder or pick folder (webkitGetAsEntry looped readEntries / webkitdirectory)
- *   2. Preflight check: multi-.dae size-sorted selector + missing texture list
- *   3. Pick category (Building / Foliage / Other) -> Web Worker DAE/OBJ -> GLB conversion
- *   4. Real-time Three.js preview with EnvironmentManager, ForestInstancer, and 1.8m ScaleReference
- *   5. Optional SLURL / Marketplace URL -> auto-capture thumb.webp -> direct R2 PUT -> copy /?item={id}
+ * Supported local-compute Import:
+ *   - Folder drag-and-drop (webkitGetAsEntry looped readEntries) / Folder picker (webkitdirectory)
+ *   - Single .zip archive (Central Directory preflight + anti-Zip-Bomb guardrails, ideal for mobile)
+ *   - .dae, .obj (+ .mtl), .fbx, .glb, .gltf (+ .bin), .stl, .ply
+ *
+ * Supported local-compute Export:
+ *   - Compressed binary .glb (local download + direct Cloudflare R2 PUT)
+ *   - Apple .usdz (iOS / iPadOS AR Quick Look)
+ *   - Wavefront .obj / Binary .stl
+ *   - 360-degree turntable showcase video (.webm) + auto-captured thumb.webp
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,12 +19,19 @@ import * as THREE from "three";
 import {
   inspectIngestedFolder,
   readDroppedItems,
-  readFileList,
+  readFileListWithZipSupport,
   type ExhibitCategory,
   type FolderInspectionResult,
   type IngestedFileEntry,
 } from "../converter/folderReader";
 import { convertFolderToGlb, type LocalConvertResult } from "../converter/converterClient";
+import {
+  exportGlbToObj,
+  exportGlbToStl,
+  exportGlbToUsdz,
+  recordTurntableWebm,
+  triggerBlobDownload,
+} from "../converter/exporters";
 import { EnvironmentManager, SHOWCASE_ENV_PRESETS, type ShowcaseEnvPresetId } from "../scene/EnvironmentManager";
 import { ForestInstancer } from "../scene/ForestInstancer";
 import { ScaleReference } from "../scene/ScaleReference";
@@ -69,6 +80,10 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
   const [convertError, setConvertError] = useState<string | null>(null);
   const [converted, setConverted] = useState<LocalConvertResult | null>(null);
 
+  // Local multi-format export state
+  const [exportBusy, setExportBusy] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+
   // Live preview controls
   const [envPreset, setEnvPreset] = useState<ShowcaseEnvPresetId>("minimal-studio");
   const [forestMode, setForestMode] = useState(false);
@@ -84,7 +99,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
   const [uploadResult, setUploadResult] = useState<R2UploadResult | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const fileOrZipInputRef = useRef<HTMLInputElement | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewEnvRef = useRef<EnvironmentManager | null>(null);
@@ -92,7 +108,6 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
   const previewScaleRef = useRef<ScaleReference | null>(null);
   const previewModelRef = useRef<THREE.Object3D | null>(null);
 
-  // Cleanup preview ObjectURL on unmount or re-convert
   useEffect(() => {
     return () => {
       if (converted?.previewUrl) {
@@ -105,15 +120,24 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
     setConvertError(null);
     setUploadError(null);
     setUploadResult(null);
+    setExportStatus(null);
     const result = await inspectIngestedFolder(files, overrideModelPath);
     setIngestedFiles(files);
     setInspection(result);
     setSelectedModelPath(result.primaryModel?.relativePath ?? "");
     if (result.primaryModel && !overrideModelPath) {
-      setTitle(result.primaryModel.name.replace(/\.(dae|obj|glb)$/i, ""));
+      setTitle(result.primaryModel.name.replace(/\.(dae|obj|fbx|glb|gltf|stl|ply)$/i, ""));
+    }
+    if (!result.primaryModel) {
+      setConvertError(
+        L(
+          "未在所选文件/压缩包中找到支持的 3D 模型（支持 .dae / .obj / .fbx / .glb / .gltf / .stl / .ply）。",
+          "No supported 3D model found (.dae, .obj, .fbx, .glb, .gltf, .stl, .ply).",
+        ),
+      );
     }
     return result;
-  }, []);
+  }, [L]);
 
   const triggerConversion = useCallback(
     async (insp: FolderInspectionResult, cat: ExhibitCategory) => {
@@ -121,8 +145,9 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
       setConverting(true);
       setConvertError(null);
       setUploadResult(null);
+      setExportStatus(null);
       setProgressPercent(2);
-      setProgressStage(L("准备本地转换...", "Preparing local conversion..."));
+      setProgressStage(L("准备本地算力压缩转换...", "Preparing local conversion..."));
       try {
         const res = await convertFolderToGlb(insp, cat, (ev) => {
           setProgressStage(ev.stage);
@@ -146,27 +171,42 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
       e.preventDefault();
       e.stopPropagation();
       setIsDragging(false);
-      const files = await readDroppedItems(e.dataTransfer);
-      if (files.length === 0) return;
-      const insp = await runInspection(files);
-      if (insp.primaryModel) {
-        await triggerConversion(insp, category);
+      setConvertError(null);
+      try {
+        const files = await readDroppedItems(e.dataTransfer);
+        if (files.length === 0) return;
+        const insp = await runInspection(files);
+        if (insp.primaryModel) {
+          await triggerConversion(insp, category);
+        }
+      } catch (err) {
+        setConvertError(err instanceof Error ? err.message : String(err));
       }
     },
     [category, runInspection, triggerConversion],
   );
 
-  const handleFolderInput = useCallback(
+  const handleFileOrFolderInput = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const list = e.target.files;
+      e.target.value = "";
       if (!list || list.length === 0) return;
-      const files = readFileList(list);
-      const insp = await runInspection(files);
-      if (insp.primaryModel) {
-        await triggerConversion(insp, category);
+      setConvertError(null);
+      try {
+        const files = await readFileListWithZipSupport(list);
+        if (files.length === 0) {
+          setConvertError(L("压缩包或文件夹内没有可导入的 3D 模型与贴图。", "No supported 3D assets found in archive/folder."));
+          return;
+        }
+        const insp = await runInspection(files);
+        if (insp.primaryModel) {
+          await triggerConversion(insp, category);
+        }
+      } catch (err) {
+        setConvertError(err instanceof Error ? err.message : String(err));
       }
     },
-    [category, runInspection, triggerConversion],
+    [category, runInspection, triggerConversion, L],
   );
 
   const handleSwitchModel = useCallback(
@@ -251,7 +291,6 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
       scene.add(root);
       previewModelRef.current = root;
 
-      // Auto-frame camera to model bounding box
       const box = new THREE.Box3().setFromObject(root);
       const size = new THREE.Vector3();
       const center = new THREE.Vector3();
@@ -263,7 +302,6 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
       orbit.target.copy(center);
       orbit.update();
 
-      // Offset 1.8m scale figure neatly beside the exhibit
       scaleRef.setPosition(Math.max(1.2, size.x * 0.5 + 0.85), 0, 0);
 
       if (forestMode && category === "foliage") {
@@ -309,7 +347,6 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
     };
   }, [open, converted?.previewUrl]);
 
-  // Reactively sync environment, scale reference, and forest mode in preview
   useEffect(() => {
     previewEnvRef.current?.applyPreset(envPreset);
   }, [envPreset]);
@@ -328,6 +365,46 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
       fi.clear();
     }
   }, [forestMode, category]);
+
+  const safeBaseFilename = (title.trim() || "exhibit").replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, "_");
+
+  const handleLocalExport = useCallback(
+    async (kind: "glb" | "usdz" | "obj" | "stl" | "webm") => {
+      if (!converted) return;
+      setExportBusy(kind);
+      setExportStatus(null);
+      try {
+        if (kind === "glb") {
+          triggerBlobDownload(converted.glbBlob, `${safeBaseFilename}.glb`);
+          setExportStatus(L("已导出压缩 .glb", "Exported compressed .glb"));
+        } else if (kind === "usdz") {
+          const blob = await exportGlbToUsdz(converted.glbBuffer);
+          triggerBlobDownload(blob, `${safeBaseFilename}.usdz`);
+          setExportStatus(L("已导出 iOS AR .usdz", "Exported iOS AR .usdz"));
+        } else if (kind === "obj") {
+          const blob = await exportGlbToObj(converted.glbBuffer);
+          triggerBlobDownload(blob, `${safeBaseFilename}.obj`);
+          setExportStatus(L("已导出 .obj", "Exported .obj"));
+        } else if (kind === "stl") {
+          const blob = await exportGlbToStl(converted.glbBuffer);
+          triggerBlobDownload(blob, `${safeBaseFilename}.stl`);
+          setExportStatus(L("已导出二进制 .stl", "Exported binary .stl"));
+        } else if (kind === "webm") {
+          const canvas = previewCanvasRef.current;
+          if (!canvas) throw new Error(L("3D 预览画布尚未就绪", "Preview canvas is not ready"));
+          setExportStatus(L("正在本地录制 360° 展示视频 (4秒)...", "Recording 360° turntable video (4s)..."));
+          const blob = await recordTurntableWebm(canvas, previewModelRef.current, 4000);
+          triggerBlobDownload(blob, `${safeBaseFilename}_360.webm`);
+          setExportStatus(L("已导出 360° 展示视频 (.webm)", "Exported 360° showcase video (.webm)"));
+        }
+      } catch (err) {
+        setExportStatus(err instanceof Error ? err.message : String(err));
+      } finally {
+        setExportBusy(null);
+      }
+    },
+    [converted, safeBaseFilename, L],
+  );
 
   const captureThumbnailWebp = useCallback(async (): Promise<Blob> => {
     const canvas = previewCanvasRef.current;
@@ -384,7 +461,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={L("上传展品（本地转 GLB）", "Upload Exhibit (Local GLB Converter)")}
+      aria-label={L("本地算力压缩导入与导出", "Local-Compute Import & Export Pipeline")}
       style={{
         position: "fixed",
         inset: 0,
@@ -404,7 +481,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
     >
       <div
         style={{
-          width: "min(980px, 100%)",
+          width: "min(1020px, 100%)",
           maxHeight: "92vh",
           overflowY: "auto",
           background: "#09090b",
@@ -427,10 +504,10 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
         >
           <div>
             <div style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "#a1a1aa" }}>
-              LOCAL WORKER PIPELINE · ZERO SERVER GPU
+              CLIENT-SIDE WORKER COMPRESSION · ZERO SERVER GPU
             </div>
             <h2 style={{ margin: "2px 0 0", fontSize: 18, fontWeight: 600, color: "#ffffff" }}>
-              {L("上传展品 · 本地 DAE/OBJ 秒转 GLB", "Upload Exhibit · Local DAE/OBJ to GLB")}
+              {L("上传展品 · 本地算力压缩导入与多格式导出", "Upload Exhibit · Local Compression & Multi-Format Export")}
             </h2>
           </div>
           <button
@@ -454,7 +531,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
 
         {/* Body */}
         <div style={{ padding: 20, display: "grid", gridTemplateColumns: converted ? "1fr 1.15fr" : "1fr", gap: 20 }}>
-          {/* Left Column: Folder Drop, Preflight, Category & Metadata */}
+          {/* Left Column: Folder / ZIP / File Drop, Preflight, Category & Metadata */}
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {/* Drop Zone */}
             <div
@@ -464,34 +541,73 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
               style={{
                 border: isDragging ? "1.5px solid #ffffff" : "1.5px dashed #3f3f46",
                 background: isDragging ? "#18181b" : "#111113",
                 borderRadius: 10,
-                padding: "22px 16px",
+                padding: "20px 16px",
                 textAlign: "center",
-                cursor: "pointer",
                 transition: "border-color 140ms ease, background 140ms ease",
               }}
             >
               <div style={{ fontSize: 13, fontWeight: 600, color: "#ffffff" }}>
-                {L("拖拽整个模型文件夹到此处，或点击选择文件夹", "Drop an entire model folder here, or click to select")}
+                {L("拖拽模型文件夹或 .zip 压缩包到此处", "Drop a model folder, .zip archive, or 3D file here")}
               </div>
               <div style={{ fontSize: 12, color: "#a1a1aa", marginTop: 6 }}>
                 {L(
-                  "支持 .dae / .obj(+mtl) / .glb · 自动匹配 .tga/.png/.jpg 并压缩为 <=1024px WebP",
-                  "Supports .dae / .obj(+mtl) / .glb · Auto-matches .tga/.png/.jpg and compresses to <=1024px WebP",
+                  "支持 .dae / .obj(+mtl) / .fbx / .glb / .gltf / .stl / .ply / .zip · 贴图自动压缩为 <=1024px WebP",
+                  "Supports .dae / .obj(+mtl) / .fbx / .glb / .gltf / .stl / .ply / .zip · Textures auto-compressed to <=1024px WebP",
                 )}
               </div>
+              <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => folderInputRef.current?.click()}
+                  style={{
+                    padding: "7px 14px",
+                    borderRadius: 7,
+                    border: "1px solid #ffffff",
+                    background: "#ffffff",
+                    color: "#09090b",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {L("选择整个文件夹", "Select Folder")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileOrZipInputRef.current?.click()}
+                  style={{
+                    padding: "7px 14px",
+                    borderRadius: 7,
+                    border: "1px solid #3f3f46",
+                    background: "#18181b",
+                    color: "#ffffff",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {L("选择 .zip / 单文件（手机端推荐）", "Select .zip / File (Mobile Friendly)")}
+                </button>
+              </div>
               <input
-                ref={fileInputRef}
+                ref={folderInputRef}
                 type="file"
                 multiple
                 // @ts-expect-error webkitdirectory is standard in Chromium/Safari/Firefox
                 webkitdirectory=""
                 style={{ display: "none" }}
-                onChange={handleFolderInput}
+                onChange={handleFileOrFolderInput}
+              />
+              <input
+                ref={fileOrZipInputRef}
+                type="file"
+                accept=".zip,.dae,.obj,.fbx,.glb,.gltf,.stl,.ply"
+                style={{ display: "none" }}
+                onChange={handleFileOrFolderInput}
               />
             </div>
 
@@ -529,7 +645,7 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
               </div>
             </div>
 
-            {/* Multi-DAE Model Dropdown */}
+            {/* Multi-Model Dropdown */}
             {inspection && inspection.modelCandidates.length > 1 && (
               <div>
                 <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "#a1a1aa", marginBottom: 6 }}>
@@ -570,8 +686,8 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
               >
                 <div style={{ fontWeight: 600, color: "#fbbf24", marginBottom: 4 }}>
                   {L(
-                    `检测到 ${inspection.missingTextures.length} 个缺失贴图文件：`,
-                    `Missing ${inspection.missingTextures.length} referenced texture(s):`,
+                    `检测到 ${inspection.missingTextures.length} 个缺失贴图/资源文件：`,
+                    `Missing ${inspection.missingTextures.length} referenced asset(s):`,
                   )}
                 </div>
                 <div style={{ color: "#e4e4e7", wordBreak: "break-all" }}>
@@ -615,8 +731,14 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
               >
                 <div>GLB: <strong style={{ color: "#fff" }}>{formatBytes(converted.stats.outputBytes)}</strong></div>
                 <div>{L("原始体积", "Original")}: <strong style={{ color: "#fff" }}>{formatBytes(converted.stats.originalBytes)}</strong></div>
-                <div>Meshes: <strong style={{ color: "#fff" }}>{converted.stats.meshCount}</strong></div>
+                <div>{L("三角面数", "Triangles")}: <strong style={{ color: "#fff" }}>{converted.stats.triangleCount.toLocaleString()}</strong></div>
                 <div>{L("贴图压缩", "Textures")}: <strong style={{ color: "#fff" }}>{converted.stats.compressedTextureCount} WebP</strong></div>
+              </div>
+            )}
+
+            {converted?.stats.warning && (
+              <div style={{ background: "#18181b", border: "1px solid #f59e0b", borderRadius: 8, padding: 10, fontSize: 12, color: "#fbbf24" }}>
+                {converted.stats.warning}
               </div>
             )}
 
@@ -737,14 +859,14 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
             )}
           </div>
 
-          {/* Right Column: Live 3D Preview + Environment/Forest/ScaleReference Controls */}
+          {/* Right Column: Live 3D Preview + Environment/Forest/ScaleRef + Local Multi-Format Export */}
           {converted && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div
                 ref={previewContainerRef}
                 style={{
                   width: "100%",
-                  height: 360,
+                  height: 340,
                   borderRadius: 10,
                   overflow: "hidden",
                   border: "1px solid #27272a",
@@ -811,6 +933,54 @@ export default function UploadModal({ open, onClose, onOpenInMainViewer }: Uploa
                     {forestMode ? L("当前：一键成林 (48棵)", "Mode: Forest (48 Trees)") : L("切换：一键成林", "Toggle: Forest Mode")}
                   </button>
                 )}
+              </div>
+
+              {/* Client-Side Multi-Format Export Bar */}
+              <div
+                style={{
+                  background: "#111113",
+                  border: "1px solid #27272a",
+                  borderRadius: 8,
+                  padding: "10px 12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "#a1a1aa" }}>
+                  {L("本地算力多格式导出（0 服务端开销）", "Local Multi-Format Export (0 Server Compute)")}
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {(
+                    [
+                      { id: "glb", label: L("下载 .glb", "Download .glb") },
+                      { id: "usdz", label: L("导出 .usdz (iOS AR)", "Export .usdz (AR)") },
+                      { id: "obj", label: L("导出 .obj", "Export .obj") },
+                      { id: "stl", label: L("导出 .stl", "Export .stl") },
+                      { id: "webm", label: L("录制 360° 视频", "360° Video (.webm)") },
+                    ] as const
+                  ).map((btn) => (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      disabled={exportBusy !== null}
+                      onClick={() => void handleLocalExport(btn.id)}
+                      style={{
+                        padding: "6px 10px",
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: exportBusy ? "wait" : "pointer",
+                        background: exportBusy === btn.id ? "#ffffff" : "#18181b",
+                        color: exportBusy === btn.id ? "#09090b" : "#f4f4f5",
+                        border: "1px solid #3f3f46",
+                      }}
+                    >
+                      {exportBusy === btn.id ? L("处理中...", "Working...") : btn.label}
+                    </button>
+                  ))}
+                </div>
+                {exportStatus && <div style={{ fontSize: 11, color: "#d4d4d8" }}>{exportStatus}</div>}
               </div>
             </div>
           )}

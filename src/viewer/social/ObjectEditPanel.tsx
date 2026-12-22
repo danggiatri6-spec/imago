@@ -78,7 +78,6 @@ export interface ObjectEditPanelProps {
   onChangeHideWater?: (hidden: boolean) => void;
   onOpenCreatorGlbPanel?: () => void;
   onImportLocalMesh?: (file: File, companions?: ObjCompanionAssets) => void;
-  onImportSecondLifeXml?: (xmlText: string, sourceName?: string) => { ok: boolean; count?: number; error?: string };
   onRunInventoryScript?: (objectId: string, entry: ObjectInventoryItem) => boolean;
   onStopInventoryScript?: (objectId: string, entry: ObjectInventoryItem) => void;
   onResetInventoryScript?: (objectId: string, entry: ObjectInventoryItem) => boolean;

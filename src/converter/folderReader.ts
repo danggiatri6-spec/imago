@@ -1,18 +1,23 @@
 /**
- * Pure-frontend folder ingestion & preflight inspector for Second Life DAE / OBJ / GLB uploads.
+ * Pure-frontend folder & archive ingestion + preflight inspector for 3D model uploads.
+ * Supported client-side formats:
+ *   - .dae (COLLADA), .obj (+ .mtl), .fbx, .glb, .gltf (+ .bin), .stl, .ply
+ *   - .zip archives (preflight Central Directory + anti-Zip-Bomb guardrails, ideal for mobile)
  * - Supports drag-and-drop folders via webkitGetAsEntry() with looped readEntries() (fixes Chrome 100-entry cap)
- * - Supports <input type="file" webkitdirectory multiple>
- * - Sorts multiple .dae files by size descending (largest primary model selected by default)
- * - Parses COLLADA <library_images> -> <image> -> <init_from> to detect missing textures before conversion
+ * - Supports <input type="file" webkitdirectory multiple> and single-file / .zip picker
+ * - Sorts multiple models by size descending (largest primary model selected by default)
+ * - Parses COLLADA <library_images> -> <image> -> <init_from>, MTL texture maps, and glTF URIs to flag missing files
  */
 
-export type ModelFormat = "dae" | "obj" | "glb";
+import { readZipFileToEntries } from "./zipReader";
+
+export type ModelFormat = "dae" | "obj" | "fbx" | "glb" | "gltf" | "stl" | "ply";
 export type ExhibitCategory = "building" | "foliage" | "other";
 
 export interface IngestedFileEntry {
-  /** Normalized relative path inside the dropped/selected folder */
+  /** Normalized relative path inside the dropped/selected folder or ZIP */
   relativePath: string;
-  /** Lowercase basename used for texture lookup */
+  /** Lowercase basename used for texture/buffer lookup */
   basenameLower: string;
   /** Original filename */
   name: string;
@@ -24,9 +29,9 @@ export interface IngestedFileEntry {
 
 export interface FolderInspectionResult {
   allFiles: IngestedFileEntry[];
-  /** Candidate primary model files sorted by size descending */
+  /** Candidate primary model files sorted by priority & size descending */
   modelCandidates: IngestedFileEntry[];
-  /** Default selected primary model (largest .dae > .obj > .glb) */
+  /** Default selected primary model */
   primaryModel: IngestedFileEntry | null;
   /** Detected model format of primaryModel */
   format: ModelFormat | null;
@@ -34,15 +39,15 @@ export interface FolderInspectionResult {
   mtlFile: IngestedFileEntry | null;
   /** Optional scene.json for interactive exhibits */
   sceneJsonFile: IngestedFileEntry | null;
-  /** Texture / image files available in the folder */
+  /** Texture & binary buffer companion files available in the folder/ZIP */
   textureFiles: IngestedFileEntry[];
-  /** Missing texture filenames referenced by the selected .dae (or .mtl) */
+  /** Missing texture / buffer filenames referenced by the selected model */
   missingTextures: string[];
-  /** Texture filenames referenced by the model */
+  /** Texture / buffer filenames referenced by the model */
   referencedTextures: string[];
 }
 
-const TEXTURE_EXT_RE = /\.(png|jpe?g|webp|tga|bmp|gif|avif)$/i;
+const COMPANION_EXT_RE = /\.(png|jpe?g|webp|tga|bmp|gif|avif|bin)$/i;
 
 export function getBasename(pathOrUrl: string): string {
   const cleaned = pathOrUrl.split(/[?#]/)[0] ?? pathOrUrl;
@@ -60,14 +65,17 @@ export function detectModelFormat(filename: string): ModelFormat | null {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".dae")) return "dae";
   if (lower.endsWith(".obj")) return "obj";
+  if (lower.endsWith(".fbx")) return "fbx";
   if (lower.endsWith(".glb")) return "glb";
+  if (lower.endsWith(".gltf")) return "gltf";
+  if (lower.endsWith(".stl")) return "stl";
+  if (lower.endsWith(".ply")) return "ply";
   return null;
 }
 
 /**
  * Extract texture filenames referenced in COLLADA XML:
  * <library_images> -> <image> -> <init_from>
- * Uses a resilient regex + XML-safe extraction so it works identically in browser & Node tests.
  */
 export function extractColladaImageRefs(daeXmlText: string): string[] {
   const refs = new Set<string>();
@@ -81,9 +89,7 @@ export function extractColladaImageRefs(daeXmlText: string): string[] {
     let initMatch: RegExpExecArray | null;
     while ((initMatch = initRe.exec(inner)) !== null) {
       const rawText = (initMatch[1] ?? "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").trim();
-      if (!rawText) continue;
-      // Ignore data URIs
-      if (rawText.startsWith("data:")) continue;
+      if (!rawText || rawText.startsWith("data:")) continue;
       const base = getBasename(rawText);
       if (base) refs.add(base);
     }
@@ -92,7 +98,7 @@ export function extractColladaImageRefs(daeXmlText: string): string[] {
 }
 
 /**
- * Extract texture filenames referenced in Wavefront MTL files (map_Kd, map_Bump, map_d, etc.).
+ * Extract texture filenames referenced in Wavefront MTL files.
  */
 export function extractMtlImageRefs(mtlText: string): string[] {
   const refs = new Set<string>();
@@ -101,7 +107,6 @@ export function extractMtlImageRefs(mtlText: string): string[] {
     if (!trimmed || trimmed.startsWith("#")) continue;
     const match = trimmed.match(/^(?:map_Kd|map_Ka|map_Ks|map_Ns|map_d|map_Bump|bump|disp|decal|refl)\s+(.+)$/i);
     if (!match) continue;
-    // Strip optional MTL flags like -s 1 1 1 or -bm 0.5 by taking the last token or path
     const tokens = (match[1] ?? "").trim().split(/\s+/);
     const candidate = tokens[tokens.length - 1];
     if (candidate) {
@@ -113,7 +118,35 @@ export function extractMtlImageRefs(mtlText: string): string[] {
 }
 
 /**
- * Compute missing textures by comparing referenced filenames against available folder files (case-insensitive basename).
+ * Extract external buffer & image URIs referenced in a .gltf JSON file.
+ */
+export function extractGltfExternalRefs(gltfJsonText: string): string[] {
+  const refs = new Set<string>();
+  try {
+    const parsed = JSON.parse(gltfJsonText) as {
+      buffers?: Array<{ uri?: string }>;
+      images?: Array<{ uri?: string }>;
+    };
+    for (const buf of parsed.buffers ?? []) {
+      if (buf.uri && !buf.uri.startsWith("data:")) {
+        const base = getBasename(buf.uri);
+        if (base) refs.add(base);
+      }
+    }
+    for (const img of parsed.images ?? []) {
+      if (img.uri && !img.uri.startsWith("data:")) {
+        const base = getBasename(img.uri);
+        if (base) refs.add(base);
+      }
+    }
+  } catch {
+    // Malformed glTF JSON handled downstream by GLTFLoader
+  }
+  return Array.from(refs);
+}
+
+/**
+ * Compute missing textures/companions by comparing referenced filenames against available folder files.
  */
 export function findMissingTextures(
   referencedTextures: string[],
@@ -154,10 +187,6 @@ interface MinimalFileSystemDirectoryEntry extends MinimalFileSystemEntry {
   createReader: () => MinimalFileSystemDirectoryReader;
 }
 
-/**
- * Exhaustively read all entries in a FileSystemDirectoryEntry.
- * Loops readEntries() until an empty batch is returned (fixes Chrome's 100-entry limit per call).
- */
 async function readAllDirectoryEntries(dirEntry: MinimalFileSystemDirectoryEntry): Promise<MinimalFileSystemEntry[]> {
   const reader = dirEntry.createReader();
   const all: MinimalFileSystemEntry[] = [];
@@ -201,8 +230,15 @@ async function traverseEntry(entry: MinimalFileSystemEntry, parentPath = ""): Pr
   return [];
 }
 
+async function expandZipEntriesIfNeeded(entries: IngestedFileEntry[]): Promise<IngestedFileEntry[]> {
+  if (entries.length === 1 && entries[0]!.basenameLower.endsWith(".zip")) {
+    return readZipFileToEntries(entries[0]!.file);
+  }
+  return entries;
+}
+
 /**
- * Read all files from a drag-and-drop DataTransfer (supporting entire folders via webkitGetAsEntry).
+ * Read all files from a drag-and-drop DataTransfer (supporting folders via webkitGetAsEntry and .zip archives).
  */
 export async function readDroppedItems(dataTransfer: DataTransfer): Promise<IngestedFileEntry[]> {
   const items = Array.from(dataTransfer.items ?? []);
@@ -220,14 +256,13 @@ export async function readDroppedItems(dataTransfer: DataTransfer): Promise<Inge
       const files = await traverseEntry(entry);
       results.push(...files);
     }
-    return results;
+    return expandZipEntriesIfNeeded(results);
   }
-  // Fallback when webkitGetAsEntry is unavailable
-  return readFileList(dataTransfer.files);
+  return expandZipEntriesIfNeeded(readFileList(dataTransfer.files));
 }
 
 /**
- * Read all files from an <input type="file" webkitdirectory multiple> FileList.
+ * Read all files from an <input type="file"> FileList (supports webkitdirectory and single .zip / 3D files).
  */
 export function readFileList(fileList: FileList | File[]): IngestedFileEntry[] {
   const files = Array.from(fileList);
@@ -243,21 +278,29 @@ export function readFileList(fileList: FileList | File[]): IngestedFileEntry[] {
   });
 }
 
+export async function readFileListWithZipSupport(fileList: FileList | File[]): Promise<IngestedFileEntry[]> {
+  return expandZipEntriesIfNeeded(readFileList(fileList));
+}
+
+const FORMAT_PRIORITY: readonly ModelFormat[] = ["dae", "fbx", "obj", "gltf", "glb", "stl", "ply"];
+
 /**
- * Inspect an ingested file list: locate candidate models (sorted largest first),
+ * Inspect an ingested file list: locate candidate models (sorted by format priority & size descending),
  * pick the primary model (or explicit override), find companion .mtl / scene.json,
- * and verify referenced textures exist in the folder.
+ * and verify referenced textures/buffers exist in the folder or ZIP.
  */
 export async function inspectIngestedFolder(
   allFiles: IngestedFileEntry[],
   selectedModelPath?: string,
 ): Promise<FolderInspectionResult> {
-  const daeFiles = allFiles.filter((f) => f.basenameLower.endsWith(".dae")).sort((a, b) => b.size - a.size);
-  const objFiles = allFiles.filter((f) => f.basenameLower.endsWith(".obj")).sort((a, b) => b.size - a.size);
-  const glbFiles = allFiles.filter((f) => f.basenameLower.endsWith(".glb")).sort((a, b) => b.size - a.size);
+  const modelCandidates: IngestedFileEntry[] = [];
+  for (const fmt of FORMAT_PRIORITY) {
+    const matched = allFiles
+      .filter((f) => detectModelFormat(f.name) === fmt)
+      .sort((a, b) => b.size - a.size);
+    modelCandidates.push(...matched);
+  }
 
-  // Preserve format priority (.dae > .obj > .glb) while sorting largest-first within each group
-  const modelCandidates = [...daeFiles, ...objFiles, ...glbFiles];
   const primaryModel =
     (selectedModelPath ? modelCandidates.find((m) => m.relativePath === selectedModelPath) : null) ??
     modelCandidates[0] ??
@@ -275,7 +318,7 @@ export async function inspectIngestedFolder(
   }
 
   const sceneJsonFile = allFiles.find((f) => f.basenameLower === "scene.json") ?? null;
-  const textureFiles = allFiles.filter((f) => TEXTURE_EXT_RE.test(f.basenameLower));
+  const textureFiles = allFiles.filter((f) => COMPANION_EXT_RE.test(f.basenameLower));
 
   let referencedTextures: string[] = [];
   if (primaryModel && format === "dae") {
@@ -284,6 +327,9 @@ export async function inspectIngestedFolder(
   } else if (mtlFile && format === "obj") {
     const mtlText = await mtlFile.file.text();
     referencedTextures = extractMtlImageRefs(mtlText);
+  } else if (primaryModel && format === "gltf") {
+    const gltfText = await primaryModel.file.text();
+    referencedTextures = extractGltfExternalRefs(gltfText);
   }
 
   const missingTextures = findMissingTextures(referencedTextures, allFiles);

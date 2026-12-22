@@ -1,9 +1,9 @@
 /**
- * Pure-frontend Web Worker converting Second Life DAE / OBJ (+MTL) / GLB into optimized binary GLB.
+ * Pure-frontend Web Worker converting DAE / OBJ (+MTL) / FBX / GLB / GLTF / STL / PLY into optimized binary GLB.
  * - Receives ArrayBuffers via Transferable Objects (zero main-thread freeze)
- * - Dynamically imports ColladaLoader, OBJLoader, MTLLoader, TGALoader, GLTFExporter
- * - Strips path prefixes via LoadingManager.setURLModifier and matches folder textures by lowercase basename
- * - Compresses textures >1024px to WebP (quality 0.8) via OffscreenCanvas
+ * - Dynamically imports only the requested loader + TGALoader + GLTFExporter
+ * - Strips path prefixes via LoadingManager.setURLModifier and matches folder textures/buffers by lowercase basename
+ * - Compresses textures >1024px to WebP (quality 0.8) via OffscreenCanvas (with immediate bitmap.close() to avoid mobile OOM)
  * - Auto-grounds model (Box3 center X/Z = 0, bottom min.y = 0)
  * - Auto-fixes foliage / alpha materials (transparent = false, alphaTest = 0.5, DoubleSide)
  * - Exports binary GLB via GLTFExporter and transfers ArrayBuffer back to main thread
@@ -47,9 +47,11 @@ export interface ConvertWorkerSuccess {
     originalBytes: number;
     outputBytes: number;
     meshCount: number;
+    triangleCount: number;
     materialCount: number;
     compressedTextureCount: number;
     boundingSize: [number, number, number];
+    warning?: string;
   };
 }
 
@@ -60,6 +62,8 @@ export interface ConvertWorkerError {
 }
 
 export type ConvertWorkerResponse = ConvertWorkerProgress | ConvertWorkerSuccess | ConvertWorkerError;
+
+export const TRIANGLE_WARN_THRESHOLD = 200_000;
 
 /**
  * Pure helper exported for unit tests:
@@ -114,12 +118,30 @@ export function fixMaterialsForCategory(root: THREE.Object3D, category: ExhibitC
   return seen.size;
 }
 
-function guessImageMime(filename: string): string {
+export function countSceneTriangles(root: THREE.Object3D): { meshCount: number; triangleCount: number } {
+  let meshCount = 0;
+  let triangleCount = 0;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    meshCount += 1;
+    const geo = mesh.geometry;
+    if (geo.index) {
+      triangleCount += Math.floor(geo.index.count / 3);
+    } else if (geo.attributes.position) {
+      triangleCount += Math.floor(geo.attributes.position.count / 3);
+    }
+  });
+  return { meshCount, triangleCount };
+}
+
+function guessCompanionMime(filename: string): string {
   const lower = filename.toLowerCase();
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
   if (lower.endsWith(".webp")) return "image/webp";
   if (lower.endsWith(".gif")) return "image/gif";
   if (lower.endsWith(".bmp")) return "image/bmp";
+  if (lower.endsWith(".bin")) return "application/octet-stream";
   return "image/png";
 }
 
@@ -131,7 +153,7 @@ function createPlaceholderTexture(): THREE.DataTexture {
 }
 
 /**
- * Build a custom THREE.LoadingManager backed by the transferred folder files:
+ * Build a custom THREE.LoadingManager backed by the transferred folder/ZIP files:
  * - Registers TGALoader for .tga textures
  * - Uses setURLModifier to strip arbitrary path prefixes and match by lowercase basename
  * - Uses createImageBitmap + OffscreenCanvas to load & compress textures without DOM <img>
@@ -162,18 +184,16 @@ async function createWorkerLoadingManager(
     const baseLower = getBasename(url).toLowerCase();
     const matched = fileMap.get(baseLower);
     if (!matched) return url;
-    const blob = new Blob([matched.buffer], { type: guessImageMime(matched.name) });
+    const blob = new Blob([matched.buffer], { type: guessCompanionMime(matched.name) });
     const objUrl = URL.createObjectURL(blob);
     objectUrls.push(objUrl);
     urlToFile.set(objUrl, matched);
     return objUrl;
   });
 
-  // Register TGALoader for .tga files
   const tgaLoader = new TGALoader(manager);
   manager.addHandler(/\.tga$/i, tgaLoader);
 
-  // Worker-safe image loader that decodes via createImageBitmap & compresses to <=1024 WebP
   const workerBitmapTextureLoader = {
     load(
       url: string,
@@ -236,7 +256,7 @@ async function createWorkerLoadingManager(
         }
       }
 
-      void compressImageBuffer(matchedFile.buffer, guessImageMime(matchedFile.name), {
+      void compressImageBuffer(matchedFile.buffer, guessCompanionMime(matchedFile.name), {
         maxDimension: maxTextureSize,
         quality: webpQuality,
         mimeType: "image/webp",
@@ -260,7 +280,6 @@ async function createWorkerLoadingManager(
     },
   };
 
-  // Handle all standard image formats inside Web Worker without DOM <img>
   manager.addHandler(/\.(png|jpe?g|webp|bmp|gif|avif|tga)$/i, workerBitmapTextureLoader as unknown as THREE.Loader);
 
   return {
@@ -287,12 +306,14 @@ async function waitForManagerIdle(manager: THREE.LoadingManager): Promise<void> 
       prevOnLoad?.();
       done();
     };
-    // Safety timeout in case no external assets were queued
     setTimeout(done, 150);
   });
 }
 
-async function handleConvert(req: ConvertWorkerRequest, post: (msg: ConvertWorkerResponse, transfer?: Transferable[]) => void): Promise<void> {
+async function handleConvert(
+  req: ConvertWorkerRequest,
+  post: (msg: ConvertWorkerResponse, transfer?: Transferable[]) => void,
+): Promise<void> {
   ensureWorkerDomShims();
 
   const maxTextureSize = req.maxTextureSize ?? 1024;
@@ -304,7 +325,6 @@ async function handleConvert(req: ConvertWorkerRequest, post: (msg: ConvertWorke
 
   post({ id: req.id, type: "progress", stage: "Initializing converter...", percent: 10 });
 
-  // Fast path: direct GLB upload still passes through auto-ground & foliage material normalization
   const { manager, getCompressedCount, cleanup } = await createWorkerLoadingManager(
     req.companionFiles,
     maxTextureSize,
@@ -335,12 +355,47 @@ async function handleConvert(req: ConvertWorkerRequest, post: (msg: ConvertWorke
       }
       const objText = new TextDecoder("utf-8").decode(req.primaryFile.buffer);
       rootObject = objLoader.parse(objText);
+    } else if (req.format === "fbx") {
+      post({ id: req.id, type: "progress", stage: "Parsing Autodesk FBX (.fbx)...", percent: 30 });
+      const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader.js");
+      const fbxLoader = new FBXLoader(manager);
+      rootObject = fbxLoader.parse(req.primaryFile.buffer, "");
+    } else if (req.format === "stl") {
+      post({ id: req.id, type: "progress", stage: "Parsing STL mesh (.stl)...", percent: 30 });
+      const { STLLoader } = await import("three/examples/jsm/loaders/STLLoader.js");
+      const stlLoader = new STLLoader(manager);
+      const geometry = stlLoader.parse(req.primaryFile.buffer);
+      if (!geometry.attributes.normal) geometry.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xe4e4e7, roughness: 0.5, metalness: 0.1 });
+      const group = new THREE.Group();
+      group.add(new THREE.Mesh(geometry, mat));
+      rootObject = group;
+    } else if (req.format === "ply") {
+      post({ id: req.id, type: "progress", stage: "Parsing PLY mesh (.ply)...", percent: 30 });
+      const { PLYLoader } = await import("three/examples/jsm/loaders/PLYLoader.js");
+      const plyLoader = new PLYLoader(manager);
+      const geometry = plyLoader.parse(req.primaryFile.buffer);
+      if (!geometry.attributes.normal) geometry.computeVertexNormals();
+      const hasVertexColors = Boolean(geometry.attributes.color);
+      const mat = new THREE.MeshStandardMaterial({
+        color: hasVertexColors ? 0xffffff : 0xe4e4e7,
+        vertexColors: hasVertexColors,
+        roughness: 0.55,
+        metalness: 0.05,
+      });
+      const group = new THREE.Group();
+      group.add(new THREE.Mesh(geometry, mat));
+      rootObject = group;
     } else {
-      post({ id: req.id, type: "progress", stage: "Loading GLB...", percent: 30 });
+      post({ id: req.id, type: "progress", stage: req.format === "gltf" ? "Loading glTF..." : "Loading GLB...", percent: 30 });
       const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
       const gltfLoader = new GLTFLoader(manager);
+      const payload: ArrayBuffer | string =
+        req.format === "gltf"
+          ? new TextDecoder("utf-8").decode(req.primaryFile.buffer)
+          : req.primaryFile.buffer;
       const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
-        gltfLoader.parse(req.primaryFile.buffer, "", resolve, reject);
+        gltfLoader.parse(payload, "", resolve, reject);
       });
       rootObject = gltf.scene;
     }
@@ -351,13 +406,9 @@ async function handleConvert(req: ConvertWorkerRequest, post: (msg: ConvertWorke
     post({ id: req.id, type: "progress", stage: "Auto-grounding & fixing materials...", percent: 72 });
     const boundingSize = autoGroundObject(rootObject);
     const materialCount = fixMaterialsForCategory(rootObject, req.category);
+    const { meshCount, triangleCount } = countSceneTriangles(rootObject);
 
-    let meshCount = 0;
-    rootObject.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) meshCount += 1;
-    });
-
-    post({ id: req.id, type: "progress", stage: "Exporting binary GLB...", percent: 88 });
+    post({ id: req.id, type: "progress", stage: "Exporting compressed binary GLB...", percent: 88 });
     const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
     const exporter = new GLTFExporter();
     const glbResult = await new Promise<ArrayBuffer>((resolve, reject) => {
@@ -375,6 +426,11 @@ async function handleConvert(req: ConvertWorkerRequest, post: (msg: ConvertWorke
       );
     });
 
+    const warning =
+      triangleCount > TRIANGLE_WARN_THRESHOLD
+        ? `模型面数较高（${triangleCount.toLocaleString()} 三角面），移动端加载可能偏慢，建议适当减面。`
+        : undefined;
+
     post(
       {
         id: req.id,
@@ -384,6 +440,7 @@ async function handleConvert(req: ConvertWorkerRequest, post: (msg: ConvertWorke
           originalBytes,
           outputBytes: glbResult.byteLength,
           meshCount,
+          triangleCount,
           materialCount,
           compressedTextureCount: getCompressedCount(),
           boundingSize: [
@@ -391,6 +448,7 @@ async function handleConvert(req: ConvertWorkerRequest, post: (msg: ConvertWorke
             Number(boundingSize.y.toFixed(3)),
             Number(boundingSize.z.toFixed(3)),
           ],
+          warning,
         },
       },
       [glbResult],
