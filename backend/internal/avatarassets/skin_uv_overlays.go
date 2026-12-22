@@ -18,6 +18,7 @@ const maxSkinUvOverlayBytes = 8 << 20
 func (h *Handler) registerSkinUvOverlayRoutes(mux *http.ServeMux, require func(http.Handler) http.Handler) {
 	mux.Handle("POST /api/skin-uv-overlays", require(http.HandlerFunc(h.uploadSkinUvOverlay)))
 	mux.Handle("GET /api/skin-uv-overlays/{id}", require(http.HandlerFunc(h.downloadSkinUvOverlay)))
+	mux.Handle("DELETE /api/skin-uv-overlays/{id}", require(http.HandlerFunc(h.deleteSkinUvOverlay)))
 }
 
 func skinUvOverlayUser(r *http.Request) (string, bool) {
@@ -138,4 +139,37 @@ func (h *Handler) downloadSkinUvOverlay(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, io.LimitReader(resp.Body, maxSkinUvOverlayBytes))
+}
+
+
+func (h *Handler) deleteSkinUvOverlay(w http.ResponseWriter, r *http.Request) {
+	userID, ok := skinUvOverlayUser(r)
+	if !ok {
+		fail(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	rawID := strings.TrimPrefix(r.PathValue("id"), "cloud-uv-")
+	if !isUUID(rawID) {
+		fail(w, http.StatusNotFound, "UV Overlay asset not found")
+		return
+	}
+	var key string
+	err := h.DB.QueryRow(r.Context(), `SELECT storage_key FROM imago_skin_uv_overlays WHERE id=$1 AND owner_user_id=$2`, rawID, userID).Scan(&key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		fail(w, http.StatusNotFound, "UV Overlay asset not found")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load UV Overlay asset")
+		return
+	}
+	if err := h.objectRequest(r.Context(), http.MethodDelete, key, nil, ""); err != nil {
+		fail(w, http.StatusBadGateway, "UV Overlay cloud deletion failed")
+		return
+	}
+	if _, err := h.DB.Exec(r.Context(), `DELETE FROM imago_skin_uv_overlays WHERE id=$1 AND owner_user_id=$2`, rawID, userID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not delete UV Overlay metadata")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
