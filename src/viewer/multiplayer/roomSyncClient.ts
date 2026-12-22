@@ -12,9 +12,19 @@ export interface RemotePeerState {
   updatedAtMs: number;
 }
 
+export interface ServerRoomMessage {
+  id: string;
+  userId: string;
+  displayName: string;
+  channel: "local" | "group";
+  text: string;
+  createdAt: string;
+}
+
 export interface ServerRoomSnapshot {
   roomId: string;
   peerCount: number;
+  messages?: ServerRoomMessage[];
   peers: Array<{
     userId: string;
     displayName: string;
@@ -38,6 +48,47 @@ const ANIM_LIST: readonly RoomAnimState[] = [
 ];
 
 const HEADER_BYTE_LENGTH = 10;
+let roomGuestId: string | null = null;
+
+export function getRoomGuestId(): string {
+  if (roomGuestId) return roomGuestId;
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    roomGuestId = globalThis.crypto.randomUUID();
+    return roomGuestId;
+  }
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  roomGuestId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  return roomGuestId;
+}
+
+export async function postRoomChatMessage(input: {
+  roomName: string;
+  userId: string;
+  displayName: string;
+  text: string;
+  channel?: "local" | "group";
+  apiBaseUrl: string;
+}): Promise<ServerRoomMessage> {
+  const response = await fetch(
+    `${input.apiBaseUrl.replace(/\\/+$/, "")}/api/v1/rooms/${encodeURIComponent(input.roomName)}/messages`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        userId: input.userId,
+        displayName: input.displayName,
+        channel: input.channel ?? "local",
+        text: input.text,
+      }),
+    },
+  );
+  if (!response.ok) throw new Error(`Room chat failed (HTTP ${response.status})`);
+  return await response.json() as ServerRoomMessage;
+}
 
 export function encodeCompactPlayerPacket(
   position: [number, number, number],
@@ -157,6 +208,7 @@ export class RoomSyncClient {
   private readonly selfUserId: string;
   private readonly apiBaseUrl?: string;
   private lastHttpPostMs = 0;
+  private readonly seenMessageIds = new Set<string>();
 
   constructor(roomName: string, selfUserId: string, apiBaseUrl?: string) {
     this.roomName = roomName;
@@ -215,6 +267,17 @@ export class RoomSyncClient {
 
   ingestServerSnapshot(snap: ServerRoomSnapshot): void {
     const now = Date.now();
+    for (const message of snap.messages ?? []) {
+      if (message.userId === this.selfUserId || this.seenMessageIds.has(message.id)) continue;
+      this.seenMessageIds.add(message.id);
+      if (this.seenMessageIds.size > 200) {
+        const oldest = this.seenMessageIds.values().next().value as string | undefined;
+        if (oldest) this.seenMessageIds.delete(oldest);
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("inrealm:room-chat-message", { detail: message }));
+      }
+    }
     for (const p of snap.peers) {
       if (p.userId === this.selfUserId) continue;
       this.peers.set(p.userId, {
@@ -287,5 +350,6 @@ export class RoomSyncClient {
     this.eventSource?.close();
     this.eventSource = null;
     this.peers.clear();
+    this.seenMessageIds.clear();
   }
 }
