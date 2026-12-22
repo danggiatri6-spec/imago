@@ -2359,6 +2359,15 @@ export function ViewerRuntime({
     }
   }, []);
 
+  const cancelPendingAvatarSwap = useCallback(() => {
+    const pending = pendingAvatarSwapRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timeoutId);
+    URL.revokeObjectURL(pending.url);
+    pendingAvatarSwapRef.current = null;
+    pending.resolve(false);
+  }, []);
+
   const handleWearableStatus = useCallback(
     (status: "loading" | "loaded" | "failed", message?: string) => {
       if (status === "loading") setInteractionNotice(message ?? "正在加载服装…");
@@ -2369,6 +2378,7 @@ export function ViewerRuntime({
   );
 
   const handleSelectVrmUrl = useCallback((url: string) => {
+    cancelPendingAvatarSwap();
     setActiveAvatarAssetId(null);
     const maxVariant = parseRuthMaxVariantFromUri(url);
     if (maxVariant) {
@@ -2397,7 +2407,7 @@ export function ViewerRuntime({
       setSlCameraMode("follow");
       setFollowPreset("front");
     }
-  }, []);
+  }, [cancelPendingAvatarSwap]);
 
   const platformAvatarAssetUrl = useCallback((assetId: string) => {
     const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
@@ -2571,13 +2581,7 @@ export function ViewerRuntime({
       const nextUrl = URL.createObjectURL(blob);
       // Stage the candidate and wait for VrmAvatar's actual load result before
       // committing the asset ID or revoking the currently displayed model.
-      if (pendingAvatarSwapRef.current) {
-        const previousPending = pendingAvatarSwapRef.current;
-        window.clearTimeout(previousPending.timeoutId);
-        URL.revokeObjectURL(previousPending.url);
-        pendingAvatarSwapRef.current = null;
-        previousPending.resolve(false);
-      }
+      cancelPendingAvatarSwap();
       const loaded = await new Promise<boolean>((resolve) => {
         const pending = {
           url: nextUrl,
@@ -2616,7 +2620,7 @@ export function ViewerRuntime({
       setInteractionNotice(error instanceof Error ? `加载 Avatar 失败：${error.message}` : "加载 Avatar 失败。");
       return false;
     }
-  }, [vrmUrl, activeAvatarAssetId]);
+  }, [vrmUrl, activeAvatarAssetId, cancelPendingAvatarSwap]);
 
   const handleApplyWelcomePackAsset = useCallback(async (assetId: string, label: string, metadata: Record<string, unknown>) => {
     const raw = metadata.welcomePack;
@@ -2729,6 +2733,7 @@ export function ViewerRuntime({
   }, [handleSelectBuiltInAvatarAsset, platformAvatarAssetUrl, applyNativeSkinWearable, handleApplyPlatformTextureAsset]);
 
   const handleResetVrm = useCallback(() => {
+    cancelPendingAvatarSwap();
     if (blobUrlRef.current) {
       URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = null;
@@ -2737,7 +2742,7 @@ export function ViewerRuntime({
     setActiveAvatarAssetId(null);
     setVrmMeta(null);
     setVrmError(null);
-  }, []);
+  }, [cancelPendingAvatarSwap]);
 
   const handleToggleAccessory = useCallback((id: AvatarAccessoryId) => {
     setAccessories((prev) =>
