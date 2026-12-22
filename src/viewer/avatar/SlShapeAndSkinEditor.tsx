@@ -531,6 +531,45 @@ export function loadSavedSlSkin(): SlSkinSlots {
   }
 }
 
+/** Apply a validated platform SL Shape preset through the same live event path as the editor. */
+export function applyPlatformSlShapeAsset(raw: unknown): SlShapeParams {
+  const root = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const candidate = root.params && typeof root.params === "object" ? root.params as Record<string, unknown> : root;
+  const next: SlShapeParams = { ...DEFAULT_SL_SHAPE };
+  for (const key of Object.keys(DEFAULT_SL_SHAPE) as Array<keyof SlShapeParams>) {
+    const value = candidate[key];
+    if (key === "sex") {
+      if (value === "male" || value === "female") next.sex = value;
+    } else if (typeof value === "number" && Number.isFinite(value)) {
+      next[key] = Math.max(0, Math.min(100, value)) as never;
+    }
+  }
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(SL_SHAPE_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    window.dispatchEvent(new CustomEvent(SL_SHAPE_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Apply one catalog texture to a selected SL skin zone using the native Skin editor pipeline. */
+export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const pbr = ensurePbr(current);
+  pbr[zone] = { ...pbr[zone], albedoUrl: dataUrl };
+  const next: SlSkinSlots = {
+    ...current,
+    pbr,
+    headDataUrl: pbr.head.albedoUrl,
+    upperDataUrl: pbr.upper.albedoUrl,
+    lowerDataUrl: pbr.lower.albedoUrl,
+  };
+  if (typeof window !== "undefined") {
+    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
 function downloadJsonFile(filename: string, payload: unknown): void {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
