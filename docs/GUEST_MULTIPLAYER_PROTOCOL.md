@@ -48,7 +48,7 @@ The base64 packet is the existing 10-byte compact transform format, optionally f
 | 9 | uint8 | Animation index: idle, walk, run, jump, swim, sit, emote |
 | 10+ | bytes | Optional face-frame payload |
 
-The frontend posts a heartbeat at approximately 4 Hz. Presence is considered live for 20 seconds after the last update. Each API process accepts at most 256 concurrent room SSE streams; excess connections receive HTTP 503 with `Retry-After: 5`. Stale presence cleanup runs at most once per minute rather than on every avatar heartbeat.
+The frontend posts a heartbeat at approximately 4 Hz. Presence is considered live for 20 seconds after the last update. Each API process applies an aggregate token-bucket ceiling of 400 sync requests/second with a burst of 800, and 20 chat requests/second with a burst of 40; excess requests receive HTTP 429 with `Retry-After: 1`. These are process-wide capacity guards, not per-IP fairness controls, and capacity is multiplied by the number of API instances. Each API process also accepts at most 256 concurrent room SSE streams; excess connections receive HTTP 503 with `Retry-After: 5`. Stale presence cleanup runs at most once per minute rather than on every avatar heartbeat.
 
 ### `POST /api/v1/rooms/{room}/messages`
 
@@ -71,7 +71,7 @@ Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 by
 2. Run `cd backend && go run ./cmd/migrate` against the dedicated Imago database; this applies `0026_imago_multiplayer_rooms.sql`.
 3. Set API `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin, including scheme and hostname, with no trailing slash.
 4. Set frontend build variable `VITE_API_BASE_URL` to the API origin. If omitted, the viewer falls back to `https://api.inrealm.cc`.
-5. Configure edge/WAF rate limits for `/api/v1/rooms/*/stream`, `/sync`, and `/messages` before public anonymous access. The in-process SSE cap is a global per-process safety ceiling, not a per-IP abuse control; guest UUIDs are client supplied and can be rotated by an attacker.
+5. Configure edge/WAF per-IP rate limits for `/api/v1/rooms/*/stream`, `/sync`, and `/messages` before public anonymous access. The API's token buckets are aggregate per-process capacity guards, not per-IP abuse controls; guest UUIDs are client supplied and can be rotated by an attacker. Do not trust arbitrary `X-Forwarded-For` values at the application layer; configure client-IP enforcement at the trusted edge.
 6. Verify the room endpoints with three independent browser profiles/devices before scaling the test to ten.
 
 ## Ten-guest smoke test
