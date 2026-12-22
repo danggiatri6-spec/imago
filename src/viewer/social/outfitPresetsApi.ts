@@ -48,8 +48,9 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   const form = new FormData();
   form.set("name", preset.name);
   form.set("description", "");
-  const { thumbnailDataUrl, thumbnailUrl: _thumbnailUrl, ...manifest } = preset;
-  form.set("manifest", JSON.stringify({ version: 1, ...manifest, thumbnailDataUrl: undefined }));
+  const { thumbnailDataUrl, ...manifest } = preset;
+  delete manifest.thumbnailUrl;
+  form.set("manifest", JSON.stringify({ version: 1, ...manifest }));
   if (thumbnailDataUrl) {
     const blob = await (await fetch(thumbnailDataUrl)).blob();
     form.set("screenshot", blob, "outfit-preview.jpg");
