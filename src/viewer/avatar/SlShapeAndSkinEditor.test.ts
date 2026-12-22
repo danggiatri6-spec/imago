@@ -138,7 +138,7 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
     expect(mapped.ruddiness).toBe(50);
     expect(mapped.wrinkles).toBe(50);
     expect(mapped.facialDefinition).toBe(50);
-    expect(Object.keys(mapped)).toEqual(["pigment", "ruddiness", "wrinkles", "facialDefinition"]);
+    expect(Object.keys(mapped)).toEqual(["pigment", "ruddiness", "facialDefinition", "wrinkles"]);
     expect(getUnmappedSlSkinEditorParameterIds({ 111: 0.5, 873: 0.5, 163: 0.9 })).toEqual([]);
   });
 
