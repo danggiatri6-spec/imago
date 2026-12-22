@@ -163,6 +163,46 @@ export function mapCloudAssetTypeToSystemFolder(item: UnifiedInventoryRecord): F
   }
 }
 
+/**
+ * Classifies a received SL/OpenSim product folder from its recursive contents.
+ * The package folder itself is retained; this only chooses its destination.
+ * Priority: Shape/Skin (Body Parts) > Clothing (even with object accessories)
+ * > Objects > other/unknown (Received Items).
+ */
+export type ReceivedProductAssetKind =
+  | "shape" | "skin" | "clothing" | "object" | "landmark" | "texture"
+  | "script" | "notecard" | "material" | "unknown";
+
+export interface ReceivedProductFolderContents {
+  items?: Array<{ kind?: ReceivedProductAssetKind; assetType?: string; category?: string }>;
+  children?: ReceivedProductFolderContents[];
+}
+
+export function classifyReceivedProductFolder(
+  folder: ReceivedProductFolderContents,
+): FirestormSystemFolderKey {
+  const kinds = new Set<string>();
+  const visit = (node: ReceivedProductFolderContents): void => {
+    for (const item of node.items ?? []) {
+      const raw = (item.kind ?? item.assetType ?? item.category ?? "").trim().toLowerCase();
+      if (raw) kinds.add(raw);
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(folder);
+
+  const has = (...values: string[]) => values.some((value) => kinds.has(value));
+  if (has("shape", "skin", "bodypart", "body-part", "body_parts")) return "bodyparts";
+  if (has("clothing", "wearable", "wearables", "shirt", "pants", "shoe", "shoes", "hair")) return "clothing";
+  if (has("object", "objects", "inrealm-decor", "decor", "prim", "mesh")) return "objects";
+  if (has("landmark", "landmarks")) return "landmarks";
+  if (has("texture", "textures", "image")) return "textures";
+  if (has("material", "materials")) return "materials";
+  if (has("script", "object-script")) return "scripts";
+  if (has("notecard", "object-notecard")) return "notecards";
+  return "inbox";
+}
+
 export function formatFirestormPermissions(item: Pick<FirestormInventoryItem, "allowCopy" | "allowModify" | "allowTransfer">): string {
   const flags: string[] = [];
   if (!item.allowCopy) flags.push("no copy");
