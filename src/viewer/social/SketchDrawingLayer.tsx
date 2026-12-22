@@ -7,8 +7,9 @@ import { collectPlacedObjectSnapEdges, collectPlacedObjectSnapVertices, snapSket
 interface SketchDrawingLayerProps {
   active: boolean;
   planeY: number;
-  shape: "rectangle" | "circle" | "polygon";
+  shape: "rectangle" | "circle" | "polygon" | "line";
   onComplete: (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => void;
+  onLineComplete?: (start: SketchPoint2, end: SketchPoint2) => void;
   onPolygonComplete?: (points: SketchPoint2[]) => void;
   onCancel?: () => void;
   snapPoints?: SketchPoint2[];
@@ -19,6 +20,7 @@ export function SketchDrawingLayer({
   planeY,
   shape,
   onComplete,
+  onLineComplete,
   onPolygonComplete,
   onCancel,
   snapPoints = [],
@@ -119,12 +121,17 @@ export function SketchDrawingLayer({
       currentRef.current = null;
       setStart(null);
       setCurrent(null);
+      const lineLength = Math.hypot(point.x - activeStart.x, point.z - activeStart.z);
+      if (shape === "line") {
+        if (lineLength >= 0.1) onLineComplete?.({ ...activeStart }, { ...point });
+        return;
+      }
       const validSize = shape === "circle"
-        ? Math.hypot(point.x - activeStart.x, point.z - activeStart.z) >= 0.05
+        ? lineLength >= 0.05
         : width >= 0.1 && depth >= 0.1;
       if (validSize) {
         onComplete(
-          shape,
+          shape as "rectangle" | "circle",
           shape === "circle" ? Math.hypot(point.x - activeStart.x, point.z - activeStart.z) * 2 : width,
           shape === "circle" ? Math.hypot(point.x - activeStart.x, point.z - activeStart.z) * 2 : depth,
           shape === "circle" ? activeStart.x : (point.x + activeStart.x) / 2,
@@ -149,7 +156,7 @@ export function SketchDrawingLayer({
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", handlePointerCancel, true);
     };
-  }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster, shape, snapPoints]);
+  }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, onLineComplete, pointer, raycaster, shape, snapPoints]);
 
 
   useEffect(() => {
@@ -266,6 +273,19 @@ export function SketchDrawingLayer({
   }
   if (!active || !start || !current) return null;
   const radius = Math.hypot(current.x - start.x, current.z - start.z);
+  if (shape === "line") {
+    const linePoints: [number, number, number][] = [
+      [start.x, planeY + 0.04, start.z], [current.x, planeY + 0.04, current.z],
+    ];
+    return <group>
+      <Line points={linePoints} color="#38bdf8" lineWidth={2} depthTest={false} />
+      <Html position={[(start.x + current.x) / 2, planeY + 0.18, (start.z + current.z) / 2]} center distanceFactor={12} style={{ pointerEvents: "none", whiteSpace: "nowrap" }}>
+        <div style={{ padding: "4px 7px", borderRadius: 4, background: "rgba(10, 20, 34, 0.9)", border: "1px solid #38bdf8", color: "#e0f2fe", fontSize: 11, fontFamily: "monospace" }}>
+          线长 {radius.toFixed(2)} m · {snapKind} · 默认厚度 0.10 m
+        </div>
+      </Html>
+    </group>;
+  }
   const width = shape === "circle" ? radius * 2 : Math.abs(current.x - start.x);
   const depth = shape === "circle" ? radius * 2 : Math.abs(current.z - start.z);
   const centerX = shape === "circle" ? start.x : (current.x + start.x) / 2;
