@@ -128,7 +128,7 @@ func (h *Handler) downloadBinaryAsset(w http.ResponseWriter, r *http.Request) {
     if !isUUID(id) { inventoryError(w, 404, "inventory asset not found"); return }
     var key, fileName, contentType string
     err := h.DB.QueryRow(r.Context(), `SELECT storage_key,file_name,content_type FROM imago_inventory_assets
-        WHERE id=$1 AND (owner_user_id=$2 OR owner_user_id=(SELECT id FROM imago_users WHERE lower(email)=ANY($3::text[]) AND account_role='admin' ORDER BY created_at LIMIT 1)) AND deleted_at IS NULL`, id, u.ID, h.SuperAdminEmails).Scan(&key,&fileName,&contentType)
+        WHERE id=$1 AND (owner_user_id=$2 OR owner_user_id=(SELECT id FROM imago_users WHERE lower(email)=ANY($3::text[]) AND account_role='admin' AND account_status='active' ORDER BY created_at LIMIT 1)) AND deleted_at IS NULL`, id, u.ID, h.SuperAdminEmails).Scan(&key,&fileName,&contentType)
     if err != nil { inventoryError(w, 404, "inventory asset not found"); return }
     objects := storage.New(storage.FromEnv())
     resp, err := objects.GetStream(r.Context(), key)
