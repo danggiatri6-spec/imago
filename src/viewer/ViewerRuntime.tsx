@@ -2563,8 +2563,6 @@ export function ViewerRuntime({
     };
     const validId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
     if (manifest.version !== 1) throw new Error("Welcome Pack 版本不受支持。");
-    const clothing = Array.isArray(manifest.clothingAssetIds) ? [...new Set(manifest.clothingAssetIds)] : [];
-    const accessories = Array.isArray(manifest.accessoryAssetIds) ? [...new Set(manifest.accessoryAssetIds)] : [];
     const rawTextures = manifest.textureAssetIds ?? {};
     if (!rawTextures || typeof rawTextures !== "object" || Array.isArray(rawTextures)) throw new Error("Welcome Pack Texture 分区清单格式无效。");
     const textureKeys = Object.keys(rawTextures);
