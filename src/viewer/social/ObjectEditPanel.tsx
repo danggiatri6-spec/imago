@@ -1059,7 +1059,7 @@ export function ObjectEditPanel({
                   </button>
                 )}
                 <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
-                  矩形、圆形和直线拖动绘制；直线生成默认厚度 0.10 m 的墙体轮廓。多边形逐点点击，按 Enter 或点击起点闭合，Backspace 撤销顶点。完成后按设定高度自动 Push/Pull。
+                  矩形、圆形和直线拖动绘制；圆弧依次点击起点、弧线上一点、终点；直线与圆弧生成默认厚度 0.10 m 的墙体轮廓。多边形逐点点击，按 Enter 或点击起点闭合，Backspace 撤销。完成后按设定高度自动 Push/Pull。
                 </div>
               </div>
             )}
@@ -1951,7 +1951,7 @@ export function ObjectEditPanel({
                           if (selectedInventoryItem.running && item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
                           updateSelectedInventory({ source: e.target.value, running: false });
                         }} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 3 }}>
                           <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onRunInventoryScript || !!selectedInventoryItem.running} onClick={() => {
                             if (item && onRunInventoryScript?.(item.instanceId, selectedInventoryItem)) updateSelectedInventory({ running: true });
                           }}>▶ 运行</button>
