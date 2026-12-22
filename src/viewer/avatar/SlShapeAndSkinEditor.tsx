@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
-import { moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvFeature, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
+import { downloadSlSkinUv1Template, moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvFeature, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 import { resolveSlSkinUvOverlayUrl, storeSlSkinUvOverlayFile } from "./slSkinUvOverlayAssets";
 
 function localizeFirestormLabel(label: string): string {
@@ -1782,9 +1782,14 @@ export function SlSkinEditorPanel() {
               <strong style={{ fontSize: 11, color: "#fff" }}>UV Overlay · {activeZone.toUpperCase()}</strong>
               <div style={{ fontSize: 9, color: "#94a3b8" }}>透明 PNG / WebP · 按图层顺序合成</div>
             </div>
-            <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "4px 8px" }} onClick={() => overlayInputRef.current?.click()}>
-              + 添加图层
-            </button>
+            <div style={{ display: "flex", gap: 5 }}>
+              <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "4px 7px" }} onClick={downloadSlSkinUv1Template}>
+                下载 UV1 模板
+              </button>
+              <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "4px 8px" }} onClick={() => overlayInputRef.current?.click()}>
+                + 添加图层
+              </button>
+            </div>
             <input
               ref={overlayInputRef}
               type="file"
