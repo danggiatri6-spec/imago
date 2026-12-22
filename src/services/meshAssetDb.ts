@@ -157,6 +157,7 @@ const TEXTURE_URL_FIELDS = [
   "customNormalDataUrl",
   "customOrmDataUrl",
   "customEmissiveDataUrl",
+  "bakedLightmapDataUrl",
 ] as const;
 
 const textureDataUrlCache = new Map<string, string>();
