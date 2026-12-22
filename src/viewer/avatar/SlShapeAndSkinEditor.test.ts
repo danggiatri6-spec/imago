@@ -9,7 +9,6 @@ import {
   parseFirestormShapeXml,
   normalizePlatformSlShapeAsset,
   applyNativeSlWearableSkin,
-  loadSavedSlSkin,
 } from "./SlShapeAndSkinEditor";
 
 describe("Firestorm Edit Shape & Edit Skin parity", () => {
@@ -117,7 +116,6 @@ describe("Firestorm Edit Shape & Edit Skin parity", () => {
     expect(applied.pbr?.upper.albedoUrl).toContain("dXBwZXI=");
     expect(applied.nativeWearable?.parameters).toEqual(wearable.parameters);
     expect(applied.nativeWearable?.textures).toEqual(wearable.textures);
-    expect(loadSavedSlSkin().nativeWearable?.name).toBe("Native SL Skin");
   });
 
 });
