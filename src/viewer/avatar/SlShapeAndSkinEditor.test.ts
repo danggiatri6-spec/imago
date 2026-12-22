@@ -7,9 +7,31 @@ import {
   computeSlSkinVisualStyle,
   getVisibleShapeSliders,
   parseFirestormShapeXml,
+  normalizePlatformSlShapeAsset,
 } from "./SlShapeAndSkinEditor";
 
 describe("Firestorm Edit Shape & Edit Skin parity", () => {
+  it("normalizes platform Shape presets and clamps untrusted values", () => {
+    const normalized = normalizePlatformSlShapeAsset({
+      format: "inrealm-sl-shape",
+      version: 3,
+      params: {
+        height: 125,
+        headSize: -20,
+        shoulderWidth: 42.5,
+        sex: "male",
+        torsoLength: "not-a-number",
+        unknownField: 99,
+      },
+    });
+    expect(normalized.height).toBe(100);
+    expect(normalized.headSize).toBe(0);
+    expect(normalized.shoulderWidth).toBe(42.5);
+    expect(normalized.sex).toBe("male");
+    expect(normalized.torsoLength).toBe(DEFAULT_SL_SHAPE.torsoLength);
+    expect((normalized as unknown as Record<string, unknown>).unknownField).toBeUndefined();
+  });
+
   it("matches Firestorm's 9 Edit Shape accordion sections and gender-specific sliders", () => {
     expect(SHAPE_TABS.map((t) => t.id)).toEqual([
       "body",
