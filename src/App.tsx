@@ -566,7 +566,7 @@ export default function App() {
     footerPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [footerPanel]);
 
-  const handleAdminUserChange = async (id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }) => {
+  const handleAdminUserChange = async (id: string, changes: { role?: "admin" | "creator" | "player"; status?: "active" | "suspended" }) => {
     setAdminError(null);
     try { await updateAdminUser(id, changes); await loadAdminUsers(); }
     catch (error: unknown) { setAdminError(error instanceof Error ? error.message : "用户更新失败"); }
@@ -1299,21 +1299,30 @@ export default function App() {
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
                 <thead><tr><th style={{ padding: 10 }}>{t("用户")}</th><th style={{ padding: 10 }}>{t("角色")}</th><th style={{ padding: 10 }}>{t("状态")}</th><th style={{ padding: 10 }}>{t("试用 / 付费到期")}</th><th style={{ padding: 10 }}>{t("操作")}</th></tr></thead>
-                <tbody>{adminUsers.map((user) => (
+                <tbody>{adminUsers.map((user) => {
+                  const actorIsSuperAdmin = adminUsers.some((u) => u.email.toLowerCase() === sessionUser?.email?.toLowerCase() && u.isSuperAdmin);
+                  return (
                   <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
-                    <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
-                    <td style={{ padding: 10 }}>{user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
+                    <td style={{ padding: 10 }}>
+                      <strong>{user.displayName}</strong>
+                      {user.isSuperAdmin && <span style={{ marginLeft: 6, fontSize: 10, padding: "1px 6px", borderRadius: 999, background: "rgba(250,204,21,0.18)", color: "#fde047", border: "1px solid rgba(250,204,21,0.4)" }}>超级管理员</span>}
+                      <br/><span className="muted">{user.email}</span>
+                    </td>
+                    <td style={{ padding: 10 }}>{user.isSuperAdmin ? "super_admin" : user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
                     <td style={{ padding: 10 }}>{user.accountStatus}</td>
                     <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
                     <td style={{ padding: 10 }}>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
-                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
+                        {!user.isSuperAdmin && user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
+                        {actorIsSuperAdmin && !user.isSuperAdmin && user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:"admin"})}>设为 Admin</button>}
+                        {actorIsSuperAdmin && !user.isSuperAdmin && user.accountRole === "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:"player"})}>撤销 Admin</button>}
+                        {!user.isSuperAdmin && <button type="button" className="filter" disabled={!actorIsSuperAdmin && user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>}
                         <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
                       </div>
                     </td>
                   </tr>
-                ))}</tbody>
+                  );
+                })}</tbody>
               </table>
               {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
             </div>

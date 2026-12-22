@@ -55,6 +55,15 @@ func TestAdminAccountsCannotBeModifiedThroughUserManagement(t *testing.T) {
 	if !canModifyAccount("creator") || !canModifyAccount("player") { t.Fatal("creator and player accounts must remain manageable") }
 }
 
+func TestSuperAdminHierarchy(t *testing.T) {
+	if canAssignRoleBy(false, "admin") { t.Fatal("regular admin must not assign admin role") }
+	if !canAssignRoleBy(true, "admin") { t.Fatal("super admin must be able to assign admin role") }
+	if canAssignRoleBy(true, "super_admin") { t.Fatal("super_admin role must not be assignable via API") }
+	if !canModifyAccountBy(true, "admin", false) { t.Fatal("super admin must be able to modify regular admin") }
+	if canModifyAccountBy(true, "admin", true) { t.Fatal("super admin accounts must remain protected") }
+	if canModifyAccountBy(false, "admin", false) { t.Fatal("regular admin must not modify admin accounts") }
+}
+
 func TestValidEmail(t *testing.T) {
 	for _, ok := range []string{"user@example.com","first.last+tag@sub.example.org"} {
 		if !validEmail(ok) { t.Fatalf("valid email %q rejected", ok) }

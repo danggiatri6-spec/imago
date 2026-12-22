@@ -84,7 +84,11 @@ func main() {
 	regionHandler.RegisterRoutes(mux, authService.Require)
 	landHandler := &land.Handler{DB: db}
 	landHandler.RegisterRoutes(mux, authService.Require)
-	adminHandler := &admin.Handler{DB: db, BootstrapToken: os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN")}
+	adminHandler := &admin.Handler{
+		DB:               db,
+		BootstrapToken:   os.Getenv("IMAGO_ADMIN_BOOTSTRAP_TOKEN"),
+		SuperAdminEmails: splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), ""),
+	}
 	adminHandler.RegisterRoutes(mux, authService.Require)
 	viewerSecret := strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))
 	requireSLNonce := !strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_INREALM_REQUIRE_SL_NONCE")), "false")

@@ -88,6 +88,7 @@ export async function fetchMyAvatar(options: WorldApiRequestOptions = {}): Promi
 export interface AdminUserSummary {
   id: string; email: string; displayName: string; accountRole: "admin" | "creator" | "player";
   effectiveRole: "admin" | "creator" | "player" | "suspended"; accountStatus: "active" | "suspended";
+  isSuperAdmin?: boolean;
   createdAt: string; trialEndsAt: string | null; paidUntil: string | null;
 }
 async function adminRequest<T>(path: string, method: "GET" | "POST" | "PATCH", body?: unknown, options: WorldApiRequestOptions = {}): Promise<T> {
@@ -107,7 +108,7 @@ export async function fetchAdminUsers(options: WorldApiRequestOptions = {}): Pro
   const payload = await adminRequest<{ users: AdminUserSummary[] }>("/users", "GET", undefined, options);
   return payload.users;
 }
-export function updateAdminUser(id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }, options: WorldApiRequestOptions = {}): Promise<void> {
+export function updateAdminUser(id: string, changes: { role?: "admin" | "creator" | "player"; status?: "active" | "suspended" }, options: WorldApiRequestOptions = {}): Promise<void> {
   return adminRequest<void>(`/users/${encodeURIComponent(id)}`, "PATCH", changes, options);
 }
 
