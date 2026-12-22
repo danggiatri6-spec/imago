@@ -50,6 +50,11 @@ export interface ObjectMaterialLayers {
   /** Slot 3 (B): Metallic factor (0.0..1.0) */
   metalness: number;
 
+  /** Persisted baked lightmap PNG data URL (linear light data, sampled with uv2). */
+  bakedLightmapDataUrl?: string;
+  /** Multiplier applied to the baked lightmap. */
+  bakedLightmapIntensity?: number;
+
   /** Slot 4: Procedural Emissive mask pattern (when no customEmissiveDataUrl is uploaded) */
   emissivePattern: EmissivePatternId;
   /** Slot 4: Direct uploaded glTF Emissive Map PNG (sRGB) */
