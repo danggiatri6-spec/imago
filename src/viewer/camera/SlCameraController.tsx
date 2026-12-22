@@ -1487,6 +1487,7 @@ export function SlCameraController({
             accessories={accessories}
             equippedMakehumanIds={equippedMakehumanIds}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+             equippedPlatformAccessoryAssetIds={equippedPlatformAccessoryAssetIds}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             gesture={activeGesture}
             expression={expression}
