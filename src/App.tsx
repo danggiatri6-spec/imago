@@ -1127,99 +1127,6 @@ export default function App() {
         )}
       </section>
 
-      {enteredPreview && selectedSpace && activeCustomSim && !isSceneVisibleToUser(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null) ? (
-        <section
-          className="immersive-preview"
-          role="dialog"
-          aria-modal="true"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 14,
-            padding: 32,
-            background: "#090a14",
-            color: "#f8fafc",
-            textAlign: "center",
-          }}
-        >
-          <div style={{ fontSize: 40 }} aria-hidden="true">🚧</div>
-          <h2 style={{ margin: 0, fontSize: 22 }}>{t("该场景正在布展中，暂未对外发布")}</h2>
-          <p style={{ margin: 0, fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
-            {t("当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。")}
-          </p>
-          <button type="button" className="primary" onClick={handleGoHome}>
-            {t("返回大厅")}
-          </button>
-        </section>
-      ) : enteredPreview && selectedSpace && (
-        <section
-          ref={immersiveDialogRef}
-          tabIndex={-1}
-          className="immersive-preview"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${selectedSpace.title} interactive viewer`}
-        >
-          {!pureChatActive && (
-            <button
-              type="button"
-              className="immersive-home-btn"
-              onClick={handleGoHome}
-              aria-label={t("返回 InRealm 首页")}
-            >
-              <span aria-hidden="true">⌂</span>
-              <span>{t("Home")}</span>
-            </button>
-          )}
-          <div className="immersive-canvas">
-            <ImmersiveFallbackBoundary onBack={handleGoHome}>
-            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 引擎…")}</div>}>
-            <ViewerRuntime
-              key={selectedSpace.id}
-              worldId={selectedSpace.id}
-              title={selectedSpace.title}
-              isDemo={activeIsDemo}
-              manifest={activeManifest}
-              budget={worldDetail?.performanceBudget}
-              allowFirstPerson
-              showHud
-              defaultVrmUrl={boundVrmUrl ?? undefined}
-              sessionUserId={sessionUser?.id ?? null}
-              sessionRole={sessionUser?.role ?? null}
-              onPureChatModeChange={setPureChatActive}
-              exhibitModelUrl={activeExhibit?.modelUrl ?? null}
-              exhibitCategory={activeExhibit?.category ?? "other"}
-              exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
-              onOpenLocalPipeline={() => setUploadModalOpen(true)}
-              initialSpaceTier={
-                activeCustomSim
-                  ? activeCustomSim.spaceTier
-                  : selectedSpace.id === "demo-anna-island"
-                    ? "anna"
-                    : selectedSpace.id === "demo-sandbox-1024"
-                      ? "sandbox"
-                      : undefined
-              }
-              initialTerrainPreset={activeCustomSim?.terrainPreset}
-              scenePreset={activeCustomSim?.scenePreset}
-              initialCreatorMode={
-                enterCreatorMode ||
-                Boolean(
-                  activeCustomSim &&
-                    canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
-                )
-              }
-              onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
-              onSelectObject={setSelectedObject}
-            />
-            </Suspense>
-            </ImmersiveFallbackBoundary>
-          </div>
-        </section>
-      )}
-
       {selectedSpace && !enteredPreview && (
         <section
           className="world-detail"
@@ -1416,6 +1323,99 @@ export default function App() {
         <span>{t("Built for imagination.")}</span>
       </footer>
         </>
+      )}
+
+      {enteredPreview && selectedSpace && activeCustomSim && !isSceneVisibleToUser(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null) ? (
+        <section
+          className="immersive-preview"
+          role="dialog"
+          aria-modal="true"
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 14,
+            padding: 32,
+            background: "#090a14",
+            color: "#f8fafc",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ fontSize: 40 }} aria-hidden="true">🚧</div>
+          <h2 style={{ margin: 0, fontSize: 22 }}>{t("该场景正在布展中，暂未对外发布")}</h2>
+          <p style={{ margin: 0, fontSize: 14, color: "#94a3b8", maxWidth: 420 }}>
+            {t("当前页面处于草稿状态，仅场景创建者本人与管理员可进入布展。")}
+          </p>
+          <button type="button" className="primary" onClick={handleGoHome}>
+            {t("返回大厅")}
+          </button>
+        </section>
+      ) : enteredPreview && selectedSpace && (
+        <section
+          ref={immersiveDialogRef}
+          tabIndex={-1}
+          className="immersive-preview"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${selectedSpace.title} interactive viewer`}
+        >
+          {!pureChatActive && (
+            <button
+              type="button"
+              className="immersive-home-btn"
+              onClick={handleGoHome}
+              aria-label={t("返回 InRealm 首页")}
+            >
+              <span aria-hidden="true">⌂</span>
+              <span>{t("Home")}</span>
+            </button>
+          )}
+          <div className="immersive-canvas">
+            <ImmersiveFallbackBoundary onBack={handleGoHome}>
+            <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 引擎…")}</div>}>
+            <ViewerRuntime
+              key={selectedSpace.id}
+              worldId={selectedSpace.id}
+              title={selectedSpace.title}
+              isDemo={activeIsDemo}
+              manifest={activeManifest}
+              budget={worldDetail?.performanceBudget}
+              allowFirstPerson
+              showHud
+              defaultVrmUrl={boundVrmUrl ?? undefined}
+              sessionUserId={sessionUser?.id ?? null}
+              sessionRole={sessionUser?.role ?? null}
+              onPureChatModeChange={setPureChatActive}
+              exhibitModelUrl={activeExhibit?.modelUrl ?? null}
+              exhibitCategory={activeExhibit?.category ?? "other"}
+              exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
+              onOpenLocalPipeline={() => setUploadModalOpen(true)}
+              initialSpaceTier={
+                activeCustomSim
+                  ? activeCustomSim.spaceTier
+                  : selectedSpace.id === "demo-anna-island"
+                    ? "anna"
+                    : selectedSpace.id === "demo-sandbox-1024"
+                      ? "sandbox"
+                      : undefined
+              }
+              initialTerrainPreset={activeCustomSim?.terrainPreset}
+              scenePreset={activeCustomSim?.scenePreset}
+              initialCreatorMode={
+                enterCreatorMode ||
+                Boolean(
+                  activeCustomSim &&
+                    canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
+                )
+              }
+              onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
+              onSelectObject={setSelectedObject}
+            />
+            </Suspense>
+            </ImmersiveFallbackBoundary>
+          </div>
+        </section>
       )}
 
       {selectedCreator && (
