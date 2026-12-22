@@ -11,6 +11,18 @@ import { UniversalMeshModel } from "../assets/UniversalMeshModel";
 import type { GlbSubMeshInfo, PlacedLinkPart, PlacedWorldObject, SlMeshGeometryData } from "./favoritesAndSearch";
 import { buildParametricPrimGeometry, buildSculptGridIndices } from "./slPrimGeometry";
 import { createPlanarMappedGeometry } from "./planarUvMapping";
+import { generateNonOverlappingTriangleLightmapUVs } from "../environment/lightmapUv";
+import { findNearestTriangleEdge, findNearestTriangleVertex, getMeshTriangleTopology } from "./meshTopologyCore";
+
+export type MeshEditSelectionMode = "object" | "vertex" | "edge" | "face";
+export interface MeshTopologySelection {
+  objectId: string;
+  meshName: string;
+  mode: Exclude<MeshEditSelectionMode, "object">;
+  faceIndex: number;
+  vertexIndex?: number;
+  edgeVertexIndices?: [number, number];
+}
 
 export type ObjectEditInteractionMode = "sl" | "mobile-topdown";
 export type SlGizmoMode = "translate" | "rotate" | "scale";
@@ -480,6 +492,8 @@ function ObjectMeshBody({
         }
         const originalGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry | undefined;
         if (originalGeometry) mesh.geometry = originalGeometry;
+        const originalReceiveShadow = mesh.userData.__origReceiveShadow as boolean | undefined;
+        if (typeof originalReceiveShadow === "boolean") mesh.receiveShadow = originalReceiveShadow;
       });
     };
 
@@ -508,10 +522,18 @@ function ObjectMeshBody({
       }
       const origMats = mesh.userData.__origMaterials as THREE.Material[];
       if (!mesh.userData.__origGeometry) mesh.userData.__origGeometry = mesh.geometry;
+      if (mesh.userData.__origReceiveShadow === undefined) mesh.userData.__origReceiveShadow = mesh.receiveShadow;
+      // A baked lightmap already encodes occlusion, so realtime shadow maps would
+      // darken the same texels a second time.
+      mesh.receiveShadow = !merged.bakedLightmapDataUrl;
       const sourceGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry;
       const fallbackMapping = layers.mappingType ?? item.mappingType ?? "default";
       const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");
-      if (fallbackMapping === "planar" || hasPlanarFace) {
+      if (merged.bakedLightmapDataUrl) {
+        const unwrapped = generateNonOverlappingTriangleLightmapUVs(sourceGeometry);
+        mesh.geometry = unwrapped.geometry;
+        allocatedGeometries.push(unwrapped.geometry);
+      } else if (fallbackMapping === "planar" || hasPlanarFace) {
         const mapped = createPlanarMappedGeometry(sourceGeometry, fallbackMapping, item.selectedFaceMaterials);
         mesh.geometry = mapped;
         allocatedGeometries.push(mapped);
@@ -621,6 +643,19 @@ function ObjectMeshBody({
           configureRepeat(t);
           std.emissiveMap = t;
         }
+        if (effectiveLayer.bakedLightmapDataUrl) {
+          const lightmap = getOrLoadCachedCustomTexture(effectiveLayer.bakedLightmapDataUrl, THREE.NoColorSpace);
+          allocatedTextures.push(lightmap);
+          lightmap.channel = 1;
+          lightmap.wrapS = THREE.ClampToEdgeWrapping;
+          lightmap.wrapT = THREE.ClampToEdgeWrapping;
+          const lightmapMaterial = std as THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
+          lightmapMaterial.lightMap = lightmap;
+          lightmapMaterial.lightMapIntensity = THREE.MathUtils.clamp(effectiveLayer.bakedLightmapIntensity ?? 1, 0, 4);
+        } else {
+          const lightmapMaterial = std as THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
+          lightmapMaterial.lightMap = null;
+        }
         std.needsUpdate = true;
         return std;
       });
@@ -629,10 +664,10 @@ function ObjectMeshBody({
 
     const hasLinkparts = Boolean(item.linkpartMaterials && Object.keys(item.linkpartMaterials).length > 0);
     const hasMaterialOverrides = Boolean(item.materialLayers && Object.keys(item.materialLayers).length > 0);
-    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customOrmDataUrl || layers.customEmissiveDataUrl);
+    const hasCustomBase = Boolean(layers.customBaseDataUrl || layers.customNormalDataUrl || layers.customOrmDataUrl || layers.customEmissiveDataUrl || layers.bakedLightmapDataUrl);
     const hasFaceOverrides = Object.keys(item.selectedFaceMaterials ?? {}).length > 0;
     const isCustomRepeat = (layers.repeatU ?? layers.repeat) !== 1 || (layers.repeatV ?? layers.repeat) !== 1;
-    if (item.objectKind === "custom-glb" && (hasLinkparts || hasMaterialOverrides || hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy")) {
+    if (item.objectKind === "custom-glb" && (hasLinkparts || hasMaterialOverrides || hasCustomBase || hasFaceOverrides || isCustomRepeat || (item.mappingType === "planar" || layers.mappingType === "planar" || Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar")) || item.materialSystem === "legacy" || Boolean(layers.bakedLightmapDataUrl))) {
       const timer = window.setTimeout(() => {
         grp.traverse((child) => {
           const mesh = child as THREE.Mesh;
@@ -988,6 +1023,8 @@ export interface PlacedObjectsLayerProps {
   onScriptGreeterClick?: (item: PlacedWorldObject) => void;
   onObjectClick?: (item: PlacedWorldObject) => void;
   onDiscoveredGlbSubMeshes?: (instanceId: string, subMeshes: GlbSubMeshInfo[]) => void;
+  meshEditMode?: MeshEditSelectionMode;
+  onMeshTopologySelect?: (selection: MeshTopologySelection) => void;
 }
 
 export function PlacedObjectsLayer({
@@ -1011,6 +1048,8 @@ export function PlacedObjectsLayer({
   onScriptGreeterClick,
   onObjectClick,
   onDiscoveredGlbSubMeshes,
+  meshEditMode = "object",
+  onMeshTopologySelect,
 }: PlacedObjectsLayerProps) {
   const { camera, gl } = useThree();
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -1330,6 +1369,36 @@ export function PlacedObjectsLayer({
               onPointerDown={(e) => beginObjectPointerDown(e, item)}
               onClick={(e) => {
                 e.stopPropagation();
+                if (meshEditMode !== "object" && Number.isInteger(e.faceIndex)) {
+                  const hitObject = e.object as THREE.Mesh;
+                  const geometry = hitObject?.geometry;
+                  if (geometry?.isBufferGeometry) {
+                    const topology = getMeshTriangleTopology(geometry, e.faceIndex!);
+                    if (topology) {
+                      const localHit = e.point.clone();
+                      hitObject.worldToLocal(localHit);
+                      if (meshEditMode === "face") {
+                        onMeshTopologySelect?.({ objectId: item.instanceId, meshName: hitObject.name || "mesh", mode: "face", faceIndex: topology.faceIndex });
+                        return;
+                      }
+                      if (meshEditMode === "vertex") {
+                        const hit = findNearestTriangleVertex(topology, localHit, 0.35 / Math.max(hitObject.getWorldScale(new THREE.Vector3()).length() / Math.sqrt(3), 0.001));
+                        if (hit) {
+                          onMeshTopologySelect?.({ objectId: item.instanceId, meshName: hitObject.name || "mesh", mode: "vertex", faceIndex: topology.faceIndex, vertexIndex: hit.vertexIndex });
+                          return;
+                        }
+                      }
+                      if (meshEditMode === "edge") {
+                        const hit = findNearestTriangleEdge(topology, localHit, 0.25 / Math.max(hitObject.getWorldScale(new THREE.Vector3()).length() / Math.sqrt(3), 0.001));
+                        if (hit) {
+                          onMeshTopologySelect?.({ objectId: item.instanceId, meshName: hitObject.name || "mesh", mode: "edge", faceIndex: topology.faceIndex, edgeVertexIndices: hit.vertexIndices });
+                          return;
+                        }
+                      }
+                    }
+                  }
+                  return;
+                }
                 if (item.selectFaceMode && typeof e.face?.materialIndex === "number") {
                   onUpdateObject(item.instanceId, { selectedFaceIndex: e.face.materialIndex });
                   return;

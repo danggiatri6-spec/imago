@@ -61,6 +61,26 @@ export interface ObjectEditPanelProps {
   onUnlinkAll?: () => void;
   onUnlinkPart?: (partId: string) => void;
   onCreateSlPrim?: (shape: SlPrimShape) => void;
+  onCreateSketchPrism?: (width: number, depth: number, height: number, offsetDistance?: number) => void;
+  sketchDrawActive?: boolean;
+  sketchShape?: "rectangle" | "circle" | "polygon" | "line" | "arc";
+  onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon" | "line" | "arc") => void;
+  onToggleSketchDraw?: () => void;
+  onSketchHeightChange?: (height: number) => void;
+  sketchOffset?: number;
+  onSketchOffsetChange?: (offset: number) => void;
+  meshEditMode?: "object" | "vertex" | "edge" | "face";
+  onMeshEditModeChange?: (mode: "object" | "vertex" | "edge" | "face") => void;
+  selectedTopologyFaceIndex?: number | null;
+  selectedTopologyVertexIndex?: number | null;
+  selectedTopologyEdgeIndices?: [number, number] | null;
+  onExtrudeSelectedFace?: (distance: number) => void;
+  onInsetSelectedFace?: (ratio: number) => void;
+  onDeleteSelectedFaceRegion?: () => void;
+  onMoveSelectedVertex?: (delta: [number, number, number]) => void;
+  onMoveSelectedEdge?: (delta: [number, number, number]) => void;
+  onBevelSelectedEdge?: (amount: number) => void;
+  onWeldSelectedMesh?: () => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -161,6 +181,26 @@ export function ObjectEditPanel({
   onUnlinkAll,
   onUnlinkPart,
   onCreateSlPrim,
+  onCreateSketchPrism,
+  sketchDrawActive = false,
+  sketchShape = "rectangle",
+  onSketchShapeChange,
+  onToggleSketchDraw,
+  onSketchHeightChange,
+  sketchOffset = 0,
+  onSketchOffsetChange,
+  meshEditMode = "object",
+  onMeshEditModeChange,
+  selectedTopologyFaceIndex = null,
+  selectedTopologyVertexIndex = null,
+  selectedTopologyEdgeIndices = null,
+  onExtrudeSelectedFace,
+  onInsetSelectedFace,
+  onDeleteSelectedFaceRegion,
+  onMoveSelectedVertex,
+  onMoveSelectedEdge,
+  onBevelSelectedEdge,
+  onWeldSelectedMesh,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -203,6 +243,13 @@ export function ObjectEditPanel({
   }, [pbrEditRequest, item?.instanceId]);
 
   const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
+  const [sketchWidth, setSketchWidth] = useState("4");
+  const [sketchDepth, setSketchDepth] = useState("4");
+  const [sketchHeight, setSketchHeight] = useState("3");
+  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");
+  const [meshInsetRatio, setMeshInsetRatio] = useState("0.2");
+  const [meshBevelAmount, setMeshBevelAmount] = useState("0.1");
+  const [meshVertexDelta, setMeshVertexDelta] = useState<[string, string, string]>(["0", "0", "0"]);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
   // Face-material clipboard is intentionally transient; applied face materials are persisted on the object.
@@ -938,6 +985,176 @@ export function ObjectEditPanel({
                 ))}
               </div>
             )}
+            {onMeshEditModeChange && (
+              <div style={{ marginTop: 8, padding: 7, border: "1px solid #64748b", borderRadius: 4, background: "#202b38" }}>
+                <div style={{ color: "#cbd5e1", fontSize: 10, fontWeight: 700, marginBottom: 5 }}>网格拓扑选择 · Vertex / Edge / Face</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
+                  {([["object", "物体"], ["vertex", "顶点"], ["edge", "边"], ["face", "面"]] as const).map(([mode, label]) => (
+                    <button key={mode} type="button" style={{ ...SL_BTN_STYLE, background: meshEditMode === mode ? "#075985" : "#353b45", borderColor: meshEditMode === mode ? "#38bdf8" : "#4b5563" }} onClick={() => onMeshEditModeChange(mode)}>{label}</button>
+                  ))}
+                </div>
+                {meshEditMode === "face" && onExtrudeSelectedFace && (
+                  <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
+                    <label style={{ color: "#cbd5e1", fontSize: 10, whiteSpace: "nowrap" }}>挤出距离 (m)</label>
+                    <input aria-label="网格面挤出距离" type="number" step="0.1" min="-100" max="100" value={meshExtrudeDistance} onChange={(event) => setMeshExtrudeDistance(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshExtrudeDistance)) || Math.abs(Number(meshExtrudeDistance)) < 0.0001} onClick={() => onExtrudeSelectedFace(Number(meshExtrudeDistance))}>挤出连续面域</button>
+                  </div>
+                )}
+                {meshEditMode === "face" && onInsetSelectedFace && (
+                  <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
+                    <label style={{ color: "#cbd5e1", fontSize: 10, whiteSpace: "nowrap" }}>内缩比例</label>
+                    <input aria-label="网格面内缩比例" type="number" min="0.001" max="0.49" step="0.05" value={meshInsetRatio} onChange={(event) => setMeshInsetRatio(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshInsetRatio)) || Number(meshInsetRatio) <= 0 || Number(meshInsetRatio) >= 0.5} onClick={() => onInsetSelectedFace(Number(meshInsetRatio))}>内缩连续面域</button>
+                  </div>
+                )}
+                {meshEditMode === "face" && onDeleteSelectedFaceRegion && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+                    <button type="button" style={{ ...SL_BTN_STYLE, color: "#fecaca", borderColor: "#7f1d1d" }} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData} onClick={onDeleteSelectedFaceRegion}>删除连续面域（开孔）</button>
+                    <span style={{ color: "#fca5a5", fontSize: 9 }}>需由周围面完整包围</span>
+                  </div>
+                )}
+                {meshEditMode === "vertex" && onMoveSelectedVertex && (
+                  <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 6 }}>
+                    {(["X", "Y", "Z"] as const).map((axis, index) => (
+                      <label key={axis} style={{ color: "#cbd5e1", fontSize: 9, display: "flex", alignItems: "center", gap: 2 }}>
+                        {axis}<input aria-label={`顶点移动 ${axis}`} type="number" step="0.1" value={meshVertexDelta[index]} onChange={(event) => setMeshVertexDelta((current) => current.map((value, i) => i === index ? event.target.value : value) as [string, string, string])} style={{ ...SL_DARK_INPUT_STYLE, width: 48 }} />
+                      </label>
+                    ))}
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyVertexIndex === null || !item?.slMeshData || !meshVertexDelta.every((value) => Number.isFinite(Number(value)))} onClick={() => onMoveSelectedVertex(meshVertexDelta.map(Number) as [number, number, number])}>移动顶点</button>
+                  </div>
+                )}
+                {meshEditMode === "edge" && onMoveSelectedEdge && (
+                  <div style={{ display: "flex", gap: 4, alignItems: "center", marginTop: 6 }}>
+                    {(["X", "Y", "Z"] as const).map((axis, index) => (
+                      <label key={axis} style={{ color: "#cbd5e1", fontSize: 9, display: "flex", alignItems: "center", gap: 2 }}>
+                        {axis}<input aria-label={`边移动 ${axis}`} type="number" step="0.1" value={meshVertexDelta[index]} onChange={(event) => setMeshVertexDelta((current) => current.map((value, i) => i === index ? event.target.value : value) as [string, string, string])} style={{ ...SL_DARK_INPUT_STYLE, width: 48 }} />
+                      </label>
+                    ))}
+                    <button type="button" style={SL_BTN_STYLE} disabled={!selectedTopologyEdgeIndices || !item?.slMeshData || !meshVertexDelta.every((value) => Number.isFinite(Number(value)))} onClick={() => onMoveSelectedEdge(meshVertexDelta.map(Number) as [number, number, number])}>移动边</button>
+                  </div>
+                )}
+                {meshEditMode === "edge" && onBevelSelectedEdge && (
+                  <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
+                    <label style={{ color: "#cbd5e1", fontSize: 10 }}>倒角宽度 (m)</label>
+                    <input aria-label="网格边倒角宽度" type="number" min="0.001" max="100" step="0.05" value={meshBevelAmount} onChange={(event) => setMeshBevelAmount(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
+                    <button type="button" style={SL_BTN_STYLE} disabled={!selectedTopologyEdgeIndices || !item?.slMeshData || !Number.isFinite(Number(meshBevelAmount)) || Number(meshBevelAmount) <= 0} onClick={() => onBevelSelectedEdge(Number(meshBevelAmount))}>倒角选中边</button>
+                  </div>
+                )}
+                {onWeldSelectedMesh && item?.slMeshData && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
+                    <button type="button" style={SL_BTN_STYLE} onClick={onWeldSelectedMesh}>焊接重合顶点</button>
+                    <span style={{ color: "#94a3b8", fontSize: 9 }}>容差 0.001 m；保留 UV 接缝</span>
+                  </div>
+                )}
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持连续共面面域挤出、内缩和删除开孔；开孔仅限周围面完整包围的单环区域。边模式可移动选中边的两个端点，或对恰好邻接两个三角面的流形边执行倒角；边界边、非流形边及 GLB 子网格暂不支持。切回“物体”恢复普通对象选择。</div>
+              </div>
+            )}
+            {onCreateSketchPrism && (
+              <div style={{ marginTop: 8, padding: 7, border: "1px solid #3b82f6", borderRadius: 4, background: "#1d2735" }}>
+                <div style={{ fontSize: 10, color: "#bfdbfe", fontWeight: 700, marginBottom: 5 }}>
+                  Sketch · 直线 / 矩形 / 圆形 / 多边形 / 圆弧 + Push/Pull
+                </div>
+                {onSketchShapeChange && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 5, marginBottom: 6 }}>
+                    {([
+                      ["rectangle", "▱ 矩形"],
+                      ["circle", "○ 圆形"],
+                      ["polygon", "⬡ 多边形"],
+                      ["line", "／ 直线"],
+                      ["arc", "⌒ 圆弧"],
+                    ] as const).map(([shape, label]) => (
+                      <button
+                        key={shape}
+                        type="button"
+                        style={{
+                          ...SL_BTN_STYLE,
+                          background: sketchShape === shape ? "#075985" : "#353b45",
+                          borderColor: sketchShape === shape ? "#38bdf8" : "#4b5563",
+                        }}
+                        onClick={() => onSketchShapeChange(shape)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 }}>
+                  {([
+                    ["宽度", sketchWidth, setSketchWidth],
+                    ["深度", sketchDepth, setSketchDepth],
+                  ] as const).map(([label, value, setter]) => (
+                    <label key={label} style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10 }}>
+                      {label} (m)
+                      <input
+                        type="number"
+                        min="0.1"
+                        max="256"
+                        step="0.1"
+                        value={value}
+                        onChange={(event) => setter(event.target.value)}
+                        style={SL_DARK_INPUT_STYLE}
+                      />
+                    </label>
+                  ))}
+                  <label style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10 }}>
+                    Offset 偏移 (m)
+                    <input
+                      type="number"
+                      min="-10"
+                      max="10"
+                      step="0.05"
+                      value={sketchOffset}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value) && value >= -10 && value <= 10) onSketchOffsetChange?.(value);
+                      }}
+                      style={SL_DARK_INPUT_STYLE}
+                    />
+                  </label>
+                  <label style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10, gridColumn: "1 / -1" }}>
+                    推拉高度 (m)
+                    <input
+                      type="number"
+                      min="0.1"
+                      max="256"
+                      step="0.1"
+                      value={sketchHeight}
+                      onChange={(event) => {
+                        setSketchHeight(event.target.value);
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value) && value >= 0.1 && value <= 256) onSketchHeightChange?.(value);
+                      }}
+                      style={SL_DARK_INPUT_STYLE}
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 6, background: "#1d4ed8", borderColor: "#3b82f6" }}
+                  onClick={() => {
+                    const width = Number(sketchWidth);
+                    const depth = Number(sketchDepth);
+                    const height = Number(sketchHeight);
+                    if (![width, depth, height].every((value) => Number.isFinite(value) && value >= 0.1 && value <= 256)) return;
+                    onCreateSketchPrism(width, depth, height, sketchOffset);
+                  }}
+                >
+                  ▱ 按尺寸创建矩形实体
+                </button>
+                {onToggleSketchDraw && (
+                  <button
+                    type="button"
+                    style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 5, background: sketchDrawActive ? "#075985" : "#353b45", borderColor: sketchDrawActive ? "#38bdf8" : "#4b5563" }}
+                    onClick={onToggleSketchDraw}
+                  >
+                    {sketchDrawActive ? "✓ 正在视口绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : sketchShape === "line" ? "直线" : sketchShape === "arc" ? "圆弧" : "矩形") + " · Esc 取消" : "✎ 在场景中绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : sketchShape === "line" ? "直线" : sketchShape === "arc" ? "圆弧" : "矩形")}
+                  </button>
+                )}
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
+                  矩形、圆形和直线拖动绘制；圆弧依次点击起点、弧线上一点、终点；直线与圆弧生成默认厚度 0.10 m 的墙体轮廓。多边形逐点点击，按 Enter 或点击起点闭合，Backspace 撤销。完成后按设定高度自动 Push/Pull。
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1240,8 +1457,8 @@ export function ObjectEditPanel({
                 <option value="tube">管道 Tube</option>
                 <option value="ring">圆环 Ring</option>
                 <option value="torus">环面 Torus</option>
-                {item?.slPrimShape === "tree" && <option value="tree" disabled>旧版 Tree（仅兼容）</option>}
-                {item?.slPrimShape === "grass" && <option value="grass" disabled>旧版 Grass（仅兼容）</option>}
+                <option value="tree">树形 Tree</option>
+                <option value="grass">草形 Grass</option>
                 <option value="sculpt">雕塑体 Sculpted</option>
                 <option value="cone">圆锥 Cone</option>
               </select>
@@ -1826,7 +2043,7 @@ export function ObjectEditPanel({
                           if (selectedInventoryItem.running && item) onStopInventoryScript?.(item.instanceId, selectedInventoryItem);
                           updateSelectedInventory({ source: e.target.value, running: false });
                         }} style={{ ...SL_DARK_INPUT_STYLE, minHeight: 150, resize: "vertical", fontSize: 10, lineHeight: 1.45 }} />
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 3 }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 3 }}>
                           <button type="button" style={SL_BTN_STYLE} disabled={selectedInventoryItem.language !== "lsl" || !onRunInventoryScript || !!selectedInventoryItem.running} onClick={() => {
                             if (item && onRunInventoryScript?.(item.instanceId, selectedInventoryItem)) updateSelectedInventory({ running: true });
                           }}>▶ 运行</button>

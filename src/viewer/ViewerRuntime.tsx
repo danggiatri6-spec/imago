@@ -77,6 +77,7 @@ import {
 } from "./social/lslFurnitureRuntime";
 import { LslHostManager } from "./lsl/lslRuntime";
 import { getCopyableObjectInventoryItems } from "./social/objectInventory";
+import { bevelMeshEdge, deleteMeshCoplanarRegion, extrudeMeshCoplanarRegion, insetMeshCoplanarRegion, moveMeshEdge, moveMeshVertex, weldMeshVertices } from "./social/meshTopologyCore";
 import { LSL_DEFAULT_OBJECT_SCRIPT } from "./lsl/lslPresets";
 import {
   AVATAR_STYLE_SPECS,
@@ -120,6 +121,7 @@ import {
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { bakeDirectionalLightmapAsync, filterLightmapOccluders, generateNonOverlappingTriangleLightmapUVs, serializeLightmapDataTexture } from "./environment/lightmapUv";
 import { Environment, Grid, Lightformer } from "@react-three/drei";
 import {
   type AssetLoadState,
@@ -158,6 +160,7 @@ import { EnvironmentPanel } from "./environment/EnvironmentPanel";
 import { interpolateDayCycle, parseEepAsset, resolveSharedEnvironment, type EepEnvironmentAsset } from "./environment/dayCycle";
 import { SHARED_WET_UNIFORMS } from "./environment/wetSurfaceMaterial";
 import { SkyAtmosphere } from "./environment/SkyAtmosphere";
+import { CreatorSunGizmo } from "./environment/CreatorSunGizmo";
 import { WATER_MODE_PRESETS } from "./environment/waterConfig";
 import { WaterSurface } from "./environment/WaterSurface";
 import { WorldFilterPostProcess } from "./environment/WorldFilterPostProcess";
@@ -182,6 +185,8 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
+import { createArcProfile, createCircleProfile, createLineProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
+import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
 import { InRealmControlPanel } from "./ui/InRealmControlPanel";
@@ -275,6 +280,8 @@ import {
   PlacedObjectsLayer,
   type SlGizmoMode,
   type SlGizmoSpace,
+  type MeshEditSelectionMode,
+  type MeshTopologySelection,
 } from "./social/PlacedObjectsLayer";
 import {
   buildSafetyPreset,
@@ -648,6 +655,7 @@ export function ViewerRuntime({
   const streamAudioRef = useRef<HTMLAudioElement | null>(null);
   const [localMapOpen, setLocalMapOpen] = useState(false);
   const showroomRole = useShowroomSelector((s) => s.role);
+  const creatorModeActive = useShowroomSelector((s) => s.creatorModeActive);
   const showroomPerms = useShowroomSelector((s) => s.permissions);
   const ruthMaxVariant = useShowroomSelector((s) => s.ruthMaxVariant);
   const miniMapOpen = useShowroomSelector((s) => s.miniMapOpen);
@@ -1121,6 +1129,10 @@ export function ViewerRuntime({
   );
   const [workspaceDrawerTab, setWorkspaceDrawerTab] = useState<"import" | "export" | null>(null);
   const [primPlaceShape, setPrimPlaceShape] = useState<QuickPrimSpec["shape"] | null>(null);
+  const [sketchDrawActive, setSketchDrawActive] = useState(false);
+  const [sketchDrawShape, setSketchDrawShape] = useState<"rectangle" | "circle" | "polygon" | "line" | "arc">("rectangle");
+  const [sketchDrawHeight, setSketchDrawHeight] = useState(3);
+  const [sketchDrawOffset, setSketchDrawOffset] = useState(0);
   const [primGridSnap, setPrimGridSnap] = useState(true);
   const [historyMeta, setHistoryMeta] = useState<{
     canUndo: boolean;
@@ -1156,6 +1168,8 @@ export function ViewerRuntime({
     [syncHistoryMeta],
   );
   const [selectedLinkpartName, setSelectedLinkpartName] = useState<string | null>(null);
+  const [meshEditMode, setMeshEditMode] = useState<MeshEditSelectionMode>("object");
+  const [meshTopologySelection, setMeshTopologySelection] = useState<MeshTopologySelection | null>(null);
   const lslPlacedObjectsRef = useRef<PlacedWorldObject[]>(placedObjects);
   lslPlacedObjectsRef.current = placedObjects;
   const previousLslObjectIdsRef = useRef(new Set(placedObjects.map((object) => object.instanceId)));
@@ -1832,6 +1846,26 @@ export function ViewerRuntime({
     });
   }, [pushHistoryEntry]);
 
+  // One undo entry per complete sun-drag gesture; live changes still update the scene.
+  const sunDragSnapshotRef = useRef<EnvironmentSettings | null>(null);
+  const handleSunDragStart = useCallback(() => {
+    const current = showroomStore.getState();
+    if (!current.creatorModeActive || !current.permissions.allowEditEnvironment) return;
+    sunDragSnapshotRef.current = { ...envSettings };
+  }, [envSettings]);
+  const handleSunDragChange = useCallback((sunAzimuth: number, sunElevation: number) => {
+    const current = showroomStore.getState();
+    if (!current.creatorModeActive || !current.permissions.allowEditEnvironment) return;
+    setEnvSettings((previous) => ({ ...previous, sunAzimuth, sunElevation }));
+  }, []);
+  const handleSunDragEnd = useCallback(() => {
+    const snapshot = sunDragSnapshotRef.current;
+    sunDragSnapshotRef.current = null;
+    if (!snapshot) return;
+    pushHistoryEntry({ domain: "environment", label: "拖动太阳调整光照", timestamp: Date.now(), snapshot });
+    setInteractionNotice("☀️ 已更新太阳方向，游戏内光影已实时预览");
+  }, [pushHistoryEntry]);
+
   const handleSaveCustomEnvPreset = useCallback(
     (rawName: string) => {
       const name =
@@ -2345,20 +2379,10 @@ export function ViewerRuntime({
     setLifecycle("initializing");
     setAssetError(null);
     setInteractionNotice(null);
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!ctx) {
-        setWebglError("WebGL is unavailable in this browser.");
-        setLifecycle("failed");
-        return;
-      }
-      setWebglError(null);
-      setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
-    } catch {
-      setWebglError("Unable to initialize WebGL context.");
-      setLifecycle("failed");
-    }
+    // WebGL2 capability is checked once by detectWebGLSupport. Avoid creating a
+    // second throwaway context here; Three.js will create the actual renderer context.
+    setWebglError(null);
+    setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
     return () => {
       setLifecycle("disposing");
     };
@@ -2817,6 +2841,298 @@ export function ViewerRuntime({
     [pushHistoryEntry],
   );
 
+  const lightmapBakeAbortRef = useRef<AbortController | null>(null);
+  const handleCancelLightmapBake = useCallback(() => {
+    lightmapBakeAbortRef.current?.abort();
+  }, []);
+  useEffect(() => () => {
+    lightmapBakeAbortRef.current?.abort();
+    lightmapBakeAbortRef.current = null;
+  }, [selectedObjectId]);
+
+  const handleBakeSelectedObject = useCallback(async (onProgress?: (completed: number, total: number) => void): Promise<string> => {
+    const selectedId = selectedObjectId;
+    if (!selectedId) throw new Error("请先选择场景中的 GLB 网格。");
+    const permissions = showroomStore.getState().permissions;
+    if (!creatorModeActive || !permissions.allowModifyObjects) {
+      throw new Error("需要开启 Creator 模式并拥有物体修改权限。");
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selectedId);
+    if (!selected || selected.objectKind !== "custom-glb") {
+      throw new Error("当前烘焙入口仅支持已放置的 GLB 网格对象。");
+    }
+    const scene = sceneRef.current;
+    const root = scene?.getObjectByName(`Placed_${selectedId}`);
+    if (!scene || !root) throw new Error("找不到选中对象的场景节点，请等待模型加载完成。");
+
+    scene.updateMatrixWorld(true);
+    const meshes: THREE.Mesh[] = [];
+    root.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) meshes.push(mesh);
+    });
+    if (meshes.length === 0) throw new Error("选中对象没有可烘焙的三角网格。");
+    if (meshes.length > 24) throw new Error("单个对象超过 24 个子网格；请先合并模型或分批烘焙。");
+    if (meshes.some((mesh) =>
+      (mesh as THREE.SkinnedMesh).isSkinnedMesh || (mesh.morphTargetInfluences?.length ?? 0) > 0
+    )) {
+      throw new Error("当前版本不对骨骼或形态目标变形网格烘焙，避免把动态姿势固化到静态光照。");
+    }
+    if (meshes.some((mesh) => !mesh.name.trim())) {
+      throw new Error("模型存在未命名子网格，请先在建模软件中命名后再烘焙。");
+    }
+    const meshNames = meshes.map((mesh) => mesh.name.trim());
+    if (new Set(meshNames).size !== meshNames.length) {
+      throw new Error("模型含有重名子网格，无法安全保存各自的烘焙贴图；请先在建模软件中重命名。");
+    }
+
+    lightmapBakeAbortRef.current?.abort();
+    const controller = new AbortController();
+    lightmapBakeAbortRef.current = controller;
+    const sceneMeshes: THREE.Object3D[] = [];
+    scene.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) sceneMeshes.push(child);
+    });
+    const occluders = filterLightmapOccluders(sceneMeshes);
+    const bakedParts: Record<string, Partial<NonNullable<PlacedWorldObject["materialLayers"]>>> = {};
+    const directionalLights: Array<{ direction: [number, number, number]; color: string; intensity: number; castShadow: boolean }> = [];
+    scene.traverse((object) => {
+      const light = object as THREE.DirectionalLight;
+      if (!light.isDirectionalLight) return;
+      // A light hidden by any ancestor is invisible to the realtime renderer, so
+      // it must not contribute to the bake either.
+      let ancestor: THREE.Object3D | null = light;
+      while (ancestor) {
+        if (!ancestor.visible) return;
+        ancestor = ancestor.parent;
+      }
+      const lightPosition = light.getWorldPosition(new THREE.Vector3());
+      const targetPosition = light.target.getWorldPosition(new THREE.Vector3());
+      const direction = lightPosition.sub(targetPosition);
+      if (direction.lengthSq() < 1e-10) return;
+      directionalLights.push({
+        direction: [direction.x, direction.y, direction.z],
+        color: `#${light.color.getHexString()}`,
+        intensity: light.intensity,
+        // Lights that do not project realtime shadows stay unshadowed in the bake.
+        castShadow: light.castShadow === true,
+      });
+    });
+
+    try {
+      for (let index = 0; index < meshes.length; index += 1) {
+        if (controller.signal.aborted) {
+          const error = new Error("Lightmap baking was cancelled.");
+          error.name = "AbortError";
+          throw error;
+        }
+        const mesh = meshes[index]!;
+        const meshName = meshNames[index]!;
+        const originalGeometry = mesh.geometry;
+        const unwrapped = generateNonOverlappingTriangleLightmapUVs(originalGeometry);
+        let texture: THREE.DataTexture | null = null;
+        mesh.geometry = unwrapped.geometry;
+        try {
+          texture = await bakeDirectionalLightmapAsync(mesh, occluders, {
+            resolution: 128,
+            ambientIntensity: 0.22,
+            lights: directionalLights.length > 0 ? directionalLights : undefined,
+            signal: controller.signal,
+            rowsPerYield: 4,
+            onProgress: (completed, total) => {
+              const meshProgress = total > 0 ? completed / total : 1;
+              onProgress?.(index + meshProgress, meshes.length);
+            },
+          });
+          bakedParts[meshName] = {
+            ...(selected.linkpartMaterials?.[meshName] ?? {}),
+            bakedLightmapDataUrl: serializeLightmapDataTexture(texture),
+            bakedLightmapIntensity: 1,
+          };
+        } finally {
+          texture?.dispose();
+          mesh.geometry = originalGeometry;
+          unwrapped.geometry.dispose();
+        }
+      }
+
+      if (controller.signal.aborted) {
+        const error = new Error("Lightmap baking was cancelled.");
+        error.name = "AbortError";
+        throw error;
+      }
+      onProgress?.(meshes.length, meshes.length);
+      commitPlacedObjects((previous) => previous.map((object) => object.instanceId === selectedId
+        ? { ...object, linkpartMaterials: { ...(object.linkpartMaterials ?? {}), ...bakedParts } }
+        : object));
+      const result = `已烘焙 ${meshes.length} 个子网格（128²，分块计算；环境光 + 定向光硬阴影）；贴图已写入对象材质并可随场景保存。`;
+      setInteractionNotice(result);
+      return result;
+    } finally {
+      if (lightmapBakeAbortRef.current === controller) lightmapBakeAbortRef.current = null;
+    }
+  }, [selectedObjectId, creatorModeActive, commitPlacedObjects]);
+
+  const handleMoveSelectedEdge = useCallback((delta: [number, number, number]) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "edge" || !selection.edgeVertexIndices || !delta.every(Number.isFinite) || delta.every((value) => Math.abs(value) < 1e-8)) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能移动网格边。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持移动 Sketch/SL 可编辑网格的边；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const moved = moveMeshEdge(selected.slMeshData, selection.edgeVertexIndices, delta);
+    if (!moved) {
+      setInteractionNotice("无法移动该边：请检查边端点索引或网格数据。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...moved } }
+      : object));
+    setInteractionNotice(`已平移边（顶点 ${selection.edgeVertexIndices.join("–")}）：Δ(${delta.map((value) => value.toFixed(2)).join(", ")}) m。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+
+  const handleBevelSelectedEdge = useCallback((amount: number) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "edge" || !selection.edgeVertexIndices || !Number.isFinite(amount) || amount <= 0) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能倒角网格边。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持 Sketch/SL 可编辑网格边倒角；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const beveled = bevelMeshEdge(selected.slMeshData, selection.edgeVertexIndices, amount);
+    if (!beveled) {
+      setInteractionNotice("无法倒角：请选择恰好邻接两个有效三角面的流形边，并使用合理的倒角宽度。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...beveled } }
+      : object));
+    setInteractionNotice("已对边 " + selection.edgeVertexIndices.join("–") + " 倒角，宽度 " + amount.toFixed(3) + " m。");
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+
+  const handleWeldSelectedMesh = useCallback(() => {
+    const selectedId = selectedObjectId;
+    if (!selectedId) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能焊接网格顶点。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selectedId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持焊接 Sketch/SL 可编辑网格；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const welded = weldMeshVertices(selected.slMeshData, 0.001);
+    if (!welded) {
+      setInteractionNotice("没有可焊接的顶点，或焊接会导致网格退化。");
+      return;
+    }
+    const { weldedCount, ...meshData } = welded;
+    if (weldedCount === 0) {
+      setInteractionNotice("没有发现 0.001 m 容差内可合并的重合顶点。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: meshData }
+      : object));
+    setInteractionNotice(`已焊接 ${weldedCount} 个重复顶点；UV 接缝保持分离，退化三角面已清理。`);
+  }, [commitPlacedObjects, creatorModeActive, selectedObjectId]);
+
+  const handleMoveSelectedVertex = useCallback((delta: [number, number, number]) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "vertex" || !delta.every(Number.isFinite) || delta.every((value) => Math.abs(value) < 1e-8)) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能移动网格顶点。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData || typeof selection.vertexIndex !== "number") {
+      setInteractionNotice("当前只支持移动 Sketch/SL 可编辑网格的顶点；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const moved = moveMeshVertex(selected.slMeshData, selection.vertexIndex, delta);
+    if (!moved) {
+      setInteractionNotice("无法移动该顶点：请检查顶点索引或网格数据。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...moved } }
+      : object));
+    setInteractionNotice(`已移动顶点 ${selection.vertexIndex}：Δ(${delta.map((value) => value.toFixed(2)).join(", ")}) m。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+  const handleExtrudeSelectedFace = useCallback((distance: number) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "face" || !Number.isFinite(distance) || Math.abs(distance) < 1e-4) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能挤出网格面。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持挤出由 Sketch/网格工具创建的可编辑 SL 网格；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const extruded = extrudeMeshCoplanarRegion(selected.slMeshData, selection.faceIndex, distance);
+    if (!extruded) {
+      setInteractionNotice("无法挤出该面：请检查面索引、网格数据或挤出距离。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...extruded } }
+      : object));
+    setInteractionNotice(`已挤出连续共面面域（${extruded.faceCount} 个三角面，距离 ${distance.toFixed(2)} m）。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+
+  const handleInsetSelectedFace = useCallback((ratio: number) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "face" || !Number.isFinite(ratio) || ratio <= 0 || ratio >= 0.5) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) {
+      setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能内缩网格面。");
+      return;
+    }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) {
+      setInteractionNotice("当前只支持内缩 Sketch/SL 可编辑网格中的单个三角面；GLB 子网格暂不支持直接改写顶点。");
+      return;
+    }
+    const inset = insetMeshCoplanarRegion(selected.slMeshData, selection.faceIndex, ratio);
+    if (!inset) {
+      setInteractionNotice("无法内缩该面域：仅支持单一、简单、凸形边界的连续共面面域；凹形、多环或非流形网格会被拒绝。");
+      return;
+    }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
+      ? { ...object, slMeshData: { ...inset } }
+      : object));
+    setInteractionNotice(`已内缩连续共面面域（${inset.faceCount} 个三角面），比例 ${ratio.toFixed(3)}。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+
+  const handleDeleteSelectedFaceRegion = useCallback(() => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "face") return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) { setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能删除面域。"); return; }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData) { setInteractionNotice("当前仅支持对 Sketch/SL 可编辑网格开孔；GLB 子网格暂不支持直接改写。"); return; }
+    const result = deleteMeshCoplanarRegion(selected.slMeshData, selection.faceIndex);
+    if (!result) { setInteractionNotice("无法开孔：所选共面面域必须由周围非共面面完整包围，且边界为单一流形闭环；不支持开放边界、多环或非流形结构。"); return; }
+    commitPlacedObjects((previous) => previous.map((object) => object.instanceId === selected.instanceId ? { ...object, slMeshData: { ...result } } : object));
+    setInteractionNotice(`已删除连续共面面域（${result.faceCount} 个三角面），形成真实开口；可撤销恢复。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
   const handleUndo = useCallback(() => {
     const top = creatorHistoryRef.current.undoStack[creatorHistoryRef.current.undoStack.length - 1];
     if (!top) return;
@@ -3283,6 +3599,134 @@ export function ViewerRuntime({
     setInteractionNotice(`⛓️‍💥 已将 GLB 解散为 ${subs.length} 个独立物体`);
   }, [selectedObjectId, glbSubMeshesById]);
 
+  const handleCreateSketchPrism = useCallback(
+    (width: number, depth: number, height: number, centerX?: number, centerZ?: number, shape: "rectangle" | "circle" | "polygon" = "rectangle", polygonPoints?: SketchPoint2[], offsetDistance = 0) => {
+      const permissions = showroomStore.getState().permissions;
+      if (!showroomStore.getState().creatorModeActive || !permissions.allowCreateObjects) {
+        setInteractionNotice("🔒 Sketch 建模仅对有创建权限的 Creator 开放。");
+        return;
+      }
+      if (![width, depth, height].every((value) => Number.isFinite(value) && value >= 0.1 && value <= 256)) {
+        setInteractionNotice("尺寸必须在 0.1 至 256 米之间。");
+        return;
+      }
+      const x = centerX ?? avatarPosRef.current.x;
+      const z = centerZ ?? (avatarPosRef.current.z - 2.4);
+      const y = sampleGroundHeight(x, z);
+      const profileId = `sketch-${Date.now().toString(36)}`;
+      let profile = shape === "circle"
+        ? createCircleProfile(profileId, { x: 0, z: 0 }, width / 2, 64)
+        : shape === "polygon"
+          ? createPolygonProfile(profileId, (polygonPoints ?? []).map(point => ({ x: point.x - x, z: point.z - z })))
+          : createRectangleProfile(profileId, { x: -width / 2, z: -depth / 2 }, { x: width / 2, z: depth / 2 });
+      if (Math.abs(offsetDistance) > 1e-8) {
+        try {
+          profile = offsetSketchProfile(profile, offsetDistance);
+        } catch (error) {
+          setInteractionNotice(error instanceof Error ? error.message : "Offset 偏移失败。");
+          return;
+        }
+      }
+      const geometry = pushPullProfile(profile, height, 0);
+      const position = geometry.getAttribute("position");
+      const normal = geometry.getAttribute("normal");
+      const uv = geometry.getAttribute("uv");
+      const meshData = {
+        positions: Array.from(position.array as ArrayLike<number>),
+        ...(normal ? { normals: Array.from(normal.array as ArrayLike<number>) } : {}),
+        ...(uv ? { uvs: Array.from(uv.array as ArrayLike<number>) } : {}),
+        ...(geometry.index ? { indices: Array.from(geometry.index.array as ArrayLike<number>) } : {}),
+      };
+      geometry.dispose();
+      const maxDimension = Math.max(width, depth, height);
+      const objectScale = maxDimension > 2.5 || maxDimension < 0.25 ? maxDimension : 1;
+      const instanceId = `sketch-prism-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const newObject: PlacedWorldObject = {
+        instanceId,
+        favoriteId: "creator-sketch-prism",
+        name: `Sketch ${shape === "circle" ? "圆柱" : "实体"} ${width}×${depth}×${height}m`,
+        objectKind: "sl-prim",
+        slPrimShape: "box",
+        slMeshData: meshData,
+        accentHex: "#b8c7d9",
+        x, y, z,
+        rotationY: 0,
+        scale: objectScale,
+        scaleX: objectScale,
+        scaleY: objectScale,
+        scaleZ: objectScale,
+        walkable: true,
+        ownerId: trustedSession?.userId,
+        perms: { modify: true, copy: true, transfer: true },
+      };
+      commitPlacedObjects((previous) => [...previous, newObject]);
+      setSelectedObjectId(instanceId);
+      setMultiSelectedIds([instanceId]);
+      setSelectedLinkpartName(null);
+      setInteractionNotice(`▱ 已创建 Sketch ${shape === "circle" ? "圆柱" : "实体"}：${width} × ${depth} × ${height} 米，可继续编辑及撤销。`);
+    },
+    [commitPlacedObjects, sampleGroundHeight, trustedSession?.userId],
+  );
+
+  const handleSketchDrawComplete = useCallback(
+    (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => {
+      handleCreateSketchPrism(width, depth, sketchDrawHeight, centerX, centerZ, shape, undefined, sketchDrawOffset);
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
+  );
+  const handleSketchLineComplete = useCallback(
+    (start: SketchPoint2, end: SketchPoint2) => {
+      try {
+        const profile = createLineProfile(`sketch-line-${Date.now().toString(36)}`, start, end, 0.1);
+        const minX = Math.min(...profile.points.map(point => point.x));
+        const maxX = Math.max(...profile.points.map(point => point.x));
+        const minZ = Math.min(...profile.points.map(point => point.z));
+        const maxZ = Math.max(...profile.points.map(point => point.z));
+        handleCreateSketchPrism(maxX - minX, maxZ - minZ, sketchDrawHeight,
+          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", profile.points, sketchDrawOffset);
+      } catch (error) {
+        setInteractionNotice(error instanceof Error ? error.message : "直线轮廓无效。");
+      }
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
+  );
+  const handleSketchArcComplete = useCallback(
+    (start: SketchPoint2, through: SketchPoint2, end: SketchPoint2) => {
+      try {
+        const profile = createArcProfile(`sketch-arc-${Date.now().toString(36)}`, start, through, end, 0.1, 32);
+        const minX = Math.min(...profile.points.map(point => point.x));
+        const maxX = Math.max(...profile.points.map(point => point.x));
+        const minZ = Math.min(...profile.points.map(point => point.z));
+        const maxZ = Math.max(...profile.points.map(point => point.z));
+        handleCreateSketchPrism(maxX - minX, maxZ - minZ, sketchDrawHeight,
+          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", profile.points, sketchDrawOffset);
+        setInteractionNotice("⌒ 已创建三点圆弧墙体轮廓，可继续 Push/Pull 编辑。");
+      } catch (error) {
+        setInteractionNotice(error instanceof Error ? error.message : "圆弧轮廓无效。");
+      }
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
+  );
+  const handleSketchPolygonComplete = useCallback(
+    (points: SketchPoint2[]) => {
+      const minX = Math.min(...points.map(point => point.x));
+      const maxX = Math.max(...points.map(point => point.x));
+      const minZ = Math.min(...points.map(point => point.z));
+      const maxZ = Math.max(...points.map(point => point.z));
+      try {
+        handleCreateSketchPrism(maxX - minX, maxZ - minZ, sketchDrawHeight,
+          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", points, sketchDrawOffset);
+      } catch (error) {
+        setInteractionNotice(error instanceof Error ? error.message : "多边形轮廓无效。");
+      }
+      setSketchDrawActive(false);
+    },
+    [handleCreateSketchPrism, sketchDrawHeight, sketchDrawOffset],
+  );
+
   const handleCreateSlPrim = useCallback(
     (shape: SlPrimShape, targetPoint?: { x: number; y: number; z: number }) => {
       if (!showroomStore.getState().permissions.allowCreateObjects) {
@@ -3392,6 +3836,17 @@ export function ViewerRuntime({
     window.addEventListener("keydown", onLinkShortcut);
     return () => window.removeEventListener("keydown", onLinkShortcut);
   }, [buildFloaterOpen, objectEditMode, selectedObjectId, isGizmoDragging, multiSelectedIds, handleLinkObject, handleUnlinkAll]);
+
+  useEffect(() => {
+    if (!sketchDrawActive) return;
+    const onEsc = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setSketchDrawActive(false);
+      setInteractionNotice("已取消 Sketch 绘制。");
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [sketchDrawActive]);
 
   useEffect(() => {
     if (!primPlaceShape) return;
@@ -4281,6 +4736,16 @@ export function ViewerRuntime({
               shadow-bias={-0.0004}
             />
 
+            <CreatorSunGizmo
+              enabled={creatorModeActive && showroomPerms.allowEditEnvironment && envSettings.sunEnabled !== false && spaceTier !== "chatroom"}
+              position={sunPosition}
+              azimuth={envSettings.sunAzimuth}
+              elevation={envSettings.sunElevation}
+              onDragStart={handleSunDragStart}
+              onChange={handleSunDragChange}
+              onDragEnd={handleSunDragEnd}
+            />
+
             <Environment resolution={quality.preset === "low" ? 64 : quality.preset === "medium" ? 128 : 256}>
               <Lightformer
                 form="ring"
@@ -4629,6 +5094,13 @@ export function ViewerRuntime({
               selectedObjectId={selectedObjectId}
               multiSelectedIds={multiSelectedIds}
               selectedLinkpartName={selectedLinkpartName}
+              meshEditMode={meshEditMode}
+              onMeshTopologySelect={(selection) => {
+                setMeshTopologySelection(selection);
+                setSelectedObjectId(selection.objectId);
+                const detail = selection.mode === "vertex" ? `顶点 ${selection.vertexIndex}` : selection.mode === "edge" ? `边 ${selection.edgeVertexIndices?.join("–")}` : `三角面 ${selection.faceIndex}`;
+                setInteractionNotice(`已选择网格${detail}（${selection.meshName}）`);
+              }}
               interactionMode={objectEditMode}
               slGizmoMode={slGizmoMode}
               slGizmoSpace={slGizmoSpace}
@@ -4761,6 +5233,17 @@ export function ViewerRuntime({
                 }
               }}
             />
+            <SketchDrawingLayer
+              active={sketchDrawActive && creatorModeActive && showroomPerms.allowCreateObjects}
+              planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
+              shape={sketchDrawShape}
+              onComplete={handleSketchDrawComplete}
+              onLineComplete={handleSketchLineComplete}
+              onPolygonComplete={handleSketchPolygonComplete}
+              onArcComplete={handleSketchArcComplete}
+              onCancel={() => setSketchDrawActive(false)}
+              snapPoints={placedObjects.map((object) => ({ x: object.x, z: object.z }))}
+            />
 
             </group>
 
@@ -4773,7 +5256,7 @@ export function ViewerRuntime({
               scriptedShot={scriptedShot}
               flycamSpeed={flycamSpeed}
               flycamSmoothing={flycamSmoothing}
-              isSculpting={isSculpting || landEditMode || topDownBuildActive || isLiftingObject || isGizmoDragging}
+              isSculpting={isSculpting || landEditMode || topDownBuildActive || isLiftingObject || isGizmoDragging || sketchDrawActive}
               captureActive={capturePanelOpen}
               spawnPoint={resolvedSpawnPoint}
               teleportRequest={teleportRequest}
@@ -6495,6 +6978,8 @@ export function ViewerRuntime({
             importedAssets={importedGlbAssets}
             placedGlbObjects={placedObjects.filter((o) => o.objectKind === "custom-glb")}
             selectedObjectId={selectedObjectId}
+            onBakeSelectedObject={handleBakeSelectedObject}
+            onCancelBake={handleCancelLightmapBake}
             onImportGlbUrl={handleImportGlbUrl}
             onPlaceImportedAsset={handlePlaceImportedGlb}
             onRemoveImportedAsset={handleRemoveImportedGlb}
@@ -6929,6 +7414,26 @@ export function ViewerRuntime({
             onSurfaceSnap={handleSurfaceSnap}
             landImpactReport={sceneLandImpact}
             onCreateLightObject={handleCreateLightObject}
+            onCreateSketchPrism={creatorModeActive ? ((width, depth, height, offset) => handleCreateSketchPrism(width, depth, height, undefined, undefined, "rectangle", undefined, offset)) : undefined}
+            sketchDrawActive={sketchDrawActive}
+            sketchShape={sketchDrawShape}
+            onSketchShapeChange={creatorModeActive ? setSketchDrawShape : undefined}
+            onToggleSketchDraw={creatorModeActive ? () => setSketchDrawActive((active) => !active) : undefined}
+            onSketchHeightChange={creatorModeActive ? setSketchDrawHeight : undefined}
+            sketchOffset={sketchDrawOffset}
+            onSketchOffsetChange={creatorModeActive ? setSketchDrawOffset : undefined}
+            meshEditMode={meshEditMode}
+            onMeshEditModeChange={creatorModeActive ? (mode) => { setMeshEditMode(mode); setMeshTopologySelection(null); } : undefined}
+            selectedTopologyFaceIndex={meshTopologySelection?.mode === "face" ? meshTopologySelection.faceIndex : null}
+            selectedTopologyVertexIndex={meshTopologySelection?.mode === "vertex" ? meshTopologySelection.vertexIndex ?? null : null}
+            selectedTopologyEdgeIndices={meshTopologySelection?.mode === "edge" ? meshTopologySelection.edgeVertexIndices ?? null : null}
+            onMoveSelectedVertex={creatorModeActive ? handleMoveSelectedVertex : undefined}
+            onMoveSelectedEdge={creatorModeActive ? handleMoveSelectedEdge : undefined}
+            onBevelSelectedEdge={creatorModeActive ? handleBevelSelectedEdge : undefined}
+            onWeldSelectedMesh={creatorModeActive ? handleWeldSelectedMesh : undefined}
+            onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
+            onInsetSelectedFace={creatorModeActive ? handleInsetSelectedFace : undefined}
+            onDeleteSelectedFaceRegion={creatorModeActive ? handleDeleteSelectedFaceRegion : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
