@@ -751,7 +751,7 @@ export function SlDesktopShell({
         >
           <div className="sl-floater-header">
             <span>{t("Statistics Bar")}</span>
-            <button type="button" onClick={() => showroomStore.setStatsBarOpen(false)}>
+            <button type="button" data-imago-window-close onClick={() => showroomStore.setStatsBarOpen(false)}>
               ✕
             </button>
           </div>
@@ -803,7 +803,7 @@ export function SlDesktopShell({
         >
           <div className="sl-floater-header">
             <span>About Land — {worldTitle}</span>
-            <button type="button" onClick={() => showroomStore.setAboutLandOpen(false)}>
+            <button type="button" data-imago-window-close onClick={() => showroomStore.setAboutLandOpen(false)}>
               ✕
             </button>
           </div>
@@ -871,7 +871,7 @@ export function SlDesktopShell({
         <aside className="sl-floater sl-quickprefs" data-imago-window="sl-quickprefs" aria-label={t("Imago Quick Preferences")}>
           <div className="sl-floater-header">
             <span>{t("🔥 Quick Preferences")}</span>
-            <button type="button" onClick={() => showroomStore.setQuickPrefsOpen(false)}>
+            <button type="button" data-imago-window-close onClick={() => showroomStore.setQuickPrefsOpen(false)}>
               ✕
             </button>
           </div>
@@ -1053,7 +1053,7 @@ export function SlDesktopShell({
         <aside className="sl-floater sl-creator-hud" data-imago-window="sl-creator-hud" aria-label={t("Creator Texture HUD")}>
           <div className="sl-floater-header">
             <span>HUD · {activeCreatorHud.title}</span>
-            <button type="button" onClick={() => showroomStore.setActiveCreatorHud(null)}>
+            <button type="button" data-imago-window-close onClick={() => showroomStore.setActiveCreatorHud(null)}>
               ✕
             </button>
           </div>

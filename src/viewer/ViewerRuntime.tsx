@@ -6252,7 +6252,7 @@ export function ViewerRuntime({
                 boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
               }}
             >
-              <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "-12px -12px 8px", padding: "10px 12px 8px", background: "rgba(15, 23, 42, 0.98)", borderBottom: "1px solid rgba(148, 163, 184, 0.22)" }}>
+              <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "-12px -12px 8px", padding: "10px 12px 8px", background: "var(--imago-window-header-bg)", borderBottom: "1px solid rgba(148, 163, 184, 0.22)" }}>
                 <strong>{t("🚀 创作者发布闭环检核")}</strong>
                 <button type="button" className="filter" onClick={() => setPublishModalOpen(false)}>✕</button>
               </div>

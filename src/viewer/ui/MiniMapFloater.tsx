@@ -133,7 +133,7 @@ export function MiniMapFloater({
         boxShadow: "0 10px 28px rgba(0,0,0,0.45)",
       }}
     >
-      <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "-8px -8px 6px", padding: "6px 8px", background: "rgba(17, 23, 34, 0.98)", borderBottom: "none", fontSize: 11 }}>
+      <div data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "-8px -8px 6px", padding: "6px 8px", background: "var(--imago-window-header-bg)", borderBottom: "none", fontSize: 11 }}>
         <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>
           {t("Mini-Map")} · {spaceLabel}
         </strong>
@@ -159,6 +159,7 @@ export function MiniMapFloater({
           <button
             type="button"
             className="filter"
+            data-imago-window-close
             style={{ padding: "1px 5px", fontSize: 10 }}
             onClick={onClose}
             aria-label={t("Close Mini-Map")}
