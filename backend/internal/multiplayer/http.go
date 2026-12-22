@@ -31,6 +31,8 @@ var uuidPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]
 
 type Handler struct {
 	DB *pgxpool.Pool
+	syncLimiter *tokenBucket
+	chatLimiter *tokenBucket
 	cleanupMu sync.Mutex
 	lastCleanup time.Time
 	streamSlots chan struct{}
@@ -80,6 +82,8 @@ type chatInput struct {
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// Bound open SSE connections per API process; edge-level per-IP limits are still required.
 	h.streamSlots = make(chan struct{}, 256)
+	h.syncLimiter = newTokenBucket(400, 800)
+	h.chatLimiter = newTokenBucket(20, 40)
 	mux.HandleFunc("GET /api/v1/rooms/{room}/stream", h.stream)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/sync", h.sync)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/messages", h.postMessage)
@@ -88,6 +92,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 	room, ok := roomName(w, r)
 	if !ok { return }
+	if !h.syncLimiter.allow(time.Now()) { w.Header().Set("Retry-After", "1"); writeError(w, http.StatusTooManyRequests, "room sync capacity exceeded"); return }
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	var in syncInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil { writeError(w, 400, "invalid sync payload"); return }
@@ -212,6 +217,7 @@ func (h *Handler) loadSnapshot(r *http.Request, room string) (snapshot, error) {
 func (h *Handler) postMessage(w http.ResponseWriter, r *http.Request) {
 	room, ok := roomName(w, r)
 	if !ok { return }
+	if !h.chatLimiter.allow(time.Now()) { w.Header().Set("Retry-After", "1"); writeError(w, http.StatusTooManyRequests, "room chat capacity exceeded"); return }
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	var in chatInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil { writeError(w,400,"invalid chat payload"); return }
