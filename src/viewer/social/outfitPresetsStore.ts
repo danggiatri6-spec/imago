@@ -11,6 +11,8 @@ export interface SavedOutfitPreset {
   makehumanIds: string[];
   /** Small JPEG preview captured from the live avatar viewport. */
   thumbnailDataUrl?: string;
+  /** Authenticated cloud screenshot endpoint for a persisted outfit. */
+  thumbnailUrl?: string;
 }
 
 export interface OutfitCompatibilityReport {
