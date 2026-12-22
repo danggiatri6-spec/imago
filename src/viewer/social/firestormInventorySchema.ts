@@ -335,12 +335,53 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     cloudFolderIdToNodeId.set(cf.id, nodeId);
   }
 
+  // Classify received product folders from their recursive contents, then keep
+  // the original package folder and its nested hierarchy intact under the
+  // appropriate SL system category. Existing custom-folder parent links win
+  // when the parent is another custom folder.
+  const folderById = new Map(cloudFolders.map((folder) => [folder.id, folder]));
+  const childrenByParent = new Map<string, InventoryFolderRecord[]>();
+  for (const folder of customCloudFolders) {
+    const parent = folder.parentId ?? "";
+    const children = childrenByParent.get(parent) ?? [];
+    children.push(folder);
+    childrenByParent.set(parent, children);
+  }
+  const itemsByFolder = new Map<string, UnifiedInventoryRecord[]>();
+  for (const item of cloudItems) {
+    if (!item.folderId) continue;
+    const items = itemsByFolder.get(item.folderId) ?? [];
+    items.push(item);
+    itemsByFolder.set(item.folderId, items);
+  }
+  const folderContents = (folderId: string, seen = new Set<string>()): ReceivedProductFolderContents => {
+    if (seen.has(folderId)) return {};
+    seen.add(folderId);
+    const childFolders = childrenByParent.get(folderId) ?? [];
+    return {
+      items: (itemsByFolder.get(folderId) ?? []).map((item) => ({
+        kind: item.assetType === "shape" || item.assetType === "skin"
+          ? item.assetType
+          : item.assetType === "inrealm-decor" ? "object"
+            : item.category ?? item.assetType,
+        assetType: item.assetType,
+        category: item.category,
+      })),
+      children: childFolders.map((child) => folderContents(child.id, new Set(seen))),
+    };
+  };
+
   for (const cf of customCloudFolders) {
     const nodeId = cloudFolderIdToNodeId.get(cf.id);
     if (!nodeId) continue;
     const node = nodeMap.get(nodeId)!;
-    const parentNodeId = cf.parentId ? cloudFolderIdToNodeId.get(cf.parentId) ?? root.id : root.id;
-    const parentNode = nodeMap.get(parentNodeId) ?? root;
+    const cloudParent = cf.parentId ? folderById.get(cf.parentId) : undefined;
+    const mappedParentSystem = cloudParent?.isSystem ? mapCloudFolderKeyToSystem(cloudParent.folderKey) : null;
+    const classifiedSystem = classifyReceivedProductFolder(folderContents(cf.id));
+    const parentNodeId = cf.parentId
+      ? cloudFolderIdToNodeId.get(cf.parentId) ?? root.id
+      : `fs-sys-${classifiedSystem}`;
+    const parentNode = nodeMap.get(parentNodeId) ?? (mappedParentSystem ? systemNodes.get(mappedParentSystem) : null) ?? root;
     node.parentId = parentNode.id;
     parentNode.children.push(node);
   }
