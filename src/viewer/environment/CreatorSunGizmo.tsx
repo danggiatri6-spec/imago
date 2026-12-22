@@ -1,5 +1,5 @@
 import { Html } from "@react-three/drei";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 
 export interface CreatorSunGizmoProps {
@@ -16,6 +16,7 @@ interface ActiveSunDrag {
   pointerId: number;
   clientX: number;
   clientY: number;
+  pointerTarget: EventTarget & { releasePointerCapture?: (pointerId: number) => void };
 }
 
 /**
@@ -33,6 +34,30 @@ export function CreatorSunGizmo({
 }: CreatorSunGizmoProps) {
   const dragRef = useRef<ActiveSunDrag | null>(null);
 
+  useEffect(() => {
+    const cancelActiveDrag = () => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      try {
+        drag.pointerTarget.releasePointerCapture?.(drag.pointerId);
+      } catch {
+        // The browser may already have released capture during focus loss.
+      }
+      onDragEnd();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") cancelActiveDrag();
+    };
+    window.addEventListener("blur", cancelActiveDrag);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    if (!enabled) cancelActiveDrag();
+    return () => {
+      window.removeEventListener("blur", cancelActiveDrag);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [enabled, onDragEnd]);
+
   const handlePointerDown = (event: ThreeEvent<PointerEvent>) => {
     if (!enabled || event.button !== 0) return;
     event.stopPropagation();
@@ -42,6 +67,7 @@ export function CreatorSunGizmo({
       pointerId: event.pointerId,
       clientX: event.clientX,
       clientY: event.clientY,
+      pointerTarget,
     };
     onDragStart();
   };
