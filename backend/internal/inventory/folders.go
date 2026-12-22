@@ -30,6 +30,7 @@ var defaultSystemFolders = []systemFolder{
     {"clothing", "Clothing", "", 20},
     {"objects", "Objects", "", 30},
     {"animations", "Animations", "", 40},
+    {"gestures", "Gestures", "", 45},
     {"sounds", "Sounds", "", 50},
     {"scripts", "Scripts", "", 60},
     {"notecards", "Notecards", "", 70},
