@@ -3402,7 +3402,7 @@ export function ViewerRuntime({
         const maxZ = Math.max(...profile.points.map(point => point.z));
         handleCreateSketchPrism(
           maxX - minX, maxZ - minZ, sketchDrawHeight,
-          (minX + maxX) / 2, (minZ + minZ) / 2, "polygon", profile.points, sketchDrawOffset,
+          (minX + maxX) / 2, (minZ + maxZ) / 2, "polygon", profile.points, sketchDrawOffset,
         );
         setInteractionNotice("⌒ 已创建三点圆弧墙体轮廓，可继续 Push/Pull 编辑。");
       } catch (error) {
