@@ -4,6 +4,7 @@ import {
   collectPlacedObjectSnapEdges,
   collectPlacedObjectSnapVertices,
   createCircleProfile,
+  createArcProfile,
   createLineProfile,
   createPolygonProfile,
   offsetSketchProfile,
@@ -32,6 +33,21 @@ describe("sketchModelingCore", () => {
     const profile = createCircleProfile("column", { x: 1, z: 2 }, 2, 12);
     expect(profile.points).toHaveLength(12);
     expect(profile.points[0]!.x).toBeCloseTo(3);
+  });
+
+  it("creates a valid constant-width arc profile through three points", () => {
+    const profile = createArcProfile("arc-wall", { x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }, 0.2, 16);
+    expect(profile.points).toHaveLength(34);
+    expect(validateSketchProfile(profile.points).valid).toBe(true);
+    const xs = profile.points.map(point => point.x);
+    const zs = profile.points.map(point => point.z);
+    expect(Math.max(...zs)).toBeGreaterThan(0.9);
+    expect(Math.min(...xs)).toBeLessThan(-0.9);
+  });
+
+  it("rejects collinear and zero-thickness arcs", () => {
+    expect(() => createArcProfile("bad", { x: 0, z: 0 }, { x: 1, z: 0 }, { x: 2, z: 0 })).toThrow();
+    expect(() => createArcProfile("bad", { x: 1, z: 0 }, { x: 0, z: 1 }, { x: -1, z: 0 }, 0)).toThrow();
   });
 
   it("rejects self-intersecting and degenerate profiles", () => {
