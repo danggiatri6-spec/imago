@@ -8289,6 +8289,8 @@ export function ViewerRuntime({
               });
             }}
             spaceLabel={spaceTier === "chatroom" ? "🏠 我的房间" : spaceTier === "room" ? "🏠 Room" : spaceTier === "town" ? "🏙️ Town" : "🏝️ Private Land"}
+            roomName={title}
+            selfDisplayName={trustedSession?.displayName ?? "访客"}
             onClose={() => setChatPanelOpen(false)}
             chatTargets={[
               { id: "mary_uuid", name: "玛丽", kind: "avatar" },
