@@ -75,7 +75,7 @@ export function generateNonOverlappingTriangleLightmapUVs(
 /** Validates that UV2 exists, matches the triangle-list vertex count, and stays in [0,1]. */
 export function validateTriangleLightmapUVs(geometry: THREE.BufferGeometry): boolean {
   const position = geometry.getAttribute("position");
-  const uv2 = geometry.getAttribute("uv2");
+  const uv2 = geometry.getAttribute("uv1") ?? geometry.getAttribute("uv2");
   if (!position || !uv2 || position.count !== uv2.count || position.count % 3 !== 0) return false;
   for (let i = 0; i < uv2.count; i += 1) {
     const u = uv2.getX(i);
@@ -113,9 +113,9 @@ export function bakeDirectionalLightmap(
 ): THREE.DataTexture {
   const geometry = mesh.geometry;
   const position = geometry.getAttribute("position");
-  const uv2 = geometry.getAttribute("uv2");
+  const uv2 = geometry.getAttribute("uv1") ?? geometry.getAttribute("uv2");
   if (!position || !uv2 || position.count !== uv2.count || position.count % 3 !== 0) {
-    throw new Error("Lightmap baking requires de-indexed triangle geometry with matching uv2.");
+    throw new Error("Lightmap baking requires de-indexed triangle geometry with matching uv1/uv2.");
   }
   if (!validateTriangleLightmapUVs(geometry)) {
     throw new Error("Lightmap baking requires valid uv2 coordinates.");
