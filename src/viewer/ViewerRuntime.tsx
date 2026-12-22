@@ -1362,6 +1362,7 @@ export function ViewerRuntime({
   );
   const [sleepMode, setSleepMode] = useState(false);
   const [vrmUrl, setVrmUrl] = useState<string | null>(defaultVrmUrl);
+  const [activeAvatarAssetId, setActiveAvatarAssetId] = useState<string | null>(null);
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>(initialPrefs?.outfitTheme ?? "original");
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
   const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(() => {
@@ -2372,6 +2373,7 @@ export function ViewerRuntime({
   }, []);
 
   const handleSelectVrmUrl = useCallback((url: string) => {
+    setActiveAvatarAssetId(null);
     const maxVariant = parseRuthMaxVariantFromUri(url);
     if (maxVariant) {
       if (blobUrlRef.current) {
@@ -2415,6 +2417,7 @@ export function ViewerRuntime({
       const nextUrl = URL.createObjectURL(blob);
       if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = nextUrl;
+      setActiveAvatarAssetId(assetId);
       showroomStore.setActiveRig("sl-bento");
       setVrmUrl(nextUrl);
       setVrmMeta(null);
@@ -2433,6 +2436,7 @@ export function ViewerRuntime({
       blobUrlRef.current = null;
     }
     setVrmUrl(null);
+    setActiveAvatarAssetId(null);
     setVrmMeta(null);
     setVrmError(null);
   }, []);
@@ -8375,6 +8379,7 @@ export function ViewerRuntime({
             favorites={favorites}
             placedObjects={placedObjects}
             activeVrmUrl={vrmUrl}
+            activeAvatarAssetId={activeAvatarAssetId}
             activeOutfitTheme={outfitTheme}
             baseOutfitEquipped={baseOutfitEquipped}
             equippedAccessories={accessories}
@@ -8386,13 +8391,35 @@ export function ViewerRuntime({
             onChangeOutfitTheme={setOutfitTheme}
             onToggleNativeWearable={handleToggleNativeWearable}
             onUnequipAll={handleUnequipAll}
-            onApplyOutfitPreset={(preset) => {
-              setVrmUrl(preset.vrmUrl);
-              setBaseOutfitEquipped(preset.baseOutfitEquipped);
-              setOutfitTheme(preset.outfitTheme);
-              setAccessories(preset.accessories);
-              setEquippedMakehumanIds(preset.makehumanIds);
-              setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
+            onApplyOutfitPreset={async (preset) => {
+              try {
+                if (preset.avatarAssetId) {
+                  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+                  const response = await fetch(`${apiBase}/api/avatar-assets/${preset.avatarAssetId}/file`, { credentials: "include" });
+                  if (!response.ok) throw new Error("无法读取穿搭所引用的平台 Avatar。");
+                  const blob = await response.blob();
+                  const nextUrl = URL.createObjectURL(blob);
+                  if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+                  blobUrlRef.current = nextUrl;
+                  setVrmUrl(nextUrl);
+                  setActiveAvatarAssetId(preset.avatarAssetId);
+                  showroomStore.setActiveRig("sl-bento");
+                } else {
+                  if (blobUrlRef.current) {
+                    URL.revokeObjectURL(blobUrlRef.current);
+                    blobUrlRef.current = null;
+                  }
+                  setVrmUrl(preset.vrmUrl);
+                  setActiveAvatarAssetId(null);
+                }
+                setBaseOutfitEquipped(preset.baseOutfitEquipped);
+                setOutfitTheme(preset.outfitTheme);
+                setAccessories(preset.accessories);
+                setEquippedMakehumanIds(preset.makehumanIds);
+                setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
+              } catch (error) {
+                setInteractionNotice(error instanceof Error ? `穿搭加载失败：${error.message}` : "穿搭加载失败。");
+              }
             }}
             onApplyBody={handleApplyFavoriteBody}
             onApplyClothing={handleApplyFavoriteClothing}
