@@ -68,7 +68,11 @@ import {
   type ShowroomBooth,
 } from "./store/useShowroomStore";
 import { SlDesktopShell } from "./ui/SlDesktopShell";
+import { getExplorerActionIds } from "./ui/slMenuSchema";
 import type { PieActionId, SlActionId } from "./ui/slMenuSchema";
+
+// Signed-out Explorers may only trigger browsing actions, whatever the caller is.
+const EXPLORER_ACTION_IDS = getExplorerActionIds();
 import {
   buildObjectLslDialog,
   DEFAULT_AVSITTER_POSES,
@@ -5270,6 +5274,7 @@ export function ViewerRuntime({
           })() : (
             <SlDesktopShell
               onGoHome={onGoHome}
+              isSignedIn={isSignedIn}
               landOwnerModeAvailable={isCurrentSceneOwner}
               landOwnerModeActive={landOwnerCreatorModeActive}
               mobileInputRef={mobileInputRef}
@@ -5915,6 +5920,10 @@ export function ViewerRuntime({
               }}}
               onDispatchMenuAction={(actionId: SlActionId) => {
                 const perms = showroomStore.getState().permissions;
+                if (!isSignedIn && !EXPLORER_ACTION_IDS.has(actionId)) {
+                  setInteractionNotice("🔒 该功能需要登录账号，请在首页登录后重试");
+                  return;
+                }
                 switch (actionId) {
                   case "me.profile":
                     setSelfProfileOpen(true);

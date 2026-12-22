@@ -658,6 +658,61 @@ export function isMenuItemEnabled(
   return getMenuItemDisabledReason(item, role, landOwnerModeAvailable) === null;
 }
 
+/** Top-level menus a signed-out Explorer keeps: browsing, social, view and help only. */
+export const EXPLORER_TOP_MENU_IDS: readonly string[] = ["avatar", "comm", "world", "view", "help"];
+
+/** Creator / land-owner entries are hidden (not merely locked) for signed-out visitors. */
+export function isExplorerVisibleItem(item: SlMenuItemNode): boolean {
+  if (item.creatorOnly) return false;
+  if (item.actionId) {
+    const entry = SL_ACTION_REGISTRY[item.actionId];
+    if (entry && entry.permission !== "any") return false;
+  }
+  return true;
+}
+
+function filterExplorerNodes(nodes: readonly SlMenuItemNode[]): SlMenuItemNode[] {
+  const result: SlMenuItemNode[] = [];
+  for (const node of nodes) {
+    if (!isExplorerVisibleItem(node)) continue;
+    if (node.children?.length) {
+      const children = filterExplorerNodes(node.children);
+      if (children.length === 0) continue;
+      result.push({ ...node, children });
+    } else {
+      result.push({ ...node });
+    }
+  }
+  // A trailing divider would render as a dangling separator after filtering.
+  const last = result[result.length - 1];
+  if (last?.dividerAfter) result[result.length - 1] = { ...last, dividerAfter: false };
+  return result;
+}
+
+/**
+ * Menu tree for a signed-out Explorer. Creation, inventory and InRealm scene
+ * menus are removed entirely instead of being shown with a lock badge.
+ */
+export function getExplorerMenuTree(tree: readonly SlMenuItemNode[] = SL_TOP_MENU_TREE): SlMenuItemNode[] {
+  return tree
+    .filter((top) => EXPLORER_TOP_MENU_IDS.includes(top.id))
+    .map((top) => (top.children?.length ? { ...top, children: filterExplorerNodes(top.children) } : { ...top }))
+    .filter((top) => !top.children || top.children.length > 0);
+}
+
+/** Action ids still reachable from the Explorer menu tree (used to gate shortcuts). */
+export function getExplorerActionIds(tree: readonly SlMenuItemNode[] = SL_TOP_MENU_TREE): Set<SlActionId> {
+  const ids = new Set<SlActionId>();
+  const walk = (nodes: readonly SlMenuItemNode[]) => {
+    for (const node of nodes) {
+      if (node.actionId) ids.add(node.actionId);
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(getExplorerMenuTree(tree));
+  return ids;
+}
+
 /**
  * Firestorm-compatible top-level menu order, checked against the official
  * FirestormViewer/phoenix-firestorm menu_viewer.xml (master).
@@ -981,6 +1036,27 @@ export function getPieSectors(targetType: PieTargetType, state: PieMenuState = {
     sector("buyPass", "Buy Pass"), sector("terraform", "Edit Terrain", undefined, true),
     sector("buyLand", "Buy This Land"),
   ];
+}
+
+/**
+ * Pie sectors for a signed-out Explorer: creator-only slots become blank
+ * separators so the fixed eight-position layout is preserved without offering
+ * creation commands.
+ */
+export function getExplorerPieSectors(
+  targetType: PieTargetType,
+  state: PieMenuState = {},
+  path: readonly PieActionId[] = [],
+): PieSectorSpec[] {
+  const sectors = path.length ? getPieSubmenuSectors(targetType, path) : getPieSectors(targetType, state);
+  return sectors.map((item) => {
+    if (item.creatorOnly) return { id: item.id, label: "", separator: true };
+    if (item.children?.length) {
+      const children = getExplorerPieSectors(targetType, state, [...path, item.id]);
+      return { ...item, children };
+    }
+    return item;
+  });
 }
 
 export function getPieMoreSectors(targetType: PieTargetType): PieSectorSpec[] {
