@@ -19,10 +19,8 @@ export type FirestormSystemFolderKey =
   | "clothing"
   | "currentoutfit"
   | "favorites"
-  | "gestures"
   | "landmarks"
   | "lostandfound"
-  | "materials"
   | "myoutfits"
   | "notecards"
   | "objects"
@@ -53,10 +51,8 @@ export const FIRESTORM_SYSTEM_FOLDERS: readonly FirestormSystemFolderSpec[] = [
   { key: "clothing", label: "Clothing", labelZh: "服装", icon: "👕", sortOrder: 40 },
   { key: "currentoutfit", label: "Current Outfit", labelZh: "当前穿搭", icon: "✨", sortOrder: 50 },
   { key: "favorites", label: "Favorites", labelZh: "收藏夹", icon: "★", sortOrder: 60 },
-  { key: "gestures", label: "Gestures", labelZh: "手势", icon: "🙌", sortOrder: 70 },
   { key: "landmarks", label: "Landmarks", labelZh: "地标", icon: "📍", sortOrder: 80 },
   { key: "lostandfound", label: "Lost And Found", labelZh: "失物招领", icon: "📦", sortOrder: 90 },
-  { key: "materials", label: "Materials", labelZh: "材质", icon: "🧱", sortOrder: 100 },
   { key: "myoutfits", label: "My Outfits", labelZh: "我的套装", icon: "👗", sortOrder: 110 },
   { key: "notecards", label: "Notecards", labelZh: "记事卡", icon: "📝", sortOrder: 120 },
   { key: "objects", label: "Objects", labelZh: "物体", icon: "🧊", sortOrder: 130 },
@@ -138,13 +134,15 @@ export function mapCloudFolderKeyToSystem(folderKey?: string): FirestormSystemFo
     case "textures":
       return "textures";
     case "materials":
-      return "materials";
+    case "material":
+      return "textures";
     case "animations":
       return "animations";
     case "sounds":
       return "sounds";
     case "gestures":
-      return "gestures";
+    case "gesture":
+      return "animations";
     case "snapshots":
     case "photo-album":
       return "snapshots";
@@ -178,10 +176,10 @@ export function mapCloudAssetTypeToSystemFolder(item: UnifiedInventoryRecord): F
     case "object": return "objects";
     case "landmark": return "landmarks";
     case "texture": return "textures";
-    case "material": return "materials";
+    case "material": return "textures";
     case "animation": return "animations";
     case "sound": return "sounds";
-    case "gesture": return "gestures";
+    case "gesture": return "animations";
     case "snapshot": return "snapshots";
     default:
       return "lostandfound";
@@ -196,7 +194,7 @@ export function mapCloudAssetTypeToSystemFolder(item: UnifiedInventoryRecord): F
  */
 export type ReceivedProductAssetKind =
   | "shape" | "skin" | "clothing" | "object" | "landmark" | "texture"
-  | "script" | "notecard" | "material" | "unknown";
+  | "script" | "notecard" | "material" | "animation" | "gesture" | "unknown";
 
 export interface ReceivedProductFolderContents {
   items?: Array<{ kind?: ReceivedProductAssetKind; assetType?: string; category?: string }>;
@@ -225,8 +223,8 @@ export function classifyReceivedProductFolder(
   if (has("clothing", "wearable", "wearables", "shirt", "pants", "shoe", "shoes", "hair")) return "clothing";
   if (has("object", "objects", "inrealm-decor", "decor", "prim", "mesh")) return "objects";
   if (has("landmark", "landmarks")) return "landmarks";
-  if (has("texture", "textures", "image")) return "textures";
-  if (has("material", "materials")) return "materials";
+  if (has("texture", "textures", "image", "material", "materials")) return "textures";
+  if (has("animation", "animations", "gesture", "gestures")) return "animations";
   if (has("script", "object-script")) return "scripts";
   if (has("notecard", "object-notecard")) return "notecards";
   return "inbox";
