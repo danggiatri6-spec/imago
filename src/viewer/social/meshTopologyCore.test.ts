@@ -4,7 +4,8 @@ import {
   findNearestTriangleEdge,
   findNearestTriangleVertex,
   getMeshTriangleTopology,
-  extrudeMeshTriangle,\n  moveMeshVertex,
+  extrudeMeshTriangle,
+  moveMeshVertex,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
