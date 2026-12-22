@@ -42,6 +42,7 @@ export interface FavoritesAndSearchPanelProps {
   favorites: FavoriteItem[];
   placedObjects: PlacedWorldObject[];
   activeVrmUrl: string | null;
+  activeAvatarAssetId?: string | null;
   activeOutfitTheme: OutfitThemeId;
   baseOutfitEquipped: boolean;
   equippedAccessories: AvatarAccessoryId[];
@@ -89,6 +90,7 @@ export function FavoritesAndSearchPanel({
   favorites,
   placedObjects,
   activeVrmUrl,
+  activeAvatarAssetId,
   activeOutfitTheme,
   baseOutfitEquipped,
   equippedAccessories,
@@ -258,6 +260,7 @@ export function FavoritesAndSearchPanel({
             <UnifiedInventoryTreePanel
               favorites={favorites}
               activeVrmUrl={activeVrmUrl}
+              activeAvatarAssetId={activeAvatarAssetId}
               baseOutfitEquipped={baseOutfitEquipped}
               activeOutfitTheme={activeOutfitTheme}
               equippedAccessories={equippedAccessories}
