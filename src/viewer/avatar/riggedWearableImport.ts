@@ -82,7 +82,7 @@ function profileForNames(names: string[]): WearableRigProfile {
   if (vrmHits >= 4) return "vrm-humanoid";
   if (mixamoHits >= 2) return "mixamo";
   if (mhHits >= 4) return "makehuman";
-  return recognized >= 4 ? "unknown" : "unknown";
+  return "unknown";
 }
 
 function disposeScene(scene: THREE.Object3D): void {
@@ -107,8 +107,9 @@ export function analyzeWearableBoneNames(
       canonical.add(id);
     }
   }
-  const mappedWeighted = weightedBoneNames.filter((name) => canonicalForBone(name) !== null);
-  const missing = weightedBoneNames.filter((name) => canonicalForBone(name) === null);
+  const isMapped = (name: string) => canonicalForBone(name) !== null || isSlBentoBoneName(name);
+  const mappedWeighted = weightedBoneNames.filter(isMapped);
+  const missing = weightedBoneNames.filter((name) => !isMapped(name));
   const profile = profileForNames(boneNames);
   const coverage = weightedBoneNames.length ? mappedWeighted.length / weightedBoneNames.length : 0;
   const match: WearableRigMatch = boneNames.length === 0
