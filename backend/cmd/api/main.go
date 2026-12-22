@@ -88,6 +88,13 @@ func main() {
 	viewerSecret := strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))
 	requireSLNonce := !strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_INREALM_REQUIRE_SL_NONCE")), "false")
 	allowUnverifiedSLHeaders := strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true")
+	allowed, warn := slHeaderPolicy(allowUnverifiedSLHeaders, strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true"))
+	if warn != "" {
+		if !allowed {
+			log.Fatal(warn)
+		}
+		log.Printf("WARN: %s", warn)
+	}
 	nonceStore := slauth.DBNonceStore{DB: db}
 	inrealmPreviewHandler := &inrealmpreview.Handler{
 		DB:                        db,
@@ -176,6 +183,20 @@ func corsMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// slHeaderPolicy decides whether the development-only escape hatch that skips
+// InRealm SL Viewer signature verification may be used. Hosted deployments
+// (Render sets RENDER=true) are refused outright; everywhere else the caller
+// gets a message to log as a warning.
+func slHeaderPolicy(allowUnverified, hosted bool) (allowed bool, warning string) {
+	if !allowUnverified {
+		return true, ""
+	}
+	if hosted {
+		return false, "IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true is refused on hosted deployments (RENDER=true); configure IMAGO_INREALM_VIEWER_SECRET instead"
+	}
+	return true, "IMAGO_ALLOW_UNVERIFIED_SL_HEADERS=true disables InRealm SL Viewer signature verification; development use only"
 }
 
 func envInt(key string, fallback int) int {

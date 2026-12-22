@@ -3,8 +3,24 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+func TestSLHeaderPolicy(t *testing.T) {
+	if ok, warn := slHeaderPolicy(false, false); !ok || warn != "" {
+		t.Fatalf("disabled escape hatch should be silent: ok=%v warn=%q", ok, warn)
+	}
+	if ok, warn := slHeaderPolicy(false, true); !ok || warn != "" {
+		t.Fatalf("disabled escape hatch should be silent on hosted: ok=%v warn=%q", ok, warn)
+	}
+	if ok, warn := slHeaderPolicy(true, true); ok || warn == "" || !strings.Contains(warn, "refused on hosted") {
+		t.Fatalf("hosted deployment must refuse unverified SL headers: ok=%v warn=%q", ok, warn)
+	}
+	if ok, warn := slHeaderPolicy(true, false); !ok || !strings.Contains(warn, "development use only") {
+		t.Fatalf("local escape hatch must warn: ok=%v warn=%q", ok, warn)
+	}
+}
 
 func TestCORSMiddlewareAllowsConfiguredCredentialedOrigin(t *testing.T) {
 	called := false

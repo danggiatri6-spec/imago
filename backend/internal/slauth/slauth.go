@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -78,7 +79,7 @@ type DBNonceStore struct {
 	DB *pgxpool.Pool
 }
 
-var noncePruneCounter uint64
+var noncePruneCounter atomic.Uint64
 
 // Consume inserts the hashed nonce; a conflict means it was already used.
 func (s DBNonceStore) Consume(ctx context.Context, avatarUUID, nonce string, ttl time.Duration) (bool, error) {
@@ -95,8 +96,7 @@ func (s DBNonceStore) Consume(ctx context.Context, avatarUUID, nonce string, ttl
 		return false, err
 	}
 	// Opportunistic pruning: roughly every 500th request.
-	noncePruneCounter++
-	if noncePruneCounter%500 == 0 {
+	if noncePruneCounter.Add(1)%500 == 0 {
 		_, _ = s.DB.Exec(ctx, `DELETE FROM imago_inrealm_sl_nonces WHERE expires_at < now()`)
 	}
 	return tag.RowsAffected() == 1, nil
