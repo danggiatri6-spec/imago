@@ -90,6 +90,16 @@ describe("sketchModelingCore", () => {
     }
   });
 
+  it("push/pulls a circle profile into a cylindrical mesh", () => {
+    geometry = pushPullProfile(createCircleProfile("cylinder", { x: 0, z: 0 }, 2, 64), 3, 0);
+    expect(geometry.boundingBox?.min.x).toBeCloseTo(-2);
+    expect(geometry.boundingBox?.max.x).toBeCloseTo(2);
+    expect(geometry.boundingBox?.min.z).toBeCloseTo(-2);
+    expect(geometry.boundingBox?.max.z).toBeCloseTo(2);
+    expect(geometry.boundingBox?.max.y).toBe(3);
+    expect(geometry.getAttribute("position").count).toBeGreaterThan(300);
+  });
+
   it("uses wall-local UVs for side faces", () => {
     geometry = pushPullProfile(createRectangleProfile("uv-check", { x: 0, z: 0 }, { x: 4, z: 3 }), 2, 0);
     const uv = geometry.getAttribute("uv");
