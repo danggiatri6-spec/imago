@@ -26,6 +26,7 @@ const maxSkinPackageBytes = 22 << 20
 
 type Handler struct {
 	DB *pgxpool.Pool
+	SuperAdminEmails []string
 	// Objects is the shared S3/R2 client (see internal/storage).
 	Objects *storage.Client
 }
@@ -128,7 +129,7 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 	if !ok { skinError(w,401,"authentication required"); return }
 	var data []byte
 	var storageKey string
-	err:=h.DB.QueryRow(r.Context(),`SELECT COALESCE(storage_key,''),package_bytes FROM imago_skins WHERE id=$1 AND owner_user_id=$2 AND deleted_at IS NULL`,r.PathValue("id"),u.ID).Scan(&storageKey,&data)
+	err:=h.DB.QueryRow(r.Context(),`SELECT COALESCE(storage_key,''),package_bytes FROM imago_skins WHERE id=$1 AND (owner_user_id=$2 OR owner_user_id=(SELECT id FROM imago_users WHERE lower(email)=ANY($3::text[]) AND account_role='admin' ORDER BY created_at LIMIT 1)) AND deleted_at IS NULL`,r.PathValue("id"),u.ID,h.SuperAdminEmails).Scan(&storageKey,&data)
 	if errors.Is(err,pgx.ErrNoRows) { skinError(w,404,"Skin not found"); return }
 	if err!=nil { skinError(w,500,"could not load Skin package"); return }
 	if storageKey != "" {
