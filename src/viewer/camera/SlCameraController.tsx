@@ -93,6 +93,7 @@ export interface SlCameraControllerProps {
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
   onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
   onVrmStateChange?: (state: AssetLoadState, error?: string) => void;
+  onWearableStatus?: (status: "loading" | "loaded" | "failed", message?: string) => void;
   bodyShape?: { heightScale: number; widthScale: number };
   onSelfAvatarClick?: () => void;
   panoramaZoomRequest?: { factor: number; resetPos?: SceneVector3; nonce: number } | null;
@@ -207,6 +208,7 @@ export function SlCameraController({
   onMetaLoaded,
   onNativeWearablesDetected,
   onVrmStateChange,
+  onWearableStatus,
   bodyShape,
   onSelfAvatarClick,
   panoramaZoomRequest = null,
@@ -1492,6 +1494,7 @@ export function SlCameraController({
             onMetaLoaded={onMetaLoaded}
             onNativeWearablesDetected={onNativeWearablesDetected}
             onStateChange={onVrmStateChange}
+            onWearableStatus={onWearableStatus}
               />
         </group>
       </group>
