@@ -4165,7 +4165,7 @@ export function ViewerRuntime({
               near: 0.1,
               far: 6000,
             }}
-            onCreated={({ gl, scene, camera }) => {
+            onCreated={({ gl, scene, camera, invalidate }) => {
               sceneRef.current = scene;
               cameraRef.current = camera;
               rendererRef.current = gl;
@@ -4175,11 +4175,15 @@ export function ViewerRuntime({
               const eventOptions = { signal: eventController.signal };
               const canvas = gl.domElement;
               let webglRecoveryTimer: number | null = null;
+              let webglRecoveryFrame1 = 0;
+              let webglRecoveryFrame2 = 0;
               eventController.signal.addEventListener("abort", () => {
                 if (webglRecoveryTimer !== null) {
                   window.clearTimeout(webglRecoveryTimer);
                   webglRecoveryTimer = null;
                 }
+                if (webglRecoveryFrame1) window.cancelAnimationFrame(webglRecoveryFrame1);
+                if (webglRecoveryFrame2) window.cancelAnimationFrame(webglRecoveryFrame2);
               }, { once: true });
               if (onCaptureWorldScreenshot) {
                 window.setTimeout(() => {
@@ -4266,9 +4270,28 @@ export function ViewerRuntime({
                     window.clearTimeout(webglRecoveryTimer);
                     webglRecoveryTimer = null;
                   }
+                  // Three.js rebuilds its internal WebGL state on this event, but
+                  // scene resources are re-uploaded lazily during subsequent renders.
+                  // Request frames first; do not announce the viewer as ready merely
+                  // because the browser dispatched the restoration event.
                   setWebglError(null);
-                  setLifecycle("ready");
-                  setInteractionNotice("✅ 3D WebGL 渲染上下文已自动恢复");
+                  setLifecycle("initializing");
+                  setInteractionNotice("♻️ 图形上下文已恢复，正在重新提交场景资源…");
+                  invalidate();
+                  webglRecoveryFrame1 = window.requestAnimationFrame(() => {
+                    webglRecoveryFrame1 = 0;
+                    webglRecoveryFrame2 = window.requestAnimationFrame(() => {
+                      webglRecoveryFrame2 = 0;
+                      if (eventController.signal.aborted) return;
+                      if (gl.getContext().isContextLost()) {
+                        setWebglError("WebGL context was restored but became unavailable again.");
+                        setLifecycle("failed");
+                        return;
+                      }
+                      setLifecycle("ready");
+                      setInteractionNotice("✅ 3D 渲染已恢复");
+                    });
+                  });
                 },
                 eventOptions,
               );
