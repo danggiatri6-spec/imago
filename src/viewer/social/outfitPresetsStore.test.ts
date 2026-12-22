@@ -233,7 +233,7 @@ describe("outfitPresetsStore", () => {
   it("persists bounded per-zone Skin UV overlay layers in outfits", () => {
     const storage = createMemoryStorage();
     const layers = {
-      head: [{ assetId: "lipstick-a", url: "data:image/png;base64,AAAA", opacity: 0.65, blendMode: "multiply" as const }],
+      head: [{ assetId: "lipstick-a", url: "data:image/png;base64,AAAA", opacity: 0.65, blendMode: "multiply" as const, feature: "lips" as const, uvRect: { x: 0, y: 0, width: 0.25, height: 0.25 } }],
       upper: [{ assetId: "freckles-b", url: "https://cdn.example.com/freckles.webp", opacity: 2, blendMode: "invalid" as "source-over" }],
       lower: [{ assetId: "local-uv-indexeddb-01", opacity: 0.8, blendMode: "screen" as const }, { assetId: "cloud-uv-11111111-1111-4111-8111-111111111111", opacity: 0.5 }],
     };
@@ -243,6 +243,8 @@ describe("outfitPresetsStore", () => {
     }, storage);
     const restored = loadSavedOutfits(storage)[0];
     expect(restored.skinUvOverlays?.head?.[0]).toEqual(layers.head[0]);
+    expect(restored.skinUvOverlays?.head?.[0].feature).toBe("lips");
+    expect(restored.skinUvOverlays?.head?.[0].uvRect).toEqual({ x: 0, y: 0, width: 0.25, height: 0.25 });
     expect(restored.skinUvOverlays?.upper?.[0].opacity).toBe(1);
     expect(restored.skinUvOverlays?.upper?.[0].blendMode).toBe("source-over");
     expect(restored.skinUvOverlays?.lower?.[0]).toEqual({ assetId: "local-uv-indexeddb-01", opacity: 0.8, blendMode: "screen" });
