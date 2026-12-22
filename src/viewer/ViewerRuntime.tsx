@@ -52,9 +52,6 @@ import {
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
-import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
-import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
-import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, registerPlatformMakeHumanSkinAsset, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
 import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
@@ -745,60 +742,6 @@ export function ViewerRuntime({
 
   // Favorites (5 categories: Body, Clothing, Object, Landmark, Texture) + People/Places Search
   const [equippedMakehumanIds, setEquippedMakehumanIds] = useState<string[]>([]);
-  const [savedCustomMakeHumanSkins, setSavedCustomMakeHumanSkins] = useState<CustomMakeHumanSkin[]>([]);
-  useEffect(() => {
-    let active = true;
-    void hydrateCustomMakeHumanSkinUrls().then((skins) => {
-      if (!active) return;
-      setSavedCustomMakeHumanSkins(skins);
-      for (const skin of skins) registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-    }).catch((error: unknown) => {
-      console.warn("Could not restore local MakeHuman skins", error);
-    });
-    return () => { active = false; };
-  }, []);
-  const handleCreateMakeHumanSkin = async (file: File, name: string) => {
-    const skin = await saveCustomMakeHumanSkin(file, name);
-    registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-    setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
-    setInteractionNotice(`已保存 Skin：${skin.name}。它已写入 Imago 云端账户；尚未自动穿戴。`);
-  };
-  const handleImportMakeHumanSkin = async (file: File) => {
-    try {
-      const skin = await importCustomMakeHumanSkinPackage(file);
-      registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
-      setSavedCustomMakeHumanSkins((previous) => [skin, ...previous.filter((item) => item.id !== skin.id)]);
-      setEquippedMakehumanIds((previous) => [...previous.filter((id) => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
-      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-      setInteractionNotice(`已导入并穿戴 Skin：${skin.name}`);
-    } catch (error) {
-      setInteractionNotice(error instanceof Error ? `Skin 导入失败：${error.message}` : "Skin 导入失败。");
-    }
-  };
-  const handleWearMakeHumanSkin = (id: string) => {
-    const skin = savedCustomMakeHumanSkins.find((item) => item.id === id);
-    if (!skin) return;
-    setEquippedMakehumanIds((previous) => [...previous.filter((itemId) => getMakeHumanEntryById(itemId)?.category !== "skins"), id]);
-    if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
-    setInteractionNotice("已穿戴 Skin：" + skin.name);
-  };
-  const handleExportMakeHumanSkin = async (id: string) => {
-    try {
-      const packageBlob = await exportCustomMakeHumanSkin(id);
-      if (!packageBlob) throw new Error("找不到已保存的 Skin 文件。");
-      const url = URL.createObjectURL(packageBlob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${getMakeHumanEntryById(id)?.name ?? "MakeHuman-Skin"}.imskin`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setInteractionNotice("已导出 .imskin Skin 文件。");
-    } catch (error) {
-      setInteractionNotice(error instanceof Error ? `Skin 导出失败：${error.message}` : "Skin 导出失败。");
-    }
-  };
   const [socialPanelOpen, setSocialPanelOpen] = useState(false);
   const [socialPanelTab, setSocialPanelTab] = useState<SocialPanelTab>("favorites");
   const [favorites, setFavorites] = useState<FavoriteItem[]>(() => {
