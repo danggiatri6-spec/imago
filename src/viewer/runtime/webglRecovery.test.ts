@@ -88,6 +88,28 @@ describe("scheduleWebGLRestoreVerification", () => {
     expect(onReady).not.toHaveBeenCalled();
   });
 
+  it("cancels the second frame if the canvas is aborted between frames", () => {
+    const frames = createFrameQueue();
+    const controller = new AbortController();
+    const onReady = vi.fn();
+
+    scheduleWebGLRestoreVerification({
+      signal: controller.signal,
+      requestFrame: frames.requestFrame,
+      cancelFrame: frames.cancelFrame,
+      isContextLost: () => false,
+      onReady,
+      onUnavailable: vi.fn(),
+    });
+
+    frames.flushOne();
+    expect(frames.size).toBe(1);
+    controller.abort();
+    expect(frames.cancelFrame).toHaveBeenCalledOnce();
+    expect(frames.size).toBe(0);
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
   it("does not schedule work for an already-aborted signal", () => {
     const frames = createFrameQueue();
     const controller = new AbortController();
