@@ -76,7 +76,8 @@ export interface ObjectEditPanelProps {
   selectedTopologyEdgeIndices?: [number, number] | null;
   onExtrudeSelectedFace?: (distance: number) => void;
   onMoveSelectedVertex?: (delta: [number, number, number]) => void;
-  onMoveSelectedEdge?: (delta: [number, number, number]) => void;\n  onBevelSelectedEdge?: (amount: number) => void;
+  onMoveSelectedEdge?: (delta: [number, number, number]) => void;
+  onBevelSelectedEdge?: (amount: number) => void;
   onWeldSelectedMesh?: () => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
