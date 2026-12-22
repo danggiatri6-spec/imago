@@ -6229,7 +6229,7 @@ export function ViewerRuntime({
 
                     {landEditMode && (
             <div className="viewer-hint" role="status">
-              地形雕刻中 ({terraformTool.toUpperCase()}) · 按住左键在地面拖拽雕刻（松开自动重算近岸海岸线浪花）
+              {t("地形雕刻中")} ({terraformTool.toUpperCase()}) · {t("按住左键在地面拖拽雕刻（松开自动重算近岸海岸线浪花）")}
             </div>
           )}
 
@@ -6336,25 +6336,25 @@ export function ViewerRuntime({
 
           {!landEditMode && slCameraMode === "mouselook" && (
             <div className="viewer-hint" role="status">
-              第一人称双眼视角 (Mouselook) · 左键拖拽环顾四周 · WASD 移动 · 滚轮向后或按 M / Esc 退出
+              {t("第一人称双眼视角 (Mouselook) · 左键拖拽环顾四周 · WASD 移动 · 滚轮向后或按 M / Esc 退出")}
             </div>
           )}
 
           {!landEditMode && slCameraMode === "alt-zoom" && (
             <div className="viewer-hint" role="status">
-              自由焦点视角 (Alt-Zoom) · 左键 360° 环绕 · 滚轮特写 · Alt+左键可切换焦点 · 按 Esc 复位跟随
+              {t("自由焦点视角 (Alt-Zoom) · 左键 360° 环绕 · 滚轮特写 · Alt+左键可切换焦点 · 按 Esc 复位跟随")}
             </div>
           )}
 
           {!landEditMode && slCameraMode === "scripted" && (
             <div className="viewer-hint" role="status">
-              脚本接管机位 ({scriptedShot.label}) · 可在「镜头控制」切换导演机位 · 按 Esc 复位跟随
+              {t("脚本接管机位")} ({scriptedShot.label}) · {t("可在「镜头控制」切换导演机位 · 按 Esc 复位跟随")}
             </div>
           )}
 
           {!landEditMode && slCameraMode === "flycam" && (
             <div className="viewer-hint" role="status">
-              自由飞拍 (Flycam) · WASD 飞行 · Q/Space 上升 · C/E 下降 · Shift 加速 · 左键拖拽转向 · 按 Esc 复位
+              {t("自由飞拍 (Flycam) · WASD 飞行 · Q/Space 上升 · C/E 下降 · Shift 加速 · 左键拖拽转向 · 按 Esc 复位")}
             </div>
           )}
 
