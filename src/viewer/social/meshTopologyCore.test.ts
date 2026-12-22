@@ -6,6 +6,7 @@ import {
   getMeshTriangleTopology,
   extrudeMeshTriangle,
   moveMeshVertex,
+  moveMeshEdge,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -114,5 +115,30 @@ describe("moveMeshVertex", () => {
     expect(moveMeshVertex(data, 3, [1, 0, 0])).toBeNull();
     expect(moveMeshVertex(data, 0, [1, Infinity, 0])).toBeNull();
     expect(moveMeshVertex({ positions: [0, 0, 0], indices: [0, 1, 2] }, 0, [1, 0, 0])).toBeNull();
+  });
+});
+
+
+describe("moveMeshEdge", () => {
+  it("moves both selected endpoints and preserves shared indices and UVs", () => {
+    const result = moveMeshEdge({
+      positions: [0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1],
+      indices: [0, 1, 2, 1, 3, 2],
+      uvs: [0, 0, 1, 0, 0, 1, 1, 1],
+      normals: Array(12).fill(0),
+    }, [1, 2], [0, 0.5, -0.25]);
+    expect(result?.positions).toEqual([0, 0, 0, 1, 0.5, -0.25, 0, 0.5, 0.75, 1, 0, 1]);
+    expect(result?.indices).toEqual([0, 1, 2, 1, 3, 2]);
+    expect(result?.uvs).toEqual([0, 0, 1, 0, 0, 1, 1, 1]);
+    expect(result).not.toHaveProperty("normals");
+  });
+
+  it("rejects invalid edge endpoints, malformed topology and non-finite deltas", () => {
+    const data = { positions: [0, 0, 0, 1, 0, 0, 0, 0, 1] };
+    expect(moveMeshEdge(data, [-1, 1], [1, 0, 0])).toBeNull();
+    expect(moveMeshEdge(data, [0, 3], [1, 0, 0])).toBeNull();
+    expect(moveMeshEdge(data, [1, 1], [1, 0, 0])).toBeNull();
+    expect(moveMeshEdge(data, [0, 1], [1, Infinity, 0])).toBeNull();
+    expect(moveMeshEdge({ ...data, indices: [0, 1, 9] }, [0, 1], [1, 0, 0])).toBeNull();
   });
 });

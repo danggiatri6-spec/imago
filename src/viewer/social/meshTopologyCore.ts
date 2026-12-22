@@ -178,3 +178,32 @@ export function moveMeshVertex(
     ...(data.uvs && data.uvs.length === vertexCount * 2 ? { uvs: [...data.uvs] } : {}),
   };
 }
+
+
+/**
+ * Translates both endpoints of a selected mesh edge in object-local metres.
+ * Shared vertex indices stay shared, preserving adjacent-face connectivity.
+ */
+export function moveMeshEdge(
+  data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] },
+  edgeVertexIndices: [number, number],
+  delta: [number, number, number],
+): { positions: number[]; indices?: number[]; uvs?: number[] } | null {
+  const vertexCount = data.positions.length / 3;
+  const [a, b] = edgeVertexIndices;
+  if (!Number.isInteger(vertexCount) || vertexCount < 2 || !data.positions.every(Number.isFinite)) return null;
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= vertexCount || b >= vertexCount || a === b) return null;
+  if (!Array.isArray(delta) || delta.length !== 3 || !delta.every(Number.isFinite)) return null;
+  if (data.indices && (data.indices.length % 3 !== 0 || data.indices.some((id) => !Number.isInteger(id) || id < 0 || id >= vertexCount))) return null;
+  const positions = [...data.positions];
+  for (const vertexIndex of [a, b]) {
+    for (let axis = 0; axis < 3; axis++) {
+      positions[vertexIndex * 3 + axis] = positions[vertexIndex * 3 + axis]! + delta[axis]!;
+    }
+  }
+  return {
+    positions,
+    ...(data.indices ? { indices: [...data.indices] } : {}),
+    ...(data.uvs && data.uvs.length === vertexCount * 2 ? { uvs: [...data.uvs] } : {}),
+  };
+}
