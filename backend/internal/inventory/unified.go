@@ -148,6 +148,28 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     skinRows.Close()
     if err := skinRows.Err(); err != nil { inventoryError(w, 500, "could not read Skin inventory"); return }
 
+    assetRows, err := tx.Query(r.Context(), `
+        SELECT id::text, COALESCE(folder_id::text,''), asset_type, name, category,
+               file_name, content_type, byte_size, allow_copy, allow_modify,
+               allow_transfer, deleted_at IS NOT NULL, created_at, updated_at
+        FROM imago_inventory_assets WHERE owner_user_id=$1
+        ORDER BY updated_at DESC LIMIT 5000
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not list binary inventory assets"); return }
+    for assetRows.Next() {
+        var item UnifiedItem
+        if err := assetRows.Scan(&item.ID, &item.FolderID, &item.AssetType, &item.Name,
+            &item.Category, &item.FileName, &item.ContentType, &item.Size,
+            &item.AllowCopy, &item.AllowModify, &item.AllowTransfer,
+            &item.IsTrashed, &item.CreatedAt, &item.UpdatedAt); err != nil {
+            assetRows.Close(); inventoryError(w, 500, "could not read binary inventory assets"); return
+        }
+        item.Format = item.ContentType
+        items = append(items, item)
+    }
+    assetRows.Close()
+    if err := assetRows.Err(); err != nil { inventoryError(w, 500, "could not read binary inventory assets"); return }
+
     if err := tx.Commit(r.Context()); err != nil { inventoryError(w, 500, "could not save inventory migration"); return }
     inventoryJSON(w, 200, map[string]any{"items": items})
 }
@@ -187,6 +209,10 @@ func (h *Handler) moveUnifiedItem(w http.ResponseWriter, r *http.Request) {
         tag, err = h.DB.Exec(r.Context(), `UPDATE imago_skins
             SET folder_id=$3, deleted_at=CASE WHEN $4 THEN COALESCE(deleted_at,now()) ELSE NULL END, updated_at=now()
             WHERE id=$1 AND owner_user_id=$2`, id, u.ID, in.FolderID, trashed)
+    case "clothing", "object", "landmark", "texture", "material", "animation", "sound", "gesture", "snapshot":
+        tag, err = h.DB.Exec(r.Context(), `UPDATE imago_inventory_assets
+            SET folder_id=$3, deleted_at=CASE WHEN $4 THEN COALESCE(deleted_at,now()) ELSE NULL END, updated_at=now()
+            WHERE id=$1 AND owner_user_id=$2 AND asset_type=$5`, id, u.ID, in.FolderID, trashed, assetType)
     default:
         inventoryError(w, 400, "unsupported inventory asset type"); return
     }
