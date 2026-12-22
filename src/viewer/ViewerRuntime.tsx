@@ -6,7 +6,7 @@ import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel } from "./avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyPlatformSlShapeAsset, applyPlatformSlSkinTexture } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -54,7 +54,7 @@ import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
-import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
+import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, registerPlatformMakeHumanSkinAsset, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
 import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
@@ -2412,6 +2412,68 @@ export function ViewerRuntime({
       setFollowPreset("front");
     }
   }, []);
+
+  const platformAvatarAssetUrl = useCallback((assetId: string) => {
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+    return apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file";
+  }, []);
+
+  const handleApplyPlatformShapeAsset = useCallback(async (assetId: string, label: string) => {
+    try {
+      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!response.ok) throw new Error("无法下载平台 Shape 预设。");
+      const preset = await response.json() as { format?: string; version?: number; params?: Record<string, unknown> };
+      if (preset.format !== "inrealm-sl-shape" || preset.version !== 3 || !preset.params) throw new Error("该资产不是受支持的 SL Shape v3 参数预设。");
+      applyPlatformSlShapeAsset(preset);
+      setInteractionNotice("已应用平台 Shape：" + label);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "Shape 应用失败：" + error.message : "Shape 应用失败。");
+    }
+  }, [platformAvatarAssetUrl]);
+
+  const handleApplyPlatformSkinAsset = useCallback(async (assetId: string, label: string) => {
+    try {
+      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!response.ok) throw new Error("无法下载平台 Skin。");
+      const skin = await registerPlatformMakeHumanSkinAsset(assetId, label, await response.blob());
+      registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
+      setSavedCustomMakeHumanSkins(previous => [skin, ...previous.filter(item => item.id !== skin.id)]);
+      setEquippedMakehumanIds(previous => [...previous.filter(id => getMakeHumanEntryById(id)?.category !== "skins"), skin.id]);
+      if (!vrmUrl || !vrmUrl.startsWith("makehuman://")) handleSelectVrmUrl("makehuman://mh-base-body");
+      setInteractionNotice("已应用平台 Skin：" + label + "（MakeHuman UV）");
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "Skin 应用失败：" + error.message : "Skin 应用失败。");
+    }
+  }, [platformAvatarAssetUrl, vrmUrl, handleSelectVrmUrl]);
+
+  const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower") => {
+    try {
+      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!response.ok) throw new Error("无法下载平台 Texture。");
+      const sourceBlob = await response.blob();
+      if (!sourceBlob.size || sourceBlob.size > 200 * 1024 * 1024) throw new Error("Texture 文件大小无效。");
+      const bitmap = await createImageBitmap(sourceBlob);
+      const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) { bitmap.close(); throw new Error("无法创建贴图处理画布。"); }
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const optimized = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Texture 转换失败。")), "image/webp", 0.82));
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Texture 数据读取失败。"));
+        reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
+        reader.readAsDataURL(optimized);
+      });
+      applyPlatformSlSkinTexture(zone, dataUrl);
+      setInteractionNotice("已将平台 Texture「" + label + "」应用到 " + zone.toUpperCase() + " 区域。");
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "Texture 应用失败：" + error.message : "Texture 应用失败。");
+    }
+  }, [platformAvatarAssetUrl]);
 
   const handleSelectBuiltInAvatarAsset = useCallback(async (assetId: string, label: string) => {
                   const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
@@ -8313,6 +8375,9 @@ export function ViewerRuntime({
             activeVrmUrl={vrmUrl}
             onSelectVrmUrl={handleSelectVrmUrl}
             onSelectBuiltInAvatarAsset={handleSelectBuiltInAvatarAsset}
+            onApplyPlatformShapeAsset={handleApplyPlatformShapeAsset}
+            onApplyPlatformSkinAsset={handleApplyPlatformSkinAsset}
+            onApplyPlatformTextureAsset={handleApplyPlatformTextureAsset}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
             mirrorMode={mirrorMode}
