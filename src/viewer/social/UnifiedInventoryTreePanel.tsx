@@ -953,6 +953,7 @@ export function UnifiedInventoryTreePanel({
                   type="button"
                   style={FS_BTN}
                   onClick={() => {
+                    const currentSkin = loadSavedSlSkin();
                     const draft = {
                       name: `${isZh ? "穿搭" : "Outfit"} ${savedOutfits.length + 1}`,
                       vrmUrl: activeAvatarAssetId ? null : activeVrmUrl,
@@ -965,9 +966,10 @@ export function UnifiedInventoryTreePanel({
                       platformAccessoryAssetIds: equippedPlatformAccessoryAssetIds,
                       platformAccessoryTransforms,
                       shapeParams: loadSavedSlShape(),
-                      skinParams: loadSavedSlSkin().params,
-                      skinTextureAssetIds: loadSavedSlSkin().textureAssetIds,
-                      skinWearableSnapshot: loadSavedSlSkin().nativeWearable,
+                      skinParams: currentSkin.params,
+                      skinTextureAssetIds: currentSkin.textureAssetIds,
+                      skinWearableSnapshot: currentSkin.nativeWearable,
+                      skinUvOverlays: currentSkin.uvOverlays,
                       thumbnailDataUrl: captureOutfitThumbnail(),
                     };
                     void saveCloudOutfit(draft).then((saved) => {
@@ -1057,6 +1059,7 @@ export function UnifiedInventoryTreePanel({
                             type="button"
                             style={FS_BTN}
                             onClick={() => {
+                              const currentSkin = loadSavedSlSkin();
                               const updated = {
                                 ...preset,
                                 vrmUrl: activeAvatarAssetId ? null : activeVrmUrl,
@@ -1067,9 +1070,12 @@ export function UnifiedInventoryTreePanel({
                                 makehumanIds: equippedMakehumanIds,
                                 riggedWearableAssetIds: equippedRiggedWearableAssetIds,
                                 platformAccessoryAssetIds: equippedPlatformAccessoryAssetIds,
+                                platformAccessoryTransforms,
                                 shapeParams: loadSavedSlShape(),
-                                skinParams: loadSavedSlSkin().params,
-                      skinTextureAssetIds: loadSavedSlSkin().textureAssetIds,
+                                skinParams: currentSkin.params,
+                                skinTextureAssetIds: currentSkin.textureAssetIds,
+                                skinWearableSnapshot: currentSkin.nativeWearable,
+                                skinUvOverlays: currentSkin.uvOverlays,
                                 thumbnailDataUrl: captureOutfitThumbnail(),
                               };
                               void saveCloudOutfit(updated).then((saved) => {
