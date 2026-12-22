@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { MAKEHUMAN_CATALOGUE, getCustomMakeHumanSkinEntry, type MakeHumanAssetEntry } from "./makehumanCatalogue";
-import { getCustomMakeHumanSkinUrl } from "./customMakehumanSkinStore";
+import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetEntry } from "./makehumanCatalogue";
 
 export const MAKEHUMAN_URI_PREFIX = "makehuman://";
 
@@ -28,7 +27,7 @@ export function parseMakeHumanBodyIdFromUri(uri: string | null | undefined): str
 }
 
 export function getMakeHumanEntryById(id: string): MakeHumanAssetEntry | undefined {
-  return getCustomMakeHumanSkinEntry(id) ?? MAKEHUMAN_CATALOGUE.find((entry) => entry.id === id);
+  return MAKEHUMAN_CATALOGUE.find((entry) => entry.id === id);
 }
 
 export function getMakeHumanAssetUrl(relativePath: string): string {
@@ -205,9 +204,7 @@ async function loadTextureCached(relativePath: string): Promise<THREE.Texture | 
   const cached = textureCache.get(relativePath);
   if (cached) return cached;
   const loader = new THREE.TextureLoader();
-  const customId = relativePath.startsWith("custom://") ? relativePath.slice("custom://".length) : null;
-  const url = customId ? getCustomMakeHumanSkinUrl(customId) : getMakeHumanAssetUrl(relativePath);
-  if (!url) return null;
+  const url = getMakeHumanAssetUrl(relativePath);
   try {
     const tex = await loader.loadAsync(url);
     tex.colorSpace = THREE.SRGBColorSpace;
