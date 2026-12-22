@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { indexSlBentoBones } from "./core/slSkeleton";
+import { SL_SKELETON_BONES } from "./core/slSkeleton";
 
-export interface SlBentoWearableBindingResult {
+function normalizeBoneName(name: string): string {\n  return name.trim().toLowerCase().replace(/[^a-z0-9]/g, "");\n}\n\nfunction canonicalSlBoneName(name: string): string | null {\n  const normalized = normalizeBoneName(name);\n  for (const definition of SL_SKELETON_BONES) {\n    for (const alias of [definition.name, ...definition.aliases]) {\n      const candidate = normalizeBoneName(alias);\n      if (normalized === candidate || normalized.endsWith(candidate)) return definition.name;\n    }\n  }\n  return null;\n}\n\nexport interface SlBentoWearableBindingResult {
   skinnedMeshCount: number;
   weightedBoneCount: number;
   boundBoneCount: number;
