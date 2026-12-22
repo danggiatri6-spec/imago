@@ -754,23 +754,6 @@ export default function App() {
         </nav>
         <button
           type="button"
-          onClick={() => setUploadModalOpen(true)}
-          style={{
-            padding: "7px 12px",
-            borderRadius: 8,
-            border: "1px solid #3f3f46",
-            background: "#09090b",
-            color: "#ffffff",
-            fontWeight: 600,
-            fontSize: 12,
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {language === "en" ? "+ Upload Exhibit" : "+ 上传展品"}
-        </button>
-        <button
-          type="button"
           className="filter"
           onClick={() => {
             backupModalReturnFocusRef.current =
@@ -1393,7 +1376,8 @@ export default function App() {
               exhibitModelUrl={activeExhibit?.modelUrl ?? null}
               exhibitCategory={activeExhibit?.category ?? "other"}
               exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
-              onOpenLocalPipeline={() => setUploadModalOpen(true)}
+              // Upload lives inside Creator Mode only, and only for a signed-in account.
+              onOpenLocalPipeline={sessionUser ? () => setUploadModalOpen(true) : undefined}
               initialSpaceTier={
                 activeCustomSim
                   ? activeCustomSim.spaceTier
