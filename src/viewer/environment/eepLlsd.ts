@@ -1,4 +1,4 @@
-import type { EepEnvironmentAsset } from "./dayCycle";
+import { parseEepAsset, type EepEnvironmentAsset } from "./dayCycle";
 
 /**
  * Interchange representation for Firestorm/OpenSim environment settings.
@@ -83,13 +83,13 @@ export function importEepLlsdXml(xml: string): EepEnvironmentAsset {
   if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) throw new Error("EEP LLSD 顶层必须是 map");
   const input = decoded as Record<string, unknown>;
   for (const key of LLSD_KEYS) if (!(key in input)) throw new Error(`EEP LLSD 缺少字段：${key}`);
-  return {
+  return parseEepAsset({
     format: "imago-eep",
     version: 1,
     name: typeof input.name === "string" ? input.name : "LLSD 导入环境",
     createdAt: new Date().toISOString(),
-    sky: input.sky as EepEnvironmentAsset["sky"],
-    water: input.water as EepEnvironmentAsset["water"],
-    dayCycle: input.dayCycle as EepEnvironmentAsset["dayCycle"],
-  };
+    sky: input.sky,
+    water: input.water,
+    dayCycle: input.dayCycle,
+  });
 }
