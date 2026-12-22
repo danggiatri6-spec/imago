@@ -6133,6 +6133,21 @@ export function ViewerRuntime({
                     setBuildFloaterOpen(true);
                     setUploadRequest((request) => request + 1);
                     break;
+                  case "build.upload.exhibit":
+                    if (!isSignedIn) {
+                      setInteractionNotice("🔒 上传展品需要登录账号，请在首页登录后重试");
+                      return;
+                    }
+                    if (!perms.allowCreateObjects) {
+                      setInteractionNotice("🔒 上传展品仅限 Creator 模式");
+                      return;
+                    }
+                    if (!onOpenLocalPipeline) {
+                      setInteractionNotice("🔒 上传展品需要登录账号，请在首页登录后重试");
+                      return;
+                    }
+                    onOpenLocalPipeline();
+                    break;
                   case "build.terrain":
                     if (!canEditLand) {
                       setInteractionNotice(isCurrentSceneOwner ? "请先进入 Creator 模式中的土地拥有者模式。" : "🔒 只有 Creator 或土地拥有者可以修改地形。");
@@ -6549,7 +6564,6 @@ export function ViewerRuntime({
               setInteractionNotice(enabled ? "✨ 已开启创造者模式" : "已关闭创造者模式");
             }}
             onCreateSlPrim={handleCreateSlPrim}
-            onOpenLocalPipeline={onOpenLocalPipeline}
             panoramaActive={slCameraMode === "alt-zoom"}
             onTogglePanorama={() => {
               if (slCameraMode === "alt-zoom") {

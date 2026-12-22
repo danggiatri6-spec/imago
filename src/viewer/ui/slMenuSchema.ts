@@ -42,6 +42,7 @@ export type SlActionId =
   | "build.tool.create"
   | "build.upload.glb"
   | "build.upload.slXml"
+  | "build.upload.exhibit"
   | "build.terrain"
   | "build.options.landImpact"
   | "content.inventory"
@@ -434,6 +435,15 @@ export const SL_ACTION_REGISTRY: Readonly<Record<SlActionId, SlActionRegistryEnt
     test: "slXmlObjectImport.test.ts",
     fallback: "Blocked with notice in Player mode",
   },
+  "build.upload.exhibit": {
+    actionId: "build.upload.exhibit",
+    menuPath: "Build > Upload Exhibit",
+    implementation: "ViewerRuntime -> onOpenLocalPipeline (host upload workbench)",
+    permission: "creator",
+    status: "implemented",
+    test: "slMenuSchema.test.ts",
+    fallback: "Blocked with notice when signed out or in Player mode",
+  },
   "build.terrain": {
     actionId: "build.terrain",
     menuPath: "Build > Terrain / Land Editor",
@@ -727,7 +737,8 @@ export const SL_TOP_MENU_TREE: readonly SlMenuItemNode[] = [
         landOwnerAllowed: true,
       },
       { id: "build-upload", label: "上传模型 Upload Model (GLB/OBJ/DAE)…", actionId: "build.upload.glb", creatorOnly: true },
-      { id: "build-upload-xml", label: "导入 SL XML 对象…", actionId: "build.upload.slXml", creatorOnly: true, dividerAfter: true },
+      { id: "build-upload-xml", label: "导入 SL XML 对象…", actionId: "build.upload.slXml", creatorOnly: true },
+      { id: "build-upload-exhibit", label: "+ 上传展品 Upload Exhibit…", actionId: "build.upload.exhibit", creatorOnly: true, dividerAfter: true },
       { id: "build-land-impact", label: "Land Impact / 容量检查", actionId: "build.options.landImpact" },
     ],
   },
