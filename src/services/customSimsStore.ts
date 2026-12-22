@@ -2,7 +2,7 @@ import type { WorldDetail, WorldSummary } from "../types";
 import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import type { SpaceTierId } from "../viewer/social/SpaceAndSafetyPanel";
 import { safeLocalStorageSetItem } from "./userPreferencesStore";
-import { DEFAULT_DEMO_SCENE } from "../features/discovery/demoCatalogue";
+import { EMPTY_WORLD_SCENE } from "../features/discovery/emptyWorldManifest";
 
 export const CUSTOM_SIMS_STORAGE_KEY = "world_custom_sims_v1";
 const DELETED_SEED_SIMS_KEY = "world_deleted_seed_sims_v1";
@@ -150,73 +150,7 @@ export function getTrialRemainingDays(sim: CustomSimRecord, nowMs = Date.now()):
   return Math.ceil((expiresMs - nowMs) / (24 * 60 * 60 * 1000));
 }
 
-export const DEFAULT_ADMIN_SEED_SIMS: CustomSimRecord[] = [
-  {
-    id: "sim-ponlai",
-    title: "ponlai",
-    description:
-      "基于 GitHub HuberyLL/ponlai 视觉管线打造的蓬莱海岛 Sim：清澈碧海、风动竹林与草甸、海岸浪沫、体积云雾与昼夜星穹（WebGL 全端适配版）。",
-    spaceTier: "anna",
-    terrainPreset: "island",
-    scenePreset: "ponlai",
-    sizeMeters: 512,
-    createdAtIso: "2026-12-14T00:00:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-ultrawater",
-    title: "ultrawater",
-    description:
-      "基于 GitHub IanCadle/Ultra-Water（MIT）打造的纯 WebGL2 独立海洋 Sim：4 级联 Tessendorf FFT 真实海浪、海岸碎浪与浪花喷雾、水下焦散与深海散射、平面反射、浮力漂浮物及 AgX 电影级后处理。",
-    spaceTier: "sandbox",
-    terrainPreset: "island",
-    scenePreset: "ultrawater",
-    sizeMeters: 1024,
-    createdAtIso: "2026-12-14T00:05:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-skybox-golden",
-    title: "Golden Horizon Skybox",
-    description:
-      "InRealm 自动化部署 Skybox Scene：360° 日落云海全景天穹、悬浮轻奢大理石无边露台、空中镜面泳池与玻璃观景廊（支持后台挂载自定义 GLB）。",
-    spaceTier: "private-land",
-    terrainPreset: "island",
-    scenePreset: "skybox-golden",
-    sizeMeters: 256,
-    createdAtIso: "2026-12-14T00:10:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-skybox-aurora",
-    title: "Aurora Glass Skybox",
-    description:
-      "InRealm 自动化部署 Skybox Scene：360° 极光银河星穹全景、悬浮曜石冰晶观景台、极光星池与星环穹顶。",
-    spaceTier: "private-land",
-    terrainPreset: "island",
-    scenePreset: "skybox-aurora",
-    sizeMeters: 256,
-    createdAtIso: "2026-12-14T00:12:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-skybox-cloud",
-    title: "Celestial Cloud Skybox",
-    description:
-      "InRealm 自动化部署 Skybox Scene：360° 晴空蓬莱云海全景、悬浮白玉石空中庭院与浅水莲池。",
-    spaceTier: "private-land",
-    terrainPreset: "island",
-    scenePreset: "skybox-cloud",
-    sizeMeters: 256,
-    createdAtIso: "2026-12-14T00:14:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-];
+export const DEFAULT_ADMIN_SEED_SIMS: CustomSimRecord[] = [];
 
 function loadDeletedSeedIds(): Set<string> {
   if (typeof window === "undefined") return new Set();
@@ -238,7 +172,7 @@ function markSeedDeleted(simId: string): void {
 }
 
 export function loadCustomSims(): CustomSimRecord[] {
-  if (typeof window === "undefined") return [...DEFAULT_ADMIN_SEED_SIMS];
+  if (typeof window === "undefined") return [];
   let stored: CustomSimRecord[] = [];
   try {
     const raw = window.localStorage.getItem(CUSTOM_SIMS_STORAGE_KEY);
@@ -250,17 +184,17 @@ export function loadCustomSims(): CustomSimRecord[] {
     stored = [];
   }
 
-  const deletedSeeds = loadDeletedSeedIds();
-  const existingIds = new Set(stored.map((s) => s.id));
-  const missingSeeds = DEFAULT_ADMIN_SEED_SIMS.filter(
-    (seed) => !existingIds.has(seed.id) && !deletedSeeds.has(seed.id),
-  );
-  if (missingSeeds.length > 0) {
-    const merged = [...stored, ...missingSeeds];
-    saveCustomSims(merged);
-    return merged;
-  }
-  return stored;
+  // Remove legacy built-in demo parcels from existing browser profiles.
+  const legacySampleIds = new Set([
+    "sim-ponlai",
+    "sim-ultrawater",
+    "sim-skybox-golden",
+    "sim-skybox-aurora",
+    "sim-skybox-cloud",
+  ]);
+  const cleaned = stored.filter((sim) => !legacySampleIds.has(sim.id));
+  if (cleaned.length !== stored.length) saveCustomSims(cleaned);
+  return cleaned;
 }
 
 export function saveCustomSims(sims: CustomSimRecord[]): boolean {
@@ -476,7 +410,7 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
             opacity: 0.9,
           }
         : {
-            ...(DEFAULT_DEMO_SCENE.water ?? {
+            ...(EMPTY_WORLD_SCENE.water ?? {
               enabled: oceanEnabled,
               mode: "ocean" as const,
               size: 256,
@@ -508,7 +442,7 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
     status: "published",
     visibility: "public",
     updatedAt: sim.createdAtIso,
-    isDemo: true,
+    isDemo: false,
     creator: {
       id: sim.createdByUserId,
       displayName: sim.createdByName,
