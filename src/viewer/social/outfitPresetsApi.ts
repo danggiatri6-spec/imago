@@ -1,4 +1,5 @@
 import { sanitizeOutfitPreset, type SavedOutfitPreset } from "./outfitPresetsStore";
+import { uploadSlSkinUvOverlayAsset } from "../avatar/slSkinUvOverlayAssets";
 
 interface CloudOutfitRow {
   id: string;
@@ -50,11 +51,23 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   form.set("description", "");
   const { thumbnailDataUrl, ...manifest } = preset;
   delete manifest.thumbnailUrl;
-  const overlayLayers = Object.values(preset.skinUvOverlays ?? {}).flat();
-  if (overlayLayers.some((layer) => layer.assetId.startsWith("local-uv-") || layer.url?.startsWith("data:"))) {
-    throw new Error("该穿搭包含本机 UV Overlay 图片；云端 Overlay 资产上传尚未接通，已由调用方保留本机副本。");
-  }
-  const manifestJson = JSON.stringify({ version: 1, ...manifest });
+  const uploadedIds = new Map<string, string>();
+  const cloudSkinUvOverlays = Object.fromEntries(await Promise.all(
+    Object.entries(preset.skinUvOverlays ?? {}).map(async ([zone, layers]) => [
+      zone,
+      await Promise.all(layers.map(async (layer) => {
+        const cloudId = uploadedIds.get(layer.assetId) ?? await uploadSlSkinUvOverlayAsset(layer.assetId);
+        uploadedIds.set(layer.assetId, cloudId);
+        const { url: _ephemeralUrl, ...stableLayer } = layer;
+        return { ...stableLayer, assetId: cloudId };
+      })),
+    ]),
+  ));
+  const cloudManifest = {
+    ...manifest,
+    ...(Object.keys(cloudSkinUvOverlays).length > 0 ? { skinUvOverlays: cloudSkinUvOverlays } : {}),
+  };
+  const manifestJson = JSON.stringify({ version: 1, ...cloudManifest });
   if (new TextEncoder().encode(manifestJson).byteLength > 64 * 1024) {
     throw new Error("穿搭数据超过云端 64 KB 限制；请先将贴图保存为云端资产引用。");
   }
