@@ -1,6 +1,7 @@
 package inventory
 
 import (
+    "bytes"
     "fmt"
     "io"
     "net/http"
@@ -85,7 +86,7 @@ func (h *Handler) uploadBinaryAsset(w http.ResponseWriter, r *http.Request) {
     ext := filepath.Ext(filepath.Base(header.Filename))
     if len(ext) > 12 || strings.ContainsAny(ext, "/\\") { ext = "" }
     key := fmt.Sprintf("imago/inventory-assets/%s/%s%s", u.ID, id, ext)
-    if err := objects.PutStream(r.Context(), key, strings.NewReader(string(data)), int64(len(data)), mimeType); err != nil {
+    if err := objects.PutStream(r.Context(), key, bytes.NewReader(data), int64(len(data)), mimeType); err != nil {
         inventoryError(w, 502, "cloud storage upload failed"); return
     }
     var item UnifiedItem
