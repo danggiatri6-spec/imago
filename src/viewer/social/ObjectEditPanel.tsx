@@ -241,7 +241,8 @@ export function ObjectEditPanel({
   const [sketchWidth, setSketchWidth] = useState("4");
   const [sketchDepth, setSketchDepth] = useState("4");
   const [sketchHeight, setSketchHeight] = useState("3");
-  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");\n  const [meshBevelAmount, setMeshBevelAmount] = useState("0.1");
+  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");
+  const [meshBevelAmount, setMeshBevelAmount] = useState("0.1");
   const [meshVertexDelta, setMeshVertexDelta] = useState<[string, string, string]>(["0", "0", "0"]);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
