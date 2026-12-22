@@ -80,6 +80,21 @@ describe("outfitPresetsStore", () => {
     expect(report.compatible).toBe(false);
     expect(report.warnings).toHaveLength(2);
   });
+  it("preserves stable Rigged Clothing catalog IDs in saved outfits", () => {
+    const storage = createMemoryStorage();
+    const saved = saveOutfitPreset({
+      name: "Bento Outfit",
+      vrmUrl: null,
+      baseOutfitEquipped: true,
+      outfitTheme: "original",
+      accessories: [],
+      makehumanIds: [],
+      riggedWearableAssetIds: ["cloth-1", "cloth-1", "cloth-2"],
+    }, storage);
+    expect(saved[0].riggedWearableAssetIds).toEqual(["cloth-1", "cloth-2"]);
+    expect(loadSavedOutfits(storage)[0].riggedWearableAssetIds).toEqual(["cloth-1", "cloth-2"]);
+  });
+
   it("keeps a bounded JPEG screenshot thumbnail with the saved outfit", () => {
     const storage = createMemoryStorage();
     const thumbnailDataUrl = "data:image/jpeg;base64," + "a".repeat(64);
