@@ -854,7 +854,7 @@ function AdminConsoleInner() {
                           onClick={() => {
                             setSimKind("sim");
                             setSimOceanEnabled(true);
-                            if (simScenePreset.startsWith("skybox-")) setSimScenePreset("ponlai");
+                            if (simScenePreset.startsWith("skybox-")) setSimScenePreset("default");
                           }}
                         >
                           🏝️ 独立 Sim
@@ -997,14 +997,6 @@ function AdminConsoleInner() {
                     <div>
                       <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("场景渲染模板")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-                        <button
-                          type="button"
-                          className={simScenePreset === "ponlai" ? "filter active" : "filter"}
-                          style={{ fontSize: 11 }}
-                          onClick={() => setSimScenePreset("ponlai")}
-                        >
-                          🌿 Ponlai 蓬莱
-                        </button>
                         <button
                           type="button"
                           className={simScenePreset === "ultrawater" ? "filter active" : "filter"}
