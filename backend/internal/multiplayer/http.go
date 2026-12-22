@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"regexp"
@@ -17,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -91,6 +93,18 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/rooms/{room}/messages", h.postMessage)
 }
 
+
+ // logStorageFailure records only a safe operation label and PostgreSQL SQLSTATE.
+ // It deliberately omits raw error text, SQL, connection strings, and request data.
+ func logStorageFailure(operation string, err error) {
+ 	var pgErr *pgconn.PgError
+ 	if errors.As(err, &pgErr) {
+ 		log.Printf("multiplayer storage failure: operation=%s sqlstate=%s", operation, pgErr.Code)
+ 		return
+ 	}
+ 	log.Printf("multiplayer storage failure: operation=%s error_class=non_postgres", operation)
+ }
+
 func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 	room, ok := roomName(w, r)
 	if !ok { return }
@@ -118,7 +132,7 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 			anim_state=EXCLUDED.anim_state, has_face_frame=EXCLUDED.has_face_frame,
 			last_seen_at=now()
 	`, room, in.UserID, in.DisplayName, in.SpaceTier, state.position[0], state.position[1], state.position[2], state.yaw, state.anim, state.hasFace)
-	if err != nil { writeError(w, 503, "room sync storage unavailable"); return }
+	if err != nil { logStorageFailure("peer_sync_upsert", err); writeError(w, 503, "room sync storage unavailable"); return }
 	h.cleanupExpiredRows(ctx)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -135,9 +149,9 @@ func (h *Handler) cleanupExpiredRows(ctx context.Context) {
 	h.lastCleanup = now
 	h.cleanupMu.Unlock()
 
-	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_peers WHERE last_seen_at < now()-interval '2 minutes'`)
-	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_messages WHERE created_at < now()-interval '7 days'`)
-	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_chat_rate_limits WHERE last_sent_at < now()-interval '7 days'`)
+	if _, err := h.DB.Exec(ctx, `DELETE FROM imago_room_peers WHERE last_seen_at < now()-interval '2 minutes'`); err != nil { logStorageFailure("cleanup_expired_peers", err) }
+	if _, err := h.DB.Exec(ctx, `DELETE FROM imago_room_messages WHERE created_at < now()-interval '7 days'`); err != nil { logStorageFailure("cleanup_expired_messages", err) }
+	if _, err := h.DB.Exec(ctx, `DELETE FROM imago_room_chat_rate_limits WHERE last_sent_at < now()-interval '7 days'`); err != nil { logStorageFailure("cleanup_expired_chat_limits", err) }
 }
 
 func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
@@ -255,6 +269,7 @@ func (h *Handler) postMessage(w http.ResponseWriter, r *http.Request) {
 		WHERE imago_room_chat_rate_limits.last_sent_at < now()-interval '700 milliseconds'
 	`, room, in.UserID)
 	if err != nil {
+		logStorageFailure("chat_rate_limit_upsert", err)
 		writeError(w,503,"chat storage unavailable"); return
 	}
 	if rateTag.RowsAffected() == 0 {
@@ -267,7 +282,7 @@ func (h *Handler) postMessage(w http.ResponseWriter, r *http.Request) {
 		INSERT INTO imago_room_messages(id,room_id,user_id,display_name,channel,body)
 		VALUES($1,$2,$3,$4,$5,$6) RETURNING created_at
 	`,id,room,in.UserID,in.DisplayName,in.Channel,in.Text).Scan(&created)
-	if err != nil { writeError(w,503,"chat storage unavailable"); return }
+	if err != nil { logStorageFailure("chat_message_insert", err); writeError(w,503,"chat storage unavailable"); return }
 	writeJSON(w,201,message{ID:id,UserID:in.UserID,DisplayName:in.DisplayName,Channel:in.Channel,Text:in.Text,CreatedAt:created.UTC().Format(time.RFC3339Nano)})
 }
 

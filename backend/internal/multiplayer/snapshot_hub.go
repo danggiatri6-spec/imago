@@ -87,6 +87,7 @@ func (h *snapshotHub) run(ctx context.Context, room string, entry *snapshotRoom)
 			return false
 		}
 		if err != nil {
+			logStorageFailure("snapshot_load", err)
 			delete(h.rooms, room)
 			for ch := range entry.subs {
 				select {
