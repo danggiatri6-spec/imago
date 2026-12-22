@@ -442,6 +442,7 @@ export default function App() {
   const handleSignOut = async () => {
     try { if (apiEnabled) await logoutAccount(); } catch { /* Clear UI even if the server is unreachable. */ }
     setSessionUser(null);
+    setEnterCreatorMode(false);
     setShowAdminPanel(false);
     setAdminUsers([]);
     setBoundVrmUrl(null);
@@ -572,6 +573,21 @@ export default function App() {
     }
   }, []);
 
+  // Creator Mode requires a signed-in account; guests are sent to the login dialog.
+  const runCreatorAction = useCallback(
+    (action: () => void) => {
+      if (sessionUser) {
+        action();
+        return;
+      }
+      setAuthError(null);
+      setAuthNotice("请先登录账号，然后再进入创造模式。");
+      setAuthMode("login");
+      setAuthModalOpen(true);
+    },
+    [sessionUser],
+  );
+
   const initialRouteResolvedRef = useRef(false);
   useEffect(() => {
     if (initialRouteResolvedRef.current) return;
@@ -690,7 +706,7 @@ export default function App() {
             type="button"
             className="primary"
             style={{ padding: "6px 14px", fontSize: 13, borderRadius: 999 }}
-            onClick={() => {
+            onClick={() => runCreatorAction(() => {
               const target =
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
@@ -701,7 +717,7 @@ export default function App() {
                 setEnterCreatorMode(true);
                 setEnteredPreview(true);
               }
-            }}
+            })}
           >
             {t("✨ Create")}
           </button>
@@ -1134,7 +1150,7 @@ export default function App() {
             setEnteredPreview(true);
           }
         }}
-        onTryCreatorSandbox={(worldId) => {
+        onTryCreatorSandbox={(worldId) => runCreatorAction(() => {
           const target =
             allSpaces.find((w) => w.id === worldId) ??
             DEMO_WORLDS.find((w) => w.id === worldId) ??
@@ -1144,7 +1160,7 @@ export default function App() {
             setEnterCreatorMode(true);
             setEnteredPreview(true);
           }
-        }}
+        })}
       />
 
       <section className="creator-section" id="creators">
@@ -1191,7 +1207,7 @@ export default function App() {
           <button
             type="button"
             className="primary"
-            onClick={() => {
+            onClick={() => runCreatorAction(() => {
               const target =
                 spaces.find((w) => w.id === "demo-sandbox-1024") ??
                 selectedSpace ??
@@ -1202,7 +1218,7 @@ export default function App() {
                 setEnterCreatorMode(true);
                 setEnteredPreview(true);
               }
-            }}
+            })}
           >
             {t("✨ 进入创造模式")} <span>→</span>
           </button>
@@ -1332,11 +1348,12 @@ export default function App() {
               initialTerrainPreset={activeCustomSim?.terrainPreset}
               scenePreset={activeCustomSim?.scenePreset}
               initialCreatorMode={
-                enterCreatorMode ||
-                Boolean(
-                  activeCustomSim &&
-                    canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
-                )
+                Boolean(sessionUser) &&
+                (enterCreatorMode ||
+                  Boolean(
+                    activeCustomSim &&
+                      canManageScene(activeCustomSim, sessionUser?.id ?? null, sessionUser?.role ?? null),
+                  ))
               }
               onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
               onSelectObject={setSelectedObject}
@@ -1601,12 +1618,12 @@ export default function App() {
       <CreateSceneModal
         open={createSceneOpen}
         onClose={() => setCreateSceneOpen(false)}
-        onCreated={(record) => {
+        onCreated={(record) => runCreatorAction(() => {
           setCustomSims(loadCustomSims());
           setSelectedSpace(customSimToWorldSummary(record));
           setEnterCreatorMode(true);
           setEnteredPreview(true);
-        }}
+        })}
         currentUserId={sessionUser?.id ?? "creator-local"}
         currentUserName={sessionUser?.displayName ?? "Creator"}
         isAdmin={isAdminRoleString(sessionUser?.role ?? null)}

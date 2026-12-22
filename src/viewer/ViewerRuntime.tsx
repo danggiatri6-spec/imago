@@ -634,7 +634,7 @@ export function ViewerRuntime({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [creatorPanelOpen, setCreatorPanelOpen] = useState(false);
   const [landOwnerCreatorModeActive, setLandOwnerCreatorModeActive] = useState(false);
-  const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode));
+  const [buildFloaterOpen, setBuildFloaterOpen] = useState<boolean>(() => Boolean(initialCreatorMode) && Boolean(sessionUserId));
   const [uploadRequest, setUploadRequest] = useState(0);
   const [inventoryRequest, setInventoryRequest] = useState(0);
   const [pbrEditRequest, setPbrEditRequest] = useState(0);
@@ -725,6 +725,9 @@ export function ViewerRuntime({
     typeof window === "undefined" ? null : loadTrustedSession(),
   );
   const effectiveUserId: string | undefined = sessionUserId ?? trustedSession?.userId ?? undefined;
+  // Creator Mode is gated on the server-verified session only; the legacy local
+  // profile in localStorage is never enough to unlock it.
+  const isSignedIn = Boolean(sessionUserId);
   const [worldVisibility] = useState<WorldVisibility>(() =>
     typeof window === "undefined" ? "public" : loadSyncedWorldVisibility(title),
   );
@@ -735,7 +738,7 @@ export function ViewerRuntime({
     [worldId],
   );
   const isCurrentSceneOwner = Boolean(
-    currentSceneRecord && canManageScene(currentSceneRecord, effectiveUserId ?? null, sessionRole),
+    isSignedIn && currentSceneRecord && canManageScene(currentSceneRecord, sessionUserId ?? null, sessionRole),
   );
   const canEditLand = showroomPerms.allowTerraform || (isCurrentSceneOwner && landOwnerCreatorModeActive);
   const [multiplayerEnabled, setMultiplayerEnabled] = useState(
@@ -1057,10 +1060,14 @@ export function ViewerRuntime({
   useEffect(() => {
     const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
     const urlRole = params?.get("role") ?? params?.get("mode");
-    const wantCreator = initialCreatorMode || urlRole === "creator" || urlRole === "curator";
+    const requested = initialCreatorMode || urlRole === "creator" || urlRole === "curator";
+    const wantCreator = requested && isSignedIn;
     showroomStore.setRole(wantCreator ? "creator" : "player");
     showroomStore.setCreatorModeActive(wantCreator);
-  }, [initialCreatorMode]);
+    if (requested && !isSignedIn) {
+      setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
+    }
+  }, [initialCreatorMode, isSignedIn]);
 
   useEffect(() => {
     showroomStore.setPlatform(isMobileLayout ? "mobile" : "desktop");
@@ -6044,6 +6051,10 @@ export function ViewerRuntime({
                     setInRealmControlOpen((o) => !o);
                     break;
                   case "build.creatorMode": {
+                    if (!isSignedIn) {
+                      setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
+                      return;
+                    }
                     if (!perms.allowCreateObjects) {
                       if (!isCurrentSceneOwner) {
                         setInteractionNotice("🔒 只有 Creator 或当前土地拥有者可以进入 Creator 模式");
@@ -6527,6 +6538,10 @@ export function ViewerRuntime({
             userOwnedItemCount={filterUserPlacedObjects(placedObjects, effectiveUserId).length}
             creatorModeEnabled={creatorModeEnabled}
             onToggleCreatorMode={(enabled) => {
+              if (enabled && !isSignedIn) {
+                setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
+                return;
+              }
               showroomStore.setCreatorModeActive(enabled);
               if (!enabled && slCameraMode === "alt-zoom") {
                 setSlCameraMode("follow");
