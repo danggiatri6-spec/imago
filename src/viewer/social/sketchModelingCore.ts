@@ -50,7 +50,7 @@ export function collectPlacedObjectSnapVertices(
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry) return;
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      if (materials.some((material) => material.wireframe)) return;
+      if (materials.some((material) => "wireframe" in material && material.wireframe === true)) return;
       const position = mesh.geometry.getAttribute("position");
       if (!position) return;
       for (let index = 0; index < position.count && points.length < maxVertices; index += 1) {
