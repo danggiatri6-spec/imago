@@ -2,11 +2,14 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { showroomStore } from "../store/useShowroomStore";
+import { getApiBaseUrl } from "../../services/worldApi";
 import * as THREE from "three";
 import { canEnterChatroom, type ChatroomAccessPolicy } from "../social/chatroomAccess";
 import {
   RoomSyncClient,
-  createDemoRoomPeers,
+  getRoomGuestId,
+  getRoomGuestDisplayName,
+  inferMovementYaw,
   lerpAngle,
   type RemotePeerState,
 } from "./roomSyncClient";
@@ -23,7 +26,7 @@ export interface RemotePeersLayerProps {
   onPeerSelect?: (peer: RemotePeerState) => void;
 }
 
-const MAX_RENDERED_PEERS = 8;
+const MAX_RENDERED_PEERS = 32;
 
 /**
  * Sprint 4 Multiplayer Room Sync 3D Layer:
@@ -37,24 +40,20 @@ export function RemotePeersLayer({
   spaceTier,
   chatroomPolicy,
   avatarPosRef,
-  sampleGroundHeight,
   onPeerCountChange,
   onPeerSelect,
 }: RemotePeersLayerProps) {
   const clientRef = useRef<RoomSyncClient | null>(null);
   const peerGroupsRef = useRef<Array<THREE.Group | null>>([]);
   const renderedPeersRef = useRef<Array<RemotePeerState | null>>([]);
-  const demoPeersRef = useRef<RemotePeerState[]>(createDemoRoomPeers(spaceTier));
-  const interpRef = useRef<Map<string, { x: number; y: number; z: number; yaw: number }>>(new Map());
+    const interpRef = useRef<Map<string, { x: number; y: number; z: number; yaw: number }>>(new Map());
   const broadcastAccumRef = useRef(0);
+  const previousBroadcastPositionRef = useRef<[number, number, number] | null>(null);
+  const previousBroadcastYawRef = useRef(0);
   const lastCountRef = useRef(0);
-  const timeRef = useRef(0);
   const [peerNames, setPeerNames] = useState<string[]>([]);
   const lastNamesKeyRef = useRef("");
 
-  useEffect(() => {
-    demoPeersRef.current = createDemoRoomPeers(spaceTier);
-  }, [spaceTier]);
 
   useEffect(() => {
     if (!enabled) {
@@ -64,8 +63,8 @@ export function RemotePeersLayer({
       lastCountRef.current = 0;
       return;
     }
-    const selfId = `self-${Math.random().toString(36).slice(2, 8)}`;
-    const apiBaseUrl = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_URL;
+    const selfId = getRoomGuestId();
+    const apiBaseUrl = getApiBaseUrl();
     const client = new RoomSyncClient(roomName, selfId, apiBaseUrl);
     clientRef.current = client;
     return () => {
@@ -77,40 +76,34 @@ export function RemotePeersLayer({
   useFrame((_, delta) => {
     if (!enabled) return;
     const dt = Math.min(delta, 0.05);
-    timeRef.current += dt;
     broadcastAccumRef.current += dt;
 
     // 15 Hz compact binary transform broadcast
     if (broadcastAccumRef.current >= 1 / 15 && clientRef.current) {
       broadcastAccumRef.current = 0;
       const p = avatarPosRef.current;
+      const currentPosition: [number, number, number] = [p.x, p.y, p.z];
+      const previous = previousBroadcastPositionRef.current;
+      const dx = previous ? p.x - previous[0] : 0;
+      const dz = previous ? p.z - previous[2] : 0;
+      const horizontalSpeed = Math.hypot(dx, dz) * 15;
+      const animState = horizontalSpeed > 2.8 ? "run" : horizontalSpeed > 0.08 ? "walk" : "idle";
+      const yaw = inferMovementYaw(previousBroadcastYawRef.current, dx, dz);
+      previousBroadcastYawRef.current = yaw;
+      previousBroadcastPositionRef.current = currentPosition;
       clientRef.current.broadcastTransform(
-        selfDisplayName,
+        getRoomGuestDisplayName(selfDisplayName),
         spaceTier,
-        [p.x, p.y, p.z],
-        0,
-        "idle",
+        currentPosition,
+        yaw,
+        animState,
       );
     }
-
-    // Gentle idle patrol for demo room peers so multi-user presence feels alive immediately
-    const t = timeRef.current;
-    const animatedDemo: RemotePeerState[] = demoPeersRef.current.map((dp, idx) => {
-      const orbitR = idx === 0 ? 0.55 : 1.1;
-      const tx = dp.position[0] + Math.sin(t * (0.45 + idx * 0.2)) * orbitR;
-      const tz = dp.position[2] + Math.cos(t * (0.45 + idx * 0.2)) * orbitR;
-      const ty = sampleGroundHeight(tx, tz);
-      return {
-        ...dp,
-        position: [tx, ty, tz],
-        yaw: dp.yaw + Math.sin(t * 0.6 + idx) * 0.35,
-      };
-    });
 
     const liveCrossTab = (clientRef.current?.getLivePeers() ?? []).filter(
       (p) => p.spaceTier === spaceTier,
     );
-    const rawCombined = [...liveCrossTab, ...animatedDemo];
+    const rawCombined = liveCrossTab;
     const peerVisibility = showroomStore.getState();
     const combined = (
       spaceTier === "chatroom" && chatroomPolicy

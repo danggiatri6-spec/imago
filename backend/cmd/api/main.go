@@ -25,6 +25,7 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/inrealmpreview"
 	"github.com/danggiatri6-spec/imago/backend/internal/slauth"
 	"github.com/danggiatri6-spec/imago/backend/internal/inrealmdecor"
+	"github.com/danggiatri6-spec/imago/backend/internal/multiplayer"
 	"github.com/danggiatri6-spec/imago/backend/internal/uploads"
 )
 
@@ -118,6 +119,9 @@ func main() {
 	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
 	uploadHandler := &uploads.Handler{Secret: strings.TrimSpace(os.Getenv("IMAGO_UPLOAD_PRESIGN_SECRET"))}
 	uploadHandler.RegisterRoutes(mux, authService.Require)
+
+	multiplayerHandler := &multiplayer.Handler{DB: db}
+	multiplayerHandler.RegisterRoutes(mux)
 
 	handler := http.Handler(mux)
 	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))

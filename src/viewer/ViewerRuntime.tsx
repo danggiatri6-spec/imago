@@ -3656,7 +3656,8 @@ export function ViewerRuntime({
           return next;
         });
       }}
-      spaceLabel={spaceTier === "chatroom" ? "🏠 我的房间" : spaceTier === "room" ? "🏠 房间" : spaceTier === "town" ? "🏙️ 海滨城镇" : "🏝️ 私人地块"}
+      roomName={`${worldId}:${spaceTier}`}
+      selfDisplayName={trustedSession?.displayName ?? "访客"}
       onClose={() => setChatPanelOpen(false)}
       chatTargets={[
         { id: "mary_uuid", name: "玛丽", kind: "avatar" },
@@ -4480,8 +4481,8 @@ export function ViewerRuntime({
             {!isStandaloneWorld && (
             <RemotePeersLayer
               enabled={multiplayerEnabled}
-              roomName={title}
-              selfDisplayName={trustedSession?.displayName ?? "访客"}
+              roomName={`${worldId}:${spaceTier}`}
+              selfDisplayName={trustedSession?.displayName ?? ""}
               spaceTier={spaceTier}
               chatroomPolicy={chatroomPolicy}
               avatarPosRef={avatarPosRef}

@@ -8,6 +8,10 @@ export interface ListPublicWorldsParams { cursor?: string | null; limit?: number
 export interface WorldApiRequestOptions { baseUrl?: string; signal?: AbortSignal; timeoutMs?: number; fetchImpl?: typeof fetch; }
 const DEFAULT_TIMEOUT_MS = 10_000;
 function normalizeBaseUrl(baseUrl?: string): string { const raw = baseUrl ?? (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ""; return raw.trim().replace(/\/+$/, ""); }
+/** Canonical API origin shared by all Viewer services. */
+export function getApiBaseUrl(): string {
+  return normalizeBaseUrl() || "https://api.inrealm.cc";
+}
 export function isApiConfigured(baseUrl?: string): boolean { return normalizeBaseUrl(baseUrl).length > 0; }
 async function requestJson<T>(path: string, options: WorldApiRequestOptions & { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
   const origin = normalizeBaseUrl(options.baseUrl);
