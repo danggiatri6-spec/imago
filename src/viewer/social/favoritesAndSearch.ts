@@ -389,101 +389,8 @@ export function createDefaultFavorites(): FavoriteItem[] {
     })),
   ];
 
-  const objects: FavoriteObjectItem[] = [
-    {
-      id: "fav-obj-mirror",
-      category: "object",
-      name: "二次元穿衣镜",
-      subtitle: "落地柔光补光镜 · 换装照镜子必备",
-      objectKind: "studio-mirror",
-      accentHex: "#7dd3fc",
-    },
-    {
-      id: "fav-obj-cafe",
-      category: "object",
-      name: "露天海景咖啡桌",
-      subtitle: "带遮阳伞圆桌 · 城镇与沙滩摆设",
-      objectKind: "cafe-table",
-      accentHex: "#fbbf24",
-    },
-    {
-      id: "fav-obj-sakura",
-      category: "object",
-      name: "樱花观赏树",
-      subtitle: "二次元粉樱树 · 庭院与打卡造景",
-      objectKind: "sakura-tree",
-      accentHex: "#f9a8d4",
-    },
-    {
-      id: "fav-obj-lantern",
-      category: "object",
-      name: "星海和风石灯笼",
-      subtitle: "暖光氛围夜灯 · 适合雨夜与星空场景",
-      objectKind: "star-lantern",
-      accentHex: "#fcd34d",
-    },
-    {
-      id: "fav-obj-sofa",
-      category: "object",
-      name: "海滩懒人沙发",
-      subtitle: "挂机聊天/看海双人软座",
-      objectKind: "beach-sofa",
-      accentHex: "#a78bfa",
-    },
-    {
-      id: "fav-obj-arch",
-      category: "object",
-      name: "海岸打卡花拱门",
-      subtitle: "双人合影构图专用场景物体",
-      objectKind: "photo-arch",
-      accentHex: "#6ee7b7",
-    },
-  ];
-
-  const landmarks: FavoriteLandmarkItem[] = [
-    {
-      id: "fav-lm-harbor",
-      category: "landmark",
-      name: "海湾主广场 (公开城镇)",
-      subtitle: "星海城镇中心 · 商店与出生点",
-      spaceTier: "town",
-      x: 0,
-      y: 0.4,
-      z: 8.5,
-      terrainPreset: "island",
-    },
-    {
-      id: "fav-lm-east-cliff",
-      category: "landmark",
-      name: "东岸观海山崖",
-      subtitle: "高处俯瞰日落海浪与拍岸白沫",
-      spaceTier: "private-land",
-      x: 20,
-      y: 3.5,
-      z: -14,
-    },
-    {
-      id: "fav-lm-west-beach",
-      category: "landmark",
-      name: "西湾白沙滩",
-      subtitle: "浅滩透亮海水 · 拍照打卡点",
-      spaceTier: "town",
-      x: -22,
-      y: 0.2,
-      z: 10,
-    },
-    {
-      id: "fav-lm-alpine-peak",
-      category: "landmark",
-      name: "高山峡谷观景台",
-      subtitle: "私人土地高地 · 适合搭雪山小屋",
-      spaceTier: "private-land",
-      x: -16,
-      y: 5.2,
-      z: -22,
-      terrainPreset: "alpine-valley",
-    },
-  ];
+  const objects: FavoriteObjectItem[] = [];
+  const landmarks: FavoriteLandmarkItem[] = [];
 
   const textureSwatches: Record<string, string> = {
     sand: "#e6d2a2",
@@ -506,7 +413,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
     swatchHex: textureSwatches[tex.id] ?? "#64748b",
   }));
 
-  return [...bodies, ...clothing, ...objects, ...landmarks, ...textures];
+  return [...bodies, ...textures];
 }
 
 export const DIRECTORY_PEOPLE: DirectoryPerson[] = [];
