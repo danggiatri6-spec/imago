@@ -48,7 +48,7 @@ The base64 packet is the existing 10-byte compact transform format, optionally f
 | 9 | uint8 | Animation index: idle, walk, run, jump, swim, sit, emote |
 | 10+ | bytes | Optional face-frame payload |
 
-The frontend posts a heartbeat at approximately 4 Hz. Presence is considered live for 20 seconds after the last update.
+The frontend posts a heartbeat at approximately 4 Hz. Presence is considered live for 20 seconds after the last update. Each API process accepts at most 256 concurrent room SSE streams; excess connections receive HTTP 503 with `Retry-After: 5`. Stale presence cleanup runs at most once per minute rather than on every avatar heartbeat.
 
 ### `POST /api/v1/rooms/{room}/messages`
 
@@ -63,7 +63,7 @@ Request JSON:
 }
 ```
 
-Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 bytes. A per-guest cooldown rejects messages sent within 700 ms of the previous message. Messages are persisted and appear in SSE snapshots.
+Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 bytes. A database-backed atomic per-room/per-guest cooldown rejects messages sent within 700 ms of the previous message, including concurrent attempts. Messages are persisted and appear in SSE snapshots. Old chat and cooldown rows are pruned after seven days.
 
 ## Deployment
 
@@ -71,7 +71,8 @@ Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 by
 2. Run `cd backend && go run ./cmd/migrate` against the dedicated Imago database; this applies `0026_imago_multiplayer_rooms.sql`.
 3. Set API `IMAGO_ALLOWED_ORIGIN` to the exact frontend origin, including scheme and hostname, with no trailing slash.
 4. Set frontend build variable `VITE_API_BASE_URL` to the API origin. If omitted, the viewer falls back to `https://api.inrealm.cc`.
-5. Verify the three endpoints using two independent browsers before scaling the test to ten.
+5. Configure edge/WAF rate limits for `/api/v1/rooms/*/stream`, `/sync`, and `/messages` before public anonymous access. The in-process SSE cap is a global per-process safety ceiling, not a per-IP abuse control; guest UUIDs are client supplied and can be rotated by an attacker.
+6. Verify the three endpoints using two independent browsers before scaling the test to ten.
 
 ## Ten-guest smoke test
 
