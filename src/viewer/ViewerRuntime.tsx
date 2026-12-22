@@ -8476,6 +8476,7 @@ export function ViewerRuntime({
             activeVrmUrl={vrmUrl}
             onSelectVrmUrl={handleSelectVrmUrl}
             onSelectBuiltInAvatarAsset={handleSelectBuiltInAvatarAsset}
+             onApplyWelcomePackAsset={handleApplyWelcomePackAsset}
             onApplyPlatformShapeAsset={handleApplyPlatformShapeAsset}
             onApplyPlatformTextureAsset={handleApplyPlatformTextureAsset}
             onApplyNativeSkinWearable={handleApplyNativeSkinWearable}
