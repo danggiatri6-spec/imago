@@ -23,7 +23,7 @@ The migration is only the persistence foundation. It does not by itself implemen
 2. Add read-only published catalog endpoints and user-owned outfit preset CRUD endpoints. Enforce admin role server-side; never trust a client-supplied is_builtin. The outfit endpoints enforce owner-only reads, updates, deletes, and screenshot access.
 3. Add the Avatar left-rail entry and Welcome Pack action; load the whole appearance atomically, then support per-slot replacement.
 4. Extend the wearable runtime to attach only assets compatible with the active body rig and UV standard. Skin and texture assets must retain the existing SLUV/BoM compatibility checks.
-5. Save a live viewport screenshot to R2 and persist its object key with the outfit manifest. The current implementation renders cloud thumbnails in My Outfits and supports create, delete, and apply; rename/overwrite and richer manifest validation remain follow-up work.
+5. Save a live viewport screenshot to R2 and persist its object key with the outfit manifest. The current implementation renders cloud thumbnails in My Outfits and supports create, rename, overwrite-current-look, delete, and apply. Rename and overwrite use the owner-scoped PUT endpoint.
 
 ## Current incremental UI work
 
