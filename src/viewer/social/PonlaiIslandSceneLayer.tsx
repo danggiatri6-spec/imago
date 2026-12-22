@@ -1029,9 +1029,10 @@ export function PonlaiIslandSceneLayer({
     };
     const rockAlbedo = make("#777b78", "#c1b8a7");
     const meadowAlbedo = make("#536b3e", "#a1a66b");
-    const rockNormal = new THREE.Texture();
+    const flatNormalData = new Uint8Array([128, 128, 255, 255]);
+    const rockNormal = new THREE.DataTexture(flatNormalData.slice(), 1, 1, THREE.RGBAFormat);
+    const meadowNormal = new THREE.DataTexture(flatNormalData.slice(), 1, 1, THREE.RGBAFormat);
     rockNormal.needsUpdate = true;
-    const meadowNormal = new THREE.Texture();
     meadowNormal.needsUpdate = true;
     return { rockAlbedo, rockNormal, meadowAlbedo, meadowNormal };
   }, [budget.anisotropyCap]);
