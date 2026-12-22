@@ -944,7 +944,7 @@ export function VrmAvatar({
             throw error;
           }
         } catch (error) {
-          if (!cancelled) onStateChange?.("failed", error instanceof Error ? error.message : String(error));
+          if (!cancelled) console.warn("Could not equip Rigged Clothing asset", assetId, error);
         }
       }
     })();
@@ -956,7 +956,7 @@ export function VrmAvatar({
         disposeRiggedWearableScene(scene);
       }
     };
-  }, [ruthMaxRig, riggedWearableAssetKey, useSlBuiltinAvatar, makehumanBodyId, onStateChange]);
+  }, [ruthMaxRig, riggedWearableAssetKey, useSlBuiltinAvatar, makehumanBodyId]);
 
   // MakeHuman Wearables (.obj clothes, hair, eyes) loader — attaches skinned to MakeHuman rig, or static overlay on RuthMax/VRM
   useEffect(() => {
