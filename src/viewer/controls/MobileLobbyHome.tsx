@@ -244,7 +244,7 @@ export function MobileLobbyHome({
           <div className="vrc-lobby-section-pad">
             <div className="vrc-lobby-welcome">
               <h2>{L("消息中心 (私人 IM)", "Messages (Private IM)")}</h2>
-              <p>{L("独立于世界 Chatbox · 支持离线收发、群聊与历史保存", "Separate from local chat · Supports offline delivery, groups & history")}</p>
+              <p>{L("独立于世界 Chatbox · 私信服务尚未连接", "Separate from local chat · Private messaging service is not connected yet")}</p>
             </div>
             {activeImThread ? (
               <div className="vrc-lobby-card-list">
@@ -271,7 +271,7 @@ export function MobileLobbyHome({
                     value={imDraft}
                     onChange={(e) => setImDraft(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSendLobbyIm()}
-                    placeholder={L(`发消息给 ${activeImThread.title}（支持离线送达）...`, `Message ${activeImThread.title} (offline delivery supported)...`)}
+                    placeholder={L(`发消息给 ${activeImThread.title}（服务未连接）...`, `Message ${activeImThread.title} (service unavailable)...`)}
                     className="vrc-lobby-search-input"
                   />
                   <button type="button" className="vrc-lobby-login-pill" onClick={handleSendLobbyIm}>
