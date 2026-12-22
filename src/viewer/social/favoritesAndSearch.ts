@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ObjectMaterialLayers } from "./objectTextureEngine";
 import type { SlPrimShape } from "./slXmlObjectImport";
-import { FREE_VRM_AVATARS } from "../avatar/freeAvatarCatalogue";
+import { FREE_VRM_AVATARS, type AvatarAccessoryId, type OutfitThemeId } from "../avatar/freeAvatarCatalogue";
 import type { MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
