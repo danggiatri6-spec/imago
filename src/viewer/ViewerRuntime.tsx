@@ -55,7 +55,7 @@ import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
 import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
-import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
+import { getDefaultBaseAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
   createEmptyVrmLiveFaceState,
@@ -138,7 +138,7 @@ import {
 } from "../types";
 import { EMPTY_WORLD_SCENE } from "../features/discovery/emptyWorldManifest";
 import { GltfModel } from "./assets/GltfModel";
-import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./avatar/freeAvatarCatalogue";
+import type { AvatarAccessoryId, OutfitThemeId, AvatarNativeWearableMesh } from "./avatar/freeAvatarCatalogue";
 import { CameraControlsPanel } from "./camera/CameraControlsPanel";
 import {
   type FollowPreset,
@@ -455,7 +455,7 @@ export function ViewerRuntime({
   title,
   manifest = EMPTY_WORLD_SCENE,
   showHud = true,
-  defaultVrmUrl = getDefaultVrmAvatarUrl(),
+  defaultVrmUrl = getDefaultBaseAvatarUrl(),
   sessionUserId = null,
   sessionRole = null,
   initialSpaceTier,
@@ -1392,7 +1392,7 @@ export function ViewerRuntime({
       saved.includes("hair-bob") || saved.includes("sneakers") || (saved.length === 1 && saved[0] === "cat-ears");
     return isRuthMaxDefaults ? [] : saved;
   });
-  const [nativeWearables, setNativeWearables] = useState<VrmNativeWearableMesh[]>([]);
+  const [nativeWearables, setNativeWearables] = useState<AvatarNativeWearableMesh[]>([]);
   const [hiddenVrmMeshIds, setHiddenVrmMeshIds] = useState<string[]>([]);
   const [, setVrmMeta] = useState<VrmMetaSummary | null>(null);
   const [, setVrmLoadState] = useState<AssetLoadState>("loaded");
@@ -2448,7 +2448,7 @@ export function ViewerRuntime({
     );
   }, []);
 
-  const handleNativeWearablesDetected = useCallback((meshes: VrmNativeWearableMesh[]) => {
+  const handleNativeWearablesDetected = useCallback((meshes: AvatarNativeWearableMesh[]) => {
     setNativeWearables(meshes);
     setHiddenVrmMeshIds([]);
   }, []);
