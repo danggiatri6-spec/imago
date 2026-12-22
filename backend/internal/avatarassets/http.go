@@ -206,17 +206,21 @@ func validSLWearableSkin(data []byte) bool {
 	if len(data) == 0 || len(data) > 2<<20 || !utf8.Valid(data) {
 		return false
 	}
-	text := strings.TrimPrefix(string(data), "\\uFEFF")
-	lines := strings.Split(strings.ReplaceAll(strings.ReplaceAll(text, "\\r\\n", "\\n"), "\\r", "\\n"), "\\n")
+	text := strings.TrimPrefix(string(data), "\uFEFF")
+	lines := strings.Split(strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n"), "\n")
 	if len(lines) < 5 || strings.TrimSpace(lines[0]) != "LLWearable version 22" {
 		return false
 	}
+	wearableTypeCount := 0
 	for _, line := range lines {
-		if strings.TrimSpace(line) == "type 1" {
-			return true
+		if strings.HasPrefix(strings.TrimSpace(line), "type ") {
+			wearableTypeCount++
+			if strings.TrimSpace(line) != "type 1" {
+				return false
+			}
 		}
 	}
-	return false
+	return wearableTypeCount == 1
 }
 
 func validJSONObject(raw json.RawMessage) bool { var v map[string]any; return json.Unmarshal(raw,&v)==nil && v!=nil }
