@@ -68,14 +68,13 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	displayName := strings.TrimSpace(in.DisplayName)
 	if n := utf8.RuneCountInString(displayName); n < 2 || n > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
 	if msg := validatePassword(in.Password); msg != "" { writeError(w, 400, msg); return }
-	role := strings.TrimSpace(in.Role)
-	if role == "" { role = "player" }
-	if role != "player" && role != "creator" { writeError(w, 400, "public registration role must be player or creator"); return }
+	// Public registration always creates a standard player account.
+	// Creator privileges are granted later via admin approval / upgrade.
+	const role = "player"
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcrypt.DefaultCost)
 	if err != nil { writeError(w, 500, "could not create account"); return }
 	userID, err := newID()
 	if err != nil { writeError(w, 500, "could not create account"); return }
-	now := time.Now().UTC()
 	tx, err := s.DB.Begin(r.Context())
 	if err != nil { writeError(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
@@ -89,10 +88,6 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, 500, "could not create account")
 		return
-	}
-	if role == "creator" {
-		_, err = tx.Exec(r.Context(), `INSERT INTO imago_creator_entitlements(user_id,trial_started_at,trial_ends_at) VALUES($1,$2,$3)`, userID, now, now.Add(7*24*time.Hour))
-		if err != nil { writeError(w, 500, "could not start creator trial"); return }
 	}
 	rawToken, tokenHash, err := newToken()
 	if err != nil { writeError(w, 500, "could not create verification token"); return }

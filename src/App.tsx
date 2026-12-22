@@ -313,7 +313,6 @@ export default function App() {
   const [authPassword, setAuthPassword] = useState("");
   const [authConfirmPassword, setAuthConfirmPassword] = useState("");
   const [authUsername, setAuthUsername] = useState("");
-  const [authRole, setAuthRole] = useState<"member" | "creator">("creator");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
@@ -465,7 +464,7 @@ export default function App() {
     setAuthSubmitting(true);
     try {
       const email = authEmail.trim().toLowerCase();
-      const result = await registerAccount({ email, password: authPassword, displayName: authUsername.trim(), role: authRole === "creator" ? "creator" : "player" });
+      const result = await registerAccount({ email, password: authPassword, displayName: authUsername.trim(), role: "player" });
       setAuthPassword(""); setAuthConfirmPassword(""); setAuthEmail(""); setAuthUsername("");
       // Registration only creates the account; sign-in is possible after the email link is confirmed.
       setAuthIdentifier(email);
@@ -1683,26 +1682,6 @@ export default function App() {
                       minLength={10}
                       maxLength={72}
                     />
-                    <div style={{ display: "flex", gap: 6 }}>
-                      <button
-                        type="button"
-                        className={authRole === "creator" ? "filter active" : "filter"}
-                        style={{ flex: 1, fontSize: 12 }}
-                        aria-pressed={authRole === "creator"}
-                        onClick={() => setAuthRole("creator")}
-                      >
-                        {t("✨ 创作者身份")}
-                      </button>
-                      <button
-                        type="button"
-                        className={authRole === "member" ? "filter active" : "filter"}
-                        style={{ flex: 1, fontSize: 12 }}
-                        aria-pressed={authRole === "member"}
-                        onClick={() => setAuthRole("member")}
-                      >
-                        {t("🧭 普通探索者")}
-                      </button>
-                    </div>
                   </>
                 )}
               </div>
