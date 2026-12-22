@@ -293,15 +293,16 @@ interface BoundaryState {
   message?: string;
 }
 
-class ViewerErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
+class ViewerErrorBoundary extends Component<{ children: ReactNode; onError?: (error: Error) => void }, BoundaryState> {
   state: BoundaryState = { hasError: false };
 
   static getDerivedStateFromError(error: Error): BoundaryState {
     return { hasError: true, message: error.message };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Handled by fallback UI
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    // Notify the runtime so it can expose the pure-chat recovery path.
+    this.props.onError?.(error);
   }
 
   render() {
@@ -4101,7 +4102,13 @@ export function ViewerRuntime({
         </div>
       ) : (
         <>
-      <ViewerErrorBoundary>
+      <ViewerErrorBoundary
+        key={canvasResetKey}
+        onError={(error) => {
+          setWebglError(error.message || "3D renderer initialization failed.");
+          setLifecycle("failed");
+        }}
+      >
         <Suspense fallback={<div className="viewer-fallback">{t("Initializing 3D scene…")}</div>}>
           <Canvas
             key={canvasResetKey}
@@ -4136,6 +4143,13 @@ export function ViewerRuntime({
               canvasEventsAbortRef.current = eventController;
               const eventOptions = { signal: eventController.signal };
               const canvas = gl.domElement;
+              let webglRecoveryTimer: number | null = null;
+              eventController.signal.addEventListener("abort", () => {
+                if (webglRecoveryTimer !== null) {
+                  window.clearTimeout(webglRecoveryTimer);
+                  webglRecoveryTimer = null;
+                }
+              }, { once: true });
               if (onCaptureWorldScreenshot) {
                 window.setTimeout(() => {
                   try {
@@ -4196,8 +4210,12 @@ export function ViewerRuntime({
                     webglAutoRecoverRef.current += 1;
                     handleQualityChange("low");
                     setInteractionNotice("⚠️ 检测到显存重置，正在自动切换省电模式恢复 3D 场景…");
-                    window.setTimeout(() => {
-                      setCanvasResetKey((k) => k + 1);
+                    if (webglRecoveryTimer !== null) window.clearTimeout(webglRecoveryTimer);
+                    webglRecoveryTimer = window.setTimeout(() => {
+                      webglRecoveryTimer = null;
+                      if (!eventController.signal.aborted) {
+                        setCanvasResetKey((k) => k + 1);
+                      }
                     }, 350);
                     return;
                   }
@@ -4209,6 +4227,10 @@ export function ViewerRuntime({
               canvas.addEventListener(
                 "webglcontextrestored",
                 () => {
+                  if (webglRecoveryTimer !== null) {
+                    window.clearTimeout(webglRecoveryTimer);
+                    webglRecoveryTimer = null;
+                  }
                   setWebglError(null);
                   setLifecycle("ready");
                   setInteractionNotice("✅ 3D WebGL 渲染上下文已自动恢复");
