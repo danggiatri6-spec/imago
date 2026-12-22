@@ -3296,6 +3296,10 @@ export function ViewerRuntime({
         ...(geometry.index ? { indices: Array.from(geometry.index.array as ArrayLike<number>) } : {}),
       };
       geometry.dispose();
+      // SlXmlMeshGeometry normalizes large/small inline meshes to a unit range at load time.
+      // Apply the inverse uniform object scale so the requested metric dimensions are preserved.
+      const maxDimension = Math.max(width, depth, height);
+      const objectScale = maxDimension > 2.5 || maxDimension < 0.25 ? maxDimension : 1;
       const instanceId = `sketch-prism-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       const newObject: PlacedWorldObject = {
         instanceId,
@@ -3309,10 +3313,10 @@ export function ViewerRuntime({
         y,
         z,
         rotationY: 0,
-        scale: 1,
-        scaleX: 1,
-        scaleY: 1,
-        scaleZ: 1,
+        scale: objectScale,
+        scaleX: objectScale,
+        scaleY: objectScale,
+        scaleZ: objectScale,
         walkable: true,
         ownerId: trustedSession?.userId,
         perms: { modify: true, copy: true, transfer: true },
