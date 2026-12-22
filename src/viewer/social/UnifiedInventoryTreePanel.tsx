@@ -1081,7 +1081,12 @@ export function UnifiedInventoryTreePanel({
                               void saveCloudOutfit(updated).then((saved) => {
                                 setSavedOutfits((current) => current.map((item) => item.id === preset.id ? saved : item));
                                 setOutfitNotice(isZh ? "当前外观已覆盖该穿搭。" : "Current look overwrote this outfit.");
-                              }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Overwrite failed."));
+                              }).catch((error: unknown) => {
+                                const localCopy = saveOutfitPreset({ ...updated, id: undefined, name: updated.name + "（本机副本）" });
+                                setSavedOutfits((current) => [localCopy[0], ...current.filter((item) => item.id !== localCopy[0].id)]);
+                                const detail = error instanceof Error ? error.message : "Cloud overwrite failed.";
+                                setOutfitNotice((isZh ? "云端覆盖失败，已另存本机副本：" : "Cloud overwrite failed; saved a local copy: ") + detail);
+                              });
                             }}
                           >
                             {isZh ? "覆盖" : "Overwrite"}
