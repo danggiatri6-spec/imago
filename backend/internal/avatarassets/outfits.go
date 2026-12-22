@@ -18,6 +18,67 @@ const (
 	maxOutfitScreenshotBytes = 1 << 20
 )
 
+
+type outfitManifestAssetRefs struct {
+	AvatarAssetID string `json:"avatarAssetId"`
+	RiggedWearableAssetIDs []string `json:"riggedWearableAssetIds"`
+}
+
+func parseOutfitManifestAssetRefs(raw []byte) (outfitManifestAssetRefs, error) {
+	var refs outfitManifestAssetRefs
+	if err := json.Unmarshal(raw, &refs); err != nil {
+		return refs, errors.New("invalid outfit manifest")
+	}
+	if refs.AvatarAssetID != "" && !isUUID(refs.AvatarAssetID) {
+		return refs, errors.New("avatarAssetId must reference a platform asset UUID")
+	}
+	if len(refs.RiggedWearableAssetIDs) > 20 {
+		return refs, errors.New("an outfit can reference at most 20 Rigged Clothing assets")
+	}
+	seen := make(map[string]struct{}, len(refs.RiggedWearableAssetIDs))
+	unique := refs.RiggedWearableAssetIDs[:0]
+	for _, id := range refs.RiggedWearableAssetIDs {
+		if !isUUID(id) {
+			return refs, errors.New("riggedWearableAssetIds must contain platform asset UUIDs")
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+	}
+	refs.RiggedWearableAssetIDs = unique
+	return refs, nil
+}
+
+func (h *Handler) validateOutfitManifestAssets(r *http.Request, raw []byte) error {
+	refs, err := parseOutfitManifestAssetRefs(raw)
+	if err != nil {
+		return err
+	}
+	if refs.AvatarAssetID != "" {
+		var exists bool
+		err = h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_avatar_assets WHERE id=$1 AND asset_type='avatar' AND publication_state='published')`, refs.AvatarAssetID).Scan(&exists)
+		if err != nil {
+			return errors.New("could not validate outfit Avatar asset")
+		}
+		if !exists {
+			return errors.New("outfit Avatar asset is missing or unpublished")
+		}
+	}
+	for _, id := range refs.RiggedWearableAssetIDs {
+		var exists bool
+		err = h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM imago_avatar_assets WHERE id=$1 AND asset_type='clothing' AND publication_state='published' AND compatibility->>'rigProfile'='sl-bento' AND compatibility->>'match'='direct')`, id).Scan(&exists)
+		if err != nil {
+			return errors.New("could not validate outfit Rigged Clothing")
+		}
+		if !exists {
+			return errors.New("outfit contains missing, unpublished, or incompatible Rigged Clothing")
+		}
+	}
+	return nil
+}
+
 type OutfitPreset struct {
 	ID string `json:"id"`
 	Name string `json:"name"`
@@ -66,6 +127,7 @@ func (h *Handler) saveOutfit(w http.ResponseWriter, r *http.Request) {
 	if name=="" || len([]rune(name))>64 || len([]rune(description))>1000 { fail(w,400,"name is required (max 64 characters); description max 1000"); return }
 	manifest:=json.RawMessage(r.FormValue("manifest"))
 	if len(manifest)==0 || len(manifest)>maxOutfitManifestBytes || !validJSONObject(manifest) { fail(w,400,"manifest must be a JSON object up to 64 KB"); return }
+	if err:=h.validateOutfitManifestAssets(r,manifest); err!=nil { fail(w,400,err.Error()); return }
 	var screenshot []byte; screenshotType:=""
 	file,header,err:=r.FormFile("screenshot")
 	if err==nil {
