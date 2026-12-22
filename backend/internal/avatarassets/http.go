@@ -203,9 +203,9 @@ func validFileSignature(format string,b []byte) bool {
 func validJSONObject(raw json.RawMessage) bool { var v map[string]any; return json.Unmarshal(raw,&v)==nil && v!=nil }
 func validShapeAssetJSON(raw []byte) bool {
 	var document struct {
-		Format string ` + "`json:"format"`" + `
-		Version int ` + "`json:"version"`" + `
-		Params map[string]json.RawMessage ` + "`json:"params"`" + `
+		Format string `json:"format"`
+		Version int `json:"version"`
+		Params map[string]json.RawMessage `json:"params"`
 	}
 	if err := json.Unmarshal(raw, &document); err != nil { return false }
 	return document.Format == "inrealm-sl-shape" && document.Version == 3 && len(document.Params) > 0
