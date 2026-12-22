@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { SketchPoint2 } from "./sketchModelingCore";
@@ -19,6 +19,8 @@ export function SketchDrawingLayer({
   const { camera, gl } = useThree();
   const [start, setStart] = useState<SketchPoint2 | null>(null);
   const [current, setCurrent] = useState<SketchPoint2 | null>(null);
+  const startRef = useRef<SketchPoint2 | null>(null);
+  const currentRef = useRef<SketchPoint2 | null>(null);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const pointer = useMemo(() => new THREE.Vector2(), []);
   const drawPlane = useMemo(
@@ -29,6 +31,8 @@ export function SketchDrawingLayer({
 
   useEffect(() => {
     if (!active) {
+      startRef.current = null;
+      currentRef.current = null;
       setStart(null);
       setCurrent(null);
       return;
@@ -52,11 +56,15 @@ export function SketchDrawingLayer({
       event.preventDefault();
       event.stopImmediatePropagation();
       canvas.setPointerCapture?.(event.pointerId);
+      startRef.current = point;
+      currentRef.current = point;
       setStart(point);
+      currentRef.current = point;
       setCurrent(point);
     };
     const onMove = (event: PointerEvent) => {
-      if (!start) return;
+      const activeStart = startRef.current;
+      if (!activeStart) return;
       const point = pointFromEvent(event);
       if (!point) return;
       event.preventDefault();
@@ -64,19 +72,24 @@ export function SketchDrawingLayer({
       setCurrent(point);
     };
     const onUp = (event: PointerEvent) => {
-      if (!start) return;
-      const point = pointFromEvent(event) ?? current ?? start;
+      const activeStart = startRef.current;
+      if (!activeStart) return;
+      const point = pointFromEvent(event) ?? currentRef.current ?? activeStart;
       event.preventDefault();
       event.stopImmediatePropagation();
-      const width = Math.abs(point.x - start.x);
-      const depth = Math.abs(point.z - start.z);
+      const width = Math.abs(point.x - activeStart.x);
+      const depth = Math.abs(point.z - activeStart.z);
+      startRef.current = null;
+      currentRef.current = null;
       setStart(null);
       setCurrent(null);
       if (width >= 0.1 && depth >= 0.1) {
-        onComplete(width, depth, (point.x + start.x) / 2, (point.z + start.z) / 2);
+        onComplete(width, depth, (point.x + activeStart.x) / 2, (point.z + activeStart.z) / 2);
       }
     };
-    const onCancel = () => {
+    const handlePointerCancel = () => {
+      startRef.current = null;
+      currentRef.current = null;
       setStart(null);
       setCurrent(null);
       onCancel?.();
@@ -84,14 +97,14 @@ export function SketchDrawingLayer({
     canvas.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("pointercancel", onCancel, true);
+    window.addEventListener("pointercancel", handlePointerCancel, true);
     return () => {
       canvas.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("pointercancel", onCancel, true);
+      window.removeEventListener("pointercancel", handlePointerCancel, true);
     };
-  }, [active, camera, canvasSizeKey(gl.domElement), current, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster, start]);
+  }, [active, camera, drawPlane, gl, hit, onCancel, onComplete, pointer, raycaster]);
 
   if (!active || !start || !current) return null;
   const width = Math.abs(current.x - start.x);
@@ -106,6 +119,3 @@ export function SketchDrawingLayer({
   );
 }
 
-function canvasSizeKey(canvas: HTMLCanvasElement): string {
-  return `${canvas.clientWidth}x${canvas.clientHeight}`;
-}
