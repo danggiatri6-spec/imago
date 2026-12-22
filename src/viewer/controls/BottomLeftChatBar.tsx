@@ -232,19 +232,10 @@ export function BottomLeftChatBar({
             title: friend.displayName,
             avatarInitial: friend.displayName.trim().slice(0, 1).toUpperCase() || "F",
             isGroup: false,
-            online: true,
-            lastTime: "刚刚",
+            online: false,
+            lastTime: "",
             unreadCount: 0,
-            messages: [
-              {
-                id: `welcome-${friend.userId}`,
-                sender: friend.displayName,
-                isSelf: false,
-                text: "已同意你的好友申请，现在可以开始聊天啦！",
-                time: "刚刚",
-                attachmentType: "text",
-              },
-            ],
+            messages: [],
           });
         }
       }
