@@ -1406,11 +1406,13 @@ export function SlSkinEditorPanel() {
 
   const commitSkin = (next: SlSkinSlots) => {
     setSkin(next);
+    const persistedOverlays = Object.fromEntries(Object.entries(next.uvOverlays ?? {}).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
+    const persisted = { ...next, uvOverlays: persistedOverlays };
     try {
-      window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted));
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     } catch {
-      setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
+      setNotice("Skin 数据无法写入本机缓存；当前会话仍然生效。");
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     }
   };
