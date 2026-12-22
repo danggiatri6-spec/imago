@@ -2377,8 +2377,6 @@ export function ViewerRuntime({
 
   const handleApplyNativeSkinWearable = useCallback(async (skin: import("./avatar/slWearableSkin").SlWearableSkin) => {
     try {
-      const response = await fetch(platformAvatarAssetUrl(""), { credentials: "include" }).catch(() => null);
-      void response;
       const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
       const catalogResponse = await fetch(apiBase + "/api/avatar-assets?type=texture", { credentials: "include" });
       if (!catalogResponse.ok) throw new Error("无法读取平台 Texture 资产目录。");
@@ -2395,11 +2393,21 @@ export function ViewerRuntime({
         if (!fileResponse.ok) throw new Error(`无法下载 ${zone} 区域的 SL Texture 资产。`);
         const blob = await fileResponse.blob();
         if (!blob.size || blob.size > 200 * 1024 * 1024) throw new Error(`${zone} 区域 Texture 文件大小无效。`);
+        const bitmap = await createImageBitmap(blob);
+        const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) { bitmap.close(); throw new Error("无法创建 SL Skin 纹理处理画布。"); }
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const optimized = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("SL Skin 纹理转换失败。")), "image/webp", 0.9));
         resolved[zone] = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Texture 数据读取失败。"));
           reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
-          reader.readAsDataURL(blob);
+          reader.readAsDataURL(optimized);
         });
       }
       if (missing.length) throw new Error("平台 Texture 库缺少 wearable 引用的 UUID。请先上传对应图片，并在资产元数据中填写 slTextureUuid：" + missing.join("；"));
