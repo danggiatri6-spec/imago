@@ -232,3 +232,30 @@ export function applyBakedLightmap(mesh: THREE.Mesh, texture: THREE.Texture, int
     standard.needsUpdate = true;
   }
 }
+
+
+/**
+ * Encodes a baked lightmap DataTexture as a PNG data URL for object material
+ * persistence. Pixel channel values are copied verbatim; consumers must load
+ * the result as a non-color (linear data) texture.
+ */
+export function serializeLightmapDataTexture(texture: THREE.DataTexture): string {
+  if (!texture.isDataTexture || typeof document === "undefined") {
+    throw new Error("Lightmap PNG serialization requires a DataTexture in a browser environment.");
+  }
+  const width = texture.image.width;
+  const height = texture.image.height;
+  const source = texture.image.data as Uint8Array | Uint8ClampedArray;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || source.length !== width * height * 4) {
+    throw new Error("Lightmap texture must contain RGBA pixel data.");
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to create a 2D canvas context for lightmap serialization.");
+  const image = context.createImageData(width, height);
+  image.data.set(source);
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/png");
+}
