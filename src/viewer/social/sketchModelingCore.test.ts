@@ -43,6 +43,22 @@ describe("sketchModelingCore", () => {
     ]).valid).toBe(false);
   });
 
+  it("collects transformed triangle edges for edge and midpoint snapping", () => {
+    const scene = new THREE.Scene();
+    const placed = new THREE.Group();
+    placed.name = "Placed_edge-test";
+    placed.position.set(5, 0, -2);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2), new THREE.MeshBasicMaterial());
+    placed.add(mesh);
+    scene.add(placed);
+
+    const edges = collectPlacedObjectSnapEdges(scene);
+    expect(edges.length).toBeGreaterThan(0);
+    expect(edges.some((edge) => edge.a.x === 4 && edge.b.x === 6 || edge.a.x === 6 && edge.b.x === 4)).toBe(true);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  });
+
   it("collects transformed mesh vertices only from placed object roots", () => {
     const scene = new THREE.Scene();
     const placed = new THREE.Group();
