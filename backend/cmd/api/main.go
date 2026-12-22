@@ -24,6 +24,7 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/regions"
 	"github.com/danggiatri6-spec/imago/backend/internal/inrealmpreview"
 	"github.com/danggiatri6-spec/imago/backend/internal/inrealmdecor"
+	"github.com/danggiatri6-spec/imago/backend/internal/multiplayer"
 )
 
 func main() {
@@ -91,6 +92,9 @@ func main() {
 		AllowUnverifiedSLHeaders: strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true"),
 	}
 	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
+
+	multiplayerHandler := &multiplayer.Handler{DB: db}
+	multiplayerHandler.RegisterRoutes(mux)
 
 	handler := http.Handler(mux)
 	allowedOrigin := strings.TrimSpace(os.Getenv("IMAGO_ALLOWED_ORIGIN"))
