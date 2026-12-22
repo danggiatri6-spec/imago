@@ -85,7 +85,7 @@ export function setDefaultTrialDays(days: number): number {
 }
 
 export function loadCleanupAuditLogs(): CleanupAuditLogEntry[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined") return [...DEFAULT_ADMIN_SEED_SIMS];
   try {
     const raw = window.localStorage.getItem(CLEANUP_AUDIT_LOGS_KEY);
     if (!raw) return [];
