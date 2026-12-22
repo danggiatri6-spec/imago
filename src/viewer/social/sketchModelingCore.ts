@@ -238,6 +238,77 @@ export function createCircleProfile(
   };
 }
 
+/**
+ * Builds a constant-width swept profile along the circular arc through three points.
+ * The middle point selects the sweep direction; the result is a closed polygon.
+ */
+export function createArcProfile(
+  id: string,
+  start: SketchPoint2,
+  through: SketchPoint2,
+  end: SketchPoint2,
+  thickness = 0.1,
+  segments = 24,
+): SketchProfile {
+  if (![start.x, start.z, through.x, through.z, end.x, end.z, thickness].every(Number.isFinite)
+    || thickness <= EPSILON) {
+    throw new Error("Arc points must be finite and thickness must be positive.");
+  }
+  const determinant = 2 * (
+    start.x * (through.z - end.z)
+    + through.x * (end.z - start.z)
+    + end.x * (start.z - through.z)
+  );
+  if (Math.abs(determinant) <= EPSILON) {
+    throw new Error("Arc points must not be collinear.");
+  }
+  const startSq = start.x * start.x + start.z * start.z;
+  const throughSq = through.x * through.x + through.z * through.z;
+  const endSq = end.x * end.x + end.z * end.z;
+  const center = {
+    x: (startSq * (through.z - end.z) + throughSq * (end.z - start.z) + endSq * (start.z - through.z)) / determinant,
+    z: (startSq * (end.x - through.x) + throughSq * (start.x - end.x) + endSq * (through.x - start.x)) / determinant,
+  };
+  const radius = distance2(center, start);
+  if (!Number.isFinite(radius) || radius <= thickness / 2) {
+    throw new Error("Arc radius must be larger than half its thickness.");
+  }
+  const angle = (point: SketchPoint2) => Math.atan2(point.z - center.z, point.x - center.x);
+  const startAngle = angle(start);
+  const throughAngle = angle(through);
+  const endAngle = angle(end);
+  const tau = Math.PI * 2;
+  const ccw = (value: number) => (value % tau + tau) % tau;
+  const ccwSweep = ccw(endAngle - startAngle);
+  const throughSweep = ccw(throughAngle - startAngle);
+  const sweep = throughSweep <= ccwSweep + EPSILON ? ccwSweep : ccwSweep - tau;
+  if (Math.abs(sweep) <= EPSILON || Math.abs(sweep) >= tau - EPSILON) {
+    throw new Error("Arc sweep is invalid.");
+  }
+  const count = Math.max(4, Math.min(256, Math.floor(segments)));
+  const centerline = Array.from({ length: count + 1 }, (_, index) => {
+    const theta = startAngle + sweep * index / count;
+    return { x: center.x + Math.cos(theta) * radius, z: center.z + Math.sin(theta) * radius };
+  });
+  const half = thickness / 2;
+  const left: SketchPoint2[] = [];
+  const right: SketchPoint2[] = [];
+  for (let index = 0; index < centerline.length; index += 1) {
+    const previous = centerline[Math.max(0, index - 1)]!;
+    const next = centerline[Math.min(centerline.length - 1, index + 1)]!;
+    const dx = next.x - previous.x;
+    const dz = next.z - previous.z;
+    const length = Math.hypot(dx, dz);
+    if (length <= EPSILON) throw new Error("Arc contains a degenerate segment.");
+    const nx = -dz / length * half;
+    const nz = dx / length * half;
+    const point = centerline[index]!;
+    left.push({ x: point.x + nx, z: point.z + nz });
+    right.push({ x: point.x - nx, z: point.z - nz });
+  }
+  return createPolygonProfile(id, [...left, ...right.reverse()]);
+}
+
 function closestPointOnSegment(point: SketchPoint2, a: SketchPoint2, b: SketchPoint2): SketchPoint2 {
   const dx = b.x - a.x;
   const dz = b.z - a.z;
