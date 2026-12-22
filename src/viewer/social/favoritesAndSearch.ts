@@ -389,9 +389,6 @@ export function createDefaultFavorites(): FavoriteItem[] {
     })),
   ];
 
-  const objects: FavoriteObjectItem[] = [];
-  const landmarks: FavoriteLandmarkItem[] = [];
-
   const textureSwatches: Record<string, string> = {
     sand: "#e6d2a2",
     grass: "#5c8d45",
