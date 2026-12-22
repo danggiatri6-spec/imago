@@ -41,7 +41,7 @@
 - **支持槽位**：`terrainGlb`（地形高模）、`bambooGlb` / 植被 GLB（自动全场 `InstancedMesh` 实例化）、`rockGlb`（带圆形阻挡与可踩踏顶面碰撞体）、`cliffAlbedoTex` / `cliffNormalTex` / `bambooLeafTex`。
 - **平台自动赋予**：VRM 化身行走与贴地、水下浮力、SL 风格 Prim 建造与子部件编辑、多人联机聊天、拍照滤镜，以及 **桌面旗舰 / 手机流畅自动分档**。
 
-### 通道 B：独立 Web3D 外部页面挂接（兼容 `ponlai` 类完整项目）
+### 通道 B：独立 Web3D 外部页面挂接（兼容创作者自托管的完整项目）
 针对已将完整 Three.js / WebGPU / PlayCanvas 场景部署在 GitHub Pages / Cloudflare Pages 的创作者：
 - 创作者直接提交 HTTPS 入口 URL（零挂接费）。
 - 平台通过受限沙箱 `<iframe sandbox="allow-scripts allow-same-origin">` 嵌入加载，并通过轻量 `postMessage` 协议（`inrealm-bridge`）实现：
