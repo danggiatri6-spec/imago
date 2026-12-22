@@ -4,10 +4,9 @@ import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
 import type { MirrorQualityMode } from "../social/InteractiveMirror";
 import type { StudioLightingSettings } from "../social/CameraCapturePanel";
 import type { AvatarStyleConfig } from "./avatarStyleConverter";
-import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
 import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
-import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
+import { readSlWearableSkin } from "./slWearableSkin";
 import { SL_INTERNAL_ANIMATIONS } from "./core/slInternalAnimations";
 import { SL_ANIMATION_STATE_CATALOG } from "./core/slAnimationStateCatalog";
 import * as THREE from "three";
@@ -52,12 +51,6 @@ export interface AvatarStudioCaptureOverlayProps {
   studioLighting: StudioLightingSettings;
   onChangeStudioLighting: (next: StudioLightingSettings) => void;
   onStatusNotice?: (msg: string) => void;
-  onUploadMakeHumanSkin?: (file: File) => void;
-  onExportMakeHumanSkin?: (id: string) => void;
-  onImportMakeHumanSkin?: (file: File) => void;
-  savedCustomMakeHumanSkins?: CustomMakeHumanSkin[];
-  onWearMakeHumanSkin?: (id: string) => void;
-  onSaveSkin?: (file: File, name: string) => void | Promise<void>;
   requestedTab?: AvatarStudioTabId;
   requestedTabNonce?: number;
 }
@@ -72,7 +65,8 @@ const panelStyle: CSSProperties = {
 export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProps) {
   const [textures, setTextures] = useState<SkinTextureAsset[]>([]);
   const [selectedTextureId, setSelectedTextureId] = useState("");
-  const [skinName, setSkinName] = useState("");
+  const [wearableText, setWearableText] = useState("");
+  const [wearableName, setWearableName] = useState("");
   const [busy, setBusy] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [shapeFile, setShapeFile] = useState<File | null>(null);
@@ -152,31 +146,32 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     }
   };
 
-  const createSkin = async () => {
-    if (!selectedTexture) {
-      props.onStatusNotice?.("请先从 Textures 贴图库选择一张贴图。");
-      return;
-    }
-    const name = skinName.trim();
-    if (!name || name.length > 120) {
-      props.onStatusNotice?.("请输入 Skin 名称（1–120 个字符）。");
-      return;
-    }
-    const extension = selectedTexture.mimeType === "image/png" ? "png" : selectedTexture.mimeType === "image/jpeg" ? "jpg" : "webp";
-    const file = new File([selectedTexture.blob], `skin-texture.${extension}`, { type: selectedTexture.mimeType });
-    setBusy(true);
+  const importNativeSkinWearable = async (file?: File) => {
+    if (!file) return;
     try {
-      if (!props.onSaveSkin) throw new Error("Skin 保存服务不可用。");
-      await props.onSaveSkin(file, name);
-      setSkinName("");
+      if (!file.name.toLowerCase().endsWith(".wearable")) throw new Error("请选择 Second Life 原生 .wearable 文件。");
+      const source = await file.text();
+      const skin = readSlWearableSkin(source);
+      setWearableText(source);
+      setWearableName(skin.name);
+      props.onStatusNotice?.(`已读取 SL Skin wearable：${skin.name}（${Object.keys(skin.textures).length} 个纹理 UUID，${Object.keys(skin.parameters).length} 个参数）。目前只完成原生文件解析，尚未连接纹理资产服务并实时穿戴。`);
     } catch (error) {
-      props.onStatusNotice?.(error instanceof Error ? `Skin 云端保存失败：${error.message}` : "Skin 云端保存失败，请重试。");
-    } finally {
-      setBusy(false);
+      props.onStatusNotice?.(error instanceof Error ? `SL Skin 导入失败：${error.message}` : "SL Skin 导入失败。");
     }
   };
 
-  const skins = props.savedCustomMakeHumanSkins ?? [];
+  const exportNativeSkinWearable = () => {
+    if (!wearableText) return;
+    const blob = new Blob([wearableText], { type: "application/vnd.secondlife.wearable" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = (wearableName.trim() || "Second-Life-Skin") + ".wearable";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const inspectShapeFile = async (file?: File) => {
     if (!file) return;
@@ -397,34 +392,20 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
           </div>
 
           <div style={panelStyle}>
-            <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>创建 Skin</h3>
-            {selectedTexture ? <>
-              {previewUrls[selectedTexture.id] ? <img src={previewUrls[selectedTexture.id]} alt="已选贴图预览" style={{ width: "100%", maxHeight: 190, objectFit: "contain", background: "#0b1220", borderRadius: 8 }} /> : null}
-              <p style={{ fontSize: 12, color: "#cbd5e1" }}>已选：{selectedTexture.name}（{selectedTexture.width}×{selectedTexture.height}）</p>
-              <label style={{ display: "block", fontSize: 12, color: "#cbd5e1", marginBottom: 6 }}>Skin 名称</label>
-              <input value={skinName} onChange={(event) => setSkinName(event.currentTarget.value)} maxLength={120} placeholder="输入 Skin 名称" style={{ boxSizing: "border-box", width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.18)", background: "#0f172a", color: "white" }} />
-              <div style={{ margin: "12px 0", padding: 10, borderRadius: 8, background: "rgba(16,185,129,.1)", color: "#a7f3d0", fontSize: 12 }}>
-                UV 检查：将写入 <strong>{MAKEHUMAN_UV_STANDARD}</strong>，与当前 MakeHuman Base Body 采用精确 UV 标准匹配。此检查确认标准声明一致，不会自动修复贴图接缝或重映射 UV。
-              </div>
-              <button type="button" onClick={() => { void createSkin(); }} disabled={!skinName.trim() || busy} style={{ width: "100%", padding: "10px 14px", border: 0, borderRadius: 8, background: skinName.trim() ? "#059669" : "#475569", color: "white", fontWeight: 700, cursor: skinName.trim() ? "pointer" : "not-allowed" }}>保存为 .imskin</button>
-            </> : <p style={{ color: "#94a3b8", fontSize: 13 }}>请先从左侧贴图库选择一张贴图。</p>}
+            <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Second Life 原生 Skin · .wearable</h3>
+            <p style={{ margin: "0 0 10px", color: "#94a3b8", fontSize: 12 }}>仅接受 SL LLWearable v22、Skin 类型（type 1）。文件内保存 SL 纹理资产 UUID 和外观参数；贴图图片必须作为独立 SL Texture 资产存在，不能把任意图片直接包装成可穿戴 Skin。</p>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, background: "#2563eb", color: "white", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>
+              导入 .wearable
+              <input type="file" accept=".wearable,text/plain,application/vnd.secondlife.wearable" onChange={(event) => { void importNativeSkinWearable(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} style={{ display: "none" }} />
+            </label>
+            {wearableText ? <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: "rgba(16,185,129,.08)" }}>
+              <strong style={{ display: "block", fontSize: 13 }}>{wearableName}</strong>
+              <span style={{ display: "block", marginTop: 4, color: "#94a3b8", fontSize: 11 }}>已通过 SL 原生结构校验 · 可原样导出</span>
+              <button type="button" onClick={exportNativeSkinWearable} style={{ marginTop: 10, padding: "8px 12px", border: 0, borderRadius: 7, background: "#059669", color: "white", fontWeight: 700 }}>导出 .wearable</button>
+            </div> : <p style={{ margin: "10px 0 0", color: "#94a3b8", fontSize: 12 }}>尚未导入原生 Skin wearable。</p>}
           </div>
         </div>
 
-        <div style={{ ...panelStyle, marginTop: 14 }}>
-          <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>My Skins · 已保存的 Skin</h3>
-          {skins.length === 0 ? <p style={{ margin: 0, color: "#94a3b8", fontSize: 13 }}>还没有保存的 Skin。保存 .imskin 后会显示在这里。</p> : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(210px,1fr))", gap: 8 }}>
-              {skins.map((skin) => <div key={skin.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 9, borderRadius: 8, background: "rgba(255,255,255,.05)" }}>
-                <div style={{ minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skin.name}</div><div style={{ color: "#94a3b8", fontSize: 10 }}>保存的 .imskin 文件</div></div>
-                <div style={{ display: "flex", gap: 5, flexShrink: 0 }}>
-                  <button type="button" onClick={() => props.onWearMakeHumanSkin?.(skin.id)} style={{ padding: "6px 9px", border: 0, borderRadius: 6, background: "#2563eb", color: "white", fontSize: 11 }}>Wear</button>
-                  <button type="button" onClick={() => props.onExportMakeHumanSkin?.(skin.id)} style={{ padding: "6px 9px", border: "1px solid rgba(255,255,255,.2)", borderRadius: 6, background: "transparent", color: "white", fontSize: 11 }}>导出</button>
-                </div>
-              </div>)}
-            </div>
-          )}
-        </div>
         <div style={{ ...panelStyle, marginTop: 14 }}>
           <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Shape · 导入模型并另存为 Shape</h3>
           <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 8, background: "#2563eb", color: "white", cursor: shapeBusy ? "wait" : "pointer", fontSize: 13, fontWeight: 700 }}>
