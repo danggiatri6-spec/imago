@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 type AssetType = "avatar" | "shape" | "skin" | "clothing" | "accessory" | "texture";
 interface AvatarAsset {
   id: string; type: AssetType; name: string; description: string; format: string;
-  contentType: string; size: number; sha256: string; isBuiltin: boolean;
+  contentType: string; size: number; sha256: string; isBuiltin: boolean; publicationState: "draft"|"published"|"archived";
   createdAt: string; updatedAt: string;
 }
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
@@ -30,7 +30,7 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
   const [assets,setAssets]=useState<AvatarAsset[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const refresh=useCallback(async()=>{try{const result=await api("/api/avatar-assets");setAssets(Array.isArray(result.assets)?result.assets:[]);setError("");}catch(e){setError(e instanceof Error?e.message:"读取失败");}},[]);
+  const refresh=useCallback(async()=>{try{const result=await api("/api/admin/avatar-assets");setAssets(Array.isArray(result.assets)?result.assets:[]);setError("");}catch(e){setError(e instanceof Error?e.message:"读取失败");}},[]);
   useEffect(()=>{void refresh();},[refresh]);
   const upload=async()=>{
     if(!file||!name.trim()){setError("请填写资产名称并选择文件。");return;}
@@ -69,12 +69,12 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
       {error&&<p role="alert" style={{color:"#fca5a5",fontSize:12}}>{error}</p>}
     </section>
     <section style={{padding:18,borderRadius:14,background:"rgba(15,23,42,.84)",border:"1px solid rgba(148,163,184,.22)"}}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><h3 style={{margin:0,fontSize:15}}>已发布的默认资产（{assets.length}）</h3><button className="filter" type="button" onClick={()=>void refresh()}>刷新</button></div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}><h3 style={{margin:0,fontSize:15}}>资产列表（{assets.length}）</h3><button className="filter" type="button" onClick={()=>void refresh()}>刷新</button></div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:10,marginTop:12}}>
         {assets.map(asset=><article key={asset.id} style={{padding:12,borderRadius:10,background:"rgba(2,6,23,.58)",border:"1px solid rgba(148,163,184,.2)"}}>
           <div style={{fontWeight:650,fontSize:13}}>{asset.name}</div><div style={{fontSize:11,color:"#94a3b8",marginTop:4}}>{asset.type.toUpperCase()} · {asset.format.toUpperCase()} · {(asset.size/1048576).toFixed(2)} MB</div>
           <div style={{fontSize:10,color:"#64748b",marginTop:4,wordBreak:"break-all"}}>{asset.sha256.slice(0,20)}…</div>
-          <button type="button" className="filter" disabled={busy} style={{marginTop:9}} onClick={()=>void setPublication(asset,"archived")}>从默认库撤下</button>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:9}}><span style={{fontSize:10,color:asset.publicationState==="published"?"#86efac":asset.publicationState==="draft"?"#fcd34d":"#94a3b8"}}>{asset.publicationState==="published"?"已发布":asset.publicationState==="draft"?"草稿":"已归档"}</span>{asset.publicationState!=="published"&&<button type="button" className="primary" disabled={busy} onClick={()=>void setPublication(asset,"published")}>发布为默认资产</button>}{asset.publicationState==="published"&&<button type="button" className="filter" disabled={busy} onClick={()=>void setPublication(asset,"archived")}>从默认库撤下</button>}{asset.publicationState==="archived"&&<button type="button" className="filter" disabled={busy} onClick={()=>void setPublication(asset,"draft")}>恢复草稿</button>}</div>
         </article>)}
         {assets.length===0&&<p style={{fontSize:12,color:"#94a3b8"}}>当前没有已发布的默认 Avatar 资产。</p>}
       </div>
