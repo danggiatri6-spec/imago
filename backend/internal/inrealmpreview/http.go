@@ -264,6 +264,23 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusTooManyRequests, "too many preview session requests; try again later")
 		return
 	}
+	// Verify the untouched request body before JSON decoding. Verifier.Verify
+	// hashes and restores the body; decoding first would leave HMAC verification
+	// with an empty body and reject every correctly signed viewer request.
+	headerUUID := ""
+	if h.ViewerSharedSecret != "" {
+		headerUUID = strings.ToLower(strings.TrimSpace(r.Header.Get(slauth.HeaderAvatarUUID)))
+		if headerUUID == "" {
+			fail(w, 401, "signed X-InRealm-SL-Avatar-UUID header is required")
+			return
+		}
+		verifier := &slauth.Verifier{Secret: h.ViewerSharedSecret, RequireNonce: h.RequireSLNonce, Nonces: h.NonceStore}
+		if !verifier.Verify(r.Context(), r, headerUUID, slauth.NormalizeUsername(r.Header.Get(slauth.HeaderUsername))) {
+			fail(w, 401, "invalid InRealm SL Viewer signature")
+			return
+		}
+	}
+
 	var in struct {
 		SceneRef   string `json:"sceneRef"`
 		AvatarUUID string `json:"avatarUuid"`
@@ -275,20 +292,9 @@ func (h *Handler) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 
 	avatarUUID := strings.ToLower(strings.TrimSpace(in.AvatarUUID))
 	if !isUUID(avatarUUID) { fail(w, 400, "valid avatarUuid is required"); return }
-
-	// The cooldown is keyed on the avatar UUID, so the UUID must be proven by
-	// the viewer signature instead of being self-reported by the caller.
-	if h.ViewerSharedSecret != "" {
-		headerUUID := strings.ToLower(strings.TrimSpace(r.Header.Get(slauth.HeaderAvatarUUID)))
-		if headerUUID == "" || headerUUID != avatarUUID {
-			fail(w, 401, "signed X-InRealm-SL-Avatar-UUID header matching avatarUuid is required")
-			return
-		}
-		verifier := &slauth.Verifier{Secret: h.ViewerSharedSecret, RequireNonce: h.RequireSLNonce, Nonces: h.NonceStore}
-		if !verifier.Verify(r.Context(), r, headerUUID, slauth.NormalizeUsername(r.Header.Get(slauth.HeaderUsername))) {
-			fail(w, 401, "invalid InRealm SL Viewer signature")
-			return
-		}
+	if h.ViewerSharedSecret != "" && headerUUID != avatarUUID {
+		fail(w, 401, "signed X-InRealm-SL-Avatar-UUID header matching avatarUuid is required")
+		return
 	}
 
 	var spaceID, title, status string
