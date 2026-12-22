@@ -63,8 +63,8 @@ export interface ObjectEditPanelProps {
   onCreateSlPrim?: (shape: SlPrimShape) => void;
   onCreateSketchPrism?: (width: number, depth: number, height: number) => void;
   sketchDrawActive?: boolean;
-  sketchShape?: "rectangle" | "circle";
-  onSketchShapeChange?: (shape: "rectangle" | "circle") => void;
+  sketchShape?: "rectangle" | "circle" | "polygon";
+  onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon") => void;
   onToggleSketchDraw?: () => void;
   onSketchHeightChange?: (height: number) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
@@ -956,13 +956,14 @@ export function ObjectEditPanel({
             {onCreateSketchPrism && (
               <div style={{ marginTop: 8, padding: 7, border: "1px solid #3b82f6", borderRadius: 4, background: "#1d2735" }}>
                 <div style={{ fontSize: 10, color: "#bfdbfe", fontWeight: 700, marginBottom: 5 }}>
-                  Sketch · 矩形 / 圆形 + Push/Pull
+                  Sketch · 矩形 / 圆形 / 多边形 + Push/Pull
                 </div>
                 {onSketchShapeChange && (
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5, marginBottom: 6 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5, marginBottom: 6 }}>
                     {([
                       ["rectangle", "▱ 矩形"],
                       ["circle", "○ 圆形"],
+                      ["polygon", "⬡ 多边形"],
                     ] as const).map(([shape, label]) => (
                       <button
                         key={shape}
@@ -1033,11 +1034,11 @@ export function ObjectEditPanel({
                     style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 5, background: sketchDrawActive ? "#075985" : "#353b45", borderColor: sketchDrawActive ? "#38bdf8" : "#4b5563" }}
                     onClick={onToggleSketchDraw}
                   >
-                    {sketchDrawActive ? "✓ 正在视口绘制" + (sketchShape === "circle" ? "圆形" : "矩形") + " · Esc 取消" : "✎ 在场景中拖动画" + (sketchShape === "circle" ? "圆形" : "矩形")}
+                    {sketchDrawActive ? "✓ 正在视口绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : "矩形") + " · Esc 取消" : "✎ 在场景中绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : "矩形")}
                   </button>
                 )}
                 <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
-                  从中心拖动绘制圆形，或从角点拖动绘制矩形；完成后按设定高度自动 Push/Pull。
+                  矩形和圆形拖动绘制；多边形逐点点击，按 Enter 或点击起点闭合，Backspace 撤销顶点。完成后按设定高度自动 Push/Pull。
                 </div>
               </div>
             )}
