@@ -68,7 +68,7 @@ export function generateNonOverlappingTriangleLightmapUVs(
   return { geometry: source, triangleCount, columns, rows, gutter };
 }
 
-/** Validates that every triangle owns a unique lightmap tile and UVs are in [0,1]. */
+/** Validates that UV2 exists, matches the triangle-list vertex count, and stays in [0,1]. */
 export function validateTriangleLightmapUVs(geometry: THREE.BufferGeometry): boolean {
   const position = geometry.getAttribute("position");
   const uv2 = geometry.getAttribute("uv2");
@@ -114,7 +114,7 @@ export function bakeDirectionalLightmap(
     throw new Error("Lightmap baking requires de-indexed triangle geometry with matching uv2.");
   }
   if (!validateTriangleLightmapUVs(geometry)) {
-    throw new Error("Lightmap baking requires valid, non-overlapping uv2 coordinates.");
+    throw new Error("Lightmap baking requires valid uv2 coordinates.");
   }
   const resolution = Math.floor(options.resolution ?? 256);
   if (!Number.isFinite(resolution) || resolution < 16 || resolution > 2048) {
