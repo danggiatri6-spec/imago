@@ -132,6 +132,15 @@ func (h *Handler) setPublication(w http.ResponseWriter,r *http.Request) {
 	if err:=json.NewDecoder(http.MaxBytesReader(w,r.Body,4096)).Decode(&in); err!=nil { fail(w,400,"invalid JSON body"); return }
 	state:=strings.TrimSpace(in.State)
 	if state!="published" && state!="archived" && state!="draft" { fail(w,400,"state must be draft, published, or archived"); return }
+	var assetType string
+	var compatibility json.RawMessage
+	lookupErr:=h.DB.QueryRow(r.Context(),`SELECT asset_type,compatibility FROM imago_avatar_assets WHERE id=$1`,id).Scan(&assetType,&compatibility)
+	if errors.Is(lookupErr,pgx.ErrNoRows) { fail(w,404,"asset not found"); return }
+	if lookupErr!=nil { fail(w,500,"could not load asset compatibility"); return }
+	if state=="published" && !canPublishAvatarAsset(assetType,compatibility) {
+		fail(w,400,"Rigged Clothing can only be published after direct SL Bento compatibility is confirmed")
+		return
+	}
 	tag,err:=h.DB.Exec(r.Context(),`UPDATE imago_avatar_assets SET publication_state=$2,is_builtin=($2='published'),updated_at=now() WHERE id=$1`,id,state)
 	if err!=nil { fail(w,500,"could not update asset publication"); return }
 	if tag.RowsAffected()==0 { fail(w,404,"asset not found"); return }
@@ -150,6 +159,20 @@ func (h *Handler) download(w http.ResponseWriter,r *http.Request) {
 	w.Header().Set("Content-Type","application/octet-stream"); w.Header().Set("X-Content-Type-Options","nosniff"); w.Header().Set("Content-Disposition",fmt.Sprintf("attachment; filename=%q",filename))
 	if size>0 { w.Header().Set("Content-Length",strconv.FormatInt(size,10)) }
 	w.WriteHeader(200); _,_=io.Copy(w,io.LimitReader(resp.Body,maxAssetBytes))
+}
+
+func canPublishAvatarAsset(assetType string, compatibility json.RawMessage) bool {
+	if assetType != "clothing" {
+		return true
+	}
+	var metadata struct {
+		RigProfile string `json:"rigProfile"`
+		Match string `json:"match"`
+	}
+	if err := json.Unmarshal(compatibility, &metadata); err != nil {
+		return false
+	}
+	return metadata.RigProfile == "sl-bento" && metadata.Match == "direct"
 }
 
 func validType(t string) bool { switch t { case "avatar","shape","skin","clothing","accessory","texture": return true }; return false }
