@@ -5,6 +5,7 @@ import {
   createDemoRoomPeers,
   decodeCompactPlayerPacket,
   encodeCompactPlayerPacket,
+  inferMovementYaw,
   lerpAngle,
 } from "./roomSyncClient";
 
@@ -98,6 +99,8 @@ describe("Sprint 4/6 Frontend roomSyncClient", () => {
 
   it("interpolates shortest-arc yaw and initializes demo peers", () => {
     expect(Math.abs(lerpAngle(0.05, Math.PI * 2 - 0.05, 0.5))).toBeLessThan(0.01);
+    expect(inferMovementYaw(1.25, 0, 0)).toBe(1.25);
+    expect(inferMovementYaw(1.25, 1, 0)).toBeCloseTo(Math.PI / 2, 5);
     const peers = createDemoRoomPeers("town");
     expect(peers.length).toBe(2);
     expect(peers[0]?.spaceTier).toBe("town");
