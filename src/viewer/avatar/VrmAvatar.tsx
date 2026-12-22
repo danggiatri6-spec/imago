@@ -937,7 +937,7 @@ export function VrmAvatar({
     const mounted: THREE.Object3D[] = [];
     const failures: string[] = [];
     const loader = new GLTFLoader();
-    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 
     onWearableStatus?.("loading", `正在加载 ${assetIds.length} 件平台服装…`);
     void (async () => {
