@@ -2838,7 +2838,20 @@ export function ViewerRuntime({
     [pushHistoryEntry],
   );
 
-  const handleMoveSelectedVertex = useCallback((delta: [number, number, number]) => {\n    const selection = meshTopologySelection;\n    if (!selection || selection.mode !== "vertex" || !delta.every(Number.isFinite) || delta.every((value) => Math.abs(value) < 1e-8)) return;\n    const perms = showroomStore.getState().permissions;\n    if (!creatorModeActive || !perms.allowModifyObjects) { setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能移动网格顶点。"); return; }\n    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);\n    if (!selected?.slMeshData || typeof selection.vertexIndex !== "number") { setInteractionNotice("当前只支持移动 Sketch/SL 可编辑网格的顶点；GLB 子网格暂不支持直接改写顶点。"); return; }\n    const moved = moveMeshVertex(selected.slMeshData, selection.vertexIndex, delta);\n    if (!moved) { setInteractionNotice("无法移动该顶点：请检查顶点索引或网格数据。"); return; }\n    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId ? { ...object, slMeshData: { ...moved } } : object));\n    setInteractionNotice(`已移动顶点 ${selection.vertexIndex}：Δ(${delta.map((value) => value.toFixed(2)).join(", ")}) m。`);\n  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);\n\n  const handleExtrudeSelectedFace = useCallback((distance: number) => {
+  const handleMoveSelectedVertex = useCallback((delta: [number, number, number]) => {
+    const selection = meshTopologySelection;
+    if (!selection || selection.mode !== "vertex" || !delta.every(Number.isFinite) || delta.every((value) => Math.abs(value) < 1e-8)) return;
+    const perms = showroomStore.getState().permissions;
+    if (!creatorModeActive || !perms.allowModifyObjects) { setInteractionNotice("🔒 需要 Creator 模式和物体编辑权限才能移动网格顶点。"); return; }
+    const selected = placedObjectsRef.current.find((object) => object.instanceId === selection.objectId);
+    if (!selected?.slMeshData || typeof selection.vertexIndex !== "number") { setInteractionNotice("当前只支持移动 Sketch/SL 可编辑网格的顶点；GLB 子网格暂不支持直接改写顶点。"); return; }
+    const moved = moveMeshVertex(selected.slMeshData, selection.vertexIndex, delta);
+    if (!moved) { setInteractionNotice("无法移动该顶点：请检查顶点索引或网格数据。"); return; }
+    commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId ? { ...object, slMeshData: { ...moved } } : object));
+    setInteractionNotice(`已移动顶点 ${selection.vertexIndex}：Δ(${delta.map((value) => value.toFixed(2)).join(", ")}) m。`);
+  }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
+
+  const handleExtrudeSelectedFace = useCallback((distance: number) => {
     const selection = meshTopologySelection;
     if (!selection || selection.mode !== "face" || !Number.isFinite(distance) || Math.abs(distance) < 1e-4) return;
     const perms = showroomStore.getState().permissions;
@@ -7055,6 +7068,8 @@ export function ViewerRuntime({
             meshEditMode={meshEditMode}
             onMeshEditModeChange={creatorModeActive ? (mode) => { setMeshEditMode(mode); setMeshTopologySelection(null); } : undefined}
             selectedTopologyFaceIndex={meshTopologySelection?.mode === "face" ? meshTopologySelection.faceIndex : null}
+            selectedTopologyVertexIndex={meshTopologySelection?.mode === "vertex" ? meshTopologySelection.vertexIndex ?? null : null}
+            onMoveSelectedVertex={creatorModeActive ? handleMoveSelectedVertex : undefined}
             onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
