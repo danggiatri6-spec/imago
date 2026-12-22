@@ -61,6 +61,7 @@ export function CreatorMenuPanel({
   onPlaceImportedAsset,
   onRemoveImportedAsset,
   onSelectPlacedObject,
+  onBakeSelectedObject,
   onRemovePlacedObject,
   onOpenTopDownBuild,
   onOpenLandEditor,
@@ -94,7 +95,8 @@ export function CreatorMenuPanel({
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportIncludeTerrain, setExportIncludeTerrain] = useState(true);
-  const [regionEstateOpen, setRegionEstateOpen] = useState(false);\n  const [bakingLightmap, setBakingLightmap] = useState(false);\n  const [bakeStatus, setBakeStatus] = useState<string | null>(null);
+  const [regionEstateOpen, setRegionEstateOpen] = useState(false);
+  const [bakingLightmap, setBakingLightmap] = useState(false);\n  const [bakeStatus, setBakeStatus] = useState<string | null>(null);
 
   if (!open) return null;
 
