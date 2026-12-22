@@ -7,7 +7,7 @@ import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
 import { readSlWearableSkin } from "./avatar/slWearableSkin";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture, loadSavedSlSkin } from "./avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture, applyResolvedSlSkinTextureAssets, loadSavedSlSkin } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -2368,6 +2368,7 @@ export function ViewerRuntime({
     const savedSkin = loadSavedSlSkin();
     const assetIds = savedSkin.textureAssetIds ?? {};
     void (async () => {
+      const resolvedTextures: Partial<Record<"head" | "upper" | "lower", string>> = {};
       for (const zone of ["head", "upper", "lower"] as const) {
         const assetId = assetIds[zone];
         const existingUrl = savedSkin.pbr?.[zone]?.albedoUrl ?? savedSkin[zone === "head" ? "headDataUrl" : zone === "upper" ? "upperDataUrl" : "lowerDataUrl"];
@@ -2393,11 +2394,12 @@ export function ViewerRuntime({
             reader.onerror = () => reject(new Error("Texture 数据读取失败。"));
             reader.readAsDataURL(optimized);
           });
-          if (!cancelled) applyPlatformSlSkinTexture(zone, dataUrl, assetId, false);
+          if (!cancelled) resolvedTextures[zone] = dataUrl;
         } catch {
           // Keep the stable asset reference; a later session can retry hydration.
         }
       }
+      if (!cancelled && Object.keys(resolvedTextures).length) applyResolvedSlSkinTextureAssets(resolvedTextures);
     })();
     return () => { cancelled = true; };
   }, [platformAvatarAssetUrl]);
