@@ -93,8 +93,11 @@ func sourceIP(r *http.Request, trusted []*net.IPNet, trustCloudflare bool) strin
 	// header only behind an explicit deployment opt-in; private-network traffic
 	// bypasses Cloudflare and must not be allowed to assert it.
 	if trustCloudflare {
-		if forwarded := net.ParseIP(strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))); forwarded != nil {
-			return forwarded.String()
+		values := r.Header.Values("CF-Connecting-IP")
+		if len(values) == 1 {
+			if forwarded := net.ParseIP(strings.TrimSpace(values[0])); forwarded != nil {
+				return forwarded.String()
+			}
 		}
 	}
 	isTrusted := func(ip net.IP) bool {
