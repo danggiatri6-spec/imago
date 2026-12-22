@@ -33,7 +33,6 @@ export interface SocialChatVoicePanelProps {
   open: boolean;
   pureChatMode?: boolean;
   onTogglePureChatMode?: () => void;
-  spaceLabel: string;
   roomName: string;
   selfDisplayName: string;
   chatTargets?: Array<{ id: string; name: string; kind: "avatar" | "furniture" }>;
@@ -72,7 +71,6 @@ export function SocialChatVoicePanel({
   open,
   pureChatMode = false,
   onTogglePureChatMode,
-  spaceLabel,
   roomName,
   selfDisplayName,
   chatTargets = [],
