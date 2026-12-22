@@ -39,7 +39,6 @@ export function generateNonOverlappingTriangleLightmapUVs(
   const columns = Math.max(1, Math.min(triangleCount, Math.floor(options.columns ?? Math.ceil(Math.sqrt(triangleCount)))));
   const rows = Math.ceil(triangleCount / columns);
   const gutter = THREE.MathUtils.clamp(options.gutter ?? 0.08, 0.01, 0.2);
-  const usable = 1 - gutter * 2;
   const uv2 = new Float32Array(position.count * 2);
 
   for (let triangle = 0; triangle < triangleCount; triangle += 1) {
