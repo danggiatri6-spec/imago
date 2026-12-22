@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { showroomStore } from "./useShowroomStore";
 
 describe("showroomStore PC viewer state controls", () => {
@@ -55,5 +55,31 @@ describe("showroomStore PC viewer state controls", () => {
     expect(textMuted).toBe(true);
     expect(showroomStore.getState().mutedTextPeerIds).toContain("peer-mute-2");
     expect(showroomStore.toggleMutePeerText("peer-mute-2")).toBe(false);
+  });
+
+  it("starts with every menu window closed and never auto-opens one on role changes", async () => {
+    vi.resetModules();
+    const { showroomStore: freshStore } = await import("./useShowroomStore");
+    const initial = freshStore.getState();
+    expect(initial.quickPrefsOpen).toBe(false);
+    expect(initial.aboutLandOpen).toBe(false);
+    expect(initial.statsBarOpen).toBe(false);
+    expect(initial.nearbyChatOpen).toBe(false);
+    expect(initial.miniMapOpen).toBe(false);
+    expect(initial.pieMenu.open).toBe(false);
+    expect(initial.activeDialog).toBeNull();
+    expect(initial.activeCreatorHud).toBeNull();
+
+    freshStore.setRole("creator");
+    freshStore.setCreatorModeActive(true);
+    const afterCreator = freshStore.getState();
+    expect(afterCreator.quickPrefsOpen).toBe(false);
+    expect(afterCreator.aboutLandOpen).toBe(false);
+    expect(afterCreator.statsBarOpen).toBe(false);
+    expect(afterCreator.nearbyChatOpen).toBe(false);
+    expect(afterCreator.miniMapOpen).toBe(false);
+    expect(afterCreator.pieMenu.open).toBe(false);
+    expect(afterCreator.activeDialog).toBeNull();
+    expect(afterCreator.activeCreatorHud).toBeNull();
   });
 });
