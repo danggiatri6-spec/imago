@@ -121,7 +121,7 @@ import {
 } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { bakeDirectionalLightmap, generateNonOverlappingTriangleLightmapUVs, serializeLightmapDataTexture } from "./environment/lightmapUv";
+import { bakeDirectionalLightmapAsync, generateNonOverlappingTriangleLightmapUVs, serializeLightmapDataTexture } from "./environment/lightmapUv";
 import { Environment, Grid, Lightformer } from "@react-three/drei";
 import {
   type AssetLoadState,
@@ -2829,6 +2829,12 @@ export function ViewerRuntime({
     [pushHistoryEntry],
   );
 
+  const lightmapBakeAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    lightmapBakeAbortRef.current?.abort();
+    lightmapBakeAbortRef.current = null;
+  }, [selectedObjectId]);
+
   const handleBakeSelectedObject = useCallback(async (onProgress?: (completed: number, total: number) => void): Promise<string> => {
     const selectedId = selectedObjectId;
     if (!selectedId) throw new Error("请先选择场景中的 GLB 网格。");
@@ -2863,6 +2869,9 @@ export function ViewerRuntime({
       throw new Error("模型含有重名子网格，无法安全保存各自的烘焙贴图；请先在建模软件中重命名。");
     }
 
+    lightmapBakeAbortRef.current?.abort();
+    const controller = new AbortController();
+    lightmapBakeAbortRef.current = controller;
     const occluders: THREE.Object3D[] = [];
     scene.traverse((child) => {
       const mesh = child as THREE.Mesh;
@@ -2883,40 +2892,59 @@ export function ViewerRuntime({
         intensity: light.intensity,
       });
     });
-    for (let index = 0; index < meshes.length; index += 1) {
-      onProgress?.(index, meshes.length);
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      const mesh = meshes[index]!;
-      const meshName = meshNames[index]!;
-      const originalGeometry = mesh.geometry;
-      const unwrapped = generateNonOverlappingTriangleLightmapUVs(originalGeometry);
-      let texture: THREE.DataTexture | null = null;
-      mesh.geometry = unwrapped.geometry;
-      try {
-        texture = bakeDirectionalLightmap(mesh, occluders.filter((object) => object !== mesh), {
-          resolution: 128,
-          ambientIntensity: 0.22,
-          lights: directionalLights.length > 0 ? directionalLights : undefined,
-        });
-        bakedParts[meshName] = {
-          ...(selected.linkpartMaterials?.[meshName] ?? {}),
-          bakedLightmapDataUrl: serializeLightmapDataTexture(texture),
-          bakedLightmapIntensity: 1,
-        };
-      } finally {
-        texture?.dispose();
-        mesh.geometry = originalGeometry;
-        unwrapped.geometry.dispose();
-      }
-    }
 
-    onProgress?.(meshes.length, meshes.length);
-    commitPlacedObjects((previous) => previous.map((object) => object.instanceId === selectedId
-      ? { ...object, linkpartMaterials: { ...(object.linkpartMaterials ?? {}), ...bakedParts } }
-      : object));
-    const result = `已烘焙 ${meshes.length} 个子网格（128²，环境光 + 定向光硬阴影）；贴图已写入对象材质并可随场景保存。`;
-    setInteractionNotice(result);
-    return result;
+    try {
+      for (let index = 0; index < meshes.length; index += 1) {
+        if (controller.signal.aborted) {
+          const error = new Error("Lightmap baking was cancelled.");
+          error.name = "AbortError";
+          throw error;
+        }
+        const mesh = meshes[index]!;
+        const meshName = meshNames[index]!;
+        const originalGeometry = mesh.geometry;
+        const unwrapped = generateNonOverlappingTriangleLightmapUVs(originalGeometry);
+        let texture: THREE.DataTexture | null = null;
+        mesh.geometry = unwrapped.geometry;
+        try {
+          texture = await bakeDirectionalLightmapAsync(mesh, occluders.filter((object) => object !== mesh), {
+            resolution: 128,
+            ambientIntensity: 0.22,
+            lights: directionalLights.length > 0 ? directionalLights : undefined,
+            signal: controller.signal,
+            rowsPerYield: 4,
+            onProgress: (completed, total) => {
+              const meshProgress = total > 0 ? completed / total : 1;
+              onProgress?.(index + meshProgress, meshes.length);
+            },
+          });
+          bakedParts[meshName] = {
+            ...(selected.linkpartMaterials?.[meshName] ?? {}),
+            bakedLightmapDataUrl: serializeLightmapDataTexture(texture),
+            bakedLightmapIntensity: 1,
+          };
+        } finally {
+          texture?.dispose();
+          mesh.geometry = originalGeometry;
+          unwrapped.geometry.dispose();
+        }
+      }
+
+      if (controller.signal.aborted) {
+        const error = new Error("Lightmap baking was cancelled.");
+        error.name = "AbortError";
+        throw error;
+      }
+      onProgress?.(meshes.length, meshes.length);
+      commitPlacedObjects((previous) => previous.map((object) => object.instanceId === selectedId
+        ? { ...object, linkpartMaterials: { ...(object.linkpartMaterials ?? {}), ...bakedParts } }
+        : object));
+      const result = `已烘焙 ${meshes.length} 个子网格（128²，分块计算；环境光 + 定向光硬阴影）；贴图已写入对象材质并可随场景保存。`;
+      setInteractionNotice(result);
+      return result;
+    } finally {
+      if (lightmapBakeAbortRef.current === controller) lightmapBakeAbortRef.current = null;
+    }
   }, [selectedObjectId, creatorModeActive, commitPlacedObjects]);
 
   const handleMoveSelectedEdge = useCallback((delta: [number, number, number]) => {
