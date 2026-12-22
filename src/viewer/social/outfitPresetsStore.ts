@@ -24,6 +24,8 @@ export interface SavedOutfitPreset {
   skinParams?: Partial<SlSkinParams>;
   /** Stable platform catalog IDs for head/upper/lower skin albedo textures. */
   skinTextureAssetIds?: Partial<Record<"head" | "upper" | "lower", string>>;
+  /** Native LLWearable v22 Skin payload snapshot; textures remain referenced by stable catalog IDs. */
+  skinWearableSnapshot?: { name: string; description?: string; parameters: Record<number, number>; textures: Partial<Record<"head" | "upper" | "lower", string>> };
 }
 
 export interface OutfitCompatibilityReport {
@@ -89,7 +91,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     avatarAssetId: typeof obj.avatarAssetId === "string" && obj.avatarAssetId.trim() ? obj.avatarAssetId.trim() : null,
     ...(obj.shapeParams && typeof obj.shapeParams === "object" && !Array.isArray(obj.shapeParams) ? { shapeParams: sanitizeShapeParams(obj.shapeParams) } : {}),
     ...(obj.skinParams && typeof obj.skinParams === "object" && !Array.isArray(obj.skinParams) ? { skinParams: sanitizeSkinParams(obj.skinParams) } : {}),
-    ...(obj.skinTextureAssetIds && typeof obj.skinTextureAssetIds === "object" && !Array.isArray(obj.skinTextureAssetIds) ? {
+    ...(obj.skinWearableSnapshot && typeof obj.skinWearableSnapshot === "object" && !Array.isArray(obj.skinWearableSnapshot) ? (() => {\n      const wearable = obj.skinWearableSnapshot as Record<string, unknown>;\n      const parameters = wearable.parameters && typeof wearable.parameters === "object" && !Array.isArray(wearable.parameters) ? wearable.parameters as Record<string, unknown> : {};\n      const textures = wearable.textures && typeof wearable.textures === "object" && !Array.isArray(wearable.textures) ? wearable.textures as Record<string, unknown> : {};\n      const safeParameters: Record<number, number> = {};\n      for (const [id, value] of Object.entries(parameters)) if (/^\\d+$/.test(id) && typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1) safeParameters[Number(id)] = value;\n      const safeTextures: Record<string, string> = {};\n      for (const zone of ["head", "upper", "lower"] as const) if (typeof textures[zone] === "string" && /^[0-9a-f-]{36}$/i.test(textures[zone] as string)) safeTextures[zone] = (textures[zone] as string).toLowerCase();\n      return typeof wearable.name === "string" && wearable.name.trim() ? { skinWearableSnapshot: { name: wearable.name.slice(0, 128), ...(typeof wearable.description === "string" ? { description: wearable.description.slice(0, 2047) } : {}), parameters: safeParameters, textures: safeTextures } } : {};\n    })() : {}),\n    ...(obj.skinTextureAssetIds && typeof obj.skinTextureAssetIds === "object" && !Array.isArray(obj.skinTextureAssetIds) ? {
       skinTextureAssetIds: Object.fromEntries((["head", "upper", "lower"] as const)
         .filter((zone) => typeof (obj.skinTextureAssetIds as Record<string, unknown>)[zone] === "string" && String((obj.skinTextureAssetIds as Record<string, unknown>)[zone]).trim().length > 0)
         .map((zone) => [zone, String((obj.skinTextureAssetIds as Record<string, unknown>)[zone]).trim().slice(0, 128)])),
@@ -135,7 +137,7 @@ export function saveOutfitPreset(
     avatarAssetId: preset.avatarAssetId ?? null,
     ...(preset.shapeParams ? { shapeParams: sanitizeShapeParams(preset.shapeParams) } : {}),
     ...(preset.skinParams ? { skinParams: sanitizeSkinParams(preset.skinParams) } : {}),
-    ...(preset.skinTextureAssetIds ? { skinTextureAssetIds: { ...preset.skinTextureAssetIds } } : {}),
+    ...(preset.skinTextureAssetIds ? { skinTextureAssetIds: { ...preset.skinTextureAssetIds } } : {}),\n    ...(preset.skinWearableSnapshot ? { skinWearableSnapshot: { ...preset.skinWearableSnapshot, parameters: { ...preset.skinWearableSnapshot.parameters }, textures: { ...preset.skinWearableSnapshot.textures } } } : {}),
     baseOutfitEquipped: preset.baseOutfitEquipped,
     outfitTheme: preset.outfitTheme,
     accessories: [...new Set(preset.accessories)],
