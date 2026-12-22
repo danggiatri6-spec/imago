@@ -8537,11 +8537,15 @@ export function ViewerRuntime({
                 setEquippedMakehumanIds(preset.makehumanIds);
                 setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
                 if (preset.shapeParams) applyPlatformSlShapeAsset({ format: "inrealm-sl-shape", version: 3, params: preset.shapeParams });
-                if (preset.skinParams) applyPlatformSlSkinParams(preset.skinParams);
-                if (preset.skinTextureAssetIds) {
-                  for (const zone of ["head", "upper", "lower"] as const) {
-                    const textureAssetId = preset.skinTextureAssetIds[zone];
-                    if (textureAssetId) await handleApplyPlatformTextureAsset(textureAssetId, `My Outfits ${zone}`, zone, true);
+                if (preset.skinWearableSnapshot) {
+                  await applyNativeSkinWearable(preset.skinWearableSnapshot, `My Outfits ${preset.name}`);
+                } else {
+                  if (preset.skinParams) applyPlatformSlSkinParams(preset.skinParams);
+                  if (preset.skinTextureAssetIds) {
+                    for (const zone of ["head", "upper", "lower"] as const) {
+                      const textureAssetId = preset.skinTextureAssetIds[zone];
+                      if (textureAssetId) await handleApplyPlatformTextureAsset(textureAssetId, `My Outfits ${zone}`, zone, true);
+                    }
                   }
                 }
                 setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
