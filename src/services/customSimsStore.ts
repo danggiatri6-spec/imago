@@ -404,8 +404,20 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
   const isSkybox = sim.kind === "skybox" || Boolean(sim.scenePreset?.startsWith("skybox-"));
   const oceanEnabled = sim.oceanEnabled ?? !isSkybox;
   const baseWater =
-    sim.scenePreset === "ultrawater"
+    sim.scenePreset === "ponlai"
       ? {
+          enabled: oceanEnabled,
+          mode: "ocean" as const,
+          size: 512,
+          levelY: -0.05,
+          waveHeight: 0.42,
+          waveSpeed: 1.15,
+          deepColor: "#0b4f6c",
+          shallowColor: "#2dd4bf",
+          opacity: 0.86,
+        }
+      : sim.scenePreset === "ultrawater"
+        ? {
             enabled: oceanEnabled,
             mode: "ocean" as const,
             size: 2400,
@@ -443,6 +455,7 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
       sim.terrainPreset,
       sim.spaceTier,
       oceanEnabled ? "ocean-on" : "ocean-off",
+      ...(sim.scenePreset === "ponlai" ? ["ponlai", "bamboo", "ocean", "clouds"] : []),
       ...(sim.scenePreset === "ultrawater" ? ["ultrawater", "fft-ocean", "caustics", "webgl2"] : []),
     ],
     status: "published",
@@ -459,9 +472,11 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
       ...EMPTY_WORLD_SCENE,
       modelAssetUrl: sim.modelAssetUrl || EMPTY_WORLD_SCENE.modelAssetUrl,
       spawnPoint:
-        sim.scenePreset === "ultrawater"
-          ? { x: 148, y: 1.3, z: -256.3 }
-          : EMPTY_WORLD_SCENE.spawnPoint,
+        sim.scenePreset === "ponlai"
+          ? { x: 0, y: 4.2, z: 0 }
+          : sim.scenePreset === "ultrawater"
+            ? { x: 148, y: 1.3, z: -256.3 }
+            : EMPTY_WORLD_SCENE.spawnPoint,
       water: baseWater,
       primitives: [],
     },
