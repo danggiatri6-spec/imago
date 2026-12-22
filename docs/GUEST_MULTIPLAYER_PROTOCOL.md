@@ -21,7 +21,7 @@ Server-Sent Events stream. Each event is a JSON room snapshot:
 - `peers[]`: user ID, display name, position, yaw, animation state, space tier, face-frame presence, update timestamp
 - `messages[]`: the most recent 30 room chat messages
 
-Within one API process, all SSE connections in the same room share one snapshot poller. The poller loads peers plus the latest 30 chat messages from PostgreSQL once per second and fans the immutable snapshot out to subscribers. Each subscriber has a one-item buffer; slow clients are advanced to the newest snapshot rather than blocking other clients. The process caps active room pollers at 256, evicts a room when its last subscriber disconnects, and closes subscribers if snapshot loading fails. SSE reconnects automatically; the next subscription restores current presence and recent chat. This is process-local only; multiple API instances still poll independently.
+Within one API process, all SSE connections in the same room share one snapshot poller. Successful peer sync, chat insert, and explicit leave writes wake that room's poller for an immediate snapshot; a one-second poll remains as a fallback for changes made by other API instances. Each subscriber has a one-item buffer; slow clients are advanced to the newest snapshot rather than blocking other clients. The process caps active room pollers at 256, evicts a room when its last subscriber disconnects, and closes subscribers if snapshot loading fails. SSE reconnects automatically; the next subscription restores current presence and recent chat. Notifications are process-local, so cross-instance propagation is bounded by the fallback poll interval.
 
 ### `POST /api/v1/rooms/{room}/sync`
 
@@ -49,6 +49,18 @@ The base64 packet is the existing 10-byte compact transform format, optionally f
 | 10+ | bytes | Optional face-frame payload |
 
 The frontend posts a heartbeat at approximately 4 Hz. Presence is considered live for 20 seconds after the last update. Each API process applies an aggregate token-bucket ceiling of 400 sync requests/second with a burst of 800, and 20 chat requests/second with a burst of 40; excess requests receive HTTP 429 with `Retry-After: 1`. These are process-wide capacity guards, not per-IP fairness controls, and capacity is multiplied by the number of API instances. Each API process also accepts at most 256 concurrent room SSE streams; excess connections receive HTTP 503 with `Retry-After: 5`. Stale presence cleanup runs at most once per minute rather than on every avatar heartbeat.
+
+### `POST /api/v1/rooms/{room}/leave`
+
+Request JSON:
+
+```json
+{
+  "userId": "UUID"
+}
+```
+
+The API deletes that guest's presence row from the selected room and wakes the local room snapshot poller. The browser sends this request with `keepalive: true` when the room client is disposed or the user leaves the world. The request is best-effort: abrupt process termination, network loss, or browser shutdown can prevent delivery, so the 20-second presence lease remains the fallback. Guest UUIDs are client-provided and are not authenticated identities; do not treat this endpoint as an authorization boundary.
 
 ### `POST /api/v1/rooms/{room}/messages`
 
@@ -83,7 +95,8 @@ Supported channels are `local` and `group`. Messages are limited to 500 UTF-8 by
 - Confirm each browser sends `/sync` at approximately 4 Hz and receives the other nine guest IDs in snapshots.
 - Walk and turn each avatar; confirm position and yaw update in the other sessions. Stop while facing a non-default direction; the remote avatar must retain that heading.
 - Send a unique local and group chat message from each guest; confirm delivery to the other sessions within two seconds.
-- Close one browser; confirm its peer disappears after the 20-second presence lease.
+- Navigate away from one browser; confirm its best-effort `/leave` request removes its peer on the next pushed snapshot.
+- Simulate abrupt browser termination or network loss; confirm the 20-second presence lease still removes the stale peer.
 - Repeat after an API restart to verify snapshots recover from PostgreSQL.
 
 The current peer model is a lightweight remote-avatar representation. Full avatar appearance, outfit, inventory, voice transport, and authenticated identity replication are separate features.
