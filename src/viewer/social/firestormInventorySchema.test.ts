@@ -30,6 +30,8 @@ describe("firestormInventorySchema", () => {
     expect(mapCloudFolderKeyToSystem("scripts")).toBe("scripts");
     expect(mapCloudFolderKeyToSystem("notecards")).toBe("notecards");
     expect(mapCloudFolderKeyToSystem("trash")).toBe("trash");
+    expect(mapCloudFolderKeyToSystem("received-items")).toBe("inbox");
+    expect(mapCloudFolderKeyToSystem("lost-and-found")).toBe("lostandfound");
 
     const favorites: FavoriteItem[] = [
       {
