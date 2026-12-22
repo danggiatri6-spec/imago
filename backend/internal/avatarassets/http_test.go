@@ -46,3 +46,22 @@ func TestValidOutfitScreenshot(t *testing.T) {
 		}
 	}
 }
+
+func TestCanPublishAvatarAsset(t *testing.T) {
+	cases := []struct {
+		kind, compatibility string
+		want bool
+	}{
+		{"avatar", `{}`, true},
+		{"shape", `{}`, true},
+		{"clothing", `{"rigProfile":"sl-bento","match":"direct"}`, true},
+		{"clothing", `{"rigProfile":"mixamo","match":"retargetable"}`, false},
+		{"clothing", `{"rigProfile":"sl-bento","match":"manual-review"}`, false},
+		{"clothing", `{}`, false},
+	}
+	for _, tc := range cases {
+		if got := canPublishAvatarAsset(tc.kind, []byte(tc.compatibility)); got != tc.want {
+			t.Errorf("canPublishAvatarAsset(%q,%s)=%v want %v", tc.kind, tc.compatibility, got, tc.want)
+		}
+	}
+}
