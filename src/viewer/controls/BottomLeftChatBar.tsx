@@ -812,7 +812,6 @@ export function BottomLeftChatBar({
                       )}
                     </div>
 
-                    {/* AI/NPC profiles are intentionally not seeded into the live friend list. */}
                     
                   </>
                 )}
