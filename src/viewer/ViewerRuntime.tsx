@@ -6,6 +6,7 @@ import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
+import { readSlWearableSkin } from "./avatar/slWearableSkin";
 import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyNativeSlWearableSkin, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
@@ -2375,7 +2376,7 @@ export function ViewerRuntime({
     }
   }, [platformAvatarAssetUrl]);
 
-  const handleApplyNativeSkinWearable = useCallback(async (skin: import("./avatar/slWearableSkin").SlWearableSkin) => {
+  const applyNativeSkinWearable = useCallback(async (skin: import("./avatar/slWearableSkin").SlWearableSkin, label: string) => {
     try {
       const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
       const catalogResponse = await fetch(apiBase + "/api/avatar-assets?type=texture", { credentials: "include" });
@@ -2412,11 +2413,26 @@ export function ViewerRuntime({
       }
       if (missing.length) throw new Error("平台 Texture 库缺少 wearable 引用的 UUID。请先上传对应图片，并在资产元数据中填写 slTextureUuid：" + missing.join("；"));
       applyNativeSlWearableSkin(skin, resolved);
-      setInteractionNotice(`已穿戴 SL Skin「${skin.name}」；已应用 ${Object.keys(resolved).length} 个区域纹理，原生参数与 UUID 已保存。`);
+      setInteractionNotice(`已穿戴 SL Skin「${label}」；已应用 ${Object.keys(resolved).length} 个区域纹理，原生参数与 UUID 已保存。`);
     } catch (error) {
       setInteractionNotice(error instanceof Error ? "SL Skin 穿戴失败：" + error.message : "SL Skin 穿戴失败。");
     }
   }, [platformAvatarAssetUrl]);
+
+  const handleApplyNativeSkinWearable = useCallback((skin: import("./avatar/slWearableSkin").SlWearableSkin) => {
+    void applyNativeSkinWearable(skin, skin.name);
+  }, [applyNativeSkinWearable]);
+
+  const handleApplyPlatformNativeSkinAsset = useCallback(async (assetId: string, label: string) => {
+    try {
+      const response = await fetch(platformAvatarAssetUrl(assetId), { credentials: "include" });
+      if (!response.ok) throw new Error("无法下载平台 SL Skin wearable。");
+      const skin = readSlWearableSkin(await response.text());
+      await applyNativeSkinWearable(skin, label);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? "平台 Skin 穿戴失败：" + error.message : "平台 Skin 穿戴失败。");
+    }
+  }, [platformAvatarAssetUrl, applyNativeSkinWearable]);
 
   const handleApplyPlatformTextureAsset = useCallback(async (assetId: string, label: string, zone: "head" | "upper" | "lower") => {
     try {
@@ -8350,6 +8366,7 @@ export function ViewerRuntime({
             onApplyPlatformShapeAsset={handleApplyPlatformShapeAsset}
             onApplyPlatformTextureAsset={handleApplyPlatformTextureAsset}
             onApplyNativeSkinWearable={handleApplyNativeSkinWearable}
+            onApplyPlatformNativeSkinAsset={handleApplyPlatformNativeSkinAsset}
             equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
             onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
             mirrorMode={mirrorMode}
