@@ -625,6 +625,26 @@ export function applyNativeSlWearableSkin(
   return next;
 }
 
+/** Rehydrate all saved native-wearable texture references in one live update without writing image bytes to localStorage. */
+export function applyResolvedSlSkinTextureAssets(
+  resolvedTextures: Partial<Record<"head" | "upper" | "lower", string>>,
+): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const pbr = ensurePbr(current);
+  for (const zone of ["head", "upper", "lower"] as const) {
+    if (resolvedTextures[zone]) pbr[zone] = { ...pbr[zone], albedoUrl: resolvedTextures[zone] ?? null };
+  }
+  const next: SlSkinSlots = {
+    ...current,
+    pbr,
+    headDataUrl: pbr.head.albedoUrl,
+    upperDataUrl: pbr.upper.albedoUrl,
+    lowerDataUrl: pbr.lower.albedoUrl,
+  };
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  return next;
+}
+
 /** Apply one catalog texture to a selected SL skin zone using the native Skin editor pipeline. */
 export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, assetId?: string, persist = true): SlSkinSlots {
   const current = loadSavedSlSkin();
