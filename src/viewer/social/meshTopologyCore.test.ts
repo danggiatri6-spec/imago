@@ -218,6 +218,18 @@ describe("bevelMeshEdge", () => {
     expect(result!.positions).toHaveLength(24);
     expect(result!.positions.slice(12, 18)).toEqual([0.2, 0.2, 0, 1.8, 0.2, 0]);
   });
+  it("uses perpendicular bevel width and handles cyclic triangle index order", () => {
+    const slanted = {
+      positions: [0, 0, 0, 2, 0, 0, 1, 2, 0, 1, -2, 0],
+      // First face contains the selected edge as the last-to-first cyclic edge.
+      indices: [1, 2, 0, 1, 0, 3],
+    };
+    const result = bevelMeshEdge(slanted, [0, 1], 0.2);
+    expect(result).not.toBeNull();
+    expect(result!.positions.slice(12, 18)).toEqual([0, 0.2, 0, 2, 0.2, 0]);
+    expect(result!.positions.slice(18, 24)).toEqual([0, -0.2, 0, 2, -0.2, 0]);
+  });
+
   it("preserves UVs and rejects boundary, non-manifold and excessive bevels", () => {
     const withUvs = { ...data, uvs: [0, 0, 1, 0, 0.5, 1, 0.5, -1] };
     const result = bevelMeshEdge(withUvs, [0, 1], 0.2);
