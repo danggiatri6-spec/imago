@@ -19,7 +19,6 @@ export interface MakeHumanAssetEntry {
   license: string;
 }
 
-const SKIN_ENTRIES: readonly MakeHumanAssetEntry[] = [];
 
 function mhBase(): string {
   const raw =
