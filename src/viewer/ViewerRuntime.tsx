@@ -4820,6 +4820,7 @@ export function ViewerRuntime({
               onLineComplete={handleSketchLineComplete}
               onArcComplete={handleSketchArcComplete}
               onPolygonComplete={handleSketchPolygonComplete}
+              onArcComplete={handleSketchArcComplete}
               onCancel={() => setSketchDrawActive(false)}
               snapPoints={placedObjects.map((object) => ({ x: object.x, z: object.z }))}
             />
