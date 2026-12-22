@@ -1,4 +1,5 @@
 import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
+import type { SlShapeParams } from "../avatar/SlShapeAndSkinEditor";
 
 export interface SavedOutfitPreset {
   id: string;
@@ -17,6 +18,8 @@ export interface SavedOutfitPreset {
   thumbnailUrl?: string;
   /** Stable platform catalog reference; never persist a temporary blob URL as the avatar identity. */
   avatarAssetId?: string | null;
+  /** Versioned SL Shape v3 slider snapshot captured with this outfit. */
+  shapeParams?: SlShapeParams;
 }
 
 export interface OutfitCompatibilityReport {
@@ -38,6 +41,16 @@ function isSafeStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.trim().length > 0);
 }
 
+function sanitizeShapeParams(raw: unknown): SlShapeParams {
+  const source = raw as Record<string, unknown>;
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (key === "sex") { if (value === "male" || value === "female") safe[key] = value; }
+    else if (typeof value === "number" && Number.isFinite(value)) safe[key] = Math.max(0, Math.min(100, value));
+  }
+  return safe as unknown as SlShapeParams;
+}
+
 export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
@@ -54,6 +67,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     savedAtMs: typeof obj.savedAtMs === "number" && Number.isFinite(obj.savedAtMs) ? obj.savedAtMs : Date.now(),
     vrmUrl: typeof obj.vrmUrl === "string" && /^https?:\/\//i.test(obj.vrmUrl.trim()) ? obj.vrmUrl.trim() : null,
     avatarAssetId: typeof obj.avatarAssetId === "string" && obj.avatarAssetId.trim() ? obj.avatarAssetId.trim() : null,
+    ...(obj.shapeParams && typeof obj.shapeParams === "object" && !Array.isArray(obj.shapeParams) ? { shapeParams: sanitizeShapeParams(obj.shapeParams) } : {}),
     baseOutfitEquipped: Boolean(obj.baseOutfitEquipped),
     outfitTheme,
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
@@ -93,6 +107,7 @@ export function saveOutfitPreset(
     savedAtMs: preset.savedAtMs ?? Date.now(),
     vrmUrl: preset.vrmUrl,
     avatarAssetId: preset.avatarAssetId ?? null,
+    ...(preset.shapeParams ? { shapeParams: sanitizeShapeParams(preset.shapeParams) } : {}),
     baseOutfitEquipped: preset.baseOutfitEquipped,
     outfitTheme: preset.outfitTheme,
     accessories: [...new Set(preset.accessories)],
