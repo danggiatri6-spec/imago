@@ -796,15 +796,11 @@ export type PieActionId =
  */
 export const UNIMPLEMENTED_PIE_ACTIONS: ReadonlySet<PieActionId> = new Set<PieActionId>([
   "hudMenu",
-  "scriptInfo",
   "gestures",
   "textures",
-  "resetSkeleton",
   "displayNormal",
   "displayNever",
   "displayFully",
-  "muteVoice",
-  "muteText",
   "muteParticle",
   "muteParticleOwner",
   "buyPass",
@@ -815,12 +811,7 @@ export const UNIMPLEMENTED_PIE_ACTIONS: ReadonlySet<PieActionId> = new Set<PieAc
   "freeze",
   "eject",
   "wear",
-  "saveBackup",
   "saveCollada",
-  "dumpXml",
-  "addFavorite",
-  "removeFavorite",
-  "showOriginal",
 ]);
 
 export interface PieSectorSpec {

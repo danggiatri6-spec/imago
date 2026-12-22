@@ -43,4 +43,17 @@ describe("showroomStore PC viewer state controls", () => {
 
     showroomStore.setRole("player");
   });
+
+  it("toggles per-peer local voice and text mute states", () => {
+    const voiceMuted = showroomStore.toggleMutePeerVoice("peer-mute-1");
+    expect(voiceMuted).toBe(true);
+    expect(showroomStore.getState().mutedVoicePeerIds).toContain("peer-mute-1");
+    expect(showroomStore.toggleMutePeerVoice("peer-mute-1")).toBe(false);
+    expect(showroomStore.getState().mutedVoicePeerIds).not.toContain("peer-mute-1");
+
+    const textMuted = showroomStore.toggleMutePeerText("peer-mute-2");
+    expect(textMuted).toBe(true);
+    expect(showroomStore.getState().mutedTextPeerIds).toContain("peer-mute-2");
+    expect(showroomStore.toggleMutePeerText("peer-mute-2")).toBe(false);
+  });
 });

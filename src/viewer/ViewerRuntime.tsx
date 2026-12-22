@@ -252,6 +252,11 @@ import { InteractiveMirror, type MirrorQualityMode } from "./social/InteractiveM
 import { ObjectEditPanel } from "./social/ObjectEditPanel";
 import { BuildWorkspaceBar } from "./ui/BuildWorkspaceBar";
 import {
+  buildScriptInfoSummary,
+  serializeObjectToBackupJson,
+  serializeObjectToSlXml,
+} from "./social/objectPieActions";
+import {
   canUndoDomain,
   createEmptyCreatorHistory,
   getWorkspaceTabAccess,
@@ -5344,9 +5349,9 @@ export function ViewerRuntime({
                       inventoryItem,
                       ...prev.filter((item) => item.id !== inventoryItem.id),
                     ]);
-                    setPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
+                    commitPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
                     setSelectedObjectId(null);
-                    setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体`);
+                    setInteractionNotice(`已拿回「${target.name}」，存入 我的物品 → 物体（可 Ctrl+Z 撤销）`);
                     break;
                   }
                   case "takeCopy": {
@@ -5432,6 +5437,132 @@ export function ViewerRuntime({
                     } else {
                       setInteractionNotice("无法屏蔽：未能识别目标 Avatar。");
                     }
+                    break;
+                  }
+                  case "scriptInfo": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((o) => o.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("脚本信息：当前目标不是可检查的场景物体。");
+                      break;
+                    }
+                    const runningScripts = (lslHostRef.current?.getScriptsForObject(target.instanceId) ?? []).map((s) => s.scriptId);
+                    const invScripts = (target.inventoryItems ?? []).filter((e) => e.kind === "script");
+                    const summary = buildScriptInfoSummary(target.name, runningScripts, invScripts);
+                    showroomStore.openSlDialog({
+                      id: `script-info-${target.instanceId}-${Date.now()}`,
+                      objectId: target.instanceId,
+                      objectName: `${target.name} · Script Info`,
+                      ownerName: trustedSession?.displayName ?? "System",
+                      channel: 0,
+                      message: summary,
+                      buttons: ["OK"],
+                    });
+                    setInteractionNotice(`📜 ${summary}`);
+                    break;
+                  }
+                  case "resetSkeleton": {
+                    setAvatarGesture("idle");
+                    showroomStore.setPoseStandActive(false);
+                    showroomStore.setHoverHeight(0);
+                    showroomStore.triggerTextureRefresh();
+                    setInteractionNotice("🦴 已重置 Avatar 骨架姿态、Hover Height 与本地渲染缓存。");
+                    break;
+                  }
+                  case "muteVoice": {
+                    if (ctx.targetType !== "avatar_other" || !ctx.targetId) {
+                      setInteractionNotice("无法静音语音：未识别目标 Avatar。");
+                      break;
+                    }
+                    const muted = showroomStore.toggleMutePeerVoice(ctx.targetId);
+                    setInteractionNotice(
+                      muted
+                        ? `🔇 已本地静音「${ctx.targetName ?? ctx.targetId}」的语音。`
+                        : `🔊 已取消静音「${ctx.targetName ?? ctx.targetId}」的语音。`,
+                    );
+                    break;
+                  }
+                  case "muteText": {
+                    if (ctx.targetType !== "avatar_other" || !ctx.targetId) {
+                      setInteractionNotice("无法屏蔽文字：未识别目标 Avatar。");
+                      break;
+                    }
+                    const muted = showroomStore.toggleMutePeerText(ctx.targetId);
+                    setInteractionNotice(
+                      muted
+                        ? `🚫 已本地屏蔽「${ctx.targetName ?? ctx.targetId}」的文字聊天。`
+                        : `💬 已恢复接收「${ctx.targetName ?? ctx.targetId}」的文字聊天。`,
+                    );
+                    break;
+                  }
+                  case "dumpXml":
+                  case "saveBackup": {
+                    const targetId = ctx.targetId ?? selectedObjectId ?? undefined;
+                    const target = targetId ? placedObjects.find((o) => o.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("导出失败：未找到目标场景物体。");
+                      break;
+                    }
+                    const isXml = action === "dumpXml";
+                    const payload = isXml ? serializeObjectToSlXml(target) : serializeObjectToBackupJson(target);
+                    const safeName = target.name.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 48) || "object";
+                    const ext = isXml ? "xml" : "imago-object.json";
+                    const mime = isXml ? "application/xml;charset=utf-8" : "application/json;charset=utf-8";
+                    const blob = new Blob([payload], { type: mime });
+                    const url = URL.createObjectURL(blob);
+                    const anchor = document.createElement("a");
+                    anchor.href = url;
+                    anchor.download = `${safeName}.${ext}`;
+                    anchor.click();
+                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    setInteractionNotice(isXml ? `📄 已导出 SL XML：${safeName}.xml` : `💾 已导出物体备份：${safeName}.imago-object.json`);
+                    break;
+                  }
+                  case "addFavorite": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((o) => o.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("无法收藏：未找到目标场景物体。");
+                      break;
+                    }
+                    const favId = `fav-obj-${target.instanceId}`;
+                    const favItem: FavoriteObjectItem = {
+                      id: favId,
+                      category: "object",
+                      name: target.name,
+                      subtitle: "场景收藏物体",
+                      objectKind: target.objectKind,
+                      accentHex: target.accentHex,
+                      storedObject: { ...target },
+                    };
+                    setFavorites((prev) => [favItem, ...prev.filter((item) => item.id !== favId)]);
+                    setInteractionNotice(`⭐ 已将「${target.name}」加入收藏夹`);
+                    break;
+                  }
+                  case "removeFavorite": {
+                    const targetId = ctx.targetId;
+                    if (!targetId) {
+                      setInteractionNotice("无法移除收藏：未识别目标物体。");
+                      break;
+                    }
+                    const favId = `fav-obj-${targetId}`;
+                    setFavorites((prev) => prev.filter((item) => item.id !== favId && item.id !== `taken-${targetId}`));
+                    setInteractionNotice(`已从收藏夹移除「${ctx.targetName ?? targetId}」`);
+                    break;
+                  }
+                  case "showOriginal": {
+                    const targetId = ctx.targetId;
+                    const target = targetId ? placedObjects.find((o) => o.instanceId === targetId) : undefined;
+                    if (!target) {
+                      setInteractionNotice("无法定位原物体：未找到目标实例。");
+                      break;
+                    }
+                    setSelectedObjectId(target.instanceId);
+                    setMultiSelectedIds([target.instanceId]);
+                    setAltZoomTarget({ x: target.x, y: target.y + 0.8, z: target.z });
+                    setSlCameraMode("alt-zoom");
+                    if (perms.allowCreateObjects) setBuildFloaterOpen(true);
+                    setInteractionNotice(`🎯 已定位并聚焦原物体「${target.name}」`);
                     break;
                   }
                   case "zoom":
@@ -5607,7 +5738,6 @@ export function ViewerRuntime({
                     setInteractionNotice(`已打开「${target.name}」的内容物品树。`);
                     break;
                   }
-                  case "scriptInfo":
                   case "gestures":
                   case "textureRefresh":
                     showroomStore.triggerTextureRefresh();
@@ -5615,13 +5745,10 @@ export function ViewerRuntime({
                     break;
                   case "textures":
                   case "muteParticleOwner":
-                  case "resetSkeleton":
                   case "displayNormal":
                   case "displayNever":
                   case "displayFully":
                   case "mute":
-                  case "muteVoice":
-                  case "muteText":
                   case "muteParticle":
                   case "buyPass":
                   case "buyLand":
@@ -5633,12 +5760,7 @@ export function ViewerRuntime({
                   case "wear":
                   case "attachHud":
                   case "attachMenu":
-                  case "saveBackup":
                   case "saveCollada":
-                  case "dumpXml":
-                  case "addFavorite":
-                  case "removeFavorite":
-                  case "showOriginal":
                     setInteractionNotice(`「${action}」菜单入口已就位；对应的 SL 服务/对象能力尚未接通，本次未执行虚假操作。`);
                     break;
               }}}

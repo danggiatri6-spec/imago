@@ -159,6 +159,8 @@ export interface ShowroomState {
   nearbyChatHistory: NearbyChatEntry[];
   hiddenPeerIds: string[];
   blacklistedPeerIds: string[];
+  mutedVoicePeerIds: string[];
+  mutedTextPeerIds: string[];
 }
 
 export function resolveParcelPermissions(role: UserRole): ParcelPermissions {
@@ -235,6 +237,8 @@ let state: ShowroomState = {
   activeCreatorHud: null,
   hiddenPeerIds: readPeerIdList("imago_hidden_peers_v1"),
   blacklistedPeerIds: readPeerIdList("imago_blacklisted_peers_v1"),
+  mutedVoicePeerIds: readPeerIdList("imago_muted_voice_peers_v1"),
+  mutedTextPeerIds: readPeerIdList("imago_muted_text_peers_v1"),
   nearbyChatHistory: [
     {
       id: "sys-welcome",
@@ -448,6 +452,28 @@ export const showroomStore = {
     persistPeerIdList("imago_hidden_peers_v1", hiddenPeerIds);
     persistPeerIdList("imago_blacklisted_peers_v1", blacklistedPeerIds);
     emitChange();
+  },
+  toggleMutePeerVoice(userId: string): boolean {
+    if (!userId) return false;
+    const isMuted = state.mutedVoicePeerIds.includes(userId);
+    const mutedVoicePeerIds = isMuted
+      ? state.mutedVoicePeerIds.filter((id) => id !== userId)
+      : [...state.mutedVoicePeerIds, userId];
+    state = { ...state, mutedVoicePeerIds };
+    persistPeerIdList("imago_muted_voice_peers_v1", mutedVoicePeerIds);
+    emitChange();
+    return !isMuted;
+  },
+  toggleMutePeerText(userId: string): boolean {
+    if (!userId) return false;
+    const isMuted = state.mutedTextPeerIds.includes(userId);
+    const mutedTextPeerIds = isMuted
+      ? state.mutedTextPeerIds.filter((id) => id !== userId)
+      : [...state.mutedTextPeerIds, userId];
+    state = { ...state, mutedTextPeerIds };
+    persistPeerIdList("imago_muted_text_peers_v1", mutedTextPeerIds);
+    emitChange();
+    return !isMuted;
   },
   appendNearbyChat(sender: string, text: string, isSystem = false) {
     const clean = text.trim();
