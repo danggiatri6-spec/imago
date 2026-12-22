@@ -8,7 +8,6 @@ import {
   type ChatboxDisplayConfig,
   DEFAULT_CHATBOX_CONFIG,
   getTotalUnreadImCount,
-  INITIAL_IM_THREADS,
   type ImMessageItem,
   type ImThread,
   type SpatialVoiceScope,
@@ -51,8 +50,6 @@ export interface SocialChatVoicePanelProps {
   onSendExpressionPack?: (pack: ExpressionPackItem) => void;
   mimicControlSlot?: ReactNode;
   acceptedFriends?: Array<{ userId: string; displayName: string }>;
-  /** Guest / offline demo IM threads should be clearly labelled as samples. */
-  imDemoMode?: boolean;
   /** Whether WebGL is currently available (controls the 3D return entry in pure chat). */
   webglSupported?: boolean;
   /** Re-run WebGL detection from the pure-chat header when WebGL is unavailable. */
@@ -123,25 +120,7 @@ function ImVoiceMessage({ message }: { message: ImMessageItem }) {
     );
   }
 
-  return (
-    <div className="im-voice-player">
-      <button
-        type="button"
-        className="im-voice-btn"
-        aria-label={playing ? t("暂停语音播放") : t("播放语音消息")}
-        aria-pressed={playing}
-        onClick={() => setPlaying((prev) => !prev)}
-      >
-        {playing ? "⏸" : "▶"}
-      </button>
-      <div className="im-voice-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={t("语音播放进度")}>
-        <div className="im-voice-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
-      </div>
-      <span style={{ fontSize: 10, color: "#cbd5e1", whiteSpace: "nowrap" }}>{duration}″</span>
-      <span className="im-demo-tag">{t("示例语音")}</span>
-    </div>
-  );
-}
+  return <span className="muted">{t("语音附件不可用")}</span>;}
 
 export function SocialChatVoicePanel({
   open,
@@ -163,7 +142,6 @@ export function SocialChatVoicePanel({
   requestedChannel = null,
   onSendExpressionPack,
   acceptedFriends,
-  imDemoMode = false,
   webglSupported = true,
   onRetryWebGL,
 }: SocialChatVoicePanelProps) {
@@ -176,7 +154,7 @@ export function SocialChatVoicePanel({
 
   const [voiceScope, setVoiceScope] = useState<SpatialVoiceScope>("nearby");
   const [chatboxCfg, setChatboxCfg] = useState<ChatboxDisplayConfig>(DEFAULT_CHATBOX_CONFIG);
-  const [imThreads, setImThreads] = useState<ImThread[]>(INITIAL_IM_THREADS);
+  const [imThreads, setImThreads] = useState<ImThread[]>([]);
 
   useEffect(() => {
     const onRoomMessage = (event: Event) => {
@@ -214,29 +192,20 @@ export function SocialChatVoicePanel({
             title: friend.displayName,
             avatarInitial: friend.displayName.trim().slice(0, 1).toUpperCase() || "F",
             isGroup: false,
-            online: true,
-            lastTime: "刚刚",
+            online: false,
+            lastTime: "",
             unreadCount: 0,
-            messages: [
-              {
-                id: `welcome-${friend.userId}`,
-                sender: friend.displayName,
-                isSelf: false,
-                text: "已同意你的好友申请，现在可以开始聊天啦！",
-                time: "刚刚",
-                attachmentType: "text",
-              },
-            ],
+            messages: [],
           });
         }
       }
       return changed ? next : prev;
     });
   }, [acceptedFriends]);
-  const [activeImThreadId, setActiveImThreadId] = useState<string>(INITIAL_IM_THREADS[0].id);
+  const [activeImThreadId, setActiveImThreadId] = useState<string>("");
 
   const totalUnreadIm = getTotalUnreadImCount(imThreads);
-  const activeImThread = imThreads.find((t) => t.id === activeImThreadId) ?? imThreads[0];
+  const activeImThread = imThreads.find((t) => t.id === activeImThreadId) ?? null;
 
   // Spatial Voice Chat (Web Audio API + MediaRecorder)
   const [micActive, setMicActive] = useState(false);
@@ -358,6 +327,10 @@ export function SocialChatVoicePanel({
       if (!clean) return;
 
       if (channel === "im") {
+        if (!activeImThread) {
+          onNotice?.("当前没有可用的私信会话，消息未发送。");
+          return;
+        }
         setImThreads((prev) =>
           prev.map((t) =>
             t.id === activeImThread.id
@@ -397,7 +370,7 @@ export function SocialChatVoicePanel({
         setShowMentionMenu(false);
       }
     },
-    [draft, channel, activeImThread.id, appendMessage, roomName, selfDisplayName, onNotice],
+    [draft, channel, activeImThread?.id, appendMessage, roomName, selfDisplayName, onNotice],
   );
 
   const stopVoiceMic = useCallback(() => {
@@ -831,24 +804,18 @@ export function SocialChatVoicePanel({
       {/* IM Thread Pills (only when in Private IM tab) */}
       {isImTab && (
         <>
-          {imDemoMode && (
-            <div className="im-demo-banner" role="note">
-              {t("当前为示例会话（演示数据），登录后将同步真实私信。")}
-            </div>
-          )}
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
             {imThreads.map((thread) => (
               <button
                 key={thread.id}
                 type="button"
-                className={activeImThread.id === thread.id ? "filter active" : "filter"}
+                className={activeImThread?.id === thread.id ? "filter active" : "filter"}
                 style={{ fontSize: 11, padding: "3px 8px" }}
-                aria-pressed={activeImThread.id === thread.id}
+                aria-pressed={activeImThread?.id === thread.id}
                 onClick={() => selectImThread(thread.id)}
               >
                 {thread.isGroup ? "👥 " : ""}{thread.title}
                 {thread.unreadCount > 0 ? ` (${thread.unreadCount})` : ""}
-                {imDemoMode && <span className="im-thread-demo-badge">{t("示例")}</span>}
               </button>
             ))}
           </div>
@@ -858,7 +825,7 @@ export function SocialChatVoicePanel({
       {/* Clean Message List */}
       <div className="chat-message-list">
         {isImTab ? (
-          activeImThread.messages.map((m) => (
+          (activeImThread?.messages ?? []).map((m) => (
             <div key={m.id} className={m.isSelf ? "chat-bubble self" : "chat-bubble"}>
               <div className="chat-bubble-meta">
                 <strong>{m.sender}</strong>
@@ -975,7 +942,7 @@ export function SocialChatVoicePanel({
           style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
           placeholder={
             isImTab
-              ? `${t("私信")} ${activeImThread.title}...`
+              ? `${t("私信")} ${activeImThread?.title ?? ""}...`
               : t("输入消息，或 *动作* / @人物…")
           }
           value={draft}
