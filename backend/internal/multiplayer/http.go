@@ -175,13 +175,23 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 			if result.err != nil { return }
 			payload, err := json.Marshal(result.snapshot)
 			if err != nil { return }
-			if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil { return }
+			if err := writeSSEData(w, payload); err != nil { return }
 			flusher.Flush()
 		case <-heartbeat.C:
-			if _, err := io.WriteString(w, ": keep-alive\n\n"); err != nil { return }
+			if err := writeSSEKeepalive(w); err != nil { return }
 			flusher.Flush()
 		}
 	}
+}
+
+func writeSSEData(w io.Writer, payload []byte) error {
+	_, err := fmt.Fprintf(w, "data: %s\n\n", payload)
+	return err
+}
+
+func writeSSEKeepalive(w io.Writer) error {
+	_, err := io.WriteString(w, ": keep-alive\n\n")
+	return err
 }
 
 func (h *Handler) loadSnapshot(ctx context.Context, room string) (snapshot, error) {
