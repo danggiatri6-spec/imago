@@ -96,6 +96,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("invalid IMAGO_TRUSTED_PROXY_CIDRS: %v", err)
 	}
+	if len(trustedProxyCIDRs) == 0 && strings.EqualFold(strings.TrimSpace(os.Getenv("RENDER")), "true") {
+		log.Printf("WARN: IMAGO_TRUSTED_PROXY_CIDRS is empty; preview rate limiting uses the direct TCP peer address. Configure the actual trusted ingress proxy CIDRs if requests arrive through a reverse proxy.")
+	}
 	viewerSecret := strings.TrimSpace(os.Getenv("IMAGO_INREALM_VIEWER_SECRET"))
 	requireSLNonce := !strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_INREALM_REQUIRE_SL_NONCE")), "false")
 	allowUnverifiedSLHeaders := strings.EqualFold(strings.TrimSpace(os.Getenv("IMAGO_ALLOW_UNVERIFIED_SL_HEADERS")), "true")
