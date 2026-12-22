@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
 import type { MirrorQualityMode } from "../social/InteractiveMirror";
@@ -124,12 +124,7 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     return () => Object.values(next).forEach((url) => URL.revokeObjectURL(url));
   }, [textures]);
 
-  const selectedTexture = useMemo(
-    () => textures.find((item) => item.id === selectedTextureId) ?? null,
-    [textures, selectedTextureId],
-  );
-
-  if (!props.open) return null;
+if (!props.open) return null;
 
   const uploadTexture = async (file?: File) => {
     if (!file) return;
