@@ -9,6 +9,8 @@ export interface SavedOutfitPreset {
   outfitTheme: OutfitThemeId;
   accessories: AvatarAccessoryId[];
   makehumanIds: string[];
+  /** Small JPEG preview captured from the live avatar viewport. */
+  thumbnailDataUrl?: string;
 }
 
 export interface OutfitCompatibilityReport {
@@ -49,6 +51,9 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     outfitTheme,
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
     makehumanIds: isSafeStringArray(obj.makehumanIds) ? obj.makehumanIds : [],
+    ...(typeof obj.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(obj.thumbnailDataUrl) && obj.thumbnailDataUrl.length <= 180_000
+      ? { thumbnailDataUrl: obj.thumbnailDataUrl }
+      : {}),
   };
 }
 
@@ -83,6 +88,9 @@ export function saveOutfitPreset(
     outfitTheme: preset.outfitTheme,
     accessories: [...new Set(preset.accessories)],
     makehumanIds: [...new Set(preset.makehumanIds)],
+    ...(typeof preset.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(preset.thumbnailDataUrl) && preset.thumbnailDataUrl.length <= 180_000
+      ? { thumbnailDataUrl: preset.thumbnailDataUrl }
+      : {}),
   };
   const updated = [nextItem, ...existing.filter((item) => item.id !== nextItem.id)].slice(0, 32);
   try {
