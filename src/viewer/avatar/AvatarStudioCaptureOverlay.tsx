@@ -42,6 +42,9 @@ export interface AvatarStudioCaptureOverlayProps {
   activeVrmUrl: string | null;
   onSelectVrmUrl: (url: string, label: string) => void;
   onSelectBuiltInAvatarAsset?: (id: string, label: string) => void;
+  onApplyPlatformShapeAsset?: (id: string, label: string) => void;
+  onApplyPlatformSkinAsset?: (id: string, label: string) => void;
+  onApplyPlatformTextureAsset?: (id: string, label: string, zone: "head" | "upper" | "lower") => void;
   equippedRiggedWearableAssetIds?: string[];
   onToggleRiggedWearableAsset?: (id: string) => void;
   mirrorMode: MirrorQualityMode;
@@ -81,6 +84,10 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   const [builtInAvatars, setBuiltInAvatars] = useState<Array<{id:string;name:string;format:string;metadata:Record<string,unknown>}>>([]);
   const [builtInAvatarError, setBuiltInAvatarError] = useState("");
   const [builtInClothing, setBuiltInClothing] = useState<Array<{id:string;name:string;format:string;compatibility:Record<string,unknown>}>>([]);
+  const [builtInShapes, setBuiltInShapes] = useState<Array<{id:string;name:string;format:string}>>([]);
+  const [builtInSkins, setBuiltInSkins] = useState<Array<{id:string;name:string;format:string;compatibility:Record<string,unknown>}>>([]);
+  const [builtInTextures, setBuiltInTextures] = useState<Array<{id:string;name:string;format:string}>>([]);
+  const [platformTextureZone, setPlatformTextureZone] = useState<"head"|"upper"|"lower">("upper");
 
   const refreshShapes = async () => {
     setSavedShapes(await listShapeAssets());
@@ -96,19 +103,17 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
     if (!props.open) return;
     let cancelled=false;
     const apiBase=((import.meta.env.VITE_API_BASE_URL as string|undefined)??"").replace(/\/+$/, "");
-    void Promise.all([
-      fetch(apiBase+"/api/avatar-assets?type=avatar",{credentials:"include"}),
-      fetch(apiBase+"/api/avatar-assets?type=clothing",{credentials:"include"}),
-    ]).then(async ([avatarResponse,clothingResponse])=>{
-      if(!avatarResponse.ok)throw new Error("无法读取平台默认 Avatar 资产。");
-      if(!clothingResponse.ok)throw new Error("无法读取平台 Rigged Clothing 目录。");
-      const [avatarResult,clothingResult]=await Promise.all([
-        avatarResponse.json() as Promise<{assets?:Array<{id:string;name:string;format:string;metadata?:Record<string,unknown>}>}>,
-        clothingResponse.json() as Promise<{assets?:Array<{id:string;name:string;format:string;compatibility?:Record<string,unknown>}>}>,
-      ]);
+    void Promise.all(["avatar","clothing","shape","skin","texture"].map(type =>
+      fetch(apiBase+"/api/avatar-assets?type="+type,{credentials:"include"})
+    )).then(async responses=>{
+      if(responses.some(response=>!response.ok))throw new Error("无法完整读取平台 Avatar 默认资产目录。");
+      const [avatarResult,clothingResult,shapeResult,skinResult,textureResult]=await Promise.all(responses.map(response=>response.json())) as Array<{assets?:Array<Record<string,unknown>>}>;
       if(cancelled)return;
-      setBuiltInAvatars((avatarResult.assets??[]).map(asset=>({id:asset.id,name:asset.name,format:asset.format,metadata:asset.metadata??{}})));
-      setBuiltInClothing((clothingResult.assets??[]).map(asset=>({id:asset.id,name:asset.name,format:asset.format,compatibility:asset.compatibility??{}})));
+      setBuiltInAvatars((avatarResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format),metadata:(asset.metadata??{}) as Record<string,unknown>})));
+      setBuiltInClothing((clothingResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format),compatibility:(asset.compatibility??{}) as Record<string,unknown>})));
+      setBuiltInShapes((shapeResult.assets??[]).filter(asset=>asset.format==="shape").map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format)})));
+      setBuiltInSkins((skinResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format),compatibility:(asset.compatibility??{}) as Record<string,unknown>})));
+      setBuiltInTextures((textureResult.assets??[]).map(asset=>({id:String(asset.id),name:String(asset.name),format:String(asset.format)})));
     }).catch(error=>{if(!cancelled)setBuiltInAvatarError(error instanceof Error?error.message:"默认 Avatar 目录不可用。");});
     return ()=>{cancelled=true;};
   },[props.open]);
@@ -293,6 +298,37 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
               </button>;
             })}
             {builtInClothing.length===0&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布 Rigged Clothing。</p>}
+          </div>
+        </div>
+
+        <div style={{ ...panelStyle, marginBottom: 14 }}>
+          <h3 style={{margin:"0 0 5px",fontSize:15}}>Shape · 平台体型预设</h3>
+          <p style={{margin:"0 0 10px",fontSize:11,color:"#94a3b8"}}>只会应用经过校验的 Imago SL Shape v3 参数文件；GLB / OBJ / DAE 是模型资产，不会冒充滑块体型预设。</p>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))",gap:7}}>
+            {builtInShapes.map(asset=><button key={asset.id} type="button" disabled={!props.onApplyPlatformShapeAsset||busy} onClick={()=>props.onApplyPlatformShapeAsset?.(asset.id,asset.name)} style={{textAlign:"left",padding:"9px 11px",borderRadius:8,border:"1px solid rgba(255,255,255,.14)",background:"rgba(255,255,255,.04)",color:"#f8fafc",cursor:"pointer"}}><strong style={{display:"block",fontSize:12}}>{asset.name}</strong><span style={{fontSize:10,color:"#93c5fd"}}>SL Shape v3 · 应用体型</span></button>)}
+            {builtInShapes.length===0&&<span style={{fontSize:11,color:"#94a3b8"}}>尚无已发布的 SL Shape 参数预设。</span>}
+          </div>
+        </div>
+
+        <div style={{ ...panelStyle, marginBottom: 14 }}>
+          <h3 style={{margin:"0 0 5px",fontSize:15}}>Skin · 平台皮肤资产</h3>
+          <p style={{margin:"0 0 10px",fontSize:11,color:"#94a3b8"}}>.imskin 当前声明 MakeHuman UV 标准，只会应用到匹配的 MakeHuman 身体，不会错误套用到 SL Bento UV。</p>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))",gap:7}}>
+            {builtInSkins.map(asset=><button key={asset.id} type="button" disabled={!props.onApplyPlatformSkinAsset||busy} onClick={()=>props.onApplyPlatformSkinAsset?.(asset.id,asset.name)} style={{textAlign:"left",padding:"9px 11px",borderRadius:8,border:"1px solid rgba(255,255,255,.14)",background:"rgba(255,255,255,.04)",color:"#f8fafc",cursor:"pointer"}}><strong style={{display:"block",fontSize:12}}>{asset.name}</strong><span style={{fontSize:10,color:"#93c5fd"}}>{asset.format.toUpperCase()} · MakeHuman UV</span></button>)}
+            {builtInSkins.length===0&&<span style={{fontSize:11,color:"#94a3b8"}}>尚无已发布 Skin。</span>}
+          </div>
+        </div>
+
+        <div style={{ ...panelStyle, marginBottom: 14 }}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+            <div><h3 style={{margin:"0 0 5px",fontSize:15}}>Texture · 平台贴图</h3><p style={{margin:0,fontSize:11,color:"#94a3b8"}}>选择身体区域后应用 Albedo；不会把普通图片自动识别成完整 Skin。</p></div>
+            <select value={platformTextureZone} onChange={event=>setPlatformTextureZone(event.currentTarget.value as "head"|"upper"|"lower")} style={{padding:"7px 9px",borderRadius:7,background:"#0f172a",color:"#f8fafc",border:"1px solid rgba(255,255,255,.2)"}}>
+              <option value="head">Head / 头部</option><option value="upper">Upper / 上身</option><option value="lower">Lower / 下身</option>
+            </select>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(180px,1fr))",gap:7,marginTop:10}}>
+            {builtInTextures.map(asset=><button key={asset.id} type="button" disabled={!props.onApplyPlatformTextureAsset||busy} onClick={()=>props.onApplyPlatformTextureAsset?.(asset.id,asset.name,platformTextureZone)} style={{textAlign:"left",padding:"9px 11px",borderRadius:8,border:"1px solid rgba(255,255,255,.14)",background:"rgba(255,255,255,.04)",color:"#f8fafc",cursor:"pointer"}}><strong style={{display:"block",fontSize:12}}>{asset.name}</strong><span style={{fontSize:10,color:"#93c5fd"}}>{asset.format.toUpperCase()} · 应用到 {platformTextureZone.toUpperCase()}</span></button>)}
+            {builtInTextures.length===0&&<span style={{fontSize:11,color:"#94a3b8"}}>尚无已发布 Texture。</span>}
           </div>
         </div>
 
