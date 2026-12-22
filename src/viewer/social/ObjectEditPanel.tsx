@@ -1240,8 +1240,8 @@ export function ObjectEditPanel({
                 <option value="tube">管道 Tube</option>
                 <option value="ring">圆环 Ring</option>
                 <option value="torus">环面 Torus</option>
-                <option value="tree">树形 Tree</option>
-                <option value="grass">草形 Grass</option>
+                {item?.slPrimShape === "tree" && <option value="tree" disabled>旧版 Tree（仅兼容）</option>}
+                {item?.slPrimShape === "grass" && <option value="grass" disabled>旧版 Grass（仅兼容）</option>}
                 <option value="sculpt">雕塑体 Sculpted</option>
                 <option value="cone">圆锥 Cone</option>
               </select>
