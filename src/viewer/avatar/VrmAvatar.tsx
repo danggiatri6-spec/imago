@@ -69,6 +69,8 @@ export interface VrmAvatarProps {
   equippedMakehumanIds?: string[];
   /** Published platform catalog Clothing asset IDs to wear on the active SL Bento body. */
   equippedRiggedWearableAssetIds?: string[];
+  /** Published static accessory asset IDs attached to named SL Bento attachment bones. */
+  equippedPlatformAccessoryAssetIds?: string[];
   hiddenVrmMeshIds?: string[];
   gesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
@@ -844,6 +846,7 @@ export function VrmAvatar({
   accessories = [],
   equippedMakehumanIds = [],
   equippedRiggedWearableAssetIds = [],
+  equippedPlatformAccessoryAssetIds = [],
   gesture,
   expression,
   reducedMotion = false,
@@ -981,6 +984,79 @@ export function VrmAvatar({
       }
     };
   }, [ruthMaxRig, riggedWearableAssetKey, useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
+
+  // Published static platform Accessories: attach GLB scene roots to explicit SL Bento anchors.
+  const platformAccessoryAssetKey = JSON.stringify([...new Set(equippedPlatformAccessoryAssetIds)].sort());
+  useEffect(() => {
+    const assetIds = JSON.parse(platformAccessoryAssetKey) as string[];
+    if (assetIds.length === 0) return;
+    if (!useSlBuiltinAvatar || makehumanBodyId) {
+      onWearableStatus?.("failed", "平台 Accessory 目前只能附着在 SL Bento 基础 Avatar 上。");
+      return;
+    }
+    const rig = ruthMaxRig;
+    if (!rig) {
+      onWearableStatus?.("loading", "正在等待 SL Bento 附着骨骼…");
+      return;
+    }
+    let cancelled = false;
+    const mounted: THREE.Object3D[] = [];
+    const failures: string[] = [];
+    const loader = new GLTFLoader();
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\\/+$/, "");
+    const anchors: Record<string, THREE.Object3D | null> = {
+      head: rig.anchors.head,
+      chest: rig.anchors.upperChest,
+      pelvis: rig.anchors.hips,
+      left_hand: rig.anchors.leftHand,
+      right_hand: rig.anchors.rightHand,
+      left_foot: rig.anchors.leftFoot,
+      right_foot: rig.anchors.rightFoot,
+    };
+    onWearableStatus?.("loading", `正在加载 ${assetIds.length} 件平台附着物…`);
+    void (async () => {
+      let catalog: Array<{ id: string; metadata?: Record<string, unknown>; compatibility?: Record<string, unknown> }> = [];
+      try {
+        const response = await fetch(apiBase + "/api/avatar-assets?type=accessory", { credentials: "include" });
+        if (!response.ok) throw new Error("无法读取 Accessory 目录。");
+        const payload = await response.json() as { assets?: Array<{ id: string; metadata?: Record<string, unknown>; compatibility?: Record<string, unknown> }> };
+        catalog = payload.assets ?? [];
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message : String(error));
+      }
+      for (const assetId of assetIds) {
+        try {
+          const record = catalog.find((item) => item.id === assetId);
+          const point = String(record?.metadata?.attachmentPoint ?? record?.compatibility?.attachmentPoint ?? "chest").toLowerCase();
+          const anchor = anchors[point];
+          if (!anchor) throw new Error(`未知或不可用的附着点：${point}`);
+          const response = await fetch(apiBase + "/api/avatar-assets/" + encodeURIComponent(assetId) + "/file", { credentials: "include" });
+          if (!response.ok) throw new Error(`下载失败（HTTP ${response.status}）。`);
+          const buffer = await response.arrayBuffer();
+          const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => loader.parse(buffer, "", resolve, reject));
+          if (cancelled) { disposeObject3D(gltf.scene); return; }
+          gltf.scene.name = `PlatformAccessory_${assetId}`;
+          gltf.scene.userData.platformAccessoryAssetId = assetId;
+          anchor.add(gltf.scene);
+          mounted.push(gltf.scene);
+        } catch (error) {
+          if (cancelled) return;
+          failures.push(`${assetId}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      if (cancelled) return;
+      onWearableStatus?.(failures.length ? "failed" : "loaded", failures.length
+        ? `有 ${failures.length}/${assetIds.length} 件附着物未能穿戴：${failures.join("；")}`
+        : `已附着 ${mounted.length} 件平台 Accessory。`);
+    })();
+    return () => {
+      cancelled = true;
+      for (const object of mounted) {
+        object.parent?.remove(object);
+        disposeObject3D(object);
+      }
+    };
+  }, [ruthMaxRig, platformAccessoryAssetKey, useSlBuiltinAvatar, makehumanBodyId, onWearableStatus]);
 
   // MakeHuman Wearables (.obj clothes, hair, eyes) loader — attaches skinned to MakeHuman rig, or static overlay on RuthMax/VRM
   useEffect(() => {
