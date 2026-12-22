@@ -36,7 +36,8 @@ export function CreatorSunGizmo({
   const handlePointerDown = (event: ThreeEvent<PointerEvent>) => {
     if (!enabled || event.button !== 0) return;
     event.stopPropagation();
-    event.target.setPointerCapture(event.pointerId);
+    const pointerTarget = event.target as EventTarget & { setPointerCapture?: (pointerId: number) => void };
+    pointerTarget.setPointerCapture?.(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
       clientX: event.clientX,
@@ -62,7 +63,8 @@ export function CreatorSunGizmo({
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
-    event.target.releasePointerCapture(event.pointerId);
+    const pointerTarget = event.target as EventTarget & { releasePointerCapture?: (pointerId: number) => void };
+    pointerTarget.releasePointerCapture?.(event.pointerId);
     dragRef.current = null;
     onDragEnd();
   };
