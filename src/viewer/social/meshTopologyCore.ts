@@ -629,3 +629,34 @@ export function insetMeshCoplanarRegion(data: { positions: number[]; indices?: n
   }
   return { positions, indices, ...(uvs ? { uvs } : {}), faceCount: region.size };
 }
+
+/** Removes a surrounded coplanar patch, leaving a real open boundary (no cap). */
+export function deleteMeshCoplanarRegion(data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] }, faceIndex: number, planeTolerance = 0.001): { positions: number[]; indices: number[]; uvs?: number[]; faceCount: number } | null {
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || !Number.isFinite(planeTolerance) || planeTolerance <= 0 || planeTolerance > 0.1) return null;
+  if (!Array.isArray(data.positions) || data.positions.length < 9 || data.positions.length % 3 !== 0 || !data.positions.every(Number.isFinite)) return null;
+  const vertexCount = data.positions.length / 3;
+  const source = data.indices ? [...data.indices] : Array.from({ length: vertexCount }, (_, i) => i);
+  if (source.length % 3 !== 0 || source.some((id) => !Number.isInteger(id) || id < 0 || id >= vertexCount)) return null;
+  const totalFaces = source.length / 3; if (faceIndex >= totalFaces) return null;
+  const point = (id: number) => new THREE.Vector3(data.positions[id * 3]!, data.positions[id * 3 + 1]!, data.positions[id * 3 + 2]!);
+  const faceIds = (face: number) => [source[face * 3]!, source[face * 3 + 1]!, source[face * 3 + 2]!] as [number, number, number];
+  const normalOf = (ids: [number, number, number]) => { const p = ids.map(point) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]; const n = new THREE.Vector3().subVectors(p[1], p[0]).cross(new THREE.Vector3().subVectors(p[2], p[0])); return n.lengthSq() < 1e-12 ? null : n.normalize(); };
+  const seedIds = faceIds(faceIndex), seedNormal = normalOf(seedIds); if (!seedNormal) return null;
+  const origin = point(seedIds[0]);
+  const coplanar = (face: number) => { const ids = faceIds(face), n = normalOf(ids); return Boolean(n && n.dot(seedNormal) >= 0.9999 && ids.every((id) => Math.abs(point(id).sub(origin).dot(seedNormal)) <= planeTolerance)); };
+  const edgeKey = (a: number, b: number) => a < b ? String(a) + ':' + String(b) : String(b) + ':' + String(a);
+  const edgeFaces = new Map<string, number[]>();
+  for (let face = 0; face < totalFaces; face++) { const ids = faceIds(face); if (new Set(ids).size !== 3) return null; for (let e = 0; e < 3; e++) { const key = edgeKey(ids[e]!, ids[(e + 1) % 3]!); const list = edgeFaces.get(key) ?? []; list.push(face); edgeFaces.set(key, list); } }
+  const region = new Set<number>([faceIndex]), queue = [faceIndex];
+  while (queue.length) { const ids = faceIds(queue.shift()!); for (let e = 0; e < 3; e++) { const adjacent = edgeFaces.get(edgeKey(ids[e]!, ids[(e + 1) % 3]!)) ?? []; if (adjacent.length > 2) return null; for (const candidate of adjacent) if (!region.has(candidate) && coplanar(candidate)) { region.add(candidate); queue.push(candidate); } } }
+  const outgoing = new Map<number, number>(), incoming = new Map<number, number>(); let boundaryCount = 0;
+  for (const face of region) { const ids = faceIds(face); for (let e = 0; e < 3; e++) { const a = ids[e]!, b = ids[(e + 1) % 3]!, adjacent = edgeFaces.get(edgeKey(a, b)) ?? [], inside = adjacent.filter((candidate) => region.has(candidate)).length; if (inside === 2) continue; if (inside !== 1 || adjacent.length !== 2 || outgoing.has(a)) return null; outgoing.set(a, b); incoming.set(b, (incoming.get(b) ?? 0) + 1); boundaryCount++; } }
+  if (boundaryCount < 3 || [...outgoing.keys()].some((id) => incoming.get(id) !== 1) || [...incoming.keys()].some((id) => !outgoing.has(id))) return null;
+  const start = outgoing.keys().next().value as number; let current = start; const visited = new Set<number>();
+  for (let step = 0; step < boundaryCount; step++) { if (visited.has(current)) return null; visited.add(current); const next = outgoing.get(current); if (next === undefined) return null; current = next; }
+  if (current !== start || visited.size !== boundaryCount) return null;
+  const indices: number[] = []; for (let face = 0; face < totalFaces; face++) if (!region.has(face)) indices.push(...faceIds(face));
+  if (!indices.length) return null;
+  const hasUvs = Boolean(data.uvs && data.uvs.length === vertexCount * 2 && data.uvs.every(Number.isFinite));
+  return { positions: [...data.positions], indices, ...(hasUvs ? { uvs: [...data.uvs!] } : {}), faceCount: region.size };
+}
