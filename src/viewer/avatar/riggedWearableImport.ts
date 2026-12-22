@@ -78,10 +78,10 @@ function profileForNames(names: string[], recognized: number): WearableRigProfil
   const mhHits = Object.values(MAKEHUMAN_BONE_ALIASES).flat().filter(has).length;
   const mixamoHits = ["mixamorigHips", "mixamorigSpine", "mixamorigLeftArm", "mixamorigRightArm"].filter(has).length;
   const vrmHits = names.filter((name) => /^J_Bip_/i.test(name)).length;
-  if (slHits >= Math.min(4, recognized)) return "sl-bento";
+  if (slHits >= 4) return "sl-bento";
   if (vrmHits >= 4) return "vrm-humanoid";
   if (mixamoHits >= 2) return "mixamo";
-  if (mhHits >= Math.min(4, recognized)) return "makehuman";
+  if (mhHits >= 4) return "makehuman";
   return recognized >= 4 ? "unknown" : "unknown";
 }
 
