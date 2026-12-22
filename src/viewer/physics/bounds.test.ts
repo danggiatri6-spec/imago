@@ -6,7 +6,18 @@ import {
   resolveTerrainStep,
   computeWaterMovementModifier,
 } from "./bounds";
-import { DEFAULT_DEMO_SCENE } from "../../features/discovery/demoCatalogue";
+import { EMPTY_WORLD_SCENE } from "../../features/discovery/emptyWorldManifest";
+import type { ScenePrimitiveSpec } from "../../types";
+
+const TEST_PRIMITIVES: ScenePrimitiveSpec[] = [{
+  id: "test-block",
+  type: "box",
+  position: { x: 0, y: 1.5, z: 0 },
+  scale: { x: 1.5, y: 3, z: 1.5 },
+  color: "#ffffff",
+  label: "Test block",
+  interactionRadius: 4.5,
+}];
 
 describe("viewer bounds and collision adapter", () => {
   it("clamps player coordinates within full terrain world bounds and floor height", () => {
@@ -18,8 +29,8 @@ describe("viewer bounds and collision adapter", () => {
     const resolved = resolvePlayerMovement(
       { x: 24, y: 1.7, z: -20 },
       { x: 26, y: 1.7, z: -22 },
-      DEFAULT_DEMO_SCENE.primitives,
-      DEFAULT_DEMO_SCENE.bounds,
+      TEST_PRIMITIVES,
+      EMPTY_WORLD_SCENE.bounds,
     );
     expect(resolved.x).toBe(26);
     expect(resolved.z).toBe(-22);
@@ -39,7 +50,7 @@ describe("viewer bounds and collision adapter", () => {
       { x: 0.5, y: 1.7, z: 2.2 },
       DEFAULT_DEMO_SCENE.primitives,
     );
-    expect(hit?.id).toBe("plaza-monolith");
+    expect(hit?.id).toBe("test-block");
 
     const miss = findNearestInteractivePrimitive(
       { x: 14, y: 1.7, z: 14 },
