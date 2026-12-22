@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { resolveSlSkinUvOverlayUrl } from "./slSkinUvOverlayAssets";
 
 export type SlSkinUvBlendMode = "source-over" | "multiply" | "screen" | "overlay" | "darken" | "lighten";
 
@@ -6,14 +7,14 @@ export interface SlSkinUvOverlayLayer {
   /** Stable platform asset ID; URL is resolved by the viewer before applying the layer. */
   assetId: string;
   /** Transparent PNG/WebP laid out in the same full-zone UV atlas as the base Skin map. */
-  url: string;
+  url?: string;
   opacity?: number;
   blendMode?: SlSkinUvBlendMode;
 }
 
 export function normalizeSlSkinUvOverlayLayers(layers: readonly SlSkinUvOverlayLayer[]): SlSkinUvOverlayLayer[] {
   return layers.flatMap((layer) => {
-    if (!layer.assetId.trim() || !layer.url.trim()) return [];
+    if (!layer.assetId.trim()) return [];
     return [{
       ...layer,
       assetId: layer.assetId.trim(),
@@ -46,7 +47,11 @@ export async function createSlSkinUvComposite(
   if (!baseUrl && layers.length === 0) return null;
   const [baseImage, overlayImages] = await Promise.all([
     baseUrl ? loadImage(baseUrl) : Promise.resolve(null),
-    Promise.all(layers.map((layer) => loadImage(layer.url))),
+    Promise.all(layers.map(async (layer) => {
+      const url = layer.url?.trim() || await resolveSlSkinUvOverlayUrl(layer.assetId);
+      if (!url) throw new Error(`Skin UV overlay asset ${layer.assetId} is unavailable on this device.`);
+      return loadImage(url);
+    })),
   ]);
   const first = baseImage ?? overlayImages[0];
   if (!first) return null;
