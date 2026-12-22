@@ -79,8 +79,6 @@ describe("lightmapUv", () => {
 
     expect(result.chartCount).toBe(2);
     const uv = generated.getAttribute("uv1");
-    const tileWidth = 1 / result.columns;
-    const tileHeight = 1 / result.rows;
     const pixelAspect = (start: number, end: number) => {
       let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
       for (let i = start; i < end; i += 1) {
@@ -89,7 +87,8 @@ describe("lightmapUv", () => {
         minV = Math.min(minV, uv.getY(i));
         maxV = Math.max(maxV, uv.getY(i));
       }
-      return ((maxU - minU) * tileWidth) / ((maxV - minV) * tileHeight);
+      // UVs already include the atlas tile scale; do not apply tile dimensions twice.
+      return (maxU - minU) / (maxV - minV);
     };
     // Projection uses Z for U and X for V on this horizontal plane.
     expect(pixelAspect(0, 6)).toBeCloseTo(0.25, 3);
