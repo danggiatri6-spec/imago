@@ -18,6 +18,7 @@ type UnifiedItem struct {
     ThumbnailURL string `json:"thumbnailUrl,omitempty"`
     Category string `json:"category,omitempty"`
     Format string `json:"format,omitempty"`
+    ContentType string `json:"contentType,omitempty"`
     FileName string `json:"fileName,omitempty"`
     Size int64 `json:"size,omitempty"`
     AllowCopy bool `json:"allowCopy"`
