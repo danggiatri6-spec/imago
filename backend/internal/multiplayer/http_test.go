@@ -1,6 +1,7 @@
 package multiplayer
 
 import (
+	"bytes"
 	"encoding/binary"
 	"math"
 	"testing"
