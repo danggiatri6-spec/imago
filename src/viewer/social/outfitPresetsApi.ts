@@ -1,5 +1,5 @@
 import { sanitizeOutfitPreset, type SavedOutfitPreset } from "./outfitPresetsStore";
-import { uploadSlSkinUvOverlayAsset } from "../avatar/slSkinUvOverlayAssets";
+import { deleteSlSkinUvOverlayAsset, uploadSlSkinUvOverlayAsset } from "../avatar/slSkinUvOverlayAssets";
 
 interface CloudOutfitRow {
   id: string;
@@ -52,35 +52,44 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   const { thumbnailDataUrl, ...manifest } = preset;
   delete manifest.thumbnailUrl;
   const uploadedIds = new Map<string, string>();
-  const cloudSkinUvOverlays = Object.fromEntries(await Promise.all(
-    Object.entries(preset.skinUvOverlays ?? {}).map(async ([zone, layers]) => [
-      zone,
-      await Promise.all((layers ?? []).map(async (layer) => {
-        const cloudId = uploadedIds.get(layer.assetId) ?? await uploadSlSkinUvOverlayAsset(layer.assetId);
-        uploadedIds.set(layer.assetId, cloudId);
-        const { url: _ephemeralUrl, ...stableLayer } = layer;
-        return { ...stableLayer, assetId: cloudId };
-      })),
-    ]),
-  ));
-  const cloudManifest = {
-    ...manifest,
-    ...(Object.keys(cloudSkinUvOverlays).length > 0 ? { skinUvOverlays: cloudSkinUvOverlays } : {}),
-  };
-  const manifestJson = JSON.stringify({ version: 1, ...cloudManifest });
-  if (new TextEncoder().encode(manifestJson).byteLength > 64 * 1024) {
-    throw new Error("穿搭数据超过云端 64 KB 限制；请先将贴图保存为云端资产引用。");
+  const newlyUploadedIds = new Set<string>();
+  try {
+    const cloudSkinUvOverlays = Object.fromEntries(await Promise.all(
+      Object.entries(preset.skinUvOverlays ?? {}).map(async ([zone, layers]) => [
+        zone,
+        await Promise.all((layers ?? []).map(async (layer) => {
+          const cloudId = uploadedIds.get(layer.assetId) ?? await uploadSlSkinUvOverlayAsset(layer.assetId);
+          uploadedIds.set(layer.assetId, cloudId);
+          if (layer.assetId.startsWith("local-uv-")) newlyUploadedIds.add(cloudId);
+          const { url: _ephemeralUrl, ...stableLayer } = layer;
+          return { ...stableLayer, assetId: cloudId };
+        })),
+      ]),
+    ));
+    const cloudManifest = {
+      ...manifest,
+      ...(Object.keys(cloudSkinUvOverlays).length > 0 ? { skinUvOverlays: cloudSkinUvOverlays } : {}),
+    };
+    const manifestJson = JSON.stringify({ version: 1, ...cloudManifest });
+    if (new TextEncoder().encode(manifestJson).byteLength > 64 * 1024) {
+      throw new Error("穿搭数据超过云端 64 KB 限制；请先将贴图保存为云端资产引用。");
+    }
+    form.set("manifest", manifestJson);
+    if (thumbnailDataUrl) {
+      const blob = await (await fetch(thumbnailDataUrl)).blob();
+      form.set("screenshot", blob, "outfit-preview.jpg");
+    }
+    const url = preset.id ? `${apiBase()}/api/avatar-outfits/${encodeURIComponent(preset.id)}` : apiBase() + "/api/avatar-outfits";
+    const response = await fetch(url, { method: preset.id ? "PUT" : "POST", credentials: "include", body: form });
+    if (!response.ok) throw new Error(await readError(response));
+    const row = await response.json() as CloudOutfitRow;
+    return fromCloud(row) ?? { ...preset, id: row.id, savedAtMs: Date.now() };
+  } catch (error) {
+    await Promise.all([...newlyUploadedIds].map(async (id) => {
+      try { await deleteSlSkinUvOverlayAsset(id); } catch { /* Keep the original save error; orphan cleanup can be retried. */ }
+    }));
+    throw error;
   }
-  form.set("manifest", manifestJson);
-  if (thumbnailDataUrl) {
-    const blob = await (await fetch(thumbnailDataUrl)).blob();
-    form.set("screenshot", blob, "outfit-preview.jpg");
-  }
-  const url = preset.id ? `${apiBase()}/api/avatar-outfits/${encodeURIComponent(preset.id)}` : apiBase() + "/api/avatar-outfits";
-  const response = await fetch(url, { method: preset.id ? "PUT" : "POST", credentials: "include", body: form });
-  if (!response.ok) throw new Error(await readError(response));
-  const row = await response.json() as CloudOutfitRow;
-  return fromCloud(row) ?? { ...preset, id: row.id, savedAtMs: Date.now() };
 }
 
 export async function deleteCloudOutfit(id: string): Promise<void> {
