@@ -381,3 +381,67 @@ export function extrudeMeshCoplanarRegion(
   }
   return { positions, indices, ...(uvs ? { uvs } : {}), faceCount: region.size };
 }
+
+
+/** Chamfers an edge shared by exactly two triangles; boundary and non-manifold edges are rejected. */
+export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] }, edgeVertexIndices: [number, number], amount: number): { positions: number[]; indices: number[]; uvs?: number[] } | null {
+  const [a, b] = edgeVertexIndices;
+  if (!Number.isFinite(amount) || amount <= 1e-6 || data.positions.length < 9 || data.positions.length % 3 !== 0 || !data.positions.every(Number.isFinite)) return null;
+  const count = data.positions.length / 3;
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a === b || a < 0 || b < 0 || a >= count || b >= count) return null;
+  const src = data.indices ? [...data.indices] : Array.from({ length: count }, (_, i) => i);
+  if (src.length % 3 || src.some((id) => !Number.isInteger(id) || id < 0 || id >= count)) return null;
+  const point = (id: number) => new THREE.Vector3(data.positions[id * 3]!, data.positions[id * 3 + 1]!, data.positions[id * 3 + 2]!);
+  const pa = point(a), pb = point(b), edgeLength = pa.distanceTo(pb);
+  if (edgeLength < 1e-8 || amount * 2 >= edgeLength) return null;
+  const adjacent: Array<{ offset: number; ids: [number, number, number]; third: number }> = [];
+  for (let offset = 0; offset < src.length; offset += 3) {
+    const ids = [src[offset]!, src[offset + 1]!, src[offset + 2]!] as [number, number, number];
+    if (ids.includes(a) && ids.includes(b)) {
+      const third = ids.find((id) => id !== a && id !== b);
+      if (third === undefined) return null;
+      const p = ids.map(point);
+      if (new THREE.Vector3().subVectors(p[1]!, p[0]!).cross(new THREE.Vector3().subVectors(p[2]!, p[0]!)).lengthSq() < 1e-12) return null;
+      if (amount >= pa.distanceTo(point(third)) || amount >= pb.distanceTo(point(third))) return null;
+      adjacent.push({ offset, ids, third });
+    }
+  }
+  if (adjacent.length !== 2) return null;
+  const hasUvs = Boolean(data.uvs && data.uvs.length === count * 2 && data.uvs.every(Number.isFinite));
+  const positions = [...data.positions], uvs = hasUvs ? [...data.uvs!] : undefined;
+  const inset = adjacent.map(({ ids, third }) => {
+    const pc = point(third);
+    const qa = pa.clone().lerp(pc, amount / pa.distanceTo(pc));
+    const qb = pb.clone().lerp(pc, amount / pb.distanceTo(pc));
+    const aId = positions.length / 3; positions.push(qa.x, qa.y, qa.z);
+    const bId = positions.length / 3; positions.push(qb.x, qb.y, qb.z);
+    if (uvs) {
+      const uv = (id: number) => new THREE.Vector2(data.uvs![id * 2]!, data.uvs![id * 2 + 1]!);
+      const ua = uv(a).lerp(uv(third), amount / pa.distanceTo(pc));
+      const ub = uv(b).lerp(uv(third), amount / pb.distanceTo(pc));
+      uvs.push(ua.x, ua.y, ub.x, ub.y);
+    }
+    return { aId, bId };
+  });
+  const rebuilt: number[] = [];
+  for (let offset = 0; offset < src.length; offset += 3) {
+    const ids = [src[offset]!, src[offset + 1]!, src[offset + 2]!] as [number, number, number];
+    const faceIndex = adjacent.findIndex((face) => face.offset === offset);
+    if (faceIndex < 0) rebuilt.push(...ids);
+    else {
+      const replacement = inset[faceIndex]!;
+      rebuilt.push(...ids.map((id) => id === a ? replacement.aId : id === b ? replacement.bId : id));
+    }
+  }
+  const forward = adjacent[0]!.ids.indexOf(a) < adjacent[0]!.ids.indexOf(b);
+  const q = forward ? [inset[0]!.aId, inset[0]!.bId, inset[1]!.bId, inset[1]!.aId] : [inset[0]!.bId, inset[0]!.aId, inset[1]!.aId, inset[1]!.bId];
+  if (uvs) {
+    const start = positions.length / 3;
+    for (const id of q) {
+      positions.push(positions[id * 3]!, positions[id * 3 + 1]!, positions[id * 3 + 2]!);
+      uvs.push(uvs[id * 2]!, uvs[id * 2 + 1]!);
+    }
+    rebuilt.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  } else rebuilt.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!);
+  return { positions, indices: rebuilt, ...(uvs ? { uvs } : {}) };
+}

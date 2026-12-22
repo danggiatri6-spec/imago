@@ -8,7 +8,7 @@ import {
   extrudeMeshCoplanarRegion,
   moveMeshVertex,
   moveMeshEdge,
-  weldMeshVertices,
+  weldMeshVertices,\n  bevelMeshEdge,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -204,5 +204,25 @@ describe("extrudeMeshCoplanarRegion", () => {
     expect(result?.faceCount).toBe(2);
     expect(extrudeMeshCoplanarRegion({ positions: [0, 0, 0, 1, 0, 0, 0, 0, 1] }, 2, 1)).toBeNull();
     expect(extrudeMeshCoplanarRegion({ positions: [0, 0, 0, 1, 0, 0, 0, 0, 1] }, 0, 0)).toBeNull();
+  });
+});
+
+
+describe("bevelMeshEdge", () => {
+  const data = { positions: [0, 0, 0, 2, 0, 0, 1, 1, 0, 1, -1, 0], indices: [0, 1, 2, 1, 0, 3] };
+  it("insets adjacent triangles and creates a bevel quad", () => {
+    const result = bevelMeshEdge(data, [0, 1], 0.2);
+    expect(result).not.toBeNull();
+    expect(result!.indices).toHaveLength(12);
+    expect(result!.positions).toHaveLength(24);
+    expect(result!.positions.slice(12, 18)).toEqual([0.2, 0.2, 0, 1.8, 0.2, 0]);
+  });
+  it("preserves UVs and rejects boundary, non-manifold and excessive bevels", () => {
+    const withUvs = { ...data, uvs: [0, 0, 1, 0, 0.5, 1, 0.5, -1] };
+    const result = bevelMeshEdge(withUvs, [0, 1], 0.2);
+    expect(result?.uvs?.length).toBe((result?.positions.length ?? 0) / 3 * 2);
+    expect(bevelMeshEdge({ ...data, indices: [0, 1, 2] }, [0, 1], 0.2)).toBeNull();
+    expect(bevelMeshEdge({ ...data, indices: [0, 1, 2, 1, 0, 3, 0, 1, 2] }, [0, 1], 0.2)).toBeNull();
+    expect(bevelMeshEdge(data, [0, 1], 1.1)).toBeNull();
   });
 });

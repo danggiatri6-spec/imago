@@ -76,7 +76,7 @@ export interface ObjectEditPanelProps {
   selectedTopologyEdgeIndices?: [number, number] | null;
   onExtrudeSelectedFace?: (distance: number) => void;
   onMoveSelectedVertex?: (delta: [number, number, number]) => void;
-  onMoveSelectedEdge?: (delta: [number, number, number]) => void;
+  onMoveSelectedEdge?: (delta: [number, number, number]) => void;\n  onBevelSelectedEdge?: (amount: number) => void;
   onWeldSelectedMesh?: () => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
@@ -240,7 +240,7 @@ export function ObjectEditPanel({
   const [sketchWidth, setSketchWidth] = useState("4");
   const [sketchDepth, setSketchDepth] = useState("4");
   const [sketchHeight, setSketchHeight] = useState("3");
-  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");
+  const [meshExtrudeDistance, setMeshExtrudeDistance] = useState("0.5");\n  const [meshBevelAmount, setMeshBevelAmount] = useState("0.1");
   const [meshVertexDelta, setMeshVertexDelta] = useState<[string, string, string]>(["0", "0", "0"]);
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
@@ -1012,13 +1012,20 @@ export function ObjectEditPanel({
                     <button type="button" style={SL_BTN_STYLE} disabled={!selectedTopologyEdgeIndices || !item?.slMeshData || !meshVertexDelta.every((value) => Number.isFinite(Number(value)))} onClick={() => onMoveSelectedEdge(meshVertexDelta.map(Number) as [number, number, number])}>移动边</button>
                   </div>
                 )}
+                {meshEditMode === "edge" && onBevelSelectedEdge && (
+                  <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
+                    <label style={{ color: "#cbd5e1", fontSize: 10 }}>倒角宽度 (m)</label>
+                    <input aria-label="网格边倒角宽度" type="number" min="0.001" max="100" step="0.05" value={meshBevelAmount} onChange={(event) => setMeshBevelAmount(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
+                    <button type="button" style={SL_BTN_STYLE} disabled={!selectedTopologyEdgeIndices || !item?.slMeshData || !Number.isFinite(Number(meshBevelAmount)) || Number(meshBevelAmount) <= 0} onClick={() => onBevelSelectedEdge(Number(meshBevelAmount))}>倒角选中边</button>
+                  </div>
+                )}
                 {onWeldSelectedMesh && item?.slMeshData && (
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7 }}>
                     <button type="button" style={SL_BTN_STYLE} onClick={onWeldSelectedMesh}>焊接重合顶点</button>
                     <span style={{ color: "#94a3b8", fontSize: 9 }}>容差 0.001 m；保留 UV 接缝</span>
                   </div>
                 )}
-                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持三角面挤出。边模式可移动选中边的两个端点；GLB 子网格、倒角和开洞仍待实现。切回“物体”恢复普通对象选择。</div>
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>顶点模式可移动选中的 SL 可编辑网格顶点；面模式支持三角面挤出。边模式可移动选中边的两个端点，或对恰好邻接两个三角面的流形边执行倒角；边界边、非流形边及 GLB 子网格暂不支持。切回“物体”恢复普通对象选择。</div>
               </div>
             )}
             {onCreateSketchPrism && (
