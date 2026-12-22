@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSlSkinUvOverlayLayers } from "./slSkinUvOverlay";
+import { moveSlSkinUvOverlayLayer, normalizeSlSkinUvOverlayLayers } from "./slSkinUvOverlay";
 
 describe("SL Skin UV overlay layers", () => {
   it("keeps stable asset references and clamps opacity", () => {
@@ -18,5 +18,10 @@ describe("SL Skin UV overlay layers", () => {
       { assetId: "", url: "/assets/a.png" },
       { assetId: "b", url: " " },
     ])).toEqual([]);
+  });
+  it("moves layers while preserving the relative order of untouched layers", () => {
+    const layers = [{ assetId: "base" }, { assetId: "lipstick" }, { assetId: "liner" }];
+    expect(moveSlSkinUvOverlayLayer(layers, "liner", -1).map((layer) => layer.assetId)).toEqual(["base", "liner", "lipstick"]);
+    expect(moveSlSkinUvOverlayLayer(layers, "base", -1).map((layer) => layer.assetId)).toEqual(["base", "lipstick", "liner"]);
   });
 });
