@@ -409,7 +409,7 @@ export function bevelMeshEdge(data: { positions: number[]; indices?: number[]; u
   if (adjacent.length !== 2) return null;
   const hasUvs = Boolean(data.uvs && data.uvs.length === count * 2 && data.uvs.every(Number.isFinite));
   const positions = [...data.positions], uvs = hasUvs ? [...data.uvs!] : undefined;
-  const inset = adjacent.map(({ ids, third }) => {
+  const inset = adjacent.map(({ third }) => {
     const pc = point(third);
     const qa = pa.clone().lerp(pc, amount / pa.distanceTo(pc));
     const qb = pb.clone().lerp(pc, amount / pb.distanceTo(pc));
