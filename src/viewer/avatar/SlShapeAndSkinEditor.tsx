@@ -713,7 +713,9 @@ export function removeSlSkinUvOverlay(zone: SkinZoneId, assetId: string, persist
   const next: SlSkinSlots = { ...current, uvOverlays };
   if (typeof window !== "undefined") {
     if (persist) {
-      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+      const persistedOverlays = Object.fromEntries(Object.entries(uvOverlays).map(([key, layers]) => [key, (layers ?? []).map(({ url: _url, ...layerData }) => layerData)]));
+      const persisted = { ...next, uvOverlays: persistedOverlays };
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(persisted)); } catch { /* stable asset IDs remain in session state */ }
     }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
   }
