@@ -976,7 +976,8 @@ export function ViewerRuntime({
     try {
       const raw = window.localStorage.getItem("world_friends_v1");
       const parsed = raw ? (JSON.parse(raw) as string[]) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      const removedSeedIds = new Set(["mary_uuid", "seedsan_uuid", "alicia_uuid"]);
+      return Array.isArray(parsed) ? parsed.filter((id) => !removedSeedIds.has(id)) : [];
     } catch {
       return [];
     }
@@ -986,7 +987,8 @@ export function ViewerRuntime({
     try {
       const raw = window.localStorage.getItem("world_accepted_friends_v1");
       const parsed = raw ? (JSON.parse(raw) as Array<{ userId: string; displayName: string }>) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      const removedSeedIds = new Set(["mary_uuid", "seedsan_uuid", "alicia_uuid"]);
+      return Array.isArray(parsed) ? parsed.filter((friend) => !removedSeedIds.has(friend.userId)) : [];
     } catch {
       return [];
     }
@@ -995,11 +997,7 @@ export function ViewerRuntime({
   const [dismissPanelsNonce, setDismissPanelsNonce] = useState(0);
   const [requestedChatChannel, setRequestedChatChannel] = useState<{ id: "local" | "group" | "director"; partnerName?: string; nonce: number } | null>(null);
 
-  const chatAvatarTargets: ChatPartnerTarget[] = [
-    { id: "mary_uuid", name: "玛丽", landId: "town", x: 3.4, y: 0, z: -2.6 },
-    { id: "seedsan_uuid", name: "Seed-san", landId: "town", x: -2.8, y: 0, z: -3.2 },
-    { id: "alicia_uuid", name: "Alicia 爱丽丝", landId: "private-land", x: 4.8, y: 0, z: 2.2 },
-  ];
+  const chatAvatarTargets: ChatPartnerTarget[] = [];
   const [pureChatMode, setPureChatMode] = useState(false);
   const [mobileLobbyOpen, setMobileLobbyOpen] = useState(false);
   const [liveSubtitle, setLiveSubtitle] = useState<string | null>(null);
@@ -4518,7 +4516,7 @@ export function ViewerRuntime({
             />
             )}
 
-            {/* Pure Standalone Ponlai Island World (replaces legacy ground, water, objects & NPCs) */}
+            {/* Pure Standalone Ponlai Island World (replaces legacy ground, water, and object layers) */}
             {isPonlaiScene && (
               <PonlaiIslandSceneLayer
                 worldId={worldId}
