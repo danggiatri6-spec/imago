@@ -6,7 +6,7 @@ import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyPlatformSlShapeAsset, applyPlatformSlSkinTexture } from "./avatar/SlShapeAndSkinEditor";
+import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel, applyPlatformSlShapeAsset, applyPlatformSlSkinParams, applyPlatformSlSkinTexture } from "./avatar/SlShapeAndSkinEditor";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -8426,6 +8426,7 @@ export function ViewerRuntime({
                 setEquippedMakehumanIds(preset.makehumanIds);
                 setEquippedRiggedWearableAssetIds(preset.riggedWearableAssetIds ?? []);
                 if (preset.shapeParams) applyPlatformSlShapeAsset({ format: "inrealm-sl-shape", version: 3, params: preset.shapeParams });
+                if (preset.skinParams) applyPlatformSlSkinParams(preset.skinParams);
                 setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
               } catch (error) {
                 setInteractionNotice(error instanceof Error ? `穿搭加载失败：${error.message}` : "穿搭加载失败。");
