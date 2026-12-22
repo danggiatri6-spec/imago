@@ -115,7 +115,7 @@ export function MobileLobbyHome({
               <h2>InRealm</h2>
               <p>
                 {L(
-                  `当前世界：${placeTitle} · 3 位好友在线 · 语音已连接`,
+                  `当前世界：${placeTitle}`,
                   `Current World: ${placeTitle}`,
                 )}
               </p>
