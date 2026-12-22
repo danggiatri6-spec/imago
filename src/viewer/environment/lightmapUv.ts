@@ -349,7 +349,7 @@ export interface AsyncDirectionalLightBakeOptions extends DirectionalLightBakeOp
   signal?: AbortSignal;
   /** Number of triangle scanlines processed before yielding to the browser. */
   rowsPerYield?: number;
-  /** Completed triangle scanlines and total triangle scanlines. */
+  /** Completed raster candidate texels and total raster candidate texels. */
   onProgress?: (completed: number, total: number) => void;
 }
 
@@ -418,7 +418,7 @@ export async function bakeDirectionalLightmapAsync(
     });
 
   const triangleCount = position.count / 3;
-  let totalRows = 0;
+  let totalSamples = 0;
   for (let triangle = 0; triangle < triangleCount; triangle += 1) {
     const offset = triangle * 3;
     const ax = uv2.getX(offset), ay = uv2.getY(offset);
@@ -429,7 +429,7 @@ export async function bakeDirectionalLightmapAsync(
     const maxX = Math.min(resolution - 1, Math.ceil(Math.max(ax, bx, cx) * resolution));
     const minY = Math.max(0, Math.floor((1 - Math.max(ay, by, cy)) * resolution));
     const maxY = Math.min(resolution - 1, Math.ceil((1 - Math.min(ay, by, cy)) * resolution));
-    if (Math.abs(denom) >= 1e-10 && maxY >= minY && maxX >= minX) totalRows += maxY - minY + 1;
+    if (Math.abs(denom) >= 1e-10 && maxY >= minY && maxX >= minX) totalSamples += (maxX - minX + 1) * (maxY - minY + 1);
   }
 
   const pixels = new Uint8Array(resolution * resolution * 4);
@@ -445,7 +445,7 @@ export async function bakeDirectionalLightmapAsync(
   const localNormals = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const uvPoints: Array<[number, number]> = [[0, 0], [0, 0], [0, 0]];
   const vertexNormals = geometry.getAttribute("normal");
-  let completedRows = 0;
+  let completedSamples = 0;
   let rowsSinceYield = 0;
 
   for (let triangle = 0; triangle < triangleCount; triangle += 1) {
@@ -510,10 +510,10 @@ export async function bakeDirectionalLightmapAsync(
         pixels[pixelOffset + 2] = Math.round(THREE.MathUtils.clamp(blue, 0, 1) * 255);
         pixels[pixelOffset + 3] = 255;
       }
-      completedRows += 1;
+      completedSamples += maxX - minX + 1;
       rowsSinceYield += 1;
       if (rowsSinceYield >= rowsPerYield) {
-        options.onProgress?.(completedRows, totalRows);
+        options.onProgress?.(completedSamples, totalSamples);
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         throwIfBakeAborted(options.signal);
         rowsSinceYield = 0;
@@ -522,7 +522,7 @@ export async function bakeDirectionalLightmapAsync(
   }
 
   throwIfBakeAborted(options.signal);
-  options.onProgress?.(totalRows, totalRows);
+  options.onProgress?.(totalSamples, totalSamples);
   return createLightmapDataTexture(pixels, resolution, mesh.name);
 }
 
