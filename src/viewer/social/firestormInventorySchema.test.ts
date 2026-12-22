@@ -203,7 +203,7 @@ describe("firestormInventorySchema", () => {
     const gestures = built.root.children.find((node) => node.systemKey === "gestures");
     expect(gestures?.items.some((item) => item.name === "Wave" && item.kind === "gesture")).toBe(true);
     // The items stay in their original cloud package folder.
-    expect(findFolder("Avatar Deluxe Pack")?.items).toHaveLength(0);
+    expect(findFolder("Avatar Deluxe Pack")?.items.map((item) => item.name).sort()).toEqual(["pack-object", "pack-shape"]);
   });
 
 });
