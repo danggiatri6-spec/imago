@@ -31,7 +31,7 @@ describe("SL LLWearable Skin format", () => {
 
   it("rejects duplicate parameters and malformed files", () => {
     const valid = writeSlWearableSkin({ name: "Skin", parameters: { 108: 0.5 }, textures: {} });
-    expect(() => readSlWearableSkin(valid.replace("108 0.5", "108 0.5\n108 0.6"))).toThrow(/duplicate/);
+    expect(() => readSlWearableSkin(valid.replace("parameters 1", "parameters 2").replace("108 0.5", "108 0.5\n108 0.6"))).toThrow(/duplicate/);
     expect(() => readSlWearableSkin("not a wearable")).toThrow();
   });
 });
