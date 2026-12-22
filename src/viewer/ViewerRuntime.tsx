@@ -3848,6 +3848,7 @@ export function ViewerRuntime({
             className="primary"
             onClick={() => {
               handleQualityChange("low");
+              webglAutoRecoverRef.current = 0;
               setWebglError(null);
               setLifecycle("initializing");
               setCanvasResetKey((k) => k + 1);
