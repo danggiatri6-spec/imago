@@ -7158,7 +7158,8 @@ export function ViewerRuntime({
             selectedTopologyVertexIndex={meshTopologySelection?.mode === "vertex" ? meshTopologySelection.vertexIndex ?? null : null}
             selectedTopologyEdgeIndices={meshTopologySelection?.mode === "edge" ? meshTopologySelection.edgeVertexIndices ?? null : null}
             onMoveSelectedVertex={creatorModeActive ? handleMoveSelectedVertex : undefined}
-            onMoveSelectedEdge={creatorModeActive ? handleMoveSelectedEdge : undefined}\n            onBevelSelectedEdge={creatorModeActive ? handleBevelSelectedEdge : undefined}
+            onMoveSelectedEdge={creatorModeActive ? handleMoveSelectedEdge : undefined}
+            onBevelSelectedEdge={creatorModeActive ? handleBevelSelectedEdge : undefined}
             onWeldSelectedMesh={creatorModeActive ? handleWeldSelectedMesh : undefined}
             onExtrudeSelectedFace={creatorModeActive ? handleExtrudeSelectedFace : undefined}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
