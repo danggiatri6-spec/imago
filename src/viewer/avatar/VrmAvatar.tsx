@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bindSlBentoWearableScene, disposeRiggedWearableScene } from "./riggedWearableRuntime";
-import { createSlSkinUvComposite } from "./slSkinUvOverlay";
+import { createSlSkinUvComposite, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
@@ -1242,13 +1242,41 @@ export function VrmAvatar({
         zoneMaps: { albedoUrl?: string | null; normalUrl?: string | null; roughnessUrl?: string | null; metallicUrl?: string | null; aoUrl?: string | null },
         match: RegExp,
         zoneColorHex: string,
+        layers: readonly SlSkinUvOverlayLayer[],
       ) => {
-        const albedo = loadMap(zoneMaps.albedoUrl, true);
+        const albedo = layers.length ? null : loadMap(zoneMaps.albedoUrl, true);
         const normal = loadMap(zoneMaps.normalUrl, false);
         const rough = loadMap(zoneMaps.roughnessUrl, false);
         const metal = loadMap(zoneMaps.metallicUrl, false);
         const ao = loadMap(zoneMaps.aoUrl, false);
         if (!albedo && layers.length === 0 && !normal && !rough && !metal && !ao && !slots.params) return;
+
+        const applyAlbedo = (texture: THREE.Texture) => {
+          if (revision !== skinApplyRevision) {
+            texture.dispose();
+            return;
+          }
+          activeSkinTextures.add(texture);
+          targetRoot.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            mats.forEach((mat) => {
+              const std = mat as THREE.MeshStandardMaterial;
+              const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
+              if (match.test(lname) && std) {
+                std.map = texture;
+                std.needsUpdate = true;
+              }
+            });
+          });
+        };
+        if (albedo) applyAlbedo(albedo);
+        if (layers.length) {
+          void createSlSkinUvComposite(zoneMaps.albedoUrl, layers)
+            .then((texture) => { if (texture) applyAlbedo(texture); })
+            .catch((error) => console.warn("[Imago] Skin UV overlay could not be composed.", error));
+        }
 
         targetRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
@@ -1258,13 +1286,7 @@ export function VrmAvatar({
             const std = mat as THREE.MeshStandardMaterial;
             const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
             if (!match.test(lname) || !std) return;
-            if (albedo) {
-              std.map = albedo;
-            }
-            if (std.color && typeof std.color.set === "function") {
-              // Apply Firestorm Skin Color / Face Detail tint directly onto skin material
-              std.color.set(zoneColorHex);
-            }
+            if (std.color && typeof std.color.set === "function") std.color.set(zoneColorHex);
             if (normal) std.normalMap = normal;
             if (rough) std.roughnessMap = rough;
             if (metal) std.metalnessMap = metal;
