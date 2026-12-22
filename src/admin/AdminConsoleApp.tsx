@@ -999,6 +999,14 @@ function AdminConsoleInner() {
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
                         <button
                           type="button"
+                          className={simScenePreset === "ponlai" ? "filter active" : "filter"}
+                          style={{ fontSize: 11 }}
+                          onClick={() => setSimScenePreset("ponlai")}
+                        >
+                          🏝️ Ponlai 蓬莱海岛
+                        </button>
+                        <button
+                          type="button"
                           className={simScenePreset === "ultrawater" ? "filter active" : "filter"}
                           style={{ fontSize: 11 }}
                           onClick={() => setSimScenePreset("ultrawater")}
@@ -1103,7 +1111,7 @@ function AdminConsoleInner() {
                                   color: "#7dd3fc",
                                 }}
                               >
-                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
+                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ponlai" ? " · 🏝️ Ponlai 蓬莱海岛" : sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
                               </span>
                             </div>
                             <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 3 }}>
