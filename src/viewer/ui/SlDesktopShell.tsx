@@ -41,6 +41,7 @@ export interface SlDesktopShellProps {
   slGridSnap?: number | null;
   onCycleGridSnap?: () => void;
   onDispatchMenuAction: (actionId: SlActionId) => void;
+  onGoHome?: () => void;
   onTeleportBooth: (booth: ShowroomBooth) => void;
   onPieAction: (
     action: PieActionId,
@@ -75,6 +76,7 @@ export function SlDesktopShell({
   slGridSnap = null,
   onCycleGridSnap,
   onDispatchMenuAction,
+  onGoHome,
   onTeleportBooth,
   onPieAction,
   onDialogButton,
@@ -277,7 +279,6 @@ export function SlDesktopShell({
   const topStackOffset =
     26 +
     (barPrefs.showNavBar ? 28 : 0) +
-    (barPrefs.showFavoritesBar ? 24 : 0) +
     (role === "creator" && creatorModeActive ? 30 : 0);
 
   return (
@@ -300,10 +301,17 @@ export function SlDesktopShell({
           }}
         >
           <div className="sl-menubar-left">
-            <span className="fs-brand-mark" title="InRealm Viewer" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <button
+              type="button"
+              className="fs-brand-mark"
+              title={t("返回 InRealm 首页")}
+              aria-label={t("返回 InRealm 首页")}
+              onClick={() => onGoHome?.()}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
               <InRealmLogo size={18} showWordmark={false} />
               <span>InRealm</span>
-            </span>
+            </button>
             {SL_TOP_MENU_TREE.filter((top) =>
               menuMode === "classic" || creatorMenusExpanded || (top.id !== "build" && top.id !== "content" && top.id !== "inrealm"),
             ).map((top) => (
@@ -534,24 +542,6 @@ export function SlDesktopShell({
           </div>
         )}
 
-        {/* Row 3: Authentic Firestorm Favorites Bar */}
-        {barPrefs.showFavoritesBar && (
-          <div className="fs-favorites-bar" aria-label={t("Firestorm Favorites Bar")}>
-            <span className="fs-fav-label">{t("★ Favorites:")}</span>
-            {SHOWROOM_BOOTHS.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={activeBoothId === b.id ? "fs-fav-pill active" : "fs-fav-pill"}
-                onClick={() => onTeleportBooth(b)}
-                title={`${b.slurl} — ${b.description}`}
-              >
-                {b.name}
-              </button>
-            ))}
-          </div>
-        )}
-
         {role === "player" && landOwnerModeActive && (
           <div className="sl-creator-workspace-bar" role="toolbar" aria-label={t("Land Owner Creator Mode")}>
             <span className="sl-creator-ws-tag">{t("🏡 LAND OWNER MODE")}</span>
@@ -675,17 +665,6 @@ export function SlDesktopShell({
             >
               <span>{t("Show Navigation & Search Bar")}</span>
               <span>{barPrefs.showNavBar ? "✓" : ""}</span>
-            </button>
-            <button
-              type="button"
-              className="sl-menu-row"
-              onClick={() => {
-                showroomStore.updateBarPrefs({ showFavoritesBar: !barPrefs.showFavoritesBar });
-                setTopBarCtxMenu(null);
-              }}
-            >
-              <span>{t("Show Favorites Bar")}</span>
-              <span>{barPrefs.showFavoritesBar ? "✓" : ""}</span>
             </button>
             <button
               type="button"

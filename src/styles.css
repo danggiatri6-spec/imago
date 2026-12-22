@@ -2903,13 +2903,28 @@ textarea:focus-visible,
 }
 
 .fs-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
   font-size: 11.5px;
   font-weight: 800;
   letter-spacing: 0.03em;
   color: #fb923c;
   padding: 0 8px 0 2px;
+  border: 0;
   border-right: 1px solid rgba(148, 163, 184, 0.22);
   margin-right: 4px;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.fs-brand-mark:hover,
+.fs-brand-mark:focus-visible {
+  color: #fdba74;
+  outline: 1px solid rgba(251, 146, 60, 0.65);
+  outline-offset: -2px;
 }
 
 .fs-status-chip {
@@ -3053,47 +3068,7 @@ textarea:focus-visible,
   font-size: 11px;
 }
 
-.fs-favorites-bar {
-  height: 24px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  background: rgba(16, 20, 28, 0.88);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-  pointer-events: auto;
-  overflow-x: auto;
-}
-
-.fs-fav-label {
-  font-size: 10.5px;
-  color: #fbbf24;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.fs-fav-pill {
-  height: 18px;
-  padding: 0 8px;
-  border-radius: 3px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(30, 41, 59, 0.8);
-  color: #cbd5e1;
-  font-size: 10.5px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.fs-fav-pill:hover {
-  background: rgba(51, 65, 85, 0.95);
-  color: #ffffff;
-}
-
-.fs-fav-pill.active {
-  background: rgba(2, 132, 199, 0.42);
-  border-color: #38bdf8;
-  color: #e0f2fe;
-}
+/* Top favorites bar styles removed along with the bar itself. */
 
 .fs-chiclet-bar {
   position: fixed;
@@ -3486,35 +3461,7 @@ textarea:focus-visible,
    UI/UX Audit Fixes: mode shells, contrast, touch targets, voice & demo IM
    ========================================================================== */
 
-/* P0-2: Home entry lives inside the immersive mode header, above fallback but below modals */
-.immersive-home-btn {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: calc(var(--z-pure-chat) + 1);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(226, 232, 240, 0.62);
-  background: rgba(15, 23, 42, 0.92);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  backdrop-filter: blur(10px);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-}
-.immersive-home-btn:hover,
-.immersive-home-btn:focus-visible {
-  border-color: #ffffff;
-  background: rgba(30, 41, 59, 0.98);
-  outline: 2px solid rgba(56, 189, 248, 0.75);
-  outline-offset: 2px;
-}
+/* P0-2: Home entry is merged into the InRealm logo in the top menu bar. */
 
 /* P0-1: Pure chat and fallback lock viewport height */
 .pure-chat-screen,
@@ -3640,7 +3587,6 @@ textarea:focus-visible,
 /* P2-2: touch targets (WCAG 2.5.8) */
 .fs-nav-icon-btn,
 .fs-chiclet,
-.fs-fav-pill,
 .fs-status-chip,
 .sl-dock-chip,
 .fs-quickprefs-btn,
@@ -3667,7 +3613,7 @@ textarea:focus-visible,
   }
   .pure-chat-screen .avatar-panel-header button { padding: 8px 10px; }
   .im-voice-btn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
-  .fs-nav-icon-btn, .fs-chiclet, .fs-fav-pill, .sl-dock-chip, .sl-ws-btn { min-height: 44px; min-width: 44px; }
+  .fs-nav-icon-btn, .fs-chiclet, .sl-dock-chip, .sl-ws-btn { min-height: 44px; min-width: 44px; }
   .vrc-mob-stick button, .vrc-mob-quick-menu button, .vrc-mob-main-menu button, .vrc-lobby-root button, .vrc-mob-hold-chooser button { min-height: 44px; min-width: 44px; }
 }
 

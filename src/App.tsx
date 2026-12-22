@@ -276,7 +276,6 @@ export default function App() {
   const [usingCachedWorlds, setUsingCachedWorlds] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [thumbLoadedIds, setThumbLoadedIds] = useState<Record<string, boolean>>({});
-  const [pureChatActive, setPureChatActive] = useState(false);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const backupModalReturnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -607,7 +606,6 @@ export default function App() {
     setEnteredPreview(false);
     setSelectedSpace(null);
     setPreviewExpanded(false);
-    setPureChatActive(false);
     if (typeof window !== "undefined" && window.location.pathname !== "/") {
       window.history.pushState({}, "", "/");
     }
@@ -1162,17 +1160,6 @@ export default function App() {
           aria-modal="true"
           aria-label={`${selectedSpace.title} interactive viewer`}
         >
-          {!pureChatActive && (
-            <button
-              type="button"
-              className="immersive-home-btn"
-              onClick={handleGoHome}
-              aria-label={t("返回 InRealm 首页")}
-            >
-              <span aria-hidden="true">⌂</span>
-              <span>{t("Home")}</span>
-            </button>
-          )}
           <div className="immersive-canvas">
             <ImmersiveFallbackBoundary onBack={handleGoHome}>
             <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 引擎…")}</div>}>
@@ -1188,7 +1175,6 @@ export default function App() {
               defaultVrmUrl={boundVrmUrl ?? undefined}
               sessionUserId={sessionUser?.id ?? null}
               sessionRole={sessionUser?.role ?? null}
-              onPureChatModeChange={setPureChatActive}
               exhibitModelUrl={activeExhibit?.modelUrl ?? null}
               exhibitCategory={activeExhibit?.category ?? "other"}
               exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
@@ -1213,6 +1199,7 @@ export default function App() {
               }
               onCaptureWorldScreenshot={handleCaptureWorldScreenshot}
               onSelectObject={setSelectedObject}
+              onGoHome={handleGoHome}
             />
             </Suspense>
             </ImmersiveFallbackBoundary>

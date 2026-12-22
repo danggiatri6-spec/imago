@@ -371,7 +371,9 @@ export interface ViewerRuntimeProps {
   exhibitCategory?: ExhibitCategory;
   exhibitSceneJsonUrl?: string | null;
   onOpenLocalPipeline?: () => void;
-  /** Notify the host shell when pure-chat mode takes over so global HUD/Home buttons can unmount. */
+  /** Return to the host home shell; invoked from the InRealm logo in the desktop menu bar. */
+  onGoHome?: () => void;
+  /** Notify the host shell when pure-chat mode takes over so global HUD can unmount. */
   onPureChatModeChange?: (active: boolean) => void;
 }
 
@@ -464,6 +466,7 @@ export function ViewerRuntime({
   exhibitCategory = "other",
   exhibitSceneJsonUrl = null,
   onOpenLocalPipeline,
+  onGoHome,
   onPureChatModeChange,
 }: ViewerRuntimeProps) {
   const [showcaseEnvEnabled, setShowcaseEnvEnabled] = useState<boolean>(Boolean(exhibitModelUrl));
@@ -5261,6 +5264,7 @@ export function ViewerRuntime({
             );
           })() : (
             <SlDesktopShell
+              onGoHome={onGoHome}
               landOwnerModeAvailable={isCurrentSceneOwner}
               landOwnerModeActive={landOwnerCreatorModeActive}
               mobileInputRef={mobileInputRef}
