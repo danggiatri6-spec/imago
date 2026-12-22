@@ -38,7 +38,7 @@ export function filterLightmapOccluders(objects: THREE.Object3D[]): THREE.Object
   return objects.filter((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || !mesh.visible || !mesh.castShadow) return false;
-    if (mesh.isSkinnedMesh || (mesh.morphTargetInfluences?.length ?? 0) > 0) return false;
+    if ((mesh as THREE.Mesh & { isSkinnedMesh?: boolean }).isSkinnedMesh || (mesh.morphTargetInfluences?.length ?? 0) > 0) return false;
 
     let ancestor: THREE.Object3D | null = mesh;
     while (ancestor) {
