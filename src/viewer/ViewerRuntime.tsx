@@ -1365,6 +1365,7 @@ export function ViewerRuntime({
   const [activeAvatarAssetId, setActiveAvatarAssetId] = useState<string | null>(null);
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>(initialPrefs?.outfitTheme ?? "original");
   const [baseOutfitEquipped, setBaseOutfitEquipped] = useState(initialPrefs?.baseOutfitEquipped ?? true);
+  const [equippedRiggedWearableAssetIds, setEquippedRiggedWearableAssetIds] = useState<string[]>([]);
   const [accessories, setAccessories] = useState<AvatarAccessoryId[]>(() => {
     const saved = initialPrefs?.accessories;
     if (!saved) return [];
@@ -2447,6 +2448,10 @@ export function ViewerRuntime({
     );
   }, []);
 
+  const handleToggleRiggedWearableAsset = useCallback((id: string) => {
+    setEquippedRiggedWearableAssetIds((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
+  }, []);
+
   const handleToggleBaseOutfit = useCallback(() => {
     setBaseOutfitEquipped((prev) => !prev);
   }, []);
@@ -2464,6 +2469,7 @@ export function ViewerRuntime({
 
   const handleUnequipAll = useCallback(() => {
     setAccessories([]);
+    setEquippedRiggedWearableAssetIds([]);
     setOutfitTheme("original");
     setBaseOutfitEquipped(false);
     if (nativeWearables.length > 0) {
@@ -4739,6 +4745,7 @@ export function ViewerRuntime({
               baseOutfitEquipped={baseOutfitEquipped}
               accessories={accessories}
               equippedMakehumanIds={equippedMakehumanIds}
+              equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
               hiddenVrmMeshIds={hiddenVrmMeshIds}
               manualGesture={avatarGesture}
               onStandUp={() => setAvatarGesture("idle")}
@@ -8296,6 +8303,8 @@ export function ViewerRuntime({
             activeVrmUrl={vrmUrl}
             onSelectVrmUrl={handleSelectVrmUrl}
             onSelectBuiltInAvatarAsset={handleSelectBuiltInAvatarAsset}
+            equippedRiggedWearableAssetIds={equippedRiggedWearableAssetIds}
+            onToggleRiggedWearableAsset={handleToggleRiggedWearableAsset}
             mirrorMode={mirrorMode}
             onToggleMirror={() => setMirrorMode((m) => (m === "off" ? "high" : "off"))}
             studioLighting={studioLighting}
