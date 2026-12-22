@@ -63,7 +63,7 @@ export interface ObjectEditPanelProps {
   onCreateSlPrim?: (shape: SlPrimShape) => void;
   onCreateSketchPrism?: (width: number, depth: number, height: number, offsetDistance?: number) => void;
   sketchDrawActive?: boolean;
-  sketchShape?: "rectangle" | "circle" | "polygon";
+  sketchShape?: "rectangle" | "circle" | "polygon" | "line";
   onSketchShapeChange?: (shape: "rectangle" | "circle" | "polygon") => void;
   onToggleSketchDraw?: () => void;
   onSketchHeightChange?: (height: number) => void;
@@ -963,11 +963,12 @@ export function ObjectEditPanel({
                   Sketch · 矩形 / 圆形 / 多边形 + Push/Pull
                 </div>
                 {onSketchShapeChange && (
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5, marginBottom: 6 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 5, marginBottom: 6 }}>
                     {([
                       ["rectangle", "▱ 矩形"],
                       ["circle", "○ 圆形"],
                       ["polygon", "⬡ 多边形"],
+                      ["line", "／ 直线"],
                     ] as const).map(([shape, label]) => (
                       <button
                         key={shape}
@@ -1053,11 +1054,11 @@ export function ObjectEditPanel({
                     style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 5, background: sketchDrawActive ? "#075985" : "#353b45", borderColor: sketchDrawActive ? "#38bdf8" : "#4b5563" }}
                     onClick={onToggleSketchDraw}
                   >
-                    {sketchDrawActive ? "✓ 正在视口绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : "矩形") + " · Esc 取消" : "✎ 在场景中绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : "矩形")}
+                    {sketchDrawActive ? "✓ 正在视口绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : sketchShape === "line" ? "直线" : "矩形") + " · Esc 取消" : "✎ 在场景中绘制" + (sketchShape === "circle" ? "圆形" : sketchShape === "polygon" ? "多边形" : sketchShape === "line" ? "直线" : "矩形")}
                   </button>
                 )}
                 <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
-                  矩形和圆形拖动绘制；多边形逐点点击，按 Enter 或点击起点闭合，Backspace 撤销顶点。完成后按设定高度自动 Push/Pull。
+                  矩形、圆形和直线拖动绘制；直线生成默认厚度 0.10 m 的墙体轮廓。多边形逐点点击，按 Enter 或点击起点闭合，Backspace 撤销顶点。完成后按设定高度自动 Push/Pull。
                 </div>
               </div>
             )}
