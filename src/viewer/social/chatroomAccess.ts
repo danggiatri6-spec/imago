@@ -10,13 +10,7 @@ export interface ChatroomAccessPolicy {
   lampOn: boolean;
 }
 
-export const CHATROOM_SUGGESTED_FRIENDS = [
-  "玛丽",
-  "Alicia 爱丽丝",
-  "Seed-san",
-  "David",
-  "浅仓雪 Yuki",
-];
+export const CHATROOM_SUGGESTED_FRIENDS: string[] = [];
 
 export function createDefaultChatroomPolicy(
   ownerAvatarId: string,
