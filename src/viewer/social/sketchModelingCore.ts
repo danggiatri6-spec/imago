@@ -349,6 +349,26 @@ export function offsetSketchProfile(profile: SketchProfile, distance: number): S
   }
 
   const points = profile.points;
+  if (distance < 0) {
+    // Reject an inward offset once it reaches half the narrowest polygon span.
+    // Without this guard, parallel edges can cross and create a misleading
+    // second, apparently-valid polygon on the other side of the collapse.
+    let minimumSpan = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < points.length; index += 1) {
+      const a = points[index]!;
+      const b = points[(index + 1) % points.length]!;
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const length = Math.hypot(dx, dz);
+      const nx = -dz / length;
+      const nz = dx / length;
+      const projections = points.map((point) => point.x * nx + point.z * nz);
+      minimumSpan = Math.min(minimumSpan, Math.max(...projections) - Math.min(...projections));
+    }
+    if (Math.abs(distance) * 2 >= minimumSpan - EPSILON) {
+      throw new Error("Inward offset collapses the profile's narrowest span.");
+    }
+  }
   const orientationSign = signedArea(points) >= 0 ? 1 : -1;
   const shiftedEdges = points.map((point, index) => {
     const next = points[(index + 1) % points.length]!;
