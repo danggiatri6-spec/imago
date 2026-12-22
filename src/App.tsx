@@ -281,6 +281,7 @@ export default function App() {
 
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const adminPanelRef = useRef<HTMLElement | null>(null);
   const [adminUsers, setAdminUsers] = useState<AdminUserSummary[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
@@ -567,6 +568,12 @@ export default function App() {
     if (showAdminPanel && sessionUser?.role === "admin") void loadAdminUsers();
   }, [showAdminPanel, sessionUser?.role, loadAdminUsers]);
 
+  // The console lives at the bottom of the page, so bring it into view when opened.
+  useEffect(() => {
+    if (!showAdminPanel) return;
+    adminPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [showAdminPanel]);
+
   const handleAdminUserChange = async (id: string, changes: { role?: "creator" | "player"; status?: "active" | "suspended" }) => {
     setAdminError(null);
     try { await updateAdminUser(id, changes); await loadAdminUsers(); }
@@ -725,7 +732,6 @@ export default function App() {
           <a href="#sellers">{t("SL Sellers")}</a>
           <a href="#creators">{t("Creators")}</a>
           <a href="#about">{t("About")}</a>
-          {sessionUser?.role === "admin" && <button type="button" className="filter" onClick={() => setShowAdminPanel((value) => !value)} aria-pressed={showAdminPanel}>{t("Admin Console")}</button>}
           <button
             type="button"
             className="primary"
@@ -874,39 +880,6 @@ export default function App() {
           </div>
         </div>
       </section>
-
-      {showAdminPanel && sessionUser?.role === "admin" && (
-        <section className="discover" aria-labelledby="admin-panel-title">
-          <div className="section-heading">
-            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
-            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
-          </div>
-          {adminError && <div className="api-notice" role="alert">{adminError}</div>}
-          {adminLoading ? <p className="muted">{t("正在加载用户…")}</p> : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
-                <thead><tr><th style={{ padding: 10 }}>{t("用户")}</th><th style={{ padding: 10 }}>{t("角色")}</th><th style={{ padding: 10 }}>{t("状态")}</th><th style={{ padding: 10 }}>{t("试用 / 付费到期")}</th><th style={{ padding: 10 }}>{t("操作")}</th></tr></thead>
-                <tbody>{adminUsers.map((user) => (
-                  <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
-                    <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
-                    <td style={{ padding: 10 }}>{user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
-                    <td style={{ padding: 10 }}>{user.accountStatus}</td>
-                    <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
-                    <td style={{ padding: 10 }}>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
-                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
-                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}</tbody>
-              </table>
-              {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
-            </div>
-          )}
-        </section>
-      )}
 
       <section className="discover" id="discover" aria-busy={apiState === "loading"}>
         <div className="section-heading">
@@ -1314,11 +1287,55 @@ export default function App() {
         </div>
       </section>
 
+      {showAdminPanel && sessionUser?.role === "admin" && (
+        <section className="discover" id="admin-console" ref={adminPanelRef} aria-labelledby="admin-panel-title">
+          <div className="section-heading">
+            <div><p className="eyebrow">{t("INREALM PLATFORM")}</p><h2 id="admin-panel-title">{t("用户管理")}</h2></div>
+            <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
+          </div>
+          {adminError && <div className="api-notice" role="alert">{adminError}</div>}
+          {adminLoading ? <p className="muted">{t("正在加载用户…")}</p> : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+                <thead><tr><th style={{ padding: 10 }}>{t("用户")}</th><th style={{ padding: 10 }}>{t("角色")}</th><th style={{ padding: 10 }}>{t("状态")}</th><th style={{ padding: 10 }}>{t("试用 / 付费到期")}</th><th style={{ padding: 10 }}>{t("操作")}</th></tr></thead>
+                <tbody>{adminUsers.map((user) => (
+                  <tr key={user.id} style={{ borderTop: "1px solid rgba(255,255,255,.1)" }}>
+                    <td style={{ padding: 10 }}><strong>{user.displayName}</strong><br/><span className="muted">{user.email}</span></td>
+                    <td style={{ padding: 10 }}>{user.accountRole} {user.accountRole === "creator" && <span className="muted">({user.effectiveRole})</span>}</td>
+                    <td style={{ padding: 10 }}>{user.accountStatus}</td>
+                    <td style={{ padding: 10 }}>{user.paidUntil ? new Date(user.paidUntil).toLocaleDateString() : user.trialEndsAt ? new Date(user.trialEndsAt).toLocaleDateString() : "—"}</td>
+                    <td style={{ padding: 10 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {user.accountRole !== "admin" && <button type="button" className="filter" onClick={() => void handleAdminUserChange(user.id,{role:user.accountRole === "creator" ? "player" : "creator"})}>{user.accountRole === "creator" ? "设为 Player" : "设为 Creator"}</button>}
+                        <button type="button" className="filter" disabled={user.accountRole === "admin" && user.accountStatus === "active"} onClick={() => void handleAdminUserChange(user.id,{status:user.accountStatus === "active" ? "suspended" : "active"})}>{user.accountStatus === "active" ? "冻结" : "解冻"}</button>
+                        <button type="button" className="filter" onClick={() => void handleAdminRevokeSessions(user.id)}>撤销会话</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {adminUsers.length === 0 && <p className="muted">暂时没有用户。</p>}
+            </div>
+          )}
+        </section>
+      )}
+
       <footer id="about">
         <span className="brand">
           InRealm<span>.</span>
         </span>
         <span>{t("Built for imagination.")}</span>
+        {sessionUser?.role === "admin" && (
+          <button
+            type="button"
+            className="filter"
+            onClick={() => setShowAdminPanel((value) => !value)}
+            aria-pressed={showAdminPanel}
+            aria-controls="admin-console"
+          >
+            {t("Admin Console")}
+          </button>
+        )}
       </footer>
         </>
       )}
