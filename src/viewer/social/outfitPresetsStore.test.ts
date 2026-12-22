@@ -164,4 +164,31 @@ describe("outfitPresetsStore", () => {
     expect(JSON.stringify(sanitized)).not.toContain("data:image");
   });
 
+  it("round-trips a native LLWearable Skin snapshot with stable texture references", () => {
+    const storage = createMemoryStorage();
+    const snapshot = {
+      name: "Bento Skin",
+      description: "Native SL wearable",
+      parameters: { 100: 0.25, 205: 1 },
+      textures: {
+        head: "11111111-1111-4111-8111-111111111111",
+        upper: "22222222-2222-4222-8222-222222222222",
+      },
+    };
+    const saved = saveOutfitPreset({
+      name: "Native Skin Outfit", vrmUrl: null, baseOutfitEquipped: true, outfitTheme: "original", accessories: [], makehumanIds: [],
+      skinWearableSnapshot: snapshot,
+      skinTextureAssetIds: { head: "texture-head", upper: "texture-upper" },
+    }, storage);
+    const restored = loadSavedOutfits(storage)[0];
+    expect(restored.skinWearableSnapshot).toEqual(snapshot);
+    expect(restored.skinTextureAssetIds).toEqual({ head: "texture-head", upper: "texture-upper" });
+    const sanitized = sanitizeOutfitPreset({
+      ...saved[0],
+      skinWearableSnapshot: { ...snapshot, parameters: { 100: 1.5, 101: -0.1, bad: 0.5 }, textures: { head: "not-a-uuid", lower: "33333333-3333-4333-8333-333333333333" } },
+    });
+    expect(sanitized?.skinWearableSnapshot?.parameters).toEqual({});
+    expect(sanitized?.skinWearableSnapshot?.textures).toEqual({ lower: "33333333-3333-4333-8333-333333333333" });
+  });
+
 });
