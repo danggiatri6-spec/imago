@@ -33,6 +33,9 @@ export interface SlSkinUvOverlayLayer {
   url?: string;
   opacity?: number;
   blendMode?: SlSkinUvBlendMode;
+  /** Optional authored UV1 atlas tile. Feature presets use the standard 4x4 atlas. */
+  feature?: SlSkinUvFeature;
+  uvRect?: SlSkinUvRect;
 }
 
 export function normalizeSlSkinUvOverlayLayers(layers: readonly SlSkinUvOverlayLayer[]): SlSkinUvOverlayLayer[] {
