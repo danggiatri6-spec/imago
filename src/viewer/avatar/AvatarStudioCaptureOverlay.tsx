@@ -42,7 +42,8 @@ export interface AvatarStudioCaptureOverlayProps {
   onChangeGesture: (gesture: AvatarGesturePreset) => void;
   activeVrmUrl: string | null;
   onSelectVrmUrl: (url: string, label: string) => void;
-  onSelectBuiltInAvatarAsset?: (id: string, label: string) => void;
+  onSelectBuiltInAvatarAsset?: (id: string, label: string) => void | Promise<void>;
+  onApplyWelcomePackAsset?: (id: string, label: string, metadata: Record<string, unknown>) => void | Promise<void>;
   onApplyPlatformShapeAsset?: (id: string, label: string) => void;
   onApplyPlatformTextureAsset?: (id: string, label: string, zone: "head" | "upper" | "lower") => void;
   onApplyNativeSkinWearable?: (skin: SlWearableSkin) => void | Promise<void>;
@@ -271,16 +272,18 @@ if (!props.open) return null;
         <p style={{ margin: "0 0 16px", color: "#94a3b8", fontSize: 12 }}>上传原始贴图与创建 Skin 是两个独立步骤。贴图可以重复用于不同 Skin。</p>
         <div style={{ ...panelStyle, marginBottom: 14 }}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-            <div><h3 style={{margin:"0 0 4px",fontSize:15}}>Welcome Pack · 平台默认 Avatar</h3><p style={{margin:0,color:"#94a3b8",fontSize:11}}>管理员发布的完整 Avatar 会出现在这里。选择后加载整套身体形象；服装与贴图的逐件替换由下方装扮与 Skin 工具继续完成。</p></div>
+            <div><h3 style={{margin:"0 0 4px",fontSize:15}}>Welcome Pack · 平台默认 Avatar</h3><p style={{margin:0,color:"#94a3b8",fontSize:11}}>一键加载 Avatar、Shape、SL Skin、SL Bento 衣服、Accessory 和分区 Texture。旧版仅标记 welcomePack: true 的资产仍按完整 Avatar 单体加载。</p></div>
             <span style={{fontSize:10,color:"#94a3b8"}}>{builtInAvatars.length} 个可用</span>
           </div>
           {builtInAvatarError&&<p role="alert" style={{fontSize:11,color:"#fca5a5"}}>{builtInAvatarError}</p>}
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(190px,1fr))",gap:7,marginTop:10}}>
             {builtInAvatars.map(asset=>{
-              const welcome=asset.metadata.welcomePack===true || /welcome\s*pack/i.test(asset.name);
-              return <button key={asset.id} type="button" disabled={!props.onSelectBuiltInAvatarAsset||busy} onClick={()=>props.onSelectBuiltInAvatarAsset?.(asset.id,asset.name)} style={{textAlign:"left",padding:"10px 12px",borderRadius:8,border:welcome?"1px solid #60a5fa":"1px solid rgba(255,255,255,.14)",background:welcome?"rgba(37,99,235,.2)":"rgba(255,255,255,.035)",color:"#f8fafc",cursor:"pointer"}}>
+              const manifest=asset.metadata.welcomePack;
+              const welcome=manifest===true || (Boolean(manifest)&&typeof manifest==="object") || /welcome\s*pack/i.test(asset.name);
+              const multiAsset=Boolean(manifest)&&typeof manifest==="object";
+              return <button key={asset.id} type="button" disabled={busy||(!props.onSelectBuiltInAvatarAsset&&!props.onApplyWelcomePackAsset)} onClick={()=>{setBusy(true);void Promise.resolve(multiAsset?props.onApplyWelcomePackAsset?.(asset.id,asset.name,asset.metadata):props.onSelectBuiltInAvatarAsset?.(asset.id,asset.name)).finally(()=>setBusy(false));}} style={{textAlign:"left",padding:"10px 12px",borderRadius:8,border:welcome?"1px solid #60a5fa":"1px solid rgba(255,255,255,.14)",background:welcome?"rgba(37,99,235,.2)":"rgba(255,255,255,.035)",color:"#f8fafc",cursor:"pointer"}}>
                 <strong style={{display:"block",fontSize:12}}>{welcome?"🎁 ":"🧍 "}{asset.name}</strong><span style={{display:"block",fontSize:10,color:"#94a3b8",marginTop:4}}>{asset.format.toUpperCase()} · {welcome?"Welcome Pack":"完整 Avatar"}</span>
-                <span style={{display:"block",fontSize:10,color:"#93c5fd",marginTop:6}}>{welcome?"加载 Welcome Pack":"加载完整 Avatar"} →</span>
+                <span style={{display:"block",fontSize:10,color:"#93c5fd",marginTop:6}}>{multiAsset?"加载完整多资产套装":welcome?"加载完整 Avatar":"加载完整 Avatar"} →</span>
               </button>;
             })}
             {builtInAvatars.length===0&&!builtInAvatarError&&<p style={{fontSize:11,color:"#94a3b8",margin:0}}>管理员尚未发布完整 Avatar。发布后会自动出现在这里。</p>}
