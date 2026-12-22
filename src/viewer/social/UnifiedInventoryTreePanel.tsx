@@ -27,6 +27,7 @@ import {
   validateOutfitCompatibility,
   type SavedOutfitPreset,
 } from "./outfitPresetsStore";
+import { deleteCloudOutfit, loadCloudOutfits, saveCloudOutfit } from "./outfitPresetsApi";
 import {
   buildFirestormInventoryTree,
   formatFirestormPermissions,
@@ -204,6 +205,9 @@ export function UnifiedInventoryTreePanel({
 
   useEffect(() => {
     void refresh();
+    void loadCloudOutfits().then(setSavedOutfits).catch(() => {
+      setOutfitNotice(t("云端衣橱暂不可用；当前显示本机保存的穿搭。"));
+    });
   }, [refresh]);
 
   useEffect(() => {
@@ -941,7 +945,7 @@ export function UnifiedInventoryTreePanel({
                   type="button"
                   style={FS_BTN}
                   onClick={() => {
-                    const next = saveOutfitPreset({
+                    const draft = {
                       name: `${isZh ? "穿搭" : "Outfit"} ${savedOutfits.length + 1}`,
                       vrmUrl: activeVrmUrl,
                       baseOutfitEquipped,
@@ -949,9 +953,17 @@ export function UnifiedInventoryTreePanel({
                       accessories: equippedAccessories,
                       makehumanIds: equippedMakehumanIds,
                       thumbnailDataUrl: captureOutfitThumbnail(),
+                    };
+                    void saveCloudOutfit(draft).then((saved) => {
+                      setSavedOutfits((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+                      setOutfitNotice(isZh ? "已保存到云端 My Outfits，可在其他设备使用。" : "Saved to cloud My Outfits.");
+                    }).catch((error: unknown) => {
+                      const next = saveOutfitPreset(draft);
+                      setSavedOutfits(next);
+                      setOutfitNotice(error instanceof Error
+                        ? `${isZh ? "云端保存失败，已暂存本机：" : "Cloud save failed; kept locally: "}${error.message}`
+                        : (isZh ? "云端保存失败，已暂存本机。" : "Cloud save failed; kept locally."));
                     });
-                    setSavedOutfits(next);
-                    setOutfitNotice(isZh ? "已保存当前完整穿搭到 My Outfits。" : "Saved current outfit preset.");
                   }}
                 >
                   {isZh ? "保存穿搭" : "Save Outfit"}
@@ -991,7 +1003,7 @@ export function UnifiedInventoryTreePanel({
                     }}
                   >
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {preset.thumbnailDataUrl ? <img src={preset.thumbnailDataUrl} alt={preset.name} style={{ width: 34, height: 48, objectFit: "cover", borderRadius: 3, marginRight: 6, verticalAlign: "middle" }} /> : "👗"} {preset.name}
+                      {(preset.thumbnailDataUrl || preset.thumbnailUrl) ? <img src={preset.thumbnailDataUrl ?? preset.thumbnailUrl} alt={preset.name} style={{ width: 34, height: 48, objectFit: "cover", borderRadius: 3, marginRight: 6, verticalAlign: "middle" }} /> : "👗"} {preset.name}
                     </span>
                     <div style={{ display: "flex", gap: 4 }}>
                       <button
@@ -1012,7 +1024,7 @@ export function UnifiedInventoryTreePanel({
                       <button
                         type="button"
                         style={FS_BTN}
-                        onClick={() => setSavedOutfits(deleteOutfitPreset(preset.id))}
+                        onClick={() => { void deleteCloudOutfit(preset.id).then(() => { setSavedOutfits((current) => current.filter((item) => item.id !== preset.id)); setOutfitNotice(isZh ? "已从云端衣橱删除。" : "Deleted from cloud wardrobe."); }).catch((error: unknown) => setOutfitNotice(error instanceof Error ? error.message : "Delete failed.")); }}
                         aria-label={isZh ? "删除穿搭" : "Delete outfit"}
                       >
                         ✕
