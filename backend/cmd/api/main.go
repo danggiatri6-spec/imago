@@ -76,7 +76,7 @@ func main() {
 	spaceHandler, err := spaces.NewHandler(db)
 	if err != nil { log.Fatalf("billing configuration: %v", err) }
 	spaceHandler.RegisterRoutes(mux, authService.Require)
-	inventoryHandler := &inventory.Handler{DB: db}
+	inventoryHandler := &inventory.Handler{DB: db, SuperAdminEmails: splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "")}
 	inventoryHandler.RegisterRoutes(mux, authService.Require)
 	inventoryHandler.RegisterUnifiedRoutes(mux, authService.Require)
 	inventoryHandler.RegisterUnifiedItemRoutes(mux, authService.Require)
