@@ -5,7 +5,7 @@ type AssetType = "avatar" | "shape" | "skin" | "clothing" | "accessory" | "textu
 interface AvatarAsset {
   id: string; type: AssetType; name: string; description: string; format: string;
   contentType: string; size: number; sha256: string; isBuiltin: boolean; publicationState: "draft"|"published"|"archived";
-  createdAt: string; updatedAt: string;
+  compatibility: Record<string, unknown>; createdAt: string; updatedAt: string;
 }
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 const TYPES: Array<{value:AssetType;label:string;accept:string}> = [
@@ -37,7 +37,7 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
   useEffect(()=>{void refresh();},[refresh]);
   const upload=async()=>{
     if(!file||!name.trim()){setError("请填写资产名称并选择文件。");return;}
-    if(type==="clothing"&&(!rigReport||rigReport.match!=="direct"||rigReport.rigProfile!=="sl-bento")){setError("当前自动穿戴仅接受 SL Bento 直接匹配的 Rigged Clothing。Mixamo、VRM、MakeHuman 或未知骨架先保留草稿，待重定向适配完成后再发布。");return;}
+    if(type==="clothing"&&(!rigReport||rigReport.match==="not-rigged")){setError("Rigged Clothing 必须包含 SkinnedMesh、骨架和蒙皮权重。");return;}
     setBusy(true);setError("");
     try{
       JSON.parse(compatibility);JSON.parse(metadata);
@@ -49,6 +49,9 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
     finally{setBusy(false);}
   };
   const setPublication=async(asset:AvatarAsset,state:"published"|"archived"|"draft")=>{
+    if(state==="published"&&asset.type==="clothing"&&(asset.compatibility?.match!=="direct"||asset.compatibility?.rigProfile!=="sl-bento")){
+      setError("当前只能发布 SL Bento 直接匹配的 Rigged Clothing；其他骨架请保留草稿，等待重定向适配。");return;
+    }
     setBusy(true);setError("");
     try{await api(`/api/admin/avatar-assets/${asset.id}/publication`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({state})});onNotice(state==="published"?"已发布为平台默认资产。":state==="archived"?"已从默认资产库撤下。":"已退回草稿。");await refresh();}
     catch(e){setError(e instanceof Error?e.message:"发布状态更新失败");}
@@ -81,7 +84,7 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
         <label style={{fontSize:12}}>身体 / UV 兼容性 JSON<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={compatibility} onChange={e=>setCompatibility(e.target.value)}/></label>
         <label style={{fontSize:12}}>额外元数据 JSON（Welcome Pack 请设置 welcomePack: true）<textarea className="auth-input" style={{width:"100%",marginTop:5,fontFamily:"monospace"}} rows={3} value={metadata} onChange={e=>setMetadata(e.target.value)}/></label>
       </div>
-      <button type="button" className="primary" disabled={busy||inspectingRig||!file||!name.trim()||(type==="clothing"&&(!rigReport||rigReport.match!=="direct"||rigReport.rigProfile!=="sl-bento"))} style={{marginTop:12}} onClick={()=>void upload()}>{busy?"处理中…":"上传为草稿"}</button>
+      <button type="button" className="primary" disabled={busy||inspectingRig||!file||!name.trim()||(type==="clothing"&&(!rigReport||rigReport.match==="not-rigged"))} style={{marginTop:12}} onClick={()=>void upload()}>{busy?"处理中…":"上传为草稿"}</button>
       {error&&<p role="alert" style={{color:"#fca5a5",fontSize:12}}>{error}</p>}
     </section>
     <section style={{padding:18,borderRadius:14,background:"rgba(15,23,42,.84)",border:"1px solid rgba(148,163,184,.22)"}}>
