@@ -183,6 +183,7 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
+import { createRectangleProfile, pushPullProfile } from "./social/sketchModelingCore";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
 import { InRealmControlPanel } from "./ui/InRealmControlPanel";
@@ -3265,6 +3266,65 @@ export function ViewerRuntime({
     setSelectedLinkpartName(null);
     setInteractionNotice(`⛓️‍💥 已将 GLB 解散为 ${subs.length} 个独立物体`);
   }, [selectedObjectId, glbSubMeshesById]);
+
+  const handleCreateSketchPrism = useCallback(
+    (width: number, depth: number, height: number) => {
+      if (!showroomStore.getState().permissions.allowCreateObjects) {
+        setInteractionNotice("🔒 当前权限不允许创建 Sketch 几何体。");
+        return;
+      }
+      if (![width, depth, height].every((value) => Number.isFinite(value) && value >= 0.1 && value <= 256)) {
+        setInteractionNotice("尺寸必须在 0.1 至 256 米之间。");
+        return;
+      }
+      const x = avatarPosRef.current.x;
+      const z = avatarPosRef.current.z - 2.4;
+      const y = sampleGroundHeight(x, z);
+      const profile = createRectangleProfile(
+        `sketch-${Date.now().toString(36)}`,
+        { x: -width / 2, z: -depth / 2 },
+        { x: width / 2, z: depth / 2 },
+      );
+      const geometry = pushPullProfile(profile, height, 0);
+      const position = geometry.getAttribute("position");
+      const normal = geometry.getAttribute("normal");
+      const uv = geometry.getAttribute("uv");
+      const meshData = {
+        positions: Array.from(position.array as ArrayLike<number>),
+        ...(normal ? { normals: Array.from(normal.array as ArrayLike<number>) } : {}),
+        ...(uv ? { uvs: Array.from(uv.array as ArrayLike<number>) } : {}),
+        ...(geometry.index ? { indices: Array.from(geometry.index.array as ArrayLike<number>) } : {}),
+      };
+      geometry.dispose();
+      const instanceId = `sketch-prism-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const newObject: PlacedWorldObject = {
+        instanceId,
+        favoriteId: "creator-sketch-prism",
+        name: `Sketch 实体 ${width}×${depth}×${height}m`,
+        objectKind: "sl-prim",
+        slPrimShape: "box",
+        slMeshData: meshData,
+        accentHex: "#b8c7d9",
+        x,
+        y,
+        z,
+        rotationY: 0,
+        scale: 1,
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+        walkable: true,
+        ownerId: trustedSession?.userId,
+        perms: { modify: true, copy: true, transfer: true },
+      };
+      commitPlacedObjects((previous) => [...previous, newObject]);
+      setSelectedObjectId(instanceId);
+      setMultiSelectedIds([instanceId]);
+      setSelectedLinkpartName(null);
+      setInteractionNotice(`▱ 已创建 ${width} × ${depth} × ${height} 米的 Sketch 实体，可继续移动、旋转、缩放及撤销。`);
+    },
+    [commitPlacedObjects, sampleGroundHeight, trustedSession?.userId],
+  );
 
   const handleCreateSlPrim = useCallback(
     (shape: SlPrimShape, targetPoint?: { x: number; y: number; z: number }) => {
@@ -6815,6 +6875,7 @@ export function ViewerRuntime({
             onSurfaceSnap={handleSurfaceSnap}
             landImpactReport={sceneLandImpact}
             onCreateLightObject={handleCreateLightObject}
+            onCreateSketchPrism={handleCreateSketchPrism}
             onOpenSkyOceanPanel={() => setInRealmControlOpen((v) => !v)}
             hideWater={envSettings.waterMode === "off"}
             onChangeHideWater={(hidden) => setEnvSettings((previous) => {
