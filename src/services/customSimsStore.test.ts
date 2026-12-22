@@ -4,6 +4,7 @@ import {
   createCustomSim,
   deleteCustomSim,
   loadCustomSims,
+  CUSTOM_SIMS_STORAGE_KEY,
 } from "./customSimsStore";
 import {
   exportAccountAndWorldBackupJson,
@@ -74,6 +75,19 @@ describe("customSimsStore", () => {
     expect(remaining).toHaveLength(1);
   });
 
+  it("removes legacy seeded sample Sims and migrates user worlds off the retired sample preset", () => {
+    store.set(CUSTOM_SIMS_STORAGE_KEY, JSON.stringify([
+      { id: "sim-ponlai", title: "Old bundled island" },
+      { id: "sim-user-1", title: "My island", scenePreset: "ponlai" },
+    ]));
+
+    const loaded = loadCustomSims();
+    expect(loaded.map((sim) => sim.id)).toEqual(["sim-user-1"]);
+    expect(loaded[0]?.scenePreset).toBe("default");
+    const persisted = JSON.parse(store.get(CUSTOM_SIMS_STORAGE_KEY) ?? "[]") as Array<{ id: string; scenePreset?: string }>;
+    expect(persisted.map((sim) => sim.id)).toEqual(["sim-user-1"]);
+    expect(persisted[0]?.scenePreset).toBe("default");
+  });
   it("supports admin role registration and preserves custom Sims in backup export/import", async () => {
     const reg = await registerLocalAccount({
       username: "SysAdmin",
