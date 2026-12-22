@@ -10,7 +10,7 @@ func TestDecodePacket(t *testing.T) {
 	packet := make([]byte, 10)
 	packet[0] = 1 | 0x80
 	binary.LittleEndian.PutUint16(packet[1:3], uint16(int16(525)))
-	binary.LittleEndian.PutUint16(packet[3:5], uint16(int16(-80)))
+	binary.LittleEndian.PutUint16(packet[3:5], uint16(65456))
 	binary.LittleEndian.PutUint16(packet[5:7], uint16(int16(410)))
 	binary.LittleEndian.PutUint16(packet[7:9], 32768)
 	packet[9] = 2
