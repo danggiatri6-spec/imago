@@ -184,7 +184,7 @@ import { fetchRegionEnvironment, updateRegionSettings } from "../services/region
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
 import { decodeImageHeightmap, decodeOpenSimFloatHeightmap, decodeTerragenHeightmap, encodeOpenSimFloatHeightmap } from "./terrain/openSimHeightmap";
 import { CREATOR_LIGHT_CATALOG } from "./social/favoritesAndSearch";
-import { createArcProfile, createArcProfile, createCircleProfile, createLineProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
+import { createArcProfile, createCircleProfile, createLineProfile, createPolygonProfile, createRectangleProfile, offsetSketchProfile, pushPullProfile, type SketchPoint2 } from "./social/sketchModelingCore";
 import { SketchDrawingLayer } from "./social/SketchDrawingLayer";
 import { calculateSceneLandImpact } from "./social/sceneLandImpact";
 import { CreatorMenuPanel } from "./social/CreatorMenuPanel";
