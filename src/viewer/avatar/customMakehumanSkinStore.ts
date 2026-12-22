@@ -12,11 +12,11 @@ export interface CustomMakeHumanSkin {
   createdAt: number;
 }
 
-function registerSkinBlob(id: string, blob: Blob): void {
+function registerSkinBlob(id: string, blob: Blob, packageBlob: Blob = blob): void {
   const previous = urls.get(id);
   if (previous) URL.revokeObjectURL(previous);
   urls.set(id, URL.createObjectURL(blob));
-  packages.set(id, blob);
+  packages.set(id, packageBlob);
 }
 
 export async function saveCustomMakeHumanSkin(file: File, name: string): Promise<CustomMakeHumanSkin> {
@@ -36,6 +36,21 @@ export async function saveCustomMakeHumanSkin(file: File, name: string): Promise
 export async function importCustomMakeHumanSkinPackage(file: File): Promise<CustomMakeHumanSkin> {
   const { manifest, texture } = await readImSkinPackage(file);
   return saveCustomMakeHumanSkin(texture, manifest.name);
+}
+
+/** Register an administrator-published .imskin without copying it into the user's legacy skin bucket. */
+export async function registerPlatformMakeHumanSkinAsset(
+  platformAssetId: string,
+  name: string,
+  packageBlob: Blob,
+): Promise<CustomMakeHumanSkin> {
+  if (!/^[0-9a-f-]{36}$/i.test(platformAssetId)) throw new Error("平台 Skin 资产 ID 无效。");
+  const packageFile = new File([packageBlob], name.replace(/[\\/]/g, "_") + ".imskin", { type: "application/vnd.imago.skin+zip" });
+  const { manifest, texture } = await readImSkinPackage(packageFile);
+  if (manifest.name !== name) throw new Error("平台 Skin 名称与 .imskin manifest 不一致。");
+  const id = "mh-custom-skin-platform-" + platformAssetId;
+  registerSkinBlob(id, texture, packageBlob);
+  return { id, name, mimeType: texture.type, createdAt: Date.now() };
 }
 
 export async function exportCustomMakeHumanSkin(id: string): Promise<Blob | null> {
