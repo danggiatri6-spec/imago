@@ -93,7 +93,20 @@ function sanitizeSkinUvOverlays(raw: unknown): Partial<Record<SkinZoneId, SlSkin
       const blendMode = typeof layer.blendMode === "string" && blendModes.has(layer.blendMode as SlSkinUvBlendMode)
         ? layer.blendMode as SlSkinUvBlendMode
         : "source-over";
-      safe.push({ assetId, ...(url ? { url } : {}), opacity, blendMode });
+      const features = new Set(["lips", "eyeliner", "eyeshadow", "blush", "freckles", "nails", "body-detail", "custom"]);
+      const feature = typeof layer.feature === "string" && features.has(layer.feature) ? layer.feature as SlSkinUvOverlayLayer["feature"] : undefined;
+      const rect = layer.uvRect && typeof layer.uvRect === "object" && !Array.isArray(layer.uvRect)
+        ? layer.uvRect as Record<string, unknown>
+        : null;
+      const uvRect = rect
+        && [rect.x, rect.y, rect.width, rect.height].every(value => typeof value === "number" && Number.isFinite(value))
+        && (rect.x as number) >= 0 && (rect.y as number) >= 0
+        && (rect.width as number) > 0 && (rect.height as number) > 0
+        && (rect.x as number) + (rect.width as number) <= 1
+        && (rect.y as number) + (rect.height as number) <= 1
+        ? { x: rect.x as number, y: rect.y as number, width: rect.width as number, height: rect.height as number }
+        : undefined;
+      safe.push({ assetId, ...(url ? { url } : {}), opacity, blendMode, ...(feature ? { feature } : {}), ...(uvRect ? { uvRect } : {}) });
     }
     if (safe.length) result[zone] = safe;
   }
