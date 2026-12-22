@@ -74,6 +74,28 @@ const FS_BTN: React.CSSProperties = {
   lineHeight: 1.25,
 };
 
+/** Capture a compact preview from the active 3D viewport for an outfit card. */
+function captureOutfitThumbnail(): string | undefined {
+  const source = document.querySelector("canvas");
+  if (!(source instanceof HTMLCanvasElement) || source.width < 2 || source.height < 2) return undefined;
+  try {
+    const preview = document.createElement("canvas");
+    preview.width = 240;
+    preview.height = 360;
+    const context = preview.getContext("2d");
+    if (!context) return undefined;
+    const scale = Math.max(preview.width / source.width, preview.height / source.height);
+    const width = source.width * scale;
+    const height = source.height * scale;
+    context.drawImage(source, (preview.width - width) / 2, (preview.height - height) / 2, width, height);
+    const dataUrl = preview.toDataURL("image/jpeg", 0.58);
+    return dataUrl.length <= 180_000 ? dataUrl : undefined;
+  } catch {
+    // WebGL may not preserve its drawing buffer or may contain a tainted texture.
+    return undefined;
+  }
+}
+
 function matchesFilter(
   item: FirestormInventoryItem,
   query: string,
@@ -926,6 +948,7 @@ export function UnifiedInventoryTreePanel({
                       outfitTheme: activeOutfitTheme,
                       accessories: equippedAccessories,
                       makehumanIds: equippedMakehumanIds,
+                      thumbnailDataUrl: captureOutfitThumbnail(),
                     });
                     setSavedOutfits(next);
                     setOutfitNotice(isZh ? "已保存当前完整穿搭到 My Outfits。" : "Saved current outfit preset.");
@@ -968,7 +991,7 @@ export function UnifiedInventoryTreePanel({
                     }}
                   >
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      👗 {preset.name}
+                      {preset.thumbnailDataUrl ? <img src={preset.thumbnailDataUrl} alt={preset.name} style={{ width: 34, height: 48, objectFit: "cover", borderRadius: 3, marginRight: 6, verticalAlign: "middle" }} /> : "👗"} {preset.name}
                     </span>
                     <div style={{ display: "flex", gap: 4 }}>
                       <button
