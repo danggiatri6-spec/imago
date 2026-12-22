@@ -115,22 +115,6 @@ describe("outfitPresetsStore", () => {
     expect(sanitized?.platformAccessoryAssetIds).toEqual(["hat-1"]);
   });
 
-  it("persists and deduplicates published platform accessory IDs", () => {
-    const storage = createMemoryStorage();
-    const saved = saveOutfitPreset({
-      name: "Accessory Look",
-      vrmUrl: null,
-      baseOutfitEquipped: true,
-      outfitTheme: "original",
-      accessories: [],
-      makehumanIds: [],
-      platformAccessoryAssetIds: ["earring-1", "watch-2", "earring-1"],
-    }, storage);
-    expect(saved[0].platformAccessoryAssetIds).toEqual(["earring-1", "watch-2"]);
-    expect(loadSavedOutfits(storage)[0].platformAccessoryAssetIds).toEqual(["earring-1", "watch-2"]);
-    const sanitized = sanitizeOutfitPreset({ ...saved[0], platformAccessoryAssetIds: ["hat-1", "hat-1", 17] });
-    expect(sanitized?.platformAccessoryAssetIds).toEqual(["hat-1"]);
-  });
 
   it("keeps a bounded JPEG screenshot thumbnail with the saved outfit", () => {
     const storage = createMemoryStorage();
