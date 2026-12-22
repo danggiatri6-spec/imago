@@ -1,9 +1,5 @@
 
-            <SketchDrawingLayer
-              active={sketchDrawActive && creatorModeActive && showroomPerms.allowCreateObjects}
-              planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
-              onComplete={handleSketchDrawComplete}
-            />import { t } from "../i18n";
+import { t } from "../i18n";
 import { ShowcaseEnhancerBridge } from "../scene/ShowcaseEnhancerBridge";
 import { SHOWCASE_ENV_PRESETS, type ShowcaseEnvPresetId } from "../scene/EnvironmentManager";
 import type { HudVariantGroup } from "../scene/InteractionRunner";
@@ -4746,6 +4742,11 @@ export function ViewerRuntime({
                   setInteractionNotice(`升降模式（镜头微倾 52°）· 离地高度 ${elev.toFixed(2)} m`);
                 }
               }}
+            />
+            <SketchDrawingLayer
+              active={sketchDrawActive && creatorModeActive && showroomPerms.allowCreateObjects}
+              planeY={sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z)}
+              onComplete={handleSketchDrawComplete}
             />
 
             </group>
