@@ -26,7 +26,7 @@ The migration has not been applied to production. Production use also requires v
 
 ## Remaining work
 
-- Published SL Shape v3 parameter assets and per-zone Albedo Texture assets are wired to their existing live editor slots. Outfit presets persist and restore bounded SL Skin visual parameters plus stable per-zone catalog Texture IDs for head/upper/lower Albedo. PBR normal/roughness/metallic/AO references and arbitrary local texture uploads are not yet portable. Native SL Skin `.wearable` v22 files are accepted by the admin upload path and validated as Skin wearable type 1; Viewer-side application, texture UUID resolution, SLUV/BoM material mapping, and original-material restoration are not yet implemented. Published static Accessory assets now have a viewer equip/unequip path on SL Bento; accessory attachment metadata and visual fit still require asset-by-asset validation.
+- Published SL Shape v3 parameter assets and per-zone Albedo Texture assets are wired to their existing live editor slots. Outfit presets persist and restore bounded SL Skin visual parameters, stable per-zone catalog Texture IDs, and native LLWearable v22 snapshots. The Viewer resolves wearable texture UUIDs, applies the Skin to Bento materials, and restores original materials when switching Skin. This remains an Imago material approximation: full SLUV/BoM baking, exact per-mesh `avatar_lad.xml` deformation and Firestorm-equivalent rendering are not implemented. PBR normal/roughness/metallic/AO references and arbitrary local texture uploads are not yet portable. Published static Accessory assets now have a viewer equip/unequip path on SL Bento; accessory attachment metadata and visual fit still require asset-by-asset validation.
 - Mixamo/VRM/MakeHuman clothing needs proportion-aware retargeting, bone-length compensation, and fit-preview validation.
 - Welcome Pack application still needs transactional staging/rollback, a preview screenshot and explicit manifest editor in the admin UI. The current admin flow accepts a JSON manifest and the Viewer applies assets sequentially.
 - Apply migration 0026 and run authenticated end-to-end tests against the configured production database and object store before launch.
@@ -56,3 +56,10 @@ Place this object in the Avatar asset's `metadata.welcomePack` field. Upload and
 ```
 
 `shapeAssetId`, `skinAssetId`, and any `textureAssetIds` zones may be omitted. Clothing and Accessory arrays may contain up to 32 IDs each; texture zones are limited to `head`, `upper`, and `lower`.
+
+
+### Skin UV Overlay status
+
+- The Skin editor supports per-zone transparent PNG/WebP Overlay layers for Head, Upper and Lower, with layer ordering, opacity and blend mode controls. The compositor combines full-zone atlas images against the current zone Albedo; input images must use the same UV layout/orientation and exact dimensions.
+- Overlay stacks are captured in local Outfit snapshots and restored when applying an Outfit. Local inline image data is intentionally not sent inside the cloud Outfit manifest: the cloud manifest is limited to 64 KB and a dedicated authenticated overlay-asset upload/reference endpoint is still outstanding. Therefore outfits containing locally uploaded Overlay images are saved as local copies until that cloud asset pipeline is completed.
+- This is currently a UV0/full-atlas compositing path. It does not yet implement UV1 dual-UV rendering, per-feature UV masks/island extraction, separate lip/eyeliner templates, or SL BoM baking.
