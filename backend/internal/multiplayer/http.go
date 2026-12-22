@@ -171,8 +171,9 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
-		case snap := <-snapshots:
-			payload, err := json.Marshal(snap)
+		case result := <-snapshots:
+			if result.err != nil { return }
+			payload, err := json.Marshal(result.snapshot)
 			if err != nil { return }
 			if _, err := fmt.Fprintf(w, "data: %s\\n\\n", payload); err != nil { return }
 			flusher.Flush()
