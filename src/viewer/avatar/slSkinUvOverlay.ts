@@ -77,3 +77,13 @@ export async function createSlSkinUvComposite(
   texture.needsUpdate = true;
   return texture;
 }
+
+/** Reorder a Skin overlay layer without mutating the original stack. */
+export function moveSlSkinUvOverlayLayer<T extends { assetId: string }>(layers: readonly T[], assetId: string, offset: -1 | 1): T[] {
+  const next = [...layers];
+  const index = next.findIndex((layer) => layer.assetId === assetId);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= next.length) return next;
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
