@@ -637,16 +637,18 @@ function ObjectMeshBody({
           configureRepeat(t);
           std.emissiveMap = t;
         }
-        if (!legacy && effectiveLayer.bakedLightmapDataUrl) {
+        if (effectiveLayer.bakedLightmapDataUrl) {
           const lightmap = getOrLoadCachedCustomTexture(effectiveLayer.bakedLightmapDataUrl, THREE.NoColorSpace);
           allocatedTextures.push(lightmap);
           lightmap.channel = 1;
           lightmap.wrapS = THREE.ClampToEdgeWrapping;
           lightmap.wrapT = THREE.ClampToEdgeWrapping;
-          (std as THREE.MeshStandardMaterial).lightMap = lightmap;
-          (std as THREE.MeshStandardMaterial).lightMapIntensity = THREE.MathUtils.clamp(effectiveLayer.bakedLightmapIntensity ?? 1, 0, 4);
-        } else if (!legacy) {
-          (std as THREE.MeshStandardMaterial).lightMap = null;
+          const lightmapMaterial = std as THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
+          lightmapMaterial.lightMap = lightmap;
+          lightmapMaterial.lightMapIntensity = THREE.MathUtils.clamp(effectiveLayer.bakedLightmapIntensity ?? 1, 0, 4);
+        } else {
+          const lightmapMaterial = std as THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
+          lightmapMaterial.lightMap = null;
         }
         std.needsUpdate = true;
         return std;
