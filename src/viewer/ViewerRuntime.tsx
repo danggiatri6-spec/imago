@@ -2401,6 +2401,31 @@ export function ViewerRuntime({
     }
   }, []);
 
+  const handleSelectBuiltInAvatarAsset = useCallback(async (assetId: string, label: string) => {
+    const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
+    try {
+      const response = await fetch(`${apiBase}/api/avatar-assets/${assetId}/file`, { credentials: "include" });
+      if (!response.ok) {
+        let message = "无法下载平台默认 Avatar。";
+        try { message = (await response.json()).error || message; } catch { /* keep fallback */ }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("默认 Avatar 文件为空。");
+      const nextUrl = URL.createObjectURL(blob);
+      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = nextUrl;
+      setVrmUrl(nextUrl);
+      setVrmMeta(null);
+      setVrmError(null);
+      setSlCameraMode("follow");
+      setFollowPreset("front");
+      setInteractionNotice(`已加载平台默认 Avatar：${label}`);
+    } catch (error) {
+      setInteractionNotice(error instanceof Error ? `加载 Avatar 失败：${error.message}` : "加载 Avatar 失败。");
+    }
+  }, []);
+
   const handleResetVrm = useCallback(() => {
     if (blobUrlRef.current) {
       URL.revokeObjectURL(blobUrlRef.current);
@@ -8265,6 +8290,7 @@ export function ViewerRuntime({
             onChangeGesture={setAvatarGesture}
             activeVrmUrl={vrmUrl}
             onSelectVrmUrl={handleSelectVrmUrl}
+            onSelectBuiltInAvatarAsset={handleSelectBuiltInAvatarAsset}
             mirrorMode={mirrorMode}
             onToggleMirror={() => setMirrorMode((m) => (m === "off" ? "high" : "off"))}
             studioLighting={studioLighting}
