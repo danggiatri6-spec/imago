@@ -88,6 +88,21 @@ func (h *Handler) listUnifiedItems(w http.ResponseWriter, r *http.Request) {
     `, u.ID)
     if err != nil { inventoryError(w, 500, "could not migrate binary inventory assets"); return }
 
+    // Gesture is its own SL inventory system folder. Move legacy Gesture assets
+    // out of Animations, while preserving items intentionally placed in custom folders.
+    _, err = tx.Exec(r.Context(), `
+        UPDATE imago_inventory_assets AS asset SET folder_id = CASE
+            WHEN asset.deleted_at IS NOT NULL THEN (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='trash')
+            ELSE (SELECT id FROM imago_inventory_folders WHERE owner_user_id=$1 AND folder_key='gestures') END,
+            updated_at=now()
+        WHERE asset.owner_user_id=$1 AND asset.asset_type='gesture'
+          AND (asset.folder_id IS NULL OR asset.folder_id IN (
+              SELECT id FROM imago_inventory_folders
+              WHERE owner_user_id=$1 AND folder_key IN ('animations','gestures','gesture')
+          ))
+    `, u.ID)
+    if err != nil { inventoryError(w, 500, "could not migrate legacy Gesture assets"); return }
+
     items := make([]UnifiedItem, 0, 64)
     rows, err := tx.Query(r.Context(), `
         SELECT id::text, COALESCE(folder_id::text,''), item_type, name, content,
