@@ -6856,6 +6856,7 @@ export function ViewerRuntime({
             placedGlbObjects={placedObjects.filter((o) => o.objectKind === "custom-glb")}
             selectedObjectId={selectedObjectId}
             onBakeSelectedObject={handleBakeSelectedObject}
+            onCancelBake={() => lightmapBakeAbortRef.current?.abort()}
             onImportGlbUrl={handleImportGlbUrl}
             onPlaceImportedAsset={handlePlaceImportedGlb}
             onRemoveImportedAsset={handleRemoveImportedGlb}
