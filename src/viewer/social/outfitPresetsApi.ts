@@ -53,6 +53,7 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
   delete manifest.thumbnailUrl;
   const uploadedIds = new Map<string, Promise<string>>();
   const newlyUploadedIds = new Set<string>();
+  let outfitPersisted = false;
   try {
     const cloudSkinUvOverlays: Record<string, Array<Record<string, unknown>>> = {};
     for (const [zone, layers] of Object.entries(preset.skinUvOverlays ?? {})) {
@@ -94,10 +95,11 @@ export async function saveCloudOutfit(preset: Omit<SavedOutfitPreset, "id" | "sa
     const url = preset.id ? `${apiBase()}/api/avatar-outfits/${encodeURIComponent(preset.id)}` : apiBase() + "/api/avatar-outfits";
     const response = await fetch(url, { method: preset.id ? "PUT" : "POST", credentials: "include", body: form });
     if (!response.ok) throw new Error(await readError(response));
+    outfitPersisted = true;
     const row = await response.json() as CloudOutfitRow;
     return fromCloud(row) ?? { ...preset, id: row.id, savedAtMs: Date.now() };
   } catch (error) {
-    await Promise.all([...newlyUploadedIds].map(async (id) => {
+    if (!outfitPersisted) await Promise.all([...newlyUploadedIds].map(async (id) => {
       try { await deleteSlSkinUvOverlayAsset(id); } catch { /* Keep the original save error; orphan cleanup can be retried. */ }
     }));
     throw error;
