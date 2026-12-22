@@ -1,6 +1,8 @@
 import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
 import type { SlShapeParams, SlSkinParams } from "../avatar/SlShapeAndSkinEditor";
 
+export interface PlatformAccessoryTransform { position: [number, number, number]; rotation: [number, number, number]; scale: number; }
+
 export interface SavedOutfitPreset {
   id: string;
   name: string;
@@ -14,6 +16,7 @@ export interface SavedOutfitPreset {
   riggedWearableAssetIds?: string[];
   /** Published platform Accessory IDs attached to SL Bento bones. */
   platformAccessoryAssetIds?: string[];
+  platformAccessoryTransforms?: Record<string, PlatformAccessoryTransform>;
   /** Small JPEG preview captured from the live avatar viewport. */
   thumbnailDataUrl?: string;
   /** Authenticated cloud screenshot endpoint for a persisted outfit. */
@@ -75,6 +78,22 @@ function sanitizeShapeParams(raw: unknown): SlShapeParams {
   return safe as unknown as SlShapeParams;
 }
 
+function sanitizePlatformAccessoryTransforms(raw: unknown): Record<string, PlatformAccessoryTransform> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const result: Record<string, PlatformAccessoryTransform> = {};
+  for (const [id, item] of Object.entries(raw as Record<string, unknown>).slice(0, 32)) {
+    if (!id.trim() || !item || typeof item !== "object" || Array.isArray(item)) continue;
+    const value = item as Record<string, unknown>;
+    const vector = (candidate: unknown): [number, number, number] =>
+      Array.isArray(candidate) && candidate.length === 3 && candidate.every(n => typeof n === "number" && Number.isFinite(n))
+        ? candidate.map(n => Math.max(-2, Math.min(2, n as number))) as [number, number, number]
+        : [0, 0, 0];
+    const scale = typeof value.scale === "number" && Number.isFinite(value.scale) ? Math.max(0.05, Math.min(5, value.scale)) : 1;
+    result[id.slice(0, 128)] = { position: vector(value.position), rotation: vector(value.rotation), scale };
+  }
+  return result;
+}
+
 export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
@@ -114,6 +133,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     makehumanIds: isSafeStringArray(obj.makehumanIds) ? obj.makehumanIds : [],
     riggedWearableAssetIds: isSafeStringArray(obj.riggedWearableAssetIds) ? [...new Set(obj.riggedWearableAssetIds)] : [],
     platformAccessoryAssetIds: Array.isArray(obj.platformAccessoryAssetIds) ? [...new Set(obj.platformAccessoryAssetIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0).map((id) => id.trim().slice(0, 128)))].slice(0, 32) : [],
+    platformAccessoryTransforms: sanitizePlatformAccessoryTransforms(obj.platformAccessoryTransforms),
     ...(typeof obj.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(obj.thumbnailDataUrl) && obj.thumbnailDataUrl.length <= 60_000
       ? { thumbnailDataUrl: obj.thumbnailDataUrl }
       : {}),
@@ -158,6 +178,7 @@ export function saveOutfitPreset(
     makehumanIds: [...new Set(preset.makehumanIds)],
     riggedWearableAssetIds: [...new Set(preset.riggedWearableAssetIds ?? [])],
     platformAccessoryAssetIds: [...new Set((preset.platformAccessoryAssetIds ?? []).filter((id) => typeof id === "string" && id.trim().length > 0).map((id) => id.trim().slice(0, 128)))].slice(0, 32),
+    platformAccessoryTransforms: sanitizePlatformAccessoryTransforms(preset.platformAccessoryTransforms),
     ...(typeof preset.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(preset.thumbnailDataUrl) && preset.thumbnailDataUrl.length <= 60_000
       ? { thumbnailDataUrl: preset.thumbnailDataUrl }
       : {}),
