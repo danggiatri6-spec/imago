@@ -80,6 +80,25 @@ describe("outfitPresetsStore", () => {
     expect(report.compatible).toBe(false);
     expect(report.warnings).toHaveLength(2);
   });
+  it("persists bounded per-outfit platform accessory transforms", () => {
+    const preset = sanitizeOutfitPreset({
+      id: "outfit-transform",
+      name: "Accessory Fit",
+      baseOutfitEquipped: true,
+      outfitTheme: "original",
+      accessories: [],
+      makehumanIds: [],
+      platformAccessoryTransforms: {
+        "accessory-1": { position: [4, -3, 0.25], rotation: [0.1, 0.2, 8], scale: 9 },
+      },
+    })!;
+    expect(preset.platformAccessoryTransforms?.["accessory-1"]).toEqual({
+      position: [2, -2, 0.25],
+      rotation: [0.1, 0.2, 2],
+      scale: 5,
+    });
+  });
+
   it("preserves stable Rigged Clothing catalog IDs in saved outfits", () => {
     const storage = createMemoryStorage();
     const saved = saveOutfitPreset({
