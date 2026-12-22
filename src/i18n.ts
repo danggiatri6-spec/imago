@@ -1101,6 +1101,14 @@ const bilingualChineseOverrides: Record<string, string> = {
   "选择模型文件夹": "Select model folder",
   "选择 .zip 或单个 3D 模型文件": "Select .zip or a single 3D model file",
   "VRM 形象与服装道具": "VRM Avatar & Wardrobe",
+  "隐藏底部操作提示": "Hide control hints",
+  "地形雕刻中": "Sculpting terrain",
+  "按住左键在地面拖拽雕刻（松开自动重算近岸海岸线浪花）": "Hold left mouse button on the ground to sculpt (release to recalculate shoreline foam)",
+  "第一人称双眼视角 (Mouselook) · 左键拖拽环顾四周 · WASD 移动 · 滚轮向后或按 M / Esc 退出": "First-person eye-level view (Mouselook) · Drag to look around · WASD to move · Scroll back or press M / Esc to exit",
+  "自由焦点视角 (Alt-Zoom) · 左键 360° 环绕 · 滚轮特写 · Alt+左键可切换焦点 · 按 Esc 复位跟随": "Free focus view (Alt-Zoom) · Drag for 360° orbit · Scroll for close-up · Alt+Left-click to change focus · Press Esc to reset to Follow",
+  "脚本接管机位": "Scripted camera",
+  "可在「镜头控制」切换导演机位 · 按 Esc 复位跟随": "Switch director shots in Camera Controls · Press Esc to reset to Follow",
+  "自由飞拍 (Flycam) · WASD 飞行 · Q/Space 上升 · C/E 下降 · Shift 加速 · 左键拖拽转向 · 按 Esc 复位": "Free flycam (Flycam) · WASD to fly · Q/Space to rise · C/E to descend · Shift to boost · Drag to steer · Press Esc to reset",
 };
 
 const englishByChinese = new Map<string, string>([
