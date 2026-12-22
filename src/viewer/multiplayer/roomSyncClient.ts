@@ -165,6 +165,10 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return out;
 }
 
+export function inferMovementYaw(previousYaw: number, dx: number, dz: number): number {
+  return Math.hypot(dx, dz) > 0.08 ? Math.atan2(dx, dz) : previousYaw;
+}
+
 export function lerpAngle(from: number, to: number, alpha: number): number {
   const t = Math.max(0, Math.min(1, alpha));
   let delta = ((to - from + Math.PI) % (Math.PI * 2)) - Math.PI;
