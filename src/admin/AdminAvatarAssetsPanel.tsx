@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { inspectRiggedWearable, type RiggedWearableReport } from "../viewer/avatar/riggedWearableImport";
-import { readImSkinPackage } from "../viewer/avatar/imSkinPackage";
+import { readSlWearableSkin } from "../viewer/avatar/slWearableSkin";
 
 type AssetType = "avatar" | "shape" | "skin" | "clothing" | "accessory" | "texture";
 interface AvatarAsset {
@@ -12,7 +12,7 @@ const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "
 const TYPES: Array<{value:AssetType;label:string;accept:string}> = [
   {value:"avatar",label:"完整 Avatar",accept:".vrm"},
   {value:"shape",label:"Shape（参数预设 / 模型）",accept:".shape.json,.glb,.obj,.dae"},
-  {value:"skin",label:"Skin（.imskin）",accept:".imskin"},
+  {value:"skin",label:"Second Life Skin（.wearable）",accept:".wearable"},
   {value:"clothing",label:"Clothing",accept:".glb,.vrm"},
   {value:"accessory",label:"Accessory",accept:".glb,.vrm"},
   {value:"texture",label:"Texture",accept:".png,.jpg,.jpeg,.webp"},
@@ -74,11 +74,11 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
     }
     if(type==="skin"){
       try{
-        const parsed=await readImSkinPackage(next);
+        const parsed=readSlWearableSkin(await next.text());
         if(sequence!==rigInspectionSequence.current)return;
-        setCompatibility(JSON.stringify({bodyStandard:parsed.manifest.bodyCompatibility.standard,uvStandard:parsed.manifest.bodyCompatibility.uvStandard,uvPolicy:parsed.manifest.bodyCompatibility.policy},null,2));
-        setMetadata(JSON.stringify({skinManifestVersion:parsed.manifest.version,textureWidth:parsed.manifest.texture.width,textureHeight:parsed.manifest.texture.height},null,2));
-      }catch(error){setError(error instanceof Error?error.message:"Skin 包检查失败。");setFile(null);}
+        setCompatibility(JSON.stringify({bodyStandard:"sl-bento",uvStandard:"sluv",uvPolicy:"native-sl-wearable-v22",wearableType:1},null,2));
+        setMetadata(JSON.stringify({wearableVersion:22,visualParameterCount:Object.keys(parsed.parameters).length,textureZones:Object.keys(parsed.textures)},null,2));
+      }catch(error){setError(error instanceof Error?error.message:"SL Skin Wearable 文件检查失败。");setFile(null);}
       return;
     }
     if(type!=="clothing")return;
