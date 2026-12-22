@@ -44,13 +44,13 @@ func outfitUser(r *http.Request) (string, bool) {
 
 func (h *Handler) listOutfits(w http.ResponseWriter, r *http.Request) {
 	userID, ok := outfitUser(r); if !ok { fail(w, 401, "authentication required"); return }
-	rows, err := h.DB.Query(r.Context(), `SELECT id::text,name,description,asset_manifest,screenshot_storage_key,created_at,updated_at FROM imago_avatar_outfit_presets WHERE owner_user_id=$1 AND NOT is_builtin ORDER BY updated_at DESC LIMIT 100`, userID)
+	rows, err := h.DB.Query(r.Context(), `SELECT id::text,name,description,asset_manifest,COALESCE(screenshot_storage_key,''),created_at,updated_at FROM imago_avatar_outfit_presets WHERE owner_user_id=$1 AND NOT is_builtin ORDER BY updated_at DESC LIMIT 100`, userID)
 	if err != nil { fail(w, 500, "could not list outfit presets"); return }; defer rows.Close()
 	items := make([]OutfitPreset, 0)
 	for rows.Next() {
-		var item OutfitPreset; var screenshotKey *string
+		var item OutfitPreset; var screenshotKey string
 		if err := rows.Scan(&item.ID,&item.Name,&item.Description,&item.Manifest,&screenshotKey,&item.CreatedAt,&item.UpdatedAt); err != nil { fail(w,500,"could not read outfit presets"); return }
-		if screenshotKey != nil { item.ScreenshotURL = "/api/avatar-outfits/"+item.ID+"/screenshot" }
+		if screenshotKey != "" { item.ScreenshotURL = "/api/avatar-outfits/"+item.ID+"/screenshot" }
 		items = append(items,item)
 	}
 	if rows.Err()!=nil { fail(w,500,"could not read outfit presets"); return }
@@ -74,7 +74,7 @@ func (h *Handler) saveOutfit(w http.ResponseWriter, r *http.Request) {
 		if header.Size<1 || header.Size>maxOutfitScreenshotBytes { fail(w,400,"screenshot must be between 1 byte and 1 MB"); return }
 		screenshot,err=io.ReadAll(io.LimitReader(file,maxOutfitScreenshotBytes+1))
 		if err!=nil || len(screenshot)==0 || len(screenshot)>maxOutfitScreenshotBytes { fail(w,400,"invalid screenshot"); return }
-		screenshotType=http.DetectContentType(screenshot)
+		screenshotType=detectOutfitScreenshotContentType(screenshot)
 		if !validOutfitScreenshot(screenshotType,screenshot) { fail(w,400,"screenshot must be a valid JPEG, PNG, or WebP image"); return }
 	} else if !errors.Is(err,http.ErrMissingFile) { fail(w,400,"invalid screenshot upload"); return }
 	id:=r.PathValue("id"); isUpdate:=r.Method==http.MethodPut
@@ -127,6 +127,13 @@ func (h *Handler) outfitScreenshot(w http.ResponseWriter,r *http.Request) {
 }
 
 func int64Header(value int64) string { return strconv.FormatInt(value, 10) }
+
+func detectOutfitScreenshotContentType(data []byte) string {
+	if len(data)>=3 && data[0]==0xff && data[1]==0xd8 && data[2]==0xff { return "image/jpeg" }
+	if len(data)>=8 && string(data[:8])=="\x89PNG\r\n\x1a\n" { return "image/png" }
+	if len(data)>=12 && string(data[:4])=="RIFF" && string(data[8:12])=="WEBP" { return "image/webp" }
+	return "application/octet-stream"
+}
 
 func validOutfitScreenshot(contentType string, data []byte) bool {
 	switch contentType {
