@@ -562,7 +562,7 @@ export function applyPlatformSlShapeAsset(raw: unknown): SlShapeParams {
 }
 
 /** Apply the compact SL Skin visual-parameter snapshot while preserving texture maps already present on this device. */
-export function applyPlatformSlSkinParams(raw: unknown): SlSkinSlots {
+export function applyPlatformSlSkinParams(raw: unknown, persist = true): SlSkinSlots {
   const current = loadSavedSlSkin();
   const source = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS };
@@ -662,7 +662,9 @@ export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, as
     lowerDataUrl: pbr.lower.albedoUrl,
   };
   if (typeof window !== "undefined") {
-    try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    if (persist) {
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    }
     window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
   }
   return next;
