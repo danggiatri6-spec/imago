@@ -11,8 +11,8 @@
 
 ## Data model
 
-Migration 0017_imago_avatar_catalog_and_outfits.sql introduces:
-- imago_avatar_assets: admin-published shared catalog plus account-owned draft assets.
+Migration 0026_imago_avatar_catalog_and_outfits.sql introduces:
+- imago_avatar_assets: admin-uploaded platform assets. Uploads enter draft state; only explicit admin publication exposes them to users.
 - imago_avatar_outfit_presets: private user presets and platform Welcome Pack presets, including a screenshot object-storage reference and an immutable asset manifest.
 
 The migration is only the persistence foundation. It does not by itself implement authenticated admin upload/publish endpoints, R2 object transfer, client catalog loading, rig-specific wearable attachment, or cloud outfit CRUD.
