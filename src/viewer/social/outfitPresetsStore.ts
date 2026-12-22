@@ -113,7 +113,7 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
     makehumanIds: isSafeStringArray(obj.makehumanIds) ? obj.makehumanIds : [],
     riggedWearableAssetIds: isSafeStringArray(obj.riggedWearableAssetIds) ? [...new Set(obj.riggedWearableAssetIds)] : [],
-    platformAccessoryAssetIds: isSafeStringArray(obj.platformAccessoryAssetIds) ? [...new Set(obj.platformAccessoryAssetIds)] : [],
+    platformAccessoryAssetIds: Array.isArray(obj.platformAccessoryAssetIds) ? [...new Set(obj.platformAccessoryAssetIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0).map((id) => id.trim().slice(0, 128)))].slice(0, 32) : [],
     ...(typeof obj.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(obj.thumbnailDataUrl) && obj.thumbnailDataUrl.length <= 60_000
       ? { thumbnailDataUrl: obj.thumbnailDataUrl }
       : {}),
@@ -157,7 +157,7 @@ export function saveOutfitPreset(
     accessories: [...new Set(preset.accessories)],
     makehumanIds: [...new Set(preset.makehumanIds)],
     riggedWearableAssetIds: [...new Set(preset.riggedWearableAssetIds ?? [])],
-    platformAccessoryAssetIds: [...new Set(preset.platformAccessoryAssetIds ?? [])],
+    platformAccessoryAssetIds: [...new Set((preset.platformAccessoryAssetIds ?? []).filter((id) => typeof id === "string" && id.trim().length > 0).map((id) => id.trim().slice(0, 128)))].slice(0, 32),
     ...(typeof preset.thumbnailDataUrl === "string" && /^data:image\/jpeg;base64,/.test(preset.thumbnailDataUrl) && preset.thumbnailDataUrl.length <= 60_000
       ? { thumbnailDataUrl: preset.thumbnailDataUrl }
       : {}),
