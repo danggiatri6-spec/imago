@@ -230,5 +230,22 @@ describe("outfitPresetsStore", () => {
     expect(sanitized?.skinWearableSnapshot?.parameters).toEqual({});
     expect(sanitized?.skinWearableSnapshot?.textures).toEqual({ lower: "33333333-3333-4333-8333-333333333333" });
   });
+  it("persists bounded per-zone Skin UV overlay layers in outfits", () => {
+    const storage = createMemoryStorage();
+    const layers = {
+      head: [{ assetId: "lipstick-a", url: "data:image/png;base64,AAAA", opacity: 0.65, blendMode: "multiply" as const }],
+      upper: [{ assetId: "freckles-b", url: "https://cdn.example.com/freckles.webp", opacity: 2, blendMode: "invalid" as "source-over" }],
+    };
+    const saved = saveOutfitPreset({
+      name: "Makeup Look", vrmUrl: null, baseOutfitEquipped: true, outfitTheme: "original", accessories: [], makehumanIds: [],
+      skinUvOverlays: layers,
+    }, storage);
+    const restored = loadSavedOutfits(storage)[0];
+    expect(restored.skinUvOverlays?.head?.[0]).toEqual(layers.head[0]);
+    expect(restored.skinUvOverlays?.upper?.[0].opacity).toBe(1);
+    expect(restored.skinUvOverlays?.upper?.[0].blendMode).toBe("source-over");
+    const sanitized = sanitizeOutfitPreset({ ...saved[0], skinUvOverlays: { head: [{ assetId: "bad", url: "javascript:alert(1)" }] } });
+    expect(sanitized?.skinUvOverlays).toEqual({});
+  });
 
 });
