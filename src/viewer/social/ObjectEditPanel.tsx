@@ -1002,7 +1002,7 @@ export function ObjectEditPanel({
                   <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 6 }}>
                     <label style={{ color: "#cbd5e1", fontSize: 10, whiteSpace: "nowrap" }}>内缩比例</label>
                     <input aria-label="网格面内缩比例" type="number" min="0.001" max="0.49" step="0.05" value={meshInsetRatio} onChange={(event) => setMeshInsetRatio(event.target.value)} style={{ ...SL_DARK_INPUT_STYLE, width: 72 }} />
-                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshInsetRatio)) || Number(meshInsetRatio) <= 0 || Number(meshInsetRatio) >= 0.5} onClick={() => onInsetSelectedFace(Number(meshInsetRatio))}>内缩选中面</button>
+                    <button type="button" style={SL_BTN_STYLE} disabled={selectedTopologyFaceIndex === null || !item?.slMeshData || !Number.isFinite(Number(meshInsetRatio)) || Number(meshInsetRatio) <= 0 || Number(meshInsetRatio) >= 0.5} onClick={() => onInsetSelectedFace(Number(meshInsetRatio))}>内缩连续面域</button>
                   </div>
                 )}
                 {meshEditMode === "vertex" && onMoveSelectedVertex && (

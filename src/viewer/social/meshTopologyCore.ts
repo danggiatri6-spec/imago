@@ -523,3 +523,109 @@ export function insetMeshFace(
   }
   return { positions, indices, ...(uvs ? { uvs } : {}) };
 }
+
+
+export function insetMeshCoplanarRegion(data: { positions: number[]; indices?: number[]; uvs?: number[]; normals?: number[] }, faceIndex: number, ratio: number, planeTolerance = 0.001): { positions: number[]; indices: number[]; uvs?: number[]; faceCount: number } | null {
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || !Number.isFinite(ratio) || ratio <= 1e-4 || ratio >= 0.5) return null;
+  if (!Number.isFinite(planeTolerance) || planeTolerance <= 0 || planeTolerance > 0.1) return null;
+  if (!Array.isArray(data.positions) || data.positions.length < 9 || data.positions.length % 3 !== 0 || !data.positions.every(Number.isFinite)) return null;
+  const vertexCount = data.positions.length / 3;
+  const source = data.indices ? [...data.indices] : Array.from({ length: vertexCount }, (_, i) => i);
+  if (source.length % 3 !== 0 || source.some((id) => !Number.isInteger(id) || id < 0 || id >= vertexCount)) return null;
+  const faceCount = source.length / 3;
+  if (faceIndex >= faceCount) return null;
+  const point = (id: number) => new THREE.Vector3(data.positions[id * 3]!, data.positions[id * 3 + 1]!, data.positions[id * 3 + 2]!);
+  const faceIds = (face: number) => [source[face * 3]!, source[face * 3 + 1]!, source[face * 3 + 2]!] as [number, number, number];
+  const normalOf = (ids: [number, number, number]) => {
+    const [a, b, c] = ids.map(point) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+    return normal.lengthSq() < 1e-12 ? null : normal.normalize();
+  };
+  const seedNormal = normalOf(faceIds(faceIndex));
+  if (!seedNormal) return null;
+  const planeOrigin = point(faceIds(faceIndex)[0]);
+  const isCoplanar = (face: number) => {
+    const ids = faceIds(face), normal = normalOf(ids);
+    return Boolean(normal && normal.dot(seedNormal) >= 0.9999 && ids.every((id) => Math.abs(point(id).sub(planeOrigin).dot(seedNormal)) <= planeTolerance));
+  };
+  const edgeKey = (a: number, b: number) => a < b ? String(a) + ":" + String(b) : String(b) + ":" + String(a);
+  const edgeFaces = new Map<string, number[]>();
+  for (let face = 0; face < faceCount; face++) {
+    const ids = faceIds(face);
+    if (new Set(ids).size !== 3 || !normalOf(ids)) return null;
+    for (let edge = 0; edge < 3; edge++) {
+      const key = edgeKey(ids[edge]!, ids[(edge + 1) % 3]!);
+      const list = edgeFaces.get(key) ?? [];
+      list.push(face); edgeFaces.set(key, list);
+    }
+  }
+  const region = new Set<number>([faceIndex]), queue = [faceIndex];
+  while (queue.length) {
+    const ids = faceIds(queue.shift()!);
+    for (let edge = 0; edge < 3; edge++) {
+      const adjacent = edgeFaces.get(edgeKey(ids[edge]!, ids[(edge + 1) % 3]!)) ?? [];
+      if (adjacent.length > 2) return null;
+      for (const candidate of adjacent) if (!region.has(candidate) && isCoplanar(candidate)) { region.add(candidate); queue.push(candidate); }
+    }
+  }
+  const boundary: Array<[number, number]> = [];
+  for (const face of region) {
+    const ids = faceIds(face);
+    for (let edge = 0; edge < 3; edge++) {
+      const a = ids[edge]!, b = ids[(edge + 1) % 3]!;
+      const adjacent = (edgeFaces.get(edgeKey(a, b)) ?? []).filter((candidate) => region.has(candidate));
+      if (adjacent.length === 1) boundary.push([a, b]);
+      else if (adjacent.length !== 2) return null;
+    }
+  }
+  if (boundary.length < 3) return null;
+  const outgoing = new Map<number, number>(), incoming = new Map<number, number>();
+  for (const [a, b] of boundary) {
+    if (outgoing.has(a)) return null;
+    outgoing.set(a, b); incoming.set(b, (incoming.get(b) ?? 0) + 1);
+  }
+  if ([...outgoing.keys()].some((id) => incoming.get(id) !== 1) || [...incoming.keys()].some((id) => !outgoing.has(id))) return null;
+  const loop: number[] = [], visited = new Set<number>();
+  let current = boundary[0]![0];
+  for (let step = 0; step < boundary.length; step++) {
+    if (visited.has(current)) return null;
+    visited.add(current); loop.push(current);
+    const next = outgoing.get(current); if (next === undefined) return null; current = next;
+  }
+  if (current !== loop[0] || visited.size !== boundary.length) return null;
+  const basisU = point(loop[1]!).sub(point(loop[0]!)).normalize();
+  if (basisU.lengthSq() < 1e-12) return null;
+  const basisV = new THREE.Vector3().crossVectors(seedNormal, basisU).normalize();
+  const projected = loop.map((id) => { const relative = point(id).sub(point(loop[0]!)); return { x: relative.dot(basisU), y: relative.dot(basisV) }; });
+  let signedArea = 0;
+  for (let i = 0; i < projected.length; i++) { const a = projected[i]!, b = projected[(i + 1) % projected.length]!; signedArea += a.x * b.y - b.x * a.y; }
+  if (Math.abs(signedArea) < 1e-10) return null;
+  const orientation = Math.sign(signedArea); let hasTurn = false;
+  for (let i = 0; i < projected.length; i++) {
+    const a = projected[i]!, b = projected[(i + 1) % projected.length]!, c = projected[(i + 2) % projected.length]!;
+    const turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (turn * orientation < -1e-8) return null;
+    if (Math.abs(turn) > 1e-8) hasTurn = true;
+  }
+  if (!hasTurn) return null;
+  const center = loop.reduce((sum, id) => sum.add(point(id)), new THREE.Vector3()).multiplyScalar(1 / loop.length);
+  const positions = [...data.positions];
+  const innerIds = loop.map((id) => { const inner = point(id).lerp(center, ratio), next = positions.length / 3; positions.push(inner.x, inner.y, inner.z); return next; });
+  const centerId = positions.length / 3; positions.push(center.x, center.y, center.z);
+  const hasUvs = Boolean(data.uvs && data.uvs.length === vertexCount * 2 && data.uvs.every(Number.isFinite));
+  const uvs = hasUvs ? [...data.uvs!] : undefined;
+  if (uvs) {
+    const uvCenter = loop.reduce((sum, id) => { sum.x += data.uvs![id * 2]!; sum.y += data.uvs![id * 2 + 1]!; return sum; }, { x: 0, y: 0 });
+    uvCenter.x /= loop.length; uvCenter.y /= loop.length;
+    for (const id of loop) uvs.push(data.uvs![id * 2]! * (1 - ratio) + uvCenter.x * ratio, data.uvs![id * 2 + 1]! * (1 - ratio) + uvCenter.y * ratio);
+    uvs.push(uvCenter.x, uvCenter.y);
+  }
+  const indices: number[] = [];
+  for (let face = 0; face < faceCount; face++) if (!region.has(face)) indices.push(...faceIds(face));
+  for (let i = 0; i < loop.length; i++) {
+    const next = (i + 1) % loop.length;
+    indices.push(loop[i]!, loop[next]!, innerIds[next]!, loop[i]!, innerIds[next]!, innerIds[i]!);
+    indices.push(innerIds[i]!, innerIds[next]!, centerId);
+  }
+  return { positions, indices, ...(uvs ? { uvs } : {}), faceCount: region.size };
+}

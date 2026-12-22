@@ -2975,15 +2975,15 @@ export function ViewerRuntime({
       setInteractionNotice("当前只支持内缩 Sketch/SL 可编辑网格中的单个三角面；GLB 子网格暂不支持直接改写顶点。");
       return;
     }
-    const inset = insetMeshFace(selected.slMeshData, selection.faceIndex, ratio);
+    const inset = insetMeshCoplanarRegion(selected.slMeshData, selection.faceIndex, ratio);
     if (!inset) {
-      setInteractionNotice("无法内缩该面：请检查三角面索引、网格数据和内缩比例。");
+      setInteractionNotice("无法内缩该面域：仅支持单一、简单、凸形边界的连续共面面域；凹形、多环或非流形网格会被拒绝。");
       return;
     }
     commitPlacedObjects((prev) => prev.map((object) => object.instanceId === selected.instanceId
       ? { ...object, slMeshData: { ...inset } }
       : object));
-    setInteractionNotice(`已内缩选中三角面，比例 ${ratio.toFixed(3)}；生成三边框和内侧面。`);
+    setInteractionNotice(`已内缩连续共面面域（${inset.faceCount} 个三角面），比例 ${ratio.toFixed(3)}。`);
   }, [commitPlacedObjects, creatorModeActive, meshTopologySelection]);
 
   const handleUndo = useCallback(() => {

@@ -11,6 +11,7 @@ import {
   weldMeshVertices,
   bevelMeshEdge,
   insetMeshFace,
+  insetMeshCoplanarRegion,
 } from "./meshTopologyCore";
 
 describe("meshTopologyCore", () => {
@@ -271,3 +272,22 @@ describe("insetMeshFace", () => {
   });
 });
 
+
+describe("insetMeshCoplanarRegion", () => {
+  it("insets a connected two-triangle quad as one convex region", () => {
+    const result = insetMeshCoplanarRegion({ positions: [0,0,0, 2,0,0, 2,0,2, 0,0,2], indices: [0,1,3, 1,2,3], uvs: [0,0, 1,0, 1,1, 0,1] }, 0, 0.2);
+    expect(result?.faceCount).toBe(2);
+    expect(result?.positions).toHaveLength(27);
+    expect(result?.uvs).toHaveLength(18);
+    expect(result?.indices).toHaveLength(36);
+  });
+  it("rejects concave and non-manifold regions and supports a single triangle", () => {
+    const concave = { positions: [0,0,0, 2,0,0, 1,0,1, 2,0,2, 0,0,2], indices: [0,1,2, 1,3,2, 0,2,4] };
+    expect(insetMeshCoplanarRegion(concave, 0, 0.2)).toBeNull();
+    const triangle = { positions: [0,0,0, 1,0,0, 0,0,1] };
+    expect(insetMeshCoplanarRegion(triangle, 0, 0.2)?.faceCount).toBe(1);
+    const nonManifold = { positions: [0,0,0,1,0,0,0,0,1,0,0,-1,0,0,2], indices: [0,1,2,1,0,3,0,1,4] };
+    expect(insetMeshCoplanarRegion(nonManifold, 0, 0.2)).toBeNull();
+    expect(insetMeshCoplanarRegion(triangle, 0, 0.5)).toBeNull();
+  });
+});
