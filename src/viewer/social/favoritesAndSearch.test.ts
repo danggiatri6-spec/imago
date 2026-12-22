@@ -4,6 +4,8 @@ import {
   createDefaultFavorites,
   rankPlacesBySort,
   FAVORITE_CATEGORY_META,
+  DIRECTORY_PEOPLE,
+  DIRECTORY_PLACES,
   isHeatmapEnabledTier,
   isWorldMapAndSearchEligibleTier,
   searchPeople,
@@ -16,28 +18,21 @@ import {
 } from "./favoritesAndSearch";
 
 describe("favorites and people/places search", () => {
-  it("provides all 5 favorites categories: 身体, 服饰, 物体, 地标, 贴图", () => {
-    expect(FAVORITE_CATEGORY_META.map((c) => c.label)).toEqual([
-      "身体",
-      "服饰",
-      "物体",
-      "地标",
-      "贴图",
-    ]);
+  it("keeps only the two official Base avatar shapes in default favorites", () => {
+    expect(FAVORITE_CATEGORY_META.map((c) => c.label)).toEqual(["身体", "服饰", "物体", "地标", "贴图"]);
     const items = createDefaultFavorites();
-    expect(items.some((i) => i.category === "body")).toBe(true);
-    // Clothing remains a valid favorites category, but the bundled clothing catalogue is intentionally empty.
-    // Imported/avatar-provided wearables can populate it later without restoring the removed MakeHuman assets.
-    expect(items.some((i) => i.category === "object")).toBe(true);
-    expect(items.some((i) => i.category === "landmark")).toBe(true);
-    expect(items.some((i) => i.category === "texture")).toBe(true);
+    expect(items).toHaveLength(2);
+    expect(items.every((item) => item.category === "body")).toBe(true);
+    expect(items.map((item) => item.name).sort()).toEqual(["Base Female Avatar", "Base Male Avatar"]);
   });
 
-  it("searches people by Chinese name, handle, role, or tags", () => {
-    expect(searchPeople("爱丽丝").map((p) => p.id)).toContain("person-alicia");
-    expect(searchPeople("@yuki_tailor").map((p) => p.id)).toContain("person-yuki");
-    expect(searchPeople("摄影").map((p) => p.id)).toContain("person-kaito");
-    expect(searchPeople("nonexistent-xyz")).toHaveLength(0);
+  it("does not expose seeded people or places in the public directory", () => {
+    expect(DIRECTORY_PEOPLE).toEqual([]);
+    expect(DIRECTORY_PLACES).toEqual([]);
+    expect(searchPeople("爱丽丝")).toEqual([]);
+    expect(searchPeople("@yuki_tailor")).toEqual([]);
+    expect(searchPlaces("城镇")).toEqual([]);
+    expect(searchPlaces("住宅区")).toEqual([]);
   });
 
   it("includes town and residential in world map, heatmap, and world search while excluding room and private-land", () => {
@@ -72,19 +67,20 @@ describe("favorites and people/places search", () => {
     expect(withResidentialLandmark.some((p) => p.name === "海湾社区中心")).toBe(true);
   });
 
-  it("ranks heat leaderboards separately for romantic, friendship, and local heat and supports popularity vs heat sort", () => {
-    const romanticTop = buildHeatLeaderboard("romantic")[0]!;
-    const friendshipTop = buildHeatLeaderboard("friendship")[0]!;
-    const localTop = buildHeatLeaderboard("local")[0]!;
-    expect(romanticTop.id).toBe("place-west-beach");
-    expect(friendshipTop.id).toBe("place-harbor-town");
-    expect(localTop.id).toBe("place-bay-residential");
-
-    const eligible = buildHeatLeaderboard("romantic");
-    const byPopularity = rankPlacesBySort(eligible, "popularity", "romantic");
-    const byRomanticHeat = rankPlacesBySort(eligible, "heat", "romantic");
-    expect(byPopularity[0]!.id).toBe("place-harbor-town");
-    expect(byRomanticHeat[0]!.id).toBe("place-west-beach");
+  it("ranks real supplied places by heat and popularity without seeded place data", () => {
+    const places = [
+      { id: "place-a", name: "A", subtitle: "", spaceTier: "town" as const, privacy: "Public" as const, onlineCount: 20, romanticHeat: 70, friendshipHeat: 40, localHeat: 50, x: 0, y: 0, z: 0, tags: [] },
+      { id: "place-b", name: "B", subtitle: "", spaceTier: "residential" as const, privacy: "Public" as const, onlineCount: 5, romanticHeat: 95, friendshipHeat: 90, localHeat: 80, x: 0, y: 0, z: 0, tags: [] },
+    ];
+    const romanticTop = buildHeatLeaderboard("romantic", places)[0]!;
+    const friendshipTop = buildHeatLeaderboard("friendship", places)[0]!;
+    expect(romanticTop.id).toBe("place-b");
+    expect(friendshipTop.id).toBe("place-b");
+    expect(buildHeatLeaderboard("local")).toEqual([]);
+    const byPopularity = rankPlacesBySort(places, "popularity", "romantic");
+    const byRomanticHeat = rankPlacesBySort(places, "heat", "romantic");
+    expect(byPopularity[0]!.id).toBe("place-a");
+    expect(byRomanticHeat[0]!.id).toBe("place-b");
   });
 
   it("provides SL prim catalog and preserves world transforms when linking and unlinking parts", () => {
