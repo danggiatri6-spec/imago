@@ -76,6 +76,7 @@ export interface SlCameraControllerProps {
   accessories?: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
   equippedRiggedWearableAssetIds?: string[];
+  equippedPlatformAccessoryAssetIds?: string[];
   hiddenVrmMeshIds?: string[];
   manualGesture: AvatarGesturePreset;
   expression: AvatarExpressionPreset;
