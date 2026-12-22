@@ -235,7 +235,7 @@ describe("outfitPresetsStore", () => {
     const layers = {
       head: [{ assetId: "lipstick-a", url: "data:image/png;base64,AAAA", opacity: 0.65, blendMode: "multiply" as const }],
       upper: [{ assetId: "freckles-b", url: "https://cdn.example.com/freckles.webp", opacity: 2, blendMode: "invalid" as "source-over" }],
-      lower: [{ assetId: "local-uv-indexeddb-01", opacity: 0.8, blendMode: "screen" as const }],
+      lower: [{ assetId: "local-uv-indexeddb-01", opacity: 0.8, blendMode: "screen" as const }, { assetId: "cloud-uv-11111111-1111-4111-8111-111111111111", opacity: 0.5 }],
     };
     const saved = saveOutfitPreset({
       name: "Makeup Look", vrmUrl: null, baseOutfitEquipped: true, outfitTheme: "original", accessories: [], makehumanIds: [],
@@ -246,6 +246,7 @@ describe("outfitPresetsStore", () => {
     expect(restored.skinUvOverlays?.upper?.[0].opacity).toBe(1);
     expect(restored.skinUvOverlays?.upper?.[0].blendMode).toBe("source-over");
     expect(restored.skinUvOverlays?.lower?.[0]).toEqual({ assetId: "local-uv-indexeddb-01", opacity: 0.8, blendMode: "screen" });
+    expect(restored.skinUvOverlays?.lower?.[1]).toEqual({ assetId: "cloud-uv-11111111-1111-4111-8111-111111111111", opacity: 0.5, blendMode: "source-over" });
     const sanitized = sanitizeOutfitPreset({ ...saved[0], skinUvOverlays: { head: [{ assetId: "bad", url: "javascript:alert(1)" }] } });
     expect(sanitized?.skinUvOverlays).toEqual({});
   });
