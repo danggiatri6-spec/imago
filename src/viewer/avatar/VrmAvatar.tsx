@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bindSlBentoWearableScene, disposeRiggedWearableScene } from "./riggedWearableRuntime";
+import { createSlSkinUvComposite } from "./slSkinUvOverlay";
 import type {
   AssetLoadState,
   AvatarExpressionPreset,
@@ -1197,6 +1198,7 @@ export function VrmAvatar({
 
     const originalSkinMaterials = new Map<THREE.Material, THREE.Material>();
     const activeSkinTextures = new Set<THREE.Texture>();
+    let skinApplyRevision = 0;
     rig.root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -1229,6 +1231,7 @@ export function VrmAvatar({
       return tex;
     };
     const applySkin = (slots: SlSkinSlots) => {
+      const revision = ++skinApplyRevision;
       activeSkinTextures.forEach((texture) => texture.dispose());
       activeSkinTextures.clear();
       restoreSkinMaterials();
@@ -1245,7 +1248,7 @@ export function VrmAvatar({
         const rough = loadMap(zoneMaps.roughnessUrl, false);
         const metal = loadMap(zoneMaps.metallicUrl, false);
         const ao = loadMap(zoneMaps.aoUrl, false);
-        if (!albedo && !normal && !rough && !metal && !ao && !slots.params) return;
+        if (!albedo && layers.length === 0 && !normal && !rough && !metal && !ao && !slots.params) return;
 
         targetRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
