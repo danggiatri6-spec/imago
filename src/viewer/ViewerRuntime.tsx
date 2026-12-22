@@ -2341,23 +2341,15 @@ export function ViewerRuntime({
   }, []);
 
   useEffect(() => {
+    // Capability is probed once by detectWebGLSupport(). Do not create a
+    // second throwaway context here: the probe releases its context, and
+    // React Three Fiber owns the real renderer context on the scene canvas.
     setLifecycle("initializing");
     setAssetError(null);
     setInteractionNotice(null);
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!ctx) {
-        setWebglError("WebGL is unavailable in this browser.");
-        setLifecycle("failed");
-        return;
-      }
-      setWebglError(null);
-      setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
-    } catch {
-      setWebglError("Unable to initialize WebGL context.");
-      setLifecycle("failed");
-    }
+    setWebglError(null);
+    setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
+
     return () => {
       setLifecycle("disposing");
     };
