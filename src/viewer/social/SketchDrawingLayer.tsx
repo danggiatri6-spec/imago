@@ -190,10 +190,14 @@ export function SketchDrawingLayer({
       }
       event.preventDefault();
       event.stopImmediatePropagation();
-      const next = [...points, point];
+      const isDoubleClick = event.detail >= 2;
+      const isDuplicateOfLast = points.length > 0
+        && Math.hypot(point.x - points[points.length - 1]!.x, point.z - points[points.length - 1]!.z) <= 0.02;
+      const next = isDuplicateOfLast ? points : [...points, point];
       polygonPointsRef.current = next;
       setPolygonPoints(next);
       setPolygonCursor(point);
+      if (isDoubleClick && next.length >= 3) finish();
     };
     const onMove = (event: PointerEvent) => {
       if (polygonPointsRef.current.length === 0) return;
@@ -246,7 +250,7 @@ export function SketchDrawingLayer({
           <Html position={[polygonPoints[0]!.x, planeY + 0.2, polygonPoints[0]!.z]} center
             style={{ pointerEvents: "none", whiteSpace: "nowrap" }}>
             <div style={{ padding: "4px 7px", borderRadius: 4, background: "rgba(10, 20, 34, 0.9)", border: "1px solid #38bdf8", color: "#e0f2fe", fontSize: 11 }}>
-              多边形：{polygonPoints.length} 个顶点 · 点击添加 · Enter / 点击起点闭合 · Backspace 撤销
+              多边形：{polygonPoints.length} 个顶点 · 点击添加 · Enter / 双击 / 点击起点闭合 · Backspace 撤销
             </div>
           </Html>
         )}
