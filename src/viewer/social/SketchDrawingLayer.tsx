@@ -7,10 +7,11 @@ import { collectPlacedObjectSnapEdges, collectPlacedObjectSnapVertices, snapSket
 interface SketchDrawingLayerProps {
   active: boolean;
   planeY: number;
-  shape: "rectangle" | "circle" | "polygon" | "line";
+  shape: "rectangle" | "circle" | "polygon" | "line" | "arc";
   onComplete: (shape: "rectangle" | "circle", width: number, depth: number, centerX: number, centerZ: number) => void;
   onLineComplete?: (start: SketchPoint2, end: SketchPoint2) => void;
   onPolygonComplete?: (points: SketchPoint2[]) => void;
+  onArcComplete?: (start: SketchPoint2, through: SketchPoint2, end: SketchPoint2) => void;
   onCancel?: () => void;
   snapPoints?: SketchPoint2[];
 }
@@ -31,6 +32,9 @@ export function SketchDrawingLayer({
   const [snapKind, setSnapKind] = useState<SketchSnapKind>("grid");
   const [polygonPoints, setPolygonPoints] = useState<SketchPoint2[]>([]);
   const [polygonCursor, setPolygonCursor] = useState<SketchPoint2 | null>(null);
+  const [arcPoints, setArcPoints] = useState<SketchPoint2[]>([]);
+  const [arcCursor, setArcCursor] = useState<SketchPoint2 | null>(null);
+  const arcPointsRef = useRef<SketchPoint2[]>([]);
   const polygonPointsRef = useRef<SketchPoint2[]>([]);
   const startRef = useRef<SketchPoint2 | null>(null);
   const currentRef = useRef<SketchPoint2 | null>(null);
@@ -46,7 +50,7 @@ export function SketchDrawingLayer({
   const allSnapPoints = useMemo(() => [...snapPoints, ...geometrySnapPoints], [snapPoints, geometrySnapPoints]);
 
   useEffect(() => {
-    if (!active || shape === "polygon") {
+    if (!active || shape === "polygon" || shape === "arc") {
       startRef.current = null;
       currentRef.current = null;
       setStart(null);
@@ -244,6 +248,89 @@ export function SketchDrawingLayer({
     };
   }, [active, shape, gl, pointer, raycaster, camera, drawPlane, hit, allSnapPoints, geometrySnapEdges, onPolygonComplete, onCancel]);
 
+
+  useEffect(() => {
+    if (!active || shape !== "arc") {
+      arcPointsRef.current = []; setArcPoints([]); setArcCursor(null); return;
+    }
+    const canvas = gl.domElement;
+    const pointFromEvent = (event: PointerEvent): SketchPoint2 | null => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const intersection = raycaster.ray.intersectPlane(drawPlane, hit);
+      return intersection ? { x: intersection.x, z: intersection.z } : null;
+    };
+    const snap = (point: SketchPoint2, origin?: SketchPoint2) => snapSketchPoint(point, {
+      tolerance: 0.18, gridSize: 0.25, vertices: allSnapPoints, edges: geometrySnapEdges,
+      ...(origin ? { axisOrigin: origin } : {}),
+    }).point;
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      const raw = pointFromEvent(event); if (!raw) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      const previous = arcPointsRef.current;
+      const point = snap(raw, previous[0]);
+      if (previous.length < 2) {
+        if (previous.length === 1 && Math.hypot(point.x - previous[0]!.x, point.z - previous[0]!.z) <= 0.05) return;
+        const next = [...previous, point]; arcPointsRef.current = next; setArcPoints(next); setArcCursor(point);
+      } else {
+        onArcComplete?.({ ...previous[0]! }, { ...previous[1]! }, { ...point });
+        arcPointsRef.current = []; setArcPoints([]); setArcCursor(null);
+      }
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!arcPointsRef.current.length) return;
+      const raw = pointFromEvent(event);
+      if (raw) setArcCursor(snap(raw, arcPointsRef.current[0]));
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault(); arcPointsRef.current = []; setArcPoints([]); setArcCursor(null); onCancel?.();
+      } else if (event.key === "Backspace") {
+        event.preventDefault(); const next = arcPointsRef.current.slice(0, -1);
+        arcPointsRef.current = next; setArcPoints(next); setArcCursor(next[next.length - 1] ?? null);
+      }
+    };
+    canvas.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      canvas.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [active, shape, gl, pointer, raycaster, camera, drawPlane, hit, allSnapPoints, geometrySnapEdges, onArcComplete, onCancel]);
+
+  if (active && shape === "arc") {
+    const points = arcPoints.length === 2 && arcCursor ? [...arcPoints, arcCursor] : arcPoints;
+    const [a, b, c] = points;
+    let preview: [number, number, number][] = points.map(p => [p.x, planeY + 0.04, p.z]);
+    if (a && b && c) {
+      const d = 2 * (a.x * (b.z-c.z) + b.x * (c.z-a.z) + c.x * (a.z-b.z));
+      if (Math.abs(d) > 1e-6) {
+        const aa=a.x*a.x+a.z*a.z, bb=b.x*b.x+b.z*b.z, cc=c.x*c.x+c.z*c.z;
+        const cx=(aa*(b.z-c.z)+bb*(c.z-a.z)+cc*(a.z-b.z))/d;
+        const cz=(aa*(c.x-b.x)+bb*(a.x-c.x)+cc*(b.x-a.x))/d;
+        const start=Math.atan2(a.z-cz,a.x-cx), mid=Math.atan2(b.z-cz,b.x-cx), end=Math.atan2(c.z-cz,c.x-cx);
+        const tau=Math.PI*2, positive=(v:number)=>(v%tau+tau)%tau;
+        const ccw=positive(end-start), sweep=positive(mid-start)<=ccw?ccw:ccw-tau;
+        const radius=Math.hypot(a.x-cx,a.z-cz);
+        preview=Array.from({length:33},(_,i)=>{const angle=start+sweep*i/32;return [cx+Math.cos(angle)*radius,planeY+0.04,cz+Math.sin(angle)*radius];});
+      }
+    }
+    return <group>
+      {preview.length>1 && <Line points={preview} color="#38bdf8" lineWidth={2} depthTest={false}/>}
+      {arcPoints.map((p,i)=><mesh key={i} position={[p.x,planeY+0.05,p.z]}><sphereGeometry args={[0.07,8,8]}/><meshBasicMaterial color="#38bdf8" depthTest={false}/></mesh>)}
+      {arcPoints.length>0 && <Html position={[arcPoints[0]!.x,planeY+0.2,arcPoints[0]!.z]} center style={{pointerEvents:"none",whiteSpace:"nowrap"}}>
+        <div style={{padding:"4px 7px",borderRadius:4,background:"rgba(10, 20, 34, 0.9)",border:"1px solid #38bdf8",color:"#e0f2fe",fontSize:11}}>
+          圆弧：依次点击起点、弧线上一点、终点 · Backspace 撤销 · Esc 取消
+        </div>
+      </Html>}
+    </group>;
+  }
   if (active && shape === "polygon") {
     const visiblePoints = polygonCursor && polygonPoints.length > 0
       ? [...polygonPoints, polygonCursor]
