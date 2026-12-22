@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
-import type { SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
+import type { SlSkinUvBlendMode, SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 
 function localizeFirestormLabel(label: string): string {
   if (getCurrentAppLanguage() === "en") {
@@ -1393,6 +1393,7 @@ export function SlSkinEditorPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement | null>(null);
   const slotInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const overlayInputRef = useRef<HTMLInputElement | null>(null);
 
   const pbr = ensurePbr(skin);
   const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS, ...(skin.params ?? {}) };
@@ -1424,6 +1425,47 @@ export function SlSkinEditorPanel() {
       lowerDataUrl: nextPbr.lower.albedoUrl,
     };
     commitSkin(next);
+  };
+
+  const updateOverlayLayer = (zone: SkinZoneId, layer: SlSkinUvOverlayLayer) => {
+    const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+    const layers = [...(uvOverlays[zone] ?? [])];
+    const index = layers.findIndex((item) => item.assetId === layer.assetId);
+    if (index >= 0) layers[index] = layer;
+    else layers.push(layer);
+    uvOverlays[zone] = layers;
+    commitSkin({ ...skin, uvOverlays });
+  };
+
+  const removeOverlayLayer = (zone: SkinZoneId, assetId: string) => {
+    const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+    uvOverlays[zone] = (uvOverlays[zone] ?? []).filter((item) => item.assetId !== assetId);
+    commitSkin({ ...skin, uvOverlays });
+  };
+
+  const handleOverlayUpload = (file: File) => {
+    if (!["image/png", "image/webp"].includes(file.type)) {
+      setNotice("UV Overlay 必须使用支持透明通道的 PNG 或 WebP。");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setNotice("单个 Overlay 文件不能超过 8 MB；请先压缩透明贴图。");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") return;
+      const assetId = `skin-overlay-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+      updateOverlayLayer(activeZone, {
+        assetId,
+        url: reader.result,
+        opacity: 1,
+        blendMode: "source-over",
+      });
+      setNotice(`已添加 ${activeZone.toUpperCase()} UV Overlay：${file.name}`);
+    };
+    reader.onerror = () => setNotice("读取 UV Overlay 文件失败。");
+    reader.readAsDataURL(file);
   };
 
   const handleSlotUpload = (zone: SkinZoneId, channel: SkinPbrChannel, file: File) => {
@@ -1699,6 +1741,62 @@ export function SlSkinEditorPanel() {
             </div>
           );
         })}
+
+        {/* Transparent SLUV Overlay layers */}
+        <div style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "7px 8px", background: "#32322e" }}>
+            <div>
+              <strong style={{ fontSize: 11, color: "#fff" }}>UV Overlay · {activeZone.toUpperCase()}</strong>
+              <div style={{ fontSize: 9, color: "#94a3b8" }}>透明 PNG / WebP · 按图层顺序合成</div>
+            </div>
+            <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "4px 8px" }} onClick={() => overlayInputRef.current?.click()}>
+              + 添加图层
+            </button>
+            <input
+              ref={overlayInputRef}
+              type="file"
+              accept="image/png,image/webp"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleOverlayUpload(file);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, background: "#1e1e1c" }}>
+            {(skin.uvOverlays?.[activeZone] ?? []).map((layer, index) => (
+              <div key={layer.assetId} style={{ display: "flex", flexDirection: "column", gap: 5, padding: 7, border: "1px solid rgba(255,255,255,.1)", borderRadius: 5 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                  <div style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 4, border: "1px solid #52524c", background: `url(${layer.url}) center/contain no-repeat`, backgroundColor: "#343430" }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 700 }}>Layer {index + 1}</div>
+                    <div title={layer.assetId} style={{ fontSize: 9, color: "#94a3b8", overflow: "hidden", textOverflow: "ellipsis" }}>{layer.assetId}</div>
+                  </div>
+                  <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 7px", color: "#fca5a5" }} onClick={() => removeOverlayLayer(activeZone, layer.assetId)}>删除</button>
+                </div>
+                <label style={{ display: "grid", gridTemplateColumns: "58px 1fr 34px", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
+                  <span>Opacity</span>
+                  <input type="range" min={0} max={100} value={Math.round((layer.opacity ?? 1) * 100)} onChange={(e) => updateOverlayLayer(activeZone, { ...layer, opacity: Number(e.target.value) / 100 })} />
+                  <span style={{ textAlign: "right" }}>{Math.round((layer.opacity ?? 1) * 100)}%</span>
+                </label>
+                <label style={{ display: "grid", gridTemplateColumns: "58px 1fr", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
+                  <span>Blend</span>
+                  <select value={layer.blendMode ?? "source-over"} onChange={(e) => updateOverlayLayer(activeZone, { ...layer, blendMode: e.target.value as SlSkinUvBlendMode })} style={{ fontSize: 10, padding: 4, borderRadius: 4, background: "#dcdcd6", color: "#111110" }}>
+                    <option value="source-over">Normal</option>
+                    <option value="multiply">Multiply</option>
+                    <option value="screen">Screen</option>
+                    <option value="overlay">Overlay</option>
+                    <option value="darken">Darken</option>
+                    <option value="lighten">Lighten</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+            {(skin.uvOverlays?.[activeZone] ?? []).length === 0 && <span style={{ fontSize: 10, color: "#94a3b8" }}>尚无 Overlay。请上传与当前 {activeZone.toUpperCase()} Skin UV 图集尺寸一致的透明 PNG / WebP。</span>}
+            <div style={{ fontSize: 9, color: "#fbbf24", lineHeight: 1.4 }}>当前图层保存在本机 Skin 数据中；还未上传至云端资产库。请使用与当前身体区域相同 UV 布局、方向和尺寸的透明图集。</div>
+          </div>
+        </div>
 
         {/* Extended PBR Maps Accordion Tab */}
         <div style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>
