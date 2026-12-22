@@ -91,8 +91,16 @@ describe("sketchModelingCore", () => {
     const uv = geometry.getAttribute("uv");
     const position = geometry.getAttribute("position");
     const sideUvs: Array<[number, number]> = [];
-    for (let i = 0; i < position.count; i += 1) {
-      sideUvs.push([uv.getX(i), uv.getY(i)]);
+    for (let i = 0; i < position.count; i += 3) {
+      const ax = position.getX(i), ay = position.getY(i), az = position.getZ(i);
+      const bx = position.getX(i + 1), by = position.getY(i + 1), bz = position.getZ(i + 1);
+      const cx = position.getX(i + 2), cy = position.getY(i + 2), cz = position.getZ(i + 2);
+      const ab = { x: bx - ax, y: by - ay, z: bz - az };
+      const ac = { x: cx - ax, y: cy - ay, z: cz - az };
+      const normalY = ab.z * ac.x - ab.x * ac.z;
+      if (Math.abs(normalY) < 1e-6) {
+        sideUvs.push([uv.getX(i), uv.getY(i)], [uv.getX(i + 1), uv.getY(i + 1)], [uv.getX(i + 2), uv.getY(i + 2)]);
+      }
     }
     expect(Math.max(...sideUvs.map(([u]) => u))).toBeGreaterThanOrEqual(4);
     expect(Math.max(...sideUvs.map(([, v]) => v))).toBe(2);
