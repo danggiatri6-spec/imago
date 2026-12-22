@@ -219,6 +219,7 @@ export class RoomSyncClient {
   private readonly selfUserId: string;
   private readonly apiBaseUrl?: string;
   private lastHttpPostMs = 0;
+  private leaveRequested = false;
   private readonly seenMessageIds = new Set<string>();
 
   constructor(roomName: string, selfUserId: string, apiBaseUrl?: string) {
@@ -371,6 +372,18 @@ export class RoomSyncClient {
   }
 
   dispose(): void {
+    if (!this.leaveRequested && this.apiBaseUrl && typeof fetch === "function") {
+      this.leaveRequested = true;
+      const leaveUrl = `${this.apiBaseUrl}/api/v1/rooms/${encodeURIComponent(this.roomName)}/leave`;
+      void fetch(leaveUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: this.selfUserId }),
+        keepalive: true,
+      }).catch(() => {
+        // The server-side presence lease remains the fallback for abrupt disconnects.
+      });
+    }
     this.channel?.close();
     this.channel = null;
     this.eventSource?.close();
