@@ -1406,6 +1406,10 @@ export function SlCameraController({
                 <div
                   style={{
                     position: "relative",
+                    // The absolutely-positioned Html wrapper shrinks to
+                    // min-content; without an explicit width the bubble
+                    // collapses into a narrow column and breaks words apart.
+                    width: "max-content",
                     maxWidth: 188,
                     padding: "6px 10px",
                     borderRadius: 14,
