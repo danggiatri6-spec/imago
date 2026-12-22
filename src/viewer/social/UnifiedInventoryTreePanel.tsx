@@ -400,7 +400,7 @@ export function UnifiedInventoryTreePanel({
   };
 
   const folderLabel = (node: FirestormInventoryFolderNode) =>
-    isZh && node.labelZh ? node.labelZh : node.name;
+    `${isZh && node.labelZh ? node.labelZh : node.name}${node.isDefault ? (isZh ? "（平台默认）" : " (Platform Default)") : ""}`;
 
   const renderItemRow = (item: FirestormInventoryItem, depth: number) => {
     const selected = selectedId === item.id;
@@ -1218,6 +1218,7 @@ export function UnifiedInventoryTreePanel({
               >
                 {expandedIds.has(contextMenu.folder.id) ? (isZh ? "折叠文件夹" : "Collapse") : isZh ? "展开文件夹" : "Expand"}
               </button>
+{!contextMenu.folder.isDefault && (
               <button
                 type="button"
                 style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }}
@@ -1229,6 +1230,7 @@ export function UnifiedInventoryTreePanel({
               >
                 {isZh ? "新建子文件夹" : "New Folder"}
               </button>
+              )}
             </>
           )}
           {contextMenu.item && (
