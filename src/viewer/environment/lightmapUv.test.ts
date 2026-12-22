@@ -107,23 +107,29 @@ describe("lightmapUv", () => {
 
 
 
-  it("filters invisible, avatar, remote-peer, and transparent shadow candidates", () => {
+  it("filters invisible, avatar, remote-peer, and non-shadow-casting candidates", () => {
     const opaque = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    opaque.castShadow = true;
     const transparent = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5 }));
+    transparent.castShadow = true;
     const invisible = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    invisible.castShadow = true;
     invisible.visible = false;
+    const noShadow = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
 
     const avatarRoot = new THREE.Group();
     avatarRoot.userData.isAvatar = true;
     const avatarMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    avatarMesh.castShadow = true;
     avatarRoot.add(avatarMesh);
 
     const peersRoot = new THREE.Group();
     peersRoot.name = "RemotePeersLayer";
     const peerMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    peerMesh.castShadow = true;
     peersRoot.add(peerMesh);
 
-    const candidates = [opaque, transparent, invisible, avatarMesh, peerMesh];
+    const candidates = [opaque, transparent, invisible, noShadow, avatarMesh, peerMesh];
     expect(filterLightmapOccluders(candidates)).toEqual([opaque]);
 
     for (const object of candidates) {
@@ -134,18 +140,29 @@ describe("lightmapUv", () => {
     }
   });
 
-  it("retains opaque slots on mixed-material meshes and rejects fully transmissive meshes", () => {
-    const geometry = new THREE.BoxGeometry();
+  it("rejects mixed transparent slots, alpha-tested foliage, skinned and morphed meshes", () => {
     const opaque = new THREE.MeshStandardMaterial();
     const glass = new THREE.MeshPhysicalMaterial({ transmission: 0.9 });
-    const mixed = new THREE.Mesh(geometry, [glass, opaque]);
-    const glassOnly = new THREE.Mesh(new THREE.BoxGeometry(), glass);
-    expect(filterLightmapOccluders([mixed, glassOnly])).toEqual([mixed]);
-    geometry.dispose();
-    mixed.geometry.dispose();
-    glassOnly.geometry.dispose();
-    opaque.dispose();
-    glass.dispose();
+    const mixed = new THREE.Mesh(new THREE.BoxGeometry(), [opaque, glass]);
+    mixed.castShadow = true;
+
+    const alphaTest = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ alphaTest: 0.35 }));
+    alphaTest.castShadow = true;
+
+    const skinned = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    skinned.castShadow = true;
+
+    const morphed = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    morphed.castShadow = true;
+    morphed.morphTargetInfluences = [0];
+
+    expect(filterLightmapOccluders([mixed, alphaTest, skinned, morphed])).toEqual([]);
+
+    for (const mesh of [mixed, alphaTest, skinned, morphed]) {
+      mesh.geometry.dispose();
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      materials.forEach((material) => material.dispose());
+    }
   });
 
 describe("directional lightmap baking", () => {
