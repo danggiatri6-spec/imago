@@ -54,6 +54,7 @@ export interface FavoritesAndSearchPanelProps {
   onToggleNativeWearable: (meshId: string) => void;
   onUnequipAll: () => void;
   onApplyOutfitPreset?: (preset: SavedOutfitPreset) => void;
+  onCaptureOutfitPreview?: () => string | null;
   // Favorites & Search actions
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
@@ -100,6 +101,7 @@ export function FavoritesAndSearchPanel({
   onChangeOutfitTheme,
   onUnequipAll,
   onApplyOutfitPreset,
+  onCaptureOutfitPreview,
   onApplyBody,
   onApplyClothing,
   onRezObject,
@@ -273,6 +275,7 @@ export function FavoritesAndSearchPanel({
               onUnequipAll={onUnequipAll}
               onRemoveFavorite={onRemoveFavorite}
               onApplyOutfitPreset={onApplyOutfitPreset}
+              onCaptureOutfitPreview={onCaptureOutfitPreview}
             />
           ) : <>
           {/* 5 Category Tabs: 身体 · 服饰 · 物体 · 地标 · 贴图 */}

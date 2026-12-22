@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentAppLanguage, t } from "../../i18n";
 import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
 import {
@@ -28,7 +28,9 @@ import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 import {
   deleteOutfitPreset,
   loadSavedOutfits,
+  makeOutfitPreviewDataUrl,
   saveOutfitPreset,
+  updateOutfitPresetPreview,
   validateOutfitCompatibility,
   type SavedOutfitPreset,
 } from "./outfitPresetsStore";
@@ -66,6 +68,7 @@ export interface UnifiedInventoryTreePanelProps {
   onUnequipAll?: () => void;
   onRemoveFavorite?: (id: string) => void;
   onApplyOutfitPreset?: (preset: SavedOutfitPreset) => void;
+  onCaptureOutfitPreview?: () => string | null;
 }
 
 const FS_BTN: React.CSSProperties = {
@@ -133,6 +136,7 @@ export function UnifiedInventoryTreePanel({
   onUnequipAll,
   onRemoveFavorite,
   onApplyOutfitPreset,
+  onCaptureOutfitPreview,
 }: UnifiedInventoryTreePanelProps = {}) {
   const isZh = getCurrentAppLanguage() === "zh-CN";
   const [cloudFolders, setCloudFolders] = useState<InventoryFolderRecord[]>([]);
@@ -164,6 +168,48 @@ export function UnifiedInventoryTreePanel({
   const [previewTexture, setPreviewTexture] = useState<FavoriteTextureItem | null>(null);
   const [savedOutfits, setSavedOutfits] = useState<SavedOutfitPreset[]>(() => loadSavedOutfits());
   const [outfitNotice, setOutfitNotice] = useState("");
+  const outfitPreviewInputRef = useRef<HTMLInputElement | null>(null);
+  const [outfitPreviewTargetId, setOutfitPreviewTargetId] = useState<string | null>(null);
+
+  const capturePresetPreview = useCallback((): string | null => {
+    try {
+      return onCaptureOutfitPreview?.() ?? null;
+    } catch {
+      return null;
+    }
+  }, [onCaptureOutfitPreview]);
+
+  const handleOutfitPreviewFile = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    const targetId = outfitPreviewTargetId;
+    event.target.value = "";
+    if (!file || !targetId || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") return;
+      const image = new Image();
+      image.onload = () => {
+        try {
+          const source = document.createElement("canvas");
+          source.width = Math.max(1, image.naturalWidth);
+          source.height = Math.max(1, image.naturalHeight);
+          source.getContext("2d")?.drawImage(image, 0, 0);
+          const url = makeOutfitPreviewDataUrl(source);
+          if (!url) {
+            setOutfitNotice(isZh ? "预览图过大或格式不支持。" : "Preview image is too large or unsupported.");
+            return;
+          }
+          setSavedOutfits(updateOutfitPresetPreview(targetId, url));
+          setOutfitNotice(isZh ? "已更新穿搭预览图。" : "Outfit preview updated.");
+        } catch {
+          setOutfitNotice(isZh ? "无法读取预览图。" : "Could not read preview image.");
+        }
+      };
+      image.onerror = () => setOutfitNotice(isZh ? "无法读取预览图。" : "Could not read preview image.");
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }, [isZh, outfitPreviewTargetId]);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -932,6 +978,7 @@ export function UnifiedInventoryTreePanel({
                       outfitTheme: activeOutfitTheme,
                       accessories: equippedAccessories,
                       makehumanIds: equippedMakehumanIds,
+                      previewImageUrl: capturePresetPreview(),
                     });
                     setSavedOutfits(next);
                     setOutfitNotice(isZh ? "已保存当前完整穿搭到 My Outfits。" : "Saved current outfit preset.");
@@ -966,17 +1013,86 @@ export function UnifiedInventoryTreePanel({
                     key={preset.id}
                     style={{
                       display: "flex",
-                      justifyContent: "space-between",
                       alignItems: "center",
-                      gap: 4,
-                      padding: "3px 4px",
+                      gap: 5,
+                      padding: "4px",
                       fontSize: 11,
+                      borderBottom: "1px solid #2e2e2a",
                     }}
                   >
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      👗 {preset.name}
+                    {preset.previewImageUrl ? (
+                      <img
+                        src={preset.previewImageUrl}
+                        alt={preset.name}
+                        style={{
+                          width: 30,
+                          height: 40,
+                          objectFit: "cover",
+                          borderRadius: 4,
+                          border: "1px solid #4d4d48",
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 30,
+                          height: 40,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          borderRadius: 4,
+                          border: "1px dashed #4d4d48",
+                          fontSize: 14,
+                          flexShrink: 0,
+                        }}
+                      >
+                        👗
+                      </span>
+                    )}
+                    <span
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                      title={preset.name}
+                    >
+                      {preset.name}
                     </span>
-                    <div style={{ display: "flex", gap: 4 }}>
+                    <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        style={FS_BTN}
+                        title={isZh ? "拍摄当前画面作为预览图" : "Capture current view as preview"}
+                        aria-label={isZh ? "拍摄穿搭预览图" : "Capture outfit preview"}
+                        onClick={() => {
+                          const preview = capturePresetPreview();
+                          setSavedOutfits(updateOutfitPresetPreview(preset.id, preview));
+                          setOutfitNotice(
+                            preview
+                              ? (isZh ? "已拍摄穿搭预览图。" : "Outfit preview captured.")
+                              : (isZh ? "当前无法拍摄预览图，请改用上传。" : "Capture unavailable; please upload a preview."),
+                          );
+                        }}
+                      >
+                        📷
+                      </button>
+                      <button
+                        type="button"
+                        style={FS_BTN}
+                        title={isZh ? "上传本地图片作为预览图" : "Upload a local preview image"}
+                        aria-label={isZh ? "上传穿搭预览图" : "Upload outfit preview"}
+                        onClick={() => {
+                          setOutfitPreviewTargetId(preset.id);
+                          outfitPreviewInputRef.current?.click();
+                        }}
+                      >
+                        🖼
+                      </button>
                       <button
                         type="button"
                         style={FS_BTN}
@@ -1003,6 +1119,13 @@ export function UnifiedInventoryTreePanel({
                     </div>
                   </div>
                 ))}
+                <input
+                  ref={outfitPreviewInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  style={{ display: "none" }}
+                  onChange={handleOutfitPreviewFile}
+                />
               </div>
             )}
           </div>
