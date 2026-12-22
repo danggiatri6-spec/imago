@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFirestormInventoryTree,
+  classifyReceivedProductFolder,
   FIRESTORM_SYSTEM_FOLDERS,
   formatFirestormPermissions,
   mapCloudFolderKeyToSystem,
@@ -130,4 +131,27 @@ describe("firestormInventorySchema", () => {
       "(no modify, no transfer)",
     );
   });
+  it("classifies received product folders recursively without splitting their contents", () => {
+    // Avatar package with nested Shape/Skin wins Body Parts classification.
+    expect(classifyReceivedProductFolder({
+      children: [{ items: [{ assetType: "shape" }, { assetType: "skin" }, { kind: "object" }] }],
+    })).toBe("bodyparts");
+
+    // Clothing bundle containing object accessories still goes to Clothing.
+    expect(classifyReceivedProductFolder({
+      items: [{ category: "shirt" }, { assetType: "inrealm-decor" }],
+      children: [{ items: [{ kind: "shoe" }, { kind: "object" }] }],
+    })).toBe("clothing");
+
+    // A pure scenery/mesh package is placed in Objects.
+    expect(classifyReceivedProductFolder({
+      children: [{ items: [{ kind: "object" }, { assetType: "mesh" }] }],
+    })).toBe("objects");
+
+    // Shape/Skin has higher priority than clothing when both appear in one avatar pack.
+    expect(classifyReceivedProductFolder({
+      items: [{ kind: "clothing" }, { kind: "skin" }],
+    })).toBe("bodyparts");
+  });
+
 });
