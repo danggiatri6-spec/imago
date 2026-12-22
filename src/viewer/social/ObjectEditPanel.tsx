@@ -61,6 +61,7 @@ export interface ObjectEditPanelProps {
   onUnlinkAll?: () => void;
   onUnlinkPart?: (partId: string) => void;
   onCreateSlPrim?: (shape: SlPrimShape) => void;
+  onCreateSketchPrism?: (width: number, depth: number, height: number) => void;
   onCreateLightObject?: (kind: "point-light" | "spot-light" | "neon-strip") => void;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -161,6 +162,7 @@ export function ObjectEditPanel({
   onUnlinkAll,
   onUnlinkPart,
   onCreateSlPrim,
+  onCreateSketchPrism,
   onCreateLightObject,
   canUndo = false,
   canRedo = false,
@@ -203,6 +205,9 @@ export function ObjectEditPanel({
   }, [pbrEditRequest, item?.instanceId]);
 
   const [slTool, setSlTool] = useState<SlPrimaryTool>(item ? "edit" : "create");
+  const [sketchWidth, setSketchWidth] = useState("4");
+  const [sketchDepth, setSketchDepth] = useState("4");
+  const [sketchHeight, setSketchHeight] = useState("3");
   const [editLinkedMode, setEditLinkedMode] = useState(false);
 
   // Face-material clipboard is intentionally transient; applied face materials are persisted on the object.
@@ -936,6 +941,49 @@ export function ObjectEditPanel({
                     {lt.icon} {lt.label}
                   </button>
                 ))}
+              </div>
+            )}
+            {onCreateSketchPrism && (
+              <div style={{ marginTop: 8, padding: 7, border: "1px solid #3b82f6", borderRadius: 4, background: "#1d2735" }}>
+                <div style={{ fontSize: 10, color: "#bfdbfe", fontWeight: 700, marginBottom: 5 }}>
+                  Sketch · 矩形轮廓 + Push/Pull
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 5 }}>
+                  {([
+                    ["宽度", sketchWidth, setSketchWidth],
+                    ["深度", sketchDepth, setSketchDepth],
+                    ["高度", sketchHeight, setSketchHeight],
+                  ] as const).map(([label, value, setter]) => (
+                    <label key={label} style={{ display: "grid", gap: 3, color: "#cbd5e1", fontSize: 10 }}>
+                      {label} (m)
+                      <input
+                        type="number"
+                        min="0.1"
+                        max="256"
+                        step="0.1"
+                        value={value}
+                        onChange={(event) => setter(event.target.value)}
+                        style={SL_DARK_INPUT_STYLE}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  style={{ ...SL_BTN_STYLE, width: "100%", marginTop: 6, background: "#1d4ed8", borderColor: "#3b82f6" }}
+                  onClick={() => {
+                    const width = Number(sketchWidth);
+                    const depth = Number(sketchDepth);
+                    const height = Number(sketchHeight);
+                    if (![width, depth, height].every((value) => Number.isFinite(value) && value >= 0.1 && value <= 256)) return;
+                    onCreateSketchPrism(width, depth, height);
+                  }}
+                >
+                  ▱ 创建轮廓并推拉成实体
+                </button>
+                <div style={{ color: "#94a3b8", fontSize: 9, marginTop: 4 }}>
+                  当前为尺寸驱动的首版；视口内拖动画线和动态吸附正在接入。
+                </div>
               </div>
             )}
           </div>
