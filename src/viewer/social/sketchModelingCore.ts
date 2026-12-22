@@ -54,13 +54,26 @@ function orientation(a: SketchPoint2, b: SketchPoint2, c: SketchPoint2): number 
   return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 }
 
+function pointOnSegment(point: SketchPoint2, a: SketchPoint2, b: SketchPoint2): boolean {
+  return Math.abs(orientation(a, b, point)) <= EPSILON
+    && point.x >= Math.min(a.x, b.x) - EPSILON
+    && point.x <= Math.max(a.x, b.x) + EPSILON
+    && point.z >= Math.min(a.z, b.z) - EPSILON
+    && point.z <= Math.max(a.z, b.z) + EPSILON;
+}
+
 function segmentsIntersect(a: SketchPoint2, b: SketchPoint2, c: SketchPoint2, d: SketchPoint2): boolean {
   const o1 = orientation(a, b, c);
   const o2 = orientation(a, b, d);
   const o3 = orientation(c, d, a);
   const o4 = orientation(c, d, b);
-  return ((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON))
+  const proper = ((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON))
     && ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON));
+  return proper
+    || (Math.abs(o1) <= EPSILON && pointOnSegment(c, a, b))
+    || (Math.abs(o2) <= EPSILON && pointOnSegment(d, a, b))
+    || (Math.abs(o3) <= EPSILON && pointOnSegment(a, c, d))
+    || (Math.abs(o4) <= EPSILON && pointOnSegment(b, c, d));
 }
 
 /** Rejects degenerate and self-intersecting profiles before they reach the mesh kernel. */
@@ -159,7 +172,17 @@ export function snapSketchPoint(point: SketchPoint2, options: SketchSnapOptions)
       "axis",
     );
   }
-  candidates.sort((a, b) => a.distance - b.distance);
+  const priority: Record<SketchSnapKind, number> = {
+    vertex: 0,
+    midpoint: 1,
+    edge: 2,
+    axis: 3,
+    grid: 4,
+  };
+  candidates.sort((a, b) => {
+    const delta = a.distance - b.distance;
+    return Math.abs(delta) > 1e-6 ? delta : priority[a.kind] - priority[b.kind];
+  });
   if (candidates[0]) return candidates[0];
 
   const grid = options.gridSize ?? 0;
@@ -193,44 +216,83 @@ export function pushPullProfile(
   if (signedArea(points) < 0) points.reverse();
   const count = points.length;
   const topY = baseY + height;
+  const lowerY = Math.min(baseY, topY);
+  const upperY = Math.max(baseY, topY);
   const positions: number[] = [];
   const uvs: number[] = [];
-  for (const y of [baseY, topY]) {
-    for (const point of points) {
-      positions.push(point.x, y, point.z);
-      uvs.push(point.x, point.z);
-    }
-  }
 
-  const indices: number[] = [];
+  const addTriangle = (
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    c: THREE.Vector3,
+    uvA: THREE.Vector2,
+    uvB: THREE.Vector2,
+    uvC: THREE.Vector2,
+    expectedNormal: THREE.Vector3,
+  ) => {
+    const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+    const vertices = normal.dot(expectedNormal) >= 0 ? [a, b, c] : [a, c, b];
+    const texCoords = normal.dot(expectedNormal) >= 0 ? [uvA, uvB, uvC] : [uvA, uvC, uvB];
+    for (let i = 0; i < 3; i += 1) {
+      const vertex = vertices[i]!;
+      const uv = texCoords[i]!;
+      positions.push(vertex.x, vertex.y, vertex.z);
+      uvs.push(uv.x, uv.y);
+    }
+  };
+
   const contour = points.map((point) => new THREE.Vector2(point.x, point.z));
   const capTriangles = THREE.ShapeUtils.triangulateShape(contour, []);
+  const bottomNormal = new THREE.Vector3(0, -1, 0);
+  const topNormal = new THREE.Vector3(0, 1, 0);
   for (const triangle of capTriangles) {
-    // X/Z profile winding maps to -Y in world space.
-    const bottom = [triangle[0]!, triangle[1]!, triangle[2]!];
-    const top = [triangle[2]! + count, triangle[1]! + count, triangle[0]! + count];
-    if (height > 0) indices.push(...bottom, ...top);
-    else indices.push(bottom[2]!, bottom[1]!, bottom[0]!, top[2]!, top[1]!, top[0]!);
+    const tri = triangle.map((index) => points[index]!) as [SketchPoint2, SketchPoint2, SketchPoint2];
+    const lower = tri.map((point) => new THREE.Vector3(point.x, lowerY, point.z)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    const upper = tri.map((point) => new THREE.Vector3(point.x, upperY, point.z)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    const capUv = tri.map((point) => new THREE.Vector2(point.x, point.z)) as [THREE.Vector2, THREE.Vector2, THREE.Vector2];
+    addTriangle(lower[0], lower[1], lower[2], capUv[0], capUv[1], capUv[2], bottomNormal);
+    addTriangle(upper[0], upper[1], upper[2], capUv[0], capUv[1], capUv[2], topNormal);
+  }
+
+  let perimeter = 0;
+  const edgeOffsets = [0];
+  for (let i = 0; i < count; i += 1) {
+    const a = points[i]!;
+    const b = points[(i + 1) % count]!;
+    perimeter += distance2(a, b);
+    edgeOffsets.push(perimeter);
   }
   for (let i = 0; i < count; i += 1) {
     const next = (i + 1) % count;
-    const a = i;
-    const b = next;
-    const c = next + count;
-    const d = i + count;
-    if (height > 0) indices.push(a, d, b, b, d, c);
-    else indices.push(a, b, d, b, c, d);
+    const a = points[i]!;
+    const b = points[next]!;
+    const edgeLength = distance2(a, b);
+    const outward = new THREE.Vector3(b.z - a.z, 0, -(b.x - a.x)).normalize();
+    const lowerA = new THREE.Vector3(a.x, lowerY, a.z);
+    const lowerB = new THREE.Vector3(b.x, lowerY, b.z);
+    const upperA = new THREE.Vector3(a.x, upperY, a.z);
+    const upperB = new THREE.Vector3(b.x, upperY, b.z);
+    const u0 = edgeOffsets[i]!;
+    const u1 = u0 + edgeLength;
+    const v0 = 0;
+    const v1 = upperY - lowerY;
+    addTriangle(
+      lowerA, upperA, lowerB,
+      new THREE.Vector2(u0, v0), new THREE.Vector2(u0, v1), new THREE.Vector2(u1, v0),
+      outward,
+    );
+    addTriangle(
+      lowerB, upperA, upperB,
+      new THREE.Vector2(u1, v0), new THREE.Vector2(u0, v1), new THREE.Vector2(u1, v1),
+      outward,
+    );
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  // Duplicate vertices per triangle so cap/side boundaries retain crisp architectural edges.
-  const flatGeometry = geometry.toNonIndexed();
-  geometry.dispose();
-  flatGeometry.computeVertexNormals();
-  flatGeometry.computeBoundingBox();
-  flatGeometry.computeBoundingSphere();
-  return flatGeometry;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
 }
