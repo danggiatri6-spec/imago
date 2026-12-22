@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   createCircleProfile,
+  createPolygonProfile,
+  offsetSketchProfile,
   createRectangleProfile,
   pushPullProfile,
   snapSketchPoint,
@@ -118,6 +120,32 @@ describe("sketchModelingCore", () => {
     }
     expect(Math.max(...sideUvs.map(([u]) => u))).toBeGreaterThanOrEqual(4);
     expect(Math.max(...sideUvs.map(([, v]) => v))).toBe(2);
+  });
+
+
+  it("creates and validates a freeform polygon profile", () => {
+    const profile = createPolygonProfile("room", [
+      { x: 0, z: 0 }, { x: 5, z: 0 }, { x: 4, z: 3 }, { x: 1, z: 4 },
+      { x: 0, z: 0 },
+    ]);
+    expect(profile.kind).toBe("polygon");
+    expect(profile.points).toHaveLength(4);
+    expect(validateSketchProfile(profile.points).valid).toBe(true);
+  });
+
+  it("offsets a rectangle outward and inward by a metric distance", () => {
+    const source = createRectangleProfile("wall", { x: 0, z: 0 }, { x: 4, z: 3 });
+    const outer = offsetSketchProfile(source, 0.25);
+    const inner = offsetSketchProfile(source, -0.25);
+    expect(outer.points.map((point) => point.x)).toEqual(expect.arrayContaining([-0.25, 4.25]));
+    expect(outer.points.map((point) => point.z)).toEqual(expect.arrayContaining([-0.25, 3.25]));
+    expect(inner.points.map((point) => point.x)).toEqual(expect.arrayContaining([0.25, 3.75]));
+    expect(inner.points.map((point) => point.z)).toEqual(expect.arrayContaining([0.25, 2.75]));
+  });
+
+  it("rejects offsets that collapse a narrow profile", () => {
+    const narrow = createRectangleProfile("narrow", { x: 0, z: 0 }, { x: 1, z: 1 });
+    expect(() => offsetSketchProfile(narrow, -0.6)).toThrow();
   });
 
 });
