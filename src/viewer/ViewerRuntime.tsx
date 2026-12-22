@@ -2317,9 +2317,35 @@ export function ViewerRuntime({
     [],
   );
 
+  const pendingAvatarSwapRef = useRef<{
+    url: string;
+    previousUrl: string | null;
+    previousAssetId: string | null;
+    nextAssetId: string;
+  } | null>(null);
+
   const handleVrmState = useCallback((state: AssetLoadState, error?: string) => {
     setVrmLoadState(state);
     setVrmError(state === "failed" ? (error ?? "Failed to load avatar.") : null);
+    const pending = pendingAvatarSwapRef.current;
+    if (!pending) return;
+    if (state === "loaded") {
+      // Commit only after VrmAvatar reports that the replacement finished loading.
+      if (pending.previousUrl?.startsWith("blob:") && pending.previousUrl !== pending.url) {
+        URL.revokeObjectURL(pending.previousUrl);
+      }
+      blobUrlRef.current = pending.url;
+      setActiveAvatarAssetId(pending.nextAssetId);
+      pendingAvatarSwapRef.current = null;
+    } else if (state === "failed") {
+      // Keep the previous Blob URL alive until the new Avatar succeeds.
+      URL.revokeObjectURL(pending.url);
+      blobUrlRef.current = pending.previousUrl?.startsWith("blob:") ? pending.previousUrl : null;
+      setActiveAvatarAssetId(pending.previousAssetId);
+      setVrmUrl(pending.previousUrl);
+      pendingAvatarSwapRef.current = null;
+      setInteractionNotice("新 Avatar 加载失败，已恢复之前的 Avatar。" + (error ? " " + error : ""));
+    }
   }, []);
 
   const handleWearableStatus = useCallback(
@@ -2532,9 +2558,15 @@ export function ViewerRuntime({
       }
       if (!blob.size) throw new Error("默认 Avatar 文件为空。");
       const nextUrl = URL.createObjectURL(blob);
-      if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
-      blobUrlRef.current = nextUrl;
-      setActiveAvatarAssetId(assetId);
+      // Stage the candidate. Do not revoke or replace the currently committed Blob URL
+      // until VrmAvatar confirms the new model loaded successfully.
+      if (pendingAvatarSwapRef.current) URL.revokeObjectURL(pendingAvatarSwapRef.current.url);
+      pendingAvatarSwapRef.current = {
+        url: nextUrl,
+        previousUrl: vrmUrl,
+        previousAssetId: activeAvatarAssetId,
+        nextAssetId: assetId,
+      };
       showroomStore.setActiveRig("sl-bento");
       setVrmUrl(nextUrl);
       setVrmMeta(null);
@@ -2544,10 +2576,14 @@ export function ViewerRuntime({
       setInteractionNotice(`已加载平台默认 Avatar：${label}`);
       return true;
     } catch (error) {
+      if (pendingAvatarSwapRef.current) {
+        URL.revokeObjectURL(pendingAvatarSwapRef.current.url);
+        pendingAvatarSwapRef.current = null;
+      }
       setInteractionNotice(error instanceof Error ? `加载 Avatar 失败：${error.message}` : "加载 Avatar 失败。");
       return false;
     }
-  }, []);
+  }, [vrmUrl, activeAvatarAssetId]);
 
   const handleApplyWelcomePackAsset = useCallback(async (assetId: string, label: string, metadata: Record<string, unknown>) => {
     const raw = metadata.welcomePack;
