@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getCurrentAppLanguage, t } from "../../i18n";
 import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
 import {
+  DT_FAVORITE_ID,
+  encodeFavoriteObjectDrag,
+  encodeUnifiedDecorDrag,
+} from "../ui/inventoryDropPayload";
+import {
   createInventoryFolder,
   downloadUnifiedInventoryAsset,
   listInventoryFolders,
@@ -366,21 +371,22 @@ export function UnifiedInventoryTreePanel({
 
   const handleItemDragStart = (event: React.DragEvent, item: FirestormInventoryItem) => {
     if (item.cloudItem && item.cloudItem.assetType === "inrealm-decor" && item.cloudItem.assetUrl) {
-      const payload = JSON.stringify({
+      const encoded = encodeUnifiedDecorDrag({
         id: item.cloudItem.id,
         name: item.cloudItem.name,
         assetUrl: item.cloudItem.assetUrl,
         fileName: item.cloudItem.fileName || `${item.cloudItem.name}.glb`,
       });
-      event.dataTransfer.setData("application/x-inrealm-unified-decor", payload);
-      event.dataTransfer.setData("text/plain", `inrealm-decor:${payload}`);
+      event.dataTransfer.setData(encoded.mime, encoded.payload);
+      event.dataTransfer.setData("text/plain", encoded.plain);
       event.dataTransfer.effectAllowed = "copy";
       return;
     }
     if (item.favoriteItem?.category === "object") {
-      const payload = JSON.stringify(item.favoriteItem);
-      event.dataTransfer.setData("application/x-inrealm-favorite-object", payload);
-      event.dataTransfer.setData("text/plain", `inrealm-favorite-object:${payload}`);
+      const encoded = encodeFavoriteObjectDrag(item.favoriteItem);
+      event.dataTransfer.setData(DT_FAVORITE_ID, encoded.favoriteId);
+      event.dataTransfer.setData(encoded.mime, encoded.payload);
+      event.dataTransfer.setData("text/plain", encoded.plain);
       event.dataTransfer.effectAllowed = "copy";
     }
   };

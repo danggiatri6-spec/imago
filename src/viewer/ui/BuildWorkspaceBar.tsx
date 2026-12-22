@@ -92,6 +92,7 @@ export const BuildWorkspaceBar: React.FC<BuildWorkspaceBarProps> = ({
     <div
       role="region"
       aria-label="PC 统一创作工作区"
+      data-imago-window="build-workspace"
       style={{
         position: "fixed",
         top: 86,
@@ -108,8 +109,12 @@ export const BuildWorkspaceBar: React.FC<BuildWorkspaceBarProps> = ({
     >
       {/* Main Unified Workspace Bar */}
       <div
+        data-imago-window-header
+        title="拖动标题栏可移动工作区窗口"
         style={{
           pointerEvents: "auto",
+          position: "static",
+          borderBottom: "none",
           display: "flex",
           alignItems: "center",
           flexWrap: "wrap",

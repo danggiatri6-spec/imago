@@ -707,9 +707,9 @@ export function ObjectEditPanel({
         </div>
       )}
 
-      <aside className="avatar-panel" style={SL_PANEL_BG} aria-label={t("Second Life 物件編輯選單")}>
+      <aside className="avatar-panel" data-imago-window="object-edit" style={SL_PANEL_BG} aria-label={t("Second Life 物件編輯選單")}>
         {/* Top Window Bar: 5 SL Primary Tools + Environment + Close */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, marginBottom: 6 }}>
+        <div data-imago-window-header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, margin: "-8px -10px 6px", padding: "8px 10px 6px", background: "rgba(32, 35, 41, 0.98)", borderBottom: "1px solid rgba(148, 163, 184, 0.22)" }}>
           <div style={{ display: "flex", gap: 3 }} role="toolbar" aria-label={t("SL Primary Tools")}>
             {(
               [

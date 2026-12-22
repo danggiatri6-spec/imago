@@ -229,9 +229,14 @@ export function AvatarStudioCaptureOverlay(props: AvatarStudioCaptureOverlayProp
   return (
     <div className="avatar-studio-overlay" role="region" aria-label="外观" style={{ position: "fixed", inset: 0, zIndex: 42, pointerEvents: "none" }}>
       <button type="button" onClick={props.onClose} onPointerDown={(event) => event.stopPropagation()} style={{ position: "fixed", top: "calc(12px + env(safe-area-inset-top, 0px))", left: 12, pointerEvents: "auto", padding: "8px 14px", borderRadius: 999, border: "1px solid rgba(255,255,255,.22)", background: "rgba(15,23,42,.92)", color: "#f8fafc", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>← 返回</button>
-      <section aria-label="Skin 与 Shape 编辑器" style={{ position: "fixed", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: "min(920px,calc(100vw - 28px))", maxHeight: "min(86vh,900px)", overflowY: "auto", padding: 20, borderRadius: 16, border: "1px solid rgba(255,255,255,.16)", background: "rgba(8,15,30,.96)", color: "#f8fafc", pointerEvents: "auto", boxShadow: "0 24px 80px rgba(0,0,0,.45)" }}>
-        <h2 style={{ margin: "0 0 4px", fontSize: 20 }}>Skin / Shape</h2>
-        <p style={{ margin: "0 0 16px", color: "#94a3b8", fontSize: 12 }}>上传原始贴图与创建 Skin 是两个独立步骤。贴图可以重复用于不同 Skin。</p>
+      <section data-imago-window="avatar-studio" aria-label="Skin 与 Shape 编辑器" style={{ position: "fixed", left: "50%", top: "50%", transform: "translate(-50%,-50%)", width: "min(920px,calc(100vw - 28px))", maxHeight: "min(86vh,900px)", overflowY: "auto", padding: 20, borderRadius: 16, border: "1px solid rgba(255,255,255,.16)", background: "rgba(8,15,30,.96)", color: "#f8fafc", pointerEvents: "auto", boxShadow: "0 24px 80px rgba(0,0,0,.45)" }}>
+        <div data-imago-window-header style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, margin: "-20px -20px 16px", padding: "16px 20px 10px", background: "rgba(8, 15, 30, 0.98)", borderBottom: "1px solid rgba(255,255,255,0.14)" }}>
+          <div>
+            <h2 style={{ margin: "0 0 4px", fontSize: 20 }}>Skin / Shape</h2>
+            <p style={{ margin: 0, color: "#94a3b8", fontSize: 12 }}>上传原始贴图与创建 Skin 是两个独立步骤。贴图可以重复用于不同 Skin。</p>
+          </div>
+          <button type="button" onClick={props.onClose} aria-label="关闭 Skin / Shape 编辑器" style={{ width: 28, height: 28, borderRadius: 7, border: "1px solid rgba(255,255,255,.22)", background: "rgba(255,255,255,.08)", color: "#f8fafc", fontSize: 16, lineHeight: 1, flexShrink: 0 }}>×</button>
+        </div>
 
         <div style={{ ...panelStyle, marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

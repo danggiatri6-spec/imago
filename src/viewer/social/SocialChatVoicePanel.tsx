@@ -537,6 +537,7 @@ export function SocialChatVoicePanel({
   return (
     <aside
       className={pureChatMode ? "pure-chat-screen" : "avatar-panel"}
+      data-imago-window={pureChatMode ? undefined : "social-chat"}
       aria-label="聊天面板"
       style={pureChatMode ? undefined : { width: 440, minWidth: 320, maxWidth: "min(94vw, 700px)", resize: "horizontal", overflow: "auto", display: "flex", flexDirection: "column", gap: 8 }}
     >

@@ -735,6 +735,7 @@ export function TerrainStudioModal({
     >
       {/* Top Bar (48px) */}
       <header
+        data-imago-window-header
         style={{
           height: 50,
           flexShrink: 0,
@@ -794,6 +795,9 @@ export function TerrainStudioModal({
           </button>
           <button type="button" className="primary" style={{ fontSize: 12, padding: "6px 14px" }} onClick={handleSaveAndClose}>
             应用地形并保存
+          </button>
+          <button type="button" className="filter" style={{ fontSize: 16, padding: "2px 8px", lineHeight: 1 }} onClick={onClose} aria-label="关闭 Terrain Studio">
+            ×
           </button>
         </div>
       </header>

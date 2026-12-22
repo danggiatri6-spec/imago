@@ -1484,8 +1484,8 @@ export function CameraCapturePanel({
   }
 
   return (
-    <aside className="avatar-panel" aria-label={t("Photo, Live Photo, Video Capture & One-Click Share")}>
-      <div className="avatar-panel-header">
+    <aside className="avatar-panel" data-imago-window="camera-capture" aria-label={t("Photo, Live Photo, Video Capture & One-Click Share")}>
+      <div className="avatar-panel-header" data-imago-window-header>
         <strong>📸 拍照 · 视频 · 直播</strong>
         <button type="button" className="filter" onClick={onClose} aria-label={t("Close capture panel")}>
           ×

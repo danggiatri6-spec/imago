@@ -168,13 +168,13 @@ export function RegionEstatePanel({ open, onClose }: RegionEstatePanelProps) {
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Region and Estate 管理" style={{ position: "fixed", inset: 0, zIndex: "var(--z-modal)" as unknown as number, background: "rgba(0,0,0,0.76)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
-      <section style={{ width: "min(760px, 96vw)", maxHeight: "92vh", overflowY: "auto", background: "#171c24", border: "1px solid #596579", borderRadius: 8, padding: 14, color: "#e5e7eb", boxShadow: "0 20px 60px rgba(0,0,0,.65)" }}>
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
+      <section data-imago-window="region-estate" style={{ width: "min(760px, 96vw)", maxHeight: "92vh", overflowY: "auto", background: "#171c24", border: "1px solid #596579", borderRadius: 8, padding: 14, color: "#e5e7eb", boxShadow: "0 20px 60px rgba(0,0,0,.65)" }}>
+        <header data-imago-window-header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, margin: "-14px -14px 10px", padding: "12px 14px 10px", background: "rgba(23, 28, 36, 0.98)", borderBottom: "1px solid rgba(148,163,184,0.22)" }}>
           <div>
             <strong style={{ color: "#fbbf24", fontSize: 15 }}>Region & Estate 管理</strong>
             <div style={{ fontSize: 10, color: "#94a3b8", marginTop: 3 }}>服务端持久化配置 · 需要 Creator 所有权或 Admin 权限</div>
           </div>
-          <button type="button" style={panelButton} onClick={onClose}>关闭</button>
+          <button type="button" style={{ ...panelButton, fontSize: 16, padding: "2px 8px", lineHeight: 1 }} onClick={onClose} aria-label="关闭 Region & Estate 管理">×</button>
         </header>
 
         <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 11, marginBottom: 10 }}>

@@ -745,6 +745,7 @@ export function SlDesktopShell({
       {statsBarOpen && (
         <aside
           className="sl-floater sl-stats-floater"
+          data-imago-window="sl-stats"
           style={{ top: topStackOffset + 42 }}
           aria-label={t("Firestorm Statistics Bar")}
         >
@@ -796,6 +797,7 @@ export function SlDesktopShell({
       {aboutLandOpen && (
         <aside
           className="sl-floater sl-about-land"
+          data-imago-window="sl-about-land"
           style={{ top: topStackOffset + 10 }}
           aria-label={t("About Land")}
         >
@@ -866,7 +868,7 @@ export function SlDesktopShell({
 
       {/* Authentic Firestorm Quick Preferences Panel (floater_quickprefs.xml) */}
       {quickPrefsOpen && (
-        <aside className="sl-floater sl-quickprefs" aria-label={t("Imago Quick Preferences")}>
+        <aside className="sl-floater sl-quickprefs" data-imago-window="sl-quickprefs" aria-label={t("Imago Quick Preferences")}>
           <div className="sl-floater-header">
             <span>{t("🔥 Quick Preferences")}</span>
             <button type="button" onClick={() => showroomStore.setQuickPrefsOpen(false)}>
@@ -1048,7 +1050,7 @@ export function SlDesktopShell({
 
       {/* Right-Side Creator Texture/Applier HUD Attachment Slot */}
       {activeCreatorHud && (
-        <aside className="sl-floater sl-creator-hud" aria-label={t("Creator Texture HUD")}>
+        <aside className="sl-floater sl-creator-hud" data-imago-window="sl-creator-hud" aria-label={t("Creator Texture HUD")}>
           <div className="sl-floater-header">
             <span>HUD · {activeCreatorHud.title}</span>
             <button type="button" onClick={() => showroomStore.setActiveCreatorHud(null)}>
