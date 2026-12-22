@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { SlWearableSkin, SlSkinTextureIds } from "./slWearableSkin";
 import { classifySlSkinVisualParameters, getSlSkinVisualParamDefinitions } from "./slSkinVisualParamRegistry";
 import { getCurrentAppLanguage, t } from "../../i18n";
-import type { SlSkinUvBlendMode, SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
+import { moveSlSkinUvOverlayLayer, type SlSkinUvBlendMode, type SlSkinUvOverlayLayer } from "./slSkinUvOverlay";
 
 function localizeFirestormLabel(label: string): string {
   if (getCurrentAppLanguage() === "en") {
@@ -1437,6 +1437,12 @@ export function SlSkinEditorPanel() {
     commitSkin({ ...skin, uvOverlays });
   };
 
+  const moveOverlayLayer = (zone: SkinZoneId, assetId: string, offset: -1 | 1) => {
+    const uvOverlays = { ...(skin.uvOverlays ?? {}) };
+    uvOverlays[zone] = moveSlSkinUvOverlayLayer(uvOverlays[zone] ?? [], assetId, offset);
+    commitSkin({ ...skin, uvOverlays });
+  };
+
   const removeOverlayLayer = (zone: SkinZoneId, assetId: string) => {
     const uvOverlays = { ...(skin.uvOverlays ?? {}) };
     uvOverlays[zone] = (uvOverlays[zone] ?? []).filter((item) => item.assetId !== assetId);
@@ -1773,6 +1779,8 @@ export function SlSkinEditorPanel() {
                     <div style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 700 }}>Layer {index + 1}</div>
                     <div title={layer.assetId} style={{ fontSize: 9, color: "#94a3b8", overflow: "hidden", textOverflow: "ellipsis" }}>{layer.assetId}</div>
                   </div>
+                  <button type="button" disabled={index === 0} style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 6px", opacity: index === 0 ? 0.4 : 1 }} onClick={() => moveOverlayLayer(activeZone, layer.assetId, -1)} title="上移图层">↑</button>
+                  <button type="button" disabled={index === (skin.uvOverlays?.[activeZone] ?? []).length - 1} style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 6px", opacity: index === (skin.uvOverlays?.[activeZone] ?? []).length - 1 ? 0.4 : 1 }} onClick={() => moveOverlayLayer(activeZone, layer.assetId, 1)} title="下移图层">↓</button>
                   <button type="button" style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 7px", color: "#fca5a5" }} onClick={() => removeOverlayLayer(activeZone, layer.assetId)}>删除</button>
                 </div>
                 <label style={{ display: "grid", gridTemplateColumns: "58px 1fr 34px", alignItems: "center", gap: 6, fontSize: 10, color: "#cbd5e1" }}>
