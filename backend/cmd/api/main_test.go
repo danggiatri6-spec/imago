@@ -78,6 +78,11 @@ func TestParseTrustedProxyCIDRs(t *testing.T) {
 	if _, err := parseTrustedProxyCIDRs("not-a-cidr"); err == nil {
 		t.Fatal("expected invalid CIDR to fail startup parsing")
 	}
+	for _, unrestricted := range []string{"0.0.0.0/0", "::/0"} {
+		if _, err := parseTrustedProxyCIDRs(unrestricted); err == nil {
+			t.Errorf("expected unrestricted proxy range %q to be rejected", unrestricted)
+		}
+	}
 }
 
 func TestCORSMiddlewareRejectsUnlistedOrigin(t *testing.T) {
