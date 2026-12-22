@@ -960,7 +960,7 @@ export function UnifiedInventoryTreePanel({
                       riggedWearableAssetIds: equippedRiggedWearableAssetIds,
                       shapeParams: loadSavedSlShape(),
                       skinParams: loadSavedSlSkin().params,
-                      skinTextureAssetIds: loadSavedSlSkin().textureAssetIds,
+                      skinTextureAssetIds: loadSavedSlSkin().textureAssetIds,\n                      skinWearableSnapshot: loadSavedSlSkin().nativeWearable,
                       thumbnailDataUrl: captureOutfitThumbnail(),
                     };
                     void saveCloudOutfit(draft).then((saved) => {
