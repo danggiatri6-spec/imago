@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
+import { Html, Line } from "@react-three/drei";
 import * as THREE from "three";
 import { snapSketchPoint, type SketchPoint2, type SketchSnapKind } from "./sketchModelingCore";
 
@@ -230,14 +230,11 @@ export function SketchDrawingLayer({
     const visiblePoints = polygonCursor && polygonPoints.length > 0
       ? [...polygonPoints, polygonCursor]
       : polygonPoints;
-    const vertices = visiblePoints.map(point => new THREE.Vector3(point.x, planeY + 0.035, point.z));
-    const lineGeometry = new THREE.BufferGeometry().setFromPoints(vertices);
+    const linePoints = visiblePoints.map(point => [point.x, planeY + 0.035, point.z] as [number, number, number]);
     return (
       <group>
         {visiblePoints.length > 1 && (
-          <line geometry={lineGeometry}>
-            <lineBasicMaterial color="#38bdf8" depthTest={false} />
-          </line>
+          <Line points={linePoints} color="#38bdf8" lineWidth={1} depthTest={false} />
         )}
         {polygonPoints.map((point, index) => (
           <mesh key={index} position={[point.x, planeY + 0.04, point.z]}>
