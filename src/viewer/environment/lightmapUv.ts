@@ -343,6 +343,187 @@ export function bakeDirectionalLightmap(
   return texture;
 }
 
+
+export interface AsyncDirectionalLightBakeOptions extends DirectionalLightBakeOptions {
+  /** Abort the bake before or between scanline batches. */
+  signal?: AbortSignal;
+  /** Number of triangle scanlines processed before yielding to the browser. */
+  rowsPerYield?: number;
+  /** Completed triangle scanlines and total triangle scanlines. */
+  onProgress?: (completed: number, total: number) => void;
+}
+
+function throwIfBakeAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    const error = new Error("Lightmap baking was cancelled.");
+    error.name = "AbortError";
+    throw error;
+  }
+}
+
+function createLightmapDataTexture(pixels: Uint8Array, resolution: number, meshName: string): THREE.DataTexture {
+  const texture = new THREE.DataTexture(pixels, resolution, resolution, THREE.RGBAFormat, THREE.UnsignedByteType);
+  texture.colorSpace = THREE.LinearSRGBColorSpace;
+  // Rasterization stores v=1 in the first (top) row; match that UV orientation.
+  texture.flipY = true;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  texture.name = `BakedLightmap_${meshName || "Mesh"}`;
+  return texture;
+}
+
+/**
+ * Cooperative CPU lightmap baker. Work is split into scanline batches so the
+ * browser can paint and process input between batches. Cancellation never
+ * returns a partially baked texture.
+ */
+export async function bakeDirectionalLightmapAsync(
+  mesh: THREE.Mesh,
+  occluders: THREE.Object3D[] = [],
+  options: AsyncDirectionalLightBakeOptions = {},
+): Promise<THREE.DataTexture> {
+  throwIfBakeAborted(options.signal);
+  const geometry = mesh.geometry;
+  const position = geometry.getAttribute("position");
+  const uv2 = geometry.getAttribute("uv1") ?? geometry.getAttribute("uv2");
+  if (!position || !uv2 || position.count !== uv2.count || position.count % 3 !== 0) {
+    throw new Error("Lightmap baking requires de-indexed triangle geometry with matching uv1/uv2.");
+  }
+  if (!validateTriangleLightmapUVs(geometry)) {
+    throw new Error("Lightmap baking requires valid uv2 coordinates.");
+  }
+  const resolution = Math.floor(options.resolution ?? 256);
+  if (!Number.isFinite(resolution) || resolution < 16 || resolution > 2048) {
+    throw new Error("Lightmap resolution must be between 16 and 2048 pixels.");
+  }
+  const rowsPerYield = Math.floor(options.rowsPerYield ?? 4);
+  if (!Number.isFinite(rowsPerYield) || rowsPerYield < 1 || rowsPerYield > 128) {
+    throw new Error("Lightmap rowsPerYield must be between 1 and 128.");
+  }
+  const ambient = THREE.MathUtils.clamp(options.ambientIntensity ?? 0.22, 0, 1);
+  const bias = Math.max(0.0001, options.shadowBias ?? 0.015);
+  const sources = (options.lights ?? [{ direction: [-0.35, 0.82, 0.44] as [number, number, number], color: "#fff3dc", intensity: 1 }])
+    .map((light) => {
+      const direction = new THREE.Vector3(...light.direction);
+      if (!Number.isFinite(direction.lengthSq()) || direction.lengthSq() < 1e-10) {
+        throw new Error("Directional light direction must be a finite non-zero vector.");
+      }
+      return {
+        direction: direction.normalize(),
+        color: new THREE.Color(light.color ?? "#ffffff"),
+        intensity: THREE.MathUtils.clamp(light.intensity ?? 1, 0, 8),
+      };
+    });
+
+  const triangleCount = position.count / 3;
+  const bounds: Array<{ minX: number; maxX: number; minY: number; maxY: number; denom: number }> = [];
+  let totalRows = 0;
+  for (let triangle = 0; triangle < triangleCount; triangle += 1) {
+    const offset = triangle * 3;
+    const ax = uv2.getX(offset), ay = uv2.getY(offset);
+    const bx = uv2.getX(offset + 1), by = uv2.getY(offset + 1);
+    const cx = uv2.getX(offset + 2), cy = uv2.getY(offset + 2);
+    const denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx) * resolution));
+    const maxX = Math.min(resolution - 1, Math.ceil(Math.max(ax, bx, cx) * resolution));
+    const minY = Math.max(0, Math.floor((1 - Math.max(ay, by, cy)) * resolution));
+    const maxY = Math.min(resolution - 1, Math.ceil((1 - Math.min(ay, by, cy)) * resolution));
+    bounds.push({ minX, maxX, minY, maxY, denom });
+    if (Math.abs(denom) >= 1e-10 && maxY >= minY && maxX >= minX) totalRows += maxY - minY + 1;
+  }
+
+  const pixels = new Uint8Array(resolution * resolution * 4);
+  const raycaster = new THREE.Raycaster();
+  const shadowObjects = occluders.filter((object) => object !== mesh && object.visible);
+  const worldPosition = new THREE.Vector3();
+  const worldNormal = new THREE.Vector3();
+  const normalMatrix = new THREE.Matrix3();
+  mesh.updateWorldMatrix(true, false);
+  normalMatrix.getNormalMatrix(mesh.matrixWorld);
+  const localPositions = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const worldPositions = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const localNormals = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const uvPoints: Array<[number, number]> = [[0, 0], [0, 0], [0, 0]];
+  const vertexNormals = geometry.getAttribute("normal");
+  let completedRows = 0;
+  let rowsSinceYield = 0;
+
+  for (let triangle = 0; triangle < triangleCount; triangle += 1) {
+    throwIfBakeAborted(options.signal);
+    const offset = triangle * 3;
+    for (let corner = 0; corner < 3; corner += 1) {
+      const index = offset + corner;
+      localPositions[corner]!.fromBufferAttribute(position, index);
+      worldPositions[corner]!.copy(localPositions[corner]!).applyMatrix4(mesh.matrixWorld);
+      uvPoints[corner] = [uv2.getX(index), uv2.getY(index)];
+      if (vertexNormals) localNormals[corner]!.fromBufferAttribute(vertexNormals, index);
+    }
+    const [a, b, c] = uvPoints;
+    const { minX, maxX, minY, maxY, denom } = bounds[triangle]!;
+    if (Math.abs(denom) < 1e-10 || maxY < minY || maxX < minX) continue;
+
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        const u = (x + 0.5) / resolution;
+        const v = 1 - (y + 0.5) / resolution;
+        const wa = ((b![1] - c![1]) * (u - c![0]) + (c![0] - b![0]) * (v - c![1])) / denom;
+        const wb = ((c![1] - a![1]) * (u - c![0]) + (a![0] - c![0]) * (v - c![1])) / denom;
+        const wc = 1 - wa - wb;
+        if (wa < -1e-5 || wb < -1e-5 || wc < -1e-5) continue;
+
+        worldPosition.copy(worldPositions[0]!).multiplyScalar(wa)
+          .addScaledVector(worldPositions[1]!, wb).addScaledVector(worldPositions[2]!, wc);
+        if (vertexNormals) {
+          worldNormal.copy(localNormals[0]!).multiplyScalar(wa)
+            .addScaledVector(localNormals[1]!, wb).addScaledVector(localNormals[2]!, wc)
+            .applyMatrix3(normalMatrix).normalize();
+        } else {
+          worldNormal.subVectors(worldPositions[1]!, worldPositions[0]!)
+            .cross(new THREE.Vector3().subVectors(worldPositions[2]!, worldPositions[0]!)).normalize();
+        }
+
+        let red = ambient, green = ambient, blue = ambient;
+        for (const light of sources) {
+          const lambert = Math.max(0, worldNormal.dot(light.direction));
+          if (lambert <= 0) continue;
+          let visible = true;
+          if (shadowObjects.length) {
+            raycaster.set(worldPosition.clone().addScaledVector(light.direction, bias), light.direction);
+            raycaster.near = 0;
+            raycaster.far = Infinity;
+            visible = !raycaster.intersectObjects(shadowObjects, true).some((hit) => hit.distance > bias * 0.25);
+          }
+          if (visible) {
+            const amount = lambert * light.intensity;
+            red += light.color.r * amount;
+            green += light.color.g * amount;
+            blue += light.color.b * amount;
+          }
+        }
+        const pixelOffset = (y * resolution + x) * 4;
+        pixels[pixelOffset] = Math.round(THREE.MathUtils.clamp(red, 0, 1) * 255);
+        pixels[pixelOffset + 1] = Math.round(THREE.MathUtils.clamp(green, 0, 1) * 255);
+        pixels[pixelOffset + 2] = Math.round(THREE.MathUtils.clamp(blue, 0, 1) * 255);
+        pixels[pixelOffset + 3] = 255;
+      }
+      completedRows += 1;
+      rowsSinceYield += 1;
+      if (rowsSinceYield >= rowsPerYield) {
+        options.onProgress?.(completedRows, totalRows);
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        throwIfBakeAborted(options.signal);
+        rowsSinceYield = 0;
+      }
+    }
+  }
+
+  throwIfBakeAborted(options.signal);
+  options.onProgress?.(totalRows, totalRows);
+  return createLightmapDataTexture(pixels, resolution, mesh.name);
+}
+
 /** Assigns a baked texture to every material slot on a mesh. */
 export function applyBakedLightmap(mesh: THREE.Mesh, texture: THREE.Texture, intensity = 1): void {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
