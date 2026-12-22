@@ -1255,6 +1255,13 @@ function AdminConsoleInner() {
                     {accounts.map((acc) => {
                       const remote = serverUsers.find((u) => u.id === acc.userId);
                       const isRemoteAdmin = remote?.accountRole === "admin";
+                      const isRemoteSuperAdmin = Boolean(remote?.isSuperAdmin);
+                      const actorIsSuperAdmin = serverUsers.some(
+                        (u) =>
+                          (u.id === adminUser?.userId ||
+                            (u.email && adminUser?.email && u.email.toLowerCase() === adminUser.email.toLowerCase())) &&
+                          u.isSuperAdmin,
+                      );
                       return (
                       <div
                         key={acc.userId}
@@ -1272,40 +1279,76 @@ function AdminConsoleInner() {
                       >
                         <div>
                           <strong style={{ color: "#f8fafc" }}>{acc.displayName}</strong>
+                          {isRemoteSuperAdmin && (
+                            <span
+                              style={{
+                                marginLeft: 6,
+                                fontSize: 10,
+                                padding: "1px 6px",
+                                borderRadius: 999,
+                                background: "rgba(250,204,21,0.18)",
+                                color: "#fde047",
+                                border: "1px solid rgba(250,204,21,0.4)",
+                              }}
+                            >
+                              超级管理员
+                            </span>
+                          )}
                           <span style={{ marginLeft: 8, fontSize: 12, color: "#94a3b8" }}>
                             {acc.handle} {acc.email ? `· ${acc.email}` : ""}
-                            {remote ? ` · ${remote.accountRole} / ${remote.effectiveRole} / ${remote.accountStatus}` : ""}
+                            {remote
+                              ? ` · ${isRemoteSuperAdmin ? "super_admin" : remote.accountRole} / ${remote.effectiveRole} / ${remote.accountStatus}`
+                              : ""}
                           </span>
                         </div>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           {!API_CONFIGURED ? (
                             <span style={{ fontSize: 11, color: "#94a3b8" }}>本地演示（只读）</span>
-                          ) : isRemoteAdmin ? (
-                            <span style={{ fontSize: 11, color: "#94a3b8" }}>管理员账号仅由后端 bootstrap 管理</span>
+                          ) : isRemoteSuperAdmin ? (
+                            <span style={{ fontSize: 11, color: "#fde047" }}>超级管理员受保护</span>
+                          ) : isRemoteAdmin && !actorIsSuperAdmin ? (
+                            <span style={{ fontSize: 11, color: "#94a3b8" }}>仅超级管理员可修改管理员账号</span>
                           ) : (
                             <>
-                              {(["creator", "member"] as const).map((r) => {
-                                const active = r === "creator" ? acc.role === "creator" : acc.role === "member";
+                              {(["creator", "player"] as const).map((remoteRole) => {
+                                const active = remote?.accountRole === remoteRole;
                                 return (
                                   <button
-                                    key={r}
+                                    key={remoteRole}
                                     type="button"
                                     className={active ? "filter active" : "filter"}
                                     style={{ fontSize: 11, padding: "4px 8px" }}
                                     onClick={() => {
-                                      const remoteRole = r === "creator" ? "creator" : "player";
                                       void updateAdminUser(acc.userId, { role: remoteRole })
                                         .then(() => refreshAll())
-                                        .then(() => setNotice(`已将「${acc.displayName}」的角色更新为 ${r}`))
+                                        .then(() => setNotice(`已将「${acc.displayName}」的角色更新为 ${remoteRole}`))
                                         .catch((error: unknown) =>
                                           setNotice(`❌ 角色更新失败：${error instanceof Error ? error.message : "未知错误"}`),
                                         );
                                     }}
                                   >
-                                    {r === "creator" ? "✨ 创作者" : "🧭 探索者"}
+                                    {remoteRole === "creator" ? "✨ 创作者" : "🎮 玩家"}
                                   </button>
                                 );
                               })}
+                              {actorIsSuperAdmin && (
+                                <button
+                                  type="button"
+                                  className={isRemoteAdmin ? "filter active" : "filter"}
+                                  style={{ fontSize: 11, padding: "4px 8px" }}
+                                  onClick={() => {
+                                    const nextRole = isRemoteAdmin ? "player" : "admin";
+                                    void updateAdminUser(acc.userId, { role: nextRole })
+                                      .then(() => refreshAll())
+                                      .then(() => setNotice(`已将「${acc.displayName}」的角色更新为 ${nextRole}`))
+                                      .catch((error: unknown) =>
+                                        setNotice(`❌ 角色更新失败：${error instanceof Error ? error.message : "未知错误"}`),
+                                      );
+                                  }}
+                                >
+                                  {isRemoteAdmin ? "撤销 Admin" : "🛡️ 设为 Admin"}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="filter"
