@@ -58,7 +58,12 @@ function aliasesFor(id: CanonicalBoneId): string[] {
   ].map(normalizeBoneName);
 }
 
-function isSlBentoBoneName(name: string): boolean {\n  const normalized = normalizeBoneName(name).replace(/^avatar/, "");\n  return SL_SKELETON_BONES.some((bone) => [bone.name, ...bone.aliases].some((alias) => normalizeBoneName(alias).replace(/^avatar/, "") === normalized));\n}\n\nfunction canonicalForBone(name: string): CanonicalBoneId | null {
+function isSlBentoBoneName(name: string): boolean {
+  const normalized = normalizeBoneName(name).replace(/^avatar/, "");
+  return SL_SKELETON_BONES.some((bone) => [bone.name, ...bone.aliases].some((alias) => normalizeBoneName(alias).replace(/^avatar/, "") === normalized));
+}
+
+function canonicalForBone(name: string): CanonicalBoneId | null {
   const normalized = normalizeBoneName(name);
   for (const id of CANONICAL_IDS) {
     if (aliasesFor(id).includes(normalized)) return id;
