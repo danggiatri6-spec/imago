@@ -643,6 +643,7 @@ export function ViewerRuntime({
   const streamAudioRef = useRef<HTMLAudioElement | null>(null);
   const [localMapOpen, setLocalMapOpen] = useState(false);
   const showroomRole = useShowroomSelector((s) => s.role);
+  const creatorModeActive = useShowroomSelector((s) => s.creatorModeActive);
   const showroomPerms = useShowroomSelector((s) => s.permissions);
   const ruthMaxVariant = useShowroomSelector((s) => s.ruthMaxVariant);
   const miniMapOpen = useShowroomSelector((s) => s.miniMapOpen);
