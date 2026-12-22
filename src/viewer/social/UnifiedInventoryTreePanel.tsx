@@ -46,6 +46,7 @@ export interface UnifiedInventoryTreePanelProps {
   activeOutfitTheme?: OutfitThemeId;
   equippedAccessories?: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  equippedRiggedWearableAssetIds?: string[];
   onApplyBody?: (item: FavoriteBodyItem) => void;
   onApplyClothing?: (item: FavoriteClothingItem) => void;
   onRezObject?: (item: FavoriteObjectItem) => void;
@@ -955,6 +956,7 @@ export function UnifiedInventoryTreePanel({
                       outfitTheme: activeOutfitTheme,
                       accessories: equippedAccessories,
                       makehumanIds: equippedMakehumanIds,
+                      riggedWearableAssetIds: equippedRiggedWearableAssetIds,
                       thumbnailDataUrl: captureOutfitThumbnail(),
                     };
                     void saveCloudOutfit(draft).then((saved) => {
