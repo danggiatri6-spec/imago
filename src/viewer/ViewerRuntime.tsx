@@ -2855,7 +2855,7 @@ export function ViewerRuntime({
     if (meshes.some((mesh) => (mesh as THREE.SkinnedMesh).isSkinnedMesh)) {
       throw new Error("当前版本不对骨骼变形网格烘焙，避免把动态姿势固化到静态光照。");
     }
-    const meshNames = meshes.map((mesh, index) => mesh.name.trim() || `Mesh_${index + 1}`);
+    if (meshes.some((mesh) => !mesh.name.trim())) {\n      throw new Error("模型存在未命名子网格，请先在建模软件中命名后再烘焙。");\n    }\n    const meshNames = meshes.map((mesh) => mesh.name.trim());
     if (new Set(meshNames).size !== meshNames.length) {
       throw new Error("模型含有重名子网格，无法安全保存各自的烘焙贴图；请先在建模软件中重命名。");
     }
