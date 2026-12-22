@@ -1179,12 +1179,12 @@ export function VrmAvatar({
       };
       assignZone(
         { ...(slots.pbr?.head ?? {}), albedoUrl: slots.pbr?.head?.albedoUrl ?? slots.headDataUrl },
-        /head|face|neck|skin_head/,
+        /head|face|neck/,
         style.headColorHex,
       );
       assignZone(
         { ...(slots.pbr?.upper ?? {}), albedoUrl: slots.pbr?.upper?.albedoUrl ?? slots.upperDataUrl },
-        /upper|torso|chest|arm|hand|body|skin/,
+        /upper|torso|chest|arm|hand|body/,
         style.bodyColorHex,
       );
       assignZone(
