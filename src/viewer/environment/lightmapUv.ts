@@ -217,6 +217,8 @@ export function bakeDirectionalLightmap(
 
   const texture = new THREE.DataTexture(pixels, resolution, resolution, THREE.RGBAFormat, THREE.UnsignedByteType);
   texture.colorSpace = THREE.LinearSRGBColorSpace;
+  // Rasterization stores v=1 in the first (top) row; match that UV orientation.
+  texture.flipY = true;
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
