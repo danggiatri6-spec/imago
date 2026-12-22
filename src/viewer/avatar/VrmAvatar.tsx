@@ -1287,6 +1287,38 @@ export function VrmAvatar({
         /lower|pelvis|hip|leg|foot|feet/,
         style.bodyColorHex,
       );
+
+      // Localized material accents are applied only when the avatar asset exposes
+      // separately named lip/eye/cheek/nail materials. This is not a substitute
+      // for SLUV/BoM texture baking; generic face/body materials are never painted.
+      const params = slots.params;
+      const unit = (value: number | undefined) => Math.max(0, Math.min(100, value ?? 0)) / 100;
+      const applyNamedAccent = (match: RegExp, color: THREE.Color, strength: number, roughness?: number) => {
+        if (strength <= 0) return;
+        targetRoot.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((material) => {
+            const std = material as THREE.MeshStandardMaterial;
+            const name = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
+            if (!std?.color || !match.test(name)) return;
+            std.color.lerp(color, Math.min(1, strength));
+            if (typeof roughness === "number") std.roughness = Math.max(0.04, Math.min(1, roughness));
+            std.needsUpdate = true;
+          });
+        });
+      };
+      const lipstickColor = new THREE.Color().setHSL(0.94 - unit(params.lipstickColor) * 0.94, 0.72, 0.43);
+      applyNamedAccent(/lip|mouth/, lipstickColor, unit(params.lipstick) * Math.max(0.15, unit(params.lipPinkness)), 0.72 - unit(params.lipgloss) * 0.58);
+      const blushColor = new THREE.Color().setHSL(0.98 - unit(params.blushColor) * 0.9, 0.62, 0.58);
+      applyNamedAccent(/cheek|blush/, blushColor, unit(params.blush) * unit(params.blushOpacity));
+      const eyeShadowColor = new THREE.Color().setHSL(0, 0, 0.12 + unit(params.innerShadowColor) * 0.38);
+      applyNamedAccent(/eyeshadow|eye_shadow|eyelid/, eyeShadowColor, Math.max(unit(params.innerShadow), unit(params.outerShadow)) * Math.max(unit(params.innerShadowOpacity), unit(params.outerShadowOpacity)));
+      const eyelinerColor = new THREE.Color().setHSL(0.28 * (1 - unit(params.eyelinerColor)), 0.18, 0.08 + unit(params.eyelinerColor) * 0.08);
+      applyNamedAccent(/eyeliner|eye_line/, eyelinerColor, unit(params.eyeliner));
+      const nailColor = new THREE.Color().setHSL(0.94 - unit(params.nailPolishColor) * 0.94, 0.72, 0.42);
+      applyNamedAccent(/nail|fingernail|toenail/, nailColor, unit(params.nailPolish), 0.28);
     };
 
     applyShape(loadSavedSlShape());
