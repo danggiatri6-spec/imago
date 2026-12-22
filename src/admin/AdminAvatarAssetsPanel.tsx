@@ -8,7 +8,7 @@ interface AvatarAsset {
 }
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").replace(/\/+$/, "");
 const TYPES: Array<{value:AssetType;label:string;accept:string}> = [
-  {value:"avatar",label:"完整 Avatar",accept:".vrm,.glb"},
+  {value:"avatar",label:"完整 Avatar",accept:".vrm"},
   {value:"shape",label:"Shape",accept:".glb,.obj,.dae"},
   {value:"skin",label:"Skin（.imskin）",accept:".imskin"},
   {value:"clothing",label:"Clothing",accept:".glb,.vrm"},
