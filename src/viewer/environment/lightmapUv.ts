@@ -28,6 +28,63 @@ type FaceRecord = {
 
 const POSITION_EPSILON = 1e-5;
 
+function isVisibleInHierarchy(object: THREE.Object3D): boolean {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    if (!current.visible) return false;
+    current = current.parent;
+  }
+  return true;
+}
+
+function isAvatarOrPeerHierarchy(object: THREE.Object3D): boolean {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    if (current.userData.isAvatar === true || current.name === "RemotePeersLayer") return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function isSkinnedOrMorphed(mesh: THREE.Mesh): boolean {
+  return Boolean((mesh as THREE.Mesh & { isSkinnedMesh?: boolean }).isSkinnedMesh)
+    || (mesh.morphTargetInfluences?.length ?? 0) > 0;
+}
+
+/**
+ * Raycaster treats a mesh as one collider, so every slot must be opaque or
+ * transparent faces in a mixed-material mesh would incorrectly block light.
+ */
+function hasOpaqueMaterialSlots(mesh: THREE.Mesh): boolean {
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  if (materials.length === 0) return false;
+  return materials.every((material) => {
+    if (!material) return false;
+    const candidate = material as THREE.Material & {
+      transmission?: number;
+      alphaTest?: number;
+      alphaMap?: THREE.Texture | null;
+      wireframe?: boolean;
+    };
+    return candidate.visible
+      && !candidate.transparent
+      && candidate.opacity >= 0.99
+      && (candidate.alphaTest ?? 0) <= 0
+      && !candidate.alphaMap
+      && !(candidate.clippingPlanes?.length)
+      && !candidate.wireframe
+      && !(typeof candidate.transmission === "number" && candidate.transmission > 0);
+  });
+}
+
+/** Static, visible, non-avatar, fully opaque geometry that can block light reliably. */
+function isStaticOpaqueCaster(mesh: THREE.Mesh): boolean {
+  if (isSkinnedOrMorphed(mesh)) return false;
+  if (!isVisibleInHierarchy(mesh)) return false;
+  if (isAvatarOrPeerHierarchy(mesh)) return false;
+  return hasOpaqueMaterialSlots(mesh);
+}
+
 /**
  * Keeps conservative candidates that can cast reliable opaque hard shadows.
  * Runtime-driven avatar/peer hierarchies, skinned or morphed meshes, non-shadow
@@ -38,38 +95,59 @@ export function filterLightmapOccluders(objects: THREE.Object3D[]): THREE.Object
   return objects.filter((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || !mesh.visible || !mesh.castShadow) return false;
-    if ((mesh as THREE.Mesh & { isSkinnedMesh?: boolean }).isSkinnedMesh || (mesh.morphTargetInfluences?.length ?? 0) > 0) return false;
-
-    let ancestor: THREE.Object3D | null = mesh;
-    while (ancestor) {
-      if (!ancestor.visible || ancestor.userData.isAvatar === true || ancestor.name === "RemotePeersLayer") {
-        return false;
-      }
-      ancestor = ancestor.parent;
-    }
-
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    if (materials.length === 0) return false;
-    // Raycaster treats a mesh as one collider; every slot must be opaque or
-    // transparent faces in a mixed-material mesh would incorrectly block light.
-    return materials.every((material) => {
-      if (!material) return false;
-      const candidate = material as THREE.Material & {
-        transmission?: number;
-        alphaTest?: number;
-        alphaMap?: THREE.Texture | null;
-        wireframe?: boolean;
-      };
-      return candidate.visible
-        && !candidate.transparent
-        && candidate.opacity >= 0.99
-        && (candidate.alphaTest ?? 0) <= 0
-        && !candidate.alphaMap
-        && !(candidate.clippingPlanes?.length)
-        && !candidate.wireframe
-        && !(typeof candidate.transmission === "number" && candidate.transmission > 0);
-    });
+    return isStaticOpaqueCaster(mesh);
   });
+}
+
+function collectOccluderMaterials(objects: THREE.Object3D[]): THREE.Material[] {
+  const materials: THREE.Material[] = [];
+  for (const object of objects) {
+    object.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const slots = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of slots) {
+        if (material && !materials.includes(material)) materials.push(material);
+      }
+    });
+  }
+  return materials;
+}
+
+/**
+ * Raycasts occluders as double-sided colliders. THREE.Mesh.raycast honours each
+ * material's `side`, so single-sided walls would otherwise let light leak
+ * through their back faces. Sides are flipped only for this synchronous
+ * intersection and restored before returning, so no rendered frame observes it.
+ */
+function intersectOccluders(
+  raycaster: THREE.Raycaster,
+  objects: THREE.Object3D[],
+  materials: THREE.Material[],
+): THREE.Intersection[] {
+  const restore: Array<{ material: THREE.Material; side: THREE.Side }> = [];
+  for (const material of materials) {
+    if (material.side === THREE.DoubleSide) continue;
+    restore.push({ material, side: material.side });
+    material.side = THREE.DoubleSide;
+  }
+  try {
+    return raycaster.intersectObjects(objects, true);
+  } finally {
+    for (const entry of restore) entry.material.side = entry.side;
+  }
+}
+
+/**
+ * Builds the collider list for one bake. The baked mesh itself is included when
+ * self-shadowing is enabled so concave single meshes shadow their own folds;
+ * the ray origin is already biased along the light direction, so coplanar faces
+ * of the baked triangle are not re-hit.
+ */
+function buildShadowObjects(mesh: THREE.Mesh, occluders: THREE.Object3D[], selfShadow: boolean): THREE.Object3D[] {
+  const shadowObjects = occluders.filter((object) => object !== mesh && object.visible);
+  if (selfShadow && isStaticOpaqueCaster(mesh)) shadowObjects.push(mesh);
+  return shadowObjects;
 }
 
 function positionKey(point: THREE.Vector3): string {
@@ -251,6 +329,12 @@ export interface DirectionalLightBakeSource {
   direction: [number, number, number];
   color?: string;
   intensity?: number;
+  /**
+   * Mirrors THREE.DirectionalLight.castShadow. When false the light still
+   * contributes direct lighting but no occlusion rays are cast, so the bake
+   * matches a realtime light that does not project shadows.
+   */
+  castShadow?: boolean;
 }
 
 export interface DirectionalLightBakeOptions {
@@ -258,6 +342,12 @@ export interface DirectionalLightBakeOptions {
   ambientIntensity?: number;
   lights?: DirectionalLightBakeSource[];
   shadowBias?: number;
+  /**
+   * Let the baked mesh occlude itself so concave single meshes shadow their own
+   * folds. Defaults to true; disable to keep the previous "other objects only"
+   * behaviour.
+   */
+  selfShadow?: boolean;
 }
 
 /**
@@ -296,11 +386,13 @@ export function bakeDirectionalLightmap(
         direction: direction.normalize(),
         color: new THREE.Color(light.color ?? "#ffffff"),
         intensity: THREE.MathUtils.clamp(light.intensity ?? 1, 0, 8),
+        castShadow: light.castShadow !== false,
       };
     });
   const pixels = new Uint8Array(resolution * resolution * 4);
   const raycaster = new THREE.Raycaster();
-  const shadowObjects = occluders.filter((object) => object !== mesh);
+  const shadowObjects = buildShadowObjects(mesh, occluders, options.selfShadow !== false);
+  const occluderMaterials = collectOccluderMaterials(shadowObjects);
   const worldPosition = new THREE.Vector3();
   const worldNormal = new THREE.Vector3();
   const normalMatrix = new THREE.Matrix3();
@@ -353,11 +445,11 @@ export function bakeDirectionalLightmap(
           const lambert = Math.max(0, worldNormal.dot(light.direction));
           if (lambert <= 0) continue;
           let visible = true;
-          if (shadowObjects.length) {
+          if (light.castShadow && shadowObjects.length) {
             raycaster.set(worldPosition.clone().addScaledVector(light.direction, bias), light.direction);
             raycaster.near = 0;
             raycaster.far = Infinity;
-            visible = !raycaster.intersectObjects(shadowObjects, true).some((hit) => hit.distance > bias * 0.25);
+            visible = !intersectOccluders(raycaster, shadowObjects, occluderMaterials).some((hit) => hit.distance > bias * 0.25);
           }
           if (visible) {
             const amount = lambert * light.intensity;
@@ -458,6 +550,7 @@ export async function bakeDirectionalLightmapAsync(
         direction: direction.normalize(),
         color: new THREE.Color(light.color ?? "#ffffff"),
         intensity: THREE.MathUtils.clamp(light.intensity ?? 1, 0, 8),
+        castShadow: light.castShadow !== false,
       };
     });
 
@@ -478,7 +571,8 @@ export async function bakeDirectionalLightmapAsync(
 
   const pixels = new Uint8Array(resolution * resolution * 4);
   const raycaster = new THREE.Raycaster();
-  const shadowObjects = occluders.filter((object) => object !== mesh && object.visible);
+  const shadowObjects = buildShadowObjects(mesh, occluders, options.selfShadow !== false);
+  const occluderMaterials = collectOccluderMaterials(shadowObjects);
   const worldPosition = new THREE.Vector3();
   const worldNormal = new THREE.Vector3();
   const normalMatrix = new THREE.Matrix3();
@@ -535,11 +629,11 @@ export async function bakeDirectionalLightmapAsync(
           const lambert = Math.max(0, worldNormal.dot(light.direction));
           if (lambert <= 0) continue;
           let visible = true;
-          if (shadowObjects.length) {
+          if (light.castShadow && shadowObjects.length) {
             raycaster.set(worldPosition.clone().addScaledVector(light.direction, bias), light.direction);
             raycaster.near = 0;
             raycaster.far = Infinity;
-            visible = !raycaster.intersectObjects(shadowObjects, true).some((hit) => hit.distance > bias * 0.25);
+            visible = !intersectOccluders(raycaster, shadowObjects, occluderMaterials).some((hit) => hit.distance > bias * 0.25);
           }
           if (visible) {
             const amount = lambert * light.intensity;

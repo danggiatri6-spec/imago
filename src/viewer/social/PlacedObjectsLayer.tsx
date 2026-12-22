@@ -492,6 +492,8 @@ function ObjectMeshBody({
         }
         const originalGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry | undefined;
         if (originalGeometry) mesh.geometry = originalGeometry;
+        const originalReceiveShadow = mesh.userData.__origReceiveShadow as boolean | undefined;
+        if (typeof originalReceiveShadow === "boolean") mesh.receiveShadow = originalReceiveShadow;
       });
     };
 
@@ -520,6 +522,10 @@ function ObjectMeshBody({
       }
       const origMats = mesh.userData.__origMaterials as THREE.Material[];
       if (!mesh.userData.__origGeometry) mesh.userData.__origGeometry = mesh.geometry;
+      if (mesh.userData.__origReceiveShadow === undefined) mesh.userData.__origReceiveShadow = mesh.receiveShadow;
+      // A baked lightmap already encodes occlusion, so realtime shadow maps would
+      // darken the same texels a second time.
+      mesh.receiveShadow = !merged.bakedLightmapDataUrl;
       const sourceGeometry = mesh.userData.__origGeometry as THREE.BufferGeometry;
       const fallbackMapping = layers.mappingType ?? item.mappingType ?? "default";
       const hasPlanarFace = Object.values(item.selectedFaceMaterials ?? {}).some((face) => face.mappingType === "planar");

@@ -276,4 +276,90 @@ describe("directional lightmap baking", () => {
     material.dispose();
   });
 
+  it("lets a concave mesh shadow its own folds and restores material sides", () => {
+    // Floor (normal +Z) plus a wall at x = 0.5 whose front face points away from
+    // the floor region it shadows, so only double-sided occlusion blocks light.
+    const positions = [
+      0, 0, 0, 2, 0, 0, 2, 2, 0,
+      0, 0, 0, 2, 2, 0, 0, 2, 0,
+      0.5, 0, 0, 0.5, 2, 1, 0.5, 2, 0,
+      0.5, 0, 0, 0.5, 0, 1, 0.5, 2, 1,
+    ];
+    const source = new THREE.BufferGeometry();
+    source.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    const { geometry } = generateNonOverlappingTriangleLightmapUVs(source);
+    source.dispose();
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(geometry, material);
+    const options = {
+      resolution: 32,
+      ambientIntensity: 0.2,
+      lights: [{ direction: [-1, 0, 1] as [number, number, number], color: "#ffffff", intensity: 1 }],
+    };
+
+    const selfShadowed = bakeDirectionalLightmap(mesh, [], options);
+    expect(countAmbientOnlyTexels(selfShadowed)).toBeGreaterThan(0);
+
+    const unshadowed = bakeDirectionalLightmap(mesh, [], { ...options, selfShadow: false });
+    expect(countAmbientOnlyTexels(unshadowed)).toBe(0);
+
+    expect(material.side).toBe(THREE.FrontSide);
+    selfShadowed.dispose();
+    unshadowed.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
+  it("keeps lights without realtime shadows unshadowed and raycasts occluders double-sided", () => {
+    const source = new THREE.PlaneGeometry(2, 2);
+    const { geometry } = generateNonOverlappingTriangleLightmapUVs(source);
+    source.dispose();
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(geometry, material);
+
+    // PlaneGeometry faces +Z, so a ray travelling +Z from the target hits its back face.
+    const occluderMaterial = new THREE.MeshStandardMaterial({ side: THREE.FrontSide });
+    const occluder = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), occluderMaterial);
+    occluder.castShadow = true;
+    occluder.position.set(0, 0, 1);
+    occluder.updateMatrixWorld(true);
+
+    const shadowed = bakeDirectionalLightmap(mesh, [occluder], {
+      resolution: 32,
+      ambientIntensity: 0.2,
+      lights: [{ direction: [0, 0, 1], color: "#ffffff", intensity: 1, castShadow: true }],
+    });
+    expect(countAmbientOnlyTexels(shadowed)).toBeGreaterThan(0);
+
+    const unshadowed = bakeDirectionalLightmap(mesh, [occluder], {
+      resolution: 32,
+      ambientIntensity: 0.2,
+      lights: [{ direction: [0, 0, 1], color: "#ffffff", intensity: 1, castShadow: false }],
+    });
+    expect(countAmbientOnlyTexels(unshadowed)).toBe(0);
+
+    expect(occluderMaterial.side).toBe(THREE.FrontSide);
+    expect(material.side).toBe(THREE.FrontSide);
+    shadowed.dispose();
+    unshadowed.dispose();
+    occluder.geometry.dispose();
+    occluderMaterial.dispose();
+    geometry.dispose();
+    material.dispose();
+  });
+
 });
+
+/**
+ * Counts rasterized texels that received ambient light only. Untouched atlas
+ * gutter texels stay at 0, so an ambient-only value of 51 (ambientIntensity 0.2)
+ * identifies covered-but-shadowed texels.
+ */
+function countAmbientOnlyTexels(texture: THREE.DataTexture): number {
+  const data = texture.image.data as Uint8Array;
+  let count = 0;
+  for (let index = 0; index < data.length; index += 4) {
+    if (data[index] === 51 && data[index + 1] === 51 && data[index + 2] === 51) count += 1;
+  }
+  return count;
+}

@@ -2883,10 +2883,17 @@ export function ViewerRuntime({
     });
     const occluders = filterLightmapOccluders(sceneMeshes);
     const bakedParts: Record<string, Partial<NonNullable<PlacedWorldObject["materialLayers"]>>> = {};
-    const directionalLights: Array<{ direction: [number, number, number]; color: string; intensity: number }> = [];
+    const directionalLights: Array<{ direction: [number, number, number]; color: string; intensity: number; castShadow: boolean }> = [];
     scene.traverse((object) => {
       const light = object as THREE.DirectionalLight;
-      if (!light.isDirectionalLight || !light.visible) return;
+      if (!light.isDirectionalLight) return;
+      // A light hidden by any ancestor is invisible to the realtime renderer, so
+      // it must not contribute to the bake either.
+      let ancestor: THREE.Object3D | null = light;
+      while (ancestor) {
+        if (!ancestor.visible) return;
+        ancestor = ancestor.parent;
+      }
       const lightPosition = light.getWorldPosition(new THREE.Vector3());
       const targetPosition = light.target.getWorldPosition(new THREE.Vector3());
       const direction = lightPosition.sub(targetPosition);
@@ -2895,6 +2902,8 @@ export function ViewerRuntime({
         direction: [direction.x, direction.y, direction.z],
         color: `#${light.color.getHexString()}`,
         intensity: light.intensity,
+        // Lights that do not project realtime shadows stay unshadowed in the bake.
+        castShadow: light.castShadow === true,
       });
     });
 
@@ -2912,7 +2921,7 @@ export function ViewerRuntime({
         let texture: THREE.DataTexture | null = null;
         mesh.geometry = unwrapped.geometry;
         try {
-          texture = await bakeDirectionalLightmapAsync(mesh, occluders.filter((object) => object !== mesh), {
+          texture = await bakeDirectionalLightmapAsync(mesh, occluders, {
             resolution: 128,
             ambientIntensity: 0.22,
             lights: directionalLights.length > 0 ? directionalLights : undefined,
