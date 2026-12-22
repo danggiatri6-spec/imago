@@ -676,6 +676,45 @@ export function applyResolvedSlSkinTextureAssets(
   return next;
 }
 
+/** Add or replace a transparent full-zone UV atlas layer for one Skin texture zone. */
+export function applySlSkinUvOverlay(
+  zone: SkinZoneId,
+  layer: SlSkinUvOverlayLayer,
+  persist = true,
+): SlSkinSlots {
+  if (!layer.assetId.trim() || !layer.url.trim()) throw new Error("Skin UV overlay requires a stable asset ID and a resolved image URL.");
+  const current = loadSavedSlSkin();
+  const uvOverlays = { ...(current.uvOverlays ?? {}) };
+  const layers = [...(uvOverlays[zone] ?? [])];
+  const existing = layers.findIndex((item) => item.assetId === layer.assetId);
+  if (existing >= 0) layers[existing] = { ...layer };
+  else layers.push({ ...layer });
+  uvOverlays[zone] = layers;
+  const next: SlSkinSlots = { ...current, uvOverlays };
+  if (typeof window !== "undefined") {
+    if (persist) {
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+/** Remove one overlay by its stable catalog asset ID. */
+export function removeSlSkinUvOverlay(zone: SkinZoneId, assetId: string, persist = true): SlSkinSlots {
+  const current = loadSavedSlSkin();
+  const uvOverlays = { ...(current.uvOverlays ?? {}) };
+  uvOverlays[zone] = (uvOverlays[zone] ?? []).filter((layer) => layer.assetId !== assetId);
+  const next: SlSkinSlots = { ...current, uvOverlays };
+  if (typeof window !== "undefined") {
+    if (persist) {
+      try { window.localStorage.setItem(SL_SKIN_STORAGE_KEY, JSON.stringify(next)); } catch { /* live session still updates */ }
+    }
+    window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
+  }
+  return next;
+}
+
 /** Apply one catalog texture to a selected SL skin zone using the native Skin editor pipeline. */
 export function applyPlatformSlSkinTexture(zone: SkinZoneId, dataUrl: string, assetId?: string, persist = true): SlSkinSlots {
   const current = loadSavedSlSkin();
