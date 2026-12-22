@@ -206,9 +206,11 @@ export function pushPullProfile(
   const contour = points.map((point) => new THREE.Vector2(point.x, point.z));
   const capTriangles = THREE.ShapeUtils.triangulateShape(contour, []);
   for (const triangle of capTriangles) {
-    // Bottom faces point down; top faces point up.
-    indices.push(triangle[0]!, triangle[1]!, triangle[2]!);
-    indices.push(triangle[2]! + count, triangle[1]! + count, triangle[0]! + count);
+    // X/Z profile winding maps to -Y in world space.
+    const bottom = [triangle[0]!, triangle[1]!, triangle[2]!];
+    const top = [triangle[2]! + count, triangle[1]! + count, triangle[0]! + count];
+    if (height > 0) indices.push(...bottom, ...top);
+    else indices.push(bottom[2]!, bottom[1]!, bottom[0]!, top[2]!, top[1]!, top[0]!);
   }
   for (let i = 0; i < count; i += 1) {
     const next = (i + 1) % count;
@@ -216,15 +218,19 @@ export function pushPullProfile(
     const b = next;
     const c = next + count;
     const d = i + count;
-    indices.push(a, d, b, b, d, c);
+    if (height > 0) indices.push(a, d, b, b, d, c);
+    else indices.push(a, b, d, b, c, d);
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  return geometry;
+  // Duplicate vertices per triangle so cap/side boundaries retain crisp architectural edges.
+  const flatGeometry = geometry.toNonIndexed();
+  geometry.dispose();
+  flatGeometry.computeVertexNormals();
+  flatGeometry.computeBoundingBox();
+  flatGeometry.computeBoundingSphere();
+  return flatGeometry;
 }
