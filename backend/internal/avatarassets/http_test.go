@@ -65,3 +65,25 @@ func TestCanPublishAvatarAsset(t *testing.T) {
 		}
 	}
 }
+
+func TestParseOutfitManifestAssetRefs(t *testing.T) {
+	validAvatar := "11111111-1111-4111-8111-111111111111"
+	validClothing := "22222222-2222-4222-8222-222222222222"
+	refs, err := parseOutfitManifestAssetRefs([]byte(`{"avatarAssetId":"`+validAvatar+`","riggedWearableAssetIds":["`+validClothing+`","`+validClothing+`"]}`))
+	if err != nil {
+		t.Fatalf("expected valid references: %v", err)
+	}
+	if refs.AvatarAssetID != validAvatar {
+		t.Fatalf("avatar asset id = %q", refs.AvatarAssetID)
+	}
+	if len(refs.RiggedWearableAssetIDs) != 1 || refs.RiggedWearableAssetIDs[0] != validClothing {
+		t.Fatalf("expected deduplicated clothing IDs, got %#v", refs.RiggedWearableAssetIDs)
+	}
+
+	if _, err := parseOutfitManifestAssetRefs([]byte(`{"avatarAssetId":"not-a-uuid"}`)); err == nil {
+		t.Fatal("expected malformed avatar asset reference to be rejected")
+	}
+	if _, err := parseOutfitManifestAssetRefs([]byte(`{"riggedWearableAssetIds":["not-a-uuid"]}`)); err == nil {
+		t.Fatal("expected malformed clothing asset reference to be rejected")
+	}
+}
