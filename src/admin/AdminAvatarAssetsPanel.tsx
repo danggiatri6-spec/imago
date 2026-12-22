@@ -34,6 +34,7 @@ export function AdminAvatarAssetsPanel({onNotice}:{onNotice:(message:string)=>vo
   useEffect(()=>{void refresh();},[refresh]);
   const upload=async()=>{
     if(!file||!name.trim()){setError("请填写资产名称并选择文件。");return;}
+    if(type==="clothing"&&(!rigReport||rigReport.match==="not-rigged")){setError("Rigged Clothing 必须包含 SkinnedMesh、骨架和蒙皮权重；请重新选择已绑定骨骼的 GLB/VRM。");return;}
     setBusy(true);setError("");
     try{
       JSON.parse(compatibility);JSON.parse(metadata);
