@@ -33,6 +33,7 @@ type Handler struct {
 	DB *pgxpool.Pool
 	cleanupMu sync.Mutex
 	lastCleanup time.Time
+	streamSlots chan struct{}
 }
 
 type peer struct {
@@ -77,6 +78,8 @@ type chatInput struct {
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	// Bound open SSE connections per API process; edge-level per-IP limits are still required.
+	h.streamSlots = make(chan struct{}, 256)
 	mux.HandleFunc("GET /api/v1/rooms/{room}/stream", h.stream)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/sync", h.sync)
 	mux.HandleFunc("POST /api/v1/rooms/{room}/messages", h.postMessage)
@@ -127,9 +130,18 @@ func (h *Handler) cleanupExpiredRows(ctx context.Context) {
 
 	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_peers WHERE last_seen_at < now()-interval '2 minutes'`)
 	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_messages WHERE created_at < now()-interval '7 days'`)
+	_, _ = h.DB.Exec(ctx, `DELETE FROM imago_room_chat_rate_limits WHERE last_sent_at < now()-interval '7 days'`)
 }
 
 func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
+	select {
+	case h.streamSlots <- struct{}{}:
+		defer func() { <-h.streamSlots }()
+	default:
+		w.Header().Set("Retry-After", "5")
+		writeError(w, http.StatusServiceUnavailable, "room stream capacity reached")
+		return
+	}
 	room, ok := roomName(w, r)
 	if !ok { return }
 	flusher, ok := w.(http.Flusher)
