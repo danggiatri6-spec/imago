@@ -116,3 +116,22 @@ export function matchChatReaction(text: string): ChatReaction | null {
     cooldownMs: selected.cooldownMs,
   };
 }
+
+
+/**
+ * Resolve the avatar's current animation layer. Locomotion and sitting always
+ * win; an explicitly chosen manual gesture wins over a chat one-shot reaction.
+ * Returning the chat gesture only while otherwise idle lets VrmAvatar's
+ * existing BVH loader play it and naturally return to the prior idle state.
+ */
+export function resolveAvatarGesture(
+  sitting: boolean,
+  locomotion: AvatarGesturePreset,
+  manual: AvatarGesturePreset,
+  chat: AvatarGesturePreset | null | undefined,
+): AvatarGesturePreset {
+  if (sitting) return "sit";
+  if (locomotion !== "idle") return locomotion;
+  if (manual !== "idle") return manual;
+  return chat ?? "idle";
+}
