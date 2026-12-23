@@ -123,6 +123,9 @@ function buildPropGeometry(vertices: Float32Array, indices: Uint32Array, info: P
   const buckets = new Map<number, number[]>();
   for (let i = 0; i < prop.iCount; i += 3) {
     const tri = [0, 1, 2].map((n) => indices[prop.iOff + i + n]);
+    if (tri.some((index) => !Number.isInteger(index) || index < 0 || index >= prop.vCount)) {
+      throw new Error("Tidewater prop index is outside its local vertex range: " + propName);
+    }
     const layer = Math.max(0, Math.floor(layerByVertex[tri[0]]));
     const bucket = buckets.get(layer) ?? [];
     bucket.push(...tri);
