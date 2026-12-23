@@ -146,6 +146,7 @@ function makePier(): THREE.Group {
 
 function makeFishingBoat(): THREE.Group {
   const g = new THREE.Group();
+  g.name = "TidewaterOceanBoat";
   const hullMat = new THREE.MeshStandardMaterial({ color: "#e8e1cb", roughness: 0.48, metalness: 0.08 });
   const blue = new THREE.MeshStandardMaterial({ color: "#285d70", roughness: 0.65 });
   const hull = new THREE.Mesh(new THREE.CapsuleGeometry(1.2, 6.2, 4, 10), hullMat);
@@ -230,7 +231,6 @@ export interface TidewaterSceneLayerProps {
 /** A native Three.js adaptation of Tidewater's tropical fishing-island setting for Imago avatars. */
 export function TidewaterSceneLayer({ reducedMotion = false }: TidewaterSceneLayerProps) {
   const rootRef = useRef<THREE.Group>(null);
-  const boatRef = useRef<THREE.Group | null>(null);
   const world = useMemo(() => buildWorld(), []);
   useEffect(() => () => {
     world.traverse((object) => {
