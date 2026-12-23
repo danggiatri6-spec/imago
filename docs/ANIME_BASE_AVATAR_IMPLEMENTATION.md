@@ -119,3 +119,10 @@ The face preset now restores only the facial feature transforms it owns (eyes, i
 
 CI status: no GitHub Actions run was associated with the latest push commit when checked. The tests have been authored but have **not** been executed in this session.
 
+
+
+## Face-feature support diagnostics
+
+The viewer now exports `getRuthMaxAnimeBeautySupport(rig)`. It reports the independently named face parts available to the non-destructive Anime Beauty preset and the missing feature keys. The preset deliberately does not guess at combined or unnamed face meshes: an unrecognized head mesh is left untouched rather than being scaled as though it were an isolated eye, nose, or mouth.
+
+A unit test covers the built-in Maxine prototype (11/11 named parts) and an empty feature rig (0/11). This verifies the diagnostic contract only; it does **not** establish that the upstream RuthAndRoth Maxine DAE/GLB contains those independently named parts. The upstream binary asset still needs a Blender audit, and tests/build have not been run in this environment.
