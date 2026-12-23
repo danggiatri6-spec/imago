@@ -77,6 +77,31 @@ export interface VrmAvatarProps {
 }
 
 
+type SlSkinZone = "head" | "upper" | "lower";
+
+function classifySlSkinZone(meshName: string, materialName: string, materialCount: number): SlSkinZone | null {
+  const classifyName = (raw: string): SlSkinZone | null => {
+    const name = raw.toLowerCase().replace(/[\\s_.:-]+/g, "");
+    if (!name || /(eye|iris|lash|brow|hair|teeth|tooth|tongue|mouth|nail|cloth|shirt|pant|short|skirt|dress|shoe|boot|jacket|outfit|alpha)/.test(name)) {
+      return null;
+    }
+    if (/(head|face|neck|skinhead)/.test(name)) return "head";
+    if (/(upper|torso|chest|shoulder|arm|hand|skinupper)/.test(name)) return "upper";
+    if (/(lower|pelvis|hip|thigh|leg|foot|feet|skinlower)/.test(name)) return "lower";
+    return null;
+  };
+
+  // Material names are the most precise signal on meshes with multiple material groups.
+  const byMaterial = classifyName(materialName);
+  if (byMaterial) return byMaterial;
+
+  // Only use the mesh name as a fallback when it has one material. A generic
+  // "body" mesh with several material groups must not receive one zone's map
+  // across every group.
+  if (materialCount === 1) return classifyName(meshName);
+  return null;
+}
+
 function disposeObject3D(obj: THREE.Object3D) {
   obj.traverse((child) => {
     const mesh = child as THREE.Mesh;
@@ -1009,19 +1034,66 @@ export function VrmAvatar({
 
     const texLoader = new THREE.TextureLoader();
     const loadMap = (url: string | null | undefined, isSrgb: boolean): THREE.Texture | null => {
-      if (!url) return null;
+      // The procedural fallback has primitive sphere/capsule UVs, not the legacy
+      // Second Life avatar UV layout. Never project SL skin atlases onto it.
+      if (!url || rig.source === "builtin-bento") return null;
       const tex = texLoader.load(url);
       tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      tex.flipY = false;
+      // TextureLoader handles uploaded PNG/JPEG/WebP images (top-left origin).
+      // GLTF's internal textures are separate and retain GLTFLoader's own settings.
+      tex.flipY = true;
+      tex.channel = 0;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
       return tex;
     };
     const applySkin = (slots: SlSkinSlots) => {
       const style = computeSlSkinVisualStyle(slots.params);
       const targetRoot = rig.root;
 
+      // Keep the original material state so changing/clearing a skin never leaves
+      // a previous zone's texture stuck on the avatar.
+      const restoreBaseMaterial = (std: THREE.MeshStandardMaterial) => {
+        const base = std.userData.__imagoSkinBase as {
+          map: THREE.Texture | null;
+          normalMap: THREE.Texture | null;
+          roughnessMap: THREE.Texture | null;
+          metalnessMap: THREE.Texture | null;
+          aoMap: THREE.Texture | null;
+          color: THREE.Color;
+        } | undefined;
+        if (!base) {
+          std.userData.__imagoSkinBase = {
+            map: std.map,
+            normalMap: std.normalMap,
+            roughnessMap: std.roughnessMap,
+            metalnessMap: std.metalnessMap,
+            aoMap: std.aoMap,
+            color: std.color.clone(),
+          };
+          return;
+        }
+        std.map = base.map;
+        std.normalMap = base.normalMap;
+        std.roughnessMap = base.roughnessMap;
+        std.metalnessMap = base.metalnessMap;
+        std.aoMap = base.aoMap;
+        std.color.copy(base.color);
+      };
+
+      targetRoot.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((mat) => {
+          if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+          restoreBaseMaterial(mat);
+        });
+      });
+
       const assignZone = (
+        zone: SlSkinZone,
         zoneMaps: { albedoUrl?: string | null; normalUrl?: string | null; roughnessUrl?: string | null; metallicUrl?: string | null; aoUrl?: string | null },
-        match: RegExp,
         zoneColorHex: string,
       ) => {
         const albedo = loadMap(zoneMaps.albedoUrl, true);
@@ -1029,49 +1101,68 @@ export function VrmAvatar({
         const rough = loadMap(zoneMaps.roughnessUrl, false);
         const metal = loadMap(zoneMaps.metallicUrl, false);
         const ao = loadMap(zoneMaps.aoUrl, false);
-        if (!albedo && !normal && !rough && !metal && !ao && !slots.params) return;
 
         targetRoot.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (!mesh.isMesh) return;
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           mats.forEach((mat) => {
-            const std = mat as THREE.MeshStandardMaterial;
-            const lname = `${mesh.name} ${std?.name ?? ""}`.toLowerCase();
-            if (!match.test(lname) || !std) return;
+            if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+            const materialCount = mats.length;
+            const resolvedZone = classifySlSkinZone(mesh.name, mat.name, materialCount);
+            if (resolvedZone !== zone) return;
+
             if (albedo) {
-              std.map = albedo;
-              // Uploaded skin textures already carry their own color; avoid double tinting.
-              if (std.color && typeof std.color.set === "function") std.color.set("#ffffff");
-            } else if (std.color && typeof std.color.set === "function") {
-              // Apply Firestorm Skin Color / Face Detail tint directly onto skin material
-              std.color.set(zoneColorHex);
+              mat.map = albedo;
+              // Uploaded skin maps already contain their intended color.
+              mat.color.set("#ffffff");
+            } else {
+              mat.color.set(zoneColorHex);
             }
-            if (normal) std.normalMap = normal;
-            if (rough) std.roughnessMap = rough;
-            if (metal) std.metalnessMap = metal;
-            if (ao) std.aoMap = ao;
-            if ("roughness" in std) std.roughness = style.roughness;
-            if ("metalness" in std) std.metalness = style.metalness;
-            std.needsUpdate = true;
+            if (normal) mat.normalMap = normal;
+            if (rough) mat.roughnessMap = rough;
+            if (metal) mat.metalnessMap = metal;
+            if (ao) mat.aoMap = ao;
+            mat.roughness = style.roughness;
+            mat.metalness = style.metalness;
+            mat.needsUpdate = true;
           });
         });
       };
+
       assignZone(
+        "head",
         { ...(slots.pbr?.head ?? {}), albedoUrl: slots.pbr?.head?.albedoUrl ?? slots.headDataUrl },
-        /head|face|neck|skin_head/,
         style.headColorHex,
       );
       assignZone(
+        "upper",
         { ...(slots.pbr?.upper ?? {}), albedoUrl: slots.pbr?.upper?.albedoUrl ?? slots.upperDataUrl },
-        /upper|torso|chest|arm|hand|body|skin/,
         style.bodyColorHex,
       );
       assignZone(
+        "lower",
         { ...(slots.pbr?.lower ?? {}), albedoUrl: slots.pbr?.lower?.albedoUrl ?? slots.lowerDataUrl },
-        /lower|pelvis|hip|leg|foot|feet/,
         style.bodyColorHex,
       );
+
+      // Expose a small diagnostic record for the avatar inspector / browser console.
+      const mappedMaterials: Record<SlSkinZone, string[]> = { head: [], upper: [], lower: [] };
+      targetRoot.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((mat) => {
+          if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+          const zone = classifySlSkinZone(mesh.name, mat.name, mats.length);
+          if (zone) mappedMaterials[zone].push(`${mesh.name}/${mat.name}`);
+        });
+      });
+      targetRoot.userData.slSkinMapping = {
+        source: rig.source,
+        legacySlUvTexturesSupported: rig.source !== "builtin-bento",
+        mappedMaterials,
+      };
     };
 
     applyShape(loadSavedSlShape());
