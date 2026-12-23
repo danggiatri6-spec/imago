@@ -438,6 +438,34 @@ export function createDefaultFavorites(): FavoriteItem[] {
       objectKind: "photo-arch",
       accentHex: "#6ee7b7",
     },
+    ...([
+      { key: "_template", name: "OpenHouse 合成样板房", subtitle: "MIT · 两层合成住宅 · 无外部纹理", accentHex: "#a5b4fc" },
+      { key: "stanford", name: "Stanford 住宅", subtitle: "OpenHouse 3D · 13695 Stanford Drive, Carmel IN", accentHex: "#93c5fd" },
+      { key: "webster", name: "Webster 住宅", subtitle: "OpenHouse 3D · 1836 Webster Street, Palo Alto", accentHex: "#fcd34d" },
+      { key: "walsh", name: "Walsh 现代别墅", subtitle: "OpenHouse 3D · 349 Walsh Rd, Atherton", accentHex: "#fdba74" },
+      { key: "alpine", name: "Alpine 庄园", subtitle: "OpenHouse 3D · 805 North Alpine Drive, Beverly Hills", accentHex: "#86efac" },
+    ] as const).map((house): FavoriteObjectItem => ({
+      id: `fav-obj-openhouse-${house.key}`,
+      category: "object",
+      name: house.name,
+      subtitle: house.subtitle,
+      objectKind: "custom-glb",
+      accentHex: house.accentHex,
+      storedObject: {
+        instanceId: "",
+        favoriteId: `fav-obj-openhouse-${house.key}`,
+        name: house.name,
+        objectKind: "custom-glb",
+        accentHex: house.accentHex,
+        x: 0,
+        y: 0,
+        z: 0,
+        rotationY: 0,
+        glbUrl: `https://pub-d206d40b16f64e52b0b22791b2809792.r2.dev/houses/${house.key}.glb`,
+        glbFileName: `${house.key}.glb`,
+        walkable: true,
+      },
+    })),
   ];
 
   const landmarks: FavoriteLandmarkItem[] = [
