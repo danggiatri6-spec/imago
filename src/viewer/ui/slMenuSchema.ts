@@ -1,4 +1,5 @@
 import type { UserRole } from "../store/useShowroomStore";
+import { isApprovedCreator } from "../store/rolePolicy";
 import { getShortcutDisplayForAction } from "./viewerShortcuts";
 
 export type SlActionId =
@@ -61,7 +62,8 @@ export type SlActionId =
   | "adv.shortcuts";
 
 export type SlActionStatus = "implemented" | "partial" | "unimplemented";
-export type SlActionPermission = "any" | "creator" | "creatorOrLandOwner";
+/** "creator" = land-scoped creator rights (approved Creator or owner of current land); "globalCreator" = approved Creator only. */
+export type SlActionPermission = "any" | "creator" | "creatorOrLandOwner" | "globalCreator";
 
 export interface SlActionRegistryEntry {
   actionId: SlActionId;
@@ -439,7 +441,7 @@ export const SL_ACTION_REGISTRY: Readonly<Record<SlActionId, SlActionRegistryEnt
     actionId: "build.upload.exhibit",
     menuPath: "Build > Upload Exhibit",
     implementation: "ViewerRuntime -> onOpenLocalPipeline (host upload workbench)",
-    permission: "creator",
+    permission: "globalCreator",
     status: "implemented",
     test: "slMenuSchema.test.ts",
     fallback: "Blocked with notice when signed out or in Player mode",
@@ -631,19 +633,25 @@ export function getMenuItemDisabledReason(
   landOwnerModeAvailable = false,
 ): string | null {
   if (item.disabled) return item.disabledReason ?? "Not yet implemented";
+  const approvedCreator = isApprovedCreator(role);
+  // A signed-in Player owns scoped Creator rights on their own land only.
+  const scopedCreator = approvedCreator || (role !== "explorer" && landOwnerModeAvailable);
   if (item.actionId) {
     const entry = SL_ACTION_REGISTRY[item.actionId];
     if (entry.status === "unimplemented") {
       return entry.disabledReason ?? "Not yet implemented";
     }
-    if (entry.permission === "creator" && role !== "creator") {
+    if (entry.permission === "globalCreator" && !approvedCreator) {
+      return "Approved Creator permission required (apply for promotion)";
+    }
+    if (entry.permission === "creator" && !scopedCreator) {
       return "Creator permission required";
     }
-    if (entry.permission === "creatorOrLandOwner" && role !== "creator" && !landOwnerModeAvailable) {
+    if (entry.permission === "creatorOrLandOwner" && !scopedCreator) {
       return "Creator or Land Owner permission required";
     }
   }
-  if (item.creatorOnly && role !== "creator") {
+  if (item.creatorOnly && !scopedCreator) {
     if (item.landOwnerAllowed && landOwnerModeAvailable) return null;
     return "Creator permission required";
   }
@@ -902,7 +910,9 @@ export function getPieSectorDisabledReason(
   if (UNIMPLEMENTED_PIE_ACTIONS.has(sector.id)) {
     return "Not yet implemented";
   }
-  if (!sector.creatorOnly || role === "creator") return null;
+  if (!sector.creatorOnly) return null;
+  if (role === "explorer") return "Creator permission required";
+  if (isApprovedCreator(role) || landOwnerModeActive) return null;
   if (landOwnerModeActive && sector.id === "terraform") return null;
   return "Creator permission required";
 }

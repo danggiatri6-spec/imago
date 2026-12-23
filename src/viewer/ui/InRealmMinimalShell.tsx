@@ -44,6 +44,7 @@ type MinimalShellProps = InRealmMinimalProps &
     | "landOwnerModeAvailable"
     | "landOwnerModeActive"
     | "isSignedIn"
+    | "onApplyForCreator"
   > & {
     role: UserRole;
     nearbyChatHistory: readonly NearbyChatEntry[];
@@ -69,6 +70,7 @@ export function InRealmMinimalShell({
   role,
   landOwnerModeAvailable,
   landOwnerModeActive,
+  onApplyForCreator,
   nearbyChatHistory,
   onSubmitNearbyChat,
   onDispatchMenuAction,
@@ -254,6 +256,7 @@ export function InRealmMinimalShell({
               lodFactor={lodFactor}
               onDrawDistanceChange={(v) => showroomStore.setDrawDistance(v)}
               onLodFactorChange={(v) => showroomStore.setLodFactor(v)}
+              onApplyForCreator={onApplyForCreator}
             />
           ) : (
             <InRealmSidePanels

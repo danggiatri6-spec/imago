@@ -42,6 +42,91 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("PATCH /api/admin/users/{id}", require(http.HandlerFunc(h.updateUser)))
 	mux.Handle("POST /api/admin/users/{id}/sessions/revoke", require(http.HandlerFunc(h.revokeSessions)))
 	mux.Handle("POST /api/admin/users/{id}/entitlement", require(http.HandlerFunc(h.grantEntitlement)))
+	mux.Handle("GET /api/admin/creator-requests", require(http.HandlerFunc(h.listCreatorRequests)))
+	mux.Handle("POST /api/admin/creator-requests/{id}/decision", require(http.HandlerFunc(h.decideCreatorRequest)))
+}
+
+type creatorRequestSummary struct {
+	ID string `json:"id"`
+	UserID string `json:"userId"`
+	Email string `json:"email"`
+	DisplayName string `json:"displayName"`
+	Reason string `json:"reason"`
+	Status string `json:"status"`
+	ReviewNote string `json:"reviewNote"`
+	CreatedAt time.Time `json:"createdAt"`
+	ReviewedAt *time.Time `json:"reviewedAt"`
+}
+
+func (h *Handler) listCreatorRequests(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w, r) { return }
+	rows, err := h.DB.Query(r.Context(), `
+		SELECT req.id::text,req.user_id::text,u.email,u.display_name,req.reason,req.status,req.review_note,req.created_at,req.reviewed_at
+		FROM imago_creator_promotion_requests req
+		JOIN imago_users u ON u.id=req.user_id
+		ORDER BY (req.status='pending') DESC, req.created_at DESC LIMIT 200`)
+	if err != nil { fail(w, 500, "database unavailable"); return }
+	defer rows.Close()
+	items := []creatorRequestSummary{}
+	for rows.Next() {
+		var item creatorRequestSummary
+		if err := rows.Scan(&item.ID, &item.UserID, &item.Email, &item.DisplayName, &item.Reason, &item.Status, &item.ReviewNote, &item.CreatedAt, &item.ReviewedAt); err != nil {
+			fail(w, 500, "could not read Creator requests"); return
+		}
+		items = append(items, item)
+	}
+	if rows.Err() != nil { fail(w, 500, "could not read Creator requests"); return }
+	writeJSON(w, 200, map[string]any{"requests": items})
+}
+
+func validateCreatorDecision(approve bool, note string) (string, bool) {
+	note = strings.TrimSpace(note)
+	if utf8.RuneCountInString(note) > 500 { return "", false }
+	if !approve && utf8.RuneCountInString(note) < 2 { return "", false }
+	return note, true
+}
+
+// decideCreatorRequest is the only server-side path that promotes a Player to
+// global Creator. Approval is atomic with granting the 7-day Creator trial.
+func (h *Handler) decideCreatorRequest(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w, r) { return }
+	actor, _ := auth.UserFromContext(r.Context())
+	id := r.PathValue("id")
+	if !isUUID(id) { fail(w, 404, "request not found"); return }
+	var in struct { Approve *bool `json:"approve"`; Note string `json:"note"` }
+	if !decode(w, r, &in) { return }
+	if in.Approve == nil { fail(w, 400, "approve is required"); return }
+	note, ok := validateCreatorDecision(*in.Approve, in.Note)
+	if !ok { fail(w, 400, "rejection requires a note of at least 2 characters and notes may not exceed 500 characters"); return }
+
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil { fail(w, 500, "database unavailable"); return }
+	defer tx.Rollback(r.Context())
+	var userID, status string
+	err = tx.QueryRow(r.Context(), `SELECT user_id::text,status FROM imago_creator_promotion_requests WHERE id=$1 FOR UPDATE`, id).Scan(&userID, &status)
+	if errors.Is(err, pgx.ErrNoRows) { fail(w, 404, "request not found"); return }
+	if err != nil { fail(w, 500, "could not load request"); return }
+	if status != "pending" { fail(w, 409, "request has already been reviewed"); return }
+	decision := "rejected"
+	if *in.Approve {
+		var currentRole string
+		if err = tx.QueryRow(r.Context(), `SELECT account_role FROM imago_users WHERE id=$1 FOR UPDATE`, userID).Scan(&currentRole); err != nil {
+			fail(w, 500, "could not load target account"); return
+		}
+		if currentRole != "player" { fail(w, 409, "target account is no longer a Player"); return }
+		if _, err = tx.Exec(r.Context(), `UPDATE imago_users SET account_role='creator',updated_at=now() WHERE id=$1`, userID); err != nil {
+			fail(w, 500, "could not promote account"); return
+		}
+		if _, err = tx.Exec(r.Context(), `INSERT INTO imago_creator_entitlements(user_id,trial_started_at,trial_ends_at) VALUES($1,now(),now()+interval '7 days') ON CONFLICT(user_id) DO UPDATE SET trial_started_at=COALESCE(imago_creator_entitlements.trial_started_at,now()),trial_ends_at=COALESCE(imago_creator_entitlements.trial_ends_at,now()+interval '7 days'),updated_at=now()`, userID); err != nil {
+			fail(w, 500, "could not grant Creator trial"); return
+		}
+		decision = "approved"
+	}
+	if _, err = tx.Exec(r.Context(), `UPDATE imago_creator_promotion_requests SET status=$2,reviewed_by=$3,review_note=$4,reviewed_at=now() WHERE id=$1`, id, decision, actor.ID, note); err != nil {
+		fail(w, 500, "could not record decision"); return
+	}
+	if err = tx.Commit(r.Context()); err != nil { fail(w, 500, "could not commit decision"); return }
+	writeJSON(w, 200, map[string]string{"id": id, "status": decision})
 }
 
 func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {

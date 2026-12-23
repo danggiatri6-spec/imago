@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export type UserRole = "creator" | "player";
+export type UserRole = "explorer" | "player" | "creator" | "admin";
 export type DevicePlatform = "desktop" | "mobile";
 export type AvatarRigType = "sl-bento" | "makehuman";
 export type RuthMaxVariant = "max" | "maxine" | "maxwell";
@@ -124,7 +124,9 @@ export interface FirestormBarPrefs {
 
 export interface ShowroomState {
   role: UserRole;
-  /** Dedicated Creator Mode workspace (only activatable when role === "creator") */
+  /** Scoped Creator rights on the current parcel/space owned by this player. */
+  onOwnLand: boolean;
+  /** Dedicated Creator Mode workspace (only activatable for approved Creator) */
   creatorModeActive: boolean;
   platform: DevicePlatform;
   permissions: ParcelPermissions;
@@ -164,8 +166,8 @@ export interface ShowroomState {
   mutedTextPeerIds: string[];
 }
 
-export function resolveParcelPermissions(role: UserRole): ParcelPermissions {
-  const isCreator = role === "creator";
+export function resolveParcelPermissions(role: UserRole, onOwnLand = false): ParcelPermissions {
+  const isCreator = role === "creator" || role === "admin" || (role === "player" && onOwnLand);
   return {
     allowCreateObjects: isCreator,
     allowModifyObjects: isCreator,
@@ -201,10 +203,11 @@ function nowStamp(): string {
 }
 
 let state: ShowroomState = {
-  role: "player",
+  role: "explorer",
+  onOwnLand: false,
   creatorModeActive: false,
   platform: "desktop",
-  permissions: resolveParcelPermissions("player"),
+  permissions: resolveParcelPermissions("explorer"),
   activeRig: "sl-bento",
   ruthMaxVariant: "max",
   activeBooth: "skin-shape-hall",
@@ -267,11 +270,11 @@ export const showroomStore = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  setRole(role: UserRole) {
-    const nextPermissions = resolveParcelPermissions(role);
-    if (state.role === role) {
+  setRole(role: UserRole, onOwnLand = false) {
+    const nextPermissions = resolveParcelPermissions(role, onOwnLand);
+    if (state.role === role && state.onOwnLand === onOwnLand) {
       // Self-heal any stale permission snapshot so badges, toggles and edit
-      // buttons always derive from the same single role field.
+      // buttons always derive from the same single role + ownership context.
       if (
         state.permissions.allowCreateObjects !== nextPermissions.allowCreateObjects ||
         state.permissions.allowTerraform !== nextPermissions.allowTerraform ||
@@ -282,22 +285,27 @@ export const showroomStore = {
       }
       return;
     }
+    const approvedCreator = role === "creator" || role === "admin";
     state = {
       ...state,
       role,
+      onOwnLand,
       permissions: nextPermissions,
-      creatorModeActive: role === "creator" ? state.creatorModeActive : false,
+      creatorModeActive: approvedCreator ? state.creatorModeActive : false,
     };
     emitChange();
   },
+  setOnOwnLand(onOwnLand: boolean) {
+    showroomStore.setRole(state.role, onOwnLand);
+  },
   setCreatorModeActive(active: boolean) {
-    if (active && state.role !== "creator") return;
+    if (active && state.role !== "creator" && state.role !== "admin") return;
     if (state.creatorModeActive === active) return;
     state = { ...state, creatorModeActive: active };
     emitChange();
   },
   toggleCreatorMode() {
-    if (state.role !== "creator") return;
+    if (state.role !== "creator" && state.role !== "admin") return;
     state = { ...state, creatorModeActive: !state.creatorModeActive };
     emitChange();
   },

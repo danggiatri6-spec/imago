@@ -14,6 +14,8 @@ import {
 
 export interface SlPieMenuProps {
   landOwnerModeActive?: boolean;
+  /** True when the current land belongs to the signed-in Player (scoped Creator rights). */
+  landOwnerModeAvailable?: boolean;
   /** Signed-out Explorers never see creation slots; they are blanked out. */
   isSignedIn?: boolean;
   onAction: (action: PieActionId, context: { targetType: string; targetId?: string; targetName?: string; worldPoint?: { x: number; y: number; z: number }; isSitting?: boolean }) => void;
@@ -58,7 +60,8 @@ function getTargetTitle(targetType: string, targetName?: string): string {
   }
 }
 
-export function SlPieMenu({ onAction, landOwnerModeActive = false, isSignedIn = true }: SlPieMenuProps) {
+export function SlPieMenu({ onAction, landOwnerModeActive = false, landOwnerModeAvailable = false, isSignedIn = true }: SlPieMenuProps) {
+  const canCreatorOnThisLand = landOwnerModeActive || landOwnerModeAvailable;
   const pieMenu = useShowroomSelector((s) => s.pieMenu);
   const role = useShowroomSelector((s) => s.role);
   const usePieMenu = useShowroomSelector((s) => s.usePieMenu);
@@ -121,8 +124,8 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false, isSignedIn = 
           <div className="sl-context-list-title">{getTargetTitle(pieMenu.targetType, pieMenu.targetName)}</div>
           {sectors.map((item, index) => {
             if (item.separator) return <div key={item.id + "-" + index} className="sl-menu-separator" aria-hidden="true" />;
-            const locked = isPieSectorLocked(item, role, landOwnerModeActive);
-            const reason = getPieSectorDisabledReason(item, role, landOwnerModeActive);
+            const locked = isPieSectorLocked(item, role, canCreatorOnThisLand);
+            const reason = getPieSectorDisabledReason(item, role, canCreatorOnThisLand);
             const isUnimplemented = UNIMPLEMENTED_PIE_ACTIONS.has(item.id);
             return (
               <button key={item.id + "-" + index} type="button" disabled={locked}
@@ -150,8 +153,8 @@ export function SlPieMenu({ onAction, landOwnerModeActive = false, isSignedIn = 
         onClick={(e) => e.stopPropagation()} role="menu" aria-label="Firestorm Pie Menu">
         <svg width={CENTER * 2} height={CENTER * 2} viewBox={`0 0 ${CENTER * 2} ${CENTER * 2}`}>
           {sectors.map((item, idx) => {
-            const locked = isPieSectorLocked(item, role, landOwnerModeActive);
-            const reason = getPieSectorDisabledReason(item, role, landOwnerModeActive);
+            const locked = isPieSectorLocked(item, role, canCreatorOnThisLand);
+            const reason = getPieSectorDisabledReason(item, role, canCreatorOnThisLand);
             const isUnimplemented = UNIMPLEMENTED_PIE_ACTIONS.has(item.id);
             const isHover = hoveredIdx === idx && !locked && !item.separator;
             const angle = idx * (360 / 8);

@@ -64,6 +64,18 @@ func TestSuperAdminHierarchy(t *testing.T) {
 	if canModifyAccountBy(false, "admin", false) { t.Fatal("regular admin must not modify admin accounts") }
 }
 
+func TestCreatorPromotionDecisionRequiresRejectionNote(t *testing.T) {
+	if _, ok := validateCreatorDecision(false, ""); ok {
+		t.Fatal("rejection must include a review note")
+	}
+	if note, ok := validateCreatorDecision(true, ""); !ok || note != "" {
+		t.Fatalf("approval without note should be allowed, got %q ok=%v", note, ok)
+	}
+	if _, ok := validateCreatorDecision(true, strings.Repeat("x", 501)); ok {
+		t.Fatal("overlong review note must be rejected")
+	}
+}
+
 func TestValidEmail(t *testing.T) {
 	for _, ok := range []string{"user@example.com","first.last+tag@sub.example.org"} {
 		if !validEmail(ok) { t.Fatalf("valid email %q rejected", ok) }

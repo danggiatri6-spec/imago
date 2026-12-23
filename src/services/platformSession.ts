@@ -5,7 +5,7 @@ export interface TrustedSessionUser {
   userId: string;
   handle: string;
   displayName: string;
-  role: "guest" | "member" | "creator" | "admin" | "super_admin";
+  role: "explorer" | "guest" | "player" | "member" | "creator" | "admin" | "super_admin";
   friendIds: string[];
   authenticatedAtIso: string;
 }

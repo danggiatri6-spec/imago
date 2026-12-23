@@ -16,11 +16,11 @@ describe("worldApi service", () => {
   });
   it("registers against the backend auth route and reports that email verification is required", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 202, json: async () => ({ status: "verification_required", message: "Check your email to verify your account before signing in." }) });
-    const result = await registerAccount({ email: "a@example.com", password: "correct horse battery staple", displayName: "Anna", role: "creator" }, { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
+    const result = await registerAccount({ email: "a@example.com", password: "correct horse battery staple", displayName: "Anna", role: "creator" as "player" }, { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
     expect(result).toEqual({ verificationRequired: true, message: "Check your email to verify your account before signing in." });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.example.com/api/auth/register"); expect(init.credentials).toBe("include");
-    expect(JSON.parse(String(init.body))).toMatchObject({ role: "creator", displayName: "Anna" });
+    expect(JSON.parse(String(init.body))).toMatchObject({ role: "player", displayName: "Anna" });
     expect(init.headers).not.toHaveProperty("Authorization");
   });
   it("does not treat an unexpected registration response as a signed-in session", async () => {
@@ -32,7 +32,7 @@ describe("worldApi service", () => {
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "authenticated" }) })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: "u2", email: "b@example.com", displayName: "Bob", accountRole: "creator", effectiveRole: "player" }) });
     const user = await loginAccount("b@example.com", "correct horse battery staple", { baseUrl: "https://api.example.com", fetchImpl: fetchMock as unknown as typeof fetch });
-    expect(user.role).toBe("visitor");
+    expect(user.role).toBe("player");
     expect((fetchMock.mock.calls[0] as [string, RequestInit])[0]).toBe("https://api.example.com/api/auth/login");
     expect((fetchMock.mock.calls[1] as [string, RequestInit])[0]).toBe("https://api.example.com/api/auth/me");
   });

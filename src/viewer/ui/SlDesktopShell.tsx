@@ -8,6 +8,7 @@ import {
   useShowroomSelector,
   type ShowroomBooth,
 } from "../store/useShowroomStore";
+import { getRoleBadgeLabel, isApprovedCreator } from "../store/rolePolicy";
 import { AVATAR_RIG_CAPABILITIES } from "../avatar/core/avatarDriver";
 import {
   getExplorerActionIds,
@@ -108,6 +109,8 @@ export interface SlDesktopShellProps {
   landOwnerModeActive?: boolean;
   /** Signed-out visitors are Explorers: creation, inventory and InRealm menus are hidden. */
   isSignedIn?: boolean;
+  /** Opens the admin-approval Creator promotion request form. */
+  onApplyForCreator?: () => void;
   /** Data & callbacks for the default InRealm PC minimal layout. */
   minimal?: InRealmMinimalProps;
 }
@@ -143,6 +146,7 @@ export function SlDesktopShell({
   landOwnerModeAvailable = false,
   landOwnerModeActive = false,
   isSignedIn = true,
+  onApplyForCreator,
   minimal,
 }: SlDesktopShellProps) {
   const [uiLanguage, setUiLanguage] = useState<AppLanguage>(() => getCurrentAppLanguage());
@@ -227,7 +231,7 @@ export function SlDesktopShell({
   const showPermissionGuide = (feature: string) => {
     showroomStore.appendNearbyChat(
       "InRealm",
-      `${feature}: ${t("需要创作者权限。请点击右上角角色徽章切换到创作者模式，或联系场景所有者授予编辑权限。")}`,
+      `${feature}: ${t("需要 Creator 权限。可在自己拥有的土地上编辑，或点击角色徽章提交提权申请等待管理员审批，不能自行切换身份。")}`,
       true,
     );
   };
@@ -294,11 +298,17 @@ export function SlDesktopShell({
         showroomStore.appendNearbyChat("InRealm", reg.disabledReason ?? "This command is not yet implemented.", true);
         return;
       }
-      if (reg.permission === "creator" && state.role !== "creator") {
-        showroomStore.appendNearbyChat("InRealm", t("该操作需要创作者权限（当前为玩家模式），请点击右上角角色徽章切换为创作者。"), true);
+      const approvedCreator = state.role === "creator" || state.role === "admin";
+      const scopedCreator = approvedCreator || landOwnerModeAvailable;
+      if (reg.permission === "globalCreator" && !approvedCreator) {
+        showroomStore.appendNearbyChat("InRealm", t("该操作需要管理员审批通过的 Creator 身份，请在角色徽章中申请提权。"), true);
         return;
       }
-      if (reg.permission === "creatorOrLandOwner" && state.role !== "creator" && !landOwnerModeAvailable) {
+      if (reg.permission === "creator" && !scopedCreator) {
+        showroomStore.appendNearbyChat("InRealm", t("该操作需要 Creator 权限：可在自己的土地上编辑，或提交申请由管理员提权。"), true);
+        return;
+      }
+      if (reg.permission === "creatorOrLandOwner" && !scopedCreator) {
         showroomStore.appendNearbyChat("InRealm", t("创作者模式或土地编辑需要创作者权限或土地所有权。"), true);
         return;
       }
@@ -314,7 +324,7 @@ export function SlDesktopShell({
       case "me.movement.fly": return isFlying;
       case "me.movement.sitOrStand": return isSitting;
       case "me.appearance.poseStand": return poseStandActive;
-      case "build.creatorMode": return role === "creator" ? creatorModeActive : landOwnerModeActive;
+      case "build.creatorMode": return isApprovedCreator(role) ? creatorModeActive : landOwnerModeActive;
       case "world.aboutLand": return aboutLandOpen;
       case "world.miniMap": return miniMapOpen;
       case "comm.nearbyChat": return nearbyChatOpen;
@@ -381,7 +391,7 @@ export function SlDesktopShell({
   const topStackOffset =
     26 +
     (barPrefs.showNavBar ? 28 : 0) +
-    (role === "creator" && creatorModeActive ? 30 : 0);
+    (isApprovedCreator(role) && creatorModeActive ? 30 : 0);
 
   const [pcLayoutMode, setPcLayoutMode] = useState<"minimal" | "classic">(() => {
     try {
@@ -556,14 +566,14 @@ export function SlDesktopShell({
               <option value="en">English</option>
             </select>
 
-            {(role === "creator" || landOwnerModeAvailable) && (
+            {(isApprovedCreator(role) || landOwnerModeAvailable) && (
               <button
                 type="button"
-                className={(role === "creator" ? creatorModeActive : landOwnerModeActive) ? "sl-creator-mode-pill active" : "sl-creator-mode-pill"}
+                className={(isApprovedCreator(role) ? creatorModeActive : landOwnerModeActive) ? "sl-creator-mode-pill active" : "sl-creator-mode-pill"}
                 onClick={() => onDispatchMenuAction("build.creatorMode")}
                 title={t("Toggle Creator Mode (Alt+Shift+C)")}
               >
-                {role === "creator"
+                {isApprovedCreator(role)
                   ? t(creatorModeActive ? "⚡ Creator Mode: ON" : "🛠️ Creator Mode")
                   : t(landOwnerModeActive ? "🏡 Land Owner Mode: ON" : "🏡 Land Owner Creator Mode")}
               </button>
@@ -571,21 +581,31 @@ export function SlDesktopShell({
 
             <button
               type="button"
-              className={role === "creator" ? "sl-role-badge creator" : "sl-role-badge player"}
+              className={isApprovedCreator(role) ? "sl-role-badge creator" : "sl-role-badge player"}
               onClick={() => {
                 if (!isSignedIn) {
-                  showroomStore.appendNearbyChat("InRealm", t("创造模式需要登录账号，请在首页登录后重试。"), true);
+                  showroomStore.appendNearbyChat("InRealm", t("未登录访客为 Explorer 探索者，注册登录后可成为 Player 并申请 Creator 提权。"), true);
                   return;
                 }
-                showroomStore.setRole(role === "creator" ? "player" : "creator");
+                if (isApprovedCreator(role)) {
+                  showroomStore.appendNearbyChat("InRealm", t("当前身份由管理员审批授予，无法自行切换。"), true);
+                  return;
+                }
+                if (onApplyForCreator) {
+                  onApplyForCreator();
+                } else {
+                  showroomStore.appendNearbyChat("InRealm", t("Creator 身份需提交申请并由管理员审批，不能自行更改。"), true);
+                }
               }}
               title={
-                isSignedIn
-                  ? t("Switch Role: Creator (Full Build/Land/Sky + Creator Mode) vs Player (Same Menu, Read-Only Locks)")
-                  : t("未登录访客为 Explorer 探索者，登录后可切换角色")
+                !isSignedIn
+                  ? t("未登录访客为 Explorer 探索者；注册后成为 Player 并获赠个人土地")
+                  : isApprovedCreator(role)
+                    ? t("Creator 身份由管理员审批授予，不可自行更改")
+                    : t("Player：在自己的土地上拥有 Creator 权限；点击申请全局 Creator 提权（需管理员审批）")
               }
             >
-              {t(!isSignedIn ? "EXPLORER" : role === "creator" ? "CREATOR" : "PLAYER")}
+              {t(getRoleBadgeLabel(role))}
             </button>
           </div>
         </header>
@@ -722,7 +742,7 @@ export function SlDesktopShell({
           </div>
         )}
         {/* Dedicated Creator Mode Workspace Strip (Creator Only) */}
-        {role === "creator" && creatorModeActive && (
+        {isApprovedCreator(role) && creatorModeActive && (
           <div className="sl-creator-workspace-bar" role="toolbar" aria-label={t("Imago Creator Mode Workspace")}>
             <span className="sl-creator-ws-tag">{t("⚡ CREATOR MODE")}</span>
             <div className="sl-creator-ws-group">
@@ -921,7 +941,7 @@ export function SlDesktopShell({
         <>
       {/* ================= FLOATING FIRESTORM WINDOWS ================= */}
       <SlDialogModal onSelectButton={onDialogButton} />
-      <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} isSignedIn={isSignedIn} />
+      <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} landOwnerModeAvailable={landOwnerModeAvailable} isSignedIn={isSignedIn} />
 
       {statsBarOpen && (
         <aside
@@ -1399,7 +1419,7 @@ export function SlDesktopShell({
             title={
               permissions.allowCreateObjects
                 ? `${t("Build Floater")} (Ctrl+B) · LI ${landImpactUsed}/${landImpactBudget}`
-                : t("Build locked: switch to Creator role (top-right badge) to unlock")
+                : t("Build locked: edit on your own land or apply for Creator promotion (top-right badge)")
             }
           >
             {permissions.allowCreateObjects ? `${t("Build")} · LI ${landImpactUsed}` : `${t("Build")} 🔒`}
@@ -1422,7 +1442,7 @@ export function SlDesktopShell({
                 ? t("Land / Terrain Editor (Ctrl+5)")
                 : landOwnerModeAvailable
                   ? t("Enter Land Owner Creator Mode to edit this land")
-                  : t("Land locked: switch to Creator role (top-right badge) to unlock")
+                  : t("Land locked: edit your own land or apply for Creator promotion (top-right badge)")
             }
           >
             {permissions.allowTerraform ? t("Land") : landOwnerModeAvailable ? t(landOwnerModeActive ? "Land" : "Land Owner") : `${t("Land")} 🔒`}
@@ -1443,7 +1463,7 @@ export function SlDesktopShell({
             title={
               permissions.allowEditEnvironment
                 ? t("Region Sky & Ocean Environment Editor")
-                : t("Env locked: switch to Creator role (top-right badge) to unlock")
+                : t("Env locked: edit your own land or apply for Creator promotion (top-right badge)")
             }
           >
             {permissions.allowEditEnvironment ? t("Env") : `${t("Env")} 🔒`}
