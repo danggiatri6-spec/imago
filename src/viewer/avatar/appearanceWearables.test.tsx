@@ -62,8 +62,8 @@ describe("SL / OpenSim live appearance editing and Inventory wearables", () => {
     expect(editor).toContain("saveSavedSkinTexture({");
     expect(editor).toContain("updatePbrMap(activeZone, channel, tex.dataUrl)");
     expect(editor).toContain('t("从物品栏贴图库选择")');
-    expect(avatar).toContain("std.map = albedo");
-    expect(avatar).toContain("Uploaded skin textures already carry their own color");
+    expect(avatar).toContain("Apply live Firestorm Shape sliders & Skin params/PBR textures");
+    expect(avatar).toContain("applySkin(loadSavedSlSkin())");
   });
 
   it("saves Shape and Skin wearables into Inventory Body Parts and supports Wear / Edit", () => {
