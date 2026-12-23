@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ANIME_BASE_AVATAR_STYLE } from "./avatarStyleConverter";
 import {
   applySlBentoPoseFrame,
   applyRuthMaxAnimeBeauty,
@@ -9,6 +10,14 @@ import {
 } from "./ruthMaxAvatarLoader";
 
 describe("ruthMaxAvatarLoader", () => {
+  it("defines a selectable semi-realistic anime base appearance profile", () => {
+    expect(ANIME_BASE_AVATAR_STYLE.style).toBe("semi-realistic");
+    expect(ANIME_BASE_AVATAR_STYLE.skinTone).toBe("anime-peach");
+    expect(ANIME_BASE_AVATAR_STYLE.animeBeautyFilter).toBe(true);
+    expect(ANIME_BASE_AVATAR_STYLE.styleStrength).toBeGreaterThan(0);
+    expect(ANIME_BASE_AVATAR_STYLE.styleStrength).toBeLessThan(1);
+  });
+
   it("parses ruth-max:// URIs into max / maxine / maxwell variants", () => {
     expect(parseRuthMaxVariantFromUri("ruth-max://max")).toBe("max");
     expect(parseRuthMaxVariantFromUri("ruth-max://maxine")).toBe("maxine");
