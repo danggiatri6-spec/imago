@@ -10,7 +10,7 @@ const TRIAL_POLICY_DAYS_KEY = "inrealm_default_trial_days_v1";
 const CLEANUP_AUDIT_LOGS_KEY = "inrealm_cleanup_audit_logs_v1";
 
 export type CustomSimSizeMeters = 64 | 128 | 256 | 512 | 1024;
-export type CustomSimScenePreset = "default" | "ponlai" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
+export type CustomSimScenePreset = "default" | "ponlai" | "tidewater" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
 export type ScenePublishStatus = "draft" | "published";
 export type SceneBillingTier = "trial" | "paid" | "admin_exempt";
 
@@ -160,6 +160,18 @@ export const DEFAULT_ADMIN_SEED_SIMS: CustomSimRecord[] = [
     scenePreset: "ponlai",
     sizeMeters: 512,
     createdAtIso: "2026-12-14T00:00:00.000Z",
+    createdByUserId: "system-admin",
+    createdByName: "System Admin",
+  },
+  {
+    id: "sim-tidewater",
+    title: "Tidewater 热带渔村",
+    description: "基于 Tidewater 开源项目改编的可行走热带海岛：海湾沙滩、木栈桥、渔村、礁盘与棕榈林。",
+    spaceTier: "anna",
+    terrainPreset: "island",
+    scenePreset: "tidewater",
+    sizeMeters: 512,
+    createdAtIso: "2026-12-23T00:00:00.000Z",
     createdByUserId: "system-admin",
     createdByName: "System Admin",
   },
