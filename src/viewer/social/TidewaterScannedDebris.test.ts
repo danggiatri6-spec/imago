@@ -28,6 +28,11 @@ describe("Tidewater scanned CC0 beach debris", () => {
     expect(vendorSource).toContain("new Float32Array(buffer, 0, info.vertexCount * info.vertexFloats)");
     expect(vendorSource).toContain("new Uint32Array(buffer, info.indexByteOffset, info.indexCount)");
     expect(vendorSource).toContain("buildPropGeometry");
+    expect(vendorSource).toContain("validatePropsIndex(info, buffer.byteLength)");
+    expect(vendorSource).toContain("prop.vOff + prop.vCount > info.vertexCount");
+    expect(vendorSource).toContain("index >= prop.vCount");
+    expect(vendorSource).toContain("Three.js aoMap samples G");
+    expect(vendorSource).not.toContain("aoMap: arm");
     expect(vendorSource).toContain('info.layers.indexOf("wooden_lantern_01_1")');
     expect(vendorSource).toContain("uv2ByVertex");
     expect(vendorSource).toContain("connected-component glass correction");
