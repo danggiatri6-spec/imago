@@ -6,7 +6,9 @@ import { SlSideFloaterPanels } from "./SlSideFloaterPanels";
 import {
   getSideConversationClass,
   getSideFloaterButtonClass,
+  getSideFloaterItem,
   getVisibleSideFloaterItems,
+  SL_SIDE_FLOATER_ITEMS,
 } from "./slSideFloater";
 import { showroomStore } from "../store/useShowroomStore";
 
@@ -56,6 +58,8 @@ describe("SL sidetoolbar & floating panels", () => {
     expect(html).toContain("sl-conv-list-item active");
     expect(html).toContain("Alice");
     expect(html).toContain("hello");
+    expect(html).toContain("sl-conv-search");
+    expect(html).toContain("sl-conv-count");
     expect(html).not.toContain("hi</div>");
   });
 
@@ -92,8 +96,22 @@ describe("SL sidetoolbar & floating panels", () => {
 
   it("styles the pressed SL button in blue and the selected conversation in teal", () => {
     expect(css).toMatch(/\.sl-side-floater-btn\.active\s*\{[\s\S]*?#2f81f7[\s\S]*?#7dd3fc/);
+    expect(css).toMatch(/\.sl-floater \.filter\.active\s*\{[\s\S]*?#2f81f7[\s\S]*?#7dd3fc/);
     expect(css).toMatch(/\.sl-conv-list-item\.active\s*\{[\s\S]*?rgba\(45, 212, 191/);
     expect(css).toContain(".sl-side-floater-bar {");
     expect(css).toContain(".sl-side-conversations {");
+  });
+
+  it("maps every sidetoolbar button to an SL floater module with a real implementation", () => {
+    expect(SL_SIDE_FLOATER_ITEMS).toHaveLength(9);
+    for (const item of SL_SIDE_FLOATER_ITEMS) {
+      expect(item.slFloaterName).toMatch(/^floater_.*\.xml$/);
+      expect(item.descZh.length).toBeGreaterThan(4);
+      expect(item.descEn.length).toBeGreaterThan(8);
+      expect(Boolean(item.localFloater) || Boolean(item.actionId) || item.id === "quickPrefs" || item.id === "stats").toBe(true);
+    }
+    expect(getSideFloaterItem("conversations")?.localFloater).toBe("conversations");
+    expect(getSideFloaterItem("inventory")?.actionId).toBe("content.inventory");
+    expect(shell).toContain("title={`${label} — ${desc}`}");
   });
 });

@@ -1119,6 +1119,7 @@ const bilingualChineseOverrides: Record<string, string> = {
   "会话列表": "Conversation list",
   "暂无消息": "No messages yet",
   "暂无在线联系人": "No online contacts",
+  "搜索联系人": "Search contacts",
 };
 
 const englishByChinese = new Map<string, string>([
