@@ -171,11 +171,11 @@ function buildWorld(): THREE.Group {
     shader.uniforms.uTidewaterTime = { value: 0 };
     shader.vertexShader = shader.vertexShader.replace(
       "#include <common>",
-      "#include <common>\\nuniform float uTidewaterTime;",
+      "#include <common>\nuniform float uTidewaterTime;",
     );
     shader.vertexShader = shader.vertexShader.replace(
       "#include <begin_vertex>",
-      "#include <begin_vertex>\\ntransformed.y += sin(position.x * 0.045 + uTidewaterTime) * 0.075 + cos(position.z * 0.052 - uTidewaterTime * 0.82) * 0.055;",
+      "#include <begin_vertex>\ntransformed.y += sin(position.x * 0.045 + uTidewaterTime) * 0.075 + cos(position.z * 0.052 - uTidewaterTime * 0.82) * 0.055;",
     );
     water.userData.shader = shader;
   };
