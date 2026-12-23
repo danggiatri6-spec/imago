@@ -7,6 +7,11 @@ import {
   fetchAdminUsers,
   updateAdminUser,
   revokeAdminUserSessions,
+  fetchAdminCreatorRequests,
+  decideAdminCreatorRequest,
+  fetchMyCreatorPromotionRequests,
+  submitCreatorPromotionRequest,
+  type CreatorPromotionRequest,
   fetchCurrentUser,
   fetchMyAvatar,
   fetchPublicCreator,
@@ -29,6 +34,7 @@ import {
   isAdminRoleString,
   isSceneVisibleToUser,
   loadCustomSims,
+  ensurePlayerHomestead,
   purgeExpiredTrialScenes,
   resolveEffectivePublishStatus,
   updateCustomSimPublishStatus,
@@ -270,6 +276,13 @@ export default function App() {
   const [selectedCreator, setSelectedCreator] = useState<CreatorPublicSummary | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(false);
   const [enterCreatorMode, setEnterCreatorMode] = useState(false);
+  const [creatorApplyOpen, setCreatorApplyOpen] = useState(false);
+  const [creatorApplyReason, setCreatorApplyReason] = useState("");
+  const [creatorApplyError, setCreatorApplyError] = useState<string | null>(null);
+  const [creatorApplyNotice, setCreatorApplyNotice] = useState<string | null>(null);
+  const [creatorApplySubmitting, setCreatorApplySubmitting] = useState(false);
+  const [myCreatorRequests, setMyCreatorRequests] = useState<CreatorPromotionRequest[]>([]);
+  const [adminCreatorRequests, setAdminCreatorRequests] = useState<CreatorPromotionRequest[]>([]);
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
   const [capturedThumbs, setCapturedThumbs] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -398,6 +411,7 @@ export default function App() {
     fetchCurrentUser({ signal: controller.signal })
         .then((user) => {
           setSessionUser(user);
+          ensurePlayerHomestead(user.id, user.displayName);
           return fetchMyAvatar({ signal: controller.signal })
             .then((av) => setBoundVrmUrl(av?.vrmUrl ?? null))
             .catch(() => setBoundVrmUrl(null));
@@ -430,6 +444,7 @@ export default function App() {
     try {
       const user = await loginAccount(authIdentifier.trim(), authPassword);
       setSessionUser(user);
+      ensurePlayerHomestead(user.id, user.displayName);
       setAuthPassword("");
       setAuthIdentifier("");
       setAuthModalOpen(false);
@@ -577,9 +592,63 @@ export default function App() {
     finally { setAdminLoading(false); }
   }, []);
 
+  const loadAdminCreatorRequests = useCallback(async () => {
+    try { setAdminCreatorRequests(await fetchAdminCreatorRequests()); }
+    catch { setAdminCreatorRequests([]); }
+  }, []);
+
   useEffect(() => {
-    if (showAdminPanel && sessionUser?.role === "admin") void loadAdminUsers();
-  }, [showAdminPanel, sessionUser?.role, loadAdminUsers]);
+    if (showAdminPanel && sessionUser?.role === "admin") {
+      void loadAdminUsers();
+      void loadAdminCreatorRequests();
+    }
+  }, [showAdminPanel, sessionUser?.role, loadAdminUsers, loadAdminCreatorRequests]);
+
+  const openCreatorApplyModal = useCallback(() => {
+    setCreatorApplyError(null);
+    setCreatorApplyNotice(null);
+    setCreatorApplyOpen(true);
+    if (apiEnabled && sessionUser && sessionUser.role === "player") {
+      void fetchMyCreatorPromotionRequests()
+        .then(setMyCreatorRequests)
+        .catch(() => setMyCreatorRequests([]));
+    }
+  }, [apiEnabled, sessionUser]);
+
+  const handleSubmitCreatorApply = async () => {
+    setCreatorApplyError(null);
+    setCreatorApplyNotice(null);
+    if (!apiEnabled || !sessionUser) {
+      setCreatorApplyError("请先登录 Player 账号后再提交提权申请。");
+      return;
+    }
+    if (creatorApplyReason.trim().length < 10) {
+      setCreatorApplyError("请填写至少 10 个字的申请理由，说明你的创作计划。");
+      return;
+    }
+    setCreatorApplySubmitting(true);
+    try {
+      await submitCreatorPromotionRequest(creatorApplyReason.trim());
+      setCreatorApplyNotice("提权申请已提交，等待管理员审批；你的身份在批准前仍为 Player。");
+      setCreatorApplyReason("");
+      setMyCreatorRequests(await fetchMyCreatorPromotionRequests());
+    } catch (error: unknown) {
+      setCreatorApplyError(error instanceof Error ? error.message : "提交失败，请稍后重试");
+    } finally {
+      setCreatorApplySubmitting(false);
+    }
+  };
+
+  const handleCreatorRequestDecision = async (id: string, approve: boolean) => {
+    setAdminError(null);
+    try {
+      await decideAdminCreatorRequest(id, approve, approve ? "" : "不符合当前 Creator 审批条件");
+      await loadAdminCreatorRequests();
+      await loadAdminUsers();
+    } catch (error: unknown) {
+      setAdminError(error instanceof Error ? error.message : "审批失败");
+    }
+  };
 
   // The panels live at the bottom of the page, so bring them into view when opened.
   useEffect(() => {
@@ -770,8 +839,13 @@ export default function App() {
         {sessionUser ? (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="muted">
-              {sessionUser.displayName} · {sessionUser.role === "admin" ? t("Admin") : sessionUser.role === "creator" ? t("Creators") : t("Explorer")}
+              {sessionUser.displayName} · {sessionUser.role === "admin" ? t("Admin") : sessionUser.role === "creator" ? t("Creators") : t("Player")}
             </span>
+            {sessionUser.role === "player" && (
+              <button type="button" className="filter" onClick={openCreatorApplyModal}>
+                {t("申请 Creator 提权")}
+              </button>
+            )}
             <button type="button" className="connect" onClick={handleSignOut}>
               {t("Log out")}
             </button>
@@ -834,7 +908,7 @@ export default function App() {
         <div className="ir-hero-auth-bar" role="group" aria-label={t("账号入口")}>
           <div className="ir-hero-auth-intro">
             <strong>{t("加入 InRealm · 免费账号")}</strong>
-            <span>{t("注册后可保存穿搭、地标与物品栏，解锁创造模式")}</span>
+            <span>{t("注册即成为 Player 并获赠个人土地：自有土地上拥有 Creator 权限；全局 Creator 需申请并由管理员审批")}</span>
           </div>
           <div className="ir-hero-auth-buttons">
             <button
@@ -1129,6 +1203,7 @@ export default function App() {
                 showHud
                 sessionUserId={sessionUser?.id ?? null}
                 sessionRole={sessionUser?.role ?? null}
+                onApplyForCreator={openCreatorApplyModal}
                 scenePreset={activeCustomSim?.scenePreset}
                 onSelectObject={setSelectedObject}
               />
@@ -1310,6 +1385,34 @@ export default function App() {
             <button type="button" className="filter" onClick={() => void loadAdminUsers()} disabled={adminLoading}>{t("刷新")}</button>
           </div>
           {adminError && <div className="api-notice" role="alert">{adminError}</div>}
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 15 }}>{t("Creator 提权申请（需管理员审批）")}</h3>
+              <button type="button" className="filter" onClick={() => void loadAdminCreatorRequests()}>{t("刷新申请")}</button>
+            </div>
+            {adminCreatorRequests.length === 0 ? (
+              <p className="muted">{t("暂无提权申请。Player 只能提交申请，不能自行切换为 Creator。")}</p>
+            ) : (
+              <div style={{ display: "grid", gap: 8 }}>
+                {adminCreatorRequests.map((req) => (
+                  <div key={req.id} style={{ border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, padding: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                      <strong>{req.displayName || req.email} <span className="muted">{req.email}</span></strong>
+                      <span className="muted">{req.status === "pending" ? t("待审批") : req.status === "approved" ? t("已通过") : t("已拒绝")}</span>
+                    </div>
+                    <p style={{ margin: "8px 0", fontSize: 13, lineHeight: 1.6 }}>{req.reason}</p>
+                    {req.reviewNote && <p className="muted" style={{ margin: "4px 0", fontSize: 12 }}>{t("审批备注")}：{req.reviewNote}</p>}
+                    {req.status === "pending" && (
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button type="button" className="primary" style={{ padding: "6px 12px", fontSize: 12 }} onClick={() => void handleCreatorRequestDecision(req.id, true)}>{t("批准并授予 Creator 7 天试用")}</button>
+                        <button type="button" className="filter" onClick={() => void handleCreatorRequestDecision(req.id, false)}>{t("拒绝")}</button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           {adminLoading ? <p className="muted">{t("正在加载用户…")}</p> : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
@@ -1436,11 +1539,14 @@ export default function App() {
               defaultVrmUrl={boundVrmUrl ?? undefined}
               sessionUserId={sessionUser?.id ?? null}
               sessionRole={sessionUser?.role ?? null}
+              onApplyForCreator={openCreatorApplyModal}
               exhibitModelUrl={activeExhibit?.modelUrl ?? null}
               exhibitCategory={activeExhibit?.category ?? "other"}
               exhibitSceneJsonUrl={activeExhibit?.sceneJsonUrl ?? null}
-              // Upload lives inside Creator Mode only, and only for a signed-in account.
-              onOpenLocalPipeline={sessionUser ? () => setUploadModalOpen(true) : undefined}
+              // Exhibit upload requires an admin-approved Creator role (global privilege).
+              onOpenLocalPipeline={sessionUser && (sessionUser.role === "creator" || isAdminRoleString(sessionUser.role))
+                ? () => setUploadModalOpen(true)
+                : undefined}
               initialSpaceTier={
                 activeCustomSim
                   ? activeCustomSim.spaceTier
@@ -1468,6 +1574,54 @@ export default function App() {
             </ImmersiveFallbackBoundary>
           </div>
         </section>
+      )}
+
+      {creatorApplyOpen && (
+        <div
+          className="auth-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("申请 Creator 提权")}
+          onClick={() => setCreatorApplyOpen(false)}
+        >
+          <div className="auth-modal" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <h3 style={{ margin: 0 }}>{t("申请 Creator 提权")}</h3>
+              <button type="button" className="filter" onClick={() => setCreatorApplyOpen(false)} aria-label={t("Close")}>×</button>
+            </div>
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.7, margin: "12px 0" }}>
+              {t("注册账号默认为 Player，并获赠一处个人土地；在自己的土地上已拥有 Creator 建造、地形与环境权限。全局 Creator 身份不能自行切换，需提交申请由管理员审批。")}
+            </p>
+            {myCreatorRequests.length > 0 && (
+              <div style={{ margin: "10px 0", padding: 10, borderRadius: 10, background: "rgba(255,255,255,.05)", fontSize: 12 }}>
+                <strong>{t("我的申请记录")}</strong>
+                {myCreatorRequests.slice(0, 3).map((req) => (
+                  <div key={req.id} className="muted" style={{ marginTop: 6 }}>
+                    {req.status === "pending" ? t("待审批") : req.status === "approved" ? t("已通过") : t("已拒绝")}
+                    {req.reviewNote ? ` · ${req.reviewNote}` : ""}
+                  </div>
+                ))}
+              </div>
+            )}
+            <label style={{ display: "block", fontSize: 12, marginBottom: 6 }}>{t("申请理由（至少 10 字）")}</label>
+            <textarea
+              className="auth-input"
+              rows={4}
+              value={creatorApplyReason}
+              onChange={(e) => setCreatorApplyReason(e.target.value)}
+              placeholder={t("例如：希望在 InRealm 搭建公共艺术展厅并长期维护场景内容…")}
+              maxLength={1000}
+            />
+            {creatorApplyError && <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "10px 0 0" }}>{creatorApplyError}</p>}
+            {creatorApplyNotice && <p role="status" style={{ color: "#86efac", fontSize: 12, margin: "10px 0 0" }}>{creatorApplyNotice}</p>}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
+              <button type="button" className="filter" onClick={() => setCreatorApplyOpen(false)}>{t("关闭")}</button>
+              <button type="button" className="primary" disabled={creatorApplySubmitting} onClick={() => void handleSubmitCreatorApply()}>
+                {creatorApplySubmitting ? t("提交中…") : t("提交提权申请")}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {selectedCreator && (

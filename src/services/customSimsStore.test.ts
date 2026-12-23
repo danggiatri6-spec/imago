@@ -75,14 +75,16 @@ describe("customSimsStore", () => {
     expect(remaining.some((s) => s.id === "sim-ponlai")).toBe(true);
   });
 
-  it("supports admin role registration and preserves custom Sims in backup export/import", async () => {
+  it("registers players with one homestead land and preserves custom Sims in backup export/import", async () => {
     const reg = await registerLocalAccount({
-      username: "SysAdmin",
-      password: "adminpassword",
+      username: "NewPlayer",
+      password: "playerpassword",
       role: "admin",
     });
     expect(reg.ok).toBe(true);
-    expect(reg.user?.role).toBe("admin");
+    expect(reg.user?.role).toBe("player");
+    const homesteads = loadCustomSims().filter((s) => s.isHomestead && s.createdByUserId === reg.user!.userId);
+    expect(homesteads.length).toBe(1);
 
     createCustomSim({
       title: "管理员专属岛",

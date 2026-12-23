@@ -41,6 +41,9 @@ type User struct {
 	DisplayName string `json:"displayName"`
 	AccountRole string `json:"accountRole"`
 	EffectiveRole string `json:"effectiveRole"`
+	HomesteadSpaceID string `json:"homesteadSpaceId,omitempty"`
+	HomesteadSlug string `json:"homesteadSlug,omitempty"`
+	CreatorRequestStatus string `json:"creatorRequestStatus,omitempty"`
 }
 
 type contextKey struct{}
@@ -52,6 +55,8 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/verify-email", s.verificationPrompt)
 	mux.HandleFunc("POST /api/auth/verify-email", s.verifyEmail)
 	mux.HandleFunc("POST /api/auth/resend-verification", s.resendVerification)
+	mux.Handle("POST /api/auth/creator-requests", s.Require(http.HandlerFunc(s.submitCreatorRequest)))
+	mux.Handle("GET /api/auth/creator-requests", s.Require(http.HandlerFunc(s.listMyCreatorRequests)))
 	mux.HandleFunc("POST /api/auth/password-reset/request", s.passwordResetRequest)
 	mux.HandleFunc("GET /api/auth/password-reset/reset", s.passwordResetPrompt)
 	mux.HandleFunc("POST /api/auth/password-reset/confirm", s.passwordResetConfirm)
@@ -87,6 +92,13 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeError(w, 500, "could not create account")
+		return
+	}
+	// Every registered Player receives one personal land grant (Homestead).
+	// Scoped Creator rights are derived from ownership of this land, never from
+	// a self-selected account role. This is atomic with account registration.
+	if err = createPlayerHomestead(r.Context(), tx, userID, displayName); err != nil {
+		writeError(w, 500, "could not provision personal land")
 		return
 	}
 	rawToken, tokenHash, err := newToken()
@@ -174,6 +186,7 @@ func (s *Service) Require(next http.Handler) http.Handler {
 		if err != nil { writeError(w, 500, "database unavailable"); return }
 		if u.AccountStatus != "active" { writeError(w, 403, "account suspended"); return }
 		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
+		s.loadIdentityExtras(r.Context(), u.ID, &u)
 		_, _ = s.DB.Exec(r.Context(), `UPDATE imago_sessions SET last_seen_at=now() WHERE token_hash=$1 AND (last_seen_at IS NULL OR last_seen_at < now() - interval '5 minutes')`, sum[:])
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, u)))
 	})
@@ -204,6 +217,7 @@ func (s *Service) Optional(next http.Handler) http.Handler {
 			return
 		}
 		u.EffectiveRole = effective(u.AccountRole, trialEnd, paidUntil, time.Now().UTC())
+		s.loadIdentityExtras(r.Context(), u.ID, &u)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, u)))
 	})
 }
@@ -213,6 +227,102 @@ func effective(role string, trialEnd, paidUntil *time.Time, now time.Time) strin
 	if role != "creator" { return "player" }
 	if (trialEnd != nil && trialEnd.After(now)) || (paidUntil != nil && paidUntil.After(now)) { return "creator" }
 	return "player"
+}
+
+// createPlayerHomestead provisions the personal land granted to every newly
+// registered Player, with a full-region parcel owned by that account.
+func createPlayerHomestead(ctx context.Context, tx pgx.Tx, userID, displayName string) error {
+	spaceID, err := newID()
+	if err != nil { return err }
+	parcelID, err := newID()
+	if err != nil { return err }
+	slug := "home-" + strings.ReplaceAll(userID[:8], "-", "")
+	name := displayName + " 的家园"
+	if utf8.RuneCountInString(name) > 120 { name = "我的家园" }
+	if _, err = tx.Exec(ctx, `INSERT INTO imago_spaces(id,owner_user_id,name,slug,status,li_used,li_capacity) VALUES($1,$2,$3,$4,'draft',0,5000)`, spaceID, userID, name, slug); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO imago_space_land_settings(space_id,region_size_m) VALUES($1,128)`, spaceID); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO imago_land_parcels(id,space_id,name,owner_label,owner_user_id,min_x,max_x,min_z,max_z,flags) VALUES($1,$2,'Homestead',$3,$4,0,128,0,128,'{"allowBuild":true,"allowFly":true,"allowScripts":true,"safeZone":false,"publicEntry":true}'::jsonb)`, parcelID, spaceID, displayName, userID); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO imago_user_homesteads(user_id,space_id,parcel_id) VALUES($1,$2,$3)`, userID, spaceID, parcelID)
+	return err
+}
+
+func validatePromotionReason(reason string) (string, bool) {
+	reason = strings.TrimSpace(reason)
+	n := utf8.RuneCountInString(reason)
+	if n < 10 || n > 1000 { return "", false }
+	return reason, true
+}
+
+// submitCreatorRequest records a Player's application for global Creator status.
+// It can never change the account role itself; only an Admin decision does.
+func (s *Service) submitCreatorRequest(w http.ResponseWriter, r *http.Request) {
+	u, ok := UserFromContext(r.Context())
+	if !ok { writeError(w, 401, "authentication required"); return }
+	if u.AccountRole != "player" { writeError(w, 409, "only Player accounts may apply for Creator promotion"); return }
+	var in struct { Reason string `json:"reason"` }
+	if !decode(w, r, &in) { return }
+	reason, valid := validatePromotionReason(in.Reason)
+	if !valid { writeError(w, 400, "reason must be 10-1000 characters"); return }
+	if !s.checkRateLimits(w, r, "creator-request", u.ID, 3, 10, time.Hour) { return }
+	var existing string
+	err := s.DB.QueryRow(r.Context(), `SELECT status FROM imago_creator_promotion_requests WHERE user_id=$1 AND status='pending'`, u.ID).Scan(&existing)
+	if err == nil { writeError(w, 409, "a Creator promotion request is already pending"); return }
+	if !errors.Is(err, pgx.ErrNoRows) { writeError(w, 500, "database unavailable"); return }
+	id, err := newID()
+	if err != nil { writeError(w, 500, "could not submit request"); return }
+	_, err = s.DB.Exec(r.Context(), `INSERT INTO imago_creator_promotion_requests(id,user_id,reason) VALUES($1,$2,$3)`, id, u.ID, reason)
+	if err != nil {
+		if isUniqueViolation(err) { writeError(w, 409, "a Creator promotion request is already pending"); return }
+		writeError(w, 500, "could not submit request")
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id, "status": "pending", "message": "Creator promotion request submitted for admin review."})
+}
+
+func (s *Service) listMyCreatorRequests(w http.ResponseWriter, r *http.Request) {
+	u, ok := UserFromContext(r.Context())
+	if !ok { writeError(w, 401, "authentication required"); return }
+	rows, err := s.DB.Query(r.Context(), `SELECT id::text,reason,status,review_note,created_at,reviewed_at FROM imago_creator_promotion_requests WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20`, u.ID)
+	if err != nil { writeError(w, 500, "database unavailable"); return }
+	defer rows.Close()
+	type requestSummary struct {
+		ID string `json:"id"`
+		Reason string `json:"reason"`
+		Status string `json:"status"`
+		ReviewNote string `json:"reviewNote"`
+		CreatedAt time.Time `json:"createdAt"`
+		ReviewedAt *time.Time `json:"reviewedAt"`
+	}
+	requests := []requestSummary{}
+	for rows.Next() {
+		var item requestSummary
+		if err := rows.Scan(&item.ID, &item.Reason, &item.Status, &item.ReviewNote, &item.CreatedAt, &item.ReviewedAt); err != nil {
+			writeError(w, 500, "could not read requests"); return
+		}
+		requests = append(requests, item)
+	}
+	if rows.Err() != nil { writeError(w, 500, "could not read requests"); return }
+	writeJSON(w, 200, map[string]any{"requests": requests})
+}
+
+func (s *Service) loadIdentityExtras(ctx context.Context, userID string, u *User) {
+	var spaceID, slug, reqStatus *string
+	err := s.DB.QueryRow(ctx, `
+		SELECT h.space_id::text, sp.slug,
+			(SELECT r.status FROM imago_creator_promotion_requests r WHERE r.user_id=$1 ORDER BY r.created_at DESC LIMIT 1)
+		FROM imago_user_homesteads h JOIN imago_spaces sp ON sp.id=h.space_id
+		WHERE h.user_id=$1`, userID).Scan(&spaceID, &slug, &reqStatus)
+	if err == nil {
+		if spaceID != nil { u.HomesteadSpaceID = *spaceID }
+		if slug != nil { u.HomesteadSlug = *slug }
+	}
+	if reqStatus != nil { u.CreatorRequestStatus = *reqStatus }
 }
 
 func (s *Service) insertSession(ctx context.Context, tx pgx.Tx, userID string, hash []byte) error {

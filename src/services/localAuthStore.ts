@@ -7,6 +7,7 @@ import {
   PREFS_KEY_PREFIX,
   safeLocalStorageSetItem,
 } from "./userPreferencesStore";
+import { ensurePlayerHomestead } from "./customSimsStore";
 
 export interface RegisteredAccountRecord {
   userId: string;
@@ -14,7 +15,7 @@ export interface RegisteredAccountRecord {
   email: string;
   handle: string;
   displayName: string;
-  role: "member" | "creator" | "admin" | "super_admin";
+  role: "player" | "member" | "creator" | "admin" | "super_admin";
   passwordHash: string;
   passwordSalt?: string;
   createdAtIso: string;
@@ -159,6 +160,7 @@ export async function registerLocalAccount(params: {
   confirmPassword?: string;
   displayName?: string;
   handle?: string;
+  /** Ignored: public registration always creates a Player; Creator requires admin approval. */
   role?: "member" | "creator" | "admin" | "super_admin";
 }): Promise<AuthActionResult> {
   const username = (params.username ?? params.displayName ?? "").trim();
@@ -193,13 +195,14 @@ export async function registerLocalAccount(params: {
     email,
     handle: normalizeHandle(params.handle ?? username, email || username),
     displayName: username,
-    role: params.role ?? "creator",
+    role: "player" as const,
     passwordHash: await derivePbkdf2(password, salt),
     passwordSalt: salt,
     createdAtIso: new Date().toISOString(),
   };
 
   saveRegisteredAccounts([record, ...accounts]);
+  ensurePlayerHomestead(record.userId, username);
   const sessionUser = toTrustedSessionUser(record);
   saveTrustedSession(sessionUser);
   return { ok: true, user: sessionUser };
@@ -352,7 +355,7 @@ export function importAccountAndWorldBackupJson(rawJson: string): BackupImportRe
           email: typeof acc.email === "string" ? acc.email : "",
           handle: typeof acc.handle === "string" ? acc.handle : normalizeHandle(acc.username, ""),
           displayName: typeof acc.displayName === "string" ? acc.displayName : acc.username,
-          role: acc.role === "creator" ? "creator" : "member",
+          role: acc.role === "creator" ? "creator" : "player",
           passwordHash: "",
           createdAtIso: typeof acc.createdAtIso === "string" ? acc.createdAtIso : new Date().toISOString(),
         });
@@ -398,16 +401,22 @@ export function importAccountAndWorldBackupJson(rawJson: string): BackupImportRe
   }
 }
 
+/**
+ * Local role changes are forbidden for elevated roles: Creator status is only
+ * valid when granted by an Admin on the server. This helper only allows setting
+ * the baseline Player role (e.g. demotion / cleanup of stale demo records) and
+ * never updates the active session to an elevated role.
+ */
 export function updateLocalAccountRole(
   userId: string,
-  role: "member" | "creator" | "admin" | "super_admin",
+  role: "player" | "member",
 ): RegisteredAccountRecord[] {
   const accounts = loadRegisteredAccounts();
   const next = accounts.map((a) => (a.userId === userId ? { ...a, role } : a));
   saveRegisteredAccounts(next);
   const currentSession = loadTrustedSession();
   if (currentSession && currentSession.userId === userId) {
-    saveTrustedSession({ ...currentSession, role });
+    saveTrustedSession({ ...currentSession, role: "player" });
   }
   return next;
 }

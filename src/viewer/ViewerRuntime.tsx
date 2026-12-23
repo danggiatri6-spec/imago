@@ -74,6 +74,7 @@ import {
   useShowroomSelector,
   type ShowroomBooth,
 } from "./store/useShowroomStore";
+import { isApprovedCreator, resolveViewerRole } from "./store/rolePolicy";
 import { SlDesktopShell } from "./ui/SlDesktopShell";
 import { getExplorerActionIds } from "./ui/slMenuSchema";
 import type { PieActionId, SlActionId } from "./ui/slMenuSchema";
@@ -384,6 +385,8 @@ export interface ViewerRuntimeProps {
   exhibitModelUrl?: string | null;
   exhibitCategory?: ExhibitCategory;
   exhibitSceneJsonUrl?: string | null;
+  /** Opens the admin-approval Creator promotion request dialog in the host shell. */
+  onApplyForCreator?: () => void;
   onOpenLocalPipeline?: () => void;
   /** Return to the host home shell; invoked from the InRealm logo in the desktop menu bar. */
   onGoHome?: () => void;
@@ -478,6 +481,7 @@ export function ViewerRuntime({
   exhibitModelUrl = null,
   exhibitCategory = "other",
   exhibitSceneJsonUrl = null,
+  onApplyForCreator,
   onOpenLocalPipeline,
   onGoHome,
   onPureChatModeChange,
@@ -1086,26 +1090,25 @@ export function ViewerRuntime({
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Sync initial role (Creator vs Player) & platform into showroomStore
+  // Role comes strictly from the verified server session. Signed-out visitors
+  // are Explorers; public registration creates Player; only an Admin-approved
+  // promotion yields Creator. URL ?role=creator and client toggles can never
+  // elevate a Player, while owning the current land grants scoped Creator tools.
+  const viewerRole = resolveViewerRole({ isSignedIn, sessionRole });
   useEffect(() => {
-    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-    const urlRole = params?.get("role") ?? params?.get("mode");
-    const requested = initialCreatorMode || urlRole === "creator" || urlRole === "curator";
-    const wantCreator = requested && isSignedIn;
-    showroomStore.setRole(wantCreator ? "creator" : "player");
-    showroomStore.setCreatorModeActive(wantCreator);
-    if (requested && !isSignedIn) {
-      setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
-    }
-  }, [initialCreatorMode, isSignedIn]);
+    showroomStore.setRole(viewerRole, isCurrentSceneOwner);
+    showroomStore.setCreatorModeActive(
+      (viewerRole === "creator" || viewerRole === "admin") && initialCreatorMode,
+    );
+  }, [viewerRole, isCurrentSceneOwner, initialCreatorMode]);
 
   useEffect(() => {
     showroomStore.setPlatform(isMobileLayout ? "mobile" : "desktop");
   }, [isMobileLayout]);
 
-  // Enforce strict Player lock: close any Creator-only panels if switched to Player mode
+  // Enforce strict Explorer/Player lock: close any Creator-only panels if identity changes
   useEffect(() => {
-    if (showroomRole === "player") {
+    if (showroomRole === "player" || showroomRole === "explorer") {
       setBuildFloaterOpen(false);
       setCreatorPanelOpen(false);
       setLandPanelOpen(false);
@@ -1113,7 +1116,7 @@ export function ViewerRuntime({
       setEnvPanelOpen(false);
       setInRealmControlOpen(false);
     }
-  }, [showroomRole]);
+  }, [showroomRole, isCurrentSceneOwner]);
   const [createLandmarkName, setCreateLandmarkName] = useState("");
   const [requestedFavCategory, setRequestedFavCategory] = useState<FavoriteCategory | null>(null);
   const [placedObjects, setPlacedObjects] = useState<PlacedWorldObject[]>(() => {
@@ -5422,6 +5425,7 @@ export function ViewerRuntime({
               isSignedIn={isSignedIn}
               landOwnerModeAvailable={isCurrentSceneOwner}
               landOwnerModeActive={landOwnerCreatorModeActive}
+              onApplyForCreator={onApplyForCreator}
               mobileInputRef={mobileInputRef}
               worldTitle={title}
               avatarCoords={{
@@ -6248,9 +6252,10 @@ export function ViewerRuntime({
                       setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
                       return;
                     }
-                    if (!perms.allowCreateObjects) {
+                    if (!isApprovedCreator(viewerRole)) {
                       if (!isCurrentSceneOwner) {
-                        setInteractionNotice("🔒 只有 Creator 或当前土地拥有者可以进入 Creator 模式");
+                        setInteractionNotice("🔒 只有管理员审批通过的 Creator 或当前土地拥有者可以进入 Creator 模式");
+                        if (onApplyForCreator) onApplyForCreator();
                         return;
                       }
                       const nextOwnerMode = !landOwnerCreatorModeActive;
@@ -6331,8 +6336,9 @@ export function ViewerRuntime({
                       setInteractionNotice("🔒 上传展品需要登录账号，请在首页登录后重试");
                       return;
                     }
-                    if (!perms.allowCreateObjects) {
-                      setInteractionNotice("🔒 上传展品仅限 Creator 模式");
+                    if (!isApprovedCreator(viewerRole)) {
+                      setInteractionNotice("🔒 上传展品需要管理员审批通过的 Creator 身份，不能自行切换");
+                      if (onApplyForCreator) onApplyForCreator();
                       return;
                     }
                     if (!onOpenLocalPipeline) {
@@ -6748,11 +6754,23 @@ export function ViewerRuntime({
                 setInteractionNotice("🔒 创造模式需要登录账号，请在首页登录后重试");
                 return;
               }
-              showroomStore.setCreatorModeActive(enabled);
+              if (enabled && !isApprovedCreator(viewerRole) && !isCurrentSceneOwner) {
+                setInteractionNotice("🔒 仅可在自己的土地上启用 Creator 权限，或提交提权申请由管理员审批");
+                if (onApplyForCreator) onApplyForCreator();
+                return;
+              }
+              if (isApprovedCreator(viewerRole)) {
+                showroomStore.setCreatorModeActive(enabled);
+              } else {
+                setLandOwnerCreatorModeActive(enabled);
+                setLandPanelOpen(enabled);
+              }
               if (!enabled && slCameraMode === "alt-zoom") {
                 setSlCameraMode("follow");
               }
-              setInteractionNotice(enabled ? "✨ 已开启创造者模式" : "已关闭创造者模式");
+              setInteractionNotice(enabled
+                ? isApprovedCreator(viewerRole) ? "✨ 已开启创造者模式" : "🏡 已进入土地拥有者 Creator 模式"
+                : "已关闭创造者模式");
             }}
             onCreateSlPrim={handleCreateSlPrim}
             panoramaActive={slCameraMode === "alt-zoom"}

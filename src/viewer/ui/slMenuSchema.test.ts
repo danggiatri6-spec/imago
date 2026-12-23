@@ -106,12 +106,13 @@ describe("Firestorm-compatible fixed eight-sector menus", () => {
     expect(getPieSectors("mute_particle")[0].id).toBe("muteParticle");
   });
 
-  it("allows land owners to edit terrain without unlocking creator object actions", () => {
+  it("grants land owners scoped Creator pie actions on their own land only", () => {
     const terrain = getPieSectors("terrain").find((item) => item.id === "terraform")!;
     const create = getPieSectors("terrain").find((item) => item.id === "build")!;
     expect(isPieSectorLocked(terrain, "player", true)).toBe(false);
-    expect(isPieSectorLocked(create, "player", true)).toBe(true);
+    expect(isPieSectorLocked(create, "player", true)).toBe(false);
     expect(isPieSectorLocked(terrain, "player", false)).toBe(true);
+    expect(isPieSectorLocked(create, "explorer", true)).toBe(true);
     expect(isPieSectorLocked(create, "creator", false)).toBe(false);
   });
 });
@@ -144,24 +145,30 @@ describe("PC Top Menu Registry, Permissions & Unimplemented Pie Guards", () => {
     }
   });
 
-  it("enforces Creator vs Player vs Land Owner permissions on top menu items", () => {
+  it("enforces Explorer vs Player vs Land Owner vs approved Creator permissions on top menu items", () => {
     const allItems = flattenMenuItems(SL_TOP_MENU_TREE);
     const buildOpen = allItems.find((item) => item.actionId === "build.open")!;
     const terrain = allItems.find((item) => item.actionId === "build.terrain")!;
     const inrealmPanel = allItems.find((item) => item.actionId === "world.env.inRealmPanel")!;
+    const uploadExhibit = allItems.find((item) => item.actionId === "build.upload.exhibit")!;
     const inventory = allItems.find((item) => item.actionId === "content.inventory")!;
 
+    expect(isMenuItemEnabled(buildOpen, "explorer", true)).toBe(false);
     expect(isMenuItemEnabled(buildOpen, "player", false)).toBe(false);
-    expect(isMenuItemEnabled(buildOpen, "player", true)).toBe(false);
+    expect(isMenuItemEnabled(buildOpen, "player", true)).toBe(true);
     expect(isMenuItemEnabled(buildOpen, "creator", false)).toBe(true);
 
     expect(isMenuItemEnabled(terrain, "player", false)).toBe(false);
     expect(isMenuItemEnabled(terrain, "player", true)).toBe(true);
     expect(isMenuItemEnabled(terrain, "creator", false)).toBe(true);
 
-    expect(isMenuItemEnabled(inrealmPanel, "player", true)).toBe(false);
-    expect(getMenuItemDisabledReason(inrealmPanel, "player", true)).toBe("Creator permission required");
+    expect(isMenuItemEnabled(inrealmPanel, "player", true)).toBe(true);
+    expect(getMenuItemDisabledReason(inrealmPanel, "player", false)).toBe("Creator permission required");
     expect(isMenuItemEnabled(inrealmPanel, "creator", false)).toBe(true);
+
+    // Global exhibit upload requires admin-approved Creator, never just land ownership.
+    expect(isMenuItemEnabled(uploadExhibit, "player", true)).toBe(false);
+    expect(isMenuItemEnabled(uploadExhibit, "creator", false)).toBe(true);
 
     expect(isMenuItemEnabled(inventory, "player", false)).toBe(true);
   });

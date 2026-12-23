@@ -1,4 +1,5 @@
 import { useShowroomSelector } from "../store/useShowroomStore";
+import { getRoleBadgeLabel, isApprovedCreator } from "../store/rolePolicy";
 import { t, type AppLanguage } from "../../i18n";
 import { IR_ENV_FILTERS } from "./inrealmPcLayout";
 import type { SlActionId } from "./slMenuSchema";
@@ -18,6 +19,7 @@ export interface InRealmMenuSheetProps {
   lodFactor: number;
   onDrawDistanceChange: (value: number) => void;
   onLodFactorChange: (value: number) => void;
+  onApplyForCreator?: () => void;
 }
 
 /**
@@ -39,8 +41,10 @@ export function InRealmMenuSheet({
   lodFactor,
   onDrawDistanceChange,
   onLodFactorChange,
+  onApplyForCreator,
 }: InRealmMenuSheetProps) {
   const role = useShowroomSelector((s) => s.role);
+  const onOwnLand = useShowroomSelector((s) => s.onOwnLand);
   const personalLightEnabled = useShowroomSelector((s) => s.personalLightEnabled);
 
   const run = (actionId: SlActionId) => {
@@ -55,7 +59,7 @@ export function InRealmMenuSheet({
         <span className="ir-account-avatar" aria-hidden="true">◉</span>
         <div className="ir-account-meta">
           <strong>{isSignedIn ? t("Signed in") : t("Explorer (signed out)")}</strong>
-          <span>{t(isSignedIn ? `Role: ${role === "creator" ? "Creator" : "Player"}` : "Sign in to unlock avatar, assets and building")}</span>
+          <span>{t(isSignedIn ? `Role: ${getRoleBadgeLabel(role)}` : "Sign in to unlock avatar, assets and building")}</span>
         </div>
       </div>
       <div className="ir-menu-action-grid">
@@ -64,13 +68,25 @@ export function InRealmMenuSheet({
         </button>
         <button
           type="button"
-          className={role === "creator" ? "ir-menu-action active" : "ir-menu-action"}
+          className={isApprovedCreator(role) || onOwnLand ? "ir-menu-action active" : "ir-menu-action"}
           onClick={() => run("build.creatorMode")}
           title={isSignedIn ? t("Toggle Creator Mode") : t("Creator mode requires sign-in")}
         >
           {t("Creator Workspace")}
         </button>
-        <button type="button" className="ir-menu-action" onClick={() => run("build.upload.exhibit")}>
+        {isSignedIn && !isApprovedCreator(role) && onApplyForCreator && (
+          <button type="button" className="ir-menu-action" onClick={() => { onApplyForCreator(); onClose(); }}>
+            {t("申请 Creator 提权")}
+          </button>
+        )}
+        <button type="button" className="ir-menu-action" onClick={() => {
+          if (isSignedIn && !isApprovedCreator(role) && onApplyForCreator) {
+            onApplyForCreator();
+            onClose();
+            return;
+          }
+          run("build.upload.exhibit");
+        }}>
           {t("Upload Exhibit")}
         </button>
         <button type="button" className="ir-menu-action" onClick={() => run("world.aboutLand")}>

@@ -47,6 +47,8 @@ export interface CustomSimRecord {
   createdAtIso: string;
   createdByUserId: string;
   createdByName: string;
+  /** Personal land granted to every registered Player on signup. */
+  isHomestead?: boolean;
 }
 
 export const SIM_SIZE_QUOTA_TABLE: Record<CustomSimSizeMeters, { label: string; liQuota: number; hint: string }> = {
@@ -291,6 +293,7 @@ export function createCustomSim(params: {
   trialDays?: number;
   createdByUserId: string;
   createdByName: string;
+  isHomestead?: boolean;
 }): CustomSimRecord {
   const existing = loadCustomSims();
   const kind = params.kind ?? (params.scenePreset?.startsWith("skybox-") ? "skybox" : "sim");
@@ -345,9 +348,30 @@ export function createCustomSim(params: {
     createdAtIso: nowIso,
     createdByUserId: params.createdByUserId,
     createdByName: params.createdByName,
+    isHomestead: params.isHomestead,
   };
   saveCustomSims([record, ...existing]);
   return record;
+}
+
+/** Every registered Player receives one personal land parcel where they hold Creator rights. */
+export function ensurePlayerHomestead(userId: string, displayName: string): CustomSimRecord {
+  const existing = loadCustomSims();
+  const own = existing.find((sim) => sim.createdByUserId === userId && sim.isHomestead);
+  if (own) return own;
+  return createCustomSim({
+    title: `${displayName || "我的"} 的家园`,
+    description: "注册玩家获赠的个人土地：在自己的土地上拥有 Creator 建造、地形与环境权限。",
+    sizeMeters: 128,
+    terrainPreset: "flat-sandbox",
+    scenePreset: "default",
+    oceanEnabled: true,
+    publishStatus: "draft",
+    billingTier: "admin_exempt",
+    createdByUserId: userId,
+    createdByName: displayName || userId,
+    isHomestead: true,
+  });
 }
 
 export function updateCustomSimPublishStatus(
