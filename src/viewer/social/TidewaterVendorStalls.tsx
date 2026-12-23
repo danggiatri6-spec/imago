@@ -187,7 +187,7 @@ export function TidewaterVendorStalls() {
       for (let i = 0; i < 7; i++) {
         addBox(anchors.fishstand, "FishStandCounterFront", [2.56, 0.13, 0.025], [0, 0.18 + i * 0.14, 0.8], i % 2 ? wood : darkWood);
       }
-      for ((let i = 0; i < 4; i++)) {
+      for (let i = 0; i < 4; i++) {
         addBox(anchors.fishstand, "FishStandCounterTop", [2.7, 0.045, 0.15], [0, 1.02, 0.66 + i * 0.155], i % 2 ? wood : darkWood);
       }
       for (let i = 0; i < 4; i++) {
