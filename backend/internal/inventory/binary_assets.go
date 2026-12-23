@@ -87,6 +87,7 @@ func (h *Handler) uploadBinaryAsset(w http.ResponseWriter, r *http.Request) {
     case ".dae": declared = "application/xml"
     case ".json": declared = "application/json"
     case ".gesture": declared = "application/x-secondlife-gesture"
+	case ".bvh": declared = "application/x-bvh"
     case ".png": declared = "image/png"
     case ".jpg", ".jpeg": declared = "image/jpeg"
     case ".webp": declared = "image/webp"
