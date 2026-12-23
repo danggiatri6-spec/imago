@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { sampleTidewaterIslandHeight } from "./tidewaterHeightfield";
+import { TidewaterScannedDebris } from "./TidewaterScannedDebris";
 
 const ISLAND_CX = 0;
 const ISLAND_CZ = -132;
@@ -276,5 +277,10 @@ export function TidewaterSceneLayer({ reducedMotion = false }: TidewaterSceneLay
       boat.rotation.z = Math.sin(clock.elapsedTime * 0.55) * 0.012;
     }
   });
-  return <primitive ref={rootRef} object={world} />;
+  return (
+    <>
+      <primitive ref={rootRef} object={world} />
+      <TidewaterScannedDebris />
+    </>
+  );
 }
