@@ -101,3 +101,7 @@ The JSON report records object hierarchy, mesh counts, dimensions, material slot
 
 Run the hardened sync command, then run the Blender audit against the actual Maxine file that the manifest identifies. Keep the resulting JSON report and Blender screenshots as review artifacts; do not commit downloaded model binaries or claim a head/body split until the audit confirms it.
 
+### License verification note
+
+The upstream repository's current `README.md` and `LICENSE.md` identify the Max/Maxine/Maxwell avatar mesh as **CC-BY-4.0**; the upstream `LICENSE.md` separately identifies the HUD button mesh as CC-BY-4.0 and asks that included credits and license files be retained. This is more specific and authoritative for the repository assets than an earlier third-party resource post that described the project as CC-BY-NC during its development. Keep attribution and bundled notices, and verify the license of any separately contributed texture, animation, or accessory before redistributing it. Sources: https://github.com/RuthAndRoth/Max/blob/master/README.md and https://github.com/RuthAndRoth/Max/blob/master/LICENSE.md.
+
