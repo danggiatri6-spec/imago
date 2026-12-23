@@ -58,16 +58,19 @@ describe("ruthMaxAvatarLoader", () => {
     };
     const eye = makePart("eye_L");
     const nose = makePart("nose");
-    const rig = { featureParts: { eye_L: eye, nose } } as unknown as Parameters<typeof applyRuthMaxAnimeBeauty>[0];
+    const ear = makePart("ear_L");
+    const rig = { featureParts: { eye_L: eye, nose, ear_L: ear } } as unknown as Parameters<typeof applyRuthMaxAnimeBeauty>[0];
 
     applyRuthMaxAnimeBeauty(rig, true, 1);
     expect(eye.object.scale.x).toBeCloseTo(1.1);
     expect(nose.object.scale.x).toBeCloseTo(0.96);
 
+    ear.object.position.x = 0.25; // Simulate a separate user Shape edit.
     applyRuthMaxAnimeBeauty(rig, false);
     expect(eye.object.scale.x).toBeCloseTo(1);
     expect(nose.object.scale.x).toBeCloseTo(1);
     expect(eye.object.position.x).toBeCloseTo(eye.position.x);
+    expect(ear.object.position.x).toBeCloseTo(0.25);
   });
 
   it("builds a complete SL Bento bone hierarchy and drives procedural gestures", () => {
