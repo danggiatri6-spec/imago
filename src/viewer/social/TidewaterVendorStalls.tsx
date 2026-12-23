@@ -117,6 +117,8 @@ export function TidewaterVendorStalls() {
       }
       if (disposed) {
         prepared.forEach(({ geometry }) => geometry.dispose());
+        materials.forEach((material) => material.dispose());
+        textures.forEach((texture) => texture.dispose());
         return;
       }
 
