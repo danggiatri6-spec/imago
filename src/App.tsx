@@ -213,6 +213,21 @@ function readSpaceSlugFromLocation(): string | null {
   return match[1]?.trim().toLowerCase() || null;
 }
 
+function AuthIcon({ mode }: { mode: "login" | "register" }) {
+  return mode === "login" ? (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M14 8l4 4-4 4M18 12H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ) : (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="11" cy="8" r="3.4" stroke="currentColor" strokeWidth="2" />
+      <path d="M4.5 20c1.2-3.4 3.6-5 6.5-5s5.3 1.6 6.5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M18 4.5v5M15.5 7h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [language, setLanguage] = useState<AppLanguage>(() => { const saved = loadAppLanguage(); setCurrentAppLanguage(saved); return saved; });
   useEffect(() => {
@@ -316,6 +331,12 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
+  const openAuthModal = useCallback((mode: "login" | "register") => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthMode(mode);
+    setAuthModalOpen(true);
+  }, []);
 
   const [selectedSpace, setSelectedSpace] = useState<WorldSummary | null>(null);
   const [worldDetail, setWorldDetail] = useState<WorldDetail | null>(null);
@@ -756,30 +777,22 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="topbar-auth-group" role="group" aria-label={t("账号入口")}>
             <button
               type="button"
               className="topbar-auth-login"
-              onClick={() => {
-                setAuthError(null);
-                setAuthNotice(null);
-                setAuthMode("login");
-                setAuthModalOpen(true);
-              }}
+              onClick={() => openAuthModal("login")}
             >
-              {t("登录")}
+              <AuthIcon mode="login" />
+              <span>{t("登录")}</span>
             </button>
             <button
               type="button"
               className="topbar-auth-register"
-              onClick={() => {
-                setAuthError(null);
-                setAuthNotice(null);
-                setAuthMode("register");
-                setAuthModalOpen(true);
-              }}
+              onClick={() => openAuthModal("register")}
             >
-              {t("注册")}
+              <AuthIcon mode="register" />
+              <span>{t("免费注册")}</span>
             </button>
           </div>
         )}
@@ -817,6 +830,30 @@ export default function App() {
           <a className="filter ir-hero-secondary" href="#sellers">
             {t("查看 Second Life 卖家展厅")}
           </a>
+        </div>
+        <div className="ir-hero-auth-bar" role="group" aria-label={t("账号入口")}>
+          <div className="ir-hero-auth-intro">
+            <strong>{t("加入 InRealm · 免费账号")}</strong>
+            <span>{t("注册后可保存穿搭、地标与物品栏，解锁创造模式")}</span>
+          </div>
+          <div className="ir-hero-auth-buttons">
+            <button
+              type="button"
+              className="ir-hero-auth-register"
+              onClick={() => openAuthModal("register")}
+            >
+              <AuthIcon mode="register" />
+              {t("免费注册账号")}
+            </button>
+            <button
+              type="button"
+              className="ir-hero-auth-login"
+              onClick={() => openAuthModal("login")}
+            >
+              <AuthIcon mode="login" />
+              {t("已有账号？登录")}
+            </button>
+          </div>
         </div>
         <div className="ir-hero-metrics" aria-label={t("平台概览数据")}>
           <div className={offlineCatalogue ? "ir-metric-card is-offline" : "ir-metric-card"}>
