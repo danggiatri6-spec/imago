@@ -41,9 +41,9 @@ describe("customSimsStore", () => {
     });
   });
 
-  it("keeps Ponlai as the only built-in scene and creates independent user-owned Sims", () => {
+  it("keeps the built-in island scenes and creates independent user-owned Sims", () => {
     const initial = loadCustomSims();
-    expect(initial.map((sim) => sim.id)).toEqual(["sim-ponlai"]);
+    expect(initial.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-tidewater"]);
     expect(initial[0]?.scenePreset).toBe("ponlai");
 
     const sim1 = createCustomSim({
@@ -73,7 +73,7 @@ describe("customSimsStore", () => {
     const remaining = deleteCustomSim(sim1.id);
     expect(remaining.some((s) => s.id === sim1.id)).toBe(false);
     expect(remaining.some((s) => s.id === sim2.id)).toBe(true);
-    expect(remaining.map((sim) => sim.id)).toEqual(["sim-ponlai", sim2.id]);
+    expect(remaining.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-tidewater", sim2.id]);
   });
 
   it("restores Ponlai and removes other retired bundled sample scenes", () => {
@@ -83,10 +83,10 @@ describe("customSimsStore", () => {
     ]));
 
     const loaded = loadCustomSims();
-    expect(loaded.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-user-1"]);
+    expect(loaded.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-tidewater", "sim-user-1"]);
     expect(loaded.find((sim) => sim.id === "sim-ponlai")?.scenePreset).toBe("ponlai");
     const persisted = JSON.parse(store.get(CUSTOM_SIMS_STORAGE_KEY) ?? "[]") as Array<{ id: string; scenePreset?: string }>;
-    expect(persisted.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-user-1"]);
+    expect(persisted.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-tidewater", "sim-user-1"]);
   });
 
   it("supports admin role registration and preserves custom Sims in backup export/import", async () => {
