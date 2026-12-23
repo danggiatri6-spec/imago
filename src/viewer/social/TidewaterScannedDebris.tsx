@@ -104,6 +104,8 @@ export function TidewaterScannedDebris() {
 
       const source = sourceMesh as THREE.Mesh;
       const geometry = source.geometry.clone();
+      gltf.scene.updateMatrixWorld(true);
+      geometry.applyMatrix4(source.matrixWorld);
       const uv = geometry.getAttribute("uv");
       if (uv) geometry.setAttribute("uv2", uv.clone());
       const material = new THREE.MeshStandardMaterial({
