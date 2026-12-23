@@ -5,7 +5,8 @@ import { sampleTidewaterIslandHeight } from "./tidewaterHeightfield";
 // Tidewater's CC0 Poly Haven vendor props, pinned to the source commit.
 // props.bin is decoded here instead of being incorrectly treated as a GLB.
 const SOURCE = "https://raw.githubusercontent.com/dgreenheck/tidewater/4811ba48d795197de5621985f404e765c0b7c0ef/public/models/props/";
-const PROP_PLACEMENTS = [
+type PropPlacement = { name: string; x: number; y?: number; z: number; yaw: number };
+const PROP_PLACEMENTS: PropPlacement[] = [
   { name: "WoodenTable_03", x: 0, z: 0, yaw: 0 },
   { name: "wooden_display_shelves_01", x: 0, z: -1.55, yaw: Math.PI / 2 },
   { name: "metal_toolbox", x: -0.42, y: 0.84, z: -0.02, yaw: 0.12 },
