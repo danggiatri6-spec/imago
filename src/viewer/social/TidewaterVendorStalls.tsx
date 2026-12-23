@@ -33,17 +33,80 @@ const PROP_PLACEMENTS: PropPlacement[] = [
 type PropInfo = { vOff: number; vCount: number; iOff: number; iCount: number };
 type PropsIndex = { vertexFloats: number; vertexCount: number; indexCount: number; indexByteOffset: number; layers: string[]; props: Record<string, PropInfo> };
 
-function buildPropGeometry(vertices: Float32Array, indices: Uint32Array, info: PropsIndex, prop: PropInfo) {
+function buildPropGeometry(vertices: Float32Array, indices: Uint32Array, info: PropsIndex, prop: PropInfo, propName: string) {
+  const layerByVertex = new Float32Array(prop.vCount);
+  const uv2ByVertex = new Float32Array(prop.vCount * 2);
+  for (let i = 0; i < prop.vCount; i++) {
+    const k = (prop.vOff + i) * info.vertexFloats;
+    layerByVertex[i] = vertices[k + 8];
+    uv2ByVertex[i * 2] = vertices[k + 6];
+    uv2ByVertex[i * 2 + 1] = vertices[k + 7];
+  }
+
+  // Match Tidewater's connected-component glass correction for its lantern.
+  if (propName === "wooden_lantern_01") {
+    const glassLayer = info.layers.indexOf("wooden_lantern_01_1");
+    if (glassLayer >= 0) {
+      const parent = new Int32Array(prop.vCount);
+      for (let i = 0; i < prop.vCount; i++) parent[i] = i;
+      const find = (value: number): number => {
+        let root = value;
+        while (parent[root] !== root) root = parent[root];
+        while (parent[value] !== value) {
+          const next = parent[value];
+          parent[value] = root;
+          value = next;
+        }
+        return root;
+      };
+      const union = (a: number, b: number) => { parent[find(a)] = find(b); };
+      const seen = new Map<string, number>();
+      for (let i = 0; i < prop.vCount; i++) {
+        const k = (prop.vOff + i) * info.vertexFloats;
+        const key = [0, 1, 2].map((axis) => Math.round(vertices[k + axis] * 1e4)).join(",");
+        const previous = seen.get(key);
+        if (previous !== undefined) union(i, previous);
+        else seen.set(key, i);
+      }
+      for (let i = 0; i < prop.iCount; i += 3) {
+        const a = indices[prop.iOff + i];
+        union(a, indices[prop.iOff + i + 1]);
+        union(a, indices[prop.iOff + i + 2]);
+      }
+      const bounds = new Map<number, [number, number, number, number, number, number]>();
+      for (let i = 0; i < prop.vCount; i++) {
+        const root = find(i), k = (prop.vOff + i) * info.vertexFloats;
+        let b = bounds.get(root);
+        if (!b) bounds.set(root, b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+        for (let axis = 0; axis < 3; axis++) {
+          b[axis] = Math.min(b[axis], vertices[k + axis]);
+          b[axis + 3] = Math.max(b[axis + 3], vertices[k + axis]);
+        }
+      }
+      for (let i = 0; i < prop.vCount; i++) {
+        const k = (prop.vOff + i) * info.vertexFloats;
+        const b = bounds.get(find(i));
+        if (!b) continue;
+        const thinX = b[3] - b[0] < b[5] - b[2];
+        const pane = b[4] - b[1] > 0.2 && b[1] > 0.045 && b[4] < 0.3 &&
+          Math.min(b[3] - b[0], b[5] - b[2]) < 0.015;
+        layerByVertex[i] = pane ? glassLayer : vertices[k + 8];
+        uv2ByVertex[i * 2] = thinX ? vertices[k + 2] : vertices[k];
+        uv2ByVertex[i * 2 + 1] = vertices[k + 1];
+      }
+    }
+  }
+
   const buckets = new Map<number, number[]>();
   for (let i = 0; i < prop.iCount; i += 3) {
     const tri = [0, 1, 2].map((n) => indices[prop.iOff + i + n]);
-    const layer = Math.max(0, Math.floor(vertices[(prop.vOff + tri[0]) * info.vertexFloats + 8]));
+    const layer = Math.max(0, Math.floor(layerByVertex[tri[0]]));
     const bucket = buckets.get(layer) ?? [];
     bucket.push(...tri);
     buckets.set(layer, bucket);
   }
 
-  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], finalIndices: number[] = [];
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], uv2s: number[] = [], finalIndices: number[] = [];
   const groups: Array<{ start: number; count: number; materialIndex: number }> = [];
   for (const [layer, triangles] of [...buckets.entries()].sort((a, b) => a[0] - b[0])) {
     const start = finalIndices.length;
@@ -52,6 +115,7 @@ function buildPropGeometry(vertices: Float32Array, indices: Uint32Array, info: P
       positions.push(vertices[offset], vertices[offset + 1], vertices[offset + 2]);
       normals.push(vertices[offset + 3], vertices[offset + 4], vertices[offset + 5]);
       uvs.push(vertices[offset + 6], vertices[offset + 7]);
+      uv2s.push(uv2ByVertex[sourceIndex * 2], uv2ByVertex[sourceIndex * 2 + 1]);
       finalIndices.push(finalIndices.length);
     }
     groups.push({ start, count: finalIndices.length - start, materialIndex: layer });
@@ -61,7 +125,7 @@ function buildPropGeometry(vertices: Float32Array, indices: Uint32Array, info: P
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute("uv2", new THREE.Float32BufferAttribute(uvs.slice(), 2));
+  geometry.setAttribute("uv2", new THREE.Float32BufferAttribute(uv2s, 2));
   geometry.setIndex(finalIndices);
   groups.forEach((group) => geometry.addGroup(group.start, group.count, group.materialIndex));
   geometry.computeBoundingSphere();
@@ -103,7 +167,7 @@ export function TidewaterVendorStalls() {
       const prepared = PROP_PLACEMENTS.map((placement) => {
         const prop = info.props[placement.name];
         if (!prop) throw new Error("Tidewater prop is missing: " + placement.name);
-        return { placement, geometry: buildPropGeometry(vertices, indices, info, prop) };
+        return { placement, geometry: buildPropGeometry(vertices, indices, info, prop, placement.name) };
       });
       const usedLayers = [...new Set(prepared.flatMap(({ geometry }) =>
         geometry.groups.map((group) => group.materialIndex),
