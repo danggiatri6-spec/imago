@@ -33,6 +33,29 @@ const PROP_PLACEMENTS: PropPlacement[] = [
 type PropInfo = { vOff: number; vCount: number; iOff: number; iCount: number };
 type PropsIndex = { vertexFloats: number; vertexCount: number; indexCount: number; indexByteOffset: number; layers: string[]; props: Record<string, PropInfo> };
 
+function validatePropsIndex(info: PropsIndex, bufferBytes: number) {
+  if (info.vertexFloats !== 9 || !Number.isInteger(info.vertexCount) || info.vertexCount <= 0 ||
+      !Number.isInteger(info.indexCount) || info.indexCount <= 0 ||
+      !Number.isInteger(info.indexByteOffset) || info.indexByteOffset % 4 !== 0 ||
+      !Array.isArray(info.layers) || !info.props) {
+    throw new Error("Tidewater props.json has an invalid header");
+  }
+  const vertexBytes = info.vertexCount * info.vertexFloats * Float32Array.BYTES_PER_ELEMENT;
+  const indexEnd = info.indexByteOffset + info.indexCount * Uint32Array.BYTES_PER_ELEMENT;
+  if (vertexBytes > info.indexByteOffset || indexEnd > bufferBytes) {
+    throw new Error("Tidewater props.bin has invalid vertex/index ranges");
+  }
+  for (const [name, prop] of Object.entries(info.props)) {
+    if (!Number.isInteger(prop.vOff) || !Number.isInteger(prop.vCount) ||
+        !Number.isInteger(prop.iOff) || !Number.isInteger(prop.iCount) ||
+        prop.vOff < 0 || prop.vCount <= 0 || prop.iOff < 0 || prop.iCount <= 0 ||
+        prop.vOff + prop.vCount > info.vertexCount ||
+        prop.iOff + prop.iCount > info.indexCount || prop.iCount % 3 !== 0) {
+      throw new Error("Tidewater prop has invalid packed ranges: " + name);
+    }
+  }
+}
+
 function buildPropGeometry(vertices: Float32Array, indices: Uint32Array, info: PropsIndex, prop: PropInfo, propName: string) {
   const layerByVertex = new Float32Array(prop.vCount);
   const uv2ByVertex = new Float32Array(prop.vCount * 2);
@@ -183,7 +206,7 @@ export function TidewaterVendorStalls() {
         ]);
         textures.push(map, normalMap, arm);
         const material = new THREE.MeshStandardMaterial({
-          map, normalMap, aoMap: arm, roughnessMap: arm, metalnessMap: arm,
+          // Tidewater ARM packs AO in R, roughness in G and metalness in B.\n          // Three.js aoMap samples G, so applying ARM directly as aoMap would\n          // incorrectly use roughness as ambient occlusion. Keep the valid G/B channels.\n          map, normalMap, roughnessMap: arm, metalnessMap: arm,
           roughness: 0.82, metalness: 0,
         });
         materials.push(material);
