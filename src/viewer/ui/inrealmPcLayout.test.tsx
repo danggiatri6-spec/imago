@@ -1,0 +1,164 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  getIrChatChannelClass,
+  getIrPanelSide,
+  getVisibleIrRailItems,
+  IR_RAIL_ITEMS,
+  toggleIrPanel,
+} from "./inrealmPcLayout";
+import { InRealmChatCapsule } from "./InRealmChatCapsule";
+import {
+  exportOutfitShareCode,
+  importOutfitShareCode,
+  isSafeOutfitPreviewUrl,
+  saveOutfitPreset,
+  toggleOutfitFavorite,
+  updateOutfitPreset,
+} from "../social/outfitPresetsStore";
+import { translate } from "../../i18n";
+
+const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
+const minimalShell = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmMinimalShell.tsx"), "utf8");
+const chatSource = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmChatCapsule.tsx"), "utf8");
+
+function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => { map.set(key, value); },
+  };
+}
+
+describe("InRealm PC minimal layout", () => {
+  it("exposes exactly 7 unique rail entries in the specified order", () => {
+    expect(IR_RAIL_ITEMS.map((item) => item.id)).toEqual([
+      "avatar", "favorites", "places", "camera", "move", "build", "menu",
+    ]);
+    expect(IR_RAIL_ITEMS.filter((item) => item.atBottom).map((item) => item.id)).toEqual(["menu"]);
+  });
+
+  it("docks the first panel beside the rail and the second on the right", () => {
+    const first = toggleIrPanel([], "avatar");
+    expect(first).toEqual(["avatar"]);
+    expect(getIrPanelSide(first, "avatar")).toBe("left");
+
+    const second = toggleIrPanel(first, "favorites");
+    expect(second).toEqual(["avatar", "favorites"]);
+    expect(getIrPanelSide(second, "avatar")).toBe("left");
+    expect(getIrPanelSide(second, "favorites")).toBe("right");
+
+    const third = toggleIrPanel(second, "camera");
+    expect(third).toEqual(["favorites", "camera"]);
+    expect(toggleIrPanel(third, "camera")).toEqual(["favorites"]);
+  });
+
+  it("always docks Build Inspector and Menu on the right", () => {
+    const panels = toggleIrPanel(["avatar"], "build");
+    expect(getIrPanelSide(panels, "build")).toBe("right");
+    expect(toggleIrPanel(panels, "menu")).toContain("menu");
+    expect(getIrPanelSide(["menu"], "menu")).toBe("right");
+  });
+
+  it("hides avatar, assets and build for signed-out Explorers", () => {
+    const explorer = getVisibleIrRailItems(false).map((item) => item.id);
+    expect(explorer).toEqual(["places", "camera", "move", "menu"]);
+    expect(getVisibleIrRailItems(true)).toHaveLength(7);
+  });
+
+  it("uses cool blue / white active styling and avoids green highlights", () => {
+    expect(css).toMatch(/\.ir-rail-btn\.active\s*\{[\s\S]*?--ir-blue[\s\S]*?--ir-ice[\s\S]*?#ffffff/);
+    expect(css).toMatch(/\.ir-tab\.active\s*\{[\s\S]*?rgba\(77, 163, 255/);
+    const irSection = css.slice(css.indexOf("InRealm (里界) PC Minimal Layout"));
+    expect(irSection).not.toMatch(/34d399|4ade80|2dd4bf|10b981|16a34a/);
+    expect(css).toMatch(/@media \(max-width: 900px\)[\s\S]*?\.ir-rail[\s\S]*?flex-direction: row/);
+  });
+
+  it("has no persistent top menu tree or bottom toolbar in the minimal shell", () => {
+    expect(minimalShell).toContain('className="ir-rail"');
+    expect(minimalShell).toContain('<InRealmChatCapsule');
+    expect(minimalShell).toContain('className="ir-top-hover-zone"');
+    expect(minimalShell).not.toContain('className="sl-bottom-dock"');
+    expect(minimalShell).not.toContain('className="fs-top-stack"');
+    expect(minimalShell).not.toContain('className="sl-side-floater-bar"');
+  });
+});
+
+describe("Minimal chat capsule", () => {
+  it("renders only channel dot, input and history arrow", () => {
+    const html = renderToStaticMarkup(
+      <InRealmChatCapsule messages={[]} onSubmit={() => {}} onOpenHistory={() => {}} />,
+    );
+    expect(html).toContain("ir-chat-channel-dot");
+    expect(html).toContain("ir-chat-input");
+    expect(html).toContain("ir-chat-history-arrow");
+    expect(html).not.toContain("sl-dock-chip");
+    expect(getIrChatChannelClass("im")).toBe("ir-chat-channel-dot im");
+  });
+
+  it("blurs the input after Enter so WASD returns to movement", () => {
+    expect(chatSource).toContain("inputRef.current?.blur()");
+    expect(chatSource).toContain('e.key !== "Enter"');
+    expect(chatSource).toContain("setFloatOpen(true)");
+    expect(chatSource).toContain("setFloatOpen(false)");
+  });
+
+  it("translates chat placeholder and controls into English", () => {
+    expect(translate("zh-CN", "Chat...")).toBe("输入聊天内容...");
+    expect(translate("en", "输入聊天内容...")).toBe("Chat...");
+  });
+});
+
+describe("Avatar & Outfits reference list", () => {
+  it("stores tags, favorite pin, body/asset references and tuning without duplicating assets", () => {
+    const storage = memoryStorage();
+    const saved = saveOutfitPreset({
+      name: "Cyber Walk",
+      vrmUrl: "ruth-max://maxine",
+      baseOutfitEquipped: true,
+      outfitTheme: "cyber-indigo",
+      accessories: [],
+      makehumanIds: ["mh-coat"],
+      bodyAssetId: "ruth-max://maxine",
+      itemAssetIds: ["base-outfit", "mh-coat"],
+      tags: ["科幻"],
+      tuning: { uvOffset: [0.1, -0.2], makeupId: "soft-glow" },
+      previewImageUrl: "data:image/webp;base64,AAAA",
+    }, storage);
+    expect(saved[0]?.tags).toEqual(["科幻"]);
+    expect(saved[0]?.bodyAssetId).toBe("ruth-max://maxine");
+    expect(saved[0]?.itemAssetIds).toEqual(["base-outfit", "mh-coat"]);
+    expect(saved[0]?.tuning?.makeupId).toBe("soft-glow");
+    expect(saved[0]?.previewImageUrl).toBe("data:image/webp;base64,AAAA");
+
+    const pinned = toggleOutfitFavorite(saved[0]!.id, storage);
+    expect(pinned[0]?.favorite).toBe(true);
+    const renamed = updateOutfitPreset(saved[0]!.id, { name: "Neon Walk" }, storage);
+    expect(renamed[0]?.name).toBe("Neon Walk");
+    expect(renamed[0]?.favorite).toBe(true);
+  });
+
+  it("exports and imports portable JSON share codes while rejecting unsafe payloads", () => {
+    const storage = memoryStorage();
+    const saved = saveOutfitPreset({
+      name: "Daily Look",
+      vrmUrl: "ruth-max://maxwell",
+      baseOutfitEquipped: false,
+      outfitTheme: "original",
+      accessories: [],
+      makehumanIds: [],
+      tags: ["日常"],
+      previewImageUrl: "data:image/png;base64,AAAA",
+    }, storage);
+    const code = exportOutfitShareCode(saved);
+    expect(code).not.toContain("data:image/");
+    const imported = importOutfitShareCode(code);
+    expect(imported).toHaveLength(1);
+    expect(imported[0]?.name).toBe("Daily Look");
+    expect(imported[0]?.tags).toEqual(["日常"]);
+    expect(importOutfitShareCode("not-json")).toEqual([]);
+    expect(isSafeOutfitPreviewUrl("data:image/svg+xml;base64,PHN2Zz4=")).toBe(false);
+  });
+});

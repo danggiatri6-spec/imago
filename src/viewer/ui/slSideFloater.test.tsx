@@ -94,10 +94,11 @@ describe("SL sidetoolbar & floating panels", () => {
     expect(shell).toContain("handleSideFloaterClick(item.id)");
   });
 
-  it("styles the pressed SL button in blue and the selected conversation in teal", () => {
+  it("styles the pressed SL button in cool blue and keeps green out of active highlights", () => {
     expect(css).toMatch(/\.sl-side-floater-btn\.active\s*\{[\s\S]*?#2f81f7[\s\S]*?#7dd3fc/);
     expect(css).toMatch(/\.sl-floater \.filter\.active\s*\{[\s\S]*?#2f81f7[\s\S]*?#7dd3fc/);
-    expect(css).toMatch(/\.sl-conv-list-item\.active\s*\{[\s\S]*?rgba\(45, 212, 191/);
+    expect(css).toMatch(/\.sl-conv-list-item\.active\s*\{[\s\S]*?rgba\(96, 165, 250/);
+    expect(css).not.toMatch(/\.sl-conv-list-item\.active\s*\{[\s\S]*?rgba\(45, 212, 191/);
     expect(css).toContain(".sl-side-floater-bar {");
     expect(css).toContain(".sl-side-conversations {");
   });

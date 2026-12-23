@@ -30,9 +30,36 @@ import {
   getVisibleSideFloaterItems,
   type SlSideFloaterId,
 } from "./slSideFloater";
+import { InRealmMinimalShell } from "./InRealmMinimalShell";
+import type { IrCameraMode } from "./InRealmSidePanels";
+import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
+import type { FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteObjectItem, PlacedWorldObject } from "../social/favoritesAndSearch";
 import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
 import type { MutableRefObject } from "react";
+
+export interface InRealmMinimalProps {
+  favorites: readonly FavoriteItem[];
+  placedObjects: readonly PlacedWorldObject[];
+  selectedObjectId: string | null;
+  onSelectObject: (id: string | null) => void;
+  onUpdatePlacedObject: (id: string, patch: Partial<PlacedWorldObject>) => void;
+  onApplyBody: (item: FavoriteBodyItem) => void;
+  onApplyClothing: (item: FavoriteClothingItem) => void;
+  onApplyOutfitPreset: (preset: import("../social/outfitPresetsStore").SavedOutfitPreset) => void;
+  onRezObject: (item: FavoriteObjectItem) => void;
+  activeVrmUrl: string | null;
+  baseOutfitEquipped: boolean;
+  outfitTheme: OutfitThemeId;
+  accessories: AvatarAccessoryId[];
+  makehumanIds: string[];
+  onToggleBaseOutfit: () => void;
+  onChangeOutfitTheme: (theme: OutfitThemeId) => void;
+  onToggleAccessory: (id: AvatarAccessoryId) => void;
+  onCaptureOutfitPreview: () => string | null;
+  cameraMode: IrCameraMode;
+  onSetCameraMode: (mode: IrCameraMode) => void;
+}
 
 export interface SlDesktopShellProps {
   worldTitle: string;
@@ -64,6 +91,8 @@ export interface SlDesktopShellProps {
   landOwnerModeActive?: boolean;
   /** Signed-out visitors are Explorers: creation, inventory and InRealm menus are hidden. */
   isSignedIn?: boolean;
+  /** Data & callbacks for the default InRealm PC minimal layout. */
+  minimal?: InRealmMinimalProps;
 }
 
 function formatClock(): string {
@@ -97,6 +126,7 @@ export function SlDesktopShell({
   landOwnerModeAvailable = false,
   landOwnerModeActive = false,
   isSignedIn = true,
+  minimal,
 }: SlDesktopShellProps) {
   const [uiLanguage, setUiLanguage] = useState<AppLanguage>(() => getCurrentAppLanguage());
   const role = useShowroomSelector((s) => s.role);
@@ -330,11 +360,61 @@ export function SlDesktopShell({
   );
 
   const rigInfo = AVATAR_RIG_CAPABILITIES[activeRig];
-  const fpsColor = fps >= 45 ? "#4ade80" : fps >= 25 ? "#facc15" : "#f87171";
+  const fpsColor = fps >= 45 ? "#9ecbff" : fps >= 25 ? "#e2e8f0" : "#fca5a5";
   const topStackOffset =
     26 +
     (barPrefs.showNavBar ? 28 : 0) +
     (role === "creator" && creatorModeActive ? 30 : 0);
+
+  const [pcLayoutMode, setPcLayoutMode] = useState<"minimal" | "classic">(() => {
+    try {
+      return window.localStorage.getItem("inrealm.pc.layout") === "classic" ? "classic" : "minimal";
+    } catch {
+      return "minimal";
+    }
+  });
+  useEffect(() => {
+    const syncLayout = (e: Event) => {
+      const mode = (e as CustomEvent<"minimal" | "classic">).detail;
+      setPcLayoutMode(mode === "classic" ? "classic" : "minimal");
+    };
+    window.addEventListener("inrealm:layout-change", syncLayout);
+    return () => window.removeEventListener("inrealm:layout-change", syncLayout);
+  }, []);
+
+  if (pcLayoutMode === "minimal" && minimal) {
+    return (
+      <InRealmMinimalShell
+        {...minimal}
+        worldTitle={worldTitle}
+        avatarCoords={avatarCoords}
+        landImpactUsed={landImpactUsed}
+        landImpactBudget={landImpactBudget}
+        fps={fps}
+        drawCalls={drawCalls}
+        triangles={triangles}
+        textures={textures}
+        isFlying={isFlying}
+        isSitting={isSitting}
+        slGizmoMode={slGizmoMode}
+        slGridSnap={slGridSnap}
+        onCycleGridSnap={onCycleGridSnap}
+        onDispatchMenuAction={onDispatchMenuAction}
+        onGoHome={onGoHome}
+        onTeleportBooth={onTeleportBooth}
+        onPieAction={onPieAction}
+        onDialogButton={onDialogButton}
+        onSubmitNearbyChat={onSubmitNearbyChat}
+        onApplyHudSwatch={onApplyHudSwatch}
+        onPersonalLightingChange={onPersonalLightingChange}
+        landOwnerModeAvailable={landOwnerModeAvailable}
+        landOwnerModeActive={landOwnerModeActive}
+        isSignedIn={isSignedIn}
+        role={role}
+        nearbyChatHistory={nearbyChatHistory}
+      />
+    );
+  }
 
   return (
     <div className="sl-desktop-shell">
