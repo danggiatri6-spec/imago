@@ -78,7 +78,7 @@ export const DEFAULT_CHAT_REACTION_RULES: readonly ChatReactionRule[] = [
     gesture: "pout",
     priority: 30,
     cooldownMs: 8_000,
-    patterns: [/我不同意|不赞同|完全错误|才不是|nope|i\s+disagree/i],
+    patterns: [/我不同意|不赞同|完全错误|才不是|不同意|不赞成|我反对|nope|i\\s+disagree/i],
   },
   {
     intent: "congratulations",
