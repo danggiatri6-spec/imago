@@ -31,8 +31,10 @@ func allowedBinaryAssetType(v string) bool {
 
 func validBinaryAssetMime(assetType, mimeType string) bool {
     switch assetType {
-    case "clothing", "object", "animation":
+    case "clothing", "object":
         return mimeType == "model/gltf-binary" || mimeType == "model/obj" || mimeType == "application/xml"
+    case "animation":
+        return mimeType == "model/gltf-binary" || mimeType == "model/obj" || mimeType == "application/xml" || mimeType == "application/x-bvh"
     case "landmark", "material":
         return mimeType == "application/json"
     case "gesture":
