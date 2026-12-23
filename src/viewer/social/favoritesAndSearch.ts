@@ -461,7 +461,7 @@ export function createDefaultFavorites(): FavoriteItem[] {
         y: 0,
         z: 0,
         rotationY: 0,
-        glbUrl: `https://pub-d206d40b16f64e52b0b22791b2809792.r2.dev/houses/${house.key}.glb`,
+        glbUrl: `/houses/${house.key}.glb`,
         glbFileName: `${house.key}.glb`,
         walkable: true,
       },
