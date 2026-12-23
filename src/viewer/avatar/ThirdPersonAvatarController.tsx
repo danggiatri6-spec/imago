@@ -27,7 +27,6 @@ import {
 } from "./core/avatarDefaultStateMachine";
 import type { AvatarAccessoryId, OutfitThemeId } from "./freeAvatarCatalogue";
 import { resolveSlAvatarAnimationProfileId, resolveSlDefaultGesture } from "./core/slDefaultAnimationProfiles";
-import { CHAT_MESSAGE_SENT_EVENT, matchChatReaction, type ChatMessageSentDetail, type ChatReaction } from "./core/chatReactionRules";
 import { VrmAvatar } from "./VrmAvatar";
 
 export interface ThirdPersonAvatarControllerProps {
@@ -102,8 +101,6 @@ export function ThirdPersonAvatarController({
   const posRef = useRef<THREE.Vector3>(new THREE.Vector3(spawnPoint.x, spawnPoint.y, spawnPoint.z));
   const nearestRef = useRef<ScenePrimitiveSpec | null>(null);
   const [locomotionGesture, setLocomotionGesture] = useState<AvatarGesturePreset>("idle");
-  const [chatReaction, setChatReaction] = useState<ChatReaction | null>(null);
-  const chatReactionCooldownUntilRef = useRef(0);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
 
   // SL Default Behavior State Machine refs
@@ -153,28 +150,6 @@ export function ThirdPersonAvatarController({
       window.removeEventListener("blur", handleBlur);
     };
   }, [active, onInteract]);
-
-  useEffect(() => {
-    let reactionTimer: number | null = null;
-    const handleChatMessage = (event: Event) => {
-      const detail = (event as CustomEvent<ChatMessageSentDetail>).detail;
-      if (!detail?.autoExpressionsEnabled || typeof detail.text !== "string") return;
-      const reaction = matchChatReaction(detail.text);
-      if (!reaction || Date.now() < chatReactionCooldownUntilRef.current) return;
-      chatReactionCooldownUntilRef.current = Date.now() + reaction.cooldownMs;
-      setChatReaction(reaction);
-      if (reactionTimer !== null) window.clearTimeout(reactionTimer);
-      reactionTimer = window.setTimeout(() => {
-        setChatReaction(null);
-        reactionTimer = null;
-      }, 2_200);
-    };
-    window.addEventListener(CHAT_MESSAGE_SENT_EVENT, handleChatMessage);
-    return () => {
-      window.removeEventListener(CHAT_MESSAGE_SENT_EVENT, handleChatMessage);
-      if (reactionTimer !== null) window.clearTimeout(reactionTimer);
-    };
-  }, []);
 
   useFrame((_, delta) => {
     if (!active) return;
@@ -289,9 +264,7 @@ export function ThirdPersonAvatarController({
       ? "sit"
       : locomotionGesture !== "idle"
         ? locomotionGesture
-        : manualGesture !== "idle"
-          ? manualGesture
-          : chatReaction?.gesture ?? manualGesture;
+        : manualGesture;
 
   return (
     <group
@@ -304,7 +277,7 @@ export function ThirdPersonAvatarController({
         outfitTheme={outfitTheme}
         accessories={accessories}
         gesture={activeGesture}
-        expression={chatReaction?.expression ?? expression}
+        expression={expression}
         reducedMotion={reducedMotion}
         onMetaLoaded={onMetaLoaded}
         onStateChange={onVrmStateChange}
