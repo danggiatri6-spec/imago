@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { sampleTidewaterIslandHeight } from "./tidewaterHeightfield";
 
 // Tidewater's CC0 Poly Haven vendor props, pinned to the source commit.
 // props.bin is decoded here instead of being incorrectly treated as a GLB.
@@ -49,6 +50,7 @@ function buildPropGeometry(vertices: Float32Array, indices: Uint32Array, info: P
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv2", new THREE.Float32BufferAttribute(uvs.slice(), 2));
   geometry.setIndex(finalIndices);
   groups.forEach((group) => geometry.addGroup(group.start, group.count, group.materialIndex));
   geometry.computeBoundingSphere();
@@ -117,14 +119,21 @@ export function TidewaterVendorStalls() {
         return;
       }
 
+      const vendorAnchor = new THREE.Group();
+      vendorAnchor.name = "TidewaterChandleryPropCluster";
+      vendorAnchor.position.set(85.5, sampleTidewaterIslandHeight(85.5, -60.5), -60.5);
+      vendorAnchor.rotation.y = -1.9;
+      root.add(vendorAnchor);
+      owned.push(vendorAnchor);
+
       for (const { placement, geometry } of prepared) {
         const mesh = new THREE.Mesh(geometry, layerMaterials);
         mesh.name = "TidewaterCC0Prop_" + placement.name;
-        mesh.position.set(placement.x, "y" in placement ? placement.y : 0, placement.z);
+        mesh.position.set(placement.x, placement.y ?? 0, placement.z);
         mesh.rotation.y = placement.yaw;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        root.add(mesh);
+        vendorAnchor.add(mesh);
         owned.push(mesh);
       }
     };
