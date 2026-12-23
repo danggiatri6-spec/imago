@@ -13,6 +13,7 @@ import type {
 } from "../../types";
 import { classifyAvatarWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type AvatarNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
 import { VrmAvatar } from "../avatar/VrmAvatar";
+import { CHAT_MESSAGE_SENT_EVENT, matchChatReaction, type ChatMessageSentDetail, type ChatReaction } from "../avatar/core/chatReactionRules";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
 import type { VrmLiveFaceState } from "../avatar/expressionPackLibrary";
@@ -269,7 +270,31 @@ export function SlCameraController({
   const walkableMeshesRef = useRef<THREE.Mesh[]>([]);
   const sceneColliderTimerRef = useRef(0);
   const [locomotionGesture, setLocomotionGesture] = useState<AvatarGesturePreset>("idle");
+  const [chatReaction, setChatReaction] = useState<ChatReaction | null>(null);
+  const chatReactionCooldownUntilRef = useRef(0);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
+
+  useEffect(() => {
+    let reactionTimer: number | null = null;
+    const handleChatMessage = (event: Event) => {
+      const detail = (event as CustomEvent<ChatMessageSentDetail>).detail;
+      if (!detail?.autoExpressionsEnabled || typeof detail.text !== "string") return;
+      const reaction = matchChatReaction(detail.text);
+      if (!reaction || Date.now() < chatReactionCooldownUntilRef.current) return;
+      chatReactionCooldownUntilRef.current = Date.now() + reaction.cooldownMs;
+      setChatReaction(reaction);
+      if (reactionTimer !== null) window.clearTimeout(reactionTimer);
+      reactionTimer = window.setTimeout(() => {
+        setChatReaction(null);
+        reactionTimer = null;
+      }, 2_200);
+    };
+    window.addEventListener(CHAT_MESSAGE_SENT_EVENT, handleChatMessage);
+    return () => {
+      window.removeEventListener(CHAT_MESSAGE_SENT_EVENT, handleChatMessage);
+      if (reactionTimer !== null) window.clearTimeout(reactionTimer);
+    };
+  }, []);
 
   const forwardVec = useRef(new THREE.Vector3());
   const rightVec = useRef(new THREE.Vector3());
@@ -1327,7 +1352,13 @@ export function SlCameraController({
   });
 
   const activeGesture: AvatarGesturePreset =
-    keyboardSitRef.current ? "sit" : locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
+    keyboardSitRef.current
+      ? "sit"
+      : locomotionGesture !== "idle"
+        ? locomotionGesture
+        : manualGesture !== "idle"
+          ? manualGesture
+          : chatReaction?.gesture ?? manualGesture;
 
   return (
     <>
@@ -1478,7 +1509,7 @@ export function SlCameraController({
             equippedMakehumanIds={equippedMakehumanIds}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             gesture={activeGesture}
-            expression={expression}
+            expression={chatReaction?.expression ?? expression}
             avatarStyle={avatarStyle}
             reducedMotion={reducedMotion}
             liveFaceStateRef={liveFaceStateRef}
