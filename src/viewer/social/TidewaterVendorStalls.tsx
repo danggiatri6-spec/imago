@@ -7,18 +7,18 @@ import { sampleTidewaterIslandHeight } from "./tidewaterHeightfield";
 const SOURCE = "https://raw.githubusercontent.com/dgreenheck/tidewater/4811ba48d795197de5621985f404e765c0b7c0ef/public/models/props/";
 type PropPlacement = { name: string; x: number; y?: number; z: number; yaw: number };
 const PROP_PLACEMENTS: PropPlacement[] = [
-  { name: "WoodenTable_03", x: 0, z: 0, yaw: 0 },
-  { name: "wooden_display_shelves_01", x: 0, z: -1.55, yaw: Math.PI / 2 },
-  { name: "metal_toolbox", x: -0.42, y: 0.84, z: -0.02, yaw: 0.12 },
-  { name: "lifebuoy", x: 1.18, y: 1.02, z: -0.34, yaw: Math.PI / 2 },
-  { name: "wooden_lantern_01", x: -0.78, y: 1.36, z: -1.35, yaw: 0.3 },
-  { name: "life_jacket", x: -1.05, y: 0.98, z: -1.52, yaw: 0.08 },
-  { name: "metal_jerrycan_green", x: 1.1, z: 0.15, yaw: 0.3 },
-  { name: "plastic_jerrycan", x: 1.35, z: 0.42, yaw: -0.25 },
-  { name: "wooden_crate_01", x: 1.45, z: -0.82, yaw: Math.PI / 2 + 0.2 },
-  { name: "wooden_crate_02", x: -1.65, z: 0.5, yaw: 0.03 },
-  { name: "wooden_bucket_01", x: 1.55, z: 1.05, yaw: 0.7 },
-] as const;
+  // Exact local transforms from Tidewater's original Chandlery.js.
+  { name: "WoodenTable_03", x: 0, y: 0, z: 0, yaw: 0.01 },
+  { name: "metal_toolbox", x: -0.38, y: 0.83, z: -0.02, yaw: 0.12 },
+  { name: "wooden_display_shelves_01", x: 0, y: 0, z: -1.4, yaw: Math.PI / 2 },
+  { name: "lifebuoy", x: 1.08, y: 1.47, z: -1.6, yaw: 0.04 },
+  { name: "wooden_lantern_01", x: -0.75, y: 1.36, z: -1.45, yaw: 0.3 },
+  { name: "life_jacket", x: -1.08, y: 1.05, z: -1.6, yaw: 0.08 },
+  { name: "metal_jerrycan_green", x: 1.1, y: 0, z: 0.05, yaw: 0.3 },
+  { name: "metal_jerrycan_green", x: 1.38, y: 0, z: 0.32, yaw: -0.25 },
+  { name: "plastic_jerrycan", x: 1.2, y: 0, z: 0.45, yaw: 1.3 },
+  { name: "wooden_crate_01", x: 1.35, y: 0, z: -0.75, yaw: Math.PI / 2 + 0.2 },
+];
 
 type PropInfo = { vOff: number; vCount: number; iOff: number; iCount: number };
 type PropsIndex = { vertexFloats: number; vertexCount: number; indexCount: number; indexByteOffset: number; layers: string[]; props: Record<string, PropInfo> };
