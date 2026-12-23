@@ -13,7 +13,7 @@ Create a semi-realistic anime female prototype on top of the existing RuthAndRot
 - Shape deformation already exists in `src/viewer/avatar/slShapeLiveRig.ts`, driven by canonical Bento bones and optional named facial feature parts.
 - The runtime currently has a procedural built-in fallback. That fallback does not use the legacy SL UV layout; the skin application correctly avoids projecting SL skin atlases onto it.
 
-Important: the repository's sync script downloads model files from the upstream RuthAndRoth/Max repository. Do not assume the actual mesh binaries are committed locally merely because the mirror directory and sync script exist.
+Important: the repository's sync script downloads model files from the upstream RuthAndRoth/Max repository. Do not assume the actual mesh binaries are committed locally merely because the mirror directory and sync script exist. The sync script has now been hardened on this feature branch: it refuses to silently label one variant's mesh as another variant and writes a source manifest with upstream path, Git blob SHA, byte count, and SHA-256.
 
 ## Visual target
 
@@ -81,4 +81,4 @@ Important: the repository's sync script downloads model files from the upstream 
 
 ## Current next action
 
-Complete Phase 0 against the exact Maxine mesh that the application actually loads. Do not build a replacement head or change runtime attachment logic until the source mesh structure and its face/neck boundaries are known.
+Run `pnpm run sync:ruth-max` and inspect its output. If the upstream repository does not expose clearly named Maxine/Maxwell/Max mesh files, the script now stops instead of silently duplicating a different body. Once the exact Maxine asset is mirrored, inspect it in Blender and record the mesh structure, face/neck boundaries, UV layers, armature and weights. Do not build a replacement head or change runtime attachment logic until these facts are known.
