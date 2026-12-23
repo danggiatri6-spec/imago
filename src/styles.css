@@ -4386,7 +4386,21 @@ textarea:focus-visible,
   background: linear-gradient(180deg, var(--ir-blue), var(--ir-blue-deep));
   color: #ffffff;
 }
-.ir-tag-picks { display: flex; flex-wrap: wrap; gap: 5px; }
+.ir-tag-picks,
+.ir-custom-tag-editor { display: flex; flex-wrap: wrap; gap: 5px; }
+.ir-tag-input-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.ir-tag-input-row input {
+  flex: 1 1 120px;
+  min-width: 0;
+  border-radius: 7px;
+  border: 1px solid var(--ir-border);
+  background: rgba(12, 16, 24, 0.9);
+  color: var(--ir-text);
+  padding: 5px 8px;
+  font-size: 11px;
+  outline: none;
+}
+.ir-tag-input-row input:focus { border-color: var(--ir-blue); }
 .ir-menu-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ir-menu-action {
   border-radius: 7px;
@@ -4474,47 +4488,91 @@ textarea:focus-visible,
 .ir-preset-sub { font-size: 9px; color: var(--ir-muted); word-break: break-all; }
 .ir-outfit-toolbar { display: flex; gap: 6px; }
 .ir-outfit-toolbar .ir-primary-btn { flex: 1 1 auto; }
-.ir-outfit-grid { display: flex; flex-direction: column; gap: 7px; }
+/* Left preview image (click to upload, camera badge for snapshot) + right Wear/Take Off/Save */
+.ir-outfit-list { display: flex; flex-direction: column; gap: 8px; }
 .ir-outfit-card {
   border-radius: 8px;
   border: 1px solid var(--ir-border);
   background: rgba(12, 17, 26, 0.72);
   padding: 7px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 8px;
 }
+.ir-outfit-preview-wrap { position: relative; }
 .ir-outfit-thumb-btn {
-  width: 100%;
-  height: 96px;
+  position: relative;
+  width: 104px;
+  height: 128px;
   border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--ir-border);
+  border: 1px dashed rgba(147, 197, 253, 0.45);
   background: linear-gradient(150deg, rgba(77, 163, 255, 0.16), rgba(15, 23, 42, 0.92));
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
 }
+.ir-outfit-thumb-btn:hover { border-color: var(--ir-ice); }
 .ir-outfit-thumb { width: 100%; height: 100%; object-fit: cover; }
-.ir-outfit-thumb-placeholder { font-size: 26px; font-weight: 700; color: #93c5fd; }
-.ir-outfit-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11px; }
-.ir-outfit-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ir-outfit-meta span { font-size: 9px; color: var(--ir-muted); white-space: nowrap; }
-.ir-outfit-actions { display: flex; gap: 4px; }
-.ir-outfit-actions button {
-  flex: 1 1 auto;
+.ir-outfit-thumb-placeholder { font-size: 26px; color: #93c5fd; }
+.ir-outfit-thumb-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3px 0;
+  text-align: center;
+  font-size: 9px;
+  background: rgba(8, 12, 20, 0.76);
+  color: #dbeafe;
+}
+.ir-outfit-snap-btn {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(20, 28, 44, 0.88);
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ir-outfit-snap-btn:hover { border-color: var(--ir-ice); background: var(--ir-blue-deep); }
+.ir-outfit-side { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ir-outfit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.ir-outfit-head strong { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ir-outfit-mini-actions { display: flex; gap: 2px; flex: 0 0 auto; }
+.ir-outfit-mini-actions button {
+  min-width: 22px;
+  height: 22px;
   border-radius: 5px;
   border: 1px solid var(--ir-border);
   background: rgba(255, 255, 255, 0.06);
   color: var(--ir-text);
-  font-size: 10px;
-  padding: 4px 5px;
+  font-size: 11px;
   cursor: pointer;
 }
-.ir-outfit-actions button:hover,
-.ir-outfit-actions button.active { border-color: var(--ir-ice); background: rgba(77, 163, 255, 0.3); color: #ffffff; }
-.ir-outfit-editor { display: flex; flex-direction: column; gap: 7px; padding-top: 7px; border-top: 1px dashed var(--ir-border); }
+.ir-outfit-mini-actions button:hover,
+.ir-outfit-mini-actions button.active { border-color: var(--ir-ice); background: rgba(77, 163, 255, 0.3); color: #ffffff; }
+.ir-outfit-tags { display: flex; flex-wrap: wrap; gap: 3px; }
+.ir-outfit-tag {
+  border-radius: 999px;
+  padding: 2px 6px;
+  font-size: 9px;
+  border: 1px solid rgba(147, 197, 253, 0.32);
+  background: rgba(77, 163, 255, 0.14);
+  color: #dbeafe;
+}
+.ir-outfit-tag.muted { border-color: var(--ir-border); background: transparent; color: var(--ir-muted); }
+.ir-outfit-main-actions { display: flex; gap: 4px; margin-top: auto; }
+.ir-outfit-main-actions button { flex: 1 1 0; padding: 5px 4px; font-size: 10px; white-space: nowrap; }
+.ir-outfit-editor { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 7px; padding-top: 7px; border-top: 1px dashed var(--ir-border); }
 .ir-edit-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; font-size: 10px; }
 .ir-edit-checks label { display: flex; align-items: center; gap: 5px; }
 .ir-edit-checks input { accent-color: var(--ir-blue); }
