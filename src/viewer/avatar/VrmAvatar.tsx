@@ -49,6 +49,7 @@ import {
   type SlSkinSlots,
 } from "./SlShapeAndSkinEditor";
 import { applySlShapeToRig } from "./slShapeLiveRig";
+import { classifySlSkinZone, type SlSkinZone } from "./slSkinMaterialMapping";
 import {
   AVATAR_STYLE_SPECS,
   DEFAULT_AVATAR_STYLE,
@@ -76,31 +77,6 @@ export interface VrmAvatarProps {
   onStateChange?: (state: AssetLoadState, error?: string) => void;
 }
 
-
-type SlSkinZone = "head" | "upper" | "lower";
-
-function classifySlSkinZone(meshName: string, materialName: string, materialCount: number): SlSkinZone | null {
-  const classifyName = (raw: string): SlSkinZone | null => {
-    const name = raw.toLowerCase().replace(/[\s_.:-]+/g, "");
-    if (!name || /(eye|iris|lash|brow|hair|teeth|tooth|tongue|mouth|nail|cloth|shirt|pant|short|skirt|dress|shoe|boot|jacket|outfit|alpha)/.test(name)) {
-      return null;
-    }
-    if (/(head|face|neck|skinhead)/.test(name)) return "head";
-    if (/(upper|torso|chest|shoulder|arm|hand|skinupper)/.test(name)) return "upper";
-    if (/(lower|pelvis|hip|thigh|leg|foot|feet|skinlower)/.test(name)) return "lower";
-    return null;
-  };
-
-  // Material names are the most precise signal on meshes with multiple material groups.
-  const byMaterial = classifyName(materialName);
-  if (byMaterial) return byMaterial;
-
-  // Only use the mesh name as a fallback when it has one material. A generic
-  // "body" mesh with several material groups must not receive one zone's map
-  // across every group.
-  if (materialCount === 1) return classifyName(meshName);
-  return null;
-}
 
 function disposeObject3D(obj: THREE.Object3D) {
   obj.traverse((child) => {
