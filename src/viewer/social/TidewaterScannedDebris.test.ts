@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const source = readFileSync(resolve(process.cwd(), "src/viewer/social/TidewaterScannedDebris.tsx"), "utf8");
+const vendorSource = readFileSync(resolve(process.cwd(), "src/viewer/social/TidewaterVendorStalls.tsx"), "utf8");
 const credits = readFileSync(resolve(process.cwd(), "docs/TIDEWATER_SCANNED_ASSETS.md"), "utf8");
 
 describe("Tidewater scanned CC0 beach debris", () => {
@@ -21,6 +22,17 @@ describe("Tidewater scanned CC0 beach debris", () => {
     expect(source).toContain('roughnessMap: arm');
     expect(source).toContain('metalnessMap: arm');
     expect(source).toContain("new THREE.InstancedMesh");
+  });
+
+  it("decodes Tidewater packed vendor props into native Three.js PBR meshes", () => {
+    expect(vendorSource).toContain("new Float32Array(buffer, 0, info.vertexCount * info.vertexFloats)");
+    expect(vendorSource).toContain("new Uint32Array(buffer, info.indexByteOffset, info.indexCount)");
+    expect(vendorSource).toContain("buildPropGeometry");
+    expect(vendorSource).toContain("new THREE.MeshStandardMaterial");
+    expect(vendorSource).toContain("TidewaterCC0Prop_");
+    for (const prop of ["WoodenTable_03", "wooden_display_shelves_01", "lifebuoy", "metal_jerrycan_green", "wooden_crate_01"]) {
+      expect(vendorSource).toContain(prop);
+    }
   });
 
   it("documents CC0 provenance and the limits of this first integration", () => {
