@@ -12,6 +12,7 @@ import {
 } from "../avatar/freeAvatarCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
+import { buildLandmarkOverviewSvg, buildLandmarkPreviewSvg, LANDMARK_TIER_LABELS } from "../ui/landmarkPreview";
 import {
   type DirectoryPerson,
   type DirectoryPlace,
@@ -123,18 +124,20 @@ export function FavoritesAndSearchPanel({
   const [bodySubTab, setBodySubTab] = useState<"avatars" | "shape" | "skin">("avatars");
   const [appearanceModal, setAppearanceModal] = useState<"shape" | "skin" | null>(null);
   const [previewTexture, setPreviewTexture] = useState<FavoriteTextureItem | null>(null);
+  const [previewLandmark, setPreviewLandmark] = useState<FavoriteLandmarkItem | null>(null);
 
   useEffect(() => {
-    if (!previewTexture && !appearanceModal) return;
+    if (!previewTexture && !previewLandmark && !appearanceModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setPreviewTexture(null);
+        setPreviewLandmark(null);
         setAppearanceModal(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewTexture, appearanceModal]);
+  }, [previewTexture, previewLandmark, appearanceModal]);
   const skinGenderFilter: "all" | "female" | "male" | "other" = "all";
   const [clothingFolder, setClothingFolder] = useState<"all" | "hair" | "clothes" | "footwear" | "accessories">("all");
 
@@ -591,11 +594,23 @@ export function FavoritesAndSearchPanel({
               }
 
               if (item.category === "landmark") {
+                const teleport = () =>
+                  onTeleportToLandmark(item.x, item.z, item.name, item.terrainPreset, item.spaceTier);
                 return (
                   <div
                     key={item.id}
                     className="avatar-panel-meta"
-                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
+                    role="button"
+                    tabIndex={0}
+                    title={t("点击卡片直接快速传送")}
+                    onClick={teleport}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        teleport();
+                      }
+                    }}
+                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, cursor: "pointer" }}
                   >
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 12, fontWeight: 600 }}>{item.name}</div>
@@ -603,16 +618,23 @@ export function FavoritesAndSearchPanel({
                         {SPACE_TIER_LABELS[item.spaceTier]} · ({item.x.toFixed(0)}, {item.z.toFixed(0)})
                       </div>
                     </div>
-                    <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                    <div style={{ display: "flex", gap: 4, flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="filter"
+                        style={{ fontSize: 11 }}
+                        onClick={() => setPreviewLandmark(item)}
+                        title={t("预览图与俯瞰图")}
+                      >
+                        {t("预览")}
+                      </button>
                       <button
                         type="button"
                         className="primary"
                         style={{ fontSize: 11, padding: "4px 8px" }}
-                        onClick={() =>
-                          onTeleportToLandmark(item.x, item.z, item.name, item.terrainPreset)
-                        }
+                        onClick={teleport}
                       >
-                        传送
+                        {t("传送至此地标")}
                       </button>
                       <button
                         type="button"
@@ -1087,6 +1109,100 @@ export function FavoritesAndSearchPanel({
                   关闭
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewLandmark && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${t("地标预览")}：${previewLandmark.name}`}
+          onClick={() => setPreviewLandmark(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: "var(--z-modal)" as unknown as number,
+            background: "rgba(9, 10, 20, 0.78)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 440,
+              maxHeight: "90vh",
+              overflowY: "auto",
+              borderRadius: 14,
+              background: "#131629",
+              color: "#f8fafc",
+              border: "1px solid rgba(148, 163, 184, 0.25)",
+              padding: 16,
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700 }}>{previewLandmark.name}</div>
+                <div style={{ fontSize: 11, color: "#94a3b8" }}>
+                  {SPACE_TIER_LABELS[previewLandmark.spaceTier]} · ({previewLandmark.x.toFixed(0)}, {previewLandmark.z.toFixed(0)})
+                </div>
+              </div>
+              <button type="button" className="filter" style={{ fontSize: 12 }} onClick={() => setPreviewLandmark(null)}>
+                ×
+              </button>
+            </div>
+            <img
+              src={buildLandmarkPreviewSvg(previewLandmark)}
+              alt={`${previewLandmark.name} ${t("预览图")}`}
+              style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 10, border: "1px solid rgba(148,163,184,0.25)" }}
+            />
+            <p style={{ margin: 0, fontSize: 12, color: "#cbd5e1", lineHeight: 1.5 }}>
+              {previewLandmark.subtitle} · {LANDMARK_TIER_LABELS[previewLandmark.spaceTier].zh}
+              {previewLandmark.terrainPreset ? ` · ${previewLandmark.terrainPreset}` : ""}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                onTeleportToLandmark(previewLandmark.x, previewLandmark.z, previewLandmark.name, previewLandmark.terrainPreset, previewLandmark.spaceTier);
+                setPreviewLandmark(null);
+              }}
+              title={t("点击俯瞰图快速传送")}
+              style={{ padding: 0, border: "1px solid rgba(148,163,184,0.25)", borderRadius: 10, overflow: "hidden", background: "transparent", cursor: "pointer", position: "relative" }}
+            >
+              <img
+                src={buildLandmarkOverviewSvg(previewLandmark, customLandmarks)}
+                alt={`${previewLandmark.name} ${t("俯瞰图")}`}
+                style={{ width: "100%", aspectRatio: "240 / 140", objectFit: "cover", display: "block" }}
+              />
+              <span style={{ position: "absolute", left: 8, bottom: 8, padding: "3px 8px", borderRadius: 999, background: "rgba(8, 14, 26, 0.8)", color: "#e0f2fe", fontSize: 10 }}>
+                🗺️ {t("俯瞰图 · 点击直达")}
+              </span>
+            </button>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="filter" style={{ fontSize: 12 }} onClick={() => setPreviewLandmark(null)}>
+                {t("关闭")}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                style={{ fontSize: 12, padding: "6px 14px" }}
+                onClick={() => {
+                  onTeleportToLandmark(previewLandmark.x, previewLandmark.z, previewLandmark.name, previewLandmark.terrainPreset, previewLandmark.spaceTier);
+                  setPreviewLandmark(null);
+                }}
+              >
+                ⚡ {t("传送至此地标")}
+              </button>
             </div>
           </div>
         </div>

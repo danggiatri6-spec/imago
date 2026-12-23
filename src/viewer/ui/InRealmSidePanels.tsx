@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { t, type AppLanguage } from "../../i18n";
 import { SHOWROOM_BOOTHS, type ShowroomBooth } from "../store/useShowroomStore";
-import type { PlacedWorldObject, FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteObjectItem } from "../social/favoritesAndSearch";
+import type { PlacedWorldObject, FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteLandmarkItem, FavoriteObjectItem } from "../social/favoritesAndSearch";
 import { resolveParcelPermissions, type UserRole } from "../store/useShowroomStore";
 import type { SlActionId } from "./slMenuSchema";
+import { LandmarkPreviewCard } from "./LandmarkPreviewCard";
 
 export type IrCameraMode = "follow" | "mouselook" | "alt-zoom" | "scripted" | "flycam";
 
@@ -21,6 +22,8 @@ export interface InRealmSidePanelsProps {
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
   onRezObject: (item: FavoriteObjectItem) => void;
+  onTeleportToLandmark?: (landmark: FavoriteLandmarkItem) => void;
+  onCaptureLandmarkPreview?: () => string | null;
   onTeleportBooth: (booth: ShowroomBooth) => void;
   onDispatchMenuAction: (actionId: SlActionId) => void;
   cameraMode: IrCameraMode;
@@ -59,6 +62,8 @@ export function InRealmSidePanels({
   onApplyBody,
   onApplyClothing,
   onRezObject,
+  onTeleportToLandmark,
+  onCaptureLandmarkPreview,
   onTeleportBooth,
   onDispatchMenuAction,
   cameraMode,
@@ -68,6 +73,10 @@ export function InRealmSidePanels({
   const [query, setQuery] = useState("");
   const [favCategory, setFavCategory] = useState<FavCategory>("all");
   const permissions = resolveParcelPermissions(role);
+  const landmarks = useMemo(
+    () => favorites.filter((item): item is FavoriteLandmarkItem => item.category === "landmark"),
+    [favorites],
+  );
 
   const visibleFavorites = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -102,29 +111,43 @@ export function InRealmSidePanels({
             </button>
           ))}
         </div>
-        <div className="ir-list">
+        <div className={`ir-list${favCategory === "landmark" ? " ir-landmark-list" : ""}`}>
           {visibleFavorites.length === 0 && <div className="ir-empty">{t("No matching assets")}</div>}
-          {visibleFavorites.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="ir-list-row"
-              onClick={() => {
-                if (item.category === "body") onApplyBody(item as FavoriteBodyItem);
-                else if (item.category === "clothing") onApplyClothing(item as FavoriteClothingItem);
-                else if (item.category === "object") onRezObject(item as FavoriteObjectItem);
-                else if ("x" in item && "z" in item) {
-                  const lm = item as FavoriteItem & { x: number; z: number; name: string };
-                  onDispatchMenuAction("content.inventory");
-                  onDispatchMenuAction("world.map");
-                  void lm;
-                }
-              }}
-            >
-              <span className="ir-list-name">{item.name}</span>
-              <span className="ir-list-sub">{item.subtitle}</span>
-            </button>
-          ))}
+          {visibleFavorites.map((item) => {
+            if (item.category === "landmark" && onTeleportToLandmark) {
+              return (
+                <LandmarkPreviewCard
+                  key={item.id}
+                  landmark={item}
+                  allLandmarks={landmarks}
+                  uiLanguage={uiLanguage}
+                  onTeleport={onTeleportToLandmark}
+                  onCaptureSnapshot={onCaptureLandmarkPreview}
+                />
+              );
+            }
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="ir-list-row"
+                onClick={() => {
+                  if (item.category === "body") onApplyBody(item as FavoriteBodyItem);
+                  else if (item.category === "clothing") onApplyClothing(item as FavoriteClothingItem);
+                  else if (item.category === "object") onRezObject(item as FavoriteObjectItem);
+                  else if ("x" in item && "z" in item) {
+                    const lm = item as FavoriteItem & { x: number; z: number; name: string };
+                    onDispatchMenuAction("content.inventory");
+                    onDispatchMenuAction("world.map");
+                    void lm;
+                  }
+                }}
+              >
+                <span className="ir-list-name">{item.name}</span>
+                <span className="ir-list-sub">{item.subtitle}</span>
+              </button>
+            );
+          })}
         </div>
         <div className="ir-panel-footer">
           <button type="button" className="ir-primary-btn" onClick={() => onDispatchMenuAction("content.inventory")}>

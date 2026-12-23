@@ -33,7 +33,7 @@ import {
 import { InRealmMinimalShell } from "./InRealmMinimalShell";
 import type { IrCameraMode } from "./InRealmSidePanels";
 import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
-import type { FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteObjectItem, PlacedWorldObject } from "../social/favoritesAndSearch";
+import type { FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteLandmarkItem, FavoriteObjectItem, PlacedWorldObject } from "../social/favoritesAndSearch";
 import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
 import type { CSSProperties, MutableRefObject } from "react";
@@ -48,6 +48,8 @@ export interface InRealmMinimalProps {
   onApplyClothing: (item: FavoriteClothingItem) => void;
   onApplyOutfitPreset: (preset: import("../social/outfitPresetsStore").SavedOutfitPreset) => void;
   onRezObject: (item: FavoriteObjectItem) => void;
+  onTeleportToLandmark: (landmark: FavoriteLandmarkItem) => void;
+  onCaptureLandmarkPreview?: () => string | null;
   activeVrmUrl: string | null;
   baseOutfitEquipped: boolean;
   outfitTheme: OutfitThemeId;
