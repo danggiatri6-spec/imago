@@ -4493,7 +4493,7 @@ export function ViewerRuntime({
 
             <StudioPortraitLights settings={studioLighting} avatarPosRef={avatarPosRef} />
 
-            {!isStandaloneWorld && (
+            {(!isStandaloneWorld || isTidewaterScene) && (
             <RemotePeersLayer
               enabled={multiplayerEnabled}
               roomName={`${worldId}:${spaceTier}`}
