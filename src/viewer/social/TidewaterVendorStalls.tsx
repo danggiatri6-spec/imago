@@ -201,7 +201,7 @@ export function TidewaterVendorStalls() {
       if (!jsonResponse.ok || !binaryResponse.ok) throw new Error("Tidewater vendor props download failed");
       const info = await jsonResponse.json() as PropsIndex;
       const buffer = await binaryResponse.arrayBuffer();
-      if (buffer.byteLength < info.indexByteOffset + info.indexCount * 4) throw new Error("Tidewater props.bin is truncated");
+      validatePropsIndex(info, buffer.byteLength);
       const vertices = new Float32Array(buffer, 0, info.vertexCount * info.vertexFloats);
       const indices = new Uint32Array(buffer, info.indexByteOffset, info.indexCount);
 
