@@ -903,6 +903,20 @@ const translations: Record<string, string> = {
 };
 
 const bilingualChineseOverrides: Record<string, string> = {
+  "点击卡片快速传送": "Click card to teleport",
+  "点击卡片直接快速传送": "Click this card to teleport instantly",
+  "点击快速传送": "Click to teleport",
+  "预览": "Preview",
+  "预览图": "Preview",
+  "预览图与俯瞰图": "Preview & Aerial Overview",
+  "地标预览": "Landmark Preview",
+  "点击上传地标预览图": "Click to upload landmark preview image",
+  "快照当前场景作为预览图": "Capture current scene as preview image",
+  "恢复默认预览图": "Restore default preview image",
+  "俯瞰图": "Aerial overview",
+  "点击俯瞰图快速传送": "Click aerial overview to teleport",
+  "俯瞰图 · 点击直达": "Aerial overview · Click to go",
+  "传送至此地标": "Teleport to Landmark",
   "管理后台": "Admin Console",
   "邮箱": "Email",
   "该功能需要登录账号。": "This feature requires a signed-in account.",

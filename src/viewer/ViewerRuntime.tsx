@@ -5284,6 +5284,16 @@ export function ViewerRuntime({
                   setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
                 },
                 onRezObject: handleRezObject,
+                onTeleportToLandmark: (landmark) =>
+                  triggerTeleport(
+                    landmark.x,
+                    landmark.z,
+                    landmark.name,
+                    landmark.terrainPreset,
+                    landmark.spaceTier,
+                  ),
+                onCaptureLandmarkPreview: () =>
+                  isMobileTouch ? null : makeOutfitPreviewDataUrl(rendererRef.current?.domElement),
                 activeVrmUrl: vrmUrl,
                 baseOutfitEquipped,
                 outfitTheme,

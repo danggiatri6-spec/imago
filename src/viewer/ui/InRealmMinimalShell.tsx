@@ -259,6 +259,8 @@ export function InRealmMinimalShell({
               onApplyBody={minimalProps.onApplyBody}
               onApplyClothing={minimalProps.onApplyClothing}
               onRezObject={minimalProps.onRezObject}
+              onTeleportToLandmark={minimalProps.onTeleportToLandmark}
+              onCaptureLandmarkPreview={minimalProps.onCaptureLandmarkPreview}
               onTeleportBooth={onTeleportBooth}
               onDispatchMenuAction={onDispatchMenuAction}
               cameraMode={minimalProps.cameraMode}
