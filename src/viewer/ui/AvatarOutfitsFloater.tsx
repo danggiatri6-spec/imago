@@ -7,13 +7,24 @@ import {
   deleteOutfitPreset,
   exportOutfitShareCode,
   importOutfitShareCode,
+  isSafeOutfitPreviewUrl,
   loadSavedOutfits,
+  makeOutfitPreviewDataUrl,
   saveOutfitPreset,
   toggleOutfitFavorite,
   updateOutfitPreset,
   type SavedOutfitPreset,
 } from "../social/outfitPresetsStore";
 import { loadOutfitPreviewWebp, pruneOutfitPreviews, saveOutfitPreviewWebp } from "../social/outfitPreviewDb";
+import {
+  buildTakeOffState,
+  collectOutfitTags,
+  loadCustomTags,
+  matchesOutfitFilter,
+  parseCustomTags,
+  saveCustomTags,
+  type OutfitFilterId,
+} from "./outfitCardLayout";
 import type { SlActionId } from "./slMenuSchema";
 
 export interface AvatarOutfitsFloaterProps {
@@ -37,7 +48,6 @@ export interface AvatarOutfitsFloaterProps {
 }
 
 export type AvatarTab = "presets" | "outfits";
-type OutfitFilter = "all" | "favorite" | "daily" | "scifi" | "classic";
 
 interface EditSelection {
   body: boolean;
@@ -51,27 +61,6 @@ const ALL_SELECTED: EditSelection = {
   body: true, baseOutfit: true, theme: true, accessories: true, makehuman: true,
 };
 
-const TAG_LABELS: Record<Exclude<OutfitFilter, "all" | "favorite">, { zh: string; en: string; tag: string }> = {
-  daily: { zh: "日常", en: "Daily", tag: "日常" },
-  scifi: { zh: "科幻", en: "Sci-Fi", tag: "科幻" },
-  classic: { zh: "古风", en: "Classic", tag: "古风" },
-};
-
-const FILTERS: readonly OutfitFilter[] = ["all", "favorite", "daily", "scifi", "classic"];
-
-function filterLabel(filter: OutfitFilter, uiLanguage: AppLanguage): string {
-  if (filter === "all") return t("全部");
-  if (filter === "favorite") return t("收藏");
-  const entry = TAG_LABELS[filter];
-  return uiLanguage === "en" ? entry.en : entry.zh;
-}
-
-function matchesFilter(preset: SavedOutfitPreset, filter: OutfitFilter): boolean {
-  if (filter === "all") return true;
-  if (filter === "favorite") return Boolean(preset.favorite);
-  return (preset.tags ?? []).includes(TAG_LABELS[filter].tag);
-}
-
 function presetBodyItem(vrmUrl: string | null, name: string, labelZh: string): FavoriteBodyItem | null {
   if (!vrmUrl) return null;
   return {
@@ -81,6 +70,61 @@ function presetBodyItem(vrmUrl: string | null, name: string, labelZh: string): F
     subtitle: labelZh,
     vrmUrl,
   };
+}
+
+/** Free-form custom tag editor: add user-defined tags, click a tag to remove it. */
+function CustomTagEditor({
+  value,
+  knownTags,
+  onChange,
+}: {
+  value: string[];
+  knownTags: readonly string[];
+  onChange: (tags: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const commit = () => {
+    const parsed = parseCustomTags(draft);
+    if (parsed.length > 0) onChange([...new Set([...value, ...parsed])].slice(0, 8));
+    setDraft("");
+  };
+  return (
+    <div className="ir-custom-tag-editor">
+      <div className="ir-tag-input-row">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}
+          placeholder={t("Custom tags, comma separated")}
+          aria-label={t("Custom tags")}
+          maxLength={128}
+        />
+        <button type="button" className="ir-ghost-btn" onClick={commit}>{t("Add")}</button>
+      </div>
+      {value.map((tag) => (
+        <button
+          key={tag}
+          type="button"
+          className="ir-tag-pick active"
+          onClick={() => onChange(value.filter((item) => item !== tag))}
+          title={t("Remove tag")}
+        >
+          {tag}
+        </button>
+      ))}
+      {knownTags.filter((tag) => !value.includes(tag)).slice(0, 8).map((tag) => (
+        <button
+          key={`known-${tag}`}
+          type="button"
+          className="ir-tag-pick"
+          onClick={() => onChange([...value, tag].slice(0, 8))}
+        >
+          + {tag}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -106,7 +150,10 @@ export function AvatarOutfitsFloater({
   onDispatchMenuAction,
   tab,
 }: AvatarOutfitsFloaterProps) {
-  const [filter, setFilter] = useState<OutfitFilter>("all");
+  const [filter, setFilter] = useState<OutfitFilterId>("all");
+  const [customTags, setCustomTags] = useState<string[]>(() => loadCustomTags());
+  const [tagDraftOpen, setTagDraftOpen] = useState(false);
+  const [tagDraft, setTagDraft] = useState("");
   const [outfits, setOutfits] = useState<SavedOutfitPreset[]>(() => loadSavedOutfits());
   const [idbPreviews, setIdbPreviews] = useState<Record<string, string>>({});
   const [saveFormOpen, setSaveFormOpen] = useState(false);
@@ -121,6 +168,8 @@ export function AvatarOutfitsFloater({
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadTargetId = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,13 +198,76 @@ export function AvatarOutfitsFloater({
   }), [activeVrmUrl, baseOutfitEquipped, outfitTheme, accessories, makehumanIds]);
 
   const visibleOutfits = useMemo(() => {
-    const matched = outfits.filter((preset) => matchesFilter(preset, filter));
+    const matched = outfits.filter((preset) => matchesOutfitFilter(preset, filter));
     return [...matched].sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)) || b.savedAtMs - a.savedAtMs);
   }, [outfits, filter]);
+
+  const filterTags = useMemo(() => collectOutfitTags(outfits, customTags), [outfits, customTags]);
+  const knownTags = useMemo(() => collectOutfitTags(outfits, [...customTags, ...parseCustomTags(`${saveTags.join(",")} ${editTags.join(",")}`)]), [outfits, customTags, saveTags, editTags]);
 
   const persist = (next: SavedOutfitPreset[]) => {
     setOutfits(next);
     return next;
+  };
+
+  const addCustomTags = (raw: string, selectFirst = false) => {
+    const parsed = parseCustomTags(raw);
+    if (parsed.length === 0) return;
+    const next = saveCustomTags([...customTags, ...parsed]);
+    setCustomTags(next);
+    if (selectFirst) setFilter(`tag:${parsed[0]}`);
+  };
+
+  const applyPreviewToPreset = (preset: SavedOutfitPreset, preview: string | null, message: string) => {
+    if (!isSafeOutfitPreviewUrl(preview)) {
+      setNotice(t("分享码无效或为空"));
+      return;
+    }
+    persist(updateOutfitPreset(preset.id, { previewImageUrl: preview }));
+    void saveOutfitPreviewWebp(preset.id, preview);
+    setNotice(message);
+  };
+
+  const handleSnapshot = (preset: SavedOutfitPreset) => {
+    const preview = onCaptureOutfitPreview();
+    applyPreviewToPreset(preset, preview, t("Snapshot updated"));
+  };
+
+  const handlePreviewFile = (file: File | undefined) => {
+    const targetId = uploadTargetId.current;
+    uploadTargetId.current = null;
+    const preset = outfits.find((item) => item.id === targetId);
+    if (!file || !preset) return;
+    if (!/^image\/(?:png|jpeg|webp)$/i.test(file.type) || file.size > 5 * 1024 * 1024) {
+      setNotice(t("请上传 PNG / JPEG / WebP 图片（≤5MB）"));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth || image.width;
+        canvas.height = image.naturalHeight || image.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(image, 0, 0);
+        const dataUrl = makeOutfitPreviewDataUrl(canvas, 180, 240);
+        applyPreviewToPreset(preset, dataUrl, t("Preview image updated"));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      setNotice(t("请上传 PNG / JPEG / WebP 图片（≤5MB）"));
+    };
+    image.src = url;
+  };
+
+  const handleTakeOff = () => {
+    onApplyOutfitPreset(buildTakeOffState({ vrmUrl: activeVrmUrl }));
+    setNotice(t("Taken off outfit"));
   };
 
   const handleSaveCurrent = () => {
@@ -184,6 +296,7 @@ export function AvatarOutfitsFloater({
     const created = saved[0];
     if (created && preview) void saveOutfitPreviewWebp(created.id, preview);
     persist(saved);
+    if (saveTags.length > 0) addCustomTags(saveTags.join(","));
     setSaveFormOpen(false);
     setSaveName("");
     setSaveTags([]);
@@ -215,7 +328,9 @@ export function AvatarOutfitsFloater({
   };
 
   const handleUpdate = (preset: SavedOutfitPreset) => {
-    const preview = onCaptureOutfitPreview();
+    // Preserve a manually uploaded preview; auto-capture only when the card has none.
+    const hasPreview = Boolean(idbPreviews[preset.id] ?? preset.previewImageUrl);
+    const preview = hasPreview ? null : onCaptureOutfitPreview();
     const next = updateOutfitPreset(preset.id, {
       vrmUrl: currentRefs.vrmUrl,
       baseOutfitEquipped: currentRefs.baseOutfitEquipped,
@@ -327,24 +442,7 @@ export function AvatarOutfitsFloater({
                 maxLength={64}
                 onKeyDown={(e) => { if (e.key === "Enter") handleSaveCurrent(); }}
               />
-              <div className="ir-tag-picks" role="group" aria-label={t("Outfit tags")}>
-                {(["daily", "scifi", "classic"] as const).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={saveTags.includes(TAG_LABELS[key].tag) ? "ir-tag-pick active" : "ir-tag-pick"}
-                    onClick={() =>
-                      setSaveTags((cur) =>
-                        cur.includes(TAG_LABELS[key].tag)
-                          ? cur.filter((tag) => tag !== TAG_LABELS[key].tag)
-                          : [...cur, TAG_LABELS[key].tag],
-                      )
-                    }
-                  >
-                    {uiLanguage === "en" ? TAG_LABELS[key].en : TAG_LABELS[key].zh}
-                  </button>
-                ))}
-              </div>
+              <CustomTagEditor value={saveTags} knownTags={knownTags} onChange={setSaveTags} />
               <div className="ir-inline-form-actions">
                 <button type="button" className="ir-primary-btn" onClick={handleSaveCurrent}>{t("Save")}</button>
                 <button type="button" className="ir-ghost-btn" onClick={() => setSaveFormOpen(false)}>{t("Cancel")}</button>
@@ -398,73 +496,170 @@ export function AvatarOutfitsFloater({
           )}
 
           <div className="ir-filter-bar" role="tablist" aria-label={t("Outfit filters")}>
-            {FILTERS.map((item) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "all"}
+              className={filter === "all" ? "ir-filter-chip active" : "ir-filter-chip"}
+              onClick={() => setFilter("all")}
+            >
+              {t("全部")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === "favorite"}
+              className={filter === "favorite" ? "ir-filter-chip active" : "ir-filter-chip"}
+              onClick={() => setFilter("favorite")}
+            >
+              {t("收藏")}
+            </button>
+            {filterTags.map((tag) => (
               <button
-                key={item}
+                key={tag}
                 type="button"
                 role="tab"
-                aria-selected={filter === item}
-                className={filter === item ? "ir-filter-chip active" : "ir-filter-chip"}
-                onClick={() => setFilter(item)}
+                aria-selected={filter === `tag:${tag}`}
+                className={filter === `tag:${tag}` ? "ir-filter-chip active" : "ir-filter-chip"}
+                onClick={() => setFilter(`tag:${tag}`)}
               >
-                {filterLabel(item, uiLanguage)}
+                {tag}
               </button>
             ))}
+            <button
+              type="button"
+              className={tagDraftOpen ? "ir-filter-chip active" : "ir-filter-chip"}
+              onClick={() => setTagDraftOpen((v) => !v)}
+              title={t("Add custom tag")}
+            >
+              + {t("Custom tag")}
+            </button>
           </div>
+          {tagDraftOpen && (
+            <div className="ir-tag-input-row">
+              <input
+                type="text"
+                value={tagDraft}
+                onChange={(e) => setTagDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustomTags(tagDraft, true);
+                    setTagDraft("");
+                    setTagDraftOpen(false);
+                  }
+                }}
+                placeholder={t("Custom tags, comma separated")}
+                aria-label={t("Add custom tag")}
+                maxLength={128}
+              />
+              <button
+                type="button"
+                className="ir-ghost-btn"
+                onClick={() => {
+                  addCustomTags(tagDraft, true);
+                  setTagDraft("");
+                  setTagDraftOpen(false);
+                }}
+              >
+                {t("Add")}
+              </button>
+              {customTags.length > 0 && (
+                <button
+                  type="button"
+                  className="ir-ghost-btn"
+                  onClick={() => {
+                    setCustomTags(saveCustomTags([]));
+                    setFilter("all");
+                  }}
+                >
+                  {t("Clear custom tags")}
+                </button>
+              )}
+            </div>
+          )}
 
           {visibleOutfits.length === 0 ? (
             <div className="ir-empty">{t("No saved outfits yet. Click + Save Current to capture one.")}</div>
           ) : (
-            <div className="ir-outfit-grid">
+            <div className="ir-outfit-list">
               {visibleOutfits.map((preset) => {
                 const preview = idbPreviews[preset.id] ?? preset.previewImageUrl;
                 const isEditing = editingId === preset.id;
                 return (
                   <div key={preset.id} className="ir-outfit-card">
-                    <button
-                      type="button"
-                      className="ir-outfit-thumb-btn"
-                      onClick={() => handleWear(preset)}
-                      title={t("Wear")}
-                    >
-                      {preview
-                        ? <img src={preview} alt={preset.name} className="ir-outfit-thumb" />
-                        : <span className="ir-outfit-thumb-placeholder" aria-hidden="true">{preset.name.slice(0, 1).toUpperCase()}</span>}
-                    </button>
-                    <div className="ir-outfit-meta">
-                      <strong title={preset.name}>{preset.name}</strong>
-                      <span>{(preset.tags ?? []).join(" · ") || t("Untagged")}</span>
-                    </div>
-                    <div className="ir-outfit-actions">
-                      <button type="button" onClick={() => handleWear(preset)} title={t("Wear")}>{t("Wear")}</button>
-                      <button type="button" onClick={() => handleUpdate(preset)} title={t("Update")}>{t("Update")}</button>
+                    <div className="ir-outfit-preview-wrap">
                       <button
                         type="button"
-                        className={preset.favorite ? "active" : ""}
-                        onClick={() => persist(toggleOutfitFavorite(preset.id))}
-                        title={t("Favorite / pin")}
-                      >
-                        ★
-                      </button>
-                      <button
-                        type="button"
+                        className="ir-outfit-thumb-btn"
                         onClick={() => {
-                          setEditingId(isEditing ? null : preset.id);
-                          setEditName(preset.name);
-                          setEditTags(preset.tags ?? []);
-                          setEditSelection(ALL_SELECTED);
+                          uploadTargetId.current = preset.id;
+                          imageInputRef.current?.click();
                         }}
-                        title={t("Edit outfit")}
+                        title={t("Upload preview image")}
+                        aria-label={t("Upload preview image")}
                       >
-                        ✎
+                        {preview
+                          ? <img src={preview} alt={preset.name} className="ir-outfit-thumb" />
+                          : <span className="ir-outfit-thumb-placeholder" aria-hidden="true">🖼</span>}
+                        <span className="ir-outfit-thumb-hint">{t("Upload")}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => persist(deleteOutfitPreset(preset.id))}
-                        title={t("Delete")}
+                        className="ir-outfit-snap-btn"
+                        onClick={() => handleSnapshot(preset)}
+                        title={t("Snapshot")}
+                        aria-label={t("Snapshot")}
                       >
-                        ✕
+                        📷
                       </button>
+                    </div>
+                    <div className="ir-outfit-side">
+                      <div className="ir-outfit-head">
+                        <strong title={preset.name}>{preset.name}</strong>
+                        <div className="ir-outfit-mini-actions">
+                          <button
+                            type="button"
+                            className={preset.favorite ? "active" : ""}
+                            onClick={() => persist(toggleOutfitFavorite(preset.id))}
+                            title={t("Favorite / pin")}
+                            aria-label={t("Favorite / pin")}
+                          >
+                            ★
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(isEditing ? null : preset.id);
+                              setEditName(preset.name);
+                              setEditTags(preset.tags ?? []);
+                              setEditSelection(ALL_SELECTED);
+                            }}
+                            title={t("Edit outfit")}
+                            aria-label={t("Edit outfit")}
+                          >
+                            ✎
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => persist(deleteOutfitPreset(preset.id))}
+                            title={t("Delete")}
+                            aria-label={t("Delete")}
+                          >
+                            🗑
+                          </button>
+                        </div>
+                      </div>
+                      <div className="ir-outfit-tags">
+                        {(preset.tags ?? []).length > 0
+                          ? (preset.tags ?? []).map((tag) => <span key={tag} className="ir-outfit-tag">{tag}</span>)
+                          : <span className="ir-outfit-tag muted">{t("Untagged")}</span>}
+                      </div>
+                      <div className="ir-outfit-main-actions">
+                        <button type="button" className="ir-primary-btn" onClick={() => handleWear(preset)}>{t("Wear")}</button>
+                        <button type="button" className="ir-ghost-btn" onClick={handleTakeOff}>{t("Take Off")}</button>
+                        <button type="button" className="ir-ghost-btn" onClick={() => handleUpdate(preset)}>{t("Save")}</button>
+                      </div>
                     </div>
 
                     {isEditing && (
@@ -476,24 +671,7 @@ export function AvatarOutfitsFloater({
                           aria-label={t("Rename outfit")}
                           maxLength={64}
                         />
-                        <div className="ir-tag-picks">
-                          {(["daily", "scifi", "classic"] as const).map((key) => (
-                            <button
-                              key={key}
-                              type="button"
-                              className={editTags.includes(TAG_LABELS[key].tag) ? "ir-tag-pick active" : "ir-tag-pick"}
-                              onClick={() =>
-                                setEditTags((cur) =>
-                                  cur.includes(TAG_LABELS[key].tag)
-                                    ? cur.filter((tag) => tag !== TAG_LABELS[key].tag)
-                                    : [...cur, TAG_LABELS[key].tag],
-                                )
-                              }
-                            >
-                              {uiLanguage === "en" ? TAG_LABELS[key].en : TAG_LABELS[key].zh}
-                            </button>
-                          ))}
-                        </div>
+                        <CustomTagEditor value={editTags} knownTags={knownTags} onChange={setEditTags} />
                         <div className="ir-edit-checks" role="group" aria-label={t("Items to apply")}>
                           {(
                             [
@@ -538,6 +716,17 @@ export function AvatarOutfitsFloater({
           )}
         </>
       )}
+
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(e) => {
+          handlePreviewFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
 
       <div className="ir-panel-footer">
         <button

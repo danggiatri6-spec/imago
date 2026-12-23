@@ -888,6 +888,18 @@ const translations: Record<string, string> = {
   "Return to home": "返回首页",
   "Quick Preferences": "快速偏好",
   "Toggle Creator Mode": "切换创作者模式",
+  "Take Off": "脱掉",
+  "Upload preview image": "点击上传预览图",
+  "Snapshot updated": "预览图已用快照更新",
+  "Preview image updated": "预览图已更新",
+  "Custom tags": "自定义标签",
+  "Custom tag": "自定义标签",
+  "Custom tags, comma separated": "自定义标签（逗号分隔）",
+  "Add custom tag": "添加自定义标签",
+  "Add": "添加",
+  "Remove tag": "移除标签",
+  "Clear custom tags": "清空自定义标签",
+  "Taken off outfit": "已脱掉穿搭",
 };
 
 const bilingualChineseOverrides: Record<string, string> = {
@@ -1233,6 +1245,7 @@ const bilingualChineseOverrides: Record<string, string> = {
   "已覆盖更新": "Updated",
   "套穿搭": "outfit(s)",
   "分享码无效或为空": "Invalid or empty share code",
+  "请上传 PNG / JPEG / WebP 图片（≤5MB）": "Please upload a PNG / JPEG / WebP image (≤5MB)",
 };
 
 const englishByChinese = new Map<string, string>([
