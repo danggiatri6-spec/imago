@@ -185,15 +185,23 @@ function buildWorld(): THREE.Group {
   root.add(water);
 
   const reefMat = new THREE.MeshStandardMaterial({ color: "#5b9384", roughness: 1 });
+  const reefInstances = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), reefMat, 54);
+  reefInstances.name = "TidewaterReefInstances";
+  const instanceTransform = new THREE.Object3D();
   for (let i = 0; i < 54; i++) {
     const a = (i / 54) * Math.PI * 2;
     const r = 118 + (i % 7) * 5;
     const x = Math.cos(a) * r * 1.08, z = -118 + Math.sin(a) * r * 0.74;
-    const reef = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2 + (i % 4) * 0.7, 1), reefMat);
-    reef.position.set(x, -1.4 - (i % 3) * 0.5, z);
-    reef.scale.y = 0.35; reef.rotation.set(i * 0.13, i * 0.7, i * 0.21);
-    root.add(reef);
+    const radius = 2.2 + (i % 4) * 0.7;
+    instanceTransform.position.set(x, -1.4 - (i % 3) * 0.5, z);
+    instanceTransform.scale.set(radius, radius * 0.35, radius);
+    instanceTransform.rotation.set(i * 0.13, i * 0.7, i * 0.21);
+    instanceTransform.updateMatrix();
+    reefInstances.setMatrixAt(i, instanceTransform.matrix);
   }
+  reefInstances.instanceMatrix.needsUpdate = true;
+  reefInstances.receiveShadow = true;
+  root.add(reefInstances);
 
   root.add(makePier(), makeFishingBoat());
   const houses = [
@@ -214,15 +222,26 @@ function buildWorld(): THREE.Group {
   }
 
   const rockMat = new THREE.MeshStandardMaterial({ color: "#777b78", roughness: 1 });
+  const rockInstances = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), rockMat, 38);
+  rockInstances.name = "TidewaterRockInstances";
+  let rockCount = 0;
   for (let i = 0; i < 38; i++) {
     const a = i * 2.39996, r = 126 + (i % 6) * 4;
     const x = Math.cos(a) * r, z = -132 + Math.sin(a) * r * 0.78;
     const y = sampleTidewaterIslandHeight(x, z);
     if (y > 1.5) continue;
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + (i % 4), 1), rockMat);
-    rock.position.set(x, y + 0.3, z); rock.scale.set(1.2, 0.65, 0.9);
-    rock.rotation.set(i * 0.17, i, i * 0.23); root.add(rock);
+    const radius = 2 + (i % 4);
+    instanceTransform.position.set(x, y + 0.3, z);
+    instanceTransform.scale.set(radius * 1.2, radius * 0.65, radius * 0.9);
+    instanceTransform.rotation.set(i * 0.17, i, i * 0.23);
+    instanceTransform.updateMatrix();
+    rockInstances.setMatrixAt(rockCount++, instanceTransform.matrix);
   }
+  rockInstances.count = rockCount;
+  rockInstances.instanceMatrix.needsUpdate = true;
+  rockInstances.castShadow = true;
+  rockInstances.receiveShadow = true;
+  root.add(rockInstances);
   return root;
 }
 
