@@ -3,6 +3,15 @@ import { getCurrentAppLanguage, t, type AppLanguage } from "../../i18n";
 import { LandmarkPreviewCard } from "../ui/LandmarkPreviewCard";
 import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
 import {
+  APPEARANCE_EDIT_WEARABLE_EVENT,
+  APPEARANCE_WEARABLES_CHANGED_EVENT,
+  WEAR_APPEARANCE_EVENT,
+  deleteAppearanceWearable,
+  loadAppearanceWearables,
+  saveAppearanceWearable,
+  type AppearanceWearable,
+} from "../avatar/appearanceWearables";
+import {
   DT_FAVORITE_ID,
   encodeFavoriteObjectDrag,
   encodeUnifiedDecorDrag,
@@ -170,6 +179,22 @@ export function UnifiedInventoryTreePanel({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedFolderNode, setSelectedFolderNode] = useState<FirestormInventoryFolderNode | null>(null);
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
+  const [appearanceWearables, setAppearanceWearables] = useState<AppearanceWearable[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const reload = () => {
+      void loadAppearanceWearables().then((list) => {
+        if (active) setAppearanceWearables(list);
+      });
+    };
+    reload();
+    window.addEventListener(APPEARANCE_WEARABLES_CHANGED_EVENT, reload);
+    return () => {
+      active = false;
+      window.removeEventListener(APPEARANCE_WEARABLES_CHANGED_EVENT, reload);
+    };
+  }, []);
 
   const allLandmarks = useMemo(
     () => favorites.filter((item): item is FavoriteLandmarkItem => item.category === "landmark"),
@@ -300,6 +325,7 @@ export function UnifiedInventoryTreePanel({
         activeOutfitTheme,
         equippedAccessories,
         equippedMakehumanIds,
+        appearanceWearables,
         sort: sortMode,
       }),
     [
@@ -311,6 +337,7 @@ export function UnifiedInventoryTreePanel({
       activeOutfitTheme,
       equippedAccessories,
       equippedMakehumanIds,
+      appearanceWearables,
       sortMode,
     ],
   );
@@ -418,7 +445,24 @@ export function UnifiedInventoryTreePanel({
     if (trashFolder) await handleMoveCloudItem(item, trashFolder.id);
   };
 
+  const openAppearanceWearable = (item: FirestormInventoryItem, mode: "shape" | "skin") => {
+    if (item.appearanceWearableId) {
+      window.dispatchEvent(
+        new CustomEvent(APPEARANCE_EDIT_WEARABLE_EVENT, { detail: { mode, id: item.appearanceWearableId } }),
+      );
+    }
+    openAppearance(mode);
+  };
+
   const handlePrimaryItemAction = (item: FirestormInventoryItem) => {
+    if (item.appearanceWearableId) {
+      const wearable = appearanceWearables.find((w) => w.id === item.appearanceWearableId);
+      if (wearable) {
+        window.dispatchEvent(new CustomEvent(WEAR_APPEARANCE_EVENT, { detail: { wearable } }));
+        void saveAppearanceWearable({ ...wearable, worn: true });
+        return;
+      }
+    }
     if (item.wearableAction === "shape") {
       openAppearance("shape");
       return;
@@ -567,13 +611,28 @@ export function UnifiedInventoryTreePanel({
             onClick={(e) => e.stopPropagation()}
           >
             {item.kind === "shape" && (
-              <button type="button" style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10 }} onClick={() => openAppearance("shape")}>
+              <button type="button" style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10 }} onClick={() => openAppearanceWearable(item, "shape")}>
                 {isZh ? "编辑" : "Edit"}
               </button>
             )}
             {item.kind === "skin" && (
-              <button type="button" style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10 }} onClick={() => openAppearance("skin")}>
+              <button type="button" style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10 }} onClick={() => openAppearanceWearable(item, "skin")}>
                 {isZh ? "编辑" : "Edit"}
+              </button>
+            )}
+            {item.appearanceWearableId && !item.worn && (
+              <button type="button" style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10, background: "#3b5998" }} onClick={() => handlePrimaryItemAction(item)}>
+                {isZh ? "穿戴" : "Wear"}
+              </button>
+            )}
+            {item.appearanceWearableId && (
+              <button
+                type="button"
+                title={isZh ? "从物品栏删除" : "Delete from Inventory"}
+                style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10, color: "#fca5a5" }}
+                onClick={() => { void deleteAppearanceWearable(item.appearanceWearableId!); }}
+              >
+                ×
               </button>
             )}
             {draggable && (
@@ -1422,10 +1481,14 @@ export function UnifiedInventoryTreePanel({
                   ? isZh ? "摆放到场景 (Rez)" : "Rez in World"
                   : contextMenu.item.kind === "landmark"
                     ? isZh ? "传送至此地标" : "Teleport"
-                    : contextMenu.item.kind === "shape"
-                      ? "Edit Shape"
-                      : contextMenu.item.kind === "skin"
-                        ? "Edit Skin"
+                    : contextMenu.item.appearanceWearableId
+                      ? contextMenu.item.worn
+                        ? isZh ? "已穿戴 (Worn)" : "Worn (Edit to change)"
+                        : isZh ? "穿戴 (Wear)" : "Wear"
+                      : contextMenu.item.kind === "shape"
+                        ? "Edit Shape"
+                        : contextMenu.item.kind === "skin"
+                          ? "Edit Skin"
                         : contextMenu.item.kind === "texture"
                           ? isZh ? "预览贴图" : "Open Texture"
                           : contextMenu.item.worn

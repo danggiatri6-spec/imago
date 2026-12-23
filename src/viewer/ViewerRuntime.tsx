@@ -912,19 +912,19 @@ export function ViewerRuntime({
   const [selfAvatarMenuOpen, setSelfAvatarMenuOpen] = useState(false);
   const [selfMenuMode, setSelfMenuMode] = useState<"main" | "viewpoint">("main");
   const [selfProfileOpen, setSelfProfileOpen] = useState(false);
-  const [selfBodyEditorOpen, setSelfBodyEditorOpen] = useState(false);
-  const [pieAppearanceModal, setPieAppearanceModal] = useState<"shape" | "skin" | null>(null);
+  const [appearanceEditorMode, setAppearanceEditorMode] = useState<"shape" | "skin" | null>(null);
   const [appearanceEditFocus, setAppearanceEditFocus] = useState<AppearanceEditFocus | null>(null);
   const openFirestormAppearance = useCallback((mode: "shape" | "skin") => {
-    setPieAppearanceModal(mode);
+    setAppearanceEditorMode(mode);
     showroomStore.setPoseStandActive(true);
+    showroomStore.setQuickPrefsOpen(false);
     setAvatarGesture("idle");
     setSlCameraMode("follow");
     setFollowPreset("front");
     setAppearanceEditFocus({ zone: "full", nonce: Date.now(), panelSide: "left" });
   }, []);
   const closeFirestormAppearance = useCallback(() => {
-    setPieAppearanceModal(null);
+    setAppearanceEditorMode(null);
     setAppearanceEditFocus(null);
     showroomStore.setPoseStandActive(false);
     setFollowPreset("rear");
@@ -938,14 +938,14 @@ export function ViewerRuntime({
     return () => window.removeEventListener(OPEN_APPEARANCE_FLOATER_EVENT, onOpen);
   }, [openFirestormAppearance]);
   useEffect(() => {
-    if (!pieAppearanceModal) return;
+    if (!appearanceEditorMode) return;
     const onFocus = (event: Event) => {
       const zone = (event as CustomEvent<{ zone?: AppearanceFocusZone }>).detail?.zone;
       if (zone) setAppearanceEditFocus({ zone, nonce: Date.now(), panelSide: "left" });
     };
     window.addEventListener(APPEARANCE_FOCUS_EVENT, onFocus);
     return () => window.removeEventListener(APPEARANCE_FOCUS_EVENT, onFocus);
-  }, [pieAppearanceModal]);
+  }, [appearanceEditorMode]);
   const [selfAvatarPhoto, setSelfAvatarPhoto] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -962,7 +962,7 @@ export function ViewerRuntime({
       return "热爱探索 3D 社交世界与光影创作，欢迎一起交流打卡。";
     }
   });
-  const [avatarBodyShape, setAvatarBodyShape] = useState<{ heightScale: number; widthScale: number }>(() => {
+  const [avatarBodyShape] = useState<{ heightScale: number; widthScale: number }>(() => {
     if (typeof window === "undefined") return { heightScale: 1, widthScale: 1 };
     try {
       const raw = window.localStorage.getItem("world_avatar_body_v1");
@@ -2532,7 +2532,7 @@ export function ViewerRuntime({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (pieAppearanceModal) {
+      if (appearanceEditorMode) {
         closeFirestormAppearance();
         return;
       }
@@ -2554,7 +2554,6 @@ export function ViewerRuntime({
         capturePanelOpen ||
         selfAvatarMenuOpen ||
         selfProfileOpen ||
-        selfBodyEditorOpen ||
         selectedPeerMenu ||
         selectedPeerProfile ||
         topLandmarkExpanded ||
@@ -2582,7 +2581,7 @@ export function ViewerRuntime({
     setPublishModalOpen(false);
     setCreateLandmarkOpen(false);
     setShortcutsOpen(false);
-    setPieAppearanceModal(null);
+    closeFirestormAppearance();
   };
 
   const openRightPanel = (panel: "env" | "camera" | "space" | "favorites" | "search" | "capture" | "chat" | "creator") => {
@@ -4011,7 +4010,6 @@ export function ViewerRuntime({
     setSelectedPeerProfile(null);
     setSelfAvatarMenuOpen(false);
     setSelfProfileOpen(false);
-    setSelfBodyEditorOpen(false);
     setTopLandmarkExpanded(false);
     setCreateLandmarkOpen(false);
     setCameraPanelOpen(false);
@@ -5921,9 +5919,11 @@ export function ViewerRuntime({
                     openFirestormAppearance("skin");
                     break;
                   case "hoverHeight":
+                    showroomStore.setQuickPrefsOpen(true);
+                    setInteractionNotice("拖动 Quick Preferences 的 Hover Height 滑块可实时调整离地高度（-3.00m ~ +3.00m）");
+                    break;
                   case "editClothing":
                   case "editAttachments":
-                    setSelfBodyEditorOpen(true);
                     setAvatarStudioOpen(true);
                     break;
                   case "myProfile":
@@ -5937,7 +5937,7 @@ export function ViewerRuntime({
                     setInteractionNotice("群组面板：可在社交面板切换头顶群组头衔 (Tag)");
                     break;
                   case "detach":
-                    setSelfBodyEditorOpen(true);
+                    setAvatarStudioOpen(true);
                     setInteractionNotice(`已打开附着物管理，可摘下「${(ctx.targetName ?? "附着物").replace(/^My Attachment\s*·\s*/i, "")}」`);
                     break;
                   case "inspect":
@@ -6042,7 +6042,7 @@ export function ViewerRuntime({
                     break;
                   case "drop":
                   case "detachAll":
-                    setSelfBodyEditorOpen(true);
+                    openFirestormAppearance("shape");
                     setAvatarStudioOpen(true);
                     setInteractionNotice(action === "drop" ? "已打开穿戴管理；Drop 到地面的实际操作尚未接通。" : "已打开穿戴管理；请在此管理附着物，批量摘除仍待接通。");
                     break;
@@ -7581,7 +7581,6 @@ export function ViewerRuntime({
                       angleDeg: -90,
                       onClick: () => {
                         setSelfAvatarMenuOpen(false);
-                        setSelfBodyEditorOpen(false);
                         setSelfProfileOpen(true);
                       },
                     },
@@ -7593,7 +7592,6 @@ export function ViewerRuntime({
                       onClick: () => {
                         setSelfAvatarMenuOpen(false);
                         setSelfProfileOpen(false);
-                        setSelfBodyEditorOpen(false);
                         setActiveCaptureTab("photo");
                         setCapturePanelOpen(true);
                       },
@@ -7606,7 +7604,6 @@ export function ViewerRuntime({
                       onClick: () => {
                         setSelfAvatarMenuOpen(false);
                         setSelfProfileOpen(false);
-                        setSelfBodyEditorOpen(false);
                         setAvatarStudioTabRequest({ tab: "style", nonce: Date.now() });
                         setAvatarStudioOpen(true);
                       },
@@ -7628,7 +7625,7 @@ export function ViewerRuntime({
                       onClick: () => {
                         setSelfAvatarMenuOpen(false);
                         setSelfProfileOpen(false);
-                        setSelfBodyEditorOpen(true);
+                        openFirestormAppearance("shape");
                       },
                     },
                   ];
@@ -7852,7 +7849,7 @@ export function ViewerRuntime({
                     style={{ fontSize: 13, padding: "9px 12px" }}
                     onClick={() => {
                       setSelfProfileOpen(false);
-                      setSelfBodyEditorOpen(true);
+                      openFirestormAppearance("shape");
                     }}
                   >
                     🧍 身材
@@ -7868,131 +7865,6 @@ export function ViewerRuntime({
                     }}
                   >
                     🎨 皮肤
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-
-          {selfBodyEditorOpen && (() => {
-            const updateBody = (next: { heightScale: number; widthScale: number }) => {
-              setAvatarBodyShape(next);
-              try {
-                window.localStorage.setItem("world_avatar_body_v1", JSON.stringify(next));
-              } catch {
-                // ignore
-              }
-            };
-            const presets = [
-              { label: "标准", heightScale: 1.0, widthScale: 1.0 },
-              { label: "纤细", heightScale: 0.98, widthScale: 0.9 },
-              { label: "高挑", heightScale: 1.08, widthScale: 0.96 },
-              { label: "健美", heightScale: 1.04, widthScale: 1.09 },
-            ];
-            return (
-              <div
-                className="avatar-panel avatar-center-modal"
-                role="dialog"
-                aria-label="身材编辑"
-                data-imago-window="self-body-editor"
-                style={{
-                  top: "50%",
-                  left: "50%",
-                  right: "auto",
-                  bottom: "auto",
-                  transform: "translate(-50%, -50%)",
-                  width: "min(90vw, 310px)",
-                  zIndex: "var(--z-popover)" as unknown as number,
-                  background: "rgba(15, 23, 34, 0.82)",
-                  backdropFilter: "blur(12px)",
-                }}
-              >
-                <div className="avatar-panel-header" style={{ marginBottom: 10 }}>
-                  <strong style={{ fontSize: 14 }}>{t("🧍 身材编辑")}</strong>
-                  <button
-                    type="button"
-                    className="filter"
-                    onClick={() => setSelfBodyEditorOpen(false)}
-                    aria-label="关闭身材编辑"
-                  >
-                    ×
-                  </button>
-                </div>
-
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-                  {presets.map((preset) => {
-                    const active =
-                      Math.abs(avatarBodyShape.heightScale - preset.heightScale) < 0.015 &&
-                      Math.abs(avatarBodyShape.widthScale - preset.widthScale) < 0.015;
-                    return (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        className={active ? "filter active" : "filter"}
-                        style={{ fontSize: 12, padding: "5px 10px" }}
-                        onClick={() => updateBody({ heightScale: preset.heightScale, widthScale: preset.widthScale })}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <label style={{ display: "block", fontSize: 12, marginBottom: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                    <span>{t("身高比例")}</span>
-                    <span>{(avatarBodyShape.heightScale * 100).toFixed(0)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.85}
-                    max={1.15}
-                    step={0.01}
-                    value={avatarBodyShape.heightScale}
-                    onChange={(e) =>
-                      updateBody({ ...avatarBodyShape, heightScale: parseFloat(e.target.value) })
-                    }
-                    style={{ width: "100%" }}
-                  />
-                </label>
-
-                <label style={{ display: "block", fontSize: 12, marginBottom: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                    <span>{t("肩宽 / 体宽")}</span>
-                    <span>{(avatarBodyShape.widthScale * 100).toFixed(0)}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.85}
-                    max={1.15}
-                    step={0.01}
-                    value={avatarBodyShape.widthScale}
-                    onChange={(e) =>
-                      updateBody({ ...avatarBodyShape, widthScale: parseFloat(e.target.value) })
-                    }
-                    style={{ width: "100%" }}
-                  />
-                </label>
-
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button
-                    type="button"
-                    className="filter"
-                    style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
-                    onClick={() => updateBody({ heightScale: 1, widthScale: 1 })}
-                  >
-                    {t("恢复默认")}
-                  </button>
-                  <button
-                    type="button"
-                    className="primary"
-                    style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
-                    onClick={() => {
-                      setSelfBodyEditorOpen(false);
-                      setInteractionNotice("🧍 已应用身材比例调整");
-                    }}
-                  >
-                    完成
                   </button>
                 </div>
               </div>
@@ -8684,92 +8556,53 @@ export function ViewerRuntime({
         </>
       )}
 
-      {pieAppearanceModal && (
+      {appearanceEditorMode && (
         <aside
+          className="ir-appearance-floater"
           role="dialog"
           aria-modal="false"
-          aria-label={pieAppearanceModal === "shape" ? "Editing Shape" : "Editing Skin"}
+          aria-label={appearanceEditorMode === "shape" ? t("Edit Shape") : t("Edit Skin")}
           data-imago-window="appearance-editor"
-          style={{
-            position: "fixed",
-            top: 62,
-            left: 14,
-            zIndex: "var(--z-modal)" as unknown as number,
-            width: "min(360px, calc(100vw - 28px))",
-            maxHeight: "calc(100vh - 118px)",
-            overflowY: "auto",
-            borderRadius: 10,
-            background: "#1e1e1c",
-            border: "1px solid #52524c",
-            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.55)",
-          }}
         >
-          <div
-            data-imago-window-header
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 6,
-              padding: "6px 8px",
-              background: "#2c2c28",
-              borderBottom: "1px solid #4a4a45",
-            }}
-          >
-            <div style={{ display: "flex", gap: 4 }}>
+          <div className="ir-docked-titlebar" data-imago-window-header>
+            <div className="ir-appearance-tabs" role="tablist">
               <button
                 type="button"
-                onClick={() => setPieAppearanceModal("shape")}
-                style={{
-                  fontSize: 11,
-                  padding: "3px 9px",
-                  borderRadius: 4,
-                  border: pieAppearanceModal === "shape" ? "1px solid #8ea1e1" : "1px solid #52524c",
-                  background: pieAppearanceModal === "shape" ? "#5d69a8" : "#383834",
-                  color: "#ffffff",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
+                role="tab"
+                aria-selected={appearanceEditorMode === "shape"}
+                className={appearanceEditorMode === "shape" ? "ir-appearance-tab active" : "ir-appearance-tab"}
+                onClick={() => setAppearanceEditorMode("shape")}
               >
-                Edit Shape
+                {t("Edit Shape")}
               </button>
               <button
                 type="button"
-                onClick={() => setPieAppearanceModal("skin")}
-                style={{
-                  fontSize: 11,
-                  padding: "3px 9px",
-                  borderRadius: 4,
-                  border: pieAppearanceModal === "skin" ? "1px solid #8ea1e1" : "1px solid #52524c",
-                  background: pieAppearanceModal === "skin" ? "#5d69a8" : "#383834",
-                  color: "#ffffff",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
+                role="tab"
+                aria-selected={appearanceEditorMode === "skin"}
+                className={appearanceEditorMode === "skin" ? "ir-appearance-tab active" : "ir-appearance-tab"}
+                onClick={() => setAppearanceEditorMode("skin")}
               >
-                Edit Skin
+                {t("Edit Skin")}
               </button>
             </div>
             <button
               type="button"
+              className="ir-docked-close"
+              data-imago-window-close
               onClick={closeFirestormAppearance}
-              aria-label="关闭编辑窗口"
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 4,
-                border: "1px solid #52524c",
-                background: "#383834",
-                color: "#f8fafc",
-                cursor: "pointer",
-                fontSize: 14,
-                lineHeight: 1,
-              }}
+              aria-label={t("关闭外观编辑器")}
             >
-              ×
+              ✕
             </button>
           </div>
-          {pieAppearanceModal === "shape" ? <SlShapeEditorPanel /> : <SlSkinEditorPanel />}
+          <div className="ir-appearance-panes">
+            <div style={{ display: appearanceEditorMode === "shape" ? "block" : "none" }}>
+              <SlShapeEditorPanel active={appearanceEditorMode === "shape"} />
+            </div>
+            <div style={{ display: appearanceEditorMode === "skin" ? "block" : "none" }}>
+              <SlSkinEditorPanel active={appearanceEditorMode === "skin"} />
+            </div>
+          </div>
         </aside>
       )}
 

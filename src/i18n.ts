@@ -904,6 +904,8 @@ const translations: Record<string, string> = {
   "My Inventory": "物品栏",
   "Inventory and People/Places Search": "物品栏与人物/地点搜索",
   "Landmark Showcase": "地标展示",
+  "Edit Shape": "编辑形体",
+  "Edit Skin": "编辑皮肤",
 };
 
 const bilingualChineseOverrides: Record<string, string> = {
@@ -1273,6 +1275,11 @@ const bilingualChineseOverrides: Record<string, string> = {
   "注册后可保存穿搭、地标与物品栏，解锁创造模式": "Sign up to save outfits, landmarks and inventory, and unlock Creator Mode",
   "免费注册账号": "Create Free Account",
   "已有账号？登录": "Already have an account? Sign in",
+  "从物品栏贴图库选择": "Choose from Inventory Textures",
+  "点击上方图片上传新贴图": "Click an image above to upload a new texture",
+  "贴图库为空，点击上方图片上传皮肤贴图": "Texture library is empty — click an image above to upload a skin texture",
+  "删除最近上传": "Delete most recent",
+  "关闭外观编辑器": "Close Appearance Editor",
 };
 
 const englishByChinese = new Map<string, string>([

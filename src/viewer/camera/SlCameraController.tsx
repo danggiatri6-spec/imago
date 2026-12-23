@@ -1189,7 +1189,7 @@ export function SlCameraController({
     } else if (cameraMode === "follow") {
       const flyPitch = isAvatarFlying ? (isMoving ? -1.28 : -0.18) : 0;
       const avatarGroupY =
-        posRef.current.y + stanceOffsetRef.current + jumpHeightRef.current + (isAvatarFlying ? 0.45 : 0);
+        posRef.current.y + hoverOffset + stanceOffsetRef.current + jumpHeightRef.current + (isAvatarFlying ? 0.45 : 0);
       const torsoDist = 0.92;
       const followAnchor = isAvatarFlying
         ? {
@@ -1199,7 +1199,7 @@ export function SlCameraController({
           }
         : {
             x: posRef.current.x,
-            y: posRef.current.y + jumpHeightRef.current + stanceOffsetRef.current * 0.85,
+            y: posRef.current.y + hoverOffset + jumpHeightRef.current + stanceOffsetRef.current * 0.85,
             z: posRef.current.z,
           };
       if (followPreset !== "free" && isMoving) {

@@ -1041,8 +1041,9 @@ export function VrmAvatar({
             if (!match.test(lname) || !std) return;
             if (albedo) {
               std.map = albedo;
-            }
-            if (std.color && typeof std.color.set === "function") {
+              // Uploaded skin textures already carry their own color; avoid double tinting.
+              if (std.color && typeof std.color.set === "function") std.color.set("#ffffff");
+            } else if (std.color && typeof std.color.set === "function") {
               // Apply Firestorm Skin Color / Face Detail tint directly onto skin material
               std.color.set(zoneColorHex);
             }

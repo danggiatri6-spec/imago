@@ -29,7 +29,9 @@ export function applySlShapeToRig(
 ): void {
   const m = computeSlAppearanceRigMetrics(shape);
   root.scale.set(m.rootScale[0], m.rootScale[1], m.rootScale[2]);
-  root.position.y = m.hoverOffsetY;
+  // Feet height above ground is controlled once by showroomStore.hoverHeight on
+  // the avatar group, so both Shape Hover and Quick Preferences Hover Height stay
+  // in sync without stacking two offsets.
 
   if (bones.head) bones.head.scale.set(m.headScale[0], m.headScale[1], m.headScale[2]);
   if (bones.neck) bones.neck.scale.set(m.neckScale[0], m.neckScale[1], m.neckScale[2]);

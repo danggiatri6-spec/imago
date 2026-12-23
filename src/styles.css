@@ -4382,6 +4382,52 @@ textarea:focus-visible,
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* Single modern Appearance Editor (replaces legacy Firestorm pop-out floaters) */
+.ir-appearance-floater {
+  position: fixed;
+  top: 68px;
+  left: 14px;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  width: min(392px, calc(100vw - 28px));
+  max-height: calc(100vh - 96px);
+  border-radius: 12px;
+  border: 1px solid rgba(124, 108, 255, 0.45);
+  background: #171929;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.ir-appearance-floater .ir-docked-titlebar {
+  background: linear-gradient(90deg, rgba(124, 108, 255, 0.28), rgba(56, 189, 248, 0.14));
+  border-bottom: 1px solid rgba(124, 108, 255, 0.32);
+}
+.ir-appearance-tabs {
+  display: flex;
+  gap: 4px;
+}
+.ir-appearance-tab {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.ir-appearance-tab.active {
+  background: linear-gradient(135deg, #7c6cff, #38bdf8);
+  border-color: #a78bfa;
+  color: #ffffff;
+}
+.ir-appearance-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .ir-panel-body { padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
 .ir-panel-x {
   width: 24px;
