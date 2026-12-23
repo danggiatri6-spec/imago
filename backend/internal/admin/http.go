@@ -42,6 +42,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("PATCH /api/admin/users/{id}", require(http.HandlerFunc(h.updateUser)))
 	mux.Handle("POST /api/admin/users/{id}/sessions/revoke", require(http.HandlerFunc(h.revokeSessions)))
 	mux.Handle("POST /api/admin/users/{id}/entitlement", require(http.HandlerFunc(h.grantEntitlement)))
+	mux.Handle("GET /api/admin/avatar-default-animations", require(http.HandlerFunc(h.getAvatarDefaultAnimations)))
+	mux.Handle("PUT /api/admin/avatar-default-animations", require(http.HandlerFunc(h.putAvatarDefaultAnimations)))
 }
 
 func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
