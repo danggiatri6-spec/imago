@@ -1204,7 +1204,7 @@ export function UnifiedInventoryTreePanel({
                 <option value="snapshot">{isZh ? "快照" : "Snapshot"}</option>
               </select>
             </div>
-            <input ref={uploadInputRef} type="file" accept=".glb,.obj,.dae,.json,.gesture,.bvh,.png,.jpg,.jpeg,.webp,.ogg,.wav,.mp3" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleUploadAssetFile(file); }} />
+            <input ref={uploadInputRef} type="file" accept=".glb,.obj,.dae,.json,.gesture,.bvh,.png,.jpg,.jpeg,.webp,.ogg,.wav,.mp3" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) { if (/\\.bvh$/i.test(file.name)) setUploadAssetType("animation"); void handleUploadAssetFile(file); } }} />
             <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} disabled={busy} onClick={() => uploadInputRef.current?.click()}>
               {busy ? "…" : "⬆"} {isZh ? "上传库存资产" : "Upload Inventory Asset"}
             </button>
