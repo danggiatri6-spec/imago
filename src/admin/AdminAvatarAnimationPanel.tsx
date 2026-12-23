@@ -17,7 +17,7 @@ interface Payload {
 }
 interface Props { onNotice: (message: string) => void }
 
-const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\\/+$/, "");
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\/+$/, "");
 
 async function api<T>(method: "GET" | "PUT", body?: unknown): Promise<T> {
   if (!API_BASE) throw new Error("未配置 VITE_API_BASE_URL，无法连接线上动作配置服务。");
