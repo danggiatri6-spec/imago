@@ -14,6 +14,14 @@ export interface AvatarStyleConfig {
   styleStrength?: number;
 }
 
+export const ANIME_BASE_AVATAR_STYLE: AvatarStyleConfig = {
+  style: "semi-realistic",
+  skinTone: "anime-peach",
+  customSkinUrl: null,
+  animeBeautyFilter: true,
+  styleStrength: 0.55,
+};
+
 export const DEFAULT_AVATAR_STYLE: AvatarStyleConfig = {
   style: "realistic",
   skinTone: "natural",
