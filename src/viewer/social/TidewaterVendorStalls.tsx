@@ -5,7 +5,7 @@ import { sampleTidewaterIslandHeight } from "./tidewaterHeightfield";
 // Tidewater's CC0 Poly Haven vendor props, pinned to the source commit.
 // props.bin is decoded here instead of being incorrectly treated as a GLB.
 const SOURCE = "https://raw.githubusercontent.com/dgreenheck/tidewater/4811ba48d795197de5621985f404e765c0b7c0ef/public/models/props/";
-type PropPlacement = { name: string; x: number; y?: number; z: number; yaw: number };
+type PropPlacement = { name: string; x: number; y?: number; z: number; yaw: number; site?: "chandlery" | "fishstand" };
 const PROP_PLACEMENTS: PropPlacement[] = [
   // Exact local transforms from Tidewater's original Chandlery.js.
   { name: "WoodenTable_03", x: 0, y: 0, z: 0, yaw: 0.01 },
@@ -18,6 +18,16 @@ const PROP_PLACEMENTS: PropPlacement[] = [
   { name: "metal_jerrycan_green", x: 1.38, y: 0, z: 0.32, yaw: -0.25 },
   { name: "plastic_jerrycan", x: 1.2, y: 0, z: 0.45, yaw: 1.3 },
   { name: "wooden_crate_01", x: 1.35, y: 0, z: -0.75, yaw: Math.PI / 2 + 0.2 },
+  // Props placed around the original Tidewater fish buyer's stall.
+  { name: "wooden_cutting_board", x: 0.32, y: 1.045, z: 0.88, yaw: 0.12, site: "fishstand" },
+  { name: "fish_knife", x: 0.3, y: 1.094, z: 0.84, yaw: 1.1, site: "fishstand" },
+  { name: "lifebuoy", x: 1.345, y: 1.05, z: -0.3, yaw: Math.PI / 2 + 0.03, site: "fishstand" },
+  { name: "wooden_lantern_01", x: -0.9, y: 1.64, z: 0.1, yaw: 0.4, site: "fishstand" },
+  { name: "fishermans_hat", x: -0.4, y: 1.72, z: -0.73, yaw: 0.2, site: "fishstand" },
+  { name: "wooden_crate_01", x: -1.85, y: 0, z: 0.25, yaw: Math.PI / 2 + 0.06, site: "fishstand" },
+  { name: "wooden_crate_01", x: -1.84, y: 0.335, z: 0.28, yaw: Math.PI / 2 - 0.1, site: "fishstand" },
+  { name: "wooden_crate_02", x: 1.8, y: 0, z: -0.2, yaw: 0.03, site: "fishstand" },
+  { name: "wooden_bucket_01", x: 1.55, y: 0, z: 1.05, yaw: 0.7, site: "fishstand" },
 ];
 
 type PropInfo = { vOff: number; vCount: number; iOff: number; iCount: number };
@@ -122,12 +132,18 @@ export function TidewaterVendorStalls() {
         return;
       }
 
-      const vendorAnchor = new THREE.Group();
-      vendorAnchor.name = "TidewaterChandleryPropCluster";
-      vendorAnchor.position.set(85.5, sampleTidewaterIslandHeight(85.5, -60.5), -60.5);
-      vendorAnchor.rotation.y = -1.9;
-      root.add(vendorAnchor);
-      owned.push(vendorAnchor);
+      const anchors = {
+        chandlery: new THREE.Group(),
+        fishstand: new THREE.Group(),
+      };
+      anchors.chandlery.name = "TidewaterChandleryPropCluster";
+      anchors.chandlery.position.set(85.5, sampleTidewaterIslandHeight(85.5, -60.5), -60.5);
+      anchors.chandlery.rotation.y = -1.9;
+      anchors.fishstand.name = "TidewaterFishStandPropCluster";
+      anchors.fishstand.position.set(49.9, sampleTidewaterIslandHeight(49.9, -74.6), -74.6);
+      anchors.fishstand.rotation.y = 1.45;
+      root.add(anchors.chandlery, anchors.fishstand);
+      owned.push(anchors.chandlery, anchors.fishstand);
 
       for (const { placement, geometry } of prepared) {
         const mesh = new THREE.Mesh(geometry, layerMaterials);
@@ -136,8 +152,55 @@ export function TidewaterVendorStalls() {
         mesh.rotation.y = placement.yaw;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        vendorAnchor.add(mesh);
+        anchors[placement.site ?? "chandlery"].add(mesh);
       }
+
+      // Fish buyer's weathered plank shack, based on Tidewater FishStand.buildStall().
+      const wood = new THREE.MeshStandardMaterial({ color: 0x82715d, roughness: 0.94 });
+      const darkWood = new THREE.MeshStandardMaterial({ color: 0x655744, roughness: 0.96 });
+      const tin = new THREE.MeshStandardMaterial({ color: 0x737d82, roughness: 0.68, metalness: 0.45 });
+      const blue = new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.6 });
+      const ice = new THREE.MeshStandardMaterial({ color: 0xe7eef0, roughness: 0.22 });
+      materials.push(wood, darkWood, tin, blue, ice);
+      const addBox = (parent: THREE.Group, name: string, size: [number, number, number], pos: [number, number, number], material: THREE.Material, rotX = 0) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+        mesh.name = name;
+        mesh.position.set(...pos);
+        mesh.rotation.x = rotX;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+      };
+      for (const [x, z, h] of [[-1.25, 0.75, 2.45], [1.25, 0.75, 2.42], [-1.25, -0.75, 2.12], [1.25, -0.75, 2.15]] as const) {
+        addBox(anchors.fishstand, "FishStandTimberPost", [0.1, h, 0.1], [x, h / 2, z], darkWood);
+      }
+      for (let i = 0; i < 18; i++) {
+        const x = -1.25 + i * 0.147;
+        addBox(anchors.fishstand, "FishStandBackPlank", [0.135, 2.05, 0.022], [x, 1.03, -0.8], i % 2 ? wood : darkWood);
+      }
+      for (const side of [-1, 1]) for (let i = 0; i < 11; i++) {
+        addBox(anchors.fishstand, "FishStandSidePlank", [0.022, 1.0, 0.13], [side * 1.3, 0.52, -0.72 + i * 0.145], wood);
+      }
+      for (let i = 0; i < 9; i++) {
+        addBox(anchors.fishstand, "FishStandFloorBoard", [2.52, 0.04, 0.165], [0, 0.04, -0.7 + i * 0.172], i % 2 ? darkWood : wood);
+      }
+      for (let i = 0; i < 7; i++) {
+        addBox(anchors.fishstand, "FishStandCounterFront", [2.56, 0.13, 0.025], [0, 0.18 + i * 0.14, 0.8], i % 2 ? wood : darkWood);
+      }
+      for ((let i = 0; i < 4; i++)) {
+        addBox(anchors.fishstand, "FishStandCounterTop", [2.7, 0.045, 0.15], [0, 1.02, 0.66 + i * 0.155], i % 2 ? wood : darkWood);
+      }
+      for (let i = 0; i < 4; i++) {
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.018, 2.1), tin);
+        roof.name = "FishStandCorrugatedRoofPanel";
+        roof.position.set(-1.14 + i * 0.76, 2.4, 0.04);
+        roof.rotation.x = -0.16;
+        roof.castShadow = true;
+        roof.receiveShadow = true;
+        anchors.fishstand.add(roof);
+      }
+      addBox(anchors.fishstand, "FishStandIceChest", [0.9, 0.22, 0.5], [-0.55, 1.15, 0.85], blue);
+      addBox(anchors.fishstand, "FishStandIceTop", [0.84, 0.03, 0.44], [-0.55, 1.255, 0.85], ice);
     };
 
     void run().catch((error) => {
