@@ -314,6 +314,9 @@ export function BottomLeftChatBar({
     };
     setLocalMessages((prev) => [...prev.slice(-24), msg]);
     onLocalChatEmit?.(text, autoChatExpressionsEnabled);
+    window.dispatchEvent(new CustomEvent("imago:chat-message-sent", {
+      detail: { text, autoExpressionsEnabled: autoChatExpressionsEnabled },
+    }));
     setDraftText("");
   };
 
