@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as THREE from "three";
 import { ANIME_BASE_AVATAR_STYLE } from "./avatarStyleConverter";
 import {
   applySlBentoPoseFrame,
