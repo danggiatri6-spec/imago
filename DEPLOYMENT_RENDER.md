@@ -16,7 +16,7 @@ The API health check is `/healthz`. It checks process health only; verify databa
 
 1. Create a dedicated Supabase project for Imago. Copy its PostgreSQL connection string into Render's `IMAGO_DATABASE_URL`. Supabase's direct database host is IPv6-only and Render cannot reach it, so use the **Session pooler** connection string (host `aws-<region>.pooler.supabase.com`, port `5432`, user `postgres.<project-ref>`). Keep `sslmode=require` in the URL. Do not use the transaction pooler (port `6543`) because the Go `pgx` driver uses prepared statements.
 2. Create a Cloudflare R2 bucket for Imago assets. Create an R2 access key scoped to that bucket and enter the endpoint, bucket, access key ID and secret in the Render API service variables. Do not put secrets in GitHub or frontend variables.
-3. Before enabling the API for users, back up the Imago database and apply all embedded migrations (including `0009_imago_auth_rate_limits.sql` and `0010_imago_email_verification.sql`) to the dedicated Imago database. The free Render service may not provide an interactive shell, so the free-tier path is to run the migration from a trusted local machine with Go 1.26: set `IMAGO_DATABASE_URL` in your local environment, then run `cd backend && go run ./cmd/migrate`. Alternatively, use a platform one-off job if available. Never point this command at InRealm.
+3. Before enabling the API for users, back up the Imago database and apply **all embedded migrations** to the dedicated Imago database. The current repository includes migrations through `0030_imago_role_promotion_and_homestead.sql` (the migration runner applies every embedded migration that has not already been recorded). Do not manually stop at `0026` or use a migration list copied from an older deployment note. The free Render service may not provide an interactive shell, so the free-tier path is to run the migration from a trusted local machine with Go 1.26: set `IMAGO_DATABASE_URL` in your local environment, then run `cd backend && go run ./cmd/migrate`. Alternatively, use a platform one-off job if available. Never point this command at InRealm.
 4. Deploy `imago-web`. Set `VITE_API_BASE_URL` to the exact HTTPS URL shown for the deployed API, with no trailing slash, then trigger a new static-site deploy because Vite embeds this value at build time.
 5. Set API `IMAGO_ALLOWED_ORIGIN` to the exact HTTPS origin shown for the deployed static site (scheme + host only, no path), then redeploy the API.
 6. Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (a sender verified in Resend), `IMAGO_API_PUBLIC_URL` (the deployed API HTTPS URL), and `IMAGO_WEB_URL` (the deployed static site HTTPS URL) on the API service. New registrations require email verification; existing accounts are backfilled as verified. Note that Resend's sandbox sender `onboarding@resend.dev` only delivers to the Resend account owner's own address; verify a sending domain in Resend to deliver verification mail to other addresses.
@@ -31,6 +31,18 @@ The API health check is `/healthz`. It checks process health only; verify databa
 
    After successful bootstrap, remove `IMAGO_ADMIN_BOOTSTRAP_TOKEN` from Render and redeploy the API.
 8. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
+
+## Cloudflare upload Worker
+
+The upload presign Worker is a separate deployment; Render does not deploy it. Its Wrangler entry point/configuration is `worker/wrangler.toml`. From the repository root, deploy it with:
+
+```bash
+npx wrangler@4 deploy --config worker/wrangler.toml
+```
+
+Before deploying, set these Worker secrets/variables in the Cloudflare dashboard (Workers & Pages → the Worker → Settings → Variables and Secrets): `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL`, `ALLOWED_ORIGIN`, and `PRESIGN_TOKEN_SECRET`. The `PRESIGN_TOKEN_SECRET` value must exactly match API `IMAGO_UPLOAD_PRESIGN_SECRET`. Use the exact frontend origin; never use `*`. Scope the R2 key to the Imago bucket. Optional `R2_SIGN_CONTENT_LENGTH=false` is only a compatibility fallback if R2 rejects signed Content-Length. Optional KV binding setup is documented in `worker/wrangler.toml`; without KV, rate limiting is isolate-local and best-effort.
+
+After setting secrets, deploy and verify that `POST /api/upload/presign` rejects unauthenticated requests and that an authenticated upload can PUT an asset to R2.
 
 ## Storage status
 
