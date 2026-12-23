@@ -114,6 +114,7 @@ import {
 } from "./social/CameraCapturePanel";
 import { SpaceSceneLayer } from "./social/SpaceSceneLayer";
 import { PonlaiIslandSceneLayer } from "./social/PonlaiIslandSceneLayer";
+import { TidewaterSceneLayer, sampleTidewaterIslandHeight } from "./social/TidewaterSceneLayer";
 import { PONLAI_WATER_LEVEL_Y, samplePonlaiIslandHeight } from "./social/ponlaiHeightfield";
 import { UltraWaterSceneLayer } from "./ultrawater/UltraWaterSceneLayer";
 import { SL_CAMERA_FOV } from "./physics/slScaleStandard";
@@ -378,7 +379,7 @@ export interface ViewerRuntimeProps {
   sessionRole?: string | null;
   initialSpaceTier?: SpaceTierId;
   initialTerrainPreset?: TerrainPreset;
-  scenePreset?: "default" | "ponlai" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
+  scenePreset?: "default" | "ponlai" | "tidewater" | "ultrawater" | "skybox-golden" | "skybox-aurora" | "skybox-cloud";
   initialCreatorMode?: boolean;
   onCaptureWorldScreenshot?: (worldId: string, dataUrl: string) => void;
   onSelectObject?: (spec: ScenePrimitiveSpec) => void;
@@ -600,6 +601,7 @@ export function ViewerRuntime({
   const initialSpaceTierResolved: SpaceTierId = initialSpaceTier ?? initialPrefs?.spaceTier ?? "town";
   const initialAvatarLocationKey = `${worldId}:${initialSpaceTierResolved}`;
   const isUltraWaterInitial = scenePreset === "ultrawater" || worldId === "sim-ultrawater";
+  const isTidewaterInitial = scenePreset === "tidewater" || worldId === "sim-tidewater";
   const skyboxVariantInitial: InRealmSkyboxVariant | null =
     scenePreset === "skybox-golden" || worldId === "sim-skybox-golden"
       ? "skybox-golden"
@@ -631,6 +633,9 @@ export function ViewerRuntime({
         return { x: savedPose.x, y: savedPose.y, z: savedPose.z };
       }
     }
+    if (isTidewaterInitial) {
+      return { x: 16, y: sampleTidewaterIslandHeight(16, -20) + 1.1, z: -20 };
+    }
     if (isUltraWaterInitial) {
       return { x: 148, y: 1.35, z: -256.3 };
     }
@@ -638,7 +643,7 @@ export function ViewerRuntime({
       return { x: 0, y: 0.45, z: 8 };
     }
     return manifest.spawnPoint;
-  }, [initialPrefs, initialAvatarLocationKey, manifest.spawnPoint, isUltraWaterInitial, skyboxVariantInitial]);
+  }, [initialPrefs, initialAvatarLocationKey, manifest.spawnPoint, isUltraWaterInitial, isTidewaterInitial, skyboxVariantInitial]);
   const lastAvatarPosByWorldRef = useRef<Record<string, SavedAvatarPose>>(
     initialPrefs?.lastAvatarPosByWorld ? { ...initialPrefs.lastAvatarPosByWorld } : {},
   );
@@ -1793,6 +1798,9 @@ export function ViewerRuntime({
   const isPonlaiScene = scenePreset === "ponlai" || worldId === "sim-ponlai";
   const isPonlaiSceneRef = useRef(isPonlaiScene);
   isPonlaiSceneRef.current = isPonlaiScene;
+  const isTidewaterScene = scenePreset === "tidewater" || worldId === "sim-tidewater";
+  const isTidewaterSceneRef = useRef(isTidewaterScene);
+  isTidewaterSceneRef.current = isTidewaterScene;
   const isUltraWaterScene = scenePreset === "ultrawater" || worldId === "sim-ultrawater";
   const isUltraWaterSceneRef = useRef(isUltraWaterScene);
   isUltraWaterSceneRef.current = isUltraWaterScene;
@@ -1806,7 +1814,7 @@ export function ViewerRuntime({
           : null;
   const skyboxVariantRef = useRef(skyboxVariant);
   skyboxVariantRef.current = skyboxVariant;
-  const isStandaloneWorld = isPonlaiScene || isUltraWaterScene || Boolean(skyboxVariant);
+  const isStandaloneWorld = isPonlaiScene || isTidewaterScene || isUltraWaterScene || Boolean(skyboxVariant);
 
   const activeTerrainSizeRef = useRef(TERRAIN_SIZE);
   activeTerrainSizeRef.current = activeTerrainSize;
@@ -1814,6 +1822,9 @@ export function ViewerRuntime({
   const sampleGroundHeight = useCallback((x: number, z: number) => {
     if (isPonlaiSceneRef.current) {
       return samplePonlaiIslandHeight(x, z);
+    }
+    if (isTidewaterSceneRef.current) {
+      return sampleTidewaterIslandHeight(x, z);
     }
     if (isUltraWaterSceneRef.current) {
       return sampleUltraWaterIslandHeight(x, z);
@@ -4592,7 +4603,7 @@ export function ViewerRuntime({
 
             <StudioPortraitLights settings={studioLighting} avatarPosRef={avatarPosRef} />
 
-            {!isStandaloneWorld && (
+            {(!isStandaloneWorld || isTidewaterScene) && (
             <RemotePeersLayer
               enabled={multiplayerEnabled}
               roomName={`${worldId}:${spaceTier}`}
@@ -4625,6 +4636,8 @@ export function ViewerRuntime({
               }}
             />
             )}
+
+            {isTidewaterScene && <TidewaterSceneLayer reducedMotion={reducedMotion} />}
 
             {/* Pure Standalone Ponlai Island World (replaces legacy ground, water, objects & NPCs) */}
             {isPonlaiScene && (
