@@ -26,7 +26,6 @@ export interface InRealmSidePanelsProps {
   cameraMode: IrCameraMode;
   onSetCameraMode: (mode: IrCameraMode) => void;
   isFlying: boolean;
-  onClose: () => void;
 }
 
 const CAMERA_MODES: readonly { id: IrCameraMode; zh: string; en: string }[] = [
@@ -65,7 +64,6 @@ export function InRealmSidePanels({
   cameraMode,
   onSetCameraMode,
   isFlying,
-  onClose,
 }: InRealmSidePanelsProps) {
   const [query, setQuery] = useState("");
   const [favCategory, setFavCategory] = useState<FavCategory>("all");
@@ -81,17 +79,9 @@ export function InRealmSidePanels({
 
   const selectedObject = placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null;
 
-  const header = (title: string) => (
-    <div className="ir-panel-header">
-      <strong>{title}</strong>
-      <button type="button" className="ir-panel-x" onClick={onClose} aria-label={t("Close")}>✕</button>
-    </div>
-  );
-
   if (panel === "favorites") {
     return (
       <div className="ir-panel-body">
-        {header(t("Favorites & Assets"))}
         <input
           type="search"
           className="ir-search"
@@ -148,7 +138,6 @@ export function InRealmSidePanels({
   if (panel === "places") {
     return (
       <div className="ir-panel-body">
-        {header(t("Places & People"))}
         <input
           type="search"
           className="ir-search"
@@ -197,7 +186,6 @@ export function InRealmSidePanels({
   if (panel === "camera") {
     return (
       <div className="ir-panel-body">
-        {header(t("Camera & Live"))}
         <div className="ir-section-title">{t("Camera Mode")}</div>
         <div className="ir-menu-action-grid">
           {CAMERA_MODES.map((mode) => (
@@ -234,7 +222,6 @@ export function InRealmSidePanels({
   if (panel === "move") {
     return (
       <div className="ir-panel-body">
-        {header(t("Move & View"))}
         <div className="ir-section-title">{t("Movement")}</div>
         <div className="ir-menu-action-grid">
           <button type="button" className={!isFlying ? "ir-menu-action active" : "ir-menu-action"} onClick={() => onDispatchMenuAction("me.movement.walk")}>
@@ -281,7 +268,6 @@ export function InRealmSidePanels({
   const canBuild = isSignedIn && (permissions.allowCreateObjects || landOwnerModeAvailable);
   return (
     <div className="ir-panel-body ir-build-inspector">
-      {header(t("Build Inspector"))}
       {!canBuild && (
         <div className="ir-notice">
           <span>{t("Build requires creator permission on this parcel. Switch to Creator mode or ask the land owner.")}</span>

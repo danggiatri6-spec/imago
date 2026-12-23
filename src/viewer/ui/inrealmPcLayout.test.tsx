@@ -25,6 +25,8 @@ const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
 const minimalShell = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmMinimalShell.tsx"), "utf8");
 const desktopShell = readFileSync(resolve(process.cwd(), "src/viewer/ui/SlDesktopShell.tsx"), "utf8");
 const chatSource = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmChatCapsule.tsx"), "utf8");
+const avatarFloater = readFileSync(resolve(process.cwd(), "src/viewer/ui/AvatarOutfitsFloater.tsx"), "utf8");
+const sidePanels = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmSidePanels.tsx"), "utf8");
 
 function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
   const map = new Map<string, string>();
@@ -101,6 +103,25 @@ describe("InRealm PC minimal layout", () => {
       expect(html).toContain('stroke-width="1.8"');
       expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
     }
+  });
+
+  it("shows exactly one close button per docked panel in a compact frozen titlebar", () => {
+    const titlebarBlock = minimalShell.slice(
+      minimalShell.indexOf('<div className="ir-docked-titlebar" data-imago-window-header>'),
+      minimalShell.indexOf('<div className="ir-docked-content">'),
+    );
+    expect((titlebarBlock.match(/data-imago-window-close/g) ?? []).length).toBe(1);
+    expect((titlebarBlock.match(/✕/g) ?? []).length).toBe(1);
+    expect((minimalShell.match(/className="ir-docked-titlebar"/g) ?? []).length).toBe(1);
+    expect(minimalShell).toContain('<div className="ir-docked-titlebar" data-imago-window-header>');
+    expect(minimalShell).toContain('className="ir-title-tabs"');
+    expect(avatarFloater).not.toContain("ir-panel-x");
+    expect(avatarFloater).not.toContain("onClose");
+    expect(sidePanels).not.toContain("ir-panel-x");
+    expect(sidePanels).not.toContain("onClose");
+    expect(css).toMatch(/\.ir-docked-titlebar\s*\{[\s\S]*?min-height: 30px[\s\S]*?padding: 3px 6px 3px 10px/);
+    expect(css).toMatch(/\.ir-docked-titlebar \[data-imago-window-close\]\s*\{[\s\S]*?22px/);
+    expect(css).not.toContain(".ir-tab-row");
   });
 });
 
