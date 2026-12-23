@@ -114,7 +114,8 @@ import {
 } from "./social/CameraCapturePanel";
 import { SpaceSceneLayer } from "./social/SpaceSceneLayer";
 import { PonlaiIslandSceneLayer } from "./social/PonlaiIslandSceneLayer";
-import { TidewaterSceneLayer, sampleTidewaterIslandHeight } from "./social/TidewaterSceneLayer";
+import { TidewaterSceneLayer } from "./social/TidewaterSceneLayer";
+import { sampleTidewaterIslandHeight } from "./social/tidewaterHeightfield";
 import { PONLAI_WATER_LEVEL_Y, samplePonlaiIslandHeight } from "./social/ponlaiHeightfield";
 import { UltraWaterSceneLayer } from "./ultrawater/UltraWaterSceneLayer";
 import { SL_CAMERA_FOV } from "./physics/slScaleStandard";
