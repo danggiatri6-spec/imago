@@ -11,8 +11,9 @@ import type {
   VrmMetaSummary,
   WorldBounds,
 } from "../../types";
-import { classifyVrmWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type VrmNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
+import { classifyAvatarWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type AvatarNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
 import { VrmAvatar } from "../avatar/VrmAvatar";
+import { CHAT_MESSAGE_SENT_EVENT, matchChatReaction, type ChatMessageSentDetail, type ChatReaction } from "../avatar/core/chatReactionRules";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
 import type { VrmLiveFaceState } from "../avatar/expressionPackLibrary";
@@ -90,7 +91,7 @@ export interface SlCameraControllerProps {
   onStandUp?: () => void;
   enclosedBounds?: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } | null;
   onMetaLoaded?: (meta: VrmMetaSummary | null) => void;
-  onNativeWearablesDetected?: (meshes: VrmNativeWearableMesh[]) => void;
+  onNativeWearablesDetected?: (meshes: AvatarNativeWearableMesh[]) => void;
   onVrmStateChange?: (state: AssetLoadState, error?: string) => void;
   bodyShape?: { heightScale: number; widthScale: number };
   onSelfAvatarClick?: () => void;
@@ -269,7 +270,31 @@ export function SlCameraController({
   const walkableMeshesRef = useRef<THREE.Mesh[]>([]);
   const sceneColliderTimerRef = useRef(0);
   const [locomotionGesture, setLocomotionGesture] = useState<AvatarGesturePreset>("idle");
+  const [chatReaction, setChatReaction] = useState<ChatReaction | null>(null);
+  const chatReactionCooldownUntilRef = useRef(0);
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
+
+  useEffect(() => {
+    let reactionTimer: number | null = null;
+    const handleChatMessage = (event: Event) => {
+      const detail = (event as CustomEvent<ChatMessageSentDetail>).detail;
+      if (!detail?.autoExpressionsEnabled || typeof detail.text !== "string") return;
+      const reaction = matchChatReaction(detail.text);
+      if (!reaction || Date.now() < chatReactionCooldownUntilRef.current) return;
+      chatReactionCooldownUntilRef.current = Date.now() + reaction.cooldownMs;
+      setChatReaction(reaction);
+      if (reactionTimer !== null) window.clearTimeout(reactionTimer);
+      reactionTimer = window.setTimeout(() => {
+        setChatReaction(null);
+        reactionTimer = null;
+      }, 2_200);
+    };
+    window.addEventListener(CHAT_MESSAGE_SENT_EVENT, handleChatMessage);
+    return () => {
+      window.removeEventListener(CHAT_MESSAGE_SENT_EVENT, handleChatMessage);
+      if (reactionTimer !== null) window.clearTimeout(reactionTimer);
+    };
+  }, []);
 
   const forwardVec = useRef(new THREE.Vector3());
   const rightVec = useRef(new THREE.Vector3());
@@ -1327,7 +1352,13 @@ export function SlCameraController({
   });
 
   const activeGesture: AvatarGesturePreset =
-    keyboardSitRef.current ? "sit" : locomotionGesture !== "idle" ? locomotionGesture : manualGesture;
+    keyboardSitRef.current
+      ? "sit"
+      : locomotionGesture !== "idle"
+        ? locomotionGesture
+        : manualGesture !== "idle"
+          ? manualGesture
+          : chatReaction?.gesture ?? manualGesture;
 
   return (
     <>
@@ -1346,7 +1377,7 @@ export function SlCameraController({
             const isGeneratedAttachment = node.name.startsWith("WorldAccessory_");
             const isNativeAttachment =
               Boolean(node.userData?.__worldWearableId) &&
-              classifyVrmWearableMesh(node.name) === "accessory";
+              classifyAvatarWearableMesh(node.name) === "accessory";
             if (isGeneratedAttachment || isNativeAttachment) {
               attachmentNode = node;
               break;
@@ -1478,7 +1509,7 @@ export function SlCameraController({
             equippedMakehumanIds={equippedMakehumanIds}
             hiddenVrmMeshIds={hiddenVrmMeshIds}
             gesture={activeGesture}
-            expression={expression}
+            expression={chatReaction?.expression ?? expression}
             avatarStyle={avatarStyle}
             reducedMotion={reducedMotion}
             liveFaceStateRef={liveFaceStateRef}

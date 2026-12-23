@@ -7,7 +7,7 @@
 
 ## 1. 背景与核心商业/架构定位
 
-随着 AI 辅助建模与 Web3D 生态成熟，越来越多普通创作者能够利用 **GitHub Pages、Cloudflare Pages、Vercel、Netlify、GitHub Releases** 等外部免费静态服务器部署自己的 3D 场景或资产包（例如 GitHub `HuberyLL/ponlai` 蓬莱海岛），但面临两大痛点：
+随着 AI 辅助建模与 Web3D 生态成熟，越来越多普通创作者能够利用 **GitHub Pages、Cloudflare Pages、Vercel、Netlify、GitHub Releases** 等外部免费静态服务器部署自己的 3D 场景或资产包（由创作者自行提供资产包与场景元数据），但面临两大痛点：
 1. **缺少曝光流量与统一社交入口**：单个个人网页没有发现广场、没有统一 VRM 化身漫游与多人社交生态。
 2. **传统平台抽成或收上架/挂接费**：普通创作者希望零成本把自己的作品挂进一个活跃的 3D 世界广场。
 
@@ -26,7 +26,6 @@
 | 独立系统管理后台（与玩家端完全物理隔离） | **已实现** | `admin.html`、`src/admin/AdminConsoleApp.tsx` |
 | 桌面高配 / 手机轻量双轨自动分档（LOD0/LOD1/LOD2 + WebGPU 检测） | **已实现** | `src/viewer/assets/renderPipelineTier.ts` |
 | 外部 URL 资产包接入（支持直接绑定远程 HTTPS `.glb` / `.ktx2` / `.webp` 与 JSON Manifest） | **已实现** | `src/viewer/assets/compressedAssetLoaders.ts`、`ponlaiAssetPack.ts`、`simAssetRuntimeLoader.ts` |
-| `HuberyLL/ponlai` 真实 PBR 贴图转化示范 Sim | **已实现** | `src/viewer/social/PonlaiIslandSceneLayer.tsx`、`ponlaiHeightfield.ts` |
 | 普通创作者自助免费挂接入口（提交外部 URL / Manifest） | **规划中** | 面向普通创作者开放自助挂接，无需管理员代建 |
 | 独立 Web3D 外部页面沙箱挂载（iframe + `inrealm-bridge` SDK） | **规划中** | 支持直接挂接创作者部署在 GitHub Pages / Vercel 的完整 Web3D 页面 |
 | 外链存活巡检（CORS/HTTPS/404）+ 人气评分与三段式自动淘汰引擎 | **规划中** | 含 7 天新手保护、动态人气分、7 天预警倒计时与自动下架 |
@@ -42,7 +41,7 @@
 - **支持槽位**：`terrainGlb`（地形高模）、`bambooGlb` / 植被 GLB（自动全场 `InstancedMesh` 实例化）、`rockGlb`（带圆形阻挡与可踩踏顶面碰撞体）、`cliffAlbedoTex` / `cliffNormalTex` / `bambooLeafTex`。
 - **平台自动赋予**：VRM 化身行走与贴地、水下浮力、SL 风格 Prim 建造与子部件编辑、多人联机聊天、拍照滤镜，以及 **桌面旗舰 / 手机流畅自动分档**。
 
-### 通道 B：独立 Web3D 外部页面挂接（兼容 `ponlai` 类完整项目）
+### 通道 B：独立 Web3D 外部页面挂接（兼容创作者自托管的完整项目）
 针对已将完整 Three.js / WebGPU / PlayCanvas 场景部署在 GitHub Pages / Cloudflare Pages 的创作者：
 - 创作者直接提交 HTTPS 入口 URL（零挂接费）。
 - 平台通过受限沙箱 `<iframe sandbox="allow-scripts allow-same-origin">` 嵌入加载，并通过轻量 `postMessage` 协议（`inrealm-bridge`）实现：

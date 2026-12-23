@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import ponlaiRockAlbedoUrl from "../assets/ponlai_real/rock_albedo.webp";
-import ponlaiRockNormalUrl from "../assets/ponlai_real/rock_normal.webp";
-import ponlaiMeadowAlbedoUrl from "../assets/ponlai_real/meadow_albedo.webp";
-import ponlaiMeadowNormalUrl from "../assets/ponlai_real/meadow_normal.webp";
 import { detectRenderPipelineProfile } from "../assets/renderPipelineTier";
 import {
   loadSimAssetPackForRuntime,
@@ -1004,21 +1000,41 @@ export function PonlaiIslandSceneLayer({
   );
   const terrainDetail = useMemo(() => createTerrainDetailTextures(), []);
   const ponlaiRealPbr = useMemo(() => {
-    const loader = new THREE.TextureLoader();
-    const prep = (url: string, isColor: boolean) => {
-      const tex = loader.load(url);
+    const make = (base: string, fleck: string) => {
+      const size = 128;
+      const data = new Uint8Array(size * size * 4);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const i = (y * size + x) * 4;
+          const noise = ((x * 17 + y * 31 + (x * y) % 23) % 29) - 14;
+          const stripe = Math.sin((x + y * 0.3) * 0.22) * 7;
+          const c = new THREE.Color(base);
+          const f = new THREE.Color(fleck);
+          const mix = Math.max(0, Math.min(0.42, (noise + stripe + 14) / 90));
+          c.lerp(f, mix);
+          data[i] = Math.max(0, Math.min(255, Math.round(c.r * 255)));
+          data[i + 1] = Math.max(0, Math.min(255, Math.round(c.g * 255)));
+          data[i + 2] = Math.max(0, Math.min(255, Math.round(c.b * 255)));
+          data[i + 3] = 255;
+        }
+      }
+      const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 8);
       tex.anisotropy = Math.min(budget.anisotropyCap, 8);
-      if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
       return tex;
     };
-    return {
-      rockAlbedo: prep(ponlaiRockAlbedoUrl, true),
-      rockNormal: prep(ponlaiRockNormalUrl, false),
-      meadowAlbedo: prep(ponlaiMeadowAlbedoUrl, true),
-      meadowNormal: prep(ponlaiMeadowNormalUrl, false),
-    };
+    const rockAlbedo = make("#777b78", "#c1b8a7");
+    const meadowAlbedo = make("#536b3e", "#a1a66b");
+    const flatNormalData = new Uint8Array([128, 128, 255, 255]);
+    const rockNormal = new THREE.DataTexture(flatNormalData.slice(), 1, 1, THREE.RGBAFormat);
+    const meadowNormal = new THREE.DataTexture(flatNormalData.slice(), 1, 1, THREE.RGBAFormat);
+    rockNormal.needsUpdate = true;
+    meadowNormal.needsUpdate = true;
+    return { rockAlbedo, rockNormal, meadowAlbedo, meadowNormal };
   }, [budget.anisotropyCap]);
   const heightMapTex = useMemo(() => createPonlaiHeightmapTexture(), []);
   const bladeGeo = useMemo(() => createCurvedGrassBladeGeometry(), []);

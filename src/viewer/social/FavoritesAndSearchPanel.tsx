@@ -8,7 +8,7 @@ import {
   getWearableSpec,
   type AvatarAccessoryId,
   type OutfitThemeId,
-  type VrmNativeWearableMesh,
+  type AvatarNativeWearableMesh,
 } from "../avatar/freeAvatarCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
@@ -46,7 +46,7 @@ export interface FavoritesAndSearchPanelProps {
   baseOutfitEquipped: boolean;
   equippedAccessories: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
-  nativeWearables: VrmNativeWearableMesh[];
+  nativeWearables: AvatarNativeWearableMesh[];
   hiddenVrmMeshIds: string[];
   onToggleBaseOutfit: () => void;
   onToggleAccessory: (id: AvatarAccessoryId) => void;

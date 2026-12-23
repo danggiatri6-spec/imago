@@ -15,7 +15,7 @@ import (
 
 const maxContentBytes = 256 << 10
 
-type Handler struct { DB *pgxpool.Pool }
+type Handler struct { DB *pgxpool.Pool; SuperAdminEmails []string }
 
 type Item struct {
     ID string `json:"id"`

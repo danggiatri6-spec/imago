@@ -2,7 +2,7 @@ import type { WorldDetail, WorldSummary } from "../types";
 import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import type { SpaceTierId } from "../viewer/social/SpaceAndSafetyPanel";
 import { safeLocalStorageSetItem } from "./userPreferencesStore";
-import { DEFAULT_DEMO_SCENE } from "../features/discovery/demoCatalogue";
+import { EMPTY_WORLD_SCENE } from "../features/discovery/emptyWorldManifest";
 
 export const CUSTOM_SIMS_STORAGE_KEY = "world_custom_sims_v1";
 const DELETED_SEED_SIMS_KEY = "world_deleted_seed_sims_v1";
@@ -153,66 +153,13 @@ export function getTrialRemainingDays(sim: CustomSimRecord, nowMs = Date.now()):
 export const DEFAULT_ADMIN_SEED_SIMS: CustomSimRecord[] = [
   {
     id: "sim-ponlai",
-    title: "ponlai",
-    description:
-      "基于 GitHub HuberyLL/ponlai 视觉管线打造的蓬莱海岛 Sim：清澈碧海、风动竹林与草甸、海岸浪沫、体积云雾与昼夜星穹（WebGL 全端适配版）。",
+    title: "Ponlai 蓬莱海岛",
+    description: "海蚀崖岛屿、竹林草甸、浅海礁盘与动态海洋环境。",
     spaceTier: "anna",
     terrainPreset: "island",
     scenePreset: "ponlai",
     sizeMeters: 512,
     createdAtIso: "2026-12-14T00:00:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-ultrawater",
-    title: "ultrawater",
-    description:
-      "基于 GitHub IanCadle/Ultra-Water（MIT）打造的纯 WebGL2 独立海洋 Sim：4 级联 Tessendorf FFT 真实海浪、海岸碎浪与浪花喷雾、水下焦散与深海散射、平面反射、浮力漂浮物及 AgX 电影级后处理。",
-    spaceTier: "sandbox",
-    terrainPreset: "island",
-    scenePreset: "ultrawater",
-    sizeMeters: 1024,
-    createdAtIso: "2026-12-14T00:05:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-skybox-golden",
-    title: "Golden Horizon Skybox",
-    description:
-      "InRealm 自动化部署 Skybox Scene：360° 日落云海全景天穹、悬浮轻奢大理石无边露台、空中镜面泳池与玻璃观景廊（支持后台挂载自定义 GLB）。",
-    spaceTier: "private-land",
-    terrainPreset: "island",
-    scenePreset: "skybox-golden",
-    sizeMeters: 256,
-    createdAtIso: "2026-12-14T00:10:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-skybox-aurora",
-    title: "Aurora Glass Skybox",
-    description:
-      "InRealm 自动化部署 Skybox Scene：360° 极光银河星穹全景、悬浮曜石冰晶观景台、极光星池与星环穹顶。",
-    spaceTier: "private-land",
-    terrainPreset: "island",
-    scenePreset: "skybox-aurora",
-    sizeMeters: 256,
-    createdAtIso: "2026-12-14T00:12:00.000Z",
-    createdByUserId: "system-admin",
-    createdByName: "System Admin",
-  },
-  {
-    id: "sim-skybox-cloud",
-    title: "Celestial Cloud Skybox",
-    description:
-      "InRealm 自动化部署 Skybox Scene：360° 晴空蓬莱云海全景、悬浮白玉石空中庭院与浅水莲池。",
-    spaceTier: "private-land",
-    terrainPreset: "island",
-    scenePreset: "skybox-cloud",
-    sizeMeters: 256,
-    createdAtIso: "2026-12-14T00:14:00.000Z",
     createdByUserId: "system-admin",
     createdByName: "System Admin",
   },
@@ -250,17 +197,32 @@ export function loadCustomSims(): CustomSimRecord[] {
     stored = [];
   }
 
+  // Remove the retired sample worlds, but preserve Ponlai as a supported built-in scene.
+  const legacySampleIds = new Set([
+    "sim-ultrawater",
+    "sim-skybox-golden",
+    "sim-skybox-aurora",
+    "sim-skybox-cloud",
+  ]);
+  const cleanedStored = stored.filter((sim) => !legacySampleIds.has(sim.id));
   const deletedSeeds = loadDeletedSeedIds();
-  const existingIds = new Set(stored.map((s) => s.id));
+  if (deletedSeeds.delete("sim-ponlai")) {
+    safeLocalStorageSetItem(DELETED_SEED_SIMS_KEY, JSON.stringify(Array.from(deletedSeeds)));
+  }
+  const existingIds = new Set(cleanedStored.map((sim) => sim.id));
   const missingSeeds = DEFAULT_ADMIN_SEED_SIMS.filter(
     (seed) => !existingIds.has(seed.id) && !deletedSeeds.has(seed.id),
   );
-  if (missingSeeds.length > 0) {
-    const merged = [...stored, ...missingSeeds];
-    saveCustomSims(merged);
-    return merged;
-  }
-  return stored;
+  const seedIds = new Set(DEFAULT_ADMIN_SEED_SIMS.map((seed) => seed.id));
+  const orderedSeeds = DEFAULT_ADMIN_SEED_SIMS
+    .map((seed) => cleanedStored.find((sim) => sim.id === seed.id) ?? seed)
+    .filter((seed) => existingIds.has(seed.id) || missingSeeds.some((missing) => missing.id === seed.id));
+  const merged = [
+    ...orderedSeeds,
+    ...cleanedStored.filter((sim) => !seedIds.has(sim.id)),
+  ];
+  if (merged.length !== stored.length || cleanedStored.length !== stored.length) saveCustomSims(merged);
+  return merged;
 }
 
 export function saveCustomSims(sims: CustomSimRecord[]): boolean {
@@ -324,9 +286,7 @@ export function createCustomSim(params: {
       params.description?.trim() ||
       (kind === "skybox"
         ? `${params.sizeMeters}×${params.sizeMeters}㎡ 空中 Skybox 场景（高度 ${params.skyboxAnchorZ ?? 500}m · ${oceanEnabled ? "含海洋" : "纯天空无海洋"}）。`
-        : scenePreset === "ponlai"
-          ? `${params.sizeMeters}×${params.sizeMeters}㎡ Ponlai 蓬莱海岛风貌 Sim（风动竹林、草甸、体积云与碧海）。`
-          : scenePreset === "ultrawater"
+: scenePreset === "ultrawater"
             ? `${params.sizeMeters}×${params.sizeMeters}㎡ Ultra-Water 独立海洋 Sim（4 级联 FFT 海浪、碎浪、水下焦散与浮力物理）。`
             : `${params.sizeMeters}×${params.sizeMeters}㎡ 独立 Sim 区域（${params.terrainPreset} · ${oceanEnabled ? "海洋环绕" : "纯陆地无海洋"}）。`),
     spaceTier,
@@ -476,7 +436,7 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
             opacity: 0.9,
           }
         : {
-            ...(DEFAULT_DEMO_SCENE.water ?? {
+            ...(EMPTY_WORLD_SCENE.water ?? {
               enabled: oceanEnabled,
               mode: "ocean" as const,
               size: 256,
@@ -508,7 +468,7 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
     status: "published",
     visibility: "public",
     updatedAt: sim.createdAtIso,
-    isDemo: true,
+    isDemo: false,
     creator: {
       id: sim.createdByUserId,
       displayName: sim.createdByName,
@@ -516,12 +476,14 @@ export function customSimToWorldDetail(sim: CustomSimRecord): WorldDetail {
       bio: "System Administrator",
     },
     sceneManifest: {
-      ...DEFAULT_DEMO_SCENE,
-      modelAssetUrl: sim.modelAssetUrl || DEFAULT_DEMO_SCENE.modelAssetUrl,
+      ...EMPTY_WORLD_SCENE,
+      modelAssetUrl: sim.modelAssetUrl || EMPTY_WORLD_SCENE.modelAssetUrl,
       spawnPoint:
-        sim.scenePreset === "ultrawater"
-          ? { x: 148, y: 1.3, z: -256.3 }
-          : DEFAULT_DEMO_SCENE.spawnPoint,
+        sim.scenePreset === "ponlai"
+          ? { x: 0, y: 4.2, z: 0 }
+          : sim.scenePreset === "ultrawater"
+            ? { x: 148, y: 1.3, z: -256.3 }
+            : EMPTY_WORLD_SCENE.spawnPoint,
       water: baseWater,
       primitives: [],
     },
@@ -540,7 +502,7 @@ export function customSimToWorldSummary(sim: CustomSimRecord): WorldSummary {
     status: detail.status,
     visibility: detail.visibility,
     updatedAt: detail.updatedAt,
-    isDemo: true,
+    isDemo: false,
     creator: detail.creator,
   };
 }

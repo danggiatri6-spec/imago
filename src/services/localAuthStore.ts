@@ -147,7 +147,7 @@ export function toTrustedSessionUser(account: RegisteredAccountRecord): TrustedS
     handle: account.handle,
     displayName: nickname,
     role: account.role,
-    friendIds: ["seedsan_uuid", "alicia_uuid", "mary_uuid"],
+    friendIds: [],
     authenticatedAtIso: new Date().toISOString(),
   };
 }

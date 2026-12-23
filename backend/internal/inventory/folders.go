@@ -16,6 +16,7 @@ type Folder struct {
     FolderKey string `json:"folderKey"`
     Name string `json:"name"`
     IsSystem bool `json:"isSystem"`
+    IsDefault bool `json:"isDefault"`
     SortOrder int `json:"sortOrder"`
     CreatedAt time.Time `json:"createdAt"`
     UpdatedAt time.Time `json:"updatedAt"`
@@ -30,6 +31,7 @@ var defaultSystemFolders = []systemFolder{
     {"clothing", "Clothing", "", 20},
     {"objects", "Objects", "", 30},
     {"animations", "Animations", "", 40},
+    {"gestures", "Gestures", "", 45},
     {"sounds", "Sounds", "", 50},
     {"scripts", "Scripts", "", 60},
     {"notecards", "Notecards", "", 70},
@@ -41,7 +43,7 @@ var defaultSystemFolders = []systemFolder{
     {"trash", "Trash", "", 130},
     {"textures", "Textures", "", 140},
     {"landmarks", "Landmarks", "", 150},
-    {"gestures", "Gestures", "", 160},
+    {"snapshots", "Photo Album", "", 175},
     {"inrealm-decor", "InRealm Decor", "objects", 180},
 }
 
@@ -77,26 +79,41 @@ func (h *Handler) ensureSystemFolders(r *http.Request, tx pgx.Tx, ownerID string
 func (h *Handler) listFolders(w http.ResponseWriter, r *http.Request) {
     u, ok := auth.UserFromContext(r.Context())
     if !ok { inventoryError(w, http.StatusUnauthorized, "authentication required"); return }
+    defaultOwnerID, err := h.platformDefaultOwnerID(r.Context())
+    if err != nil { inventoryError(w, 500, "could not resolve platform default inventory"); return }
     tx, err := h.DB.Begin(r.Context())
     if err != nil { inventoryError(w, 500, "database unavailable"); return }
     defer tx.Rollback(r.Context())
     if err := h.ensureSystemFolders(r, tx, u.ID); err != nil { inventoryError(w, 500, "could not initialize inventory folders"); return }
-    rows, err := tx.Query(r.Context(), `
-        SELECT id::text, COALESCE(parent_id::text,''), folder_key, name, is_system, sort_order, created_at, updated_at
-        FROM imago_inventory_folders WHERE owner_user_id=$1 ORDER BY sort_order, lower(name)
-    `, u.ID)
+    if defaultOwnerID != "" && defaultOwnerID != u.ID {
+        if err := h.ensureSystemFolders(r, tx, defaultOwnerID); err != nil { inventoryError(w, 500, "could not initialize platform inventory folders"); return }
+    }
+    if err := tx.Commit(r.Context()); err != nil { inventoryError(w, 500, "could not save inventory folders"); return }
+    folders := make([]Folder, 0, 32)
+    rows, err := h.DB.Query(r.Context(), "SELECT id::text, COALESCE(parent_id::text,''), folder_key, name, is_system, sort_order, created_at, updated_at FROM imago_inventory_folders WHERE owner_user_id=$1 ORDER BY sort_order, lower(name)", u.ID)
     if err != nil { inventoryError(w, 500, "could not list inventory folders"); return }
-    folders := make([]Folder, 0, 24)
     for rows.Next() {
         var f Folder
-        if err := rows.Scan(&f.ID, &f.ParentID, &f.FolderKey, &f.Name, &f.IsSystem, &f.SortOrder, &f.CreatedAt, &f.UpdatedAt); err != nil {
-            rows.Close(); inventoryError(w, 500, "could not read inventory folders"); return
-        }
+        if err := rows.Scan(&f.ID, &f.ParentID, &f.FolderKey, &f.Name, &f.IsSystem, &f.SortOrder, &f.CreatedAt, &f.UpdatedAt); err != nil { rows.Close(); inventoryError(w, 500, "could not read inventory folders"); return }
         folders = append(folders, f)
     }
     rows.Close()
     if err := rows.Err(); err != nil { inventoryError(w, 500, "could not read inventory folders"); return }
-    if err := tx.Commit(r.Context()); err != nil { inventoryError(w, 500, "could not save inventory folders"); return }
+    if defaultOwnerID != "" && defaultOwnerID != u.ID {
+        systemFolderMap, err := h.defaultFolderIDMap(r.Context(), u.ID, defaultOwnerID)
+        if err != nil { inventoryError(w, 500, "could not map platform inventory folders"); return }
+        sharedRows, err := h.DB.Query(r.Context(), "SELECT id::text, COALESCE(parent_id::text,''), folder_key, name, is_system, sort_order, created_at, updated_at FROM imago_inventory_folders WHERE owner_user_id=$1 AND is_system=FALSE ORDER BY sort_order, lower(name)", defaultOwnerID)
+        if err != nil { inventoryError(w, 500, "could not list platform inventory folders"); return }
+        for sharedRows.Next() {
+            var f Folder
+            if err := sharedRows.Scan(&f.ID, &f.ParentID, &f.FolderKey, &f.Name, &f.IsSystem, &f.SortOrder, &f.CreatedAt, &f.UpdatedAt); err != nil { sharedRows.Close(); inventoryError(w, 500, "could not read platform inventory folders"); return }
+            if mapped, ok := systemFolderMap[f.ParentID]; ok { f.ParentID = mapped }
+            f.IsDefault = true
+            folders = append(folders, f)
+        }
+        sharedRows.Close()
+        if err := sharedRows.Err(); err != nil { inventoryError(w, 500, "could not read platform inventory folders"); return }
+    }
     inventoryJSON(w, 200, map[string]any{"folders": folders})
 }
 

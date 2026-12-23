@@ -1,15 +1,4 @@
-/**
- * Hybrid User Behavior Analytics, Semantic + Rule Compatibility,
- * 4m×4m Spatial Heatmap Aggregation, and Place Recommendation Engine.
- *
- * Combines:
- * - Deterministic Math / Rules: 4m grid KDE heatmap w/ exponential decay,
- *   implicit behavior weights, bounce penalties, and archetype clustering.
- * - Lightweight Semantic / AI Layer: bigram + synonym-group semantic similarity,
- *   AI-style icebreaker generation, and behavior-aware AI friend responses.
- */
-
-export type CompatibilityTier = "soulmate" | "resonant" | "normal";
+/** Real-user behavior tracking and spatial heatmap aggregation. No NPC or synthetic peer data. */
 
 const KEYWORD_TAG_RULES: Array<{ pattern: RegExp; tag: string }> = [
   { pattern: /漫画|二次元|动漫|日漫|番剧|手办/, tag: "日漫画风" },
@@ -30,50 +19,8 @@ function extractInterestTagsFromText(text: string): string[] {
   return matched;
 }
 
-function stableHashLocal(key: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) / 4294967295;
-}
 
-function inferPeerInterestTags(userId: string, displayName: string): string[] {
-  const lower = `${userId} ${displayName}`.toLowerCase();
-  if (lower.includes("alicia") || lower.includes("艾莉西亚")) {
-    return ["日漫画风", "海滨摄影", "静谧挂机"];
-  }
-  if (lower.includes("mary") || lower.includes("玛丽")) {
-    return ["海滨漫步", "音乐同好", "建筑共创"];
-  }
-  const pool = ["日漫画风", "海滨摄影", "海滨漫步", "音乐同好", "静谧挂机", "建筑共创"];
-  const idx = Math.floor(stableHashLocal(userId || displayName) * pool.length);
-  return [pool[idx % pool.length]!, pool[(idx + 2) % pool.length]!];
-}
-
-function inferPlaceInterestTags(placeId: string, subtitle: string): string[] {
-  const lower = `${placeId} ${subtitle}`.toLowerCase();
-  const tags: string[] = [];
-  if (lower.includes("atelier") || lower.includes("gallery") || lower.includes("art")) {
-    tags.push("日漫画风", "海滨摄影");
-  }
-  if (lower.includes("plaza") || lower.includes("community") || lower.includes("town")) {
-    tags.push("海滨漫步", "音乐同好");
-  }
-  if (lower.includes("island") || lower.includes("sunset") || lower.includes("night")) {
-    tags.push("静谧挂机", "海滨摄影");
-  }
-  if (lower.includes("build") || lower.includes("sandbox") || lower.includes("studio")) {
-    tags.push("建筑共创");
-  }
-  if (tags.length === 0) {
-    tags.push("海滨漫步", "日漫画风");
-  }
-  return Array.from(new Set(tags)).slice(0, 3);
-}
-
-export type BehaviorArchetype = "摄影打卡" | "建筑共创" | "社交达人" | "静谧漫游";
+export type BehaviorArchetype = "摄影打卡" | "建筑共创" | "社交达人" | "静谧漫游" | "未分类";
 
 export type BehaviorEvent =
   | {
@@ -155,67 +102,14 @@ export interface UserBehaviorProfile {
   archetype: BehaviorArchetype;
 }
 
-export interface BehaviorInsightSummary {
-  archetype: BehaviorArchetype;
-  topStores: Array<{ name: string; score: number }>;
-  topCategories: Array<{ name: string; score: number }>;
-  topMusicGenres: Array<{ name: string; score: number }>;
-  totalPurchases: number;
-}
-
-export interface HybridCompatibilityResult {
-  score: number;
-  tier: CompatibilityTier;
-  badgeText: string;
-  sharedTags: string[];
-  reasonSummary: string;
-  icebreakerTip: string;
-}
-
-export interface SpatialHeatmapZone {
-  cellKey: string;
-  gx: number;
-  gz: number;
-  x: number;
-  z: number;
-  intensity: number; // 0..1 normalized
-  rawWeight: number;
-  sampleCount: number;
-  label: string;
-}
-
-export interface PlaceCandidate {
-  id: string;
-  title: string;
-  subtitle?: string;
-  tags?: string[];
-  onlineCount?: number;
-}
-
-export interface RankedPlaceRecommendation {
-  place: PlaceCandidate;
-  score: number;
-  recommendReason: string;
-}
 
 const STORAGE_KEY = "world_behavior_profile_v1";
 
-const SYNONYM_GROUPS: string[][] = [
-  ["海", "海边", "海岛", "沙滩", "日落", "夕阳", "看海", "冲浪", "海岸"],
-  ["拍", "拍照", "摄影", "出片", "滤镜", "相机", "实况", "打卡", "构图"],
-  ["建", "建筑", "装修", "地形", "摆放", "家具", "设计", "广场", "露台"],
-  ["静", "安静", "挂机", "发呆", "夜晚", "星空", "月亮", "雨天", "听雨", "冥想"],
-  ["歌", "音乐", "唱歌", "派对", "跳舞", "舞", "聊天", "连麦", "语音", "热闹"],
-  ["漫", "漫画", "二次元", "动漫", "卡通", "可爱", "治愈"],
-];
+
 
 export function createDefaultBehaviorProfile(): UserBehaviorProfile {
   return {
-    tagWeights: {
-      日漫画风: 1.0,
-      海滨摄影: 1.0,
-      海滨漫步: 1.0,
-    },
+    tagWeights: {},
     actionCounts: {
       captures: 0,
       landEdits: 0,
@@ -231,7 +125,7 @@ export function createDefaultBehaviorProfile(): UserBehaviorProfile {
     },
     musicGenres: {},
     recentTopics: [],
-    archetype: "静谧漫游",
+    archetype: "未分类",
   };
 }
 
@@ -273,6 +167,7 @@ export function saveBehaviorProfile(profile: UserBehaviorProfile): void {
 
 export function classifyBehaviorArchetype(counts: UserBehaviorProfile["actionCounts"]): BehaviorArchetype {
   const { captures, landEdits, socialChats, quietHeartbeats } = counts;
+  if (captures === 0 && landEdits === 0 && socialChats === 0 && quietHeartbeats === 0) return "未分类";
   const candidates: Array<{ type: BehaviorArchetype; score: number }> = [
     { type: "摄影打卡", score: captures * 2.2 },
     { type: "建筑共创", score: landEdits * 2.4 },
@@ -394,90 +289,19 @@ export function applyBehaviorEvent(profile: UserBehaviorProfile, event: Behavior
   };
 }
 
-function buildSemanticTokens(text: string): Set<string> {
-  const clean = text.toLowerCase().replace(/[\s，。！？,.!?:：；;()（）「」]/g, "");
-  const tokens = new Set<string>();
-  for (let i = 0; i < clean.length - 1; i++) {
-    tokens.add(clean.slice(i, i + 2));
-  }
-  SYNONYM_GROUPS.forEach((group, idx) => {
-    if (group.some((kw) => clean.includes(kw))) {
-      tokens.add(`__syn_${idx}`);
-    }
-  });
-  return tokens;
+
+export interface SpatialHeatmapZone {
+  cellKey: string;
+  gx: number;
+  gz: number;
+  x: number;
+  z: number;
+  intensity: number; // 0..1 normalized
+  rawWeight: number;
+  sampleCount: number;
+  label: string;
 }
 
-export function computeSemanticTextSimilarity(textA: string, textB: string): number {
-  const a = buildSemanticTokens(textA);
-  const b = buildSemanticTokens(textB);
-  if (a.size === 0 || b.size === 0) return 0;
-  let intersect = 0;
-  for (const t of a) {
-    if (b.has(t)) intersect += 1;
-  }
-  return intersect / Math.sqrt(a.size * b.size);
-}
-
-export function computeHybridCompatibility(
-  profile: UserBehaviorProfile,
-  peer: { userId: string; displayName: string; bio?: string },
-): HybridCompatibilityResult {
-  const topUserTags = Object.entries(profile.tagWeights)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
-    .map(([tag]) => tag);
-
-  const peerTags = Array.from(
-    new Set([
-      ...inferPeerInterestTags(peer.userId, peer.displayName),
-      ...(peer.bio ? extractInterestTagsFromText(peer.bio) : []),
-    ]),
-  );
-
-  const sharedTags = topUserTags.filter((t) => peerTags.includes(t));
-  const unionSize = new Set([...topUserTags, ...peerTags]).size || 1;
-  const tagOverlapScore = (sharedTags.length / unionSize) * 100;
-
-  // Weighted rule score from behavior profile
-  const sharedWeightSum = sharedTags.reduce((acc, t) => acc + (profile.tagWeights[t] ?? 1), 0);
-  const behaviorBoost = Math.min(26, sharedWeightSum * 4.5);
-
-  // Semantic similarity between user's recent topics + archetype and peer bio
-  const topMusic = Object.keys(profile.musicGenres ?? {}).slice(0, 2).join(" ");
-  const topCats = Object.keys(profile.shoppingStats?.categories ?? {}).slice(0, 2).join(" ");
-  const userSemanticText = `${profile.archetype} ${topUserTags.join(" ")} ${topMusic} ${topCats} ${profile.recentTopics.slice(0, 4).join(" ")}`;
-  const peerSemanticText = `${peer.displayName} ${peer.bio ?? ""} ${peerTags.join(" ")}`;
-  const semanticSim = computeSemanticTextSimilarity(userSemanticText, peerSemanticText);
-  const semanticBoost = Math.min(28, semanticSim * 52);
-
-  const rawScore = Math.round(Math.min(98, Math.max(42, 36 + tagOverlapScore * 0.45 + behaviorBoost + semanticBoost)));
-  const tier: CompatibilityTier = rawScore >= 82 ? "soulmate" : rawScore >= 64 ? "resonant" : "normal";
-  const badgeText = tier === "soulmate" ? `💜 灵魂同频 ${rawScore}%` : tier === "resonant" ? `✨ 兴趣合拍 ${rawScore}%` : `🤝 契合度 ${rawScore}%`;
-
-  const reasonParts: string[] = [];
-  if (sharedTags.length > 0) {
-    reasonParts.push(`共同偏爱「${sharedTags.slice(0, 2).join(" / ")}」`);
-  }
-  if (semanticSim > 0.22) {
-    reasonParts.push("语义兴趣高度相近");
-  }
-  reasonParts.push(`符合你的「${profile.archetype}」习惯`);
-
-  const icebreakerTip =
-    sharedTags.length > 0
-      ? `破冰建议：聊聊你们都喜欢的「${sharedTags[0]}」，或邀对方一起打卡当前光影。`
-      : `破冰建议：可以分享你刚体验的「${profile.archetype}」玩法开场。`;
-
-  return {
-    score: rawScore,
-    tier,
-    badgeText,
-    sharedTags,
-    reasonSummary: reasonParts.join(" · "),
-    icebreakerTip,
-  };
-}
 
 export class SpatialHeatmapEngine {
   private readonly cellSizeM: number;
@@ -565,78 +389,3 @@ export class SpatialHeatmapEngine {
   }
 }
 
-export function rankRecommendedPlaces(
-  profile: UserBehaviorProfile,
-  candidates: PlaceCandidate[],
-): RankedPlaceRecommendation[] {
-  const topTags = Object.entries(profile.tagWeights)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
-    .map(([t]) => t);
-
-  return candidates
-    .map((place) => {
-      const placeTags = place.tags && place.tags.length > 0 ? place.tags : inferPlaceInterestTags(place.id, place.subtitle ?? place.title);
-      const matched = topTags.filter((t) => placeTags.includes(t));
-      const tagScore = matched.reduce((acc, t) => acc + (profile.tagWeights[t] ?? 1) * 14, 0);
-
-      const visitStat = profile.placeStats[place.id];
-      const stayBonus = visitStat ? Math.min(20, visitStat.totalStaySec / 30) : 6; // slight exploration bonus for unvisited
-      const bouncePenalty = visitStat ? visitStat.bounces * 18 : 0;
-      const popularityBonus = Math.min(22, (place.onlineCount ?? 1) * 2.5);
-
-      const semanticScore = computeSemanticTextSimilarity(
-        `${profile.archetype} ${profile.recentTopics.join(" ")}`,
-        `${place.title} ${place.subtitle ?? ""} ${placeTags.join(" ")}`,
-      ) * 24;
-
-      const totalScore = Math.max(0, Math.round(tagScore + stayBonus + popularityBonus + semanticScore - bouncePenalty));
-
-      const reason =
-        matched.length > 0
-          ? `匹配你的「${matched[0]}」偏好${(place.onlineCount ?? 0) >= 3 ? " · 当前热力高" : ""}`
-          : `适合「${profile.archetype}」玩家探索`;
-
-      return {
-        place,
-        score: totalScore,
-        recommendReason: reason,
-      };
-    })
-    .sort((a, b) => b.score - a.score);
-}
-
-export function buildBehaviorAwareAiReply(
-  _roleName: string,
-  userMessage: string,
-  profile: UserBehaviorProfile,
-): string {
-  const msg = userMessage.trim();
-  const tags = extractInterestTagsFromText(msg);
-  if (tags.length > 0) {
-    return `收到！听起来你对「${tags[0]}」很有感觉～结合你平时的「${profile.archetype}」风格，要不要一起去海边找个绝佳视角？`;
-  }
-  if (profile.archetype === "摄影打卡") {
-    return `刚看到你拍了不少好片！我注意到你偏爱「${Object.keys(profile.tagWeights)[0] ?? "海滨摄影"}」，要不要试试把太阳调到黄金日落角度再拍一张？`;
-  }
-  if (profile.archetype === "建筑共创") {
-    return `你的「建筑共创」手感真不错！关于“${msg.slice(0, 18)}”，我们可以长按地面继续调整地形和摆放灵感。`;
-  }
-  return `嗯嗯，我记下啦！按照你平时的「${profile.archetype}」习惯，随时都可以叫我一起逛世界或推荐新地点～`;
-}
-
-export function summarizeBehaviorInsights(profile: UserBehaviorProfile): BehaviorInsightSummary {
-  const sortTop = (rec: Record<string, number>, limit = 4) =>
-    Object.entries(rec)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, limit)
-      .map(([name, score]) => ({ name, score }));
-
-  return {
-    archetype: profile.archetype,
-    topStores: sortTop(profile.shoppingStats?.stores ?? {}),
-    topCategories: sortTop(profile.shoppingStats?.categories ?? {}),
-    topMusicGenres: sortTop(profile.musicGenres ?? {}),
-    totalPurchases: profile.shoppingStats?.totalPurchases ?? 0,
-  };
-}

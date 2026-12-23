@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AvatarRenderStyleId } from "../avatar/avatarStyleConverter";
 import type { SpaceTierId } from "../social/SpaceAndSafetyPanel";
 import type { FavoriteItem } from "../social/favoritesAndSearch";
-import { getTotalUnreadImCount, INITIAL_IM_THREADS, type ImThread } from "../social/inRealmMessaging";
+import { getTotalUnreadImCount, type ImThread } from "../social/inRealmMessaging";
 
 export type MobileLobbyTabId = "home" | "social" | "messages" | "profile";
 
@@ -24,82 +24,13 @@ export interface MobileLobbyHomeProps {
 }
 
 const ACTIVITY_BANNERS: Array<{
-  id: string;
-  title: string;
-  subtitle: string;
-  subtitleEn: string;
-  accent: string;
-  gradient: string;
-  tier: SpaceTierId;
-  openPanel?: "chat" | "search" | "favorites" | "space";
-}> = [
-  {
-    id: "hangout",
-    title: "Hangout",
-    subtitle: "社交聚会 · 认识新朋友并同场语音连麦",
-    subtitleEn: "Social Hangout · Meet new friends with live voice chat",
-    accent: "#c4b5fd",
-    gradient: "linear-gradient(125deg, #1d3557 0%, #3b2d6f 52%, #1e293b 100%)",
-    tier: "town",
-    openPanel: "chat",
-  },
-  {
-    id: "discover",
-    title: "Discover",
-    subtitle: "探索世界 · 漫游海滨城镇与精选创作者地标",
-    subtitleEn: "Explore Worlds · Roam coastal towns and creator landmarks",
-    accent: "#67e8f9",
-    gradient: "linear-gradient(125deg, #0f2a3f 0%, #164e63 54%, #1e1b4b 100%)",
-    tier: "private-land",
-  },
-  {
-    id: "adventure",
-    title: "Adventure",
-    subtitle: "冒险与建造 · 地形雕刻、顶视装修与秘密打卡",
-    subtitleEn: "Build & Explore · Terrain sculpting, top-down decor, and hangouts",
-    accent: "#fde047",
-    gradient: "linear-gradient(125deg, #0c3b2e 0%, #155e75 55%, #1f2937 100%)",
-    tier: "room",
-  },
-];
-
+  id: string; title: string; subtitle: string; subtitleEn: string; accent: string;
+  gradient: string; tier: SpaceTierId; openPanel?: "chat" | "search" | "favorites" | "space";
+}> = [];
 const SPOTLIGHT_WORLDS: Array<{
-  id: string;
-  title: string;
-  titleEn: string;
-  tag: string;
-  tagEn: string;
-  tier: SpaceTierId;
-  gradient: string;
-}> = [
-  {
-    id: "spot-town",
-    title: "海滨灯塔镇",
-    titleEn: "Harbor Lighthouse Town",
-    tag: "Town · 热门聚会",
-    tagEn: "Town · Popular Hangout",
-    tier: "town",
-    gradient: "linear-gradient(135deg, #334155 0%, #0f766e 100%)",
-  },
-  {
-    id: "spot-island",
-    title: "Haven 观海岛",
-    titleEn: "Haven Seaview Island",
-    tag: "Land · 私人领地",
-    tagEn: "Land · Private Parcel",
-    tier: "private-land",
-    gradient: "linear-gradient(135deg, #78350f 0%, #b45309 60%, #1e293b 100%)",
-  },
-  {
-    id: "spot-room",
-    title: "我的创作者客厅",
-    titleEn: "My Creator Loft",
-    tag: "Room · 自由装修",
-    tagEn: "Room · Free Decor",
-    tier: "room",
-    gradient: "linear-gradient(135deg, #312e81 0%, #4c1d95 100%)",
-  },
-];
+  id: string; title: string; titleEn: string; tag: string; tagEn: string;
+  tier: SpaceTierId; gradient: string;
+}> = [];
 
 /**
  * VRChat-Mobile 2D Portrait Companion / Lobby Landing UI:
@@ -135,38 +66,16 @@ export function MobileLobbyHome({
 
   const [tab, setTab] = useState<MobileLobbyTabId>("home");
   const [searchText, setSearchText] = useState("");
-  const [imThreads, setImThreads] = useState<ImThread[]>(INITIAL_IM_THREADS);
+  const [imThreads, setImThreads] = useState<ImThread[]>([]);
   const [activeImId, setActiveImId] = useState<string | null>(null);
   const [imDraft, setImDraft] = useState("");
+  const [imNotice, setImNotice] = useState<string | null>(null);
   const totalUnreadIm = getTotalUnreadImCount(imThreads);
   const activeImThread = imThreads.find((item) => item.id === activeImId) ?? null;
 
   const handleSendLobbyIm = () => {
-    const clean = imDraft.trim();
-    if (!clean || !activeImThread) return;
-    setImThreads((prev) =>
-      prev.map((item) =>
-        item.id === activeImThread.id
-          ? {
-              ...item,
-              lastTime: L("刚刚", "Just now"),
-              unreadCount: 0,
-              messages: [
-                ...item.messages,
-                {
-                  id: `im-${Date.now().toString(36)}`,
-                  sender: L("我", "Me"),
-                  isSelf: true,
-                  text: clean,
-                  time: L("刚刚", "Just now"),
-                  attachmentType: "text",
-                },
-              ],
-            }
-          : item,
-      ),
-    );
-    setImDraft("");
+    if (!imDraft.trim()) return;
+    setImNotice(L("私信服务尚未接入，消息未发送。", "Private messaging is not connected; message not sent."));
   };
 
   if (!visible) return null;
@@ -206,8 +115,8 @@ export function MobileLobbyHome({
               <h2>InRealm</h2>
               <p>
                 {L(
-                  `当前世界：${placeTitle} · 3 位好友在线 · 语音已连接`,
-                  `Current World: ${placeTitle} · 3 Friends Online · Voice Ready`,
+                  `当前世界：${placeTitle}`,
+                  `Current World: ${placeTitle}`,
                 )}
               </p>
             </div>
@@ -219,6 +128,7 @@ export function MobileLobbyHome({
                   {L("全部消息", "All Messages")} {totalUnreadIm > 0 ? `(${totalUnreadIm})` : ""}
                 </button>
               </div>
+              {imThreads.length === 0 && <p className="muted">{L("暂无真实私信。", "No private messages yet.")}</p>}
               {imThreads.slice(0, 3).map((item) => (
                 <button
                   key={item.id}
@@ -311,14 +221,6 @@ export function MobileLobbyHome({
               <button
                 type="button"
                 className="vrc-lobby-list-card"
-                onClick={() => onPlayEnterWorld("town", "chat")}
-              >
-                <strong>{L("💬 进入海滨城镇同场聊天", "💬 Join Harbor Town Chat")}</strong>
-                <small>{L("支持语音连麦、表情包与按住做表情", "Supports voice chat, stickers, and hold-to-emote")}</small>
-              </button>
-              <button
-                type="button"
-                className="vrc-lobby-list-card"
                 onClick={() => onPlayEnterWorld(undefined, "space")}
               >
                 <strong>{L("🛡️ 房间人群与安全盾设置", "🛡️ Nearby People & Safety Shield")}</strong>
@@ -342,8 +244,9 @@ export function MobileLobbyHome({
           <div className="vrc-lobby-section-pad">
             <div className="vrc-lobby-welcome">
               <h2>{L("消息中心 (私人 IM)", "Messages (Private IM)")}</h2>
-              <p>{L("独立于世界 Chatbox · 支持离线收发、群聊与历史保存", "Separate from local chat · Supports offline delivery, groups & history")}</p>
+              <p>{L("独立于世界 Chatbox · 私信服务尚未连接", "Separate from local chat · Private messaging service is not connected yet")}</p>
             </div>
+            {imNotice && <p role="status" className="muted">{imNotice}</p>}
             {activeImThread ? (
               <div className="vrc-lobby-card-list">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
@@ -369,7 +272,7 @@ export function MobileLobbyHome({
                     value={imDraft}
                     onChange={(e) => setImDraft(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSendLobbyIm()}
-                    placeholder={L(`发消息给 ${activeImThread.title}（支持离线送达）...`, `Message ${activeImThread.title} (offline delivery supported)...`)}
+                    placeholder={L(`发消息给 ${activeImThread.title}（服务未连接）...`, `Message ${activeImThread.title} (service unavailable)...`)}
                     className="vrc-lobby-search-input"
                   />
                   <button type="button" className="vrc-lobby-login-pill" onClick={handleSendLobbyIm}>

@@ -43,8 +43,9 @@ describe("inRealmMessaging", () => {
     ).toBe(false);
   });
 
-  it("computes total unread IM count across private and group threads", () => {
-    expect(getTotalUnreadImCount(INITIAL_IM_THREADS)).toBe(4);
+  it("starts with no fabricated private or group conversations", () => {
+    expect(INITIAL_IM_THREADS).toEqual([]);
+    expect(getTotalUnreadImCount(INITIAL_IM_THREADS)).toBe(0);
   });
 
   it("caps non-friend local chat ticker at 3 items and <= 5s lifetime while ignoring friends/self", () => {

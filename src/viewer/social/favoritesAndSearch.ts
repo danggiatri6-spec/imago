@@ -1,17 +1,10 @@
 import * as THREE from "three";
 import type { ObjectMaterialLayers } from "./objectTextureEngine";
 import type { SlPrimShape } from "./slXmlObjectImport";
-import {
-  AVATAR_ACCESSORIES,
-  type AvatarAccessoryId,
-  FREE_VRM_AVATARS,
-  OUTFIT_THEMES,
-  type OutfitThemeId,
-} from "../avatar/freeAvatarCatalogue";
-import { MAKEHUMAN_CATALOGUE, type MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
-import { getMakeHumanAssetUrl } from "../avatar/makehumanLoader";
+import { BASE_AVATAR_PRESETS, type AvatarAccessoryId, type OutfitThemeId } from "../avatar/freeAvatarCatalogue";
+import type { MakeHumanAssetCategory } from "../avatar/makehumanCatalogue";
 import type { TerrainPreset } from "../terrain/terrainEngine";
-import { TERRAIN_TEXTURE_PRESETS, type TerrainTexturePresetId } from "../terrain/terrainTextures";
+import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 
 export type FavoriteCategory = "body" | "clothing" | "object" | "landmark" | "texture";
 
@@ -335,7 +328,7 @@ export function clearDeletedFavoriteIds(): void {
 
 export function createDefaultFavorites(): FavoriteItem[] {
   const bodies: FavoriteBodyItem[] = [
-    ...FREE_VRM_AVATARS.map((vrm) => ({
+    ...BASE_AVATAR_PRESETS.map((vrm) => ({
       id: `fav-body-${vrm.id}`,
       category: "body" as const,
       kind: "body" as const,
@@ -346,231 +339,10 @@ export function createDefaultFavorites(): FavoriteItem[] {
     })),
   ];
 
-  const mhCategoryLabel: Record<MakeHumanAssetCategory, string> = {
-    bodies: "MakeHuman 身体素体 (bodies/)",
-    skins: "MakeHuman 皮肤材质 (skins/)",
-    clothes: "MakeHuman 服装 (clothes/)",
-    hair: "MakeHuman 发型 (hair/)",
-    eyes: "MakeHuman 眼眉五官 (eyes/)",
-  };
-
-  // Include ALL MakeHuman CC0 items first, followed by modular 3D clothing, accessories, props, and color themes
-  const clothing: FavoriteClothingItem[] = [
-    ...MAKEHUMAN_CATALOGUE.filter((mh) => mh.category !== "bodies" && mh.category !== "skins").map((mh) => ({
-      id: `fav-mh-${mh.id}`,
-      category: "clothing" as const,
-      name: mh.name,
-      subtitle: `${mhCategoryLabel[mh.category]} · ${mh.license}`,
-      kind: "makehuman" as const,
-      makehumanId: mh.id,
-      makehumanCategory: mh.category,
-      thumbUrl: mh.thumbPath ? getMakeHumanAssetUrl(mh.thumbPath) : undefined,
-    })),
-    ...AVATAR_ACCESSORIES.map((acc) => ({
-      id: `fav-cloth-${acc.id}`,
-      category: "clothing" as const,
-      name: acc.label,
-      subtitle:
-        acc.slot === "clothing"
-          ? "3D 服装部件"
-          : acc.slot === "prop"
-            ? "手持道具"
-            : "头饰/背饰",
-      kind: "accessory" as const,
-      accessoryId: acc.id,
-    })),
-    ...OUTFIT_THEMES.filter((t) => t.id !== "original").map((theme) => ({
-      id: `fav-theme-${theme.id}`,
-      category: "clothing" as const,
-      name: theme.label,
-      subtitle: "服装配色染色主题",
-      kind: "theme" as const,
-      themeId: theme.id,
-    })),
-  ];
-
-  const objects: FavoriteObjectItem[] = [
-    {
-      id: "fav-obj-mirror",
-      category: "object",
-      name: "二次元穿衣镜",
-      subtitle: "落地柔光补光镜 · 换装照镜子必备",
-      objectKind: "studio-mirror",
-      accentHex: "#7dd3fc",
-    },
-    {
-      id: "fav-obj-cafe",
-      category: "object",
-      name: "露天海景咖啡桌",
-      subtitle: "带遮阳伞圆桌 · 城镇与沙滩摆设",
-      objectKind: "cafe-table",
-      accentHex: "#fbbf24",
-    },
-    {
-      id: "fav-obj-sakura",
-      category: "object",
-      name: "樱花观赏树",
-      subtitle: "二次元粉樱树 · 庭院与打卡造景",
-      objectKind: "sakura-tree",
-      accentHex: "#f9a8d4",
-    },
-    {
-      id: "fav-obj-lantern",
-      category: "object",
-      name: "星海和风石灯笼",
-      subtitle: "暖光氛围夜灯 · 适合雨夜与星空场景",
-      objectKind: "star-lantern",
-      accentHex: "#fcd34d",
-    },
-    {
-      id: "fav-obj-sofa",
-      category: "object",
-      name: "海滩懒人沙发",
-      subtitle: "挂机聊天/看海双人软座",
-      objectKind: "beach-sofa",
-      accentHex: "#a78bfa",
-    },
-    {
-      id: "fav-obj-arch",
-      category: "object",
-      name: "海岸打卡花拱门",
-      subtitle: "双人合影构图专用场景物体",
-      objectKind: "photo-arch",
-      accentHex: "#6ee7b7",
-    },
-  ];
-
-  const landmarks: FavoriteLandmarkItem[] = [
-    {
-      id: "fav-lm-harbor",
-      category: "landmark",
-      name: "海湾主广场 (公开城镇)",
-      subtitle: "星海城镇中心 · 商店与出生点",
-      spaceTier: "town",
-      x: 0,
-      y: 0.4,
-      z: 8.5,
-      terrainPreset: "island",
-    },
-    {
-      id: "fav-lm-east-cliff",
-      category: "landmark",
-      name: "东岸观海山崖",
-      subtitle: "高处俯瞰日落海浪与拍岸白沫",
-      spaceTier: "private-land",
-      x: 20,
-      y: 3.5,
-      z: -14,
-    },
-    {
-      id: "fav-lm-west-beach",
-      category: "landmark",
-      name: "西湾白沙滩",
-      subtitle: "浅滩透亮海水 · 拍照打卡点",
-      spaceTier: "town",
-      x: -22,
-      y: 0.2,
-      z: 10,
-    },
-    {
-      id: "fav-lm-alpine-peak",
-      category: "landmark",
-      name: "高山峡谷观景台",
-      subtitle: "私人土地高地 · 适合搭雪山小屋",
-      spaceTier: "private-land",
-      x: -16,
-      y: 5.2,
-      z: -22,
-      terrainPreset: "alpine-valley",
-    },
-  ];
-
-  const textureSwatches: Record<string, string> = {
-    sand: "#e6d2a2",
-    grass: "#5c8d45",
-    rock: "#75787d",
-    snow: "#edf3f9",
-    moss: "#4c7a48",
-    sakura: "#f4b8d0",
-    basalt: "#3c3b42",
-    cobble: "#8b857c",
-  };
-
-  const textures: FavoriteTextureItem[] = TERRAIN_TEXTURE_PRESETS.map((tex) => ({
-    id: `fav-tex-${tex.id}`,
-    category: "texture",
-    kind: "terrain",
-    name: tex.label,
-    subtitle: "地形高度层材质贴图 · 支持一键应用",
-    presetId: tex.id,
-    swatchHex: textureSwatches[tex.id] ?? "#64748b",
-  }));
-
-  return [...bodies, ...clothing, ...objects, ...landmarks, ...textures];
+  return bodies;
 }
 
-export const DIRECTORY_PEOPLE: DirectoryPerson[] = [
-  {
-    id: "person-seed-san",
-    name: "Seed-san",
-    handle: "@seedsan",
-    role: "官方引导员",
-    status: "online",
-    locationName: "海湾主广场 (公开城镇)",
-    locationX: 1.5,
-    locationZ: 6.5,
-    vrmUrl: FREE_VRM_AVATARS[0].url,
-    tags: ["官方", "引导", "二次元", "seed"],
-  },
-  {
-    id: "person-alicia",
-    name: "Alicia 爱丽丝",
-    handle: "@alicia_live",
-    role: "二次元虚拟歌姬",
-    status: "online",
-    locationName: "西湾白沙滩",
-    locationX: -20,
-    locationZ: 9,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
-    tags: ["歌姬", "live", "二次元", "少女", "alicia", "爱丽丝"],
-  },
-  {
-    id: "person-yuki",
-    name: "浅仓雪 Yuki",
-    handle: "@yuki_tailor",
-    role: "分层服装设计师",
-    status: "in-room",
-    locationName: "个人客厅 Room · 试衣间",
-    locationX: -4,
-    locationZ: 4,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
-    tags: ["服装", "穿搭", "设计师", "换装", "yuki", "浅仓雪"],
-  },
-  {
-    id: "person-studio-north",
-    name: "Studio North",
-    handle: "@studionorth",
-    role: "海岛建筑与空间设计师",
-    status: "online",
-    locationName: "东岸观海山崖",
-    locationX: 19,
-    locationZ: -13,
-    vrmUrl: FREE_VRM_AVATARS[0].url,
-    tags: ["建筑", "地形", "土地", "设计师", "studio"],
-  },
-  {
-    id: "person-kaito",
-    name: "海斗 Kaito",
-    handle: "@kaito_cam",
-    role: "VR 摄影社长",
-    status: "away",
-    locationName: "高山峡谷观景台",
-    locationX: -15,
-    locationZ: -20,
-    vrmUrl: FREE_VRM_AVATARS[1].url,
-    tags: ["摄影", "拍照", "运镜", "海斗", "kaito"],
-  },
-];
+export const DIRECTORY_PEOPLE: DirectoryPerson[] = [];
 
 export function isWorldMapAndSearchEligibleTier(tier: string): boolean {
   return tier === "town" || tier === "residential";
@@ -580,98 +352,7 @@ export function isHeatmapEnabledTier(tier: string): boolean {
   return tier === "town" || tier === "residential";
 }
 
-export const DIRECTORY_PLACES: DirectoryPlace[] = [
-  {
-    id: "place-bay-residential",
-    name: "海湾住宅区 (Residential)",
-    subtitle: "临海独栋宅院与邻里街区 · 支持热力榜与世界搜索",
-    spaceTier: "residential",
-    privacy: "Public",
-    onlineCount: 19,
-    romanticHeat: 86,
-    friendshipHeat: 92,
-    localHeat: 94,
-    serverNode: "主星域节点",
-    x: 16,
-    y: 0.4,
-    z: 14,
-    terrainPreset: "island",
-    tags: ["住宅区", "residential", "小区", "邻里", "街区", "独栋"],
-  },
-  {
-    id: "place-personal-room",
-    name: "我的个人房间 (Room)",
-    subtitle: "免费私密 3D 客厅 · 秒进换装与密友聊天",
-    spaceTier: "room",
-    privacy: "Friends",
-    onlineCount: 1,
-    x: 0,
-    y: 0.4,
-    z: 6.5,
-    terrainPreset: "flat-sandbox",
-    tags: ["room", "房间", "个人", "私密", "换装", "挂机"],
-  },
-  {
-    id: "place-harbor-town",
-    name: "星海公开城镇 (Town)",
-    subtitle: "商业街、临街公寓、试衣店与海湾广场",
-    spaceTier: "town",
-    privacy: "Public",
-    onlineCount: 38,
-    romanticHeat: 79,
-    friendshipHeat: 96,
-    localHeat: 91,
-    serverNode: "主星域节点",
-    x: 0,
-    y: 0.4,
-    z: 8.5,
-    terrainPreset: "island",
-    tags: ["town", "城镇", "公开", "广场", "海湾", "商业街", "逛街"],
-  },
-  {
-    id: "place-east-villa",
-    name: "东岸海景私人土地",
-    subtitle: "自由塑形与建筑沙盒 · 日落绝佳视角",
-    spaceTier: "private-land",
-    privacy: "Friends+",
-    onlineCount: 6,
-    x: 20,
-    y: 3.5,
-    z: -14,
-    terrainPreset: "island",
-    tags: ["土地", "私人", "海景", "山崖", "日落", "宅地", "land"],
-  },
-  {
-    id: "place-west-beach",
-    name: "西湾浅滩拍照圣地",
-    subtitle: "透亮浅海与拍岸白沫 · 双人合拍打卡点",
-    spaceTier: "town",
-    privacy: "Public",
-    onlineCount: 14,
-    romanticHeat: 95,
-    friendshipHeat: 74,
-    localHeat: 68,
-    serverNode: "外部节点 · 珊瑚湾",
-    x: -22,
-    y: 0.2,
-    z: 10,
-    terrainPreset: "coastal-bay",
-    tags: ["沙滩", "海滩", "浅滩", "拍照", "打卡", "西湾", "beach"],
-  },
-  {
-    id: "place-alpine-lodge",
-    name: "雪峰峡谷私人领地",
-    subtitle: "高山雪顶与河谷地形 · 社团聚会与跑团基地",
-    spaceTier: "private-land",
-    privacy: "Invite",
-    onlineCount: 4,
-    x: -16,
-    y: 5.2,
-    z: -22,
-    terrainPreset: "alpine-valley",
-    tags: ["雪山", "高山", "峡谷", "私人", "社团", "跑团", "alpine"],
-  },
-];
+export const DIRECTORY_PLACES: DirectoryPlace[] = [];
 
 export function searchPeople(query: string, people = DIRECTORY_PEOPLE): DirectoryPerson[] {
   const q = query.trim().toLowerCase();

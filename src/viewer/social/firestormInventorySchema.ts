@@ -22,7 +22,6 @@ export type FirestormSystemFolderKey =
   | "gestures"
   | "landmarks"
   | "lostandfound"
-  | "materials"
   | "myoutfits"
   | "notecards"
   | "objects"
@@ -56,7 +55,6 @@ export const FIRESTORM_SYSTEM_FOLDERS: readonly FirestormSystemFolderSpec[] = [
   { key: "gestures", label: "Gestures", labelZh: "手势", icon: "🙌", sortOrder: 70 },
   { key: "landmarks", label: "Landmarks", labelZh: "地标", icon: "📍", sortOrder: 80 },
   { key: "lostandfound", label: "Lost And Found", labelZh: "失物招领", icon: "📦", sortOrder: 90 },
-  { key: "materials", label: "Materials", labelZh: "材质", icon: "🧱", sortOrder: 100 },
   { key: "myoutfits", label: "My Outfits", labelZh: "我的套装", icon: "👗", sortOrder: 110 },
   { key: "notecards", label: "Notecards", labelZh: "记事卡", icon: "📝", sortOrder: 120 },
   { key: "objects", label: "Objects", labelZh: "物体", icon: "🧊", sortOrder: 130 },
@@ -79,7 +77,11 @@ export type FirestormItemKind =
   | "texture"
   | "script"
   | "notecard"
-  | "material";
+  | "material"
+  | "animation"
+  | "gesture"
+  | "sound"
+  | "snapshot";
 
 export interface FirestormInventoryItem {
   id: string;
@@ -110,6 +112,7 @@ export interface FirestormInventoryFolderNode {
   labelZh?: string;
   icon: string;
   isSystem: boolean;
+  isDefault?: boolean;
   sortOrder: number;
   children: FirestormInventoryFolderNode[];
   items: FirestormInventoryItem[];
@@ -138,7 +141,25 @@ export function mapCloudFolderKeyToSystem(folderKey?: string): FirestormSystemFo
     case "textures":
       return "textures";
     case "materials":
-      return "materials";
+    case "material":
+      return "textures";
+    case "animations":
+      return "animations";
+    case "sounds":
+      return "sounds";
+    case "gestures":
+    case "gesture":
+      return "gestures";
+    case "snapshots":
+    case "photo-album":
+      return "snapshots";
+    case "received-items":
+    case "receiveditems":
+    case "inbox":
+      return "inbox";
+    case "lost-and-found":
+    case "lostandfound":
+      return "lostandfound";
     case "trash":
       return "trash";
     default:
@@ -158,9 +179,64 @@ export function mapCloudAssetTypeToSystemFolder(item: UnifiedInventoryRecord): F
       return "scripts";
     case "object-notecard":
       return "notecards";
+    case "clothing": return "clothing";
+    case "object": return "objects";
+    case "landmark": return "landmarks";
+    case "texture": return "textures";
+    case "material": return "textures";
+    case "animation": return "animations";
+    case "sound": return "sounds";
+    case "gesture": return "gestures";
+    case "snapshot": return "snapshots";
     default:
       return "lostandfound";
   }
+}
+
+/**
+ * Classifies a received SL/OpenSim product folder from its recursive contents.
+ * The package folder itself is retained; this only chooses its destination.
+ * Priority: Shape/Skin (Body Parts) > Clothing (even with object accessories)
+ * > Objects > other/unknown (Received Items).
+ */
+export type ReceivedProductAssetKind =
+  | "shape" | "skin" | "clothing" | "object" | "landmark" | "texture"
+  | "script" | "notecard" | "material" | "animation" | "gesture" | "unknown";
+
+export interface ReceivedProductFolderContents {
+  items?: Array<{ kind?: ReceivedProductAssetKind; assetType?: string; category?: string }>;
+  children?: ReceivedProductFolderContents[];
+}
+
+export function classifyReceivedProductFolder(
+  folder: ReceivedProductFolderContents,
+): FirestormSystemFolderKey {
+  const kinds = new Set<string>();
+  const visit = (node: ReceivedProductFolderContents): void => {
+    for (const item of node.items ?? []) {
+      // Collect every descriptor: a generic storage assetType such as
+      // "inrealm-decor" must not mask its semantic category (e.g. clothing).
+      for (const raw of [item.kind, item.assetType, item.category]) {
+        const normalized = (raw ?? "").trim().toLowerCase().replace(/[ _]/g, "-");
+        if (normalized) kinds.add(normalized);
+      }
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(folder);
+
+  const has = (...values: string[]) => values.some((value) => kinds.has(value));
+  if (has("shape", "skin", "bodypart", "body-part", "body-parts")) return "bodyparts";
+  if (has("clothing", "wearable", "wearables", "shirt", "pants", "shoe", "shoes", "hair")) return "clothing";
+  if (has("object", "objects", "inrealm-decor", "decor", "prim", "mesh")) return "objects";
+  if (has("landmark", "landmarks")) return "landmarks";
+  if (has("texture", "textures", "image", "material", "materials")) return "textures";
+  if (has("gesture", "gestures") && has("animation", "animations")) return "inbox";
+  if (has("gesture", "gestures")) return "gestures";
+  if (has("animation", "animations")) return "animations";
+  if (has("script", "object-script")) return "scripts";
+  if (has("notecard", "object-notecard")) return "notecards";
+  return "inbox";
 }
 
 export function formatFirestormPermissions(item: Pick<FirestormInventoryItem, "allowCopy" | "allowModify" | "allowTransfer">): string {
@@ -247,6 +323,20 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     root.children.push(node);
   }
 
+  // Firestorm-style nested Shape and Skin folders under Body Parts.
+  const bodyPartsNode = systemNodes.get("bodyparts")!;
+  const shapesNode: FirestormInventoryFolderNode = {
+    id: "fs-bodyparts-shapes", parentId: bodyPartsNode.id, name: "Shapes", labelZh: "体型",
+    icon: "🧍", isSystem: true, sortOrder: 10, children: [], items: [],
+  };
+  const skinsNode: FirestormInventoryFolderNode = {
+    id: "fs-bodyparts-skins", parentId: bodyPartsNode.id, name: "Skins", labelZh: "皮肤",
+    icon: "🎨", isSystem: true, sortOrder: 20, children: [], items: [],
+  };
+  nodeMap.set(shapesNode.id, shapesNode);
+  nodeMap.set(skinsNode.id, skinsNode);
+  bodyPartsNode.children.push(shapesNode, skinsNode);
+
   // Map cloud folders onto Firestorm system folders or custom nested folders
   const cloudFolderIdToNodeId = new Map<string, string>();
   const customCloudFolders: InventoryFolderRecord[] = [];
@@ -273,6 +363,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
       name: cf.name,
       icon: "📁",
       isSystem: false,
+      isDefault: cf.isDefault,
       sortOrder: 500 + (cf.sortOrder || 0),
       children: [],
       items: [],
@@ -281,12 +372,57 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     cloudFolderIdToNodeId.set(cf.id, nodeId);
   }
 
+  // Classify received product folders from their recursive contents, then keep
+  // the original package folder and its nested hierarchy intact under the
+  // appropriate SL system category. Existing custom-folder parent links win
+  // when the parent is another custom folder.
+  const folderById = new Map(cloudFolders.map((folder) => [folder.id, folder]));
+  const childrenByParent = new Map<string, InventoryFolderRecord[]>();
+  for (const folder of customCloudFolders) {
+    const parent = folder.parentId ?? "";
+    const children = childrenByParent.get(parent) ?? [];
+    children.push(folder);
+    childrenByParent.set(parent, children);
+  }
+  const itemsByFolder = new Map<string, UnifiedInventoryRecord[]>();
+  for (const item of cloudItems) {
+    if (!item.folderId) continue;
+    const items = itemsByFolder.get(item.folderId) ?? [];
+    items.push(item);
+    itemsByFolder.set(item.folderId, items);
+  }
+  const folderContents = (folderId: string, seen = new Set<string>()): ReceivedProductFolderContents => {
+    if (seen.has(folderId)) return {};
+    seen.add(folderId);
+    const childFolders = childrenByParent.get(folderId) ?? [];
+    return {
+      items: (itemsByFolder.get(folderId) ?? []).map((item) => ({
+        kind: item.assetType === "shape" || item.assetType === "skin" ||
+          item.assetType === "clothing" || item.assetType === "object" ||
+          item.assetType === "landmark" || item.assetType === "texture" ||
+          item.assetType === "material" || item.assetType === "animation" ||
+          item.assetType === "gesture"
+          ? item.assetType
+          : item.assetType === "inrealm-decor" ? "object" : "unknown",
+        assetType: item.assetType,
+        category: item.category,
+      })),
+      children: childFolders.map((child) => folderContents(child.id, new Set(seen))),
+    };
+  };
+
   for (const cf of customCloudFolders) {
     const nodeId = cloudFolderIdToNodeId.get(cf.id);
     if (!nodeId) continue;
     const node = nodeMap.get(nodeId)!;
-    const parentNodeId = cf.parentId ? cloudFolderIdToNodeId.get(cf.parentId) ?? root.id : root.id;
-    const parentNode = nodeMap.get(parentNodeId) ?? root;
+    const cloudParent = cf.parentId ? folderById.get(cf.parentId) : undefined;
+    const mappedParentSystem = cloudParent?.isSystem ? mapCloudFolderKeyToSystem(cloudParent.folderKey) : null;
+    const classifiedSystem = classifyReceivedProductFolder(folderContents(cf.id));
+    const shouldAutoRouteReceivedFolder = mappedParentSystem === "inbox" || mappedParentSystem === "lostandfound";
+    const parentNodeId = shouldAutoRouteReceivedFolder
+      ? `fs-sys-${classifiedSystem}`
+      : cloudFolderIdToNodeId.get(cf.parentId ?? "") ?? root.id;
+    const parentNode = nodeMap.get(parentNodeId) ?? (mappedParentSystem ? systemNodes.get(mappedParentSystem) : null) ?? root;
     node.parentId = parentNode.id;
     parentNode.children.push(node);
   }
@@ -304,7 +440,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
   // Built-in active Shape & Skin wearables in Body Parts (always editable like Firestorm)
   const builtinShape: FirestormInventoryItem = {
     id: "fs-builtin-shape",
-    folderId: "fs-sys-bodyparts",
+    folderId: "fs-bodyparts-shapes",
     name: "Default Avatar Shape",
     subtitle: "Firestorm Shape",
     kind: "shape",
@@ -319,7 +455,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
   };
   const builtinSkin: FirestormInventoryItem = {
     id: "fs-builtin-skin",
-    folderId: "fs-sys-bodyparts",
+    folderId: "fs-bodyparts-skins",
     name: "Default Avatar Skin",
     subtitle: "Firestorm Skin",
     kind: "skin",
@@ -332,15 +468,20 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     updatedAtMs: Date.now(),
     wearableAction: "skin",
   };
-  pushItem("fs-sys-bodyparts", builtinShape);
-  pushItem("fs-sys-bodyparts", builtinSkin);
+  pushItem("fs-bodyparts-shapes", builtinShape);
+  pushItem("fs-bodyparts-skins", builtinSkin);
 
   // Merge cloud unified inventory items
   for (const ci of cloudItems) {
     const fallbackSys = mapCloudAssetTypeToSystemFolder(ci);
+    const assetSystemNodeId = ci.assetType === "shape"
+      ? "fs-bodyparts-shapes"
+      : ci.assetType === "skin"
+        ? "fs-bodyparts-skins"
+        : `fs-sys-${fallbackSys}`;
     const targetNodeId = ci.isTrashed
       ? "fs-sys-trash"
-      : (ci.folderId && cloudFolderIdToNodeId.get(ci.folderId)) || `fs-sys-${fallbackSys}`;
+      : (ci.folderId && cloudFolderIdToNodeId.get(ci.folderId)) || assetSystemNodeId;
     const kind: FirestormItemKind =
       ci.assetType === "inrealm-decor"
         ? "object"
@@ -350,7 +491,27 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
             ? "skin"
             : ci.assetType === "object-script"
               ? "script"
-              : "notecard";
+              : ci.assetType === "object-notecard"
+                ? "notecard"
+                : ci.assetType === "clothing"
+                  ? "clothing"
+                  : ci.assetType === "landmark"
+                    ? "landmark"
+                    : ci.assetType === "texture"
+                      ? "texture"
+                      : ci.assetType === "material"
+                        ? "texture"
+                        : ci.assetType === "animation"
+                          ? "animation"
+                          : ci.assetType === "gesture"
+                            ? "gesture"
+                            : ci.assetType === "sound"
+                              ? "sound"
+                              : ci.assetType === "snapshot"
+                                ? "snapshot"
+                                : ci.assetType === "object"
+                                  ? "object"
+                                  : "object";
     const icon =
       ci.isTrashed
         ? "🗑️"
@@ -362,7 +523,23 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
               ? "🎨"
               : ci.assetType === "object-script"
                 ? "📜"
-                : "📝";
+                : ci.assetType === "object-notecard"
+                  ? "📝"
+                  : ci.assetType === "clothing"
+                    ? "👕"
+                    : ci.assetType === "landmark"
+                      ? "📍"
+                      : ci.assetType === "texture" || ci.assetType === "material"
+                        ? "🖼️"
+                        : ci.assetType === "animation"
+                            ? "🎬"
+                            : ci.assetType === "sound"
+                              ? "🔊"
+                              : ci.assetType === "gesture"
+                                ? "🙌"
+                                : ci.assetType === "snapshot"
+                                  ? "📷"
+                                  : "📦";
 
     pushItem(targetNodeId, {
       id: `cloud:${ci.assetType}:${ci.id}`,
@@ -393,9 +570,10 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
       const worn = isSkin
         ? equippedMakehumanIds.includes(body.makehumanId ?? "")
         : Boolean(body.vrmUrl && activeVrmUrl === body.vrmUrl);
-      pushItem("fs-sys-bodyparts", {
+      const bodyFolderId = isSkin ? "fs-bodyparts-skins" : "fs-bodyparts-shapes";
+      pushItem(bodyFolderId, {
         id: `local:${fav.id}`,
-        folderId: "fs-sys-bodyparts",
+        folderId: bodyFolderId,
         name: fav.name,
         subtitle: fav.subtitle,
         kind: isSkin ? "skin" : "bodypart",

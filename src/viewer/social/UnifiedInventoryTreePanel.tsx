@@ -12,6 +12,7 @@ import {
   listInventoryFolders,
   listUnifiedInventory,
   moveUnifiedInventoryItem,
+  uploadUnifiedInventoryAsset,
   type InventoryFolderRecord,
   type UnifiedInventoryRecord,
 } from "../../services/inventoryCloudApi";
@@ -146,6 +147,8 @@ export function UnifiedInventoryTreePanel({
   const [busy, setBusy] = useState(false);
   const [movingId, setMovingId] = useState("");
   const [downloadingId, setDownloadingId] = useState("");
+  const [uploadAssetType, setUploadAssetType] = useState<"clothing" | "object" | "landmark" | "texture" | "material" | "animation" | "sound" | "gesture" | "snapshot">("object");
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   // Authentic Firestorm Inventory UI state
   const [activeTab, setActiveTab] = useState<FirestormInventoryTab>("inventory");
@@ -153,7 +156,7 @@ export function UnifiedInventoryTreePanel({
   const [kindFilter, setKindFilter] = useState<"all" | FirestormItemKind>("all");
   const [sortMode, setSortMode] = useState<FirestormInventorySort>("name");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
-    () => new Set(["fs-root", "fs-sys-bodyparts", "fs-sys-clothing", "fs-sys-objects", "fs-sys-landmarks"]),
+    () => new Set(["fs-root", "fs-sys-bodyparts", "fs-sys-clothing", "fs-sys-objects", "fs-sys-landmarks", "fs-sys-gestures"]),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedFolderNode, setSelectedFolderNode] = useState<FirestormInventoryFolderNode | null>(null);
@@ -315,6 +318,24 @@ export function UnifiedInventoryTreePanel({
     }
   };
 
+  const handleUploadAssetFile = async (file: File) => {
+    if (!file || busy) return;
+    setBusy(true);
+    setCloudError("");
+    try {
+      const name = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 120) || file.name;
+      const uploaded = await uploadUnifiedInventoryAsset(uploadAssetType, name, file);
+      const targetFolderId = selectedFolderNode?.isDefault ? "" : selectedFolderNode?.cloudFolderId ?? "";
+      if (targetFolderId) await moveUnifiedInventoryItem(uploaded.assetType, uploaded.id, targetFolderId);
+      await refresh();
+    } catch (cause) {
+      setCloudError(cause instanceof Error ? cause.message : t("上传库存资产失败。"));
+    } finally {
+      setBusy(false);
+      if (uploadInputRef.current) uploadInputRef.current.value = "";
+    }
+  };
+
   const handleMoveCloudItem = async (item: UnifiedInventoryRecord, folderId: string) => {
     if (!folderId || movingId) return;
     setMovingId(item.id);
@@ -354,15 +375,29 @@ export function UnifiedInventoryTreePanel({
 
   const handleRestoreCloudItem = async (item: UnifiedInventoryRecord) => {
     const key =
-      item.assetType === "inrealm-decor"
-        ? "inrealm-decor"
+      item.assetType === "inrealm-decor" || item.assetType === "object"
+        ? "objects"
         : item.assetType === "shape"
           ? "shapes"
           : item.assetType === "skin"
             ? "skins"
-            : item.assetType === "object-script"
-              ? "scripts"
-              : "notecards";
+            : item.assetType === "clothing"
+              ? "clothing"
+              : item.assetType === "landmark"
+                ? "landmarks"
+                : item.assetType === "texture" || item.assetType === "material"
+                  ? "textures"
+                  : item.assetType === "animation"
+                    ? "animations"
+                    : item.assetType === "gesture"
+                      ? "gestures"
+                      : item.assetType === "sound"
+                        ? "sounds"
+                        : item.assetType === "snapshot"
+                          ? "snapshots"
+                          : item.assetType === "object-script"
+                            ? "scripts"
+                            : "notecards";
     const target = cloudFolders.find((f) => f.folderKey === key);
     if (target) await handleMoveCloudItem(item, target.id);
   };
@@ -438,7 +473,7 @@ export function UnifiedInventoryTreePanel({
   };
 
   const folderLabel = (node: FirestormInventoryFolderNode) =>
-    isZh && node.labelZh ? node.labelZh : node.name;
+    `${isZh && node.labelZh ? node.labelZh : node.name}${node.isDefault ? (isZh ? "（平台默认）" : " (Platform Default)") : ""}`;
 
   const renderItemRow = (item: FirestormInventoryItem, depth: number) => {
     const selected = selectedId === item.id;
@@ -501,6 +536,11 @@ export function UnifiedInventoryTreePanel({
           }}
         >
           {item.name}
+          {item.cloudItem?.isDefault && (
+            <span style={{ color: "#93c5fd", fontSize: 10, marginLeft: 5, fontWeight: 500 }}>
+              {isZh ? "(平台默认)" : "(Platform Default)"}
+            </span>
+          )}
           {item.worn && (
             <span style={{ color: "#86efac", fontSize: 10, marginLeft: 5, fontWeight: 500 }}>
               {isZh ? "(已穿戴)" : "(worn)"}
@@ -575,7 +615,7 @@ export function UnifiedInventoryTreePanel({
                 {isZh ? "恢复" : "Restore"}
               </button>
             )}
-            {item.cloudItem && (item.cloudItem.assetType === "shape" || item.cloudItem.assetType === "skin") && (
+            {item.cloudItem && !item.cloudItem.isTrashed && ["shape", "skin", "clothing", "object", "landmark", "texture", "material", "animation", "gesture", "sound", "snapshot"].includes(item.cloudItem.assetType) && (
               <button
                 type="button"
                 style={{ ...FS_BTN, padding: "1px 5px", fontSize: 10 }}
@@ -782,6 +822,10 @@ export function UnifiedInventoryTreePanel({
           <option value="texture">{isZh ? "贴图 (Textures)" : "Textures"}</option>
           <option value="script">{isZh ? "脚本 (Scripts)" : "Scripts"}</option>
           <option value="notecard">{isZh ? "记事卡 (Notecards)" : "Notecards"}</option>
+          <option value="animation">{isZh ? "动画 (Animations)" : "Animations"}</option>
+          <option value="gesture">{isZh ? "手势 (Gestures)" : "Gestures"}</option>
+          <option value="sound">{isZh ? "声音 (Sounds)" : "Sounds"}</option>
+          <option value="snapshot">{isZh ? "照片 (Snapshots)" : "Snapshots"}</option>
         </select>
         <button
           type="button"
@@ -1133,7 +1177,7 @@ export function UnifiedInventoryTreePanel({
       </div>
 
       {/* Cloud item move bar when a cloud item is selected */}
-      {selectedCloudItem && !selectedCloudItem.isTrashed && cloudFolders.length > 0 && (
+      {selectedCloudItem && !selectedCloudItem.isTrashed && !selectedCloudItem.isDefault && cloudFolders.length > 0 && (
         <div style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 10.5 }}>
           <select
             aria-label={isZh ? "移动到文件夹" : "Move to folder"}
@@ -1273,9 +1317,27 @@ export function UnifiedInventoryTreePanel({
               boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
             }}
           >
-            <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} onClick={() => { setCreatingFolder(true); setOpenMenu(null); }}>
+            <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} onClick={() => { if (selectedFolderNode?.isDefault) setSelectedFolderNode(null); setCreatingFolder(true); setOpenMenu(null); }}>
               📁 {isZh ? "新建文件夹" : "New Folder"}
             </button>
+            <div style={{ display: "flex", gap: 4, alignItems: "center", padding: "3px 4px" }}>
+              <select aria-label={isZh ? "资产类型" : "Asset type"} value={uploadAssetType} onChange={(e) => setUploadAssetType(e.target.value as typeof uploadAssetType)} style={{ flex: 1, minWidth: 0, background: "#1c1c1b", color: "#d8d8d2", border: "1px solid #4a4a44", borderRadius: 3, padding: "3px", fontSize: 10.5 }}>
+                <option value="object">{isZh ? "物体 / 模型" : "Object / Model"}</option>
+                <option value="clothing">{isZh ? "服装" : "Clothing"}</option>
+                <option value="landmark">{isZh ? "地标" : "Landmark"}</option>
+                <option value="texture">{isZh ? "贴图" : "Texture"}</option>
+                <option value="material">{isZh ? "材质" : "Material"}</option>
+                <option value="animation">{isZh ? "动画" : "Animation"}</option>
+                <option value="gesture">{isZh ? "手势" : "Gesture"}</option>
+                <option value="sound">{isZh ? "声音" : "Sound"}</option>
+                <option value="snapshot">{isZh ? "快照" : "Snapshot"}</option>
+              </select>
+            </div>
+            <input ref={uploadInputRef} type="file" accept=".glb,.obj,.dae,.json,.gesture,.bvh,.png,.jpg,.jpeg,.webp,.ogg,.wav,.mp3" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) { if (/\\.bvh$/i.test(file.name)) setUploadAssetType("animation"); void handleUploadAssetFile(file); } }} />
+            <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} disabled={busy} onClick={() => uploadInputRef.current?.click()}>
+              {busy ? "…" : "⬆"} {isZh ? "上传库存资产" : "Upload Inventory Asset"}
+            </button>
+
             {onSaveCurrentLandmark && (
               <button type="button" style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }} onClick={() => { setCreatingLandmark(true); setOpenMenu(null); }}>
                 📍 {isZh ? "收藏当前位置为地标" : "New Landmark Here"}
@@ -1324,6 +1386,7 @@ export function UnifiedInventoryTreePanel({
               >
                 {expandedIds.has(contextMenu.folder.id) ? (isZh ? "折叠文件夹" : "Collapse") : isZh ? "展开文件夹" : "Expand"}
               </button>
+{!contextMenu.folder.isDefault && (
               <button
                 type="button"
                 style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent" }}
@@ -1335,6 +1398,7 @@ export function UnifiedInventoryTreePanel({
               >
                 {isZh ? "新建子文件夹" : "New Folder"}
               </button>
+              )}
             </>
           )}
           {contextMenu.item && (
@@ -1385,7 +1449,7 @@ export function UnifiedInventoryTreePanel({
                   {isZh ? "还原项目" : "Restore Item"}
                 </button>
               )}
-              {contextMenu.item.cloudItem && !contextMenu.item.cloudItem.isTrashed && cloudFolders.some((f) => f.folderKey === "trash") && (
+              {contextMenu.item.cloudItem && !contextMenu.item.cloudItem.isTrashed && !contextMenu.item.cloudItem.isDefault && cloudFolders.some((f) => f.folderKey === "trash") && (
                 <button
                   type="button"
                   style={{ ...FS_BTN, textAlign: "left", border: "none", background: "transparent", color: "#fca5a5" }}

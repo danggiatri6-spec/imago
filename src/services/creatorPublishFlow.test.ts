@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createCreatorDemoSession } from "./platformSession";
+import type { TrustedSessionUser } from "./platformSession";
+
+const creatorSession: TrustedSessionUser = {
+  userId: "creator-test-1",
+  handle: "@creator_test",
+  displayName: "Creator Test",
+  role: "creator",
+  friendIds: [],
+  authenticatedAtIso: "2026-12-10T00:00:00.000Z",
+};
 import { runCreatorPublishPreflight } from "./creatorPublishFlow";
 
 describe("Sprint 4 Frontend creatorPublishFlow", () => {
@@ -7,7 +16,7 @@ describe("Sprint 4 Frontend creatorPublishFlow", () => {
     const report = runCreatorPublishPreflight({
       title: "二次元海滨小镇",
       visibility: "public",
-      session: createCreatorDemoSession(),
+      session: creatorSession,
       drawCalls: 64,
       triangles: 78_000,
     });

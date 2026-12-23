@@ -39,10 +39,11 @@ import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
 import { AdminBillingPanel } from "./AdminBillingPanel";
+import { AdminAvatarAnimationPanel } from "./AdminAvatarAnimationPanel";
 import { InRealmLogo } from "../components/InRealmLogo";
 import { t } from "../i18n";
 
-type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
+type AdminTab = "sims" | "billing" | "pipeline" | "avatar-animations" | "accounts" | "backup";
 
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\/+$/, "");
 const API_CONFIGURED = API_BASE.length > 0;
@@ -137,7 +138,7 @@ function AdminConsoleInner() {
   const [simDesc, setSimDesc] = useState("");
   const [simSize, setSimSize] = useState<CustomSimSizeMeters>(512);
   const [simTerrain, setSimTerrain] = useState<TerrainPreset>("island");
-  const [simScenePreset, setSimScenePreset] = useState<CustomSimScenePreset>("ponlai");
+  const [simScenePreset, setSimScenePreset] = useState<CustomSimScenePreset>("default");
   const [simOceanEnabled, setSimOceanEnabled] = useState<boolean>(true);
   const [skyboxAnchorZ, setSkyboxAnchorZ] = useState<number>(500);
   const [simModelUrl, setSimModelUrl] = useState("");
@@ -721,6 +722,7 @@ function AdminConsoleInner() {
                   { id: "sims", label: `🗺️ Sim / Skybox 管理 (${customSims.length})` },
                   { id: "billing", label: "💰 空间与流量计费" },
                   { id: "pipeline", label: "🚀 渲染管线与高模资产 (GLB/KTX2)" },
+                  { id: "avatar-animations", label: "🕺 Avatar 默认动作" },
                   { id: "accounts", label: `👥 账号与权限 (${accounts.length})` },
                   { id: "backup", label: "💾 备份与跨文件同步" },
                 ] as const
@@ -854,7 +856,7 @@ function AdminConsoleInner() {
                           onClick={() => {
                             setSimKind("sim");
                             setSimOceanEnabled(true);
-                            if (simScenePreset.startsWith("skybox-")) setSimScenePreset("ponlai");
+                            if (simScenePreset.startsWith("skybox-")) setSimScenePreset("default");
                           }}
                         >
                           🏝️ 独立 Sim
@@ -879,7 +881,7 @@ function AdminConsoleInner() {
                       className="auth-input"
                       value={simTitle}
                       onChange={(e) => setSimTitle(e.target.value)}
-                      placeholder={simKind === "skybox" ? "Skybox 名称（例如：云端极光 Skybox）" : "Sim 名称（例如：蓬莱岛 Sim）"}
+                      placeholder={simKind === "skybox" ? "Skybox 名称" : "Sim 名称"}
                       aria-label="名称"
                     />
                     <input
@@ -1003,7 +1005,7 @@ function AdminConsoleInner() {
                           style={{ fontSize: 11 }}
                           onClick={() => setSimScenePreset("ponlai")}
                         >
-                          🌿 Ponlai 蓬莱
+                          🏝️ Ponlai 蓬莱海岛
                         </button>
                         <button
                           type="button"
@@ -1111,7 +1113,7 @@ function AdminConsoleInner() {
                                   color: "#7dd3fc",
                                 }}
                               >
-                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ponlai" ? " · 🌿 Ponlai 场景" : sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
+                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ponlai" ? " · 🏝️ Ponlai 蓬莱海岛" : sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
                               </span>
                             </div>
                             <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 3 }}>
@@ -1234,6 +1236,10 @@ function AdminConsoleInner() {
                 customSims={customSims}
                 onNotice={(msg) => setNotice(msg)}
               />
+            )}
+
+            {activeTab === "avatar-animations" && (
+              <AdminAvatarAnimationPanel onNotice={(msg) => setNotice(msg)} />
             )}
 
             {activeTab === "accounts" && (

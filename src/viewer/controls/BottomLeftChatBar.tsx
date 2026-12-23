@@ -1,7 +1,6 @@
 import { type AppLanguage, getCurrentAppLanguage } from "../../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createVoiceActivityGate, VOICE_AUDIO_CONSTRAINTS, type VoiceActivityGateHandle } from "../social/voiceActivityGate";
-import { buildBehaviorAwareAiReply, loadBehaviorProfile } from "../social/hybridBehaviorEngine";
 import {
   enqueueNonFriendLocalTicker,
   INITIAL_IM_THREADS,
@@ -24,98 +23,13 @@ export interface LocalPublicMessage {
   isVoice?: boolean;
 }
 
-const INITIAL_LOCAL_MESSAGES: LocalPublicMessage[] = [
-  {
-    id: "loc-1",
-    sender: "Alice",
-    isFriend: true,
-    isSelf: false,
-    text: "海边风好舒服，大家快来集合！",
-    time: "刚刚",
-  },
-  {
-    id: "loc-2",
-    sender: "路人旅人",
-    isFriend: false,
-    isSelf: false,
-    text: "请问附近哪里可以拍照？",
-    time: "1分钟前",
-  },
-  {
-    id: "loc-3",
-    sender: "David",
-    isFriend: true,
-    isSelf: false,
-    text: "我在山顶观景台这边～",
-    time: "2分钟前",
-  },
-];
-
-export interface AiFriendRole {
-  id: string;
-  name: string;
-  avatarInitial: string;
-  accentColor: string;
-  tagline: string;
-  bio: string;
-  greeting: string;
-}
-
-export const AI_FRIEND_ROLES: AiFriendRole[] = [
-  {
-    id: "ai-luna",
-    name: "小星 (Luna)",
-    avatarInitial: "星",
-    accentColor: "#a855f7",
-    tagline: "温柔陪伴 · 倾听日常与看海看星",
-    bio: "你的温柔陪伴型 AI 朋友，喜欢陪你在海边散步、看星星，随时倾听你的想法。",
-    greeting: "嗨！今天心情怎么样？想在海边吹吹风，还是聊聊最近的事？",
-  },
-  {
-    id: "ai-zero",
-    name: "阿哲 (Zero)",
-    avatarInitial: "哲",
-    accentColor: "#0ea5e9",
-    tagline: "赛博建筑师 · 空间搭建与地形创意",
-    bio: "你的赛博建筑师 AI 朋友，擅长地形改造、建筑摆放与光影构图灵感。",
-    greeting: "随时准备开工！想把这块地改造成海景露台还是霓虹广场？",
-  },
-  {
-    id: "ai-soda",
-    name: "苏打 (Soda)",
-    avatarInitial: "苏",
-    accentColor: "#f59e0b",
-    tagline: "活力探险家 · 音乐派对与拍照打卡",
-    bio: "你的活力探险家 AI 朋友，最爱音乐派对、寻找最佳拍照机位和搞笑接梗。",
-    greeting: "走呀！我刚发现一个超适合拍 Live 实况的绝佳角度！",
-  },
-  {
-    id: "ai-moby",
-    name: "墨白 (Moby)",
-    avatarInitial: "墨",
-    accentColor: "#10b981",
-    tagline: "冷静智囊 · 百科问答与创作灵感",
-    bio: "你的冷静智囊型 AI 朋友，擅长知识检索、方案梳理与创作策划。",
-    greeting: "有什么想探讨的灵感或问题，直接丢给我就好。",
-  },
-  {
-    id: "ai-momo",
-    name: "桃子 (Momo)",
-    avatarInitial: "桃",
-    accentColor: "#ec4899",
-    tagline: "治愈向导 · 熟悉世界角落与玩法",
-    bio: "你的治愈系世界向导 AI 朋友，熟悉每个地标、天气彩蛋与社交玩法。",
-    greeting: "欢迎回来～今天想试试哪个天气和时段搭配？",
-  },
-];
-
 export interface BottomLeftChatBarProps {
   tab: BottomChatMenuTab;
   hiddenWhileMoving?: boolean;
   onTabChange: (tab: BottomChatMenuTab) => void;
   voiceLive?: boolean;
   onVoiceLiveChange?: (live: boolean) => void;
-  onLocalChatEmit?: (text: string) => void;
+  onLocalChatEmit?: (text: string, autoExpressionsEnabled?: boolean) => void;
   onOpenChange: (hidesJoystick: boolean) => void;
   dismissNonce?: number;
   acceptedFriends?: Array<{ userId: string; displayName: string }>;
@@ -149,15 +63,9 @@ export function BottomLeftChatBar({
     return () => window.removeEventListener("imago-language-change", syncLang);
   }, []);
   const [localScope, setLocalScope] = useState<LocalChatScope>("everyone");
-  const [localMessages, setLocalMessages] = useState<LocalPublicMessage[]>(INITIAL_LOCAL_MESSAGES);
-  const [nonFriendTicker, setNonFriendTicker] = useState<NonFriendLocalTickerItem[]>(() => {
-    const now = Date.now();
-    return INITIAL_LOCAL_MESSAGES.reduce<NonFriendLocalTickerItem[]>(
-      (acc, m) => enqueueNonFriendLocalTicker(acc, m, now),
-      [],
-    );
-  });
-  const seenLocalMsgIdsRef = useRef<Set<string>>(new Set(INITIAL_LOCAL_MESSAGES.map((m) => m.id)));
+  const [localMessages, setLocalMessages] = useState<LocalPublicMessage[]>([]);
+  const [nonFriendTicker, setNonFriendTicker] = useState<NonFriendLocalTickerItem[]>([]);
+  const seenLocalMsgIdsRef = useRef<Set<string>>(new Set());
   const [imThreads, setImThreads] = useState<ImThread[]>(INITIAL_IM_THREADS);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
 
@@ -166,14 +74,56 @@ export function BottomLeftChatBar({
   const [imInputMode, setImInputMode] = useState<"text" | "voice-pack">("text");
   const [friendMicMenuOpen, setFriendMicMenuOpen] = useState(false);
   const [friendSearchQuery, setFriendSearchQuery] = useState("");
-  const [aiPickerOpen, setAiPickerOpen] = useState(false);
-  const [selectedAiFriendId, setSelectedAiFriendId] = useState<string>(() => {
-    if (typeof window === "undefined") return AI_FRIEND_ROLES[0]!.id;
-    return window.localStorage.getItem("world_selected_ai_friend_v1") || AI_FRIEND_ROLES[0]!.id;
-  });
   const [liveCallFriendName, setLiveCallFriendName] = useState<string | null>(null);
   const [liveCallSec, setLiveCallSec] = useState(0);
   const [draftText, setDraftText] = useState("");
+  const [autoChatExpressionsEnabled, setAutoChatExpressionsEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("imago.chat.autoExpressionsEnabled") !== "false";
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleAutoChatExpressions = () => {
+    setAutoChatExpressionsEnabled((enabled) => {
+      const next = !enabled;
+      try {
+        window.localStorage.setItem("imago.chat.autoExpressionsEnabled", String(next));
+      } catch {
+        // Keep the in-memory preference when storage is unavailable.
+      }
+      return next;
+    });
+  };
+
+  const autoChatExpressionsButton = (
+    <button
+      type="button"
+      onClick={toggleAutoChatExpressions}
+      aria-label={L("聊天自动表情和动作", "Automatic chat expressions and animations")}
+      aria-pressed={autoChatExpressionsEnabled}
+      title={autoChatExpressionsEnabled
+        ? L("自动表情和动作：开启", "Automatic expressions and animations: on")
+        : L("自动表情和动作：关闭", "Automatic expressions and animations: off")}
+      style={{
+        flex: "0 0 34px",
+        width: 34,
+        height: 34,
+        borderRadius: 8,
+        border: autoChatExpressionsEnabled
+          ? "1px solid rgba(56,189,248,0.75)"
+          : "1px solid rgba(148,163,184,0.3)",
+        background: autoChatExpressionsEnabled ? "rgba(14,165,233,0.22)" : "rgba(30,41,59,0.9)",
+        color: autoChatExpressionsEnabled ? "#7dd3fc" : "#94a3b8",
+        fontSize: 19,
+        lineHeight: 1,
+        cursor: "pointer",
+      }}
+    >
+      ☺
+    </button>
+  );
   const [drawerHeightPx, setDrawerHeightPx] = useState<number | null>(null);
   const [drawerWidthPx, setDrawerWidthPx] = useState<number | null>(null);
   const pullStartYRef = useRef<number | null>(null);
@@ -329,19 +279,10 @@ export function BottomLeftChatBar({
             title: friend.displayName,
             avatarInitial: friend.displayName.trim().slice(0, 1).toUpperCase() || "F",
             isGroup: false,
-            online: true,
-            lastTime: "刚刚",
+            online: false,
+            lastTime: "",
             unreadCount: 0,
-            messages: [
-              {
-                id: `welcome-${friend.userId}`,
-                sender: friend.displayName,
-                isSelf: false,
-                text: "已同意你的好友申请，现在可以开始聊天啦！",
-                time: "刚刚",
-                attachmentType: "text",
-              },
-            ],
+            messages: [],
           });
         }
       }
@@ -372,57 +313,16 @@ export function BottomLeftChatBar({
       time: "刚刚",
     };
     setLocalMessages((prev) => [...prev.slice(-24), msg]);
-    onLocalChatEmit?.(text);
+    onLocalChatEmit?.(text, autoChatExpressionsEnabled);
+    window.dispatchEvent(new CustomEvent("imago:chat-message-sent", {
+      detail: { text, autoExpressionsEnabled: autoChatExpressionsEnabled },
+    }));
     setDraftText("");
   };
 
   const sendImText = () => {
-    const text = draftText.trim();
-    if (!text || !activeThread) return;
-    const msg: ImMessageItem = {
-      id: `im-${Date.now()}`,
-      sender: "我",
-      isSelf: true,
-      text,
-      time: "刚刚",
-      attachmentType: "text",
-    };
-    setImThreads((prev) =>
-      prev.map((t) =>
-        t.id === activeThread.id
-          ? { ...t, unreadCount: 0, lastTime: "刚刚", messages: [...t.messages, msg] }
-          : t,
-      ),
-    );
-    if (activeThread.id.startsWith("ai-")) {
-      const targetId = activeThread.id;
-      const targetTitle = activeThread.title;
-      window.setTimeout(() => {
-        const aiReply = buildBehaviorAwareAiReply(targetTitle, text, loadBehaviorProfile());
-        setImThreads((prev) =>
-          prev.map((t) =>
-            t.id === targetId
-              ? {
-                  ...t,
-                  lastTime: "刚刚",
-                  messages: [
-                    ...t.messages,
-                    {
-                      id: `ai-reply-${Date.now()}`,
-                      sender: targetTitle,
-                      isSelf: false,
-                      text: aiReply,
-                      time: "刚刚",
-                      attachmentType: "text",
-                    },
-                  ],
-                }
-              : t,
-          ),
-        );
-      }, 450);
-    }
-    setDraftText("");
+    if (!draftText.trim() || !activeThread) return;
+    setMicError("私信服务尚未接入，消息未发送。");
   };
 
   const startVoicePackRecording = async () => {
@@ -486,7 +386,7 @@ export function BottomLeftChatBar({
         mediaRecorderRef.current = mr;
       }
     } catch {
-      // Allow simulated/demo voice packet even when mic is blocked
+      // Voice packets require a real microphone recording; never synthesize a placeholder message.
     }
   };
 
@@ -497,85 +397,21 @@ export function BottomLeftChatBar({
       window.clearInterval(recordTimerRef.current);
       recordTimerRef.current = null;
     }
-    try {
-      speechRecRef.current?.stop();
-    } catch {
-      // ignore
-    }
+    try { speechRecRef.current?.stop(); } catch { /* ignore */ }
     speechRecRef.current = null;
-
-    const dur = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
-    const mr = mediaRecorderRef.current;
+    const recorder = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
-
-    const pushVoiceMessage = (audioUrl?: string) => {
-      if (!activeThread) return;
-      const transcript =
-        speechTranscriptRef.current || `（语音消息 ${dur} 秒，已支持转文字）`;
-      const msg: ImMessageItem = {
-        id: `im-v-${Date.now()}`,
-        sender: "我",
-        isSelf: true,
-        text: `语音消息 0:${String(dur).padStart(2, "0")}`,
-        time: "刚刚",
-        attachmentType: "voice",
-        durationSec: dur,
-        audioUrl,
-        transcript,
-        transcribed: false,
-      };
-      setImThreads((prev) =>
-        prev.map((t) =>
-          t.id === activeThread.id
-            ? { ...t, unreadCount: 0, lastTime: "刚刚", messages: [...t.messages, msg] }
-            : t,
-        ),
-      );
-    };
-
-    if (mr && mr.state !== "inactive") {
-      mr.addEventListener(
-        "stop",
-        () => {
-          const blob = new Blob(recordedChunksRef.current, { type: mr.mimeType || "audio/webm" });
-          const url = blob.size > 0 ? URL.createObjectURL(blob) : undefined;
-          pushVoiceMessage(url);
-        },
-        { once: true },
-      );
-      mr.stop();
-    } else {
-      pushVoiceMessage(undefined);
-    }
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    recordedChunksRef.current = [];
+    setMicError("私信服务尚未接入，录音未发送。");
   };
-
   const playVoicePacket = (msg: ImMessageItem) => {
     if (msg.audioUrl) {
       const audio = new Audio(msg.audioUrl);
       void audio.play().catch(() => {});
       return;
     }
-    // Gentle notification tone for sample/demo voice packets
-    try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.14);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.26);
-        window.setTimeout(() => void ctx.close().catch(() => {}), 320);
-      }
-    } catch {
-      // ignore
-    }
+    // No synthetic audio is played for messages without an audio attachment.
   };
 
   const toggleVoiceTranscribe = (threadId: string, msgId: string) => {
@@ -918,6 +754,7 @@ export function BottomLeftChatBar({
                         fontSize: 12,
                       }}
                     />
+                    {autoChatExpressionsButton}
                     <button
                       type="button"
                       onClick={sendLocalText}
@@ -978,44 +815,10 @@ export function BottomLeftChatBar({
 
           {/* 2. Friends or Groups List */}
           {(tab === "friends" || tab === "groups") && !activeThread && (() => {
-            const activeAiRole = AI_FRIEND_ROLES.find((r) => r.id === selectedAiFriendId) ?? AI_FRIEND_ROLES[0]!;
             const q = friendSearchQuery.trim().toLowerCase();
             const filteredFriends = q
               ? friendsList.filter((t) => t.title.toLowerCase().includes(q))
               : friendsList;
-            const filteredAiRoles = q
-              ? AI_FRIEND_ROLES.filter((r) => r.name.toLowerCase().includes(q) || r.tagline.toLowerCase().includes(q))
-              : [];
-
-            const openAiChatThread = (role: AiFriendRole) => {
-              setImThreads((prev) => {
-                if (prev.some((t) => t.id === role.id)) return prev;
-                return [
-                  {
-                    id: role.id,
-                    title: role.name,
-                    avatarInitial: role.avatarInitial,
-                    isGroup: false,
-                    online: true,
-                    unreadCount: 0,
-                    lastTime: "刚刚",
-                    messages: [
-                      {
-                        id: `${role.id}-hello`,
-                        sender: role.name,
-                        isSelf: false,
-                        text: role.greeting,
-                        time: "刚刚",
-                        attachmentType: "text",
-                      },
-                    ],
-                  },
-                  ...prev,
-                ];
-              });
-              setActiveThreadId(role.id);
-            };
-
             return (
               <div style={{ flex: drawerHeightPx ? 1 : "0 1 auto", minHeight: 90, maxHeight: drawerHeightPx ? "none" : 230, display: "flex", flexDirection: "column", gap: 6, overflowY: "auto" }}>
                 {tab === "friends" && (
@@ -1060,288 +863,11 @@ export function BottomLeftChatBar({
                       )}
                     </div>
 
-                    {/* 你的 AI 朋友选择 */}
-                    <div
-                      style={{
-                        borderRadius: 10,
-                        border: "1px solid rgba(168,85,247,0.45)",
-                        background: "rgba(88,28,135,0.22)",
-                        padding: "7px 9px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 6,
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenPeerProfile
-                              ? onOpenPeerProfile({
-                                  userId: activeAiRole.id,
-                                  displayName: activeAiRole.name,
-                                  bio: activeAiRole.bio,
-                                  accentColor: activeAiRole.accentColor,
-                                  isAi: true,
-                                })
-                              : openAiChatThread(activeAiRole)
-                          }
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                            border: "none",
-                            background: "transparent",
-                            color: "#f8fafc",
-                            padding: 0,
-                            cursor: "pointer",
-                            textAlign: "left",
-                            minWidth: 0,
-                            flex: 1,
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: 999,
-                              background: activeAiRole.accentColor,
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontWeight: 700,
-                              fontSize: 12,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {activeAiRole.avatarInitial}
-                          </span>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: 12, color: "#e9d5ff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                              🤖 你的 AI 朋友：{activeAiRole.name}
-                            </div>
-                            <div style={{ fontSize: 10, color: "#c4b5fd", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                              {activeAiRole.tagline}
-                            </div>
-                          </div>
-                        </button>
-                        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            onClick={() => openAiChatThread(activeAiRole)}
-                            title="与 AI 朋友对话"
-                            style={{
-                              border: "1px solid rgba(192,132,252,0.45)",
-                              borderRadius: 8,
-                              background: "rgba(168,85,247,0.28)",
-                              color: "#f3e8ff",
-                              padding: "3px 7px",
-                              fontSize: 11,
-                              cursor: "pointer",
-                            }}
-                          >
-                            💬
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAiPickerOpen((v) => !v)}
-                            aria-expanded={aiPickerOpen}
-                            style={{
-                              border: "1px solid rgba(192,132,252,0.5)",
-                              borderRadius: 8,
-                              background: aiPickerOpen ? "rgba(168,85,247,0.45)" : "rgba(30,41,59,0.85)",
-                              color: "#f3e8ff",
-                              padding: "3px 8px",
-                              fontSize: 11,
-                              fontWeight: 600,
-                              cursor: "pointer",
-                            }}
-                          >
-                            {aiPickerOpen ? "收起" : "切换角色"}
-                          </button>
-                        </div>
-                      </div>
-
-                      {aiPickerOpen && (
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 5, paddingTop: 4, borderTop: "1px dashed rgba(192,132,252,0.3)" }}>
-                          {AI_FRIEND_ROLES.map((role) => {
-                            const selected = role.id === activeAiRole.id;
-                            return (
-                              <div
-                                key={role.id}
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  gap: 6,
-                                  padding: "5px 7px",
-                                  borderRadius: 8,
-                                  background: selected ? "rgba(168,85,247,0.32)" : "rgba(15,23,42,0.75)",
-                                  border: selected ? "1px solid #c084fc" : "1px solid rgba(148,163,184,0.2)",
-                                }}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedAiFriendId(role.id);
-                                    if (typeof window !== "undefined") {
-                                      window.localStorage.setItem("world_selected_ai_friend_v1", role.id);
-                                    }
-                                    setAiPickerOpen(false);
-                                  }}
-                                  style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 7,
-                                    border: "none",
-                                    background: "transparent",
-                                    color: "#f8fafc",
-                                    padding: 0,
-                                    cursor: "pointer",
-                                    textAlign: "left",
-                                    flex: 1,
-                                    minWidth: 0,
-                                  }}
-                                >
-                                  <span
-                                    style={{
-                                      width: 22,
-                                      height: 22,
-                                      borderRadius: 999,
-                                      background: role.accentColor,
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      fontSize: 11,
-                                      fontWeight: 700,
-                                      flexShrink: 0,
-                                    }}
-                                  >
-                                    {role.avatarInitial}
-                                  </span>
-                                  <div style={{ minWidth: 0 }}>
-                                    <div style={{ fontSize: 11, fontWeight: 700 }}>
-                                      {role.name} {selected ? "✓" : ""}
-                                    </div>
-                                    <div style={{ fontSize: 10, color: "#cbd5e1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                      {role.tagline}
-                                    </div>
-                                  </div>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onOpenPeerProfile?.({
-                                      userId: role.id,
-                                      displayName: role.name,
-                                      bio: role.bio,
-                                      accentColor: role.accentColor,
-                                      isAi: true,
-                                    })
-                                  }
-                                  title="查看档案"
-                                  style={{
-                                    border: "1px solid rgba(148,163,184,0.3)",
-                                    borderRadius: 6,
-                                    background: "rgba(30,41,59,0.8)",
-                                    color: "#e2e8f0",
-                                    padding: "2px 6px",
-                                    fontSize: 10,
-                                    cursor: "pointer",
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  档案
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
+                    
                   </>
                 )}
 
-                {tab === "friends" && filteredAiRoles.map((role) => (
-                  <div
-                    key={`search-${role.id}`}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      background: "rgba(88,28,135,0.22)",
-                      border: "1px solid rgba(192,132,252,0.35)",
-                      borderRadius: 10,
-                      padding: "6px 10px",
-                      color: "#f8fafc",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenPeerProfile
-                          ? onOpenPeerProfile({
-                              userId: role.id,
-                              displayName: role.name,
-                              bio: role.bio,
-                              accentColor: role.accentColor,
-                              isAi: true,
-                            })
-                          : openAiChatThread(role)
-                      }
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        border: "none",
-                        background: "transparent",
-                        color: "inherit",
-                        padding: 0,
-                        cursor: "pointer",
-                        textAlign: "left",
-                        flex: 1,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: 999,
-                          background: role.accentColor,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontWeight: 700,
-                          fontSize: 12,
-                        }}
-                      >
-                        {role.avatarInitial}
-                      </span>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: 12 }}>{role.name} · AI 朋友</div>
-                        <div style={{ fontSize: 10, color: "#c4b5fd" }}>{role.tagline}</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openAiChatThread(role)}
-                      title="发送消息"
-                      style={{
-                        border: "1px solid rgba(192,132,252,0.4)",
-                        borderRadius: 8,
-                        background: "rgba(168,85,247,0.24)",
-                        color: "#f3e8ff",
-                        padding: "3px 7px",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
-                    >
-                      💬
-                    </button>
-                  </div>
-                ))}
-
-                {(tab === "friends" ? filteredFriends : groupsList).map((thread) => (
+                                {(tab === "friends" ? filteredFriends : groupsList).map((thread) => (
                   <div
                     key={thread.id}
                     style={{
@@ -1454,7 +980,7 @@ export function BottomLeftChatBar({
                   </div>
                 ))}
 
-                {tab === "friends" && q && filteredFriends.length === 0 && filteredAiRoles.length === 0 && (
+                {tab === "friends" && q && filteredFriends.length === 0 && (
                   <div style={{ fontSize: 11, color: "#94a3b8", textAlign: "center", padding: "10px 0" }}>
                     未找到匹配“{friendSearchQuery.trim()}”的人
                   </div>
@@ -1611,6 +1137,7 @@ export function BottomLeftChatBar({
                         fontSize: 12,
                       }}
                     />
+                    {autoChatExpressionsButton}
                     <button
                       type="button"
                       onClick={sendImText}

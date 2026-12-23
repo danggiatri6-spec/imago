@@ -1,5 +1,5 @@
 import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_DEMO_SCENE, DEMO_WORLDS } from "./features/discovery/demoCatalogue";
+import { EMPTY_WORLD_SCENE } from "./features/discovery/emptyWorldManifest";
 import { filterWorlds, WORLD_CATEGORIES } from "./features/discovery/filterWorlds";
 import {
   type AuthSessionUser,
@@ -37,7 +37,6 @@ import {
 import { CreateSceneModal } from "./components/CreateSceneModal";
 import { TerrainStudioModal } from "./viewer/terrain/TerrainStudioModal";
 import { InRealmLogo } from "./components/InRealmLogo";
-import { SlSellersSection } from "./features/sellers/SlSellersSection";
 import { resolveExhibitAssetUrls } from "./api/r2Upload";
 import type { ExhibitCategory } from "./converter/folderReader";
 
@@ -113,12 +112,6 @@ class ImmersiveFallbackBoundary extends Component<
   }
 }
 
-const DEMO_CREATORS: CreatorPublicSummary[] = [
-  { id: "demo-studio-north", displayName: "Studio North", handle: "studionorth", bio: "Spatial design & architectural Web3D" },
-  { id: "demo-forma-lab", displayName: "Forma Lab", handle: "formalab", bio: "3D interactive experiences" },
-  { id: "demo-mira-works", displayName: "Mira Works", handle: "miraworks", bio: "Digital art & procedural galleries" },
-];
-
 const apiEnabled = isApiConfigured();
 
 const WORLD_CACHE_KEY = "inrealm_public_worlds_cache_v1";
@@ -132,7 +125,7 @@ function readCachedWorlds(): WorldSummary[] {
     const parsed = JSON.parse(raw) as { savedAt?: number; data?: WorldSummary[] };
     if (!parsed || !Array.isArray(parsed.data)) return [];
     if (typeof parsed.savedAt === "number" && Date.now() - parsed.savedAt > WORLD_CACHE_MAX_AGE_MS) return [];
-    return parsed.data;
+    return parsed.data.filter((world) => !world.id.startsWith("demo-") && !world.creatorId.startsWith("demo-"));
   } catch {
     return [];
   }
@@ -223,7 +216,7 @@ export default function App() {
   const t = useCallback((value: string) => translate(language, value), [language]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
-  const [spaces, setSpaces] = useState<WorldSummary[]>(apiEnabled ? [] : DEMO_WORLDS);
+  const [spaces, setSpaces] = useState<WorldSummary[]>([]);
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => {
     purgeExpiredTrialScenes();
     return loadCustomSims();
@@ -251,7 +244,7 @@ export default function App() {
   });
   const [myScenesOnly, setMyScenesOnly] = useState(false);
   const [editingTerrainSim, setEditingTerrainSim] = useState<CustomSimRecord | null>(null);
-  const [creators, setCreators] = useState<CreatorPublicSummary[]>(apiEnabled ? [] : DEMO_CREATORS);
+  const [creators, setCreators] = useState<CreatorPublicSummary[]>([]);
   const [selectedCreator, setSelectedCreator] = useState<CreatorPublicSummary | null>(null);
   const [creatorLoading, setCreatorLoading] = useState(false);
   const [enterCreatorMode, setEnterCreatorMode] = useState(false);
@@ -266,10 +259,10 @@ export default function App() {
     setCapturedThumbs((prev) => ({ ...prev, [worldId]: dataUrl }));
   }, []);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [apiState, setApiState] = useState<"demo" | "loading" | "connected" | "error">(
-    apiEnabled ? "loading" : "demo",
+  const [apiState, setApiState] = useState<"loading" | "connected" | "error">(
+    apiEnabled ? "loading" : "error",
   );
-  const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
+  const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(apiEnabled ? null : "VITE_API_BASE_URL 未配置，无法加载真实世界数据。");
   const [usingCachedWorlds, setUsingCachedWorlds] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [thumbLoadedIds, setThumbLoadedIds] = useState<Record<string, boolean>>({});
@@ -341,11 +334,11 @@ export default function App() {
       try {
         const [worldsResult, creatorsResult] = await Promise.all([
           fetchPublicWorlds({ limit: 12 }, { signal, timeoutMs: 6000 }),
-          fetchPublicCreators({ signal, timeoutMs: 6000 }).catch(() => DEMO_CREATORS),
+          fetchPublicCreators({ signal, timeoutMs: 6000 }).catch(() => []),
         ]);
         setSpaces(worldsResult.data);
         setNextCursor(worldsResult.nextCursor);
-        setCreators(creatorsResult.length > 0 ? creatorsResult : DEMO_CREATORS);
+        setCreators(creatorsResult);
         setUsingCachedWorlds(false);
         setApiState("connected");
         writeCachedWorlds(worldsResult.data);
@@ -387,7 +380,7 @@ export default function App() {
 
   const handleOpenCreator = async (creator: CreatorPublicSummary) => {
     setSelectedCreator(creator);
-    if (!apiEnabled || creator.id.startsWith("demo-")) return;
+    if (!apiEnabled) return;
     setCreatorLoading(true);
     try {
       const fresh = await fetchPublicCreator(creator.id);
@@ -524,13 +517,15 @@ export default function App() {
       return;
     }
 
-    if (!apiEnabled || selectedSpace.isDemo || selectedSpace.id.startsWith("demo-") || selectedSpace.id.startsWith("sim-")) {
-      const customMatch = customSims.find((item) => item.id === selectedSpace.id);
-      const demo = customMatch
-        ? customSimToWorldDetail(customMatch)
-        : (DEMO_WORLDS.find((item) => item.id === selectedSpace.id) ?? null);
-      setWorldDetail(demo);
-      setDetailState("idle");
+    const customMatch = customSims.find((item) => item.id === selectedSpace.id);
+    if (customMatch) {
+      setWorldDetail(customSimToWorldDetail(customMatch));
+      setDetailState("loaded");
+      return;
+    }
+    if (!apiEnabled) {
+      setWorldDetail(null);
+      setDetailState("error");
       return;
     }
 
@@ -637,7 +632,7 @@ export default function App() {
       initialRouteResolvedRef.current = true;
       return;
     }
-    const candidates = [...allSpaces, ...DEMO_WORLDS];
+    const candidates = allSpaces;
     const matched = candidates.find(
       (space) =>
         slugifySpaceName(space.title, space.id).toLowerCase() === targetSlug ||
@@ -690,7 +685,7 @@ export default function App() {
         setSelectedSpace(null);
         return;
       }
-      const candidates = [...allSpaces, ...DEMO_WORLDS];
+      const candidates = allSpaces;
       const matched = candidates.find(
         (space) =>
           slugifySpaceName(space.title, space.id).toLowerCase() === slug ||
@@ -718,10 +713,8 @@ export default function App() {
     return spaces.filter((space) => space.creatorId === selectedCreator.id);
   }, [selectedCreator, spaces]);
 
-  const activeManifest = worldDetail?.sceneManifest ?? DEFAULT_DEMO_SCENE;
-  const activeIsDemo = Boolean(
-    selectedSpace?.isDemo || selectedSpace?.id.startsWith("demo-") || !worldDetail?.sceneManifest,
-  );
+  const activeManifest = worldDetail?.sceneManifest ?? EMPTY_WORLD_SCENE;
+  const activeIsDemo = false;
 
   const immersiveActive = Boolean(enteredPreview && selectedSpace);
   const offlineCatalogue = usingCachedWorlds || (apiState === "error" && allSpaces.length > 0);
@@ -800,11 +793,9 @@ export default function App() {
           <button
             type="button"
             className="primary ir-hero-cta"
+            disabled={allSpaces.length === 0}
             onClick={() => {
-              const target =
-                allSpaces.find((w) => w.id === "demo-anna-island") ??
-                allSpaces[0] ??
-                DEMO_WORLDS[0];
+              const target = allSpaces[0];
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(false);
@@ -814,23 +805,23 @@ export default function App() {
           >
             {t("立即逛 3D 展厅 · 免安装 →")}
           </button>
-          <a className="filter ir-hero-secondary" href="#sellers">
-            {t("查看 Second Life 卖家展厅")}
+          <a className="filter ir-hero-secondary" href="#creators">
+            {t("查看创作者目录")}
           </a>
         </div>
         <div className="ir-hero-metrics" aria-label={t("平台概览数据")}>
           <div className={offlineCatalogue ? "ir-metric-card is-offline" : "ir-metric-card"}>
-            <span className="ir-metric-value">1,280+</span>
+            <span className="ir-metric-value">—</span>
             <span className="ir-metric-label">{t("活跃探索者")}</span>
             {offlineCatalogue && <span className="ir-metric-offline">{t("离线缓存")}</span>}
           </div>
           <div className={offlineCatalogue ? "ir-metric-card is-offline" : "ir-metric-card"}>
-            <span className="ir-metric-value">{Math.max(allSpaces.length, DEMO_WORLDS.length)}</span>
+            <span className="ir-metric-value">{allSpaces.length}</span>
             <span className="ir-metric-label">{t("可直达 3D 世界")}</span>
             {offlineCatalogue && <span className="ir-metric-offline">{t("离线缓存")}</span>}
           </div>
           <div className={offlineCatalogue ? "ir-metric-card is-offline" : "ir-metric-card"}>
-            <span className="ir-metric-value">4s</span>
+            <span className="ir-metric-value">—</span>
             <span className="ir-metric-label">{t("平均进入耗时")}</span>
             {offlineCatalogue && <span className="ir-metric-offline">{t("离线缓存")}</span>}
           </div>
@@ -1143,40 +1134,12 @@ export default function App() {
                 </p>
               )}
               {detailState === "loaded" && <p role="status">{t("World details loaded from WORLD API.")}</p>}
-              {activeIsDemo && (
-                <p className="muted">
-                  {t("This is a local preview scene. Configure VITE_API_BASE_URL to connect live worlds.")}
-                </p>
-              )}
             </div>
           </div>
         </section>
       )}
 
-      <SlSellersSection
-        onEnterShowroom={(worldId) => {
-          const target =
-            allSpaces.find((w) => w.id === worldId) ??
-            DEMO_WORLDS.find((w) => w.id === worldId) ??
-            DEMO_WORLDS[0];
-          if (target) {
-            setSelectedSpace(target);
-            setEnterCreatorMode(false);
-            setEnteredPreview(true);
-          }
-        }}
-        onTryCreatorSandbox={(worldId) => runCreatorAction(() => {
-          const target =
-            allSpaces.find((w) => w.id === worldId) ??
-            DEMO_WORLDS.find((w) => w.id === worldId) ??
-            DEMO_WORLDS[0];
-          if (target) {
-            setSelectedSpace(target);
-            setEnterCreatorMode(true);
-            setEnteredPreview(true);
-          }
-        })}
-      />
+
 
       <section className="creator-section" id="creators">
         <div className="section-heading">
@@ -1185,7 +1148,7 @@ export default function App() {
             <h2>{t("Meet the creators")}</h2>
           </div>
           <span className="muted">
-            {apiState === "connected" ? t("Live creator directory") : t("Featured studio partners")}
+            {apiState === "connected" ? t("Live creator directory") : t("Creator directory unavailable until live data is connected")}
           </span>
         </div>
         <div className="creator-grid">
@@ -1223,11 +1186,7 @@ export default function App() {
             type="button"
             className="primary"
             onClick={() => runCreatorAction(() => {
-              const target =
-                spaces.find((w) => w.id === "demo-sandbox-1024") ??
-                selectedSpace ??
-                spaces[0] ??
-                DEMO_WORLDS[0];
+              const target = selectedSpace ?? spaces[0] ?? allSpaces[0];
               if (target) {
                 setSelectedSpace(target);
                 setEnterCreatorMode(true);
@@ -1407,11 +1366,7 @@ export default function App() {
               initialSpaceTier={
                 activeCustomSim
                   ? activeCustomSim.spaceTier
-                  : selectedSpace.id === "demo-anna-island"
-                    ? "anna"
-                    : selectedSpace.id === "demo-sandbox-1024"
-                      ? "sandbox"
-                      : undefined
+: undefined
               }
               initialTerrainPreset={activeCustomSim?.terrainPreset}
               scenePreset={activeCustomSim?.scenePreset}

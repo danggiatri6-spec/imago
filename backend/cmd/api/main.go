@@ -71,16 +71,19 @@ func main() {
 	projectHandler := &projects.Handler{DB: db}
 	projectHandler.RegisterRoutes(mux, authService.Require)
 	shapeHandler := shapes.NewHandler(db)
+	shapeHandler.SuperAdminEmails = splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "")
 	shapeHandler.RegisterRoutes(mux, authService.Require)
 	skinHandler := skins.NewHandler(db)
+	skinHandler.SuperAdminEmails = splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "")
 	skinHandler.RegisterRoutes(mux, authService.Require)
 	spaceHandler, err := spaces.NewHandler(db)
 	if err != nil { log.Fatalf("billing configuration: %v", err) }
 	spaceHandler.RegisterRoutes(mux, authService.Require)
-	inventoryHandler := &inventory.Handler{DB: db}
+	inventoryHandler := &inventory.Handler{DB: db, SuperAdminEmails: splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "")}
 	inventoryHandler.RegisterRoutes(mux, authService.Require)
 	inventoryHandler.RegisterUnifiedRoutes(mux, authService.Require)
 	inventoryHandler.RegisterUnifiedItemRoutes(mux, authService.Require)
+    inventoryHandler.RegisterBinaryAssetRoutes(mux, authService.Require)
 	regionHandler := &regions.Handler{DB: db}
 	regionHandler.RegisterRoutes(mux, authService.Require)
 	landHandler := &land.Handler{DB: db}

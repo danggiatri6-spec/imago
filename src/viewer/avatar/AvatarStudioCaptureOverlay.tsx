@@ -5,7 +5,7 @@ import type { MirrorQualityMode } from "../social/InteractiveMirror";
 import type { StudioLightingSettings } from "../social/CameraCapturePanel";
 import type { AvatarStyleConfig } from "./avatarStyleConverter";
 import type { CustomMakeHumanSkin } from "./customMakehumanSkinStore";
-import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./freeAvatarCatalogue";
+import type { AvatarAccessoryId, OutfitThemeId, AvatarNativeWearableMesh } from "./freeAvatarCatalogue";
 import { listSkinTextures, saveSkinTexture, type SkinTextureAsset } from "./skinTextureGalleryStore";
 import { MAKEHUMAN_UV_STANDARD } from "./makehumanCatalogue";
 import { SL_INTERNAL_ANIMATIONS } from "./core/slInternalAnimations";
@@ -31,7 +31,7 @@ export interface AvatarStudioCaptureOverlayProps {
   onToggleBaseOutfit: () => void;
   equippedAccessories: AvatarAccessoryId[];
   onToggleAccessory: (id: AvatarAccessoryId) => void;
-  nativeWearables: VrmNativeWearableMesh[];
+  nativeWearables: AvatarNativeWearableMesh[];
   hiddenVrmMeshIds: string[];
   onToggleNativeWearable: (id: string) => void;
   onUnequipAll: () => void;

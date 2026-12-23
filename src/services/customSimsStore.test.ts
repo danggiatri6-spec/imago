@@ -4,6 +4,7 @@ import {
   createCustomSim,
   deleteCustomSim,
   loadCustomSims,
+  CUSTOM_SIMS_STORAGE_KEY,
 } from "./customSimsStore";
 import {
   exportAccountAndWorldBackupJson,
@@ -40,15 +41,16 @@ describe("customSimsStore", () => {
     });
   });
 
-  it("seeds the ponlai Sim by default and creates additional independent Sims without overwriting", () => {
+  it("keeps Ponlai as the only built-in scene and creates independent user-owned Sims", () => {
     const initial = loadCustomSims();
-    expect(initial.some((s) => s.id === "sim-ponlai" && s.title === "ponlai" && s.scenePreset === "ponlai")).toBe(true);
+    expect(initial.map((sim) => sim.id)).toEqual(["sim-ponlai"]);
+    expect(initial[0]?.scenePreset).toBe("ponlai");
 
     const sim1 = createCustomSim({
-      title: "蓬莱二号 Sim",
+      title: "测试海岛 Sim",
       sizeMeters: 512,
       terrainPreset: "island",
-      scenePreset: "ponlai",
+      scenePreset: "default",
       createdByUserId: "admin-1",
       createdByName: "RootAdmin",
     });
@@ -65,14 +67,26 @@ describe("customSimsStore", () => {
     expect(sim2.spaceTier).toBe("sandbox");
 
     const all = loadCustomSims();
-    expect(all.map((s) => s.title)).toContain("ponlai");
-    expect(all.map((s) => s.title)).toContain("蓬莱二号 Sim");
+    expect(all.map((s) => s.title)).toContain("测试海岛 Sim");
     expect(all.map((s) => s.title)).toContain("翡翠沙盒 Sim");
 
     const remaining = deleteCustomSim(sim1.id);
     expect(remaining.some((s) => s.id === sim1.id)).toBe(false);
     expect(remaining.some((s) => s.id === sim2.id)).toBe(true);
-    expect(remaining.some((s) => s.id === "sim-ponlai")).toBe(true);
+    expect(remaining.map((sim) => sim.id)).toEqual(["sim-ponlai", sim2.id]);
+  });
+
+  it("restores Ponlai and removes other retired bundled sample scenes", () => {
+    store.set(CUSTOM_SIMS_STORAGE_KEY, JSON.stringify([
+      { id: "sim-ultrawater", title: "Old water sample" },
+      { id: "sim-user-1", title: "My island", scenePreset: "default" },
+    ]));
+
+    const loaded = loadCustomSims();
+    expect(loaded.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-user-1"]);
+    expect(loaded.find((sim) => sim.id === "sim-ponlai")?.scenePreset).toBe("ponlai");
+    const persisted = JSON.parse(store.get(CUSTOM_SIMS_STORAGE_KEY) ?? "[]") as Array<{ id: string; scenePreset?: string }>;
+    expect(persisted.map((sim) => sim.id)).toEqual(["sim-ponlai", "sim-user-1"]);
   });
 
   it("supports admin role registration and preserves custom Sims in backup export/import", async () => {
@@ -99,6 +113,6 @@ describe("customSimsStore", () => {
     expect(restored.ok).toBe(true);
     const titles = loadCustomSims().map((s) => s.title);
     expect(titles).toContain("管理员专属岛");
-    expect(titles).toContain("ponlai");
+    expect(titles).toContain("Ponlai 蓬莱海岛");
   });
 });

@@ -55,7 +55,7 @@ import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
 import { createCustomMakeHumanSkinEntry, exportCustomMakeHumanSkin, hydrateCustomMakeHumanSkinUrls, importCustomMakeHumanSkinPackage, saveCustomMakeHumanSkin, type CustomMakeHumanSkin } from "./avatar/customMakehumanSkinStore";
-import { getDefaultVrmAvatarUrl } from "./avatar/freeAvatarCatalogue";
+import { getDefaultBaseAvatarUrl } from "./avatar/freeAvatarCatalogue";
 import {
   BUILTIN_EXPRESSION_PACKS,
   createEmptyVrmLiveFaceState,
@@ -136,9 +136,9 @@ import {
   type VrmMetaSummary,
   type WorldSceneManifest,
 } from "../types";
-import { DEFAULT_DEMO_SCENE } from "../features/discovery/demoCatalogue";
+import { EMPTY_WORLD_SCENE } from "../features/discovery/emptyWorldManifest";
 import { GltfModel } from "./assets/GltfModel";
-import type { AvatarAccessoryId, OutfitThemeId, VrmNativeWearableMesh } from "./avatar/freeAvatarCatalogue";
+import type { AvatarAccessoryId, OutfitThemeId, AvatarNativeWearableMesh } from "./avatar/freeAvatarCatalogue";
 import { CameraControlsPanel } from "./camera/CameraControlsPanel";
 import {
   type FollowPreset,
@@ -166,7 +166,7 @@ import { WATER_MODE_PRESETS } from "./environment/waterConfig";
 import { WaterSurface } from "./environment/WaterSurface";
 import { WorldFilterPostProcess } from "./environment/WorldFilterPostProcess";
 import type { CustomFilterPreset, WorldShaderFilterParams } from "./environment/customFilterPresets";
-import { applyBehaviorEvent, loadBehaviorProfile, saveBehaviorProfile, SpatialHeatmapEngine, type BehaviorEvent, type UserBehaviorProfile } from "./social/hybridBehaviorEngine";
+import { applyBehaviorEvent, loadBehaviorProfile, saveBehaviorProfile, SpatialHeatmapEngine, type BehaviorEvent, type UserBehaviorProfile } from "./social/playerBehaviorTracking";
 import { SceneObject } from "./interaction/SceneObjects";
 import { type RenderMetrics } from "./runtime/budget";
 import {
@@ -456,9 +456,9 @@ function resolveInRealmWaterTint(
 export function ViewerRuntime({
   worldId,
   title,
-  manifest = DEFAULT_DEMO_SCENE,
+  manifest = EMPTY_WORLD_SCENE,
   showHud = true,
-  defaultVrmUrl = getDefaultVrmAvatarUrl(),
+  defaultVrmUrl = getDefaultBaseAvatarUrl(),
   sessionUserId = null,
   sessionRole = null,
   initialSpaceTier,
@@ -982,7 +982,8 @@ export function ViewerRuntime({
     try {
       const raw = window.localStorage.getItem("world_friends_v1");
       const parsed = raw ? (JSON.parse(raw) as string[]) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      const removedSeedIds = new Set(["mary_uuid", "seedsan_uuid", "alicia_uuid"]);
+      return Array.isArray(parsed) ? parsed.filter((id) => !removedSeedIds.has(id)) : [];
     } catch {
       return [];
     }
@@ -992,7 +993,8 @@ export function ViewerRuntime({
     try {
       const raw = window.localStorage.getItem("world_accepted_friends_v1");
       const parsed = raw ? (JSON.parse(raw) as Array<{ userId: string; displayName: string }>) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      const removedSeedIds = new Set(["mary_uuid", "seedsan_uuid", "alicia_uuid"]);
+      return Array.isArray(parsed) ? parsed.filter((friend) => !removedSeedIds.has(friend.userId)) : [];
     } catch {
       return [];
     }
@@ -1001,11 +1003,7 @@ export function ViewerRuntime({
   const [dismissPanelsNonce, setDismissPanelsNonce] = useState(0);
   const [requestedChatChannel, setRequestedChatChannel] = useState<{ id: "local" | "group" | "director"; partnerName?: string; nonce: number } | null>(null);
 
-  const chatAvatarTargets: ChatPartnerTarget[] = [
-    { id: "mary_uuid", name: "玛丽", landId: "town", x: 3.4, y: 0, z: -2.6 },
-    { id: "seedsan_uuid", name: "Seed-san", landId: "town", x: -2.8, y: 0, z: -3.2 },
-    { id: "alicia_uuid", name: "Alicia 爱丽丝", landId: "private-land", x: 4.8, y: 0, z: 2.2 },
-  ];
+  const chatAvatarTargets: ChatPartnerTarget[] = [];
   const [pureChatMode, setPureChatMode] = useState(false);
   const [mobileLobbyOpen, setMobileLobbyOpen] = useState(false);
   const [liveSubtitle, setLiveSubtitle] = useState<string | null>(null);
@@ -1400,7 +1398,7 @@ export function ViewerRuntime({
       saved.includes("hair-bob") || saved.includes("sneakers") || (saved.length === 1 && saved[0] === "cat-ears");
     return isRuthMaxDefaults ? [] : saved;
   });
-  const [nativeWearables, setNativeWearables] = useState<VrmNativeWearableMesh[]>([]);
+  const [nativeWearables, setNativeWearables] = useState<AvatarNativeWearableMesh[]>([]);
   const [hiddenVrmMeshIds, setHiddenVrmMeshIds] = useState<string[]>([]);
   const [, setVrmMeta] = useState<VrmMetaSummary | null>(null);
   const [, setVrmLoadState] = useState<AssetLoadState>("loaded");
@@ -2456,7 +2454,7 @@ export function ViewerRuntime({
     );
   }, []);
 
-  const handleNativeWearablesDetected = useCallback((meshes: VrmNativeWearableMesh[]) => {
+  const handleNativeWearablesDetected = useCallback((meshes: AvatarNativeWearableMesh[]) => {
     setNativeWearables(meshes);
     setHiddenVrmMeshIds([]);
   }, []);
@@ -3664,7 +3662,6 @@ export function ViewerRuntime({
         setWebglError(null);
         setWebglProbeNonce((nonce) => nonce + 1);
       }}
-      imDemoMode={!sessionUserId}
       onTogglePureChatMode={() => {
         setPureChatMode((prev) => {
           const next = !prev;
@@ -3676,11 +3673,7 @@ export function ViewerRuntime({
       roomName={`${worldId}:${spaceTier}`}
       selfDisplayName={trustedSession?.displayName ?? "访客"}
       onClose={() => setChatPanelOpen(false)}
-      chatTargets={[
-        { id: "mary_uuid", name: "玛丽", kind: "avatar" },
-        { id: "seedsan_uuid", name: "Seed-san", kind: "avatar" },
-        { id: "alicia_uuid", name: "Alicia 爱丽丝", kind: "avatar" },
-      ]}
+      chatTargets={[]}
       focusPartnerFace={focusPartnerFace}
       onToggleFocusPartnerFace={(enabled) => {
         setFocusPartnerFace(enabled);
@@ -4513,7 +4506,7 @@ export function ViewerRuntime({
             />
             )}
 
-            {/* Pure Standalone Ponlai Island World (replaces legacy ground, water, objects & NPCs) */}
+            {/* Pure Standalone Ponlai Island World (replaces legacy ground, water, and object layers) */}
             {isPonlaiScene && (
               <PonlaiIslandSceneLayer
                 worldId={worldId}

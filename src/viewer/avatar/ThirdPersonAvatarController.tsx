@@ -26,6 +26,7 @@ import {
   type AvatarDefaultStateId,
 } from "./core/avatarDefaultStateMachine";
 import type { AvatarAccessoryId, OutfitThemeId } from "./freeAvatarCatalogue";
+import { resolveSlAvatarAnimationProfileId, resolveSlDefaultGesture } from "./core/slDefaultAnimationProfiles";
 import { VrmAvatar } from "./VrmAvatar";
 
 export interface ThirdPersonAvatarControllerProps {
@@ -66,25 +67,6 @@ function createEmptyInput(): InputFlags {
 const WALK_SPEED = SL_WALK_SPEED; // 3.2 m/s (Second Life standard walk)
 const SPRINT_MULTIPLIER = SL_SPRINT_MULTIPLIER; // 5.13 m/s (Second Life standard run)
 const TURN_SPEED = 2.0;
-
-function mapDefaultStateToGesture(stateId: AvatarDefaultStateId, isSprinting: boolean): AvatarGesturePreset {
-  switch (stateId) {
-    case "sit":
-    case "sit-ground":
-      return "sit";
-    case "walk":
-      return isSprinting ? "run" : "walk";
-    case "fly":
-    case "fly-slow":
-      return "fly";
-    case "hover":
-    case "hover-up":
-    case "hover-down":
-      return "hover";
-    default:
-      return "idle";
-  }
-}
 
 /**
  * Third-person Avatar controller with smooth follow camera, terrain-following feet,
@@ -239,7 +221,8 @@ export function ThirdPersonAvatarController({
       onDefaultStateChange?.(nextMachine.activeState);
     }
 
-    const nextLocomotion = mapDefaultStateToGesture(nextMachine.activeState, input.sprint);
+    const animationProfile = resolveSlAvatarAnimationProfileId(vrmUrl);
+    const nextLocomotion = resolveSlDefaultGesture(animationProfile, nextMachine.activeState, input.sprint);
     if (nextLocomotion !== lastLocomotionRef.current) {
       lastLocomotionRef.current = nextLocomotion;
       setLocomotionGesture(nextLocomotion);
