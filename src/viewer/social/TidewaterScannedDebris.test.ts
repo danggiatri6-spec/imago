@@ -29,6 +29,9 @@ describe("Tidewater scanned CC0 beach debris", () => {
     expect(vendorSource).toContain("new Uint32Array(buffer, info.indexByteOffset, info.indexCount)");
     expect(vendorSource).toContain("buildPropGeometry");
     expect(vendorSource).toContain("validatePropsIndex(info, buffer.byteLength)");
+    expect(vendorSource).toContain("Promise.allSettled([");
+    expect(vendorSource).toContain("preparedGeometries.forEach((geometry) => geometry.dispose())");
+    expect(vendorSource).toContain("results.forEach((result) => {");
     expect(vendorSource).toContain("prop.vOff + prop.vCount > info.vertexCount");
     expect(vendorSource).toContain("index >= prop.vCount");
     expect(vendorSource).toContain("Three.js aoMap samples G");
