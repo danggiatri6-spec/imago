@@ -62,7 +62,11 @@ describe("SL / OpenSim live appearance editing and Inventory wearables", () => {
     expect(editor).toContain("saveSavedSkinTexture({");
     expect(editor).toContain("updatePbrMap(activeZone, channel, tex.dataUrl)");
     expect(editor).toContain('t("从物品栏贴图库选择")');
-    expect(avatar).toContain('std.color.set("#ffffff")');
+    expect(avatar).toContain("mat.color.set(zoneColorHex)");
+    expect(avatar).toContain("classifySlSkinZone(mesh.name, mat.name, materialCount)");
+    const mapping = read("src/viewer/avatar/slSkinMaterialMapping.ts");
+    expect(mapping).toContain('if (/^1head/.test(material)) return "head"');
+    expect(mapping).toContain('if (/^(6shorts|7legs|8feet)/.test(material)) return "lower"');
   });
 
   it("saves Shape and Skin wearables into Inventory Body Parts and supports Wear / Edit", () => {
