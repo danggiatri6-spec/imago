@@ -119,6 +119,8 @@ export function InRealmMinimalShell({
     saveAppLanguage(next);
   }, []);
 
+  const [avatarTab, setAvatarTab] = useState<"presets" | "outfits">("presets");
+
   const togglePanel = useCallback((id: IrRailPanelId) => {
     setOpenPanels((cur) => toggleIrPanel(cur, id));
   }, []);
@@ -167,12 +169,34 @@ export function InRealmMinimalShell({
         key={id}
         className={`ir-docked-panel ${side}`}
         data-imago-window={`ir-panel-${id}`}
-        data-imago-window-header
         role="complementary"
         aria-label={title}
       >
-        <div className="ir-docked-titlebar">
-          <span>{title}</span>
+        <div className="ir-docked-titlebar" data-imago-window-header>
+          {id === "avatar" ? (
+            <div className="ir-title-tabs" role="tablist" aria-label={title}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={avatarTab === "presets"}
+                className={avatarTab === "presets" ? "ir-tab active" : "ir-tab"}
+                onClick={() => setAvatarTab("presets")}
+              >
+                {t("Presets")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={avatarTab === "outfits"}
+                className={avatarTab === "outfits" ? "ir-tab active" : "ir-tab"}
+                onClick={() => setAvatarTab("outfits")}
+              >
+                {t("My Outfits")}
+              </button>
+            </div>
+          ) : (
+            <span className="ir-docked-title">{title}</span>
+          )}
           <button
             type="button"
             data-imago-window-close
@@ -186,6 +210,7 @@ export function InRealmMinimalShell({
         <div className="ir-docked-content">
           {id === "avatar" ? (
             <AvatarOutfitsFloater
+              tab={avatarTab}
               isSignedIn={signedIn}
               uiLanguage={uiLanguage}
               activeVrmUrl={minimalProps.activeVrmUrl}
@@ -201,7 +226,6 @@ export function InRealmMinimalShell({
               onToggleAccessory={minimalProps.onToggleAccessory}
               onCaptureOutfitPreview={minimalProps.onCaptureOutfitPreview}
               onDispatchMenuAction={onDispatchMenuAction}
-              onClose={() => closePanel("avatar")}
             />
           ) : id === "menu" ? (
             <InRealmMenuSheet
@@ -240,7 +264,6 @@ export function InRealmMinimalShell({
               cameraMode={minimalProps.cameraMode}
               onSetCameraMode={minimalProps.onSetCameraMode}
               isFlying={isFlying}
-              onClose={() => closePanel(id)}
             />
           )}
         </div>

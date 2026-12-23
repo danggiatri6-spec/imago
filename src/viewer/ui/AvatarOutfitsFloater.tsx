@@ -32,10 +32,11 @@ export interface AvatarOutfitsFloaterProps {
   onToggleAccessory: (id: AvatarAccessoryId) => void;
   onCaptureOutfitPreview: () => string | null;
   onDispatchMenuAction: (actionId: SlActionId) => void;
-  onClose: () => void;
+  /** Tab state lives in the single frozen docked titlebar (one close button per panel). */
+  tab: AvatarTab;
 }
 
-type AvatarTab = "presets" | "outfits";
+export type AvatarTab = "presets" | "outfits";
 type OutfitFilter = "all" | "favorite" | "daily" | "scifi" | "classic";
 
 interface EditSelection {
@@ -103,9 +104,8 @@ export function AvatarOutfitsFloater({
   onToggleAccessory,
   onCaptureOutfitPreview,
   onDispatchMenuAction,
-  onClose,
+  tab,
 }: AvatarOutfitsFloaterProps) {
-  const [tab, setTab] = useState<AvatarTab>("presets");
   const [filter, setFilter] = useState<OutfitFilter>("all");
   const [outfits, setOutfits] = useState<SavedOutfitPreset[]>(() => loadSavedOutfits());
   const [idbPreviews, setIdbPreviews] = useState<Record<string, string>>({});
@@ -269,28 +269,6 @@ export function AvatarOutfitsFloater({
 
   return (
     <div className="ir-panel-body ir-avatar-outfits">
-      <div className="ir-tab-row" role="tablist" aria-label={t("Avatar & Outfits")}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "presets"}
-          className={tab === "presets" ? "ir-tab active" : "ir-tab"}
-          onClick={() => setTab("presets")}
-        >
-          {t("Presets")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "outfits"}
-          className={tab === "outfits" ? "ir-tab active" : "ir-tab"}
-          onClick={() => setTab("outfits")}
-        >
-          {t("My Outfits")}
-        </button>
-        <button type="button" className="ir-panel-x" onClick={onClose} aria-label={t("Close")}>✕</button>
-      </div>
-
       {notice && (
         <div className="ir-notice" role="status">
           <span>{notice}</span>
