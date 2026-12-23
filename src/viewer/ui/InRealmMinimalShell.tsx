@@ -113,6 +113,17 @@ export function InRealmMinimalShell({
     return () => window.removeEventListener("imago-language-change", syncLang);
   }, []);
 
+  // Alt+I / menu "My Inventory" opens the same docked rail panel, not a second window.
+  useEffect(() => {
+    const onOpenRailPanel = (event: Event) => {
+      const id = (event as CustomEvent<IrRailPanelId | undefined>).detail;
+      if (!id) return;
+      setOpenPanels((cur) => toggleIrPanel(cur.filter((item) => item !== id), id));
+    };
+    window.addEventListener("inrealm:open-rail-panel", onOpenRailPanel);
+    return () => window.removeEventListener("inrealm:open-rail-panel", onOpenRailPanel);
+  }, []);
+
   const setLanguage = useCallback((next: AppLanguage) => {
     setUiLanguage(next);
     setCurrentAppLanguage(next);
@@ -158,7 +169,7 @@ export function InRealmMinimalShell({
     const side = getIrPanelSide(openPanels, id);
     const title =
       id === "avatar" ? t("Avatar & Outfits")
-      : id === "favorites" ? t("Favorites & Assets")
+      : id === "inventory" ? t("My Inventory")
       : id === "places" ? t("Places & People")
       : id === "camera" ? t("Camera & Live")
       : id === "move" ? t("Move & View")
@@ -259,8 +270,29 @@ export function InRealmMinimalShell({
               onApplyBody={minimalProps.onApplyBody}
               onApplyClothing={minimalProps.onApplyClothing}
               onRezObject={minimalProps.onRezObject}
+              onRezDecor={minimalProps.onRezDecor}
               onTeleportToLandmark={minimalProps.onTeleportToLandmark}
               onCaptureLandmarkPreview={minimalProps.onCaptureLandmarkPreview}
+              onSaveCurrentLandmark={minimalProps.onSaveCurrentLandmark}
+              onApplyTexture={minimalProps.onApplyTexture}
+              onUnequipAll={minimalProps.onUnequipAll}
+              onRemoveFavorite={minimalProps.onRemoveFavorite}
+              onApplyOutfitPreset={minimalProps.onApplyOutfitPreset}
+              onCaptureOutfitPreview={minimalProps.onCaptureOutfitPreview}
+              onToggleBaseOutfit={minimalProps.onToggleBaseOutfit}
+              activeVrmUrl={minimalProps.activeVrmUrl}
+              baseOutfitEquipped={minimalProps.baseOutfitEquipped}
+              activeOutfitTheme={minimalProps.outfitTheme}
+              equippedAccessories={minimalProps.accessories}
+              equippedMakehumanIds={minimalProps.makehumanIds}
+              requestedKindFilter={minimalProps.requestedFavCategory === "body"
+                ? "bodypart"
+                : minimalProps.requestedFavCategory === "object" ||
+                    minimalProps.requestedFavCategory === "landmark" ||
+                    minimalProps.requestedFavCategory === "clothing" ||
+                    minimalProps.requestedFavCategory === "texture"
+                  ? minimalProps.requestedFavCategory
+                  : null}
               onTeleportBooth={onTeleportBooth}
               onDispatchMenuAction={onDispatchMenuAction}
               cameraMode={minimalProps.cameraMode}

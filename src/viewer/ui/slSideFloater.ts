@@ -46,7 +46,7 @@ export const SL_SIDE_FLOATER_ITEMS: readonly SlSideFloaterItem[] = [
     actionId: "me.appearance.outfit", requiresSignIn: true,
   },
   {
-    id: "inventory", icon: "🎒", labelZh: "库存", labelEn: "Inventory", slFloaterName: "floater_inventory.xml",
+    id: "inventory", icon: "🎒", labelZh: "物品栏", labelEn: "My Inventory", slFloaterName: "floater_inventory.xml",
     descZh: "分类文件夹、物品搜索与拖放摆放", descEn: "Folder tree, item search and drag-to-rez",
     actionId: "content.inventory", requiresSignIn: true,
   },

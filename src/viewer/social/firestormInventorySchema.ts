@@ -52,7 +52,7 @@ export const FIRESTORM_SYSTEM_FOLDERS: readonly FirestormSystemFolderSpec[] = [
   { key: "callingcards", label: "Calling Cards", labelZh: "名片", icon: "🪪", sortOrder: 30 },
   { key: "clothing", label: "Clothing", labelZh: "服装", icon: "👕", sortOrder: 40 },
   { key: "currentoutfit", label: "Current Outfit", labelZh: "当前穿搭", icon: "✨", sortOrder: 50 },
-  { key: "favorites", label: "Favorites", labelZh: "收藏夹", icon: "★", sortOrder: 60 },
+  // Favorites are not a separate folder: they live in the same system folders as cloud assets.
   { key: "gestures", label: "Gestures", labelZh: "手势", icon: "🙌", sortOrder: 70 },
   { key: "landmarks", label: "Landmarks", labelZh: "地标", icon: "📍", sortOrder: 80 },
   { key: "lostandfound", label: "Lost And Found", labelZh: "失物招领", icon: "📦", sortOrder: 90 },

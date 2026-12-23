@@ -234,7 +234,7 @@ const translations: Record<string, string> = {
   "People": "人物",
   "Profile": "个人资料",
   "Camera": "相机",
-  "Inventory": "库存",
+  "Inventory": "物品栏",
   "Snapshot": "快照",
   "🔥 Quick Prefs": "🔥 快捷设置",
   "New Notecard": "新建便笺",
@@ -901,6 +901,9 @@ const translations: Record<string, string> = {
   "Clear custom tags": "清空自定义标签",
   "Taken off outfit": "已脱掉穿搭",
   "Return (to Owner)": "退回物主",
+  "My Inventory": "物品栏",
+  "Inventory and People/Places Search": "物品栏与人物/地点搜索",
+  "Landmark Showcase": "地标展示",
 };
 
 const bilingualChineseOverrides: Record<string, string> = {

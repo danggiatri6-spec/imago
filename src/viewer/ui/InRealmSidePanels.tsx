@@ -1,16 +1,25 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { t, type AppLanguage } from "../../i18n";
-import { SHOWROOM_BOOTHS, type ShowroomBooth } from "../store/useShowroomStore";
-import type { PlacedWorldObject, FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteLandmarkItem, FavoriteObjectItem } from "../social/favoritesAndSearch";
-import { resolveParcelPermissions, type UserRole } from "../store/useShowroomStore";
+import { SHOWROOM_BOOTHS, type ShowroomBooth, resolveParcelPermissions, type UserRole } from "../store/useShowroomStore";
+import type {
+  PlacedWorldObject,
+  FavoriteBodyItem,
+  FavoriteClothingItem,
+  FavoriteItem,
+  FavoriteObjectItem,
+} from "../social/favoritesAndSearch";
+import type { UnifiedInventoryRecord } from "../../services/inventoryCloudApi";
+import type { SavedOutfitPreset } from "../social/outfitPresetsStore";
+import type { TerrainPreset } from "../terrain/terrainEngine";
+import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
+import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
+import { UnifiedInventoryTreePanel } from "../social/UnifiedInventoryTreePanel";
 import type { SlActionId } from "./slMenuSchema";
-import { LandmarkPreviewCard } from "./LandmarkPreviewCard";
-import { DT_FAVORITE_ID, encodeFavoriteObjectDrag } from "./inventoryDropPayload";
 
 export type IrCameraMode = "follow" | "mouselook" | "alt-zoom" | "scripted" | "flycam";
 
 export interface InRealmSidePanelsProps {
-  panel: "favorites" | "places" | "camera" | "move" | "build";
+  panel: "inventory" | "places" | "camera" | "move" | "build";
   uiLanguage: AppLanguage;
   isSignedIn: boolean;
   role: UserRole;
@@ -23,8 +32,28 @@ export interface InRealmSidePanelsProps {
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
   onRezObject: (item: FavoriteObjectItem, dropPos?: { x: number; y: number; z: number }) => void;
-  onTeleportToLandmark?: (landmark: FavoriteLandmarkItem) => void;
+  onRezDecor?: (item: UnifiedInventoryRecord) => void;
+  onTeleportToLandmark?: (
+    x: number,
+    z: number,
+    label: string,
+    terrainPreset?: TerrainPreset,
+    spaceTier?: "chatroom" | "room" | "town" | "residential" | "private-land" | "anna" | "sandbox",
+  ) => void;
   onCaptureLandmarkPreview?: () => string | null;
+  onSaveCurrentLandmark?: (name: string) => void;
+  onApplyTexture?: (layerIndex: 0 | 1 | 2 | 3, presetId: TerrainTexturePresetId, label: string) => void;
+  onUnequipAll?: () => void;
+  onRemoveFavorite?: (id: string) => void;
+  onApplyOutfitPreset?: (preset: SavedOutfitPreset) => void;
+  onCaptureOutfitPreview?: () => string | null;
+  onToggleBaseOutfit?: () => void;
+  activeVrmUrl?: string | null;
+  baseOutfitEquipped?: boolean;
+  activeOutfitTheme?: OutfitThemeId;
+  equippedAccessories?: AvatarAccessoryId[];
+  equippedMakehumanIds?: string[];
+  requestedKindFilter?: "object" | "landmark" | "bodypart" | "clothing" | "texture" | null;
   onTeleportBooth: (booth: ShowroomBooth) => void;
   onDispatchMenuAction: (actionId: SlActionId) => void;
   cameraMode: IrCameraMode;
@@ -40,15 +69,7 @@ const CAMERA_MODES: readonly { id: IrCameraMode; zh: string; en: string }[] = [
   { id: "flycam", zh: "自由飞拍", en: "Flycam" },
 ];
 
-type FavCategory = "all" | "body" | "clothing" | "landmark" | "object" | "texture";
-
-function matchesFavCategory(item: FavoriteItem, category: FavCategory): boolean {
-  if (category === "all") return true;
-  if (category === "landmark") return "landmark" in item || item.category === "landmark";
-  return item.category === category;
-}
-
-/** Compact dockable panels for the remaining 5 rail entries (no auto-popups). */
+/** Compact dockable panels for the remaining rail entries (no auto-popups). */
 export function InRealmSidePanels({
   panel,
   uiLanguage,
@@ -63,8 +84,22 @@ export function InRealmSidePanels({
   onApplyBody,
   onApplyClothing,
   onRezObject,
+  onRezDecor,
   onTeleportToLandmark,
   onCaptureLandmarkPreview,
+  onSaveCurrentLandmark,
+  onApplyTexture,
+  onUnequipAll,
+  onRemoveFavorite,
+  onApplyOutfitPreset,
+  onCaptureOutfitPreview,
+  onToggleBaseOutfit,
+  activeVrmUrl,
+  baseOutfitEquipped,
+  activeOutfitTheme,
+  equippedAccessories,
+  equippedMakehumanIds,
+  requestedKindFilter,
   onTeleportBooth,
   onDispatchMenuAction,
   cameraMode,
@@ -72,117 +107,37 @@ export function InRealmSidePanels({
   isFlying,
 }: InRealmSidePanelsProps) {
   const [query, setQuery] = useState("");
-  const [favCategory, setFavCategory] = useState<FavCategory>("all");
   const permissions = resolveParcelPermissions(role);
-  const landmarks = useMemo(
-    () => favorites.filter((item): item is FavoriteLandmarkItem => item.category === "landmark"),
-    [favorites],
-  );
-
-  const visibleFavorites = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return favorites
-      .filter((item) => matchesFavCategory(item, favCategory))
-      .filter((item) => !q || item.name.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q))
-      .slice(0, 60);
-  }, [favorites, favCategory, query]);
-
   const selectedObject = placedObjects.find((o) => o.instanceId === selectedObjectId) ?? null;
 
-  if (panel === "favorites") {
+  // One Inventory everywhere: collections, cloud assets, landmarks and outfits are
+  // all folders inside this single Firestorm-style tree. No separate Favorites UI.
+  if (panel === "inventory") {
     return (
-      <div className="ir-panel-body">
-        <input
-          type="search"
-          className="ir-search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("Search cached assets...")}
-          aria-label={t("Search cached assets")}
+      <div className="ir-panel-body ir-inventory-host">
+        <UnifiedInventoryTreePanel
+          favorites={[...favorites]}
+          activeVrmUrl={activeVrmUrl}
+          baseOutfitEquipped={baseOutfitEquipped}
+          activeOutfitTheme={activeOutfitTheme}
+          equippedAccessories={equippedAccessories}
+          equippedMakehumanIds={equippedMakehumanIds}
+          onApplyBody={onApplyBody}
+          onApplyClothing={onApplyClothing}
+          onRezObject={onRezObject}
+          onRezDecor={onRezDecor}
+          onTeleportToLandmark={onTeleportToLandmark}
+          onSaveCurrentLandmark={onSaveCurrentLandmark}
+          onApplyTexture={onApplyTexture}
+          onToggleBaseOutfit={onToggleBaseOutfit}
+          onUnequipAll={onUnequipAll}
+          onRemoveFavorite={onRemoveFavorite}
+          onApplyOutfitPreset={onApplyOutfitPreset}
+          onCaptureOutfitPreview={onCaptureOutfitPreview}
+          onCaptureLandmarkPreview={onCaptureLandmarkPreview}
+          requestedKindFilter={requestedKindFilter}
+          uiLanguage={uiLanguage}
         />
-        <div className="ir-filter-bar">
-          {(["all", "body", "clothing", "landmark", "object", "texture"] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={favCategory === cat ? "ir-filter-chip active" : "ir-filter-chip"}
-              onClick={() => setFavCategory(cat)}
-            >
-              {t(cat === "all" ? "全部" : cat === "body" ? "身体" : cat === "clothing" ? "服装" : cat === "landmark" ? "地标" : cat === "object" ? "物体" : "贴图")}
-            </button>
-          ))}
-        </div>
-        <div className={`ir-list${favCategory === "landmark" ? " ir-landmark-list" : ""}`}>
-          {visibleFavorites.length === 0 && <div className="ir-empty">{t("No matching assets")}</div>}
-          {visibleFavorites.map((item) => {
-            if (item.category === "landmark" && onTeleportToLandmark) {
-              return (
-                <LandmarkPreviewCard
-                  key={item.id}
-                  landmark={item}
-                  allLandmarks={landmarks}
-                  uiLanguage={uiLanguage}
-                  onTeleport={onTeleportToLandmark}
-                  onCaptureSnapshot={onCaptureLandmarkPreview}
-                />
-              );
-            }
-            if (item.category === "object") {
-              const encoded = encodeFavoriteObjectDrag(item);
-              return (
-                <div
-                  key={item.id}
-                  role="button"
-                  tabIndex={0}
-                  className="ir-list-row ir-drag-object-row"
-                  draggable
-                  title={t("按住拖到地面指定位置放置")}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData(DT_FAVORITE_ID, encoded.favoriteId);
-                    e.dataTransfer.setData(encoded.mime, encoded.payload);
-                    e.dataTransfer.setData("text/plain", encoded.plain);
-                    e.dataTransfer.effectAllowed = "copy";
-                  }}
-                  onClick={() => onRezObject(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onRezObject(item);
-                    }
-                  }}
-                >
-                  <span className="ir-list-name">⠿ {item.name}</span>
-                  <span className="ir-list-sub">{t("拖放 / 摆放")}</span>
-                </div>
-              );
-            }
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className="ir-list-row"
-                onClick={() => {
-                  if (item.category === "body") onApplyBody(item as FavoriteBodyItem);
-                  else if (item.category === "clothing") onApplyClothing(item as FavoriteClothingItem);
-                  else if ("x" in item && "z" in item) {
-                    const lm = item as FavoriteItem & { x: number; z: number; name: string };
-                    onDispatchMenuAction("content.inventory");
-                    onDispatchMenuAction("world.map");
-                    void lm;
-                  }
-                }}
-              >
-                <span className="ir-list-name">{item.name}</span>
-                <span className="ir-list-sub">{item.subtitle}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="ir-panel-footer">
-          <button type="button" className="ir-primary-btn" onClick={() => onDispatchMenuAction("content.inventory")}>
-            {t("Open Full Inventory")}
-          </button>
-        </div>
       </div>
     );
   }

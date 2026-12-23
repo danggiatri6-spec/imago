@@ -26,15 +26,13 @@ export function InRealmRailIcon({ name }: { name: IrRailItem["icon"] }) {
           <circle cx="18.6" cy="6.4" r="1.7" fill="currentColor" stroke="none" />
         </svg>
       );
-    case "favorites":
+    case "inventory":
       return (
         <svg {...common}>
-          <path
-            d="M12 3.2l2.6 5.3 5.9.86-4.27 4.16 1.01 5.86L12 16.86l-5.24 2.75 1.01-5.86L3.5 9.36l5.9-.86L12 3.2z"
-            fill="currentColor"
-            fillOpacity="0.16"
-          />
-          <circle cx="12" cy="11" r="1.15" fill="currentColor" stroke="none" />
+          <rect x="3.4" y="6.2" width="17.2" height="13.6" rx="2.8" fill="currentColor" fillOpacity="0.12" />
+          <path d="M8.4 6.2V4.9c0-1 .8-1.8 1.8-1.8h3.6c1 0 1.8.8 1.8 1.8v1.3" />
+          <path d="M3.4 11.6h17.2" />
+          <rect x="10.5" y="10.6" width="3" height="3.4" rx="0.9" fill="currentColor" stroke="none" />
         </svg>
       );
     case "places":

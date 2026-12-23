@@ -10,7 +10,7 @@
 
 export type IrRailPanelId =
   | "avatar"
-  | "favorites"
+  | "inventory"
   | "places"
   | "camera"
   | "move"
@@ -21,7 +21,7 @@ export type IrPanelSide = "left" | "right";
 
 export interface IrRailItem {
   id: IrRailPanelId;
-  icon: "avatar" | "favorites" | "places" | "camera" | "move" | "build" | "menu";
+  icon: "avatar" | "inventory" | "places" | "camera" | "move" | "build" | "menu";
   labelZh: string;
   labelEn: string;
   descZh: string;
@@ -42,9 +42,9 @@ export const IR_RAIL_ITEMS: readonly IrRailItem[] = [
     requiresSignIn: true,
   },
   {
-    id: "favorites", icon: "favorites", labelZh: "收藏与资产库", labelEn: "Favorites & Assets",
-    descZh: "身体、服装、地标、物体、贴图收藏与本地缓存检索",
-    descEn: "Bodies, clothing, landmarks, objects and textures",
+    id: "inventory", icon: "inventory", labelZh: "物品栏 Inventory", labelEn: "My Inventory",
+    descZh: "身体、服装、物体、地标、贴图与云端库存（收藏即物品栏）",
+    descEn: "Bodies, clothing, objects, landmarks, textures and cloud assets",
     requiresSignIn: true,
   },
   {

@@ -17,6 +17,7 @@ import { isSafeLandmarkPreviewUrl } from "./landmarkPreviewDb";
 const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
 const runtime = readFileSync(resolve(process.cwd(), "src/viewer/ViewerRuntime.tsx"), "utf8");
 const sidePanels = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmSidePanels.tsx"), "utf8");
+const unifiedInventory = readFileSync(resolve(process.cwd(), "src/viewer/social/UnifiedInventoryTreePanel.tsx"), "utf8");
 const minimalShell = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmMinimalShell.tsx"), "utf8");
 
 const allFavorites = createDefaultFavorites();
@@ -88,15 +89,15 @@ describe("landmark showcase card", () => {
     expect((html.match(/data:image\/svg\+xml/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("wires click-to-teleport on the card, overview and teleport button without double dispatch", () => {
-    expect(sidePanels).toContain('if (item.category === "landmark" && onTeleportToLandmark)');
-    expect(sidePanels).toContain("<LandmarkPreviewCard");
-    expect(sidePanels).toContain("onTeleport={onTeleportToLandmark}");
-    expect(sidePanels).toContain("onCaptureSnapshot={onCaptureLandmarkPreview}");
+  it("wires click-to-teleport inside the single Inventory without double dispatch", () => {
+    expect(unifiedInventory).toContain("<LandmarkPreviewCard");
+    expect(unifiedInventory).toContain("onTeleportToLandmark(lm.x, lm.z, lm.name, lm.terrainPreset, lm.spaceTier)");
+    expect(unifiedInventory).toContain("onCaptureSnapshot={onCaptureLandmarkPreview}");
+    expect(sidePanels).toContain("<UnifiedInventoryTreePanel");
+    expect(sidePanels).not.toContain("<LandmarkPreviewCard");
     expect(minimalShell).toContain("onTeleportToLandmark={minimalProps.onTeleportToLandmark}");
-    expect(runtime).toContain("onTeleportToLandmark: (landmark) =>");
-    expect(runtime).toContain("triggerTeleport(");
-    expect(runtime).toContain("landmark.spaceTier,");
+    expect(runtime).toContain("onTeleportToLandmark: (x, z, label, terrainPreset, spaceTier) =>");
+    expect(runtime).toContain("triggerTeleport(x, z, label, terrainPreset, spaceTier)");
 
     const card = readFileSync(resolve(process.cwd(), "src/viewer/ui/LandmarkPreviewCard.tsx"), "utf8");
     expect(card).toContain('onClick={() => onTeleport(landmark)}');
@@ -106,10 +107,10 @@ describe("landmark showcase card", () => {
     expect(css).toMatch(/\.ir-landmark-overview-btn\s*\{[\s\S]*?cursor: pointer/);
   });
 
-  it("renders landmark cards inside the minimal favorites panel", () => {
+  it("renders landmark cards inside the unified Inventory panel", () => {
     const html = renderToStaticMarkup(
       <InRealmSidePanels
-        panel="favorites"
+        panel="inventory"
         uiLanguage="zh-CN"
         isSignedIn
         role="player"
@@ -123,6 +124,8 @@ describe("landmark showcase card", () => {
         onApplyClothing={() => {}}
         onRezObject={() => {}}
         onTeleportToLandmark={() => {}}
+        onCaptureLandmarkPreview={() => null}
+        requestedKindFilter="landmark"
         onTeleportBooth={() => {}}
         onDispatchMenuAction={() => {}}
         cameraMode="follow"
@@ -130,6 +133,7 @@ describe("landmark showcase card", () => {
         isFlying={false}
       />,
     );
+    expect(html).toContain('role="tree"');
     expect(html).toContain('class="ir-landmark-card"');
     expect(html).toContain(harbor.name);
     expect(html).toContain("ir-landmark-tp");

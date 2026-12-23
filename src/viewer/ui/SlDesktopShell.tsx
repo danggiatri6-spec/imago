@@ -33,7 +33,10 @@ import {
 import { InRealmMinimalShell } from "./InRealmMinimalShell";
 import type { IrCameraMode } from "./InRealmSidePanels";
 import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
-import type { FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteLandmarkItem, FavoriteObjectItem, PlacedWorldObject } from "../social/favoritesAndSearch";
+import type { FavoriteBodyItem, FavoriteCategory, FavoriteClothingItem, FavoriteItem, FavoriteObjectItem, PlacedWorldObject } from "../social/favoritesAndSearch";
+import type { UnifiedInventoryRecord } from "../../services/inventoryCloudApi";
+import type { TerrainPreset } from "../terrain/terrainEngine";
+import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
 import type { CSSProperties, MutableRefObject } from "react";
@@ -48,8 +51,20 @@ export interface InRealmMinimalProps {
   onApplyClothing: (item: FavoriteClothingItem) => void;
   onApplyOutfitPreset: (preset: import("../social/outfitPresetsStore").SavedOutfitPreset) => void;
   onRezObject: (item: FavoriteObjectItem, dropPos?: { x: number; y: number; z: number }) => void;
-  onTeleportToLandmark: (landmark: FavoriteLandmarkItem) => void;
+  onRezDecor?: (item: UnifiedInventoryRecord) => void;
+  onTeleportToLandmark?: (
+    x: number,
+    z: number,
+    label: string,
+    terrainPreset?: TerrainPreset,
+    spaceTier?: "chatroom" | "room" | "town" | "residential" | "private-land" | "anna" | "sandbox",
+  ) => void;
   onCaptureLandmarkPreview?: () => string | null;
+  onSaveCurrentLandmark?: (name: string) => void;
+  onApplyTexture?: (layerIndex: 0 | 1 | 2 | 3, presetId: TerrainTexturePresetId, label: string) => void;
+  onUnequipAll?: () => void;
+  onRemoveFavorite?: (id: string) => void;
+  requestedFavCategory?: FavoriteCategory | null;
   activeVrmUrl: string | null;
   baseOutfitEquipped: boolean;
   outfitTheme: OutfitThemeId;
