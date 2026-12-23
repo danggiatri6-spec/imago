@@ -224,41 +224,29 @@ export function selectBestRuthMaxRepoPath(
   paths: readonly string[],
   variant: RuthMaxVariant,
 ): string | null {
+  const isRequestedVariant = (path: string): boolean => {
+    const lower = path.toLowerCase();
+    const hasToken = (token: string) => new RegExp(`(^|[/_. -])${token}([/_. -]|$)`, "i").test(lower);
+    if (variant === "maxine") return lower.includes("maxine") || hasToken("female");
+    if (variant === "maxwell") return lower.includes("maxwell") || hasToken("male");
+    return !lower.includes("maxine") && !lower.includes("maxwell") && hasToken("max");
+  };
   const candidates = paths.filter((p) => {
     const lower = p.toLowerCase();
     if (!/\.(glb|gltf|dae)$/.test(lower)) return false;
     if (/(?:hud|nail|teeth|tongue|eyelash|alpha|box|packaging)/i.test(lower)) return false;
-    return true;
+    return isRequestedVariant(p);
   });
   if (candidates.length === 0) return null;
 
   const scorePath = (p: string): number => {
     const lower = p.toLowerCase();
-    let score = 0;
-    if (lower.endsWith(".glb")) score += 40;
-    else if (lower.endsWith(".gltf")) score += 30;
-    else if (lower.endsWith(".dae")) score += 25;
-
+    let score = lower.endsWith(".glb") ? 40 : lower.endsWith(".gltf") ? 30 : 25;
     if (!lower.startsWith("contrib/")) score += 20;
     if (lower.includes("ada radius") || lower.includes("adaradius")) score += 12;
-    if (lower.includes("body") || lower.includes("avatar") || lower.includes("max")) score += 10;
-
-    if (variant === "maxine") {
-      if (lower.includes("maxine") || lower.includes("female")) score += 35;
-      if (lower.includes("maxwell") || lower.includes("male")) score -= 20;
-    } else if (variant === "maxwell") {
-      if (lower.includes("maxwell") || lower.includes("male")) score += 35;
-      if (lower.includes("maxine") || lower.includes("female")) score -= 20;
-    } else {
-      if (/max|max[_.-]/i.test(lower) && !lower.includes("maxine") && !lower.includes("maxwell")) {
-        score += 25;
-      } else if (lower.includes("maxine")) {
-        score += 14;
-      }
-    }
+    if (lower.includes("body") || lower.includes("avatar")) score += 10;
     return score;
   };
-
   return [...candidates].sort((a, b) => scorePath(b) - scorePath(a))[0] ?? null;
 }
 
@@ -1037,6 +1025,49 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   };
 }
 
+function applyRuthMaxAnimeBeauty(rig: RuthMaxRigInstance, enabled: boolean, strength = 0.55): void {
+  const amount = THREE.MathUtils.clamp(strength, 0, 1);
+  const apply = (
+    key: string,
+    targetScale: [number, number, number],
+    offset: [number, number, number] = [0, 0, 0],
+  ) => {
+    const part = rig.featureParts[key];
+    if (!part) return;
+    part.object.position.set(
+      part.position.x + offset[0] * amount,
+      part.position.y + offset[1] * amount,
+      part.position.z + offset[2] * amount,
+    );
+    part.object.scale.set(
+      part.scale.x * (1 + (targetScale[0] - 1) * amount),
+      part.scale.y * (1 + (targetScale[1] - 1) * amount),
+      part.scale.z * (1 + (targetScale[2] - 1) * amount),
+    );
+  };
+
+  // Always start from captured rest transforms so profile changes never accumulate.
+  if (!enabled) {
+    for (const part of Object.values(rig.featureParts)) {
+      part.object.position.copy(part.position);
+      part.object.scale.copy(part.scale);
+    }
+    return;
+  }
+
+  apply("eye_L", [1.10, 1.08, 1.04], [0.0015, 0, 0]);
+  apply("eye_R", [1.10, 1.08, 1.04], [-0.0015, 0, 0]);
+  apply("iris_L", [1.06, 1.06, 1.02]);
+  apply("iris_R", [1.06, 1.06, 1.02]);
+  apply("brow_L", [1.02, 1.04, 1]);
+  apply("brow_R", [1.02, 1.04, 1]);
+  apply("cheek_L", [1.025, 1.015, 1]);
+  apply("cheek_R", [1.025, 1.015, 1]);
+  apply("nose", [0.96, 0.98, 0.96]);
+  apply("mouth", [1.035, 1.04, 1]);
+  apply("jaw", [0.975, 0.985, 1]);
+}
+
 export function applyRuthMaxStyleAndOutfit(
   rig: RuthMaxRigInstance,
   outfitTheme: OutfitThemeId,
@@ -1091,6 +1122,11 @@ export function applyRuthMaxStyleAndOutfit(
     mat.emissive.set(accentHex);
   }
   applyAvatarRenderStyleToScene(rig.root, avatarStyle);
+  applyRuthMaxAnimeBeauty(
+    rig,
+    Boolean(avatarStyle.animeBeautyFilter),
+    avatarStyle.styleStrength ?? 0.55,
+  );
 }
 
 /**
