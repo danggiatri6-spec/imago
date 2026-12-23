@@ -138,6 +138,8 @@ export interface ShowroomState {
   quickPrefsOpen: boolean;
   aboutLandOpen: boolean;
   statsBarOpen: boolean;
+  /** Active SL sidetoolbar floater; pressed button stays highlighted in accent blue. */
+  activeSideFloater: import("../ui/slSideFloater").SlSideFloaterId | null;
   nearbyChatOpen: boolean;
   miniMapOpen: boolean;
   derenderedObjectIds: string[];
@@ -213,6 +215,7 @@ let state: ShowroomState = {
   quickPrefsOpen: false,
   aboutLandOpen: false,
   statsBarOpen: false,
+  activeSideFloater: null,
   nearbyChatOpen: false,
   miniMapOpen: false,
   derenderedObjectIds: [],
@@ -356,6 +359,10 @@ export const showroomStore = {
   },
   setQuickPrefsOpen(quickPrefsOpen: boolean) {
     state = { ...state, quickPrefsOpen };
+    emitChange();
+  },
+  setActiveSideFloater(activeSideFloater: import("../ui/slSideFloater").SlSideFloaterId | null) {
+    state = { ...state, activeSideFloater };
     emitChange();
   },
   setAboutLandOpen(aboutLandOpen: boolean) {

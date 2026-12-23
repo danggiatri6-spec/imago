@@ -2657,6 +2657,259 @@ textarea:focus-visible,
   gap: 8px;
 }
 
+/* SL / Firestorm left Sidetoolbar + Conversations & People floaters */
+.sl-side-floater-bar {
+  position: fixed;
+  left: 8px;
+  top: 126px;
+  bottom: 76px;
+  z-index: var(--z-hud);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 5px;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: rgba(22, 27, 35, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.sl-side-floater-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(51, 58, 70, 0.92);
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+.sl-side-floater-btn:hover {
+  background: rgba(71, 82, 98, 0.96);
+  border-color: rgba(203, 213, 225, 0.6);
+  transform: translateX(1px);
+}
+/* Pressed / active SL sidetoolbar button: distinct blue fill + cyan rim */
+.sl-side-floater-btn.active {
+  background: linear-gradient(180deg, #2f81f7 0%, #1d5fd6 100%);
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.45), 0 0 14px rgba(47, 129, 247, 0.55);
+}
+.sl-side-floater-icon {
+  font-size: 17px;
+  line-height: 1;
+}
+.sl-side-floater-dot {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+}
+
+.sl-side-conversations {
+  left: 54px;
+  top: 126px;
+  width: min(560px, calc(100vw - 70px));
+  height: min(440px, calc(100vh - 220px));
+  min-height: 120px;
+}
+.sl-side-floater-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.sl-side-floater-header-actions button {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08);
+}
+.sl-side-floater-header-actions button:hover {
+  background: rgba(124, 108, 255, 0.38) !important;
+}
+
+.sl-conv-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.sl-conv-list {
+  flex: 0 0 190px;
+  border-right: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(13, 18, 26, 0.7);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.sl-conv-list-header {
+  display: flex;
+  gap: 4px;
+  padding: 5px 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+.sl-conv-list-icon {
+  width: 24px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(51, 58, 70, 0.9);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.sl-conv-list-icon:hover {
+  background: rgba(71, 82, 98, 0.95);
+}
+.sl-conv-list-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.sl-conv-list-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+/* Selected SL conversation row: teal highlight distinct from blue sidetoolbar button */
+.sl-conv-list-item.active {
+  background: rgba(45, 212, 191, 0.26);
+  border-left-color: #5eead4;
+  color: #ccfbf1;
+  font-weight: 600;
+}
+.sl-conv-avatar {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+.sl-conv-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sl-conv-thread {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sl-conv-thread-head {
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.sl-conv-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px;
+  background: rgba(18, 22, 30, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sl-conv-message {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+.sl-conv-message.sys {
+  color: #93c5fd;
+}
+.sl-conv-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.sl-conv-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 19, 27, 0.92);
+}
+.sl-conv-form .sl-dock-chip {
+  min-height: 26px;
+  padding: 0 9px;
+}
+.sl-conv-empty {
+  padding: 14px;
+  text-align: center;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.sl-people-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sl-people-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.sl-people-row:hover {
+  background: rgba(45, 212, 191, 0.2);
+  border-color: rgba(94, 234, 212, 0.45);
+}
+.sl-people-name {
+  flex: 1 1 auto;
+}
+.sl-people-status {
+  color: #5eead4;
+}
+
+@media (max-width: 768px) {
+  .sl-side-floater-bar {
+    display: none;
+  }
+}
+
 .inrealm-sl-floater {
   display: flex;
   flex-direction: column;
