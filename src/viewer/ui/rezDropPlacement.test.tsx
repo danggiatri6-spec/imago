@@ -15,6 +15,7 @@ import { resolveRezPlacement, snapRezCoordinate } from "./rezDropPlacement";
 const DT_FAVORITE_ID_FALLBACK = "application/x-inrealm-favorite-id";
 const runtime = readFileSync(resolve(process.cwd(), "src/viewer/ViewerRuntime.tsx"), "utf8");
 const sidePanels = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmSidePanels.tsx"), "utf8");
+const unifiedInventory = readFileSync(resolve(process.cwd(), "src/viewer/social/UnifiedInventoryTreePanel.tsx"), "utf8");
 const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
 
 const flatGround = () => 0;
@@ -72,16 +73,18 @@ describe("deterministic Rez placement", () => {
 });
 
 describe("drag-and-drop Rez wiring", () => {
-  it("makes PC favorites object rows draggable with full payload", () => {
-    expect(sidePanels).toContain('className="ir-list-row ir-drag-object-row"');
-    expect(sidePanels).toContain("draggable");
-    expect(sidePanels).toContain("encodeFavoriteObjectDrag(item)");
-    expect(sidePanels).toContain("e.dataTransfer.setData(encoded.mime, encoded.payload)");
+  it("makes PC Inventory object rows draggable with full payload", () => {
+    expect(sidePanels).toContain("<UnifiedInventoryTreePanel");
+    expect(sidePanels).not.toContain("ir-drag-object-row");
+    expect(unifiedInventory).toContain("draggable={draggable}");
+    expect(unifiedInventory).toContain("encodeFavoriteObjectDrag(item.favoriteItem)");
+    expect(unifiedInventory).toContain("event.dataTransfer.setData(encoded.mime, encoded.payload)");
+    expect(unifiedInventory).toContain("onRezObject?.(fav)");
     expect(sidePanels).toContain("onRezObject: (item: FavoriteObjectItem, dropPos?:");
 
     const html = renderToStaticMarkup(
       <InRealmSidePanels
-        panel="favorites"
+        panel="inventory"
         uiLanguage="zh-CN"
         isSignedIn
         role="creator"
@@ -95,6 +98,7 @@ describe("drag-and-drop Rez wiring", () => {
         onApplyClothing={() => {}}
         onRezObject={() => {}}
         onTeleportToLandmark={() => {}}
+        requestedKindFilter="object"
         onTeleportBooth={() => {}}
         onDispatchMenuAction={() => {}}
         cameraMode="follow"
@@ -102,10 +106,9 @@ describe("drag-and-drop Rez wiring", () => {
         isFlying={false}
       />,
     );
-    expect(html).toContain('class="ir-list-row ir-drag-object-row"');
+    expect(html).toContain('role="tree"');
     expect(html).toContain('draggable="true"');
     expect(html).toContain(mirror.name);
-    expect(html).toContain("拖放 / 摆放");
   });
 
   it("shows a ground drop marker and rezzes at the raycast position", () => {

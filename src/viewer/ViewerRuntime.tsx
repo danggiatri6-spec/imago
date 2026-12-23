@@ -2590,6 +2590,17 @@ export function ViewerRuntime({
     }
   };
 
+  /** Open the single Inventory: docked rail panel in PC minimal layout, classic floater otherwise. */
+  const openInventoryPanel = (category?: FavoriteCategory) => {
+    if (category) setRequestedFavCategory(category);
+    const minimalRail = typeof document !== "undefined" && document.querySelector(".ir-minimal-shell");
+    if (minimalRail) {
+      window.dispatchEvent(new CustomEvent("inrealm:open-rail-panel", { detail: "inventory" }));
+      return;
+    }
+    openRightPanel("favorites");
+  };
+
   const triggerTeleport = useCallback(
     (
       x: number,
@@ -3567,13 +3578,58 @@ export function ViewerRuntime({
         setEnvPanelOpen(false);
         setCameraPanelOpen(false);
         setSpacePanelOpen(false);
-        setSocialPanelTab("favorites");
-        setSocialPanelOpen(true);
-        setRequestedFavCategory("landmark");
+        openInventoryPanel("landmark");
       }
-      setInteractionNotice(`已创建地标「${name}」，并自动添加到 ★ 收藏夹 → 地标`);
+      setInteractionNotice(`已创建地标「${name}」，并自动添加到物品栏 → 地标`);
     },
-    [spaceTier, terrainPreset],
+    [spaceTier, terrainPreset, openInventoryPanel],
+  );
+
+  const handleApplyTerrainTextureFromInventory = useCallback(
+    (layerIdx: 0 | 1 | 2 | 3, presetId: TerrainTexturePresetId, label: string) => {
+      handleUpdateLayerPreset(layerIdx, presetId);
+      setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
+    },
+    [handleUpdateLayerPreset],
+  );
+
+  const handleRemoveFavoriteById = useCallback(
+    (id: string) => {
+      persistDeletedFavoriteId(id);
+      void deleteInventoryItemOnBackend(id).catch(() => {});
+      const removed = favorites.find((item) => item.id === id);
+      if (removed && "makehumanId" in removed && removed.makehumanId) {
+        const mhId = removed.makehumanId;
+        setEquippedMakehumanIds((prev) => prev.filter((x) => x !== mhId));
+      }
+      try {
+        const lmRaw = window.localStorage.getItem("world_custom_landmarks_v1");
+        if (lmRaw) {
+          const lms = JSON.parse(lmRaw) as FavoriteItem[];
+          if (Array.isArray(lms)) {
+            window.localStorage.setItem(
+              "world_custom_landmarks_v1",
+              JSON.stringify(lms.filter((x) => x.id !== id)),
+            );
+          }
+        }
+        const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
+        if (takenRaw) {
+          const taken = JSON.parse(takenRaw) as FavoriteItem[];
+          if (Array.isArray(taken)) {
+            window.localStorage.setItem(
+              "imago_taken_objects_v1",
+              JSON.stringify(taken.filter((x) => x.id !== id)),
+            );
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setFavorites((prev) => prev.filter((item) => item.id !== id));
+      setInteractionNotice(`已永久删除资源: ${removed?.name ?? id}`);
+    },
+    [favorites],
   );
 
   const handleSavePlaceAsLandmark = useCallback((place: DirectoryPlace) => {
@@ -5289,7 +5345,7 @@ export function ViewerRuntime({
                         style={{ flex: 1, fontSize: 12, padding: "7px 10px" }}
                         onClick={() => {
                           setTopLandmarkExpanded(false);
-                          openRightPanel("favorites");
+                          openInventoryPanel();
                         }}
                       >
                         收藏地点
@@ -5321,16 +5377,16 @@ export function ViewerRuntime({
                   setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
                 },
                 onRezObject: handleRezObject,
-                onTeleportToLandmark: (landmark) =>
-                  triggerTeleport(
-                    landmark.x,
-                    landmark.z,
-                    landmark.name,
-                    landmark.terrainPreset,
-                    landmark.spaceTier,
-                  ),
+                onRezDecor: handleRezUnifiedDecor,
+                onTeleportToLandmark: (x, z, label, terrainPreset, spaceTier) =>
+                  triggerTeleport(x, z, label, terrainPreset, spaceTier),
                 onCaptureLandmarkPreview: () =>
                   isMobileTouch ? null : makeOutfitPreviewDataUrl(rendererRef.current?.domElement),
+                onSaveCurrentLandmark: handleSaveCurrentLandmark,
+                onApplyTexture: handleApplyTerrainTextureFromInventory,
+                onUnequipAll: handleUnequipAll,
+                onRemoveFavorite: handleRemoveFavoriteById,
+                requestedFavCategory,
                 activeVrmUrl: vrmUrl,
                 baseOutfitEquipped,
                 outfitTheme,
@@ -5798,7 +5854,7 @@ export function ViewerRuntime({
                       storedObject: { ...target },
                     };
                     setFavorites((prev) => [favItem, ...prev.filter((item) => item.id !== favId)]);
-                    setInteractionNotice(`⭐ 已将「${target.name}」加入收藏夹`);
+                    setInteractionNotice(`⭐ 已将「${target.name}」加入物品栏`);
                     break;
                   }
                   case "removeFavorite": {
@@ -5809,7 +5865,7 @@ export function ViewerRuntime({
                     }
                     const favId = `fav-obj-${targetId}`;
                     setFavorites((prev) => prev.filter((item) => item.id !== favId && item.id !== `taken-${targetId}`));
-                    setInteractionNotice(`已从收藏夹移除「${ctx.targetName ?? targetId}」`);
+                    setInteractionNotice(`已从物品栏移除「${ctx.targetName ?? targetId}」`);
                     break;
                   }
                   case "showOriginal": {
@@ -6277,7 +6333,7 @@ export function ViewerRuntime({
                     showroomStore.setAboutLandOpen(true);
                     break;
                   case "content.inventory":
-                    openRightPanel("favorites");
+                    openInventoryPanel();
                     break;
                   case "content.worn":
                     setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
@@ -6609,10 +6665,7 @@ export function ViewerRuntime({
               setInteractionNotice(`☁️ ${msg}`);
               return msg;
             }}
-            onOpenObjectCatalog={() => {
-              setRequestedFavCategory("object");
-              openRightPanel("favorites");
-            }}
+            onOpenObjectCatalog={() => openInventoryPanel("object")}
             onOpenLandEditor={() => {
               setLandPanelOpen(true);
               setLandEditMode(true);
@@ -8152,7 +8205,7 @@ export function ViewerRuntime({
                     setCreateLandmarkOpen(false);
                   }}
                 >
-                  保存并加入收藏夹 → 地标
+                  保存并加入物品栏 → 地标
                 </button>
                 <button
                   type="button"
@@ -8214,7 +8267,7 @@ export function ViewerRuntime({
                 handleTeleportSpaceTier(fav.spaceTier);
                 triggerTeleport(fav.x, fav.z, fav.name, undefined, undefined, fav.y);
               } else {
-                openRightPanel("favorites");
+                openInventoryPanel();
               }
             }}
             onPlayEnterWorld={(targetTier, openPanelAfter) => {
@@ -8348,7 +8401,7 @@ export function ViewerRuntime({
                 handleTeleportSpaceTier(fav.spaceTier);
                 triggerTeleport(fav.x, fav.z, fav.name, undefined, undefined, fav.y);
               } else {
-                openRightPanel("favorites");
+                openInventoryPanel();
               }
             }}
             onTeleportPlace={(place) => {
@@ -8411,9 +8464,8 @@ export function ViewerRuntime({
                   setTopDownBuildActive(true);
                   setInteractionNotice("已开启手机 90° 顶视装修：单指拖水平移动，长按 0.3s 自动倾斜升降");
                 } else {
-                  openRightPanel("favorites");
-                  setRequestedFavCategory("object");
-                  setInteractionNotice("请先从 收藏夹 → 物体 摆放一件家具，即可顶视装修");
+                  openInventoryPanel("object");
+                  setInteractionNotice("请先从物品栏 → 物体 摆放一件家具，即可顶视装修");
                 }
               }
             }}
@@ -8582,6 +8634,9 @@ export function ViewerRuntime({
             onCaptureOutfitPreview={() =>
               isMobileTouch ? null : makeOutfitPreviewDataUrl(rendererRef.current?.domElement)
             }
+            onCaptureLandmarkPreview={() =>
+              isMobileTouch ? null : makeOutfitPreviewDataUrl(rendererRef.current?.domElement)
+            }
             onApplyBody={handleApplyFavoriteBody}
             onApplyClothing={handleApplyFavoriteClothing}
             onRezObject={handleRezObject}
@@ -8598,45 +8653,8 @@ export function ViewerRuntime({
             onTeleportToLandmark={(x, z, label, preset) => triggerTeleport(x, z, label, preset)}
             onSaveCurrentLandmark={handleSaveCurrentLandmark}
             onSavePlaceAsLandmark={handleSavePlaceAsLandmark}
-            onApplyTexture={(layerIdx, presetId, label) => {
-              handleUpdateLayerPreset(layerIdx, presetId);
-              setInteractionNotice(`已将贴图「${label}」应用到地形高度层 L${layerIdx + 1}`);
-            }}
-            onRemoveFavorite={(id) => {
-              persistDeletedFavoriteId(id);
-              void deleteInventoryItemOnBackend(id).catch(() => {});
-              const removed = favorites.find((item) => item.id === id);
-              if (removed && "makehumanId" in removed && removed.makehumanId) {
-                const mhId = removed.makehumanId;
-                setEquippedMakehumanIds((prev) => prev.filter((x) => x !== mhId));
-              }
-              try {
-                const lmRaw = window.localStorage.getItem("world_custom_landmarks_v1");
-                if (lmRaw) {
-                  const lms = JSON.parse(lmRaw) as FavoriteItem[];
-                  if (Array.isArray(lms)) {
-                    window.localStorage.setItem(
-                      "world_custom_landmarks_v1",
-                      JSON.stringify(lms.filter((x) => x.id !== id)),
-                    );
-                  }
-                }
-                const takenRaw = window.localStorage.getItem("imago_taken_objects_v1");
-                if (takenRaw) {
-                  const taken = JSON.parse(takenRaw) as FavoriteItem[];
-                  if (Array.isArray(taken)) {
-                    window.localStorage.setItem(
-                      "imago_taken_objects_v1",
-                      JSON.stringify(taken.filter((x) => x.id !== id)),
-                    );
-                  }
-                }
-              } catch {
-                // ignore storage errors
-              }
-              setFavorites((prev) => prev.filter((item) => item.id !== id));
-              setInteractionNotice(`已永久删除资源: ${removed?.name ?? id}`);
-            }}
+            onApplyTexture={handleApplyTerrainTextureFromInventory}
+            onRemoveFavorite={handleRemoveFavoriteById}
             onPreviewPersonAvatar={handlePreviewPersonAvatar}
           />
 

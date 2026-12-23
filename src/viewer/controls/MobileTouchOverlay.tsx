@@ -666,7 +666,7 @@ export function MobileTouchOverlay({
           {menuState.wingsOpen && (
             <div className="vrc-mob-wings-strip" aria-label="Quick Menu Wings">
               <button type="button" onClick={() => { onQuickWave(); closeAllMenus(); }}>{L("👋 招手", "👋 Wave")}</button>
-              <button type="button" onClick={() => openPanelAndClose("favorites")}>{L("★ 收藏夹", "★ Favorites")}</button>
+              <button type="button" onClick={() => openPanelAndClose("favorites")}>{L("🎒 物品栏", "🎒 Inventory")}</button>
               <button type="button" onClick={() => openPanelAndClose("chat")}>{L("💬 聊天表情", "💬 Chat")}</button>
               <button
                 type="button"
@@ -2055,8 +2055,8 @@ export function MobileTouchOverlay({
                   <small>{L("浏览角色服装、家居摆件与世界模板", "Browse outfits, furniture, and world templates")}</small>
                 </button>
                 <button type="button" className="vrc-mob-mm-card" onClick={() => openPanelAndClose("favorites")}>
-                  <strong>{L("★ 心愿单与已收藏资产", "★ Wishlist & Saved Assets")}</strong>
-                  <small>{L("查看收藏夹中的家具与创作者商品", "View saved furniture and creator items")}</small>
+                  <strong>{L("🎒 物品栏 My Inventory", "🎒 My Inventory")}</strong>
+                  <small>{L("身体、服装、物体、地标、贴图与云端资产", "Bodies, clothing, objects, landmarks, textures and cloud assets")}</small>
                 </button>
               </div>
             )}

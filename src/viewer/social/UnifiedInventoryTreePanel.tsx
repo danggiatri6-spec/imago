@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getCurrentAppLanguage, t } from "../../i18n";
+import { getCurrentAppLanguage, t, type AppLanguage } from "../../i18n";
+import { LandmarkPreviewCard } from "../ui/LandmarkPreviewCard";
 import { OPEN_APPEARANCE_FLOATER_EVENT } from "../avatar/SlShapeAndSkinEditor";
 import {
   DT_FAVORITE_ID,
@@ -19,6 +20,7 @@ import type {
   FavoriteBodyItem,
   FavoriteClothingItem,
   FavoriteItem,
+  FavoriteLandmarkItem,
   FavoriteObjectItem,
   FavoriteTextureItem,
 } from "./favoritesAndSearch";
@@ -69,6 +71,11 @@ export interface UnifiedInventoryTreePanelProps {
   onRemoveFavorite?: (id: string) => void;
   onApplyOutfitPreset?: (preset: SavedOutfitPreset) => void;
   onCaptureOutfitPreview?: () => string | null;
+  /** Capture the 3D scene as a landmark preview image. */
+  onCaptureLandmarkPreview?: () => string | null;
+  /** Requested category from menu shortcuts (opens Inventory filtered to that kind). */
+  requestedKindFilter?: "object" | "landmark" | "bodypart" | "clothing" | "texture" | null;
+  uiLanguage?: AppLanguage;
 }
 
 const FS_BTN: React.CSSProperties = {
@@ -137,8 +144,11 @@ export function UnifiedInventoryTreePanel({
   onRemoveFavorite,
   onApplyOutfitPreset,
   onCaptureOutfitPreview,
+  onCaptureLandmarkPreview,
+  requestedKindFilter = null,
+  uiLanguage,
 }: UnifiedInventoryTreePanelProps = {}) {
-  const isZh = getCurrentAppLanguage() === "zh-CN";
+  const isZh = (uiLanguage ?? getCurrentAppLanguage()) === "zh-CN";
   const [cloudFolders, setCloudFolders] = useState<InventoryFolderRecord[]>([]);
   const [cloudItems, setCloudItems] = useState<UnifiedInventoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -150,13 +160,21 @@ export function UnifiedInventoryTreePanel({
   // Authentic Firestorm Inventory UI state
   const [activeTab, setActiveTab] = useState<FirestormInventoryTab>("inventory");
   const [query, setQuery] = useState("");
-  const [kindFilter, setKindFilter] = useState<"all" | FirestormItemKind>("all");
+  const [kindFilter, setKindFilter] = useState<"all" | FirestormItemKind>(
+    () => requestedKindFilter ?? "all",
+  );
   const [sortMode, setSortMode] = useState<FirestormInventorySort>("name");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(
     () => new Set(["fs-root", "fs-sys-bodyparts", "fs-sys-clothing", "fs-sys-objects", "fs-sys-landmarks"]),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedFolderNode, setSelectedFolderNode] = useState<FirestormInventoryFolderNode | null>(null);
+  const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
+
+  const allLandmarks = useMemo(
+    () => favorites.filter((item): item is FavoriteLandmarkItem => item.category === "landmark"),
+    [favorites],
+  );
 
   // Firestorm bottom toolbar menus & inline dialogs
   const [openMenu, setOpenMenu] = useState<"gear" | "add" | null>(null);
@@ -236,6 +254,22 @@ export function UnifiedInventoryTreePanel({
   }, [refresh]);
 
   useEffect(() => {
+    if (!requestedKindFilter) return;
+    setKindFilter(requestedKindFilter);
+    const folderByKind: Record<typeof requestedKindFilter, string> = {
+      bodypart: "fs-sys-bodyparts",
+      clothing: "fs-sys-clothing",
+      object: "fs-sys-objects",
+      landmark: "fs-sys-landmarks",
+      texture: "fs-sys-textures",
+    };
+    const folderId = folderByKind[requestedKindFilter];
+    if (folderId) setExpandedIds((prev) => new Set(prev).add(folderId));
+    setSelectedFolderNode(null);
+    setSelectedLandmarkId(null);
+  }, [requestedKindFilter]);
+
+  useEffect(() => {
     const closeMenus = () => {
       setContextMenu(null);
       setOpenMenu(null);
@@ -280,6 +314,18 @@ export function UnifiedInventoryTreePanel({
       sortMode,
     ],
   );
+
+  const showcaseLandmarks = useMemo(() => {
+    if (activeTab !== "inventory") return [];
+    if (selectedLandmarkId) {
+      const picked = allLandmarks.find((l) => l.id === selectedLandmarkId);
+      return picked ? [picked] : [];
+    }
+    if (kindFilter === "landmark" || selectedFolderNode?.systemKey === "landmarks") {
+      return allLandmarks.slice(0, 12);
+    }
+    return [];
+  }, [activeTab, selectedLandmarkId, allLandmarks, kindFilter, selectedFolderNode]);
 
   const toggleExpand = (folderId: string) => {
     setExpandedIds((prev) => {
@@ -455,6 +501,7 @@ export function UnifiedInventoryTreePanel({
         onClick={() => {
           setSelectedId(item.id);
           setSelectedFolderNode(null);
+          setSelectedLandmarkId(item.favoriteItem?.category === "landmark" ? item.favoriteItem.id : null);
         }}
         onDoubleClick={() => handlePrimaryItemAction(item)}
         onContextMenu={(e) => {
@@ -610,6 +657,7 @@ export function UnifiedInventoryTreePanel({
           onClick={() => {
             setSelectedId(node.id);
             setSelectedFolderNode(node);
+            setSelectedLandmarkId(null);
             toggleExpand(node.id);
           }}
           onContextMenu={(e) => {
@@ -806,7 +854,7 @@ export function UnifiedInventoryTreePanel({
       >
         {(
           [
-            { id: "inventory", label: isZh ? "库存 Inventory" : "Inventory" },
+            { id: "inventory", label: isZh ? "物品栏 Inventory" : "Inventory" },
             { id: "recent", label: isZh ? "最近 Recent" : "Recent" },
             { id: "worn", label: isZh ? `已穿戴 Worn (${inventory.wornItems.length})` : `Worn (${inventory.wornItems.length})` },
           ] as const
@@ -1131,6 +1179,29 @@ export function UnifiedInventoryTreePanel({
           </div>
         )}
       </div>
+
+      {/* Landmark showcase lives inside the single Inventory, never a separate Favorites UI */}
+      {showcaseLandmarks.length > 0 && onTeleportToLandmark && (
+        <div className="ir-landmark-showcase" aria-label={t("Landmark Showcase")}>
+          <div className="ir-landmark-showcase-title">
+            📍 {t("Landmarks")} · {t("点击卡片直接快速传送")}
+          </div>
+          <div className="ir-landmark-showcase-list">
+            {showcaseLandmarks.map((landmark) => (
+              <LandmarkPreviewCard
+                key={landmark.id}
+                landmark={landmark}
+                allLandmarks={allLandmarks}
+                uiLanguage={uiLanguage}
+                onTeleport={(lm) =>
+                  onTeleportToLandmark(lm.x, lm.z, lm.name, lm.terrainPreset, lm.spaceTier)
+                }
+                onCaptureSnapshot={onCaptureLandmarkPreview}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Cloud item move bar when a cloud item is selected */}
       {selectedCloudItem && !selectedCloudItem.isTrashed && cloudFolders.length > 0 && (

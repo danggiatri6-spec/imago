@@ -4621,6 +4621,13 @@ textarea:focus-visible,
 
 /* Landmark showcase: scenic preview + description + aerial overview + teleport */
 .ir-landmark-list { max-height: 64vh; gap: 9px; }
+/* Single Inventory host: Firestorm tree + optional landmark showcase cards */
+.ir-inventory-host { padding: 8px 10px 16px; }
+.ir-inventory-host section { min-height: 0 !important; }
+.ir-landmark-showcase { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.ir-landmark-showcase-title { font-size: 11px; color: var(--ir-ice); font-weight: 600; padding: 2px 4px; }
+.ir-landmark-showcase-list { display: flex; flex-direction: column; gap: 10px; }
+
 .ir-landmark-card {
   border-radius: 9px;
   border: 1px solid var(--ir-border);

@@ -39,9 +39,12 @@ function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
 describe("InRealm PC minimal layout", () => {
   it("exposes exactly 7 unique rail entries in the specified order", () => {
     expect(IR_RAIL_ITEMS.map((item) => item.id)).toEqual([
-      "avatar", "favorites", "places", "camera", "move", "build", "menu",
+      "avatar", "inventory", "places", "camera", "move", "build", "menu",
     ]);
     expect(IR_RAIL_ITEMS.filter((item) => item.atBottom).map((item) => item.id)).toEqual(["menu"]);
+    const inventory = IR_RAIL_ITEMS.find((item) => item.id === "inventory")!;
+    expect(inventory.labelEn).toBe("My Inventory");
+    expect(inventory.labelZh).toContain("Inventory");
   });
 
   it("docks the first panel beside the rail and the second on the right", () => {
@@ -49,14 +52,14 @@ describe("InRealm PC minimal layout", () => {
     expect(first).toEqual(["avatar"]);
     expect(getIrPanelSide(first, "avatar")).toBe("left");
 
-    const second = toggleIrPanel(first, "favorites");
-    expect(second).toEqual(["avatar", "favorites"]);
+    const second = toggleIrPanel(first, "inventory");
+    expect(second).toEqual(["avatar", "inventory"]);
     expect(getIrPanelSide(second, "avatar")).toBe("left");
-    expect(getIrPanelSide(second, "favorites")).toBe("right");
+    expect(getIrPanelSide(second, "inventory")).toBe("right");
 
     const third = toggleIrPanel(second, "camera");
-    expect(third).toEqual(["favorites", "camera"]);
-    expect(toggleIrPanel(third, "camera")).toEqual(["favorites"]);
+    expect(third).toEqual(["inventory", "camera"]);
+    expect(toggleIrPanel(third, "camera")).toEqual(["inventory"]);
   });
 
   it("always docks Build Inspector and Menu on the right", () => {
