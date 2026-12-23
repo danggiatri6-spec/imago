@@ -1267,6 +1267,12 @@ const bilingualChineseOverrides: Record<string, string> = {
   "套穿搭": "outfit(s)",
   "分享码无效或为空": "Invalid or empty share code",
   "请上传 PNG / JPEG / WebP 图片（≤5MB）": "Please upload a PNG / JPEG / WebP image (≤5MB)",
+  "账号入口": "Account",
+  "免费注册": "Sign up",
+  "加入 InRealm · 免费账号": "Join InRealm · Free Account",
+  "注册后可保存穿搭、地标与物品栏，解锁创造模式": "Sign up to save outfits, landmarks and inventory, and unlock Creator Mode",
+  "免费注册账号": "Create Free Account",
+  "已有账号？登录": "Already have an account? Sign in",
 };
 
 const englishByChinese = new Map<string, string>([
