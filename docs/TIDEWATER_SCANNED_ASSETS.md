@@ -1,0 +1,18 @@
+# Tidewater scanned beach assets in Imago
+
+Imago references four original beach-debris scans from Tidewater's `public/models/debris/` directory:
+
+| Asset | Original source | Licence |
+|---|---|---|
+| `dead_quiver_trunk` | [Poly Haven – Dead Quiver Trunk](https://polyhaven.com/a/dead_quiver_trunk) | CC0 1.0 |
+| `dead_quiver_branch_01` | [Poly Haven – Dead Quiver Branch 01](https://polyhaven.com/a/dead_quiver_branch_01) | CC0 1.0 |
+| `dead_quiver_branch_02` | [Poly Haven – Dead Quiver Branch 02](https://polyhaven.com/a/dead_quiver_branch_02) | CC0 1.0 |
+| `lambis_shell` | [Poly Haven – Lambis Shell](https://polyhaven.com/a/lambis_shell) | CC0 1.0 |
+
+Source repository: https://github.com/dgreenheck/tidewater
+
+The asset URLs are pinned to Tidewater commit `4811ba48d795197de5621985f404e765c0b7c0ef` so that upstream changes cannot silently alter the referenced files. The source credits file identifies all four scans as Poly Haven CC0 1.0 assets. Each asset consists of a geometry-only GLB with LOD0/LOD1/LOD2 meshes plus separate 1K albedo, tangent-space normal, and ARM (AO/roughness/metalness) JPEG textures.
+
+Imago currently loads LOD0 and creates its own Three.js `InstancedMesh` beach scatter. This is an initial native Three.js integration, not a port of Tidewater's WebGPU-specific three-level LOD renderer or its complete debris-placement/obstacle system. If upstream hosting becomes unavailable, the CC0 files can be mirrored into Imago's own asset storage without changing their licence.
+
+The Rocketbox vendor avatars and other non-debris content are not included by this integration.
