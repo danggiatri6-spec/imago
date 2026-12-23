@@ -179,12 +179,9 @@ export function sampleSlBvhQuaternions(
   // SL BVH exports put a T-pose reference in frame 0; loop over frames [1..N-1]
   const startIdx = clip.frames.length > 2 ? 1 : 0;
   const loopLen = clip.frames.length - startIdx;
-  if (!looped && elapsedSec >= clip.frameTime * loopLen) {
-    for (const joint of clip.joints) {
-      if (joint.boneId && joint.channelCount >= 3) out[joint.boneId] = new THREE.Quaternion();
-    }
-    return out;
-  }
+  // One-shot clips hold their final authored pose after completion. Returning
+  // identity quaternions here snaps every mapped joint to rest/T-pose; the
+  // avatar controller can then blend back to idle/locomotion on the next state.
   const framePosition = Math.max(0, elapsedSec / clip.frameTime);
   const rawFrame = looped ? framePosition % loopLen : Math.min(framePosition, loopLen - 1);
   const frameIndex = Math.floor(rawFrame);
