@@ -18,8 +18,8 @@ export function classifySlSkinZone(
   const mesh = normalize(meshName);
 
   // Explicit RuthAndRoth Max DAE material-to-SL-atlas mapping.
-  if (/^1head/.test(material)) return "head";
-  if (/^2neck/.test(material)) return "upper";
+  // SL head skin atlas includes the head-to-neck transition; keep neck on head map.
+  if (/^(1head|2neck)/.test(material)) return "head";
   if (/^(3tank|4sleeves|5gloves)/.test(material)) return "upper";
   if (/^(6shorts|7legs|8feet)/.test(material)) return "lower";
 
