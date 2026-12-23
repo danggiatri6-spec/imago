@@ -26,5 +26,4 @@ and chandlery from those assets plus procedural timber, roofing, ropes, and disp
 The props binary is a packed vertex/index format rather than a standalone GLB, so it is
 intentionally not treated as a GLB by the current loader. A subsequent port should decode
 the documented `props.json` offsets and remap the material layers into Three.js, or convert
-the meshes to glTF during an asset-preparation step. This preserves the original CC0 asset
-provenance while avoiding a fragile runtime dependency on Tidewater's custom WebGPU shader.
+the meshes to glTF during an asset-preparation step. Imago now decodes the packed vertex/index buffers at runtime in `TidewaterVendorStalls.tsx`, builds native Three.js geometries grouped by source texture layer, and loads the corresponding albedo, normal, and ARM maps into `MeshStandardMaterial`. The first pass places the original scanned table, shelves, toolbox, life ring, lantern, life jacket, jerrycans, crates, and bucket as a compact vendor-prop cluster. The original complete fish-stand/chandlery buildings, signs, vendor NPCs, gameplay logic, and Tidewater custom shader are not yet ported; those remain separate follow-up work.
