@@ -29,7 +29,7 @@ export interface BottomLeftChatBarProps {
   onTabChange: (tab: BottomChatMenuTab) => void;
   voiceLive?: boolean;
   onVoiceLiveChange?: (live: boolean) => void;
-  onLocalChatEmit?: (text: string) => void;
+  onLocalChatEmit?: (text: string, autoExpressionsEnabled?: boolean) => void;
   onOpenChange: (hidesJoystick: boolean) => void;
   dismissNonce?: number;
   acceptedFriends?: Array<{ userId: string; displayName: string }>;
@@ -77,6 +77,53 @@ export function BottomLeftChatBar({
   const [liveCallFriendName, setLiveCallFriendName] = useState<string | null>(null);
   const [liveCallSec, setLiveCallSec] = useState(0);
   const [draftText, setDraftText] = useState("");
+  const [autoChatExpressionsEnabled, setAutoChatExpressionsEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("imago.chat.autoExpressionsEnabled") !== "false";
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleAutoChatExpressions = () => {
+    setAutoChatExpressionsEnabled((enabled) => {
+      const next = !enabled;
+      try {
+        window.localStorage.setItem("imago.chat.autoExpressionsEnabled", String(next));
+      } catch {
+        // Keep the in-memory preference when storage is unavailable.
+      }
+      return next;
+    });
+  };
+
+  const autoChatExpressionsButton = (
+    <button
+      type="button"
+      onClick={toggleAutoChatExpressions}
+      aria-label={L("聊天自动表情和动作", "Automatic chat expressions and animations")}
+      aria-pressed={autoChatExpressionsEnabled}
+      title={autoChatExpressionsEnabled
+        ? L("自动表情和动作：开启", "Automatic expressions and animations: on")
+        : L("自动表情和动作：关闭", "Automatic expressions and animations: off")}
+      style={{
+        flex: "0 0 34px",
+        width: 34,
+        height: 34,
+        borderRadius: 8,
+        border: autoChatExpressionsEnabled
+          ? "1px solid rgba(56,189,248,0.75)"
+          : "1px solid rgba(148,163,184,0.3)",
+        background: autoChatExpressionsEnabled ? "rgba(14,165,233,0.22)" : "rgba(30,41,59,0.9)",
+        color: autoChatExpressionsEnabled ? "#7dd3fc" : "#94a3b8",
+        fontSize: 19,
+        lineHeight: 1,
+        cursor: "pointer",
+      }}
+    >
+      ☺
+    </button>
+  );
   const [drawerHeightPx, setDrawerHeightPx] = useState<number | null>(null);
   const [drawerWidthPx, setDrawerWidthPx] = useState<number | null>(null);
   const pullStartYRef = useRef<number | null>(null);
@@ -266,7 +313,7 @@ export function BottomLeftChatBar({
       time: "刚刚",
     };
     setLocalMessages((prev) => [...prev.slice(-24), msg]);
-    onLocalChatEmit?.(text);
+    onLocalChatEmit?.(text, autoChatExpressionsEnabled);
     setDraftText("");
   };
 
@@ -704,6 +751,7 @@ export function BottomLeftChatBar({
                         fontSize: 12,
                       }}
                     />
+                    {autoChatExpressionsButton}
                     <button
                       type="button"
                       onClick={sendLocalText}
@@ -1086,6 +1134,7 @@ export function BottomLeftChatBar({
                         fontSize: 12,
                       }}
                     />
+                    {autoChatExpressionsButton}
                     <button
                       type="button"
                       onClick={sendImText}
