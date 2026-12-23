@@ -13,6 +13,7 @@ import {
 import type { TerrainPreset } from "../terrain/terrainEngine";
 import type { TerrainTexturePresetId } from "../terrain/terrainTextures";
 import { buildLandmarkOverviewSvg, buildLandmarkPreviewSvg, LANDMARK_TIER_LABELS } from "../ui/landmarkPreview";
+import { DT_FAVORITE_ID, encodeFavoriteObjectDrag } from "../ui/inventoryDropPayload";
 import {
   type DirectoryPerson,
   type DirectoryPlace,
@@ -558,10 +559,12 @@ export function FavoritesAndSearchPanel({
                     key={item.id}
                     className="avatar-panel-meta"
                     draggable
-                    title="拖拽到 3D 场景中直接放置"
+                    title={t("按住拖到地面指定位置放置")}
                     onDragStart={(e) => {
-                      e.dataTransfer.setData("application/x-inrealm-favorite-id", item.id);
-                      e.dataTransfer.setData("text/plain", `inrealm-fav:${item.id}`);
+                      const encoded = encodeFavoriteObjectDrag(item);
+                      e.dataTransfer.setData(DT_FAVORITE_ID, encoded.favoriteId);
+                      e.dataTransfer.setData(encoded.mime, encoded.payload);
+                      e.dataTransfer.setData("text/plain", encoded.plain);
                       e.dataTransfer.effectAllowed = "copy";
                     }}
                     style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, cursor: "grab" }}

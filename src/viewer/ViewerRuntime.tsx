@@ -257,6 +257,7 @@ import { ObjectEditPanel } from "./social/ObjectEditPanel";
 import { BuildWorkspaceBar } from "./ui/BuildWorkspaceBar";
 import { attachWindowDragManager, IMAGO_WINDOW_SELECTOR } from "./ui/windowDrag";
 import { decodeInventoryDrop, isInventoryDragTypes } from "./ui/inventoryDropPayload";
+import { resolveRezPlacement } from "./ui/rezDropPlacement";
 import {
   buildScriptInfoSummary,
   serializeObjectToBackupJson,
@@ -1130,6 +1131,14 @@ export function ViewerRuntime({
   const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
   const cameraRef = useRef<THREE.Camera | null>(null);
   const [marqueeBox, setMarqueeBox] = useState<{ startX: number; startY: number; curX: number; curY: number } | null>(null);
+  const [dropPreview, setDropPreview] = useState<{
+    clientX: number; clientY: number; x: number; y: number; z: number;
+  } | null>(null);
+  useEffect(() => {
+    const clear = () => setDropPreview(null);
+    window.addEventListener("dragend", clear);
+    return () => window.removeEventListener("dragend", clear);
+  }, []);
   const marqueeRef = useRef<{ startX: number; startY: number; curX: number; curY: number; additive: boolean } | null>(null);
   const placedObjectsRef = useRef(placedObjects);
   placedObjectsRef.current = placedObjects;
@@ -2679,6 +2688,21 @@ export function ViewerRuntime({
     [handleGenerateTerrain, chatroomPolicy.visibility, spaceTier],
   );
 
+  const getCameraForwardYaw = useCallback((): number => {
+    const camera = cameraRef.current;
+    if (!camera) return 0;
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    return Math.atan2(dir.x, -dir.z);
+  }, []);
+
+  const isWindowDropTarget = (target: EventTarget | null): boolean =>
+    Boolean(
+      (target as HTMLElement | null)?.closest(
+        `${IMAGO_WINDOW_SELECTOR}, .fs-top-stack, .ir-rail, .ir-chat-capsule`,
+      ),
+    );
+
   const resolveDropWorldPosition = useCallback(
     (clientX: number, clientY: number): { x: number; y: number; z: number } | undefined => {
       const container = canvasContainerRef.current;
@@ -2696,7 +2720,13 @@ export function ViewerRuntime({
       const baseY = Math.max(-0.4, sampleGroundHeight(avatarPosRef.current.x, avatarPosRef.current.z));
       const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY);
       const hit = new THREE.Vector3();
-      if (!raycaster.ray.intersectPlane(plane, hit)) return undefined;
+      if (!raycaster.ray.intersectPlane(plane, hit)) {
+        return resolveRezPlacement(
+          { x: avatarPosRef.current.x, z: avatarPosRef.current.z },
+          getCameraForwardYaw(),
+          sampleGroundHeight,
+        );
+      }
       let rx = Math.max(-44, Math.min(44, hit.x));
       let rz = Math.max(-44, Math.min(44, hit.z));
       let ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
@@ -2709,7 +2739,7 @@ export function ViewerRuntime({
       }
       return { x: Number(rx.toFixed(2)), y: Number(ry.toFixed(2)), z: Number(rz.toFixed(2)) };
     },
-    [sampleGroundHeight],
+    [sampleGroundHeight, getCameraForwardYaw],
   );
 
   const handleRezObject = useCallback(
@@ -2718,12 +2748,12 @@ export function ViewerRuntime({
         setInteractionNotice("🔒 访客模式禁止创建或摆放物体（仅 Creator 可建造）");
         return false;
       }
-      const ax = avatarPosRef.current.x;
-      const az = avatarPosRef.current.z;
-      const offsetAngle = (placedObjects.length % 6) * 0.65 - 0.8;
-      const rx = dropPos ? dropPos.x : Math.max(-44, Math.min(44, ax + Math.sin(offsetAngle) * 3.0));
-      const rz = dropPos ? dropPos.z : Math.max(-44, Math.min(44, az - Math.cos(offsetAngle) * 3.0));
-      const ry = dropPos ? dropPos.y : Math.max(-0.4, sampleGroundHeight(rx, rz));
+      const { x: rx, y: ry, z: rz } = resolveRezPlacement(
+        { x: avatarPosRef.current.x, z: avatarPosRef.current.z },
+        getCameraForwardYaw(),
+        sampleGroundHeight,
+        dropPos,
+      );
       const placed: PlacedWorldObject = item.storedObject
         ? {
             ...item.storedObject,
@@ -2748,10 +2778,10 @@ export function ViewerRuntime({
           };
       setPlacedObjects((prev) => [...prev, { ...placed, scale: 1, elevationOffset: 0 }]);
       setSelectedObjectId(placed.instanceId);
-      setInteractionNotice(`已摆放「${item.name}」· 双击可进 90° 顶视图建造，长按 0.3 秒上下升降`);
+      setInteractionNotice(`已在 (${rx}, ${rz}) 摆放「${item.name}」· 可拖到地面指定位置，或双击进顶视图建造`);
       return true;
     },
-    [placedObjects.length, sampleGroundHeight, effectiveUserId],
+    [sampleGroundHeight, getCameraForwardYaw, effectiveUserId],
   );
 
   const handleRezUnifiedDecor = useCallback(
@@ -2767,12 +2797,12 @@ export function ViewerRuntime({
         setInteractionNotice(`无法摆放「${item.name}」：缺少 3D 模型资产地址`);
         return false;
       }
-      const ax = avatarPosRef.current.x;
-      const az = avatarPosRef.current.z;
-      const offsetAngle = (placedObjects.length % 6) * 0.55 - 0.65;
-      const rx = dropPos ? dropPos.x : Math.max(-44, Math.min(44, Number((ax + Math.sin(offsetAngle) * 2.4).toFixed(2))));
-      const rz = dropPos ? dropPos.z : Math.max(-44, Math.min(44, Number((az - Math.cos(offsetAngle) * 2.4).toFixed(2))));
-      const ry = dropPos ? dropPos.y : Math.max(-0.4, sampleGroundHeight(rx, rz));
+      const { x: rx, y: ry, z: rz } = resolveRezPlacement(
+        { x: avatarPosRef.current.x, z: avatarPosRef.current.z },
+        getCameraForwardYaw(),
+        sampleGroundHeight,
+        dropPos,
+      );
       const placed = {
         ...createPlacedGlbObject(
           {
@@ -2790,26 +2820,27 @@ export function ViewerRuntime({
       };
       setPlacedObjects((prev) => [...prev, placed]);
       setSelectedObjectId(placed.instanceId);
-      setInteractionNotice(`🪄 已摆放云端库存物品「${item.name}」· 可直接拖拽或调节缩放旋转`);
+      setInteractionNotice(`🪄 已在 (${rx}, ${rz}) 摆放云端物品「${item.name}」· 可直接拖拽或调节缩放旋转`);
       return true;
     },
-    [placedObjects.length, sampleGroundHeight, effectiveUserId],
+    [sampleGroundHeight, getCameraForwardYaw, effectiveUserId],
   );
 
   const handlePlaceImportedGlb = useCallback(
     (asset: ImportedGlbAsset) => {
-      const ax = avatarPosRef.current.x;
-      const az = avatarPosRef.current.z;
-      const offsetAngle = (placedObjects.length % 6) * 0.55 - 0.65;
-      const rx = Number((ax + Math.sin(offsetAngle) * 2.4).toFixed(2));
-      const rz = Number((az + Math.cos(offsetAngle) * 2.4).toFixed(2));
-      const ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
+      const { x: rx, y: ry, z: rz } = resolveRezPlacement(
+        { x: avatarPosRef.current.x, z: avatarPosRef.current.z },
+        getCameraForwardYaw(),
+        sampleGroundHeight,
+        undefined,
+        2.4,
+      );
       const placed = { ...createPlacedGlbObject(asset, { x: rx, y: ry, z: rz }), ownerId: effectiveUserId };
       setPlacedObjects((prev) => [...prev, placed]);
       setSelectedObjectId(placed.instanceId);
-      setInteractionNotice(`🧩 已摆放 GLB 模型「${asset.name}」· 可直接拖拽或调节缩放旋转`);
+      setInteractionNotice(`🧩 已在 (${rx}, ${rz}) 摆放 GLB 模型「${asset.name}」· 可直接拖拽或调节缩放旋转`);
     },
-    [placedObjects.length, sampleGroundHeight],
+    [sampleGroundHeight, getCameraForwardYaw, effectiveUserId],
   );
 
 
@@ -4047,12 +4078,18 @@ export function ViewerRuntime({
       }}
       onDragOver={(e) => {
         if (!isInventoryDragTypes(e.dataTransfer.types)) return;
-        if ((e.target as HTMLElement | null)?.closest(IMAGO_WINDOW_SELECTOR)) return;
+        if (isWindowDropTarget(e.target)) {
+          setDropPreview(null);
+          return;
+        }
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
+        const pos = resolveDropWorldPosition(e.clientX, e.clientY);
+        setDropPreview(pos ? { clientX: e.clientX, clientY: e.clientY, ...pos } : null);
       }}
       onDrop={(e) => {
-        if ((e.target as HTMLElement | null)?.closest(IMAGO_WINDOW_SELECTOR)) return;
+        setDropPreview(null);
+        if (isWindowDropTarget(e.target)) return;
         const payload = decodeInventoryDrop(e.dataTransfer);
         if (!payload) return;
         e.preventDefault();
@@ -4062,12 +4099,12 @@ export function ViewerRuntime({
             payload.object ??
             favorites.find((f) => f.id === payload.favoriteId && f.category === "object");
           if (found && found.category === "object" && handleRezObject(found, dropPos)) {
-            setInteractionNotice(`已拖入放置物品：${found.name}`);
+            setInteractionNotice(`已拖入放置物品：${found.name}${dropPos ? ` (${dropPos.x}, ${dropPos.z})` : ""}`);
           }
           return;
         }
         if (handleRezUnifiedDecor(payload.item, dropPos)) {
-          setInteractionNotice(`已拖入放置云端物品：${payload.item.name}`);
+          setInteractionNotice(`已拖入放置云端物品：${payload.item.name}${dropPos ? ` (${dropPos.x}, ${dropPos.z})` : ""}`);
         }
       }}
     >
@@ -5590,9 +5627,46 @@ export function ViewerRuntime({
                       setInteractionNotice("🔒 只有土地管理者或管理员可以退回物体。");
                       break;
                     }
+                    const isOwner =
+                      !target.ownerId || target.ownerId === effectiveUserId || String(showroomRole) === "admin";
+                    if (isOwner) {
+                      const inventoryItem: FavoriteObjectItem = {
+                        id: `returned-${target.instanceId}`,
+                        category: "object",
+                        name: target.name,
+                        subtitle: "已退回物主 · 我的物品",
+                        objectKind: target.objectKind,
+                        accentHex: target.accentHex,
+                        storedObject: { ...target },
+                      };
+                      const returnedObjects = [
+                        inventoryItem,
+                        ...favorites.filter(
+                          (item): item is FavoriteObjectItem =>
+                            item.category === "object" &&
+                            (item.id.startsWith("returned-") ||
+                              item.id.startsWith("taken-") ||
+                              item.id.startsWith("taken-copy-")),
+                        ),
+                      ];
+                      try {
+                        window.localStorage.setItem("imago_taken_objects_v1", JSON.stringify(returnedObjects));
+                      } catch {
+                        setInteractionNotice("退回失败：无法保存到本地库存，场景物体未受影响。");
+                        break;
+                      }
+                      setFavorites((prev) => [
+                        inventoryItem,
+                        ...prev.filter((item) => item.id !== inventoryItem.id),
+                      ]);
+                    }
                     commitPlacedObjects((prev) => prev.filter((object) => object.instanceId !== target.instanceId));
                     setSelectedObjectId((current) => current === target.instanceId ? null : current);
-                    setInteractionNotice(`已退回「${target.name}」（可 Ctrl+Z 撤销）。`);
+                    setInteractionNotice(
+                      isOwner
+                        ? `已退回「${target.name}」至物主库存（我的物品 → 物体，可 Ctrl+Z 撤销）。`
+                        : `已退回「${target.name}」给物主（可 Ctrl+Z 撤销）。`,
+                    );
                     break;
                   }
                   case "derender": {
@@ -8662,6 +8736,18 @@ export function ViewerRuntime({
       )}
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {dropPreview && (
+        <div
+          className="ir-rez-drop-marker"
+          style={{ left: dropPreview.clientX, top: dropPreview.clientY }}
+          aria-hidden="true"
+        >
+          <span className="ir-rez-drop-ring" />
+          <span className="ir-rez-drop-coords">
+            ({dropPreview.x.toFixed(1)}, {dropPreview.z.toFixed(1)}) · {t("松手放置")}
+          </span>
+        </div>
+      )}
         </>
       )}
     </div>

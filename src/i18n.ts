@@ -900,6 +900,7 @@ const translations: Record<string, string> = {
   "Remove tag": "移除标签",
   "Clear custom tags": "清空自定义标签",
   "Taken off outfit": "已脱掉穿搭",
+  "Return (to Owner)": "退回物主",
 };
 
 const bilingualChineseOverrides: Record<string, string> = {
@@ -917,6 +918,9 @@ const bilingualChineseOverrides: Record<string, string> = {
   "点击俯瞰图快速传送": "Click aerial overview to teleport",
   "俯瞰图 · 点击直达": "Aerial overview · Click to go",
   "传送至此地标": "Teleport to Landmark",
+  "按住拖到地面指定位置放置": "Hold and drag to place at an exact ground position",
+  "拖放 / 摆放": "Drag / Rez",
+  "松手放置": "Release to Rez",
   "管理后台": "Admin Console",
   "邮箱": "Email",
   "该功能需要登录账号。": "This feature requires a signed-in account.",

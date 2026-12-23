@@ -5,6 +5,7 @@ import type { PlacedWorldObject, FavoriteBodyItem, FavoriteClothingItem, Favorit
 import { resolveParcelPermissions, type UserRole } from "../store/useShowroomStore";
 import type { SlActionId } from "./slMenuSchema";
 import { LandmarkPreviewCard } from "./LandmarkPreviewCard";
+import { DT_FAVORITE_ID, encodeFavoriteObjectDrag } from "./inventoryDropPayload";
 
 export type IrCameraMode = "follow" | "mouselook" | "alt-zoom" | "scripted" | "flycam";
 
@@ -21,7 +22,7 @@ export interface InRealmSidePanelsProps {
   onUpdatePlacedObject: (id: string, patch: Partial<PlacedWorldObject>) => void;
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
-  onRezObject: (item: FavoriteObjectItem) => void;
+  onRezObject: (item: FavoriteObjectItem, dropPos?: { x: number; y: number; z: number }) => void;
   onTeleportToLandmark?: (landmark: FavoriteLandmarkItem) => void;
   onCaptureLandmarkPreview?: () => string | null;
   onTeleportBooth: (booth: ShowroomBooth) => void;
@@ -126,6 +127,35 @@ export function InRealmSidePanels({
                 />
               );
             }
+            if (item.category === "object") {
+              const encoded = encodeFavoriteObjectDrag(item);
+              return (
+                <div
+                  key={item.id}
+                  role="button"
+                  tabIndex={0}
+                  className="ir-list-row ir-drag-object-row"
+                  draggable
+                  title={t("按住拖到地面指定位置放置")}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(DT_FAVORITE_ID, encoded.favoriteId);
+                    e.dataTransfer.setData(encoded.mime, encoded.payload);
+                    e.dataTransfer.setData("text/plain", encoded.plain);
+                    e.dataTransfer.effectAllowed = "copy";
+                  }}
+                  onClick={() => onRezObject(item)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onRezObject(item);
+                    }
+                  }}
+                >
+                  <span className="ir-list-name">⠿ {item.name}</span>
+                  <span className="ir-list-sub">{t("拖放 / 摆放")}</span>
+                </div>
+              );
+            }
             return (
               <button
                 key={item.id}
@@ -134,7 +164,6 @@ export function InRealmSidePanels({
                 onClick={() => {
                   if (item.category === "body") onApplyBody(item as FavoriteBodyItem);
                   else if (item.category === "clothing") onApplyClothing(item as FavoriteClothingItem);
-                  else if (item.category === "object") onRezObject(item as FavoriteObjectItem);
                   else if ("x" in item && "z" in item) {
                     const lm = item as FavoriteItem & { x: number; z: number; name: string };
                     onDispatchMenuAction("content.inventory");

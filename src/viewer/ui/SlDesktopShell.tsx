@@ -47,7 +47,7 @@ export interface InRealmMinimalProps {
   onApplyBody: (item: FavoriteBodyItem) => void;
   onApplyClothing: (item: FavoriteClothingItem) => void;
   onApplyOutfitPreset: (preset: import("../social/outfitPresetsStore").SavedOutfitPreset) => void;
-  onRezObject: (item: FavoriteObjectItem) => void;
+  onRezObject: (item: FavoriteObjectItem, dropPos?: { x: number; y: number; z: number }) => void;
   onTeleportToLandmark: (landmark: FavoriteLandmarkItem) => void;
   onCaptureLandmarkPreview?: () => string | null;
   activeVrmUrl: string | null;
