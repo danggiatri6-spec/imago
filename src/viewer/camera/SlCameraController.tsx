@@ -13,7 +13,7 @@ import type {
 } from "../../types";
 import { classifyAvatarWearableMesh, type AvatarAccessoryId, type OutfitThemeId, type AvatarNativeWearableMesh } from "../avatar/freeAvatarCatalogue";
 import { VrmAvatar } from "../avatar/VrmAvatar";
-import { CHAT_MESSAGE_SENT_EVENT, matchChatReaction, type ChatMessageSentDetail, type ChatReaction } from "../avatar/core/chatReactionRules";
+import { CHAT_MESSAGE_SENT_EVENT, matchChatReaction, resolveAvatarGesture, type ChatMessageSentDetail, type ChatReaction } from "../avatar/core/chatReactionRules";
 import type { AvatarStyleConfig } from "../avatar/avatarStyleConverter";
 import type { RuthMaxVariant } from "../avatar/ruthMaxAvatarLoader";
 import type { VrmLiveFaceState } from "../avatar/expressionPackLibrary";
@@ -1351,14 +1351,12 @@ export function SlCameraController({
     }
   });
 
-  const activeGesture: AvatarGesturePreset =
-    keyboardSitRef.current
-      ? "sit"
-      : locomotionGesture !== "idle"
-        ? locomotionGesture
-        : manualGesture !== "idle"
-          ? manualGesture
-          : chatReaction?.gesture ?? manualGesture;
+  const activeGesture = resolveAvatarGesture(
+    keyboardSitRef.current,
+    locomotionGesture,
+    manualGesture,
+    chatReaction?.gesture,
+  );
 
   return (
     <>
