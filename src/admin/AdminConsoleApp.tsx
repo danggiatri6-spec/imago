@@ -996,7 +996,7 @@ function AdminConsoleInner() {
                     </div>
                     <div>
                       <div style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{t("场景渲染模板")}</div>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                         <button
                           type="button"
                           className={simScenePreset === "ponlai" ? "filter active" : "filter"}
@@ -1004,6 +1004,14 @@ function AdminConsoleInner() {
                           onClick={() => setSimScenePreset("ponlai")}
                         >
                           🌿 Ponlai 蓬莱
+                        </button>
+                        <button
+                          type="button"
+                          className={simScenePreset === "tidewater" ? "filter active" : "filter"}
+                          style={{ fontSize: 11 }}
+                          onClick={() => setSimScenePreset("tidewater")}
+                        >
+                          🛶 Tidewater 渔村
                         </button>
                         <button
                           type="button"
@@ -1111,7 +1119,7 @@ function AdminConsoleInner() {
                                   color: "#7dd3fc",
                                 }}
                               >
-                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ponlai" ? " · 🌿 Ponlai 场景" : sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
+                                {sim.sizeMeters}×{sim.sizeMeters}㎡ · 配额 {getLiBudgetForSpaceTier(sim.spaceTier, sim.sizeMeters)} LI · {sim.terrainPreset}{sim.scenePreset === "ponlai" ? " · 🌿 Ponlai 场景" : sim.scenePreset === "tidewater" ? " · 🛶 Tidewater 渔村" : sim.scenePreset === "ultrawater" ? " · 🌊 Ultra-Water 海洋" : sim.scenePreset?.startsWith("skybox-") ? ` · ☁️ ${sim.skyboxAnchorZ ?? 500}m Skybox` : ""}
                               </span>
                             </div>
                             <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 3 }}>
