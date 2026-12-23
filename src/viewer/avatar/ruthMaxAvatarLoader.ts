@@ -1025,7 +1025,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   };
 }
 
-function applyRuthMaxAnimeBeauty(rig: RuthMaxRigInstance, enabled: boolean, strength = 0.55): void {
+export function applyRuthMaxAnimeBeauty(rig: RuthMaxRigInstance, enabled: boolean, strength = 0.55): void {
   const amount = THREE.MathUtils.clamp(strength, 0, 1);
   const apply = (
     key: string,
