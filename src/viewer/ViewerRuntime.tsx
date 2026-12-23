@@ -6,7 +6,14 @@ import type { ExhibitCategory } from "../converter/folderReader";
 import { parseInRealmLocationParams } from "../services/inrealmPreviewBridge";
 import { canManageScene, loadCustomSims } from "../services/customSimsStore";
 import { AvatarStudioCaptureOverlay, type AvatarStudioTabId } from "./avatar/AvatarStudioCaptureOverlay";
-import { OPEN_APPEARANCE_FLOATER_EVENT, SlShapeEditorPanel, SlSkinEditorPanel } from "./avatar/SlShapeAndSkinEditor";
+import {
+  APPEARANCE_FOCUS_EVENT,
+  OPEN_APPEARANCE_FLOATER_EVENT,
+  SlShapeEditorPanel,
+  SlSkinEditorPanel,
+  type AppearanceFocusZone,
+} from "./avatar/SlShapeAndSkinEditor";
+import type { AppearanceEditFocus } from "./camera/slCamera";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
@@ -907,15 +914,18 @@ export function ViewerRuntime({
   const [selfProfileOpen, setSelfProfileOpen] = useState(false);
   const [selfBodyEditorOpen, setSelfBodyEditorOpen] = useState(false);
   const [pieAppearanceModal, setPieAppearanceModal] = useState<"shape" | "skin" | null>(null);
+  const [appearanceEditFocus, setAppearanceEditFocus] = useState<AppearanceEditFocus | null>(null);
   const openFirestormAppearance = useCallback((mode: "shape" | "skin") => {
     setPieAppearanceModal(mode);
     showroomStore.setPoseStandActive(true);
     setAvatarGesture("idle");
     setSlCameraMode("follow");
     setFollowPreset("front");
+    setAppearanceEditFocus({ zone: "full", nonce: Date.now(), panelSide: "left" });
   }, []);
   const closeFirestormAppearance = useCallback(() => {
     setPieAppearanceModal(null);
+    setAppearanceEditFocus(null);
     showroomStore.setPoseStandActive(false);
     setFollowPreset("rear");
   }, []);
@@ -927,6 +937,15 @@ export function ViewerRuntime({
     window.addEventListener(OPEN_APPEARANCE_FLOATER_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_APPEARANCE_FLOATER_EVENT, onOpen);
   }, [openFirestormAppearance]);
+  useEffect(() => {
+    if (!pieAppearanceModal) return;
+    const onFocus = (event: Event) => {
+      const zone = (event as CustomEvent<{ zone?: AppearanceFocusZone }>).detail?.zone;
+      if (zone) setAppearanceEditFocus({ zone, nonce: Date.now(), panelSide: "left" });
+    };
+    window.addEventListener(APPEARANCE_FOCUS_EVENT, onFocus);
+    return () => window.removeEventListener(APPEARANCE_FOCUS_EVENT, onFocus);
+  }, [pieAppearanceModal]);
   const [selfAvatarPhoto, setSelfAvatarPhoto] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -4875,6 +4894,7 @@ export function ViewerRuntime({
               liveFaceStateRef={liveFaceStateRef}
               personalSpaceBubble={safetyShield.personalSpaceBubble}
               chatFaceFocusTarget={activeChatPartner}
+              appearanceEditFocus={appearanceEditFocus}
               topDownBuildFocus={(() => {
                 if (!topDownBuildActive || !selectedObjectId) return null;
                 const obj = placedObjects.find((o) => o.instanceId === selectedObjectId);

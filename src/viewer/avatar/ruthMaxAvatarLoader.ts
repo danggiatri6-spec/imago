@@ -81,6 +81,62 @@ export function parseRuthMaxVariantFromUri(uri: string | null | undefined): Ruth
   return "max";
 }
 
+export interface RuthMaxFeaturePart {
+  object: THREE.Object3D;
+  position: THREE.Vector3;
+  scale: THREE.Vector3;
+}
+
+export type RuthMaxFeatureKey =
+  | "eye_L"
+  | "eye_R"
+  | "iris_L"
+  | "iris_R"
+  | "brow_L"
+  | "brow_R"
+  | "cheek_L"
+  | "cheek_R"
+  | "nose"
+  | "mouth"
+  | "jaw"
+  | "ear_L"
+  | "ear_R";
+
+const FEATURE_NAME_PATTERNS: Array<[RuthMaxFeatureKey, RegExp]> = [
+  ["eye_L", /ruthmax_eye_l|m_?eyeball_?l|eye_?left|lefteye/i],
+  ["eye_R", /ruthmax_eye_r|m_?eyeball_?r|eye_?right|righteye/i],
+  ["iris_L", /ruthmax_iris_l|iris_?left|leftiris/i],
+  ["iris_R", /ruthmax_iris_r|iris_?right|rightiris/i],
+  ["brow_L", /ruthmax_brow_l|brow_?left|eyebrow_?l/i],
+  ["brow_R", /ruthmax_brow_r|brow_?right|eyebrow_?r/i],
+  ["cheek_L", /ruthmax_cheek_l|cheek_?left/i],
+  ["cheek_R", /ruthmax_cheek_r|cheek_?right/i],
+  ["nose", /ruthmax_nose|m_?nose|nosetip|nosebridge/i],
+  ["mouth", /ruthmax_mouth|m_?mouth|upperlip|lowerlip|lip/i],
+  ["jaw", /ruthmax_jaw|m_?jaw|chin/i],
+  ["ear_L", /ruthmax_ear_l|ear_?left|leftear/i],
+  ["ear_R", /ruthmax_ear_r|ear_?right|rightear/i],
+];
+
+function collectFeatureParts(root: THREE.Object3D): Record<string, RuthMaxFeaturePart> {
+  const found: Record<string, RuthMaxFeaturePart> = {};
+  root.traverse((obj) => {
+    if (!obj.name) return;
+    for (const [key, pattern] of FEATURE_NAME_PATTERNS) {
+      if (found[key]) continue;
+      if (pattern.test(obj.name)) {
+        found[key] = {
+          object: obj,
+          position: obj.position.clone(),
+          scale: obj.scale.clone(),
+        };
+        break;
+      }
+    }
+  });
+  return found;
+}
+
 export interface RuthMaxRigInstance {
   root: THREE.Group;
   source: "local-asset" | "github-dae" | "github-glb" | "builtin-bento";
@@ -90,6 +146,8 @@ export interface RuthMaxRigInstance {
   slBones: Record<string, THREE.Object3D>;
   bentoBoneCount: number;
   restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
+  /** Named facial feature meshes/bones with rest transforms for live Edit Shape deformation. */
+  featureParts: Record<string, RuthMaxFeaturePart>;
   anchors: {
     head: THREE.Object3D | null;
     upperChest: THREE.Object3D | null;
@@ -436,6 +494,7 @@ function normalizeLoadedRuthMaxScene(
     slBones: Object.fromEntries(slBoneMap),
     bentoBoneCount: slBoneMap.size,
     restQuats,
+    featureParts: collectFeatureParts(root),
     anchors: {
       head: bones.head ?? null,
       upperChest: bones.chest ?? bones.spine ?? null,
@@ -733,15 +792,16 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
       "RuthMax_HairBack",
     );
   }
-  // Eyes (+Z is forward in our avatar group)
+  // Facial feature parts (+Z is forward) — named for live OpenSim/Firestorm Edit Shape deformation
   for (const sx of [-1, 1]) {
+    const side = sx > 0 ? "L" : "R";
     addMesh(
       mHead,
       new THREE.SphereGeometry(0.015 * p.headScale, 12, 10),
       eyeWhiteMat,
       [sx * 0.036 * p.headScale, 0.118 * scaleH, 0.095 * p.headScale],
       [1.15, 0.85, 0.55],
-      "RuthMax_Eye",
+      `RuthMax_Eye_${side}`,
     );
     addMesh(
       mHead,
@@ -749,9 +809,57 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
       irisMat,
       [sx * 0.036 * p.headScale, 0.118 * scaleH, 0.103 * p.headScale],
       [1, 1, 0.45],
-      "RuthMax_Iris",
+      `RuthMax_Iris_${side}`,
+    );
+    addMesh(
+      mHead,
+      new THREE.CapsuleGeometry(0.004 * p.headScale, 0.014 * p.headScale, 4, 8),
+      hairMat,
+      [sx * 0.036 * p.headScale, 0.14 * scaleH, 0.098 * p.headScale],
+      [1, 1, 0.55],
+      `RuthMax_Brow_${side}`,
+    ).rotation.z = sx * -0.12;
+    addMesh(
+      mHead,
+      new THREE.SphereGeometry(0.026 * p.headScale, 12, 10),
+      skinMat,
+      [sx * 0.062 * p.headScale, 0.092 * scaleH, 0.078 * p.headScale],
+      [0.9, 0.85, 0.45],
+      `RuthMax_Cheek_${side}`,
+    );
+    addMesh(
+      mHead,
+      new THREE.SphereGeometry(0.018 * p.headScale, 12, 10),
+      skinMat,
+      [sx * 0.108 * p.headScale, 0.108 * scaleH, 0.008 * p.headScale],
+      [0.42, 1.05, 0.72],
+      `RuthMax_Ear_${side}`,
     );
   }
+  addMesh(
+    mHead,
+    new THREE.SphereGeometry(0.014 * p.headScale, 12, 10),
+    skinMat,
+    [0, 0.096 * scaleH, 0.109 * p.headScale],
+    [0.72, 1.05, 1.1],
+    "RuthMax_Nose",
+  );
+  addMesh(
+    mHead,
+    new THREE.SphereGeometry(0.02 * p.headScale, 14, 10),
+    skinMat,
+    [0, 0.066 * scaleH, 0.098 * p.headScale],
+    [1.05, 0.42, 0.45],
+    "RuthMax_Mouth",
+  );
+  addMesh(
+    mHead,
+    new THREE.SphereGeometry(0.042 * p.headScale, 14, 12),
+    skinMat,
+    [0, 0.042 * scaleH, 0.068 * p.headScale],
+    [0.85, 0.7, 0.72],
+    "RuthMax_Jaw",
+  );
 
   // Arms: mShoulderLeft/Right -> mElbowLeft/Right -> mWristLeft/Right
   const upperArmLen = 0.27 * scaleH;
@@ -900,6 +1008,7 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
     slBones: Object.fromEntries(slBoneMap),
     bentoBoneCount: slBoneMap.size,
     restQuats,
+    featureParts: collectFeatureParts(root),
     anchors: {
       head: mHead,
       upperChest: mChest,

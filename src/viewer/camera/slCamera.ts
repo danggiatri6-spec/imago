@@ -1,4 +1,58 @@
 import type { SceneVector3 } from "../../types";
+import type { AppearanceFocusZone } from "../avatar/SlShapeAndSkinEditor";
+
+export interface AppearanceEditFocus {
+  zone: AppearanceFocusZone;
+  nonce: number;
+  panelSide?: "left" | "right";
+}
+
+const APPEARANCE_FOCUS_SPECS: Record<AppearanceFocusZone, { targetY: number; distance: number; pitch: number }> = {
+  full: { targetY: 1.12, distance: 2.75, pitch: 0.05 },
+  body: { targetY: 1.15, distance: 2.4, pitch: 0.05 },
+  head: { targetY: 1.58, distance: 1.15, pitch: 0.06 },
+  eyes: { targetY: 1.6, distance: 0.82, pitch: 0.03 },
+  ears: { targetY: 1.58, distance: 0.92, pitch: 0.03 },
+  nose: { targetY: 1.56, distance: 0.78, pitch: 0.02 },
+  mouth: { targetY: 1.52, distance: 0.78, pitch: 0.02 },
+  chin: { targetY: 1.46, distance: 0.85, pitch: 0.02 },
+  torso: { targetY: 1.22, distance: 1.75, pitch: 0.04 },
+  legs: { targetY: 0.55, distance: 2.05, pitch: 0.02 },
+  "skin-head": { targetY: 1.56, distance: 1.05, pitch: 0.04 },
+  "skin-upper": { targetY: 1.25, distance: 1.6, pitch: 0.04 },
+  "skin-lower": { targetY: 0.55, distance: 1.9, pitch: 0.02 },
+};
+
+/**
+ * OpenSim / Firestorm style Edit Appearance camera framing: keeps the active body
+ * region centred in the visible part of the viewport beside the docked floater.
+ */
+export function computeAppearanceEditFocusPose(
+  avatarPos: SceneVector3,
+  avatarYaw: number,
+  zone: AppearanceFocusZone,
+  panelSide: "left" | "right" = "left",
+): { position: SceneVector3; target: SceneVector3 } {
+  const spec = APPEARANCE_FOCUS_SPECS[zone] ?? APPEARANCE_FOCUS_SPECS.full;
+  const angle = avatarYaw + Math.PI; // front of avatar
+  const rightX = Math.cos(angle);
+  const rightZ = -Math.sin(angle);
+  const framingShift = panelSide === "left" ? -0.32 : 0.32;
+  const horiz = spec.distance * Math.cos(spec.pitch);
+  const target: SceneVector3 = {
+    x: avatarPos.x + rightX * framingShift,
+    y: avatarPos.y + spec.targetY,
+    z: avatarPos.z + rightZ * framingShift,
+  };
+  return {
+    position: {
+      x: target.x + Math.sin(angle) * horiz,
+      y: Math.max(avatarPos.y + 0.4, target.y + spec.distance * Math.sin(spec.pitch) + 0.02),
+      z: target.z + Math.cos(angle) * horiz,
+    },
+    target,
+  };
+}
 
 export type SlCameraMode = "follow" | "mouselook" | "alt-zoom" | "scripted" | "flycam";
 

@@ -42,13 +42,13 @@ import {
 import {
   SL_SHAPE_EVENT,
   SL_SKIN_EVENT,
-  computeSlAppearanceRigMetrics,
   computeSlSkinVisualStyle,
   loadSavedSlShape,
   loadSavedSlSkin,
   type SlShapeParams,
   type SlSkinSlots,
 } from "./SlShapeAndSkinEditor";
+import { applySlShapeToRig } from "./slShapeLiveRig";
 import {
   AVATAR_STYLE_SPECS,
   DEFAULT_AVATAR_STYLE,
@@ -1004,27 +1004,7 @@ export function VrmAvatar({
     if (!rig) return;
 
     const applyShape = (shape: SlShapeParams) => {
-      const m = computeSlAppearanceRigMetrics(shape);
-      rig.root.scale.set(m.rootScale[0], m.rootScale[1], m.rootScale[2]);
-      rig.root.position.y = m.hoverOffsetY;
-      if (rig.bones.head) rig.bones.head.scale.set(m.headScale[0], m.headScale[1], m.headScale[2]);
-      if (rig.bones.neck) rig.bones.neck.scale.set(m.neckScale[0], m.neckScale[1], m.neckScale[2]);
-      if (rig.bones.chest) rig.bones.chest.scale.set(m.chestScale[0], m.chestScale[1], m.chestScale[2]);
-      if (rig.bones.pelvis) rig.bones.pelvis.scale.set(m.pelvisScale[0], m.pelvisScale[1], m.pelvisScale[2]);
-      if (rig.bones.leftUpperArm) rig.bones.leftUpperArm.scale.set(m.armThickness, m.armScaleY, m.armThickness);
-      if (rig.bones.rightUpperArm) rig.bones.rightUpperArm.scale.set(m.armThickness, m.armScaleY, m.armThickness);
-      if (rig.bones.leftUpperLeg) {
-        rig.bones.leftUpperLeg.scale.set(m.legThickness, m.legScaleY, m.legThickness);
-        rig.bones.leftUpperLeg.rotation.z = m.kneeAngleZ;
-      }
-      if (rig.bones.rightUpperLeg) {
-        rig.bones.rightUpperLeg.scale.set(m.legThickness, m.legScaleY, m.legThickness);
-        rig.bones.rightUpperLeg.rotation.z = -m.kneeAngleZ;
-      }
-      if (rig.bones.leftHand) rig.bones.leftHand.scale.setScalar(m.handScale);
-      if (rig.bones.rightHand) rig.bones.rightHand.scale.setScalar(m.handScale);
-      if (rig.bones.leftFoot) rig.bones.leftFoot.scale.setScalar(m.footScale);
-      if (rig.bones.rightFoot) rig.bones.rightFoot.scale.setScalar(m.footScale);
+      applySlShapeToRig(rig.bones, rig.root, shape, rig.featureParts);
     };
 
     const texLoader = new THREE.TextureLoader();
@@ -1105,6 +1085,17 @@ export function VrmAvatar({
       window.removeEventListener(SL_SKIN_EVENT, onSkin);
     };
   }, [ruthMaxRig]);
+
+  // MakeHuman CC0 bodies also respond live to Firestorm / OpenSim Edit Shape sliders
+  useEffect(() => {
+    if (!makehumanRig) return;
+    const apply = (shape: SlShapeParams) =>
+      applySlShapeToRig(makehumanRig.bones, makehumanRig.root, shape);
+    apply(loadSavedSlShape());
+    const onShape = (e: Event) => apply((e as CustomEvent<SlShapeParams>).detail);
+    window.addEventListener(SL_SHAPE_EVENT, onShape);
+    return () => window.removeEventListener(SL_SHAPE_EVENT, onShape);
+  }, [makehumanRig]);
 
   // Apply outfit theme, BOM skin tone, render style & accessories to active RuthAndRoth/Max rig
   useEffect(() => {
