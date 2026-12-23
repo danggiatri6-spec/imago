@@ -4,7 +4,7 @@ import { classifySlSkinZone } from "./slSkinMaterialMapping";
 describe("classifySlSkinZone", () => {
   it("maps the bundled RuthAndRoth Max DAE materials to SL skin atlases", () => {
     expect(classifySlSkinZone("Body", "1head", 8)).toBe("head");
-    expect(classifySlSkinZone("Body", "2neck", 8)).toBe("upper");
+    expect(classifySlSkinZone("Body", "2neck", 8)).toBe("head");
     expect(classifySlSkinZone("Body", "3tank", 8)).toBe("upper");
     expect(classifySlSkinZone("Body", "4sleeves", 8)).toBe("upper");
     expect(classifySlSkinZone("Body", "5gloves", 8)).toBe("upper");
