@@ -1,5 +1,12 @@
 import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
 
+export interface OutfitTuning {
+  /** Double-layer UV make-up / body shader tweak as lightweight JSON references. */
+  uvOffset?: [number, number];
+  makeupId?: string | null;
+  materialOverrides?: Record<string, string | number>;
+}
+
 export interface SavedOutfitPreset {
   id: string;
   name: string;
@@ -11,6 +18,14 @@ export interface SavedOutfitPreset {
   makehumanIds: string[];
   /** Compressed data URL thumbnail of the outfit; null when not captured yet. */
   previewImageUrl: string | null;
+  /** Lightweight JSON reference list: base body asset, single-item asset IDs and tuning. */
+  bodyAssetId?: string | null;
+  itemAssetIds?: string[];
+  tuning?: OutfitTuning;
+  /** Optional user labels for tag filtering (e.g. daily / sci-fi / classic). */
+  tags?: string[];
+  /** Pinned to the top of My Outfits. */
+  favorite?: boolean;
 }
 
 export interface OutfitCompatibilityReport {
@@ -69,6 +84,11 @@ export function makeOutfitPreviewDataUrl(
     const ctx = out.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(source as CanvasImageSource, sx, sy, cropW, cropH, 0, 0, out.width, out.height);
+    // WebP first (smaller, ideal for IndexedDB); JPEG fallback for older browsers.
+    for (const quality of [0.72, 0.55, 0.4]) {
+      const webp = out.toDataURL("image/webp", quality);
+      if (isSafeOutfitPreviewUrl(webp)) return webp;
+    }
     for (const quality of [0.72, 0.55, 0.4]) {
       const url = out.toDataURL("image/jpeg", quality);
       if (isSafeOutfitPreviewUrl(url)) return url;
@@ -120,7 +140,37 @@ export function sanitizeOutfitPreset(raw: unknown): SavedOutfitPreset | null {
     accessories: isSafeStringArray(obj.accessories) ? (obj.accessories as AvatarAccessoryId[]) : [],
     makehumanIds: isSafeStringArray(obj.makehumanIds) ? obj.makehumanIds : [],
     previewImageUrl: isSafeOutfitPreviewUrl(obj.previewImageUrl) ? obj.previewImageUrl : null,
+    bodyAssetId: typeof obj.bodyAssetId === "string" && obj.bodyAssetId.trim() ? obj.bodyAssetId.trim().slice(0, 128) : null,
+    itemAssetIds: isSafeStringArray(obj.itemAssetIds) ? obj.itemAssetIds.slice(0, 128) : [],
+    tags: isSafeStringArray(obj.tags) ? obj.tags.slice(0, 12).map((tag) => tag.trim().slice(0, 24)) : [],
+    favorite: Boolean(obj.favorite),
+    tuning: sanitizeOutfitTuning(obj.tuning),
   };
+}
+
+function sanitizeOutfitTuning(raw: unknown): OutfitTuning | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const obj = raw as Record<string, unknown>;
+  const tuning: OutfitTuning = {};
+  if (
+    Array.isArray(obj.uvOffset) &&
+    obj.uvOffset.length === 2 &&
+    obj.uvOffset.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 10)
+  ) {
+    tuning.uvOffset = [obj.uvOffset[0], obj.uvOffset[1]];
+  }
+  if (typeof obj.makeupId === "string" && obj.makeupId.trim()) {
+    tuning.makeupId = obj.makeupId.trim().slice(0, 128);
+  }
+  if (obj.materialOverrides && typeof obj.materialOverrides === "object" && !Array.isArray(obj.materialOverrides)) {
+    const clean: Record<string, string | number> = {};
+    for (const [key, value] of Object.entries(obj.materialOverrides as Record<string, unknown>).slice(0, 32)) {
+      if (typeof value === "number" && Number.isFinite(value)) clean[key.slice(0, 64)] = value;
+      else if (typeof value === "string" && value.length <= 128) clean[key.slice(0, 64)] = value;
+    }
+    if (Object.keys(clean).length > 0) tuning.materialOverrides = clean;
+  }
+  return Object.keys(tuning).length > 0 ? tuning : undefined;
 }
 
 export function loadSavedOutfits(storage?: Pick<Storage, "getItem">): SavedOutfitPreset[] {
@@ -159,9 +209,90 @@ export function saveOutfitPreset(
     accessories: [...new Set(preset.accessories)],
     makehumanIds: [...new Set(preset.makehumanIds)],
     previewImageUrl: isSafeOutfitPreviewUrl(preset.previewImageUrl) ? preset.previewImageUrl : null,
+    bodyAssetId: preset.bodyAssetId ?? null,
+    itemAssetIds: preset.itemAssetIds ? [...new Set(preset.itemAssetIds)].slice(0, 128) : [],
+    tags: preset.tags ? [...new Set(preset.tags.map((tag) => tag.trim().slice(0, 24)))].slice(0, 12) : [],
+    favorite: Boolean(preset.favorite),
+    tuning: sanitizeOutfitTuning(preset.tuning),
   };
   const updated = [nextItem, ...existing.filter((item) => item.id !== nextItem.id)].slice(0, 32);
   return persistOutfits(updated, storage);
+}
+
+export interface OutfitPresetPatch {
+  name?: string;
+  tags?: string[];
+  favorite?: boolean;
+  vrmUrl?: string | null;
+  baseOutfitEquipped?: boolean;
+  outfitTheme?: OutfitThemeId;
+  accessories?: AvatarAccessoryId[];
+  makehumanIds?: string[];
+  bodyAssetId?: string | null;
+  itemAssetIds?: string[];
+  tuning?: OutfitTuning;
+  previewImageUrl?: string | null;
+  savedAtMs?: number;
+}
+
+export function updateOutfitPreset(
+  id: string,
+  patch: OutfitPresetPatch,
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): SavedOutfitPreset[] {
+  const updated = loadSavedOutfits(storage).map((preset) => {
+    if (preset.id !== id) return preset;
+    const merged = {
+      ...preset,
+      ...patch,
+      id: preset.id,
+      name: typeof patch.name === "string" ? patch.name.trim().slice(0, 64) || preset.name : preset.name,
+      previewImageUrl: patch.previewImageUrl !== undefined
+        ? (patch.previewImageUrl !== null && isSafeOutfitPreviewUrl(patch.previewImageUrl) ? patch.previewImageUrl : null)
+        : preset.previewImageUrl,
+      tuning: patch.tuning !== undefined ? sanitizeOutfitTuning(patch.tuning) : preset.tuning,
+    };
+    return sanitizeOutfitPreset(merged) ?? preset;
+  });
+  return persistOutfits(updated, storage);
+}
+
+export function toggleOutfitFavorite(
+  id: string,
+  storage?: Pick<Storage, "getItem" | "setItem">,
+): SavedOutfitPreset[] {
+  const target = loadSavedOutfits(storage).find((preset) => preset.id === id);
+  if (!target) return loadSavedOutfits(storage);
+  return updateOutfitPreset(id, { favorite: !target.favorite }, storage);
+}
+
+/** Export a portable JSON share code containing only reference lists (no binary assets). */
+export function exportOutfitShareCode(presets: readonly SavedOutfitPreset[]): string {
+  return JSON.stringify({
+    format: "inrealm-outfits-v1",
+    exportedAt: new Date().toISOString(),
+    outfits: presets.map(({ previewImageUrl: _preview, ...refs }) => refs),
+  });
+}
+
+/** Import and sanitize a JSON share code; rejects malformed or oversized payloads. */
+export function importOutfitShareCode(raw: string): SavedOutfitPreset[] {
+  if (raw.length > 200_000) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { outfits?: unknown }).outfits)
+        ? (parsed as { outfits: unknown[] }).outfits
+        : null;
+    if (!list) return [];
+    return list
+      .slice(0, 32)
+      .map(sanitizeOutfitPreset)
+      .filter((item): item is SavedOutfitPreset => item !== null);
+  } catch {
+    return [];
+  }
 }
 
 export function updateOutfitPresetPreview(

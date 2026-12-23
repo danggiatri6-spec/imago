@@ -5264,6 +5264,39 @@ export function ViewerRuntime({
             );
           })() : (
             <SlDesktopShell
+              minimal={{
+                favorites,
+                placedObjects,
+                selectedObjectId,
+                onSelectObject: setSelectedObjectId,
+                onUpdatePlacedObject: (id, patch) =>
+                  setPlacedObjects((prev) =>
+                    prev.map((obj) => (obj.instanceId === id ? { ...obj, ...patch } : obj)),
+                  ),
+                onApplyBody: handleApplyFavoriteBody,
+                onApplyClothing: handleApplyFavoriteClothing,
+                onApplyOutfitPreset: (preset) => {
+                  setVrmUrl(preset.vrmUrl);
+                  setBaseOutfitEquipped(preset.baseOutfitEquipped);
+                  setOutfitTheme(preset.outfitTheme);
+                  setAccessories(preset.accessories);
+                  setEquippedMakehumanIds(preset.makehumanIds);
+                  setInteractionNotice(`👗 已穿戴保存的穿搭「${preset.name}」`);
+                },
+                onRezObject: handleRezObject,
+                activeVrmUrl: vrmUrl,
+                baseOutfitEquipped,
+                outfitTheme,
+                accessories,
+                makehumanIds: equippedMakehumanIds,
+                onToggleBaseOutfit: handleToggleBaseOutfit,
+                onChangeOutfitTheme: setOutfitTheme,
+                onToggleAccessory: handleToggleAccessory,
+                onCaptureOutfitPreview: () =>
+                  isMobileTouch ? null : makeOutfitPreviewDataUrl(rendererRef.current?.domElement),
+                cameraMode: slCameraMode,
+                onSetCameraMode: setSlCameraMode,
+              }}
               onGoHome={onGoHome}
               isSignedIn={isSignedIn}
               landOwnerModeAvailable={isCurrentSceneOwner}
