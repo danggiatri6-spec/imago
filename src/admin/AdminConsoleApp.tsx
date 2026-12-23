@@ -39,10 +39,11 @@ import type { TerrainPreset } from "../viewer/terrain/terrainEngine";
 import { getLiBudgetForSpaceTier } from "../viewer/social/sceneLandImpact";
 import { AdminPipelineAssetPanel } from "./AdminPipelineAssetPanel";
 import { AdminBillingPanel } from "./AdminBillingPanel";
+import { AdminAvatarAnimationPanel } from "./AdminAvatarAnimationPanel";
 import { InRealmLogo } from "../components/InRealmLogo";
 import { t } from "../i18n";
 
-type AdminTab = "sims" | "billing" | "pipeline" | "accounts" | "backup";
+type AdminTab = "sims" | "billing" | "pipeline" | "avatar-animations" | "accounts" | "backup";
 
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "").trim().replace(/\/+$/, "");
 const API_CONFIGURED = API_BASE.length > 0;
@@ -721,6 +722,7 @@ function AdminConsoleInner() {
                   { id: "sims", label: `🗺️ Sim / Skybox 管理 (${customSims.length})` },
                   { id: "billing", label: "💰 空间与流量计费" },
                   { id: "pipeline", label: "🚀 渲染管线与高模资产 (GLB/KTX2)" },
+                  { id: "avatar-animations", label: "🕺 Avatar 默认动作" },
                   { id: "accounts", label: `👥 账号与权限 (${accounts.length})` },
                   { id: "backup", label: "💾 备份与跨文件同步" },
                 ] as const
@@ -1234,6 +1236,10 @@ function AdminConsoleInner() {
                 customSims={customSims}
                 onNotice={(msg) => setNotice(msg)}
               />
+            )}
+
+            {activeTab === "avatar-animations" && (
+              <AdminAvatarAnimationPanel onNotice={(msg) => setNotice(msg)} />
             )}
 
             {activeTab === "accounts" && (
