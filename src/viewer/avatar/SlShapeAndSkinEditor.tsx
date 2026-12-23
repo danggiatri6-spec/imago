@@ -1,5 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentAppLanguage, t } from "../../i18n";
+import { showroomStore, useShowroomSelector } from "../store/useShowroomStore";
+import {
+  APPEARANCE_EDIT_WEARABLE_EVENT,
+  APPEARANCE_WEARABLES_CHANGED_EVENT,
+  WEAR_APPEARANCE_EVENT,
+  compressSkinTextureFile,
+  deleteSavedSkinTexture,
+  loadAppearanceWearables,
+  loadSavedSkinTextures,
+  saveAppearanceWearable,
+  saveSavedSkinTexture,
+  type AppearanceWearable,
+  type SavedSkinTexture,
+} from "./appearanceWearables";
+
+/** SL / Firestorm Hover Height spans -3m .. +3m (0 = feet on ground). */
+export function hoverSliderToMeters(value: number): number {
+  return Math.round((Math.max(0, Math.min(100, value)) - 50) / 50 * 3 * 100) / 100;
+}
+
+export function hoverMetersToSlider(meters: number): number {
+  return Math.round((50 + Math.max(-3, Math.min(3, meters)) / 3 * 50) * 10) / 10;
+}
 
 function localizeFirestormLabel(label: string): string {
   if (getCurrentAppLanguage() === "en") {
@@ -952,26 +975,91 @@ function AppearanceLiveFocusBar({
   );
 }
 
-export function SlShapeEditorPanel() {
+export function SlShapeEditorPanel({ active = true }: { active?: boolean }) {
   const [shape, setShape] = useState<SlShapeParams>(() => loadSavedSlShape());
   const [baselineShape, setBaselineShape] = useState<SlShapeParams>(() => loadSavedSlShape());
   const [shapeName, setShapeName] = useState("Default Shape");
+  const [wearableId, setWearableId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ShapeTabId>("body");
   const [heightUnit, setHeightUnit] = useState<"meters" | "feet">("meters");
   const [notice, setNotice] = useState<string | null>(null);
   const [autoFocus, setAutoFocus] = useState(true);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const focusZone = SHAPE_TAB_FOCUS_ZONE[activeTab];
+  const hoverHeight = useShowroomSelector((s) => s.hoverHeight);
 
   useEffect(() => {
-    if (autoFocus) dispatchAppearanceFocus(focusZone);
-  }, [autoFocus, focusZone]);
+    if (autoFocus && active) dispatchAppearanceFocus(focusZone);
+  }, [autoFocus, focusZone, active]);
+
+  // Keep Shape.hover and Quick Preferences Hover Height in sync in both directions.
+  useEffect(() => {
+    const slVal = hoverMetersToSlider(hoverHeight);
+    if (Math.abs(shape.hover - slVal) < 0.05) return;
+    const next = { ...shape, hover: slVal };
+    setShape(next);
+    try {
+      window.localStorage.setItem(SL_SHAPE_STORAGE_KEY, JSON.stringify(next));
+    } catch { /* ignore quota errors */ }
+  }, [hoverHeight, shape]);
+
+  // Load the currently worn Inventory Shape wearable (SL / OpenSim workflow).
+  useEffect(() => {
+    let cancelled = false;
+    void loadAppearanceWearables().then((list) => {
+      if (cancelled) return;
+      const worn = list.find((w) => w.kind === "shape" && w.worn && w.shape);
+      if (!worn?.shape) return;
+      setShape(worn.shape);
+      setBaselineShape(worn.shape);
+      setShapeName(worn.name);
+      setWearableId(worn.id);
+      window.dispatchEvent(new CustomEvent(SL_SHAPE_EVENT, { detail: worn.shape }));
+      showroomStore.setHoverHeight(hoverSliderToMeters(worn.shape.hover));
+    });
+    const onWear = (event: Event) => {
+      const wearable = (event as CustomEvent<{ wearable?: AppearanceWearable }>).detail?.wearable;
+      if (wearable?.kind === "shape" && wearable.shape) {
+        setShape(wearable.shape);
+        setBaselineShape(wearable.shape);
+        setShapeName(wearable.name);
+        setWearableId(wearable.id);
+        window.dispatchEvent(new CustomEvent(SL_SHAPE_EVENT, { detail: wearable.shape }));
+        showroomStore.setHoverHeight(hoverSliderToMeters(wearable.shape.hover));
+      }
+    };
+    const onEdit = (event: Event) => {
+      const detail = (event as CustomEvent<{ mode?: string; id?: string }>).detail;
+      if (detail?.mode !== "shape" || !detail.id) return;
+      void loadAppearanceWearables().then((list) => {
+        const target = list.find((w) => w.id === detail.id && w.shape);
+        if (!target?.shape) return;
+        setShape(target.shape);
+        setBaselineShape(target.shape);
+        setShapeName(target.name);
+        setWearableId(target.id);
+        window.dispatchEvent(new CustomEvent(SL_SHAPE_EVENT, { detail: target.shape }));
+        showroomStore.setHoverHeight(hoverSliderToMeters(target.shape.hover));
+      });
+    };
+    window.addEventListener(WEAR_APPEARANCE_EVENT, onWear);
+    window.addEventListener(APPEARANCE_EDIT_WEARABLE_EVENT, onEdit);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(WEAR_APPEARANCE_EVENT, onWear);
+      window.removeEventListener(APPEARANCE_EDIT_WEARABLE_EVENT, onEdit);
+    };
+  }, []);
 
   const sex: "female" | "male" = shape.sex === "male" ? "male" : "female";
   const isDirty = JSON.stringify(shape) !== JSON.stringify(baselineShape);
 
   const commitShape = (next: SlShapeParams) => {
     setShape(next);
+    // SL / Firestorm Hover slider directly controls feet height above ground.
+    if (next.hover !== shape.hover) {
+      showroomStore.setHoverHeight(hoverSliderToMeters(next.hover));
+    }
     try {
       window.localStorage.setItem(SL_SHAPE_STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new CustomEvent(SL_SHAPE_EVENT, { detail: next }));
@@ -983,20 +1071,39 @@ export function SlShapeEditorPanel() {
   const handleSaveCurrent = () => {
     commitShape(shape);
     setBaselineShape({ ...shape });
-    setNotice(`已保存 Shape「${shapeName.trim() || "Default Shape"}」`);
+    const name = shapeName.trim() || "Default Shape";
+    void saveAppearanceWearable({
+      ...(wearableId ? { id: wearableId } : {}),
+      kind: "shape",
+      name,
+      worn: true,
+      shape: { ...shape },
+    }).then((saved) => {
+      setWearableId(saved.id);
+      setNotice(`已保存 Shape「${saved.name}」至 物品栏 → 身体部件 → 形体`);
+    });
   };
 
   const handleSaveAsShape = () => {
-    const safeName = shapeName.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, "-") || "avatar-shape";
+    const name = shapeName.trim() || "My Shape";
+    const safeName = name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, "-") || "avatar-shape";
     downloadJsonFile(`${safeName}.shape.json`, {
       format: "inrealm-sl-shape",
       version: 3,
-      name: shapeName.trim() || "Default Shape",
+      name,
       savedAt: new Date().toISOString(),
       params: shape,
     });
     setBaselineShape({ ...shape });
-    setNotice(`已另存为 ${safeName}.shape.json`);
+    void saveAppearanceWearable({
+      kind: "shape",
+      name,
+      worn: true,
+      shape: { ...shape },
+    }).then((saved) => {
+      setWearableId(saved.id);
+      setNotice(`已另存 Shape「${saved.name}」至 物品栏 → 身体部件 → 形体（并导出 ${safeName}.shape.json）`);
+    });
   };
 
   const handleImportShape = async (file: File) => {
@@ -1206,40 +1313,47 @@ export function SlShapeEditorPanel() {
                           >
                             {localizeFirestormLabel(s.label)}
                           </span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={val}
-                            onChange={(e) => {
-                              const n = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-                              commitShape({ ...shape, [s.key]: n });
-                            }}
-                            style={{
-                              width: 46,
-                              fontSize: 11,
-                              textAlign: "right",
-                              padding: "1px 5px",
-                              borderRadius: 3,
-                              border: "1px solid #5a5a54",
-                              background: "#dcdcd6",
-                              color: "#111110",
-                              fontWeight: 700,
-                            }}
-                          />
+                          {s.key === "hover" ? (
+                            <span style={{ fontSize: 11, color: "#93c5fd", fontWeight: 700 }} data-testid="hover-height-readout">
+                              {hoverHeight.toFixed(2)} m
+                            </span>
+                          ) : (
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={val}
+                              onChange={(e) => {
+                                const n = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                                commitShape({ ...shape, [s.key]: n });
+                              }}
+                              style={{
+                                width: 46,
+                                fontSize: 11,
+                                textAlign: "right",
+                                padding: "1px 5px",
+                                borderRadius: 3,
+                                border: "1px solid #5a5a54",
+                                background: "#dcdcd6",
+                                color: "#111110",
+                                fontWeight: 700,
+                              }}
+                            />
+                          )}
                         </div>
                         <input
                           type="range"
                           min={0}
                           max={100}
-                          step={1}
-                          value={val}
+                          step={s.key === "hover" ? 1 : 1}
+                          value={s.key === "hover" ? hoverMetersToSlider(hoverHeight) : val}
+                          aria-label={s.key === "hover" ? "Hover Height" : s.label}
                           onChange={(e) => commitShape({ ...shape, [s.key]: Number(e.target.value) })}
                           style={{ width: "100%", accentColor: "#7888d1" }}
                         />
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#94a3b8" }}>
-                          <span>{s.minLabel}</span>
-                          <span>{s.maxLabel}</span>
+                          <span>{s.key === "hover" ? "-3.00 m · 地面" : s.minLabel}</span>
+                          <span>{s.key === "hover" ? "+3.00 m · 升空" : s.maxLabel}</span>
                         </div>
                       </label>
                     );
@@ -1407,22 +1521,86 @@ function ensurePbr(skin: SlSkinSlots): NonNullable<SlSkinSlots["pbr"]> {
   };
 }
 
-export function SlSkinEditorPanel() {
+export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
   const [skin, setSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
   const [baselineSkin, setBaselineSkin] = useState<SlSkinSlots>(() => loadSavedSlSkin());
   const [skinName, setSkinName] = useState("Default Skin");
+  const [wearableId, setWearableId] = useState<string | null>(null);
+  const [savedTextures, setSavedTextures] = useState<SavedSkinTexture[]>([]);
+  const [textureLibraryOpen, setTextureLibraryOpen] = useState(false);
   const [activeZone, setActiveZone] = useState<SkinZoneId>("head");
   const [activeTab, setActiveTab] = useState<SkinTabId>("color");
   const [notice, setNotice] = useState<string | null>(null);
   const [autoFocus, setAutoFocus] = useState(true);
   const importRef = useRef<HTMLInputElement | null>(null);
   const slotInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const zonePickerRefs = useRef<Record<SkinZoneId, HTMLInputElement | null>>({ head: null, upper: null, lower: null });
+  const skinRef = useRef(skin);
+  skinRef.current = skin;
   const focusZone: AppearanceFocusZone =
     activeZone === "head" ? "skin-head" : activeZone === "upper" ? "skin-upper" : "skin-lower";
 
   useEffect(() => {
-    if (autoFocus) dispatchAppearanceFocus(focusZone);
-  }, [autoFocus, focusZone]);
+    if (autoFocus && active) dispatchAppearanceFocus(focusZone);
+  }, [autoFocus, focusZone, active]);
+
+  // Load worn Inventory Skin and the saved texture library.
+  useEffect(() => {
+    let cancelled = false;
+    const reload = async () => {
+      const [wearables, textures] = await Promise.all([
+        loadAppearanceWearables(),
+        loadSavedSkinTextures(),
+      ]);
+      if (cancelled) return;
+      setSavedTextures(textures);
+      const worn = wearables.find((w) => w.kind === "skin" && w.worn && w.skin);
+      if (!worn?.skin) return;
+      setSkin(worn.skin);
+      setBaselineSkin(worn.skin);
+      setSkinName(worn.name);
+      setWearableId(worn.id);
+      window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: worn.skin }));
+    };
+    void reload();
+    const onWear = (event: Event) => {
+      const wearable = (event as CustomEvent<{ wearable?: AppearanceWearable }>).detail?.wearable;
+      if (wearable?.kind === "skin" && wearable.skin) {
+        setSkin(wearable.skin);
+        setBaselineSkin(wearable.skin);
+        setSkinName(wearable.name);
+        setWearableId(wearable.id);
+        window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: wearable.skin }));
+      }
+    };
+    const onEdit = (event: Event) => {
+      const detail = (event as CustomEvent<{ mode?: string; id?: string }>).detail;
+      if (detail?.mode !== "skin" || !detail.id) return;
+      void loadAppearanceWearables().then((wearables) => {
+        const target = wearables.find((w) => w.id === detail.id && w.skin);
+        if (!target?.skin) return;
+        setSkin(target.skin);
+        setBaselineSkin(target.skin);
+        setSkinName(target.name);
+        setWearableId(target.id);
+        window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: target.skin }));
+      });
+    };
+    const onChanged = () => {
+      void loadSavedSkinTextures().then((textures) => {
+        if (!cancelled) setSavedTextures(textures);
+      });
+    };
+    window.addEventListener(WEAR_APPEARANCE_EVENT, onWear);
+    window.addEventListener(APPEARANCE_EDIT_WEARABLE_EVENT, onEdit);
+    window.addEventListener(APPEARANCE_WEARABLES_CHANGED_EVENT, onChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(WEAR_APPEARANCE_EVENT, onWear);
+      window.removeEventListener(APPEARANCE_EDIT_WEARABLE_EVENT, onEdit);
+      window.removeEventListener(APPEARANCE_WEARABLES_CHANGED_EVENT, onChanged);
+    };
+  }, []);
 
   const pbr = ensurePbr(skin);
   const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS, ...(skin.params ?? {}) };
@@ -1440,14 +1618,15 @@ export function SlSkinEditorPanel() {
   };
 
   const updateParam = (key: keyof SlSkinParams, val: number) => {
-    commitSkin({ ...skin, params: { ...params, [key]: val } });
+    commitSkin({ ...skinRef.current, params: { ...params, [key]: val } });
   };
 
   const updatePbrMap = (zone: SkinZoneId, channel: SkinPbrChannel, dataUrl: string | null) => {
-    const nextPbr = ensurePbr(skin);
-    nextPbr[zone] = { ...nextPbr[zone], [channel]: dataUrl };
+    const prev = skinRef.current;
+    const nextPbr = ensurePbr(prev);
+    nextPbr[zone] = { ...nextPbr[zone], [channel]: dataUrl ?? undefined };
     const next: SlSkinSlots = {
-      ...skin,
+      ...prev,
       pbr: nextPbr,
       headDataUrl: nextPbr.head.albedoUrl,
       upperDataUrl: nextPbr.upper.albedoUrl,
@@ -1456,45 +1635,71 @@ export function SlSkinEditorPanel() {
     commitSkin(next);
   };
 
-  const handleSlotUpload = (zone: SkinZoneId, channel: SkinPbrChannel, file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        const dataUrl = reader.result;
-        updatePbrMap(zone, channel, dataUrl);
-        window.dispatchEvent(
-          new CustomEvent("inrealm:texture-uploaded", {
-            detail: {
-              id: `fav-tex-skin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-              name: file.name.replace(/\.[^.]+$/, ""),
-              subtitle: `皮肤贴图 (${zone.toUpperCase()} · ${channel.replace("Url", "")})`,
-              thumbUrl: dataUrl,
-            },
-          }),
-        );
-        setNotice(`已更新 ${zone.toUpperCase()} · ${channel.replace("Url", "")} 并加入贴图文件夹：${file.name}`);
-      }
-    };
-    reader.readAsDataURL(file);
+  const handleSlotUpload = async (zone: SkinZoneId, channel: SkinPbrChannel, file: File) => {
+    try {
+      const dataUrl = await compressSkinTextureFile(file);
+      updatePbrMap(zone, channel, dataUrl);
+      const cleanName = file.name.replace(/\.[^.]+$/, "");
+      await saveSavedSkinTexture({
+        name: cleanName,
+        zone,
+        channel,
+        dataUrl,
+      });
+      window.dispatchEvent(
+        new CustomEvent("inrealm:texture-uploaded", {
+          detail: {
+            id: `fav-tex-skin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+            name: cleanName,
+            subtitle: `皮肤贴图 (${zone.toUpperCase()} · ${channel.replace("Url", "")})`,
+            thumbUrl: dataUrl,
+          },
+        }),
+      );
+      setNotice(`已更新 ${zone.toUpperCase()} · ${channel.replace("Url", "")} 并存入贴图库：${file.name}`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "贴图读取失败");
+    }
   };
 
   const handleSaveCurrentSkin = () => {
-    commitSkin(skin);
-    setBaselineSkin({ ...skin });
-    setNotice(`已保存 Skin「${skinName.trim() || "Default Skin"}」`);
+    const current = skinRef.current;
+    commitSkin(current);
+    setBaselineSkin({ ...current });
+    const name = skinName.trim() || "Default Skin";
+    void saveAppearanceWearable({
+      ...(wearableId ? { id: wearableId } : {}),
+      kind: "skin",
+      name,
+      worn: true,
+      skin: { ...current, pbr: ensurePbr(current), params: { ...DEFAULT_SL_SKIN_PARAMS, ...(current.params ?? {}) } },
+    }).then((saved) => {
+      setWearableId(saved.id);
+      setNotice(`已保存 Skin「${saved.name}」至 物品栏 → 身体部件 → 皮肤`);
+    });
   };
 
   const handleSaveAsSkin = () => {
-    const safeName = skinName.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, "-") || "avatar-skin";
+    const current = skinRef.current;
+    const name = skinName.trim() || "My Skin";
+    const safeName = name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5_-]+/g, "-") || "avatar-skin";
     downloadJsonFile(`${safeName}.skin.json`, {
       format: "inrealm-sl-skin-pbr",
       version: 3,
-      name: skinName.trim() || "Default Skin",
+      name,
       savedAt: new Date().toISOString(),
-      slots: { ...skin, pbr, params },
+      slots: { ...current, pbr: ensurePbr(current), params: { ...DEFAULT_SL_SKIN_PARAMS, ...(current.params ?? {}) } },
     });
-    setBaselineSkin({ ...skin });
-    setNotice(`已另存为 ${safeName}.skin.json`);
+    setBaselineSkin({ ...current });
+    void saveAppearanceWearable({
+      kind: "skin",
+      name,
+      worn: true,
+      skin: { ...current, pbr: ensurePbr(current), params: { ...DEFAULT_SL_SKIN_PARAMS, ...(current.params ?? {}) } },
+    }).then((saved) => {
+      setWearableId(saved.id);
+      setNotice(`已另存 Skin「${saved.name}」至 物品栏 → 身体部件 → 皮肤（并导出 ${safeName}.skin.json）`);
+    });
   };
 
   const handleImportSkin = async (file: File) => {
@@ -1576,10 +1781,12 @@ export function SlSkinEditorPanel() {
               >
                 <button
                   type="button"
-                  title={`Click to choose ${z.label} texture`}
+                  aria-label={`Choose ${z.label} texture`}
+                  title={`点击选择 ${z.label} 贴图（PNG / JPEG / WebP）`}
                   onClick={() => {
                     setActiveZone(z.id);
                     setActiveTab("pbr");
+                    zonePickerRefs.current[z.id]?.click();
                   }}
                   style={{
                     width: "100%",
@@ -1617,10 +1824,85 @@ export function SlSkinEditorPanel() {
                     </button>
                   )}
                 </div>
+                <input
+                  ref={(el) => { zonePickerRefs.current[z.id] = el; }}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  aria-label={`Upload ${z.label} texture`}
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleSlotUpload(z.id, "albedoUrl", f);
+                    e.target.value = "";
+                  }}
+                />
               </div>
             );
           })}
         </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+          <button
+            type="button"
+            style={{ ...FIRESTORM_BTN_BASE, fontSize: 10, padding: "3px 8px" }}
+            onClick={() => setTextureLibraryOpen((v) => !v)}
+          >
+            {textureLibraryOpen ? "▾" : "▸"} {t("从物品栏贴图库选择")} ({savedTextures.length})
+          </button>
+          <span style={{ fontSize: 10, color: "#94a3b8" }}>{t("点击上方图片上传新贴图")}</span>
+        </div>
+        {textureLibraryOpen && (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, 1fr)",
+              gap: 5,
+              padding: 6,
+              borderRadius: 6,
+              border: "1px solid #4a4a45",
+              background: "#1e1e1c",
+            }}
+          >
+            {savedTextures.length === 0 && (
+              <span style={{ gridColumn: "1 / -1", fontSize: 10, color: "#94a3b8" }}>
+                {t("贴图库为空，点击上方图片上传皮肤贴图")}
+              </span>
+            )}
+            {savedTextures.map((tex) => (
+              <button
+                key={tex.id}
+                type="button"
+                title={`${tex.name} · ${tex.zone.toUpperCase()} / ${tex.channel}`}
+                onClick={() => {
+                  const channel = (SKIN_PBR_CHANNELS.some((c) => c.key === tex.channel)
+                    ? tex.channel
+                    : "albedoUrl") as SkinPbrChannel;
+                  updatePbrMap(activeZone, channel, tex.dataUrl);
+                  setNotice(`已从贴图库应用「${tex.name}」到 ${activeZone.toUpperCase()}`);
+                }}
+                style={{
+                  aspectRatio: "1 / 1",
+                  borderRadius: 4,
+                  border: "1px solid #5a5a54",
+                  background: `url(${tex.dataUrl}) center/cover no-repeat`,
+                  cursor: "pointer",
+                }}
+              />
+            ))}
+            {savedTextures.length > 0 && (
+              <button
+                type="button"
+                title={t("移除最近的贴图")}
+                onClick={() => {
+                  const first = savedTextures[0];
+                  if (first) void deleteSavedSkinTexture(first.id);
+                }}
+                style={{ ...FIRESTORM_BTN_BASE, fontSize: 9, padding: "2px 4px", gridColumn: "1 / -1" }}
+              >
+                {t("删除最近上传")}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <AppearanceLiveFocusBar

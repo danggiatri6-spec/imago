@@ -8,6 +8,7 @@ import type {
   FavoriteTextureItem,
 } from "./favoritesAndSearch";
 import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatalogue";
+import type { AppearanceWearable } from "../avatar/appearanceWearables";
 
 export type FirestormInventoryTab = "inventory" | "recent" | "worn";
 export type FirestormInventorySort = "name" | "date";
@@ -98,6 +99,7 @@ export interface FirestormInventoryItem {
   cloudItem?: UnifiedInventoryRecord;
   favoriteItem?: FavoriteItem;
   wearableAction?: "shape" | "skin" | "base-outfit" | "accessory" | "theme";
+  appearanceWearableId?: string;
   accessoryId?: AvatarAccessoryId;
 }
 
@@ -180,6 +182,7 @@ export interface BuildFirestormInventoryInput {
   activeOutfitTheme: OutfitThemeId;
   equippedAccessories: AvatarAccessoryId[];
   equippedMakehumanIds?: string[];
+  appearanceWearables?: AppearanceWearable[];
   sort: FirestormInventorySort;
 }
 
@@ -210,6 +213,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     activeOutfitTheme,
     equippedAccessories,
     equippedMakehumanIds = [],
+    appearanceWearables = [],
     sort,
   } = input;
 
@@ -310,7 +314,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     kind: "shape",
     icon: "🧍",
     source: "builtin",
-    worn: true,
+    worn: !appearanceWearables.some((w) => w.kind === "shape" && w.worn),
     allowCopy: true,
     allowModify: true,
     allowTransfer: false,
@@ -325,7 +329,7 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
     kind: "skin",
     icon: "🎨",
     source: "builtin",
-    worn: true,
+    worn: !appearanceWearables.some((w) => w.kind === "skin" && w.worn),
     allowCopy: true,
     allowModify: true,
     allowTransfer: false,
@@ -334,6 +338,26 @@ export function buildFirestormInventoryTree(input: BuildFirestormInventoryInput)
   };
   pushItem("fs-sys-bodyparts", builtinShape);
   pushItem("fs-sys-bodyparts", builtinSkin);
+
+  // User-saved SL / OpenSim Shape & Skin files live in Inventory → Body Parts.
+  for (const wearable of appearanceWearables) {
+    pushItem("fs-sys-bodyparts", {
+      id: `aw:${wearable.id}`,
+      folderId: "fs-sys-bodyparts",
+      name: wearable.name,
+      subtitle: wearable.kind === "shape" ? "Shape · 形体" : "Skin · 皮肤",
+      kind: wearable.kind,
+      icon: wearable.kind === "shape" ? "🧍" : "🎨",
+      source: "local",
+      worn: wearable.worn,
+      allowCopy: true,
+      allowModify: true,
+      allowTransfer: false,
+      updatedAtMs: wearable.savedAtMs,
+      wearableAction: wearable.kind,
+      appearanceWearableId: wearable.id,
+    });
+  }
 
   // Merge cloud unified inventory items
   for (const ci of cloudItems) {
