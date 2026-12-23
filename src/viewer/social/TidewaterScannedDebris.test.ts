@@ -26,6 +26,6 @@ describe("Tidewater scanned CC0 beach debris", () => {
   it("documents CC0 provenance and the limits of this first integration", () => {
     expect(credits).toContain("CC0 1.0");
     expect(credits).toContain("not a port of Tidewater's WebGPU-specific");
-    expect(credits).not.toContain("Rocketbox vendor avatars");
+    expect(credits).toContain("are not included by this integration");
   });
 });
