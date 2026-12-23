@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
-const WATER_LEVEL = 0;
 const ISLAND_CX = 0;
 const ISLAND_CZ = -132;
 const ISLAND_RX = 174;
