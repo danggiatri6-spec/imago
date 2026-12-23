@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { sampleTidewaterIslandHeight } from "./tidewaterHeightfield";
 import { TidewaterScannedDebris } from "./TidewaterScannedDebris";
+import { TidewaterVendorStalls } from "./TidewaterVendorStalls";
 
 const ISLAND_CX = 0;
 const ISLAND_CZ = -132;
@@ -281,6 +282,7 @@ export function TidewaterSceneLayer({ reducedMotion = false }: TidewaterSceneLay
     <>
       <primitive ref={rootRef} object={world} />
       <TidewaterScannedDebris />
+      <TidewaterVendorStalls />
     </>
   );
 }
