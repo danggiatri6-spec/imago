@@ -47,6 +47,19 @@ import { SlSellersSection } from "./features/sellers/SlSellersSection";
 import { resolveExhibitAssetUrls } from "./api/r2Upload";
 import type { ExhibitCategory } from "./converter/folderReader";
 
+/**
+ * Channel B external Web3D / web-app scene mounting (see
+ * docs/UGC_FREE_HOSTING_AND_EVICTION_DESIGN.md): hosted HTTPS projects are
+ * embedded inside the InRealm scene frame with an isolated sandbox iframe.
+ */
+const EXTERNAL_SCENE_PAGES: Record<string, { title: string; url: string; description: string }> = {
+  tidewater: {
+    title: "Tidewater",
+    url: "https://mason7255.github.io/tidewater/",
+    description: "基于 GitHub Mason7255/tidewater 的钓鱼游戏场景 · 点击即可在 InRealm 内直接游玩。",
+  },
+};
+
 const UploadModal = lazy(() => import("./pages/UploadModal"));
 const ViewerRuntime = lazy(() =>
   import("./viewer/ViewerRuntime").then((module) => ({ default: module.ViewerRuntime })),
@@ -812,6 +825,11 @@ export default function App() {
   const activeIsDemo = Boolean(
     selectedSpace?.isDemo || selectedSpace?.id.startsWith("demo-") || !worldDetail?.sceneManifest,
   );
+  const activeExternalPage = enteredPreview && selectedSpace
+    ? EXTERNAL_SCENE_PAGES[
+        (selectedSpace.slug ?? slugifySpaceName(selectedSpace.title, selectedSpace.id)).toLowerCase()
+      ] ?? EXTERNAL_SCENE_PAGES[selectedSpace.title.trim().toLowerCase()] ?? null
+    : null;
 
   const immersiveActive = Boolean(enteredPreview && selectedSpace);
   const offlineCatalogue = usingCachedWorlds || (apiState === "error" && allSpaces.length > 0);
@@ -1525,6 +1543,34 @@ export default function App() {
           aria-label={`${selectedSpace.title} interactive viewer`}
         >
           <div className="immersive-canvas">
+            {activeExternalPage ? (
+              <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", background: "#07131f", color: "#f8fafc" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "8px 14px", background: "rgba(6, 18, 32, 0.94)", borderBottom: "1px solid rgba(148, 163, 184, 0.25)", fontSize: 13 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                    <InRealmLogo size={20} tone="dark" />
+                    <strong style={{ whiteSpace: "nowrap" }}>{activeExternalPage.title}</strong>
+                    <span className="muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {t(activeExternalPage.description)}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                    <a className="filter" href={activeExternalPage.url} target="_blank" rel="noreferrer">
+                      {t("新窗口打开")}
+                    </a>
+                    <button type="button" className="primary" onClick={handleGoHome}>
+                      {t("返回大厅")}
+                    </button>
+                  </div>
+                </div>
+                <iframe
+                  src={activeExternalPage.url}
+                  title={activeExternalPage.title}
+                  allow="autoplay; fullscreen; gamepad"
+                  referrerPolicy="no-referrer"
+                  style={{ flex: 1, width: "100%", border: 0, background: "#07131f" }}
+                />
+              </div>
+            ) : (
             <ImmersiveFallbackBoundary onBack={handleGoHome}>
             <Suspense fallback={<div className="viewer-loading" style={{ padding: 24, textAlign: "center", color: "#cbd5e1" }}>{t("正在加载 3D 引擎…")}</div>}>
             <ViewerRuntime
@@ -1572,6 +1618,7 @@ export default function App() {
             />
             </Suspense>
             </ImmersiveFallbackBoundary>
+            )}
           </div>
         </section>
       )}
