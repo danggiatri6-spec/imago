@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getCurrentAppLanguage, t } from "../../i18n";
 
 function localizeFirestormLabel(label: string): string {
@@ -314,6 +314,56 @@ export const SL_SKIN_STORAGE_KEY = "inrealm_sl_skin_v1";
 export const SL_SHAPE_EVENT = "inrealm:shape-change";
 export const SL_SKIN_EVENT = "inrealm:skin-change";
 export const OPEN_APPEARANCE_FLOATER_EVENT = "inrealm:open-appearance-floater";
+export const APPEARANCE_FOCUS_EVENT = "inrealm:appearance-focus";
+
+/** Body region currently being edited — used to frame the live 3D view like OpenSim / Firestorm. */
+export type AppearanceFocusZone =
+  | "full"
+  | "body"
+  | "head"
+  | "eyes"
+  | "ears"
+  | "nose"
+  | "mouth"
+  | "chin"
+  | "torso"
+  | "legs"
+  | "skin-head"
+  | "skin-upper"
+  | "skin-lower";
+
+export const SHAPE_TAB_FOCUS_ZONE: Record<ShapeTabId, AppearanceFocusZone> = {
+  body: "body",
+  head: "head",
+  eyes: "eyes",
+  ears: "ears",
+  nose: "nose",
+  mouth: "mouth",
+  chin: "chin",
+  torso: "torso",
+  legs: "legs",
+};
+
+export const APPEARANCE_FOCUS_LABELS: Record<AppearanceFocusZone, { zh: string; en: string }> = {
+  full: { zh: "全身", en: "Full body" },
+  body: { zh: "体型", en: "Body" },
+  head: { zh: "头部", en: "Head" },
+  eyes: { zh: "眼部", en: "Eyes" },
+  ears: { zh: "耳部", en: "Ears" },
+  nose: { zh: "鼻部", en: "Nose" },
+  mouth: { zh: "嘴部", en: "Mouth" },
+  chin: { zh: "下颌", en: "Chin / Jaw" },
+  torso: { zh: "躯干", en: "Torso" },
+  legs: { zh: "腿部", en: "Legs" },
+  "skin-head": { zh: "头部皮肤", en: "Head skin" },
+  "skin-upper": { zh: "上身皮肤", en: "Upper body skin" },
+  "skin-lower": { zh: "下身皮肤", en: "Lower body skin" },
+};
+
+export function dispatchAppearanceFocus(zone: AppearanceFocusZone): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(APPEARANCE_FOCUS_EVENT, { detail: { zone } }));
+}
 
 export interface ShapeSliderSpec {
   key: Exclude<keyof SlShapeParams, "sex">;
@@ -552,6 +602,23 @@ function formatHeightDisplay(heightParam: number, unit: "meters" | "feet"): stri
   return `${feet}'${inches}"`;
 }
 
+export interface SlFaceDeformMetrics {
+  eyeScale: [number, number, number];
+  eyeSpacing: number;
+  eyeDepth: number;
+  eyePop: number;
+  browScale: number;
+  cheekScale: [number, number, number];
+  noseScale: [number, number, number];
+  noseOffset: [number, number, number];
+  earScale: [number, number, number];
+  earAngle: number;
+  lipScale: [number, number, number];
+  lipOffset: [number, number, number];
+  jawScale: [number, number, number];
+  headShear: number;
+}
+
 export interface SlAppearanceRigMetrics {
   rootScale: [number, number, number];
   hoverOffsetY: number;
@@ -566,6 +633,8 @@ export interface SlAppearanceRigMetrics {
   kneeAngleZ: number;
   handScale: number;
   footScale: number;
+  /** Live per-feature deformation for OpenSim / Firestorm Edit Shape parity. */
+  faceDeform: SlFaceDeformMetrics;
 }
 
 export interface SlSkinVisualStyle {
@@ -639,16 +708,36 @@ export function computeSlSkinVisualStyle(params?: Partial<SlSkinParams>): SlSkin
 
   // Head receives additional Rosy Complexion & Blush warmth
   const headWarmth = Math.min(1, rosy * 0.65 + blush * 0.45);
-  const hr = r + headWarmth * 22;
-  const hg = g - headWarmth * 8;
-  const hb = b - headWarmth * 6;
+  let hr = r + headWarmth * 22;
+  let hg = g - headWarmth * 8;
+  let hb = b - headWarmth * 6;
+
+  // Live Firestorm Makeup / Face Detail params -> immediate head tint & gloss response
+  const pct = (v: number | undefined) => Math.max(0, Math.min(100, v ?? 0)) / 100;
+  const lipstick = pct(p.lipstick);
+  const lipPinkness = pct(p.lipPinkness);
+  const eyeshadow = Math.max(pct(p.innerShadow), pct(p.outerShadow)) * Math.max(pct(p.innerShadowOpacity), pct(p.outerShadowOpacity), 0.4);
+  const eyeliner = pct(p.eyeliner);
+  const freckles = pct(p.freckles) + pct(p.bodyFreckles) * 0.6;
+  const wrinkles = pct(p.wrinkles);
+  const rosyFace = pct(p.rosyComplexion);
+
+  hr += lipstick * (14 + lipPinkness * 22) + rosyFace * 8 - freckles * 10 - wrinkles * 7 - eyeshadow * 12 - eyeliner * 6;
+  hg -= lipstick * 12 + eyeshadow * 10 + eyeliner * 8 + freckles * 8 + wrinkles * 6;
+  hb -= lipstick * 4 + eyeshadow * 2 + eyeliner * 8 + freckles * 9 + wrinkles * 5;
 
   const baseRoughness = Math.max(0.05, Math.min(1, p.skinRoughness / 100));
-  const roughness = Math.max(0.08, Math.min(0.98, baseRoughness - definition * 0.08 - gloss * 0.05));
+  const roughness = Math.max(
+    0.08,
+    Math.min(
+      0.98,
+      baseRoughness - definition * 0.08 - gloss * 0.05 - lipstick * 0.04 + wrinkles * 0.08 + freckles * 0.05,
+    ),
+  );
   const metalness = Math.max(0, Math.min(1, p.skinMetallic / 100));
 
   return {
-    bodyColorHex: rgbToHex(r, g, b),
+    bodyColorHex: rgbToHex(r - freckles * 6, g - freckles * 5, b - freckles * 4),
     headColorHex: rgbToHex(hr, hg, hb),
     roughness: Number(roughness.toFixed(3)),
     metalness: Number(metalness.toFixed(3)),
@@ -681,11 +770,20 @@ export function computeSlAppearanceRigMetrics(shape: SlShapeParams): SlAppearanc
 
   const shoulder = range(shape.shoulderWidth, 0.85, 1.22) * sexShoulderBias + muscleFactor;
   const pecBoost = isMale ? (1 - norm(shape.pectorals)) * 0.08 : norm(shape.breastSize) * 0.16;
-  const chestDepth = thick + pecBoost + norm(shape.bellySize) * 0.08;
+  const chestDepth =
+    thick +
+    pecBoost +
+    norm(shape.bellySize) * 0.08 +
+    norm(shape.breastBuoyancy) * 0.06 +
+    (isMale ? 0 : norm(shape.breastCleavage) * 0.05);
   const torsoLen = range(shape.torsoLength, 0.88, 1.16);
 
   const hipWidth = range(shape.hipWidth, 0.85, 1.22) * sexHipBias + norm(shape.saddleBags) * 0.08;
-  const hipDepth = range(shape.waist, 0.82, 1.22) + norm(shape.buttSize) * 0.12 + norm(shape.loveHandles) * 0.08;
+  const hipDepth =
+    range(shape.waist, 0.82, 1.22) +
+    norm(shape.buttSize) * 0.12 +
+    norm(shape.loveHandles) * 0.08 +
+    norm(shape.malePackage) * 0.06;
 
   const hoverOffsetY = (norm(shape.hover) - 0.5) * 1.0; // -0.5m .. +0.5m
 
@@ -693,10 +791,71 @@ export function computeSlAppearanceRigMetrics(shape: SlShapeParams): SlAppearanc
   const legThickness = Math.max(0.78, Math.min(1.35, 0.94 + legMuscleFactor * 1.1 + norm(shape.saddleBags) * 0.1 + fatFactor * 0.8));
   const kneeAngleZ = (norm(shape.kneeAngle) - 0.5) * 0.14; // -0.07..+0.07 rad
 
+  // OpenSim / Firestorm facial LAD parameters -> live per-feature deformation.
+  // Every visible shape slider drives at least one immediate 3D change.
+  const faceDeform: SlFaceDeformMetrics = {
+    eyeScale: [
+      range(shape.eyeSize, 0.72, 1.38) * (0.88 + norm(shape.eyeOpening) * 0.24) * (0.94 + norm(shape.upperEyelidFold) * 0.12),
+      range(shape.eyeOpening, 0.35, 1.35) * (0.92 + norm(shape.eyeBags) * 0.12 + norm(shape.puffyEyelids) * 0.16),
+      range(shape.eyeDepth, 0.7, 1.32) * (0.92 + norm(shape.eyelashLength) * 0.18),
+    ],
+    eyeSpacing: range(shape.eyeSpacing, 0.82, 1.22),
+    eyeDepth: (norm(shape.eyeDepth) - 0.5) * 0.012,
+    eyePop: (norm(shape.eyePop) - 0.5) * 0.014 + (norm(shape.innerEyeCorner) - norm(shape.outerEyeCorner)) * 0.004,
+    browScale: range(shape.browSize, 0.7, 1.35),
+    cheekScale: [
+      range(shape.cheekbones, 0.82, 1.24),
+      range(shape.upperCheeks, 0.8, 1.25) * (1.16 - norm(shape.lowerCheeks) * 0.32),
+      0.9 + norm(shape.cheekbones) * 0.25,
+    ],
+    noseScale: [
+      range(shape.noseWidth, 0.72, 1.35) * range(shape.nostrilWidth, 0.9, 1.15),
+      range(shape.noseSize, 0.72, 1.36),
+      range(shape.noseThickness, 0.72, 1.34) * range(shape.noseTipShape, 0.85, 1.2),
+    ],
+    noseOffset: [
+      (norm(shape.crookedNose) - 0.5) * 0.016,
+      (norm(shape.upperBridge) + norm(shape.lowerBridge) - 1) * 0.01 + (norm(shape.noseTipAngle) - 0.5) * 0.012,
+      (norm(shape.bridgeWidth) - 0.5) * 0.01 + (norm(shape.nostrilDivision) - 0.5) * 0.008,
+    ],
+    earScale: [range(shape.bigEars, 0.65, 1.45), range(shape.pointyEars, 0.85, 1.5), range(shape.attachedEarlobes, 0.85, 1.2)],
+    earAngle: (norm(shape.earsOut) - 0.5) * 0.55,
+    lipScale: [
+      range(shape.lipWidth, 0.72, 1.36),
+      range(shape.lipFullness, 0.7, 1.38) * (0.85 + norm(shape.lipRatio) * 0.3),
+      range(shape.lipThickness, 0.65, 1.4) * range(shape.lipCleft, 0.85, 1.2),
+    ],
+    lipOffset: [
+      (norm(shape.shiftMouth) - 0.5) * 0.02,
+      -(norm(shape.mouthPosition) - 0.5) * 0.024 + (norm(shape.mouthCorner) - 0.5) * 0.008,
+      (norm(shape.lipCleftDepth) - 0.5) * 0.012,
+    ],
+    jawScale: [
+      range(shape.jawAngle, 0.82, 1.22) * (1 + (norm(shape.jawJut) - 0.5) * 0.18),
+      range(shape.chinDepth, 0.75, 1.3) * (0.9 + norm(shape.chinAngle) * 0.2) * (1 + norm(shape.chinCleft) * 0.04),
+      range(shape.jawline, 0.82, 1.22) * (0.9 + norm(shape.doubleChin) * 0.2 + norm(shape.upperChinCleft) * 0.04 + norm(shape.jowls) * 0.08),
+    ],
+    headShear:
+      (norm(shape.faceShear) - 0.5) * 0.16 +
+      (norm(shape.foreheadAngle) - 0.5) * 0.08 +
+      (norm(shape.eggHead) - 0.5) * 0.08 +
+      (norm(shape.chinNeck) - 0.5) * 0.05,
+  };
+
+  // Also blend facial sliders into head bone scale so external SL / MakeHuman
+  // rigs without named feature meshes still show immediate live feedback.
+  const faceBiasX = 1 + (norm(shape.eyeSpacing) - 0.5) * 0.05 + (norm(shape.cheekbones) - 0.5) * 0.04 + (norm(shape.bigEars) - 0.5) * 0.04;
+  const faceBiasY = 1 + (norm(shape.chinDepth) - 0.5) * 0.05 + (norm(shape.headLength) - 0.5) * 0.03 + (norm(shape.doubleChin) - 0.5) * 0.03;
+  const faceBiasZ = 1 + (norm(shape.noseSize) - 0.5) * 0.05 + (norm(shape.lipFullness) - 0.5) * 0.03 + (norm(shape.browSize) - 0.5) * 0.03;
+
   return {
     rootScale: [thick, hScale, thick],
     hoverOffsetY,
-    headScale: [headUniform * (2 - headStretch) * headWidthBias, headUniform * headStretch, headUniform * headLength],
+    headScale: [
+      headUniform * (2 - headStretch) * headWidthBias * faceBiasX,
+      headUniform * headStretch * faceBiasY,
+      headUniform * headLength * faceBiasZ,
+    ],
     neckScale: [range(shape.neckThickness, 0.85, 1.22), range(shape.neckLength, 0.85, 1.2), range(shape.neckThickness, 0.85, 1.22)],
     chestScale: [shoulder, torsoLen, chestDepth],
     pelvisScale: [hipWidth, range(shape.hipLength, 0.88, 1.16), hipDepth],
@@ -707,6 +866,7 @@ export function computeSlAppearanceRigMetrics(shape: SlShapeParams): SlAppearanc
     kneeAngleZ,
     handScale: range(shape.handSize, 0.82, 1.22),
     footScale: range(shape.footSize, 0.82, 1.24),
+    faceDeform,
   };
 }
 
@@ -733,6 +893,65 @@ const FIRESTORM_BTN_BASE = {
   cursor: "pointer",
 } as const;
 
+function AppearanceLiveFocusBar({
+  zone,
+  autoFocus,
+  onToggleAutoFocus,
+  onRefocus,
+}: {
+  zone: AppearanceFocusZone;
+  autoFocus: boolean;
+  onToggleAutoFocus: () => void;
+  onRefocus: () => void;
+}) {
+  const label = APPEARANCE_FOCUS_LABELS[zone];
+  const zh = getCurrentAppLanguage() !== "en";
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 6,
+        padding: "4px 7px",
+        borderRadius: 5,
+        background: "#1e2942",
+        border: "1px solid #4c6cb0",
+        fontSize: 10,
+        color: "#dbeafe",
+      }}
+    >
+      <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
+        ◉ {zh ? "实时编辑部位" : "Live edit focus"}：{zh ? label.zh : label.en}
+      </span>
+      <div style={{ display: "flex", gap: 4 }}>
+        <button
+          type="button"
+          onClick={onToggleAutoFocus}
+          title={zh ? "切换部位时自动对准镜头" : "Auto-frame camera when switching body region"}
+          style={{
+            ...FIRESTORM_BTN_BASE,
+            padding: "2px 6px",
+            fontSize: 10,
+            border: autoFocus ? "1px solid #8ea1e1" : "1px solid #52524c",
+            background: autoFocus ? "#5d69a8" : "#383834",
+          }}
+        >
+          {zh ? "自动聚焦" : "Auto"}: {autoFocus ? "ON" : "OFF"}
+        </button>
+        <button
+          type="button"
+          onClick={onRefocus}
+          title={zh ? "重新对准该部位" : "Re-frame this body region"}
+          style={{ ...FIRESTORM_BTN_BASE, padding: "2px 6px", fontSize: 10 }}
+        >
+          {zh ? "对准部位" : "Focus"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function SlShapeEditorPanel() {
   const [shape, setShape] = useState<SlShapeParams>(() => loadSavedSlShape());
   const [baselineShape, setBaselineShape] = useState<SlShapeParams>(() => loadSavedSlShape());
@@ -740,7 +959,13 @@ export function SlShapeEditorPanel() {
   const [activeTab, setActiveTab] = useState<ShapeTabId>("body");
   const [heightUnit, setHeightUnit] = useState<"meters" | "feet">("meters");
   const [notice, setNotice] = useState<string | null>(null);
+  const [autoFocus, setAutoFocus] = useState(true);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const focusZone = SHAPE_TAB_FOCUS_ZONE[activeTab];
+
+  useEffect(() => {
+    if (autoFocus) dispatchAppearanceFocus(focusZone);
+  }, [autoFocus, focusZone]);
 
   const sex: "female" | "male" = shape.sex === "male" ? "male" : "female";
   const isDirty = JSON.stringify(shape) !== JSON.stringify(baselineShape);
@@ -905,6 +1130,13 @@ export function SlShapeEditorPanel() {
           </button>
         </div>
       </div>
+
+      <AppearanceLiveFocusBar
+        zone={focusZone}
+        autoFocus={autoFocus}
+        onToggleAutoFocus={() => setAutoFocus((v) => !v)}
+        onRefocus={() => dispatchAppearanceFocus(focusZone)}
+      />
 
       {/* Firestorm panel_edit_shape.xml Single-Expansion Accordion (9 tabs) */}
       <div
@@ -1182,8 +1414,15 @@ export function SlSkinEditorPanel() {
   const [activeZone, setActiveZone] = useState<SkinZoneId>("head");
   const [activeTab, setActiveTab] = useState<SkinTabId>("color");
   const [notice, setNotice] = useState<string | null>(null);
+  const [autoFocus, setAutoFocus] = useState(true);
   const importRef = useRef<HTMLInputElement | null>(null);
   const slotInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const focusZone: AppearanceFocusZone =
+    activeZone === "head" ? "skin-head" : activeZone === "upper" ? "skin-upper" : "skin-lower";
+
+  useEffect(() => {
+    if (autoFocus) dispatchAppearanceFocus(focusZone);
+  }, [autoFocus, focusZone]);
 
   const pbr = ensurePbr(skin);
   const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS, ...(skin.params ?? {}) };
@@ -1383,6 +1622,13 @@ export function SlSkinEditorPanel() {
           })}
         </div>
       </div>
+
+      <AppearanceLiveFocusBar
+        zone={focusZone}
+        autoFocus={autoFocus}
+        onToggleAutoFocus={() => setAutoFocus((v) => !v)}
+        onRefocus={() => dispatchAppearanceFocus(focusZone)}
+      />
 
       {/* Firestorm panel_edit_skin.xml Single-Expansion Accordion (4 Firestorm tabs + PBR Maps) */}
       <div

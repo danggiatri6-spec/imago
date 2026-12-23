@@ -36,10 +36,12 @@ import { showroomStore } from "../store/useShowroomStore";
 import {
   clampFlyAltitude,
   computeChatFaceFocusPose,
+  computeAppearanceEditFocusPose,
   computeFlyVerticalSpeed,
   MAX_FLY_ALTITUDE_METERS,
   computeFollowCameraPose,
   type FollowPreset,
+  type AppearanceEditFocus,
   MOUSELOOK_ZOOM_THRESHOLD,
   type ScriptedCameraParams,
   type SlCameraMode,
@@ -60,6 +62,7 @@ export interface SlCameraControllerProps {
   personalSpaceBubble?: boolean;
   topDownBuildFocus?: { x: number; y: number; z: number; tilted: boolean } | null;
   chatFaceFocusTarget?: { name: string; x: number; y: number; z: number } | null;
+  appearanceEditFocus?: AppearanceEditFocus | null;
   mobileInputRef?: MutableRefObject<MobileTouchInputState>;
   liveFaceStateRef?: MutableRefObject<VrmLiveFaceState>;
   bounds?: WorldBounds;
@@ -173,6 +176,7 @@ export function SlCameraController({
   personalSpaceBubble = false,
   topDownBuildFocus = null,
   chatFaceFocusTarget = null,
+  appearanceEditFocus = null,
   mobileInputRef,
   liveFaceStateRef,
   bounds,
@@ -1203,13 +1207,20 @@ export function SlCameraController({
         followOrbitYawOffsetRef.current += (0 - followOrbitYawOffsetRef.current) * returnAlpha;
         followPitchRef.current += (0 - followPitchRef.current) * returnAlpha;
       }
-      const pose = computeFollowCameraPose(
-        followAnchor,
-        yawRef.current + followOrbitYawOffsetRef.current,
-        followPreset,
-        followDistRef.current,
-        followPitchRef.current,
-      );
+      const pose = appearanceEditFocus
+        ? computeAppearanceEditFocusPose(
+            posRef.current,
+            yawRef.current + followOrbitYawOffsetRef.current,
+            appearanceEditFocus.zone,
+            appearanceEditFocus.panelSide ?? "left",
+          )
+        : computeFollowCameraPose(
+            followAnchor,
+            yawRef.current + followOrbitYawOffsetRef.current,
+            followPreset,
+            followDistRef.current,
+            followPitchRef.current,
+          );
       desiredCamPos.current.set(pose.position.x, pose.position.y, pose.position.z);
       desiredCamPos.current.add(cameraPanRef.current);
       if (enclosedBounds) {
