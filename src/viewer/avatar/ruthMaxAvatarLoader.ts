@@ -1025,6 +1025,11 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   };
 }
 
+const ANIME_FACE_FEATURE_KEYS: readonly string[] = [
+  "eye_L", "eye_R", "iris_L", "iris_R", "brow_L", "brow_R",
+  "cheek_L", "cheek_R", "nose", "mouth", "jaw",
+];
+
 export function applyRuthMaxAnimeBeauty(rig: RuthMaxRigInstance, enabled: boolean, strength = 0.55): void {
   const amount = THREE.MathUtils.clamp(strength, 0, 1);
   const apply = (
@@ -1046,9 +1051,11 @@ export function applyRuthMaxAnimeBeauty(rig: RuthMaxRigInstance, enabled: boolea
     );
   };
 
-  // Always start from captured rest transforms so profile changes never accumulate.
+  // Restore only features owned by this preset; leave unrelated live Shape edits untouched.
   if (!enabled) {
-    for (const part of Object.values(rig.featureParts)) {
+    for (const key of ANIME_FACE_FEATURE_KEYS) {
+      const part = rig.featureParts[key];
+      if (!part) continue;
       part.object.position.copy(part.position);
       part.object.scale.copy(part.scale);
     }
