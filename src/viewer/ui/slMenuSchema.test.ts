@@ -83,11 +83,16 @@ describe("Firestorm-compatible fixed eight-sector menus", () => {
     expect(getPieSubmenuSectors("avatar_other", ["more", "more", "display"])).toHaveLength(8);
   });
 
-  it("keeps object Take and More commands separate and supports Open / Wear / Buy", () => {
+  it("keeps object Take and More commands separate and exposes Delete / Return on the main wheel", () => {
     const top = getPieSectors("object").map((item) => item.id);
+    expect(top).toHaveLength(8);
     expect(top).toContain("open");
-    expect(top).toContain("buy");
     expect(top).toContain("takeMenu");
+    expect(top).toContain("delete");
+    expect(top).toContain("returnObject");
+    expect(getPieSectors("object").find((s) => s.id === "returnObject")?.label).toBe("Return (to Owner)");
+    expect(getPieSectors("object").find((s) => s.id === "delete")?.creatorOnly).toBe(true);
+    expect(getPieSectors("object").find((s) => s.id === "returnObject")?.creatorOnly).toBe(true);
     const more = getPieMoreSectors("object").map((item) => item.id);
     expect(more).toContain("wear");
     expect(more).not.toContain("hud");
@@ -162,11 +167,11 @@ describe("PC Top Menu Registry, Permissions & Unimplemented Pie Guards", () => {
   });
 
   it("explicitly marks unimplemented Pie Menu actions as disabled with a reason", () => {
-    const paySector = getPieSectors("object").find((s) => s.id === "pay")!;
+    const reportSector = getPieSubmenuSectors("object", ["more", "more"]).find((s) => s.id === "report")!;
     const touchSector = getPieSectors("object").find((s) => s.id === "touch")!;
     expect(UNIMPLEMENTED_PIE_ACTIONS.has("pay")).toBe(true);
-    expect(isPieSectorLocked(paySector, "creator", true)).toBe(true);
-    expect(getPieSectorDisabledReason(paySector, "creator", true)).toBe("Not yet implemented");
+    expect(isPieSectorLocked(reportSector, "creator", true)).toBe(true);
+    expect(getPieSectorDisabledReason(reportSector, "creator", true)).toBe("Not yet implemented");
     expect(isPieSectorLocked(touchSector, "player", false)).toBe(false);
   });
 });

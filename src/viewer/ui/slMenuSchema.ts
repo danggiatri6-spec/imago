@@ -954,19 +954,20 @@ const avatarOtherMore: PieSectorSpec[] = [
   EMPTY("empty-1"),
 ];
 const objectMore: PieSectorSpec[] = [
-  sector("delete", "Delete", undefined, true), sector("wear", "Wear"), sector("takeCopy", "Take Copy"),
+  sector("wear", "Wear"), sector("takeCopy", "Take Copy"),
   sector("attachHud", "Attach HUD >", [sector("wear", "Center 2"), sector("wear", "Top Right"), sector("wear", "Bottom"), ...blanks(5)]),
   sector("attachMenu", "Attach >", [
     sector("wear", "Head"), sector("wear", "Chest"), sector("wear", "Left Hand"), sector("wear", "Right Hand"),
     sector("wear", "Left Foot"), sector("wear", "Right Foot"), sector("wear", "HUD"), sector("wear", "More…"),
   ]),
-  sector("returnObject", "Return", undefined, true), sector("edit", "Edit", undefined, true),
+  sector("edit", "Edit", undefined, true),
   sector("more", "More >", [
     sector("resetMenu", "Reset >", resetSectors), sector("derenderMenu", "Derender >", derenderSectors),
     sector("report", "Report"), sector("saveAs", "Save as >", saveAsSectors),
     sector("display", "Display >", displaySectors), sector("scriptInfo", "Scripts / Script Info"),
     sector("inspect", "Inspect"), EMPTY("empty-1"),
   ]),
+  ...blanks(2),
 ];
 const attachmentSelfMore: PieSectorSpec[] = [
   sector("textureRefresh", "Tex Refresh"), sector("scriptInfo", "Script Info"), sector("touch", "Touch"),
@@ -1019,13 +1020,15 @@ export function getPieSectors(targetType: PieTargetType, state: PieMenuState = {
     sector("im", "IM"),
   ];
   if (targetType === "object") return [
-    sector("open", "Open"), sector("build", "Create", undefined, true), sector("touch", "Touch"), sitSector,
-    sector("buy", "Buy"),
+    sector("open", "Open"), sector("touch", "Touch"), sitSector,
     sector("takeMenu", "Take >", [
       sector("hud", "Take"), sector("takeCopy", "Take Copy"), sector("takeCombined", "Take: Combined"),
       sector("takeSeparate", "Take: Separately"), ...blanks(4),
     ]),
-    sector("pay", "Pay"), sector("more", "More >", objectMore),
+    sector("delete", "Delete", undefined, true),
+    sector("returnObject", "Return (to Owner)", undefined, true),
+    sector("build", "Create", undefined, true),
+    sector("more", "More >", objectMore),
   ];
   if (targetType === "mute_particle") return [
     sector("muteParticle", "Mute Particle Owner"), ...blanks(7),

@@ -4440,6 +4440,37 @@ textarea:focus-visible,
 .ir-list-row.active { border-color: var(--ir-blue); background: rgba(77, 163, 255, 0.26); }
 .ir-list-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ir-list-sub { flex: 0 0 auto; color: var(--ir-muted); font-size: 10px; }
+.ir-drag-object-row { cursor: grab; }
+.ir-drag-object-row:active { cursor: grabbing; }
+.ir-drag-object-row:hover { border-color: rgba(147, 197, 253, 0.55); background: rgba(77, 163, 255, 0.14); }
+.ir-rez-drop-marker {
+  position: fixed;
+  z-index: var(--z-toast);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.ir-rez-drop-ring {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid #7dd3fc;
+  background: radial-gradient(circle, rgba(77, 163, 255, 0.3), rgba(77, 163, 255, 0.04));
+  box-shadow: 0 0 18px rgba(125, 211, 252, 0.55);
+}
+.ir-rez-drop-coords {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  background: rgba(8, 14, 26, 0.88);
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .ir-range-row,
 .ir-check-row {
   display: grid;
