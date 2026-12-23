@@ -38,6 +38,7 @@ const TERRAIN_OPTIONS: Array<{ value: TerrainPreset; label: string }> = [
 const PRESET_OPTIONS: Array<{ value: CustomSimScenePreset; label: string }> = [
   { value: "default", label: "标准展厅 / 景观模板" },
   { value: "ponlai", label: "蓬莱风动竹林与碧海" },
+  { value: "tidewater", label: "Tidewater 热带渔村（沙滩 / 木栈桥 / 渔船 / 棕榈林）" },
   { value: "ultrawater", label: "Ultra-Water 4级联海洋" },
   { value: "skybox-golden", label: "日落云海天空盒" },
   { value: "skybox-aurora", label: "极光银河天空盒" },

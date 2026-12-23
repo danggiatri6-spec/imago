@@ -43,6 +43,7 @@ describe("customSimsStore", () => {
   it("seeds the ponlai Sim by default and creates additional independent Sims without overwriting", () => {
     const initial = loadCustomSims();
     expect(initial.some((s) => s.id === "sim-ponlai" && s.title === "ponlai" && s.scenePreset === "ponlai")).toBe(true);
+    expect(initial.some((s) => s.id === "sim-tidewater" && s.scenePreset === "tidewater")).toBe(true);
 
     const sim1 = createCustomSim({
       title: "蓬莱二号 Sim",
@@ -102,5 +103,6 @@ describe("customSimsStore", () => {
     const titles = loadCustomSims().map((s) => s.title);
     expect(titles).toContain("管理员专属岛");
     expect(titles).toContain("ponlai");
+    expect(titles).toContain("Tidewater 热带渔村");
   });
 });
