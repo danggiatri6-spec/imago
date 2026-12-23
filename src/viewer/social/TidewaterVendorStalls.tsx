@@ -163,6 +163,23 @@ function loadTexture(url: string, color: boolean): Promise<THREE.Texture> {
   });
 }
 
+async function loadLayerTextures(layerName: string): Promise<[THREE.Texture, THREE.Texture, THREE.Texture]> {
+  const results = await Promise.allSettled([
+    loadTexture(SOURCE + "p_" + layerName + "_a.jpg", true),
+    loadTexture(SOURCE + "p_" + layerName + "_n.jpg", false),
+    loadTexture(SOURCE + "p_" + layerName + "_r.jpg", false),
+  ]);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed?.status === "rejected") {
+    results.forEach((result) => {
+      if (result.status === "fulfilled") result.value.dispose();
+    });
+    throw failed.reason;
+  }
+  return results.map((result) => (result as PromiseFulfilledResult<THREE.Texture>).value) as
+    [THREE.Texture, THREE.Texture, THREE.Texture];
+}
+
 /** Real CC0 vendor-kit props decoded from Tidewater's packed binary format. */
 export function TidewaterVendorStalls() {
   const rootRef = useRef<THREE.Group>(null);
@@ -172,6 +189,7 @@ export function TidewaterVendorStalls() {
     if (!root) return;
     let disposed = false;
     const owned: THREE.Object3D[] = [];
+    const preparedGeometries: THREE.BufferGeometry[] = [];
     const materials: THREE.MeshStandardMaterial[] = [];
     const textures: THREE.Texture[] = [];
 
@@ -192,6 +210,7 @@ export function TidewaterVendorStalls() {
         if (!prop) throw new Error("Tidewater prop is missing: " + placement.name);
         return { placement, geometry: buildPropGeometry(vertices, indices, info, prop, placement.name) };
       });
+      preparedGeometries.push(...prepared.map(({ geometry }) => geometry));
       const usedLayers = [...new Set(prepared.flatMap(({ geometry }) =>
         geometry.groups.map((group) => group.materialIndex),
       ))];
@@ -199,11 +218,7 @@ export function TidewaterVendorStalls() {
       for (const layerIndex of usedLayers) {
         const layerName = info.layers[layerIndex];
         if (!layerName) throw new Error("Tidewater material layer is missing: " + layerIndex);
-        const [map, normalMap, arm] = await Promise.all([
-          loadTexture(SOURCE + "p_" + layerName + "_a.jpg", true),
-          loadTexture(SOURCE + "p_" + layerName + "_n.jpg", false),
-          loadTexture(SOURCE + "p_" + layerName + "_r.jpg", false),
-        ]);
+        const [map, normalMap, arm] = await loadLayerTextures(layerName);
         textures.push(map, normalMap, arm);
         const material = new THREE.MeshStandardMaterial({
           // Tidewater ARM packs AO in R, roughness in G and metalness in B.\n          // Three.js aoMap samples G, so applying ARM directly as aoMap would\n          // incorrectly use roughness as ambient occlusion. Keep the valid G/B channels.\n          map, normalMap, roughnessMap: arm, metalnessMap: arm,
@@ -297,6 +312,9 @@ export function TidewaterVendorStalls() {
     };
 
     void run().catch((error) => {
+      preparedGeometries.forEach((geometry) => geometry.dispose());
+      materials.forEach((material) => material.dispose());
+      textures.forEach((texture) => texture.dispose());
       if (!disposed) console.warn("Tidewater CC0 vendor kit unavailable:", error);
     });
 
