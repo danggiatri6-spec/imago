@@ -784,6 +784,10 @@ const translations: Record<string, string> = {
   "Toggle Creator Mode (Alt+Shift+C)": "切换创作者模式（Alt+Shift+C）",
   "Creator permission required": "需要创作者权限",
   "Opening upload panel…": "正在打开上传展品面板…",
+  "InRealm Side Floater Bar": "InRealm 侧边浮动面板栏",
+  "CONVERSATIONS": "会话",
+  "PEOPLE": "联系人",
+  "Send": "发送",
 };
 
 const bilingualChineseOverrides: Record<string, string> = {
@@ -1109,6 +1113,12 @@ const bilingualChineseOverrides: Record<string, string> = {
   "脚本接管机位": "Scripted camera",
   "可在「镜头控制」切换导演机位 · 按 Esc 复位跟随": "Switch director shots in Camera Controls · Press Esc to reset to Follow",
   "自由飞拍 (Flycam) · WASD 飞行 · Q/Space 上升 · C/E 下降 · Shift 加速 · 左键拖拽转向 · 按 Esc 复位": "Free flycam (Flycam) · WASD to fly · Q/Space to rise · C/E to descend · Shift to boost · Drag to steer · Press Esc to reset",
+  "展开面板": "Expand panel",
+  "最小化面板": "Minimize panel",
+  "关闭面板": "Close panel",
+  "会话列表": "Conversation list",
+  "暂无消息": "No messages yet",
+  "暂无在线联系人": "No online contacts",
 };
 
 const englishByChinese = new Map<string, string>([

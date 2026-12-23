@@ -23,6 +23,13 @@ import {
 import { findMatchingMenuShortcut, getEffectiveViewerShortcuts, SHORTCUTS_CHANGED_EVENT, type ViewerShortcut } from "./viewerShortcuts";
 import { SlPieMenu } from "./SlPieMenu";
 import { SlDialogModal } from "./SlDialogModal";
+import { SlSideFloaterPanels } from "./SlSideFloaterPanels";
+import {
+  getSideFloaterButtonClass,
+  getSideFloaterItem,
+  getVisibleSideFloaterItems,
+  type SlSideFloaterId,
+} from "./slSideFloater";
 import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
 import type { MutableRefObject } from "react";
@@ -106,6 +113,7 @@ export function SlDesktopShell({
   const quickPrefsOpen = useShowroomSelector((s) => s.quickPrefsOpen);
   const aboutLandOpen = useShowroomSelector((s) => s.aboutLandOpen);
   const statsBarOpen = useShowroomSelector((s) => s.statsBarOpen);
+  const activeSideFloater = useShowroomSelector((s) => s.activeSideFloater);
   const nearbyChatOpen = useShowroomSelector((s) => s.nearbyChatOpen);
   const miniMapOpen = useShowroomSelector((s) => s.miniMapOpen);
   const derenderedObjectIds = useShowroomSelector((s) => s.derenderedObjectIds);
@@ -128,6 +136,7 @@ export function SlDesktopShell({
   const [movementControlsOpen, setMovementControlsOpen] = useState(false);
   const [topBarCtxMenu, setTopBarCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const [chatDraft, setChatDraft] = useState("");
+  const [selectedConversation, setSelectedConversation] = useState("__nearby__");
   const [navSearchDraft, setNavSearchDraft] = useState("");
   const [clockText, setClockText] = useState<string>(formatClock);
   const [menuMode, setMenuMode] = useState<"compact" | "classic">(() => {
@@ -174,6 +183,38 @@ export function SlDesktopShell({
       `${feature}: ${t("需要创作者权限。请点击右上角角色徽章切换到创作者模式，或联系场景所有者授予编辑权限。")}`,
       true,
     );
+  };
+
+  const closeSideFloaterIf = (id: SlSideFloaterId, closeStorePanel?: () => void) => {
+    closeStorePanel?.();
+    if (activeSideFloater === id) showroomStore.setActiveSideFloater(null);
+  };
+
+  const closeSideFloater = () => {
+    const current = getSideFloaterItem(activeSideFloater);
+    if (current?.id === "quickPrefs") showroomStore.setQuickPrefsOpen(false);
+    if (current?.id === "stats") showroomStore.setStatsBarOpen(false);
+    showroomStore.setActiveSideFloater(null);
+  };
+
+  const handleSideFloaterClick = (id: SlSideFloaterId) => {
+    const item = getSideFloaterItem(id);
+    if (!item) return;
+    if (!isSignedIn && item.requiresSignIn) {
+      showroomStore.appendNearbyChat("InRealm", t("该功能需要登录账号。"), true);
+      return;
+    }
+    if (activeSideFloater === id) {
+      closeSideFloater();
+      return;
+    }
+    // SL sidetoolbar keeps only one pressed button highlighted at a time.
+    if (activeSideFloater === "quickPrefs") showroomStore.setQuickPrefsOpen(false);
+    if (activeSideFloater === "stats") showroomStore.setStatsBarOpen(false);
+    showroomStore.setActiveSideFloater(id);
+    if (id === "quickPrefs") showroomStore.setQuickPrefsOpen(true);
+    else if (id === "stats") showroomStore.setStatsBarOpen(true);
+    else if (item.actionId) onDispatchMenuAction(item.actionId);
   };
 
   // Unified Firestorm / SL PC menu keyboard shortcuts (single source of truth in viewerShortcuts.ts)
@@ -738,6 +779,43 @@ export function SlDesktopShell({
         )}
       </div>
 
+      {/* ================= SL LEFT SIDETOOLBAR (pressed button = blue accent) ================= */}
+      <nav className="sl-side-floater-bar" aria-label={t("InRealm Side Floater Bar")}>
+        {getVisibleSideFloaterItems(isSignedIn).map((item) => {
+          const active = activeSideFloater === item.id;
+          const label = uiLanguage === "en" ? item.labelEn : item.labelZh;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={getSideFloaterButtonClass(active)}
+              aria-pressed={active}
+              aria-label={label}
+              title={label}
+              onClick={() => handleSideFloaterClick(item.id)}
+            >
+              <span className="sl-side-floater-icon" aria-hidden="true">{item.icon}</span>
+              {active && <span className="sl-side-floater-dot" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </nav>
+
+      {(activeSideFloater === "people" || activeSideFloater === "conversations") && (
+        <SlSideFloaterPanels
+          kind={activeSideFloater}
+          history={nearbyChatHistory}
+          selectedConversation={selectedConversation}
+          onSelectConversation={setSelectedConversation}
+          chatDraft={chatDraft}
+          onChatDraftChange={setChatDraft}
+          onSubmitNearbyChat={onSubmitNearbyChat}
+          onOpenPeople={() => showroomStore.setActiveSideFloater("people")}
+          onOpenConversations={() => showroomStore.setActiveSideFloater("conversations")}
+          onClose={closeSideFloater}
+        />
+      )}
+
       {/* ================= FLOATING FIRESTORM WINDOWS ================= */}
       <SlDialogModal onSelectButton={onDialogButton} />
       <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} isSignedIn={isSignedIn} />
@@ -751,7 +829,11 @@ export function SlDesktopShell({
         >
           <div className="sl-floater-header">
             <span>{t("Statistics Bar")}</span>
-            <button type="button" data-imago-window-close onClick={() => showroomStore.setStatsBarOpen(false)}>
+            <button
+              type="button"
+              data-imago-window-close
+              onClick={() => closeSideFloaterIf("stats", () => showroomStore.setStatsBarOpen(false))}
+            >
               ✕
             </button>
           </div>
@@ -871,7 +953,11 @@ export function SlDesktopShell({
         <aside className="sl-floater sl-quickprefs" data-imago-window="sl-quickprefs" aria-label={t("Imago Quick Preferences")}>
           <div className="sl-floater-header">
             <span>{t("🔥 Quick Preferences")}</span>
-            <button type="button" data-imago-window-close onClick={() => showroomStore.setQuickPrefsOpen(false)}>
+            <button
+              type="button"
+              data-imago-window-close
+              onClick={() => closeSideFloaterIf("quickPrefs", () => showroomStore.setQuickPrefsOpen(false))}
+            >
               ✕
             </button>
           </div>
@@ -1266,7 +1352,10 @@ export function SlDesktopShell({
         <button
           type="button"
           className={quickPrefsOpen ? "fs-quickprefs-btn active" : "fs-quickprefs-btn"}
-          onClick={() => showroomStore.setQuickPrefsOpen(!quickPrefsOpen)}
+          onClick={() => {
+            if (quickPrefsOpen) closeSideFloaterIf("quickPrefs", () => showroomStore.setQuickPrefsOpen(false));
+            else handleSideFloaterClick("quickPrefs");
+          }}
           title={t("Firestorm Quick Preferences (Alt+P)")}
         >
           {t("🔥 Quick Prefs")}
