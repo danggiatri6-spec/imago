@@ -2,10 +2,12 @@ package admin
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/danggiatri6-spec/imago/backend/internal/auth"
+	"github.com/jackc/pgx/v5"
 )
 
 type avatarDefaultState struct {
@@ -55,7 +57,7 @@ func (h *Handler) getAvatarDefaultAnimations(w http.ResponseWriter, r *http.Requ
 	for _, definition := range avatarDefaultStates {
 		state := avatarDefaultState{ID: definition.ID, Label: definition.Label}
 		err := h.DB.QueryRow(r.Context(), `SELECT male_asset_id::text, female_asset_id::text FROM imago_avatar_default_animations WHERE state_id=$1`, definition.ID).Scan(&state.MaleAssetID, &state.FemaleAssetID)
-		if err != nil && err.Error() != "no rows in result set" { fail(w, 500, "could not load avatar default animation mapping"); return }
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) { fail(w, 500, "could not load avatar default animation mapping"); return }
 		states = append(states, state)
 	}
 	writeJSON(w, 200, map[string]any{"states": states, "assets": assets})
