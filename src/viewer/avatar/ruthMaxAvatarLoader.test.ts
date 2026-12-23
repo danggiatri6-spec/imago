@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applySlBentoPoseFrame,
+  applyRuthMaxAnimeBeauty,
   buildBuiltinRuthMaxAvatar,
   buildRuthMaxCdnUrls,
   parseRuthMaxVariantFromUri,
@@ -27,9 +28,36 @@ describe("ruthMaxAvatarLoader", () => {
     expect(selectBestRuthMaxRepoPath(repoTree, "maxine")).toBe("Contrib/Ada Radius/Maxine_Draft1.1.dae");
     expect(selectBestRuthMaxRepoPath(repoTree, "maxwell")).toBe("Contrib/Ada Radius/Maxwell_Draft1.0.dae");
 
+    expect(selectBestRuthMaxRepoPath(["Models/Maxwell.dae"], "maxine")).toBeNull();
+    expect(selectBestRuthMaxRepoPath(["Models/Maxine.dae"], "maxwell")).toBeNull();
+    expect(selectBestRuthMaxRepoPath(["Models/Max.dae"], "max")).toBe("Models/Max.dae");
+    expect(selectBestRuthMaxRepoPath(["Models/Maxine.dae"], "max")).toBeNull();
+
     const urls = buildRuthMaxCdnUrls("Contrib/Ada Radius/Maxine_Draft1.1.dae");
     expect(urls[0]).toContain("cdn.jsdelivr.net/gh/RuthAndRoth/Max@master/Contrib/Ada%20Radius/Maxine_Draft1.1.dae");
     expect(urls[1]).toContain("raw.githubusercontent.com/RuthAndRoth/Max/master/Contrib/Ada%20Radius/Maxine_Draft1.1.dae");
+  });
+
+  it("applies the semi-realistic anime face preset from immutable feature transforms", () => {
+    const makePart = (name: string) => {
+      const object = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8));
+      object.name = name;
+      object.position.set(0.01, 0.1, 0.02);
+      object.scale.set(1, 1, 1);
+      return { object, position: object.position.clone(), scale: object.scale.clone() };
+    };
+    const eye = makePart("eye_L");
+    const nose = makePart("nose");
+    const rig = { featureParts: { eye_L: eye, nose } } as unknown as Parameters<typeof applyRuthMaxAnimeBeauty>[0];
+
+    applyRuthMaxAnimeBeauty(rig, true, 1);
+    expect(eye.object.scale.x).toBeCloseTo(1.1);
+    expect(nose.object.scale.x).toBeCloseTo(0.96);
+
+    applyRuthMaxAnimeBeauty(rig, false);
+    expect(eye.object.scale.x).toBeCloseTo(1);
+    expect(nose.object.scale.x).toBeCloseTo(1);
+    expect(eye.object.position.x).toBeCloseTo(eye.position.x);
   });
 
   it("builds a complete SL Bento bone hierarchy and drives procedural gestures", () => {
