@@ -161,7 +161,9 @@ export function TidewaterVendorStalls() {
       const tin = new THREE.MeshStandardMaterial({ color: 0x737d82, roughness: 0.68, metalness: 0.45 });
       const blue = new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.6 });
       const ice = new THREE.MeshStandardMaterial({ color: 0xe7eef0, roughness: 0.22 });
-      materials.push(wood, darkWood, tin, blue, ice);
+      const signBoard = new THREE.MeshStandardMaterial({ color: 0x79674f, roughness: 0.92 });
+      const chalk = new THREE.MeshStandardMaterial({ color: 0x252d2a, roughness: 0.96 });
+      materials.push(wood, darkWood, tin, blue, ice, signBoard, chalk);
       const addBox = (parent: THREE.Group, name: string, size: [number, number, number], pos: [number, number, number], material: THREE.Material, rotX = 0) => {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
         mesh.name = name;
@@ -201,6 +203,10 @@ export function TidewaterVendorStalls() {
       }
       addBox(anchors.fishstand, "FishStandIceChest", [0.9, 0.22, 0.5], [-0.55, 1.15, 0.85], blue);
       addBox(anchors.fishstand, "FishStandIceTop", [0.84, 0.03, 0.44], [-0.55, 1.255, 0.85], ice);
+      addBox(anchors.fishstand, "FishStandHandPaintedSignBacking", [2.3, 0.32, 0.055], [0, 2.13, 0.855], signBoard);
+      addBox(anchors.fishstand, "FishStandSignFace", [2.12, 0.23, 0.012], [0, 2.13, 0.889], chalk);
+      addBox(anchors.fishstand, "FishStandPriceBoardFrame", [0.62, 0.82, 0.045], [1.95, 0.42, 1.45], signBoard, -0.35);
+      addBox(anchors.fishstand, "FishStandPriceBoardFace", [0.54, 0.72, 0.012], [1.95, 0.42, 1.48], chalk, -0.35);
     };
 
     void run().catch((error) => {
