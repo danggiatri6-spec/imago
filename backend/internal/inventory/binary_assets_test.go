@@ -42,3 +42,12 @@ func TestGestureAndAnimationHaveDistinctSystemFolders(t *testing.T) {
         t.Fatal("Gesture and Animation must not share a system folder")
     }
 }
+
+func TestAnimationAssetMimeAcceptsBVH(t *testing.T) {
+	if !validBinaryAssetMime("animation", "application/x-bvh") {
+		t.Fatal("BVH files must be accepted as Animation assets")
+	}
+	if validBinaryAssetMime("gesture", "application/x-bvh") {
+		t.Fatal("BVH motion clips must remain separate from Gesture assets")
+	}
+}
