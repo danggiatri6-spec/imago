@@ -44,3 +44,9 @@ Tidewater's original `buildStall()` fallback. The original WebGPU shader,
 hand-painted texture atlas/sign, dynamic fish display, scale details, drying
 net, vendor NPC, and shop/gameplay logic are not included in this scene-only
 adaptation yet.
+
+
+The lantern decoder also mirrors Tidewater's special connected-component
+correction: glass panes are assigned the dedicated glass texture layer, and
+the source's generated secondary UV coordinates are retained for ambient
+occlusion. This avoids treating the lantern as a single opaque material.
