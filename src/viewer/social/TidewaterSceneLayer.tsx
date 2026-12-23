@@ -161,12 +161,25 @@ function buildWorld(): THREE.Group {
   terrain.userData.walkable = true;
   root.add(terrain);
 
-  const waterGeo = new THREE.PlaneGeometry(1800, 1800, 1, 1);
+  const waterGeo = new THREE.PlaneGeometry(1800, 1800, 128, 128);
   waterGeo.rotateX(-Math.PI / 2);
-  const water = new THREE.Mesh(waterGeo, new THREE.MeshPhysicalMaterial({
+  const waterMaterial = new THREE.MeshPhysicalMaterial({
     color: "#287f91", roughness: 0.24, metalness: 0.12, clearcoat: 0.72, clearcoatRoughness: 0.22,
     transparent: true, opacity: 0.88, side: THREE.DoubleSide,
-  }));
+  });
+  waterMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uTidewaterTime = { value: 0 };
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      "#include <common>\\nuniform float uTidewaterTime;",
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\\ntransformed.y += sin(position.x * 0.045 + uTidewaterTime) * 0.075 + cos(position.z * 0.052 - uTidewaterTime * 0.82) * 0.055;",
+    );
+    water.userData.shader = shader;
+  };
+  const water = new THREE.Mesh(waterGeo, waterMaterial);
   water.position.y = -0.35;
   water.name = "TidewaterOcean";
   root.add(water);
@@ -233,6 +246,11 @@ export function TidewaterSceneLayer({ reducedMotion = false }: TidewaterSceneLay
   }, [world]);
   useFrame(({ clock }) => {
     if (reducedMotion) return;
+    const water = world.getObjectByName("TidewaterOcean") as THREE.Mesh | null;
+    const waterShader = water?.userData.shader as { uniforms?: Record<string, { value: number }> } | undefined;
+    if (waterShader?.uniforms?.uTidewaterTime) {
+      waterShader.uniforms.uTidewaterTime.value = clock.elapsedTime;
+    }
     const boat = world.getObjectByName("TidewaterOceanBoat");
     if (boat) {
       boat.position.y = 0.1 + Math.sin(clock.elapsedTime * 0.8) * 0.12;
