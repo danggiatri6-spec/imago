@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchChatReaction } from "./chatReactionRules";
+import { matchChatReaction, resolveAvatarGesture } from "./chatReactionRules";
 
 describe("matchChatReaction", () => {
   it.each([
@@ -24,5 +24,24 @@ describe("matchChatReaction", () => {
 
   it("chooses the most specific high-priority intent when a message matches more than one rule", () => {
     expect(matchChatReaction("哈哈，谢谢你")?.intent).toBe("laughter");
+  });
+});
+
+
+describe("resolveAvatarGesture", () => {
+  it("keeps locomotion above chat reactions", () => {
+    expect(resolveAvatarGesture(false, "walk", "idle", "wave")).toBe("walk");
+    expect(resolveAvatarGesture(false, "run", "idle", "laugh")).toBe("run");
+    expect(resolveAvatarGesture(false, "fly", "idle", "cheer")).toBe("fly");
+  });
+
+  it("keeps sitting and manual gestures above chat reactions", () => {
+    expect(resolveAvatarGesture(true, "idle", "idle", "wave")).toBe("sit");
+    expect(resolveAvatarGesture(false, "idle", "bow", "wave")).toBe("bow");
+  });
+
+  it("plays the one-shot chat gesture only when otherwise idle", () => {
+    expect(resolveAvatarGesture(false, "idle", "idle", "laugh")).toBe("laugh");
+    expect(resolveAvatarGesture(false, "idle", "idle", null)).toBe("idle");
   });
 });
