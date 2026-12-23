@@ -33,6 +33,8 @@ describe("Tidewater scanned CC0 beach debris", () => {
     expect(vendorSource).toContain("TidewaterFishStandPropCluster");
     expect(vendorSource).toContain("FishStandCorrugatedRoofPanel");
     expect(vendorSource).toContain("FishStandIceChest");
+    expect(vendorSource).toContain("FishStandHandPaintedSignBacking");
+    expect(vendorSource).toContain("FishStandPriceBoardFace");
     expect(vendorSource).toContain("anchors[placement.site ?? \"chandlery\"]");
     for (const prop of ["WoodenTable_03", "wooden_display_shelves_01", "lifebuoy", "metal_jerrycan_green", "wooden_crate_01", "wooden_cutting_board", "fish_knife", "fishermans_hat"]) {
       expect(vendorSource).toContain(prop);
