@@ -113,3 +113,9 @@ The repository mesh selector is also now strict: requesting Maxine cannot silent
 
 **Important limitation:** this is a runtime appearance prototype, not a newly modeled Anime Head. If the upstream mesh does not expose separately named facial parts, those particular adjustments safely do nothing; no arbitrary bones or combined mesh regions are scaled. The preset can be supplied through the existing `VrmAvatar` `avatarStyle` prop. The actual imported Maxine geometry still needs Blender audit and visual review before making a replacement head or claiming a visible finished character.
 
+#### Follow-up safety refinement
+
+The face preset now restores only the facial feature transforms it owns (eyes, irises, brows, cheeks, nose, mouth, jaw). It deliberately leaves unrelated feature transforms such as ears untouched, so disabling Anime styling does not erase a separate live Shape edit. A regression test covers this case. The Ruth Max loader test also now explicitly imports Three.js for its mesh fixtures.
+
+CI status: no GitHub Actions run was associated with the latest push commit when checked. The tests have been authored but have **not** been executed in this session.
+
