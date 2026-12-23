@@ -10,6 +10,13 @@ export type ChatReactionIntent =
   | "congratulations"
   | "farewell";
 
+export const CHAT_MESSAGE_SENT_EVENT = "imago:chat-message-sent";
+
+export interface ChatMessageSentDetail {
+  text: string;
+  autoExpressionsEnabled: boolean;
+}
+
 export interface ChatReaction {
   intent: ChatReactionIntent;
   expression: AvatarExpressionPreset;
