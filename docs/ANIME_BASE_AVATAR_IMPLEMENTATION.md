@@ -1,0 +1,84 @@
+# InRealm / Imago Semi-Realistic Anime Base Avatar
+
+## Goal
+
+Create a semi-realistic anime female prototype on top of the existing RuthAndRoth Maxine / SL BOM + Bento asset path. Preserve the current Ruth Max avatar as the untouched fallback. This is a separate appearance profile, not a replacement for the SL-compatible base.
+
+## Verified repository baseline
+
+- Runtime avatar loader: `src/viewer/avatar/ruthMaxAvatarLoader.ts`.
+- The loader supports `max`, `maxine`, and `maxwell` variants and discovers mesh files from RuthAndRoth/Max at runtime; optional local mirroring is provided by `pnpm run sync:ruth-max`.
+- `public/avatars/ruth-max/LICENSE.md` records CC-BY-4.0 attribution and SL/OpenSim BOM UV provenance.
+- SL skin atlas assignment already exists in `src/viewer/avatar/slSkinMaterialMapping.ts`: head/neck, upper, and lower zones.
+- Shape deformation already exists in `src/viewer/avatar/slShapeLiveRig.ts`, driven by canonical Bento bones and optional named facial feature parts.
+- The runtime currently has a procedural built-in fallback. That fallback does not use the legacy SL UV layout; the skin application correctly avoids projecting SL skin atlases onto it.
+
+Important: the repository's sync script downloads model files from the upstream RuthAndRoth/Max repository. Do not assume the actual mesh binaries are committed locally merely because the mirror directory and sync script exist.
+
+## Visual target
+
+- Semi-realistic anime, not chibi and not strongly exaggerated.
+- Natural adult human body proportions, slightly stylized face and eyes.
+- Soft, coherent skin shading; avoid a plastic/toy look.
+- Female prototype first; male counterpart only after the female pipeline passes.
+- Head should ultimately be a replaceable asset, but the original Ruth Max head remains available as fallback.
+
+## Compatibility invariants
+
+1. Do not change the existing SL BOM UV coordinates on the body.
+2. Do not change the existing Bento skeleton hierarchy or canonical bone mapping.
+3. Keep the original Ruth Max head and materials recoverable.
+4. Keep head, upper-body, and lower-body skin atlas mapping separate.
+5. A shared UV layout is not proof of clothing compatibility; validate actual garments against the target body.
+6. No generated or edited asset may be committed until its source, license, topology, scale, UVs, and rig are checked.
+
+## Implementation phases
+
+### Phase 0 — Asset audit (required before geometry edits)
+
+- Run `pnpm run sync:ruth-max` in a clean checkout, then record the exact upstream mesh paths and hashes for Maxine.
+- Inspect the downloaded DAE/GLB in Blender: object names, mesh boundaries, material slots, UV layer names, vertex groups, armature hierarchy, rest pose, dimensions, and transforms.
+- Determine whether the source head is a separate mesh/object or part of a combined skinned body.
+- Export diagnostic screenshots: front, side, back, wireframe, UV layout, and armature.
+- Confirm whether facial feature parts are actual meshes/bones or only names expected by the existing deformation adapter.
+
+### Phase 1 — Non-destructive visual prototype
+
+- Add a separate Anime appearance profile; do not overwrite the original Ruth Max profile.
+- First test style changes on the existing geometry: eye scale/spacing, jaw/chin, nose, lip, head-to-body ratio, skin roughness, and eye material response.
+- Apply deformations from immutable rest transforms so repeated slider changes never accumulate transforms.
+- If the upstream mesh has no separable facial parts, do not fake a replacement by scaling unrelated bones; proceed to a dedicated head mesh.
+
+### Phase 2 — Dedicated anime head
+
+- Create or source a separately licensed head mesh with a documented source file.
+- Match the Ruth Max neck opening, head pivot, scale, forward axis, and Bento head/neck attachment points.
+- Retarget skinning to the existing head/neck bones; add face bones or blendshapes only through an adapter.
+- Hide the original head geometry only when the replacement head has loaded and passed validation; restore it on load failure.
+- Use a dedicated anime head UV/material initially. Only claim direct SL head-skin compatibility after validating the UV coordinates against real BOM head textures.
+
+### Phase 3 — Body and clothing validation
+
+- Keep the Ruth Max body mesh and BOM UVs as the first baseline.
+- Add optional, bounded shape morphs only after checking that they do not invalidate existing garment fit.
+- Test at minimum: shirt/top, trousers, shoes, and one full-body outfit.
+- Record clipping, gaps, skin seams, and animation deformation for idle, walk, run, sit, and common Bento gestures.
+
+### Phase 4 — Production asset pipeline
+
+- Define an `.inrealm-avatar` source package containing mesh, textures, rig mapping, morph metadata, attribution, and compatibility version.
+- Generate optimized runtime GLB only from validated source assets.
+- Add automated tests for asset metadata, required bones, UV channels, material-zone mapping, and graceful fallback.
+
+## Acceptance criteria for the first prototype
+
+- Original Ruth Max remains selectable and visually unchanged.
+- Female anime profile loads without breaking avatar movement or Bento gestures.
+- Body BOM head/upper/lower skin application still works on the original body.
+- Anime head attaches without visible neck gap at neutral pose and during head turns.
+- No claim of general SL clothing compatibility until the garment test set passes.
+- All third-party asset attribution and license notices are retained.
+
+## Current next action
+
+Complete Phase 0 against the exact Maxine mesh that the application actually loads. Do not build a replacement head or change runtime attachment logic until the source mesh structure and its face/neck boundaries are known.
