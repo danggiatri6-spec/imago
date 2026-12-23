@@ -165,6 +165,13 @@ function makeFishingBoat(): THREE.Group {
 function buildWorld(): THREE.Group {
   const root = new THREE.Group();
   root.name = "TidewaterIslandWorld";
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(850, 32, 20),
+    new THREE.MeshBasicMaterial({ color: "#8bb8c8", side: THREE.BackSide, depthWrite: false }),
+  );
+  sky.name = "TidewaterSkyDome";
+  sky.renderOrder = -1000;
+  root.add(sky);
   const terrain = new THREE.Mesh(buildIslandGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 }));
   terrain.name = "TidewaterWalkableIsland";
   terrain.receiveShadow = true;
