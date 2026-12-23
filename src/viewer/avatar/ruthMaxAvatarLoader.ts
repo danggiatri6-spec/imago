@@ -1025,6 +1025,33 @@ export function buildBuiltinRuthMaxAvatar(variant: RuthMaxVariant): RuthMaxRigIn
   };
 }
 
+export interface RuthMaxAnimeBeautySupport {
+  available: RuthMaxFeatureKey[];
+  missing: RuthMaxFeatureKey[];
+  supportedCount: number;
+  totalCount: number;
+}
+
+/**
+ * Reports which independently named face parts can receive the Anime Beauty preset.
+ * This is intentionally diagnostic: combined/unnamed face meshes are never guessed
+ * or scaled as if they were isolated eyes, nose, or mouth geometry.
+ */
+export function getRuthMaxAnimeBeautySupport(rig: RuthMaxRigInstance): RuthMaxAnimeBeautySupport {
+  const available = ANIME_FACE_FEATURE_KEYS.filter(
+    (key): key is RuthMaxFeatureKey => Boolean(rig.featureParts[key]),
+  );
+  const missing = ANIME_FACE_FEATURE_KEYS.filter(
+    (key): key is RuthMaxFeatureKey => !rig.featureParts[key],
+  );
+  return {
+    available,
+    missing,
+    supportedCount: available.length,
+    totalCount: ANIME_FACE_FEATURE_KEYS.length,
+  };
+}
+
 const ANIME_FACE_FEATURE_KEYS: readonly string[] = [
   "eye_L", "eye_R", "iris_L", "iris_R", "brow_L", "brow_R",
   "cheek_L", "cheek_R", "nose", "mouth", "jaw",
