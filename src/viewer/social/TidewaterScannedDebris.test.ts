@@ -28,6 +28,9 @@ describe("Tidewater scanned CC0 beach debris", () => {
     expect(vendorSource).toContain("new Float32Array(buffer, 0, info.vertexCount * info.vertexFloats)");
     expect(vendorSource).toContain("new Uint32Array(buffer, info.indexByteOffset, info.indexCount)");
     expect(vendorSource).toContain("buildPropGeometry");
+    expect(vendorSource).toContain('info.layers.indexOf("wooden_lantern_01_1")');
+    expect(vendorSource).toContain("uv2ByVertex");
+    expect(vendorSource).toContain("connected-component glass correction");
     expect(vendorSource).toContain("new THREE.MeshStandardMaterial");
     expect(vendorSource).toContain("TidewaterCC0Prop_");
     expect(vendorSource).toContain("TidewaterFishStandPropCluster");
