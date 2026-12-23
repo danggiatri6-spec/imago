@@ -82,3 +82,22 @@ Important: the repository's sync script downloads model files from the upstream 
 ## Current next action
 
 Run `pnpm run sync:ruth-max` and inspect its output. If the upstream repository does not expose clearly named Maxine/Maxwell/Max mesh files, the script now stops instead of silently duplicating a different body. Once the exact Maxine asset is mirrored, inspect it in Blender and record the mesh structure, face/neck boundaries, UV layers, armature and weights. Do not build a replacement head or change runtime attachment logic until these facts are known.
+
+### Blender audit helper
+
+A non-destructive audit script is now available at `scripts/blender/audit_ruth_max.py`. After syncing the source assets, run (from the repository root):
+
+```bash
+blender --background --python scripts/blender/audit_ruth_max.py -- \
+  --input public/avatars/ruth-max/maxine.glb \
+  --output public/avatars/ruth-max/audit/maxine-audit.json
+```
+
+For a DAE input, use the corresponding `.dae` filename. Collada import is only available in Blender builds that include the Collada importer; if unavailable, convert the source to GLB using a Blender build with Collada support, then audit the GLB. A `.blend` file is also accepted. Add `--clean-scene` when running in an existing Blender session and you explicitly want to clear that scene first.
+
+The JSON report records object hierarchy, mesh counts, dimensions, material slots, UV-layer names and coordinate bounds, vertex groups, armature bones, and overall bounds. It also emits name-based head/body hints. Those hints are not anatomical proof: inspect the actual mesh boundaries, UV islands, weights, rest pose, and deformation visually before making geometry or runtime changes. The helper does not generate or modify avatar geometry.
+
+### Current next action
+
+Run the hardened sync command, then run the Blender audit against the actual Maxine file that the manifest identifies. Keep the resulting JSON report and Blender screenshots as review artifacts; do not commit downloaded model binaries or claim a head/body split until the audit confirms it.
+
