@@ -10,6 +10,7 @@ import {
   toggleIrPanel,
 } from "./inrealmPcLayout";
 import { InRealmChatCapsule } from "./InRealmChatCapsule";
+import { InRealmRailIcon } from "./InRealmIcons";
 import {
   exportOutfitShareCode,
   importOutfitShareCode,
@@ -22,6 +23,7 @@ import { translate } from "../../i18n";
 
 const css = readFileSync(resolve(process.cwd(), "src/styles.css"), "utf8");
 const minimalShell = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmMinimalShell.tsx"), "utf8");
+const desktopShell = readFileSync(resolve(process.cwd(), "src/viewer/ui/SlDesktopShell.tsx"), "utf8");
 const chatSource = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmChatCapsule.tsx"), "utf8");
 
 function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
@@ -83,6 +85,22 @@ describe("InRealm PC minimal layout", () => {
     expect(minimalShell).not.toContain('className="sl-bottom-dock"');
     expect(minimalShell).not.toContain('className="fs-top-stack"');
     expect(minimalShell).not.toContain('className="sl-side-floater-bar"');
+  });
+
+  it("keeps the classic top toolbar above the minimal rail with wider panels and modern icons", () => {
+    expect(desktopShell).toContain("ir-with-classic-top");
+    expect(desktopShell).toContain('className="fs-top-stack"');
+    expect(desktopShell).toContain("{minimalShellNode}");
+    expect(css).toContain("--ir-rail-w: 48px;");
+    expect(css).toContain("--ir-panel-w: clamp(340px, 30vw, 400px);");
+    expect(css).toMatch(/\.ir-with-classic-top \.ir-rail\s*\{[\s\S]*?--ir-top-offset/);
+    expect(css).toMatch(/\.ir-rail-btn\.active::after\s*\{[\s\S]*?border-radius: 50%/);
+    for (const icon of IR_RAIL_ITEMS) {
+      const html = renderToStaticMarkup(<InRealmRailIcon name={icon.icon} />);
+      expect(html).toContain('viewBox="0 0 24 24"');
+      expect(html).toContain('stroke-width="1.8"');
+      expect(html).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+    }
   });
 });
 

@@ -4090,8 +4090,8 @@ textarea:focus-visible,
    Cool blue / pure white active states only; no green hues anywhere.
    ========================================================================== */
 :root {
-  --ir-rail-w: 44px;
-  --ir-panel-w: clamp(280px, 24vw, 320px);
+  --ir-rail-w: 48px;
+  --ir-panel-w: clamp(340px, 30vw, 400px);
   --ir-blue: #4da3ff;
   --ir-blue-deep: #1f66d8;
   --ir-ice: #dbeafe;
@@ -4110,6 +4110,20 @@ textarea:focus-visible,
   color: var(--ir-text);
   font-family: inherit;
 }
+/* Classic top toolbar stays visible above the minimal rail and docked panels */
+.ir-with-classic-top .ir-minimal-shell,
+.ir-with-classic-top .ir-rail {
+  top: var(--ir-top-offset, 56px);
+}
+.ir-with-classic-top .ir-docked-panel {
+  top: calc(var(--ir-top-offset, 56px) + 8px);
+}
+/* Leave room for the classic right-side chiclet bar above the second docked panel */
+.ir-with-classic-top .ir-docked-panel.right {
+  top: calc(var(--ir-top-offset, 56px) + 38px);
+}
+.ir-with-classic-top .ir-top-hover-zone { display: none; }
+
 .ir-minimal-shell button,
 .ir-minimal-shell input,
 .ir-minimal-shell textarea,
@@ -4141,29 +4155,41 @@ textarea:focus-visible,
 .ir-rail-spacer { flex: 1 1 auto; }
 .ir-rail-btn {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   margin: 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(226, 232, 240, 0.78);
+  color: rgba(226, 232, 240, 0.82);
   cursor: pointer;
-  transition: color 130ms ease, background 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
+  transition: color 130ms ease, background 130ms ease, border-color 130ms ease, box-shadow 130ms ease, transform 130ms ease;
 }
 .ir-rail-btn:hover {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(219, 234, 254, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(219, 234, 254, 0.28);
 }
+.ir-rail-btn:active { transform: scale(0.96); }
 .ir-rail-btn.active {
   color: #ffffff;
-  background: linear-gradient(180deg, var(--ir-blue) 0%, var(--ir-blue-deep) 100%);
+  background: linear-gradient(180deg, #5aaeff 0%, var(--ir-blue) 48%, var(--ir-blue-deep) 100%);
   border-color: var(--ir-ice);
-  box-shadow: 0 0 0 1px rgba(219, 234, 254, 0.45), 0 0 16px rgba(77, 163, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 0 0 1px rgba(219, 234, 254, 0.5), 0 0 18px rgba(77, 163, 255, 0.5);
+}
+.ir-rail-btn.active::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  box-shadow: 0 0 8px rgba(77, 163, 255, 0.95);
 }
 .ir-rail-btn:focus-visible { outline: 2px solid var(--ir-ice); outline-offset: 2px; }
 
@@ -4623,9 +4649,11 @@ body:has(.ir-env-anime-clear) canvas { filter: saturate(1.05) brightness(1.04); 
   .ir-rail-top { flex-direction: row; gap: 2px; }
   .ir-rail-spacer { display: none; }
   .ir-rail-btn { width: 40px; height: 40px; }
+  .ir-with-classic-top .ir-rail { top: auto; }
   .ir-docked-panel,
   .ir-docked-panel.left,
-  .ir-docked-panel.right {
+  .ir-docked-panel.right,
+  .ir-with-classic-top .ir-docked-panel {
     left: 0;
     right: 0;
     top: auto;

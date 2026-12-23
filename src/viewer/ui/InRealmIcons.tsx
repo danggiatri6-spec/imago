@@ -1,14 +1,18 @@
 import type { IrRailItem } from "./inrealmPcLayout";
 
-/** Minimal linear stroke icons for the 44px PC rail (no emoji, no filled blobs). */
+/**
+ * Modern rounded line+solid glyphs for the 48px PC navigation rail,
+ * inspired by the contemporary icon set (rounded tiles, clean 1.8px strokes,
+ * selective solid accents). No emoji, no filled blobs.
+ */
 export function InRealmRailIcon({ name }: { name: IrRailItem["icon"] }) {
   const common = {
-    width: 19,
-    height: 19,
+    width: 21,
+    height: 21,
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
-    strokeWidth: 1.7,
+    strokeWidth: 1.8,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     "aria-hidden": true,
@@ -17,50 +21,66 @@ export function InRealmRailIcon({ name }: { name: IrRailItem["icon"] }) {
     case "avatar":
       return (
         <svg {...common}>
-          <circle cx="12" cy="8" r="3.4" />
-          <path d="M5.5 20c.6-3.4 3.1-5.4 6.5-5.4s5.9 2 6.5 5.4" />
-          <path d="M17.5 6.2l1.5-1.5M19 7.7h2" />
+          <circle cx="12" cy="8" r="3.5" fill="currentColor" fillOpacity="0.22" />
+          <path d="M5.2 19.8c.6-3.5 3.2-5.5 6.8-5.5s6.2 2 6.8 5.5" />
+          <circle cx="18.6" cy="6.4" r="1.7" fill="currentColor" stroke="none" />
         </svg>
       );
     case "favorites":
       return (
         <svg {...common}>
-          <path d="M12 3.4l2.5 5.1 5.6.8-4 3.9 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4-3.9 5.6-.8L12 3.4z" />
+          <path
+            d="M12 3.2l2.6 5.3 5.9.86-4.27 4.16 1.01 5.86L12 16.86l-5.24 2.75 1.01-5.86L3.5 9.36l5.9-.86L12 3.2z"
+            fill="currentColor"
+            fillOpacity="0.16"
+          />
+          <circle cx="12" cy="11" r="1.15" fill="currentColor" stroke="none" />
         </svg>
       );
     case "places":
       return (
         <svg {...common}>
-          <circle cx="12" cy="12" r="8.4" />
-          <path d="M3.8 12h16.4M12 3.6c2.4 2.4 3.6 5.2 3.6 8.4S14.4 18 12 20.4C9.6 18 8.4 15.2 8.4 12S9.6 6 12 3.6z" />
+          <circle cx="12" cy="12" r="8.6" />
+          <path d="M3.6 12h16.8M12 3.4c2.2 2.4 3.4 5.3 3.4 8.6s-1.2 6.2-3.4 8.6c-2.2-2.4-3.4-5.3-3.4-8.6S9.8 5.8 12 3.4z" />
+          <circle cx="15.8" cy="8.2" r="1.25" fill="currentColor" stroke="none" />
         </svg>
       );
     case "camera":
       return (
         <svg {...common}>
-          <path d="M4 8.2h3.2l1.4-2h6.8l1.4 2H20v10.6H4z" />
-          <circle cx="12" cy="13.4" r="3.1" />
-          <path d="M17.8 11h.01" />
+          <rect x="3" y="7" width="18" height="12.4" rx="3" fill="currentColor" fillOpacity="0.12" />
+          <path d="M8.2 7l1.25-2.1h5.1L15.8 7" />
+          <circle cx="12" cy="13.2" r="3.2" />
+          <circle cx="17.6" cy="10.1" r="0.9" fill="currentColor" stroke="none" />
         </svg>
       );
     case "move":
       return (
         <svg {...common}>
-          <path d="M12 3.5v17M3.5 12h17" />
-          <path d="M9.6 5.9L12 3.5l2.4 2.4M9.6 18.1L12 20.5l2.4-2.4M5.9 9.6L3.5 12l2.4 2.4M18.1 9.6L20.5 12l-2.4 2.4" />
+          <circle cx="12" cy="12" r="8.6" fill="currentColor" fillOpacity="0.1" />
+          <path d="M14.9 9.1l-1.9 4.9-4.9 1.9 1.9-4.9 4.9-1.9z" fill="currentColor" fillOpacity="0.26" />
+          <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+          <path d="M12 3.4v1.6M12 19v1.6M3.4 12H5M19 12h1.6" />
         </svg>
       );
     case "build":
       return (
         <svg {...common}>
-          <path d="M12 3.3l7.5 4.3v8.8L12 20.7l-7.5-4.3V7.6L12 3.3z" />
-          <path d="M4.5 7.6L12 11.9l7.5-4.3M12 11.9v8.8" />
+          <path
+            d="M14.8 4.4a4.2 4.2 0 0 0-4.9 5.3l-5.4 5.4a1.9 1.9 0 0 0 2.7 2.7l5.4-5.4a4.2 4.2 0 0 0 5.3-4.9l-2.4 2.4-2.7-.6-.6-2.7 2.6-2.2z"
+            fill="currentColor"
+            fillOpacity="0.16"
+          />
+          <path d="M5.4 18.6l2.4-2.4" />
+          <circle cx="18.4" cy="18.4" r="1.3" fill="currentColor" stroke="none" />
         </svg>
       );
     case "menu":
       return (
         <svg {...common}>
-          <path d="M4 7h16M4 12h16M4 17h16" />
+          <rect x="3.2" y="5.2" width="17.6" height="2.3" rx="1.15" fill="currentColor" stroke="none" />
+          <rect x="3.2" y="10.85" width="17.6" height="2.3" rx="1.15" fill="currentColor" fillOpacity="0.7" stroke="none" />
+          <rect x="3.2" y="16.5" width="17.6" height="2.3" rx="1.15" fill="currentColor" stroke="none" />
         </svg>
       );
   }

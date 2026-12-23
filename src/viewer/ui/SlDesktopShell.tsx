@@ -36,7 +36,7 @@ import type { AvatarAccessoryId, OutfitThemeId } from "../avatar/freeAvatarCatal
 import type { FavoriteBodyItem, FavoriteClothingItem, FavoriteItem, FavoriteObjectItem, PlacedWorldObject } from "../social/favoritesAndSearch";
 import { DesktopRightJoystick } from "../controls/DesktopRightJoystick";
 import type { MobileTouchInputState } from "../controls/MobileTouchOverlay";
-import type { MutableRefObject } from "react";
+import type { CSSProperties, MutableRefObject } from "react";
 
 export interface InRealmMinimalProps {
   favorites: readonly FavoriteItem[];
@@ -382,8 +382,8 @@ export function SlDesktopShell({
     return () => window.removeEventListener("inrealm:layout-change", syncLayout);
   }, []);
 
-  if (pcLayoutMode === "minimal" && minimal) {
-    return (
+  const useMinimalLayout = pcLayoutMode === "minimal" && minimal !== undefined;
+  const minimalShellNode = pcLayoutMode === "minimal" && minimal ? (
       <InRealmMinimalShell
         {...minimal}
         worldTitle={worldTitle}
@@ -413,11 +413,13 @@ export function SlDesktopShell({
         role={role}
         nearbyChatHistory={nearbyChatHistory}
       />
-    );
-  }
+    ) : null;
 
   return (
-    <div className="sl-desktop-shell">
+    <div
+      className={`sl-desktop-shell${useMinimalLayout ? " ir-with-classic-top" : ""}`}
+      style={{ "--ir-top-offset": `${topStackOffset}px` } as CSSProperties}
+    >
       {movementControlsOpen && <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: "var(--z-floater)" as unknown as number }}>
         <button type="button" onClick={() => setMovementControlsOpen(false)} aria-label={t("关闭移动控制")} style={{ position: "absolute", right: 0, top: -28, background: "#1e293b", color: "#e2e8f0", border: "1px solid #475569", borderRadius: 8, padding: "3px 8px", cursor: "pointer" }}>{t("✕ 关闭")}</button>
         <DesktopRightJoystick mobileInputRef={mobileInputRef} />
@@ -897,6 +899,9 @@ export function SlDesktopShell({
         />
       )}
 
+      {minimalShellNode}
+      {!useMinimalLayout && (
+        <>
       {/* ================= FLOATING FIRESTORM WINDOWS ================= */}
       <SlDialogModal onSelectButton={onDialogButton} />
       <SlPieMenu onAction={onPieAction} landOwnerModeActive={landOwnerModeActive} isSignedIn={isSignedIn} />
@@ -1442,6 +1447,8 @@ export function SlDesktopShell({
           {t("🔥 Quick Prefs")}
         </button>
       </footer>
+        </>
+      )}
     </div>
   );
 }
