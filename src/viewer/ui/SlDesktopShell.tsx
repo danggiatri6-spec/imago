@@ -784,6 +784,7 @@ export function SlDesktopShell({
         {getVisibleSideFloaterItems(isSignedIn).map((item) => {
           const active = activeSideFloater === item.id;
           const label = uiLanguage === "en" ? item.labelEn : item.labelZh;
+          const desc = uiLanguage === "en" ? item.descEn : item.descZh;
           return (
             <button
               key={item.id}
@@ -791,7 +792,7 @@ export function SlDesktopShell({
               className={getSideFloaterButtonClass(active)}
               aria-pressed={active}
               aria-label={label}
-              title={label}
+              title={`${label} — ${desc}`}
               onClick={() => handleSideFloaterClick(item.id)}
             >
               <span className="sl-side-floater-icon" aria-hidden="true">{item.icon}</span>

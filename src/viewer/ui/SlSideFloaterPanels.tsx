@@ -43,7 +43,10 @@ export function SlSideFloaterPanels({
   onClose,
 }: SlSideFloaterPanelsProps) {
   const [minimized, setMinimized] = useState(false);
+  const [query, setQuery] = useState("");
   const peers = getPeerNames(history);
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredPeers = peers.filter((name) => name.toLowerCase().includes(normalizedQuery));
   const isConversations = kind === "conversations";
   const activeKey = selectedConversation === NEARBY_CHAT_KEY ? NEARBY_CHAT_KEY : selectedConversation;
   const visibleMessages =
@@ -100,6 +103,14 @@ export function SlSideFloaterPanels({
                 ✉
               </button>
             </div>
+            <input
+              type="search"
+              className="sl-conv-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("搜索联系人")}
+              aria-label={t("搜索联系人")}
+            />
             <button
               type="button"
               role="tab"
@@ -109,8 +120,9 @@ export function SlSideFloaterPanels({
             >
               <span className="sl-conv-avatar">🌐</span>
               <span className="sl-conv-name">{t("Nearby Chat")}</span>
+              <span className="sl-conv-count">{history.length}</span>
             </button>
-            {peers.map((name) => (
+            {filteredPeers.map((name) => (
               <button
                 key={name}
                 type="button"
@@ -121,6 +133,7 @@ export function SlSideFloaterPanels({
               >
                 <span className="sl-conv-avatar">{name.slice(0, 1).toUpperCase()}</span>
                 <span className="sl-conv-name">{name}</span>
+                <span className="sl-conv-count">{history.filter((entry) => entry.sender === name).length}</span>
               </button>
             ))}
           </div>
@@ -162,8 +175,16 @@ export function SlSideFloaterPanels({
 
       {!minimized && !isConversations && (
         <div className="sl-people-list">
-          {peers.length === 0 && <div className="sl-conv-empty">{t("暂无在线联系人")}</div>}
-          {peers.map((name) => (
+          <input
+            type="search"
+            className="sl-conv-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("搜索联系人")}
+            aria-label={t("搜索联系人")}
+          />
+          {filteredPeers.length === 0 && <div className="sl-conv-empty">{t("暂无在线联系人")}</div>}
+          {filteredPeers.map((name) => (
             <button
               key={name}
               type="button"
@@ -175,6 +196,7 @@ export function SlSideFloaterPanels({
             >
               <span className="sl-conv-avatar">{name.slice(0, 1).toUpperCase()}</span>
               <span className="sl-people-name">{name}</span>
+              <span className="sl-conv-count">{history.filter((entry) => entry.sender === name).length}</span>
               <span className="sl-people-status">💬</span>
             </button>
           ))}
