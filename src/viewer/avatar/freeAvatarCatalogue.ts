@@ -81,6 +81,14 @@ export const BASE_AVATAR_PRESETS: BaseAvatarPreset[] = [
   },
 ];
 
+/**
+ * Compatibility alias for the newer viewer shell. These are the two SL Bento
+ * base bodies, not VRM catalogue entries; no sample/NPC avatars are included.
+ * @deprecated Prefer BASE_AVATAR_PRESETS in new code.
+ */
+export const FREE_VRM_AVATARS: Array<BaseAvatarPreset & { vrmVersion: string }> =
+  BASE_AVATAR_PRESETS.map((preset) => ({ ...preset, vrmVersion: "SL Bento" }));
+
 export const OUTFIT_THEMES: OutfitThemePreset[] = [
   {
     id: "original",
