@@ -105,3 +105,11 @@ Run the hardened sync command, then run the Blender audit against the actual Max
 
 The upstream repository's current `README.md` and `LICENSE.md` identify the Max/Maxine/Maxwell avatar mesh as **CC-BY-4.0**; the upstream `LICENSE.md` separately identifies the HUD button mesh as CC-BY-4.0 and asks that included credits and license files be retained. This is more specific and authoritative for the repository assets than an earlier third-party resource post that described the project as CC-BY-NC during its development. Keep attribution and bundled notices, and verify the license of any separately contributed texture, animation, or accessory before redistributing it. Sources: https://github.com/RuthAndRoth/Max/blob/master/README.md and https://github.com/RuthAndRoth/Max/blob/master/LICENSE.md.
 
+### Phase 1 code prototype — first non-destructive face pass
+
+The feature branch now contains a selectable `ANIME_BASE_AVATAR_STYLE` preset in `src/viewer/avatar/avatarStyleConverter.ts` (semi-realistic shading, anime-peach tint, beauty filter enabled at conservative strength). Ruth Max style application now consumes `animeBeautyFilter` and applies small, reversible adjustments to facial parts only when the imported asset exposes recognizable named feature objects: eyes/irises slightly enlarged, nose subtly reduced, lips slightly fuller, and jaw/cheeks lightly softened. Every application starts from captured rest transforms, so toggling the filter off restores the original transforms without cumulative scaling.
+
+The repository mesh selector is also now strict: requesting Maxine cannot silently select Maxwell (or vice versa), and the neutral Max variant must be explicitly named. Tests cover variant mismatch rejection, the appearance preset, and reversible facial-part transforms.
+
+**Important limitation:** this is a runtime appearance prototype, not a newly modeled Anime Head. If the upstream mesh does not expose separately named facial parts, those particular adjustments safely do nothing; no arbitrary bones or combined mesh regions are scaled. The preset can be supplied through the existing `VrmAvatar` `avatarStyle` prop. The actual imported Maxine geometry still needs Blender audit and visual review before making a replacement head or claiming a visible finished character.
+
