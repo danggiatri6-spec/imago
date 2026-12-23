@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sampleTidewaterIslandHeight } from "./TidewaterSceneLayer";
+import { sampleTidewaterIslandHeight } from "./tidewaterHeightfield";
 
 describe("Tidewater island heightfield", () => {
   it("keeps the pier-side avatar spawn above sea level", () => {
