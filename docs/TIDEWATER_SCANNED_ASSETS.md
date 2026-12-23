@@ -16,3 +16,15 @@ The asset URLs are pinned to Tidewater commit `4811ba48d795197de5621985f404e765c
 Imago currently loads LOD0 and creates its own Three.js `InstancedMesh` beach scatter. This is an initial native Three.js integration, not a port of Tidewater's WebGPU-specific three-level LOD renderer or its complete debris-placement/obstacle system. If upstream hosting becomes unavailable, the CC0 files can be mirrored into Imago's own asset storage without changing their licence.
 
 The Rocketbox vendor avatars and other non-debris content are not included by this integration.
+
+## Next scene-authenticity stage
+
+The pinned Tidewater source also contains the Poly Haven CC0 vendor-stall kit:
+`public/models/props/props.bin`, `props.json`, the matching PBR maps, and `signs.png`.
+Its `src/game/FishStand.js`, `Chandlery.js`, and `StallKit.js` assemble the beach fish stand
+and chandlery from those assets plus procedural timber, roofing, ropes, and display details.
+The props binary is a packed vertex/index format rather than a standalone GLB, so it is
+intentionally not treated as a GLB by the current loader. A subsequent port should decode
+the documented `props.json` offsets and remap the material layers into Three.js, or convert
+the meshes to glTF during an asset-preparation step. This preserves the original CC0 asset
+provenance while avoiding a fragile runtime dependency on Tidewater's custom WebGPU shader.
