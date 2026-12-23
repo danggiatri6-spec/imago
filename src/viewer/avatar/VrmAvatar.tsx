@@ -81,7 +81,7 @@ type SlSkinZone = "head" | "upper" | "lower";
 
 function classifySlSkinZone(meshName: string, materialName: string, materialCount: number): SlSkinZone | null {
   const classifyName = (raw: string): SlSkinZone | null => {
-    const name = raw.toLowerCase().replace(/[\\s_.:-]+/g, "");
+    const name = raw.toLowerCase().replace(/[\s_.:-]+/g, "");
     if (!name || /(eye|iris|lash|brow|hair|teeth|tooth|tongue|mouth|nail|cloth|shirt|pant|short|skirt|dress|shoe|boot|jacket|outfit|alpha)/.test(name)) {
       return null;
     }
