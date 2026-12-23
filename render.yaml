@@ -79,7 +79,7 @@ services:
     runtime: static
     buildCommand: COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm exec vite build
     staticPublishPath: ./dist
-    autoDeploy: true
+    autoDeploy: false
     routes:
       - type: rewrite
         source: /*
