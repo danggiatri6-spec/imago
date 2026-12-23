@@ -134,7 +134,6 @@ export function TidewaterVendorStalls() {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         vendorAnchor.add(mesh);
-        owned.push(mesh);
       }
     };
 
@@ -146,7 +145,10 @@ export function TidewaterVendorStalls() {
       disposed = true;
       owned.forEach((object) => {
         root.remove(object);
-        (object as THREE.Mesh).geometry.dispose();
+        object.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (mesh.isMesh) mesh.geometry.dispose();
+        });
       });
       materials.forEach((material) => material.dispose());
       textures.forEach((texture) => texture.dispose());
