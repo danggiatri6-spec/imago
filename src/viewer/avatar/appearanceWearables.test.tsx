@@ -65,7 +65,7 @@ describe("SL / OpenSim live appearance editing and Inventory wearables", () => {
     expect(avatar).toContain("mat.color.set(zoneColorHex)");
     expect(avatar).toContain("classifySlSkinZone(mesh.name, mat.name, materialCount)");
     const mapping = read("src/viewer/avatar/slSkinMaterialMapping.ts");
-    expect(mapping).toContain('if (/^1head/.test(material)) return "head"');
+    expect(mapping).toContain('if (/^(1head|2neck)/.test(material)) return "head"');
     expect(mapping).toContain('if (/^(6shorts|7legs|8feet)/.test(material)) return "lower"');
   });
 
