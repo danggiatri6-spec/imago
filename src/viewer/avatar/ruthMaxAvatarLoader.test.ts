@@ -4,6 +4,7 @@ import { ANIME_BASE_AVATAR_STYLE } from "./avatarStyleConverter";
 import {
   applySlBentoPoseFrame,
   applyRuthMaxAnimeBeauty,
+  getRuthMaxAnimeBeautySupport,
   buildBuiltinRuthMaxAvatar,
   buildRuthMaxCdnUrls,
   parseRuthMaxVariantFromUri,
@@ -71,6 +72,21 @@ describe("ruthMaxAvatarLoader", () => {
     expect(nose.object.scale.x).toBeCloseTo(1);
     expect(eye.object.position.x).toBeCloseTo(eye.position.x);
     expect(ear.object.position.x).toBeCloseTo(0.25);
+  });
+
+  it("reports exactly which independently named face features support the anime preset", () => {
+    const rig = buildBuiltinRuthMaxAvatar("maxine");
+    const support = getRuthMaxAnimeBeautySupport(rig);
+    expect(support.supportedCount).toBe(11);
+    expect(support.totalCount).toBe(11);
+    expect(support.missing).toEqual([]);
+    rig.dispose();
+
+    const emptyRig = { featureParts: {} } as unknown as Parameters<typeof getRuthMaxAnimeBeautySupport>[0];
+    const emptySupport = getRuthMaxAnimeBeautySupport(emptyRig);
+    expect(emptySupport.supportedCount).toBe(0);
+    expect(emptySupport.missing).toContain("eye_L");
+    expect(emptySupport.missing).toContain("nose");
   });
 
   it("builds a complete SL Bento bone hierarchy and drives procedural gestures", () => {
