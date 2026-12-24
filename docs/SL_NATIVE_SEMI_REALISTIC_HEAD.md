@@ -1,6 +1,6 @@
 # SL Native Semi-Realistic Head — Development Baseline
 
-Status: Phase 0 audit complete; geometry work not yet started.
+Status: Phase 0 code audit complete; read-only Blender audit utility added; geometry work not yet started.
 Branch: `feature/sl-native-semi-realistic-head`
 
 ## Product target
@@ -11,13 +11,15 @@ The head should support male/female appearance variation while preserving one sh
 
 ## Repository audit findings (2026-12-25)
 
-- `public/avatars/ruth-max/LICENSE.md` identifies RuthAndRoth/Max as CC-BY-4.0 and explicitly identifies its UV as Second Life / OpenSim BOM UV (Linden Lab attribution).
+- `public/avatars/ruth-max/LICENSE.md` identifies RuthAndRoth/Max as CC-BY-4.0 and its UV as Second Life / OpenSim BOM UV (Linden Lab attribution). An external project-history page describes Max assets as CC-BY-NC-4.0; the repository metadata and external description conflict and should be reconciled before redistribution. Licensing is not a design filter, but attribution metadata must remain accurate.
+- External Max project documentation describes one underlying neutral Max mesh morphable into Maxine and Maxwell, and developer notes explain that the classic SL system avatar uses mesh morphs for appearance sliders. Treat this as a promising structural reference, not proof that the exact runtime files currently consumed by Imago preserve identical head topology and UVs.
 - `src/viewer/avatar/ruthMaxAvatarLoader.ts` loads external Max / Maxine / Maxwell DAE/GLB assets and has an offline built-in Bento fallback.
 - The loader normalizes imported avatar height/orientation and maps SL Bento bones. The current built-in fallback is a procedural/sculpted rig fallback, not the target production-quality head asset.
 - `src/viewer/avatar/slSkinMaterialMapping.ts` maps the Max DAE's numbered materials to classic SL skin atlas zones. The head and neck are intentionally mapped to the head atlas.
 - `src/viewer/avatar/SlShapeAndSkinEditor.tsx` already defines many Firestorm/SL face-shape controls.
 - `src/viewer/avatar/slShapeLiveRig.ts` currently applies many facial controls by transforming named feature objects (eyes, brows, cheeks, nose, mouth, jaw). This is not a true continuous face-mesh morph-target system.
 - `src/viewer/avatar/VrmAvatar.tsx` integrates the RuthMax rig, saved SL shape/skin, and live appearance changes.
+- `scripts/audit-sl-avatar-meshes.py` is now available on this branch. It performs a read-only Blender structural audit of mesh counts, UV layer bounds, materials, vertex groups, armature bones, modifiers, and existing shape keys. It deliberately does not claim UV-atlas compatibility or infer neck-loop quality.
 
 ## Non-negotiable constraints
 
@@ -31,7 +33,8 @@ The head should support male/female appearance variation while preserving one sh
 
 ## Phase 1 — inspect and establish reference
 
-- Obtain the exact current Max / Maxine / Maxwell source mesh files used by Imago.
+- Obtain the exact current Max / Maxine / Maxwell source mesh files used by Imago, plus the upstream Blender `.blend` authoring source if available. The existing `pnpm run sync:ruth-max` script downloads runtime `.glb` / `.dae` assets only; it does not fetch the authoring `.blend` file.
+- Run `scripts/audit-sl-avatar-meshes.py` in Blender against each authoring source and save a separate JSON report for each variant.
 - Record mesh object names, vertex/triangle counts, material assignments, UV layers, UV bounds, neck boundary vertices, skeleton hierarchy, and existing shape keys/morph targets.
 - Compare Max, Maxine, and Maxwell topology and UV coordinates; report whether they are identical, compatible by vertex order, or separate meshes.
 - Capture front, side, three-quarter, wireframe, UV, and neck-interface reference views.
@@ -81,4 +84,4 @@ Keep gender morphs independent from expression morphs. Add neutral defaults and 
 
 ## Current decision
 
-Start from the existing RuthAndRoth Max SL BOM/Bento asset as a compatibility reference and measurable starting point. Do not assume it is the final visual base. The preferred final result is an Imago-owned, original semi-realistic head that preserves the SL neck/skeleton/skin contract, with shared male/female topology and UV.
+Use the SL system-avatar definitions and BOM atlas as the compatibility authority. Use RuthAndRoth Max as the most relevant open-source structural reference because its project documentation describes a neutral mesh with male/female morph variants. Do not assume the runtime assets currently loaded by Imago are identical in vertex order, UVs, or morph data until the Blender audit proves it. The preferred final result is an Imago-owned, original semi-realistic head that preserves the SL neck/skeleton/skin contract, with shared male/female topology and UV.
