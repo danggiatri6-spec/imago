@@ -5,6 +5,7 @@ import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
+import { classifyMeshScene, createMeshSelectionRoot } from "./meshSceneClassifier";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput } from "./scenePackV2";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
@@ -1014,7 +1015,11 @@ export function TerrainStudioModal({
     setSourceSceneAsset(null);
     try {
       root = await parseMeshFile(file);
-      const baked = await bakeObjectToTerrain(root, v2Resolution);
+      root.updateMatrixWorld(true);
+      const candidates = classifyMeshScene(root);
+      const terrainCandidates = candidates.filter((candidate) => candidate.role === "terrain" && candidate.action === "bake-terrain");
+      const bakeRoot = terrainCandidates.length > 0 ? createMeshSelectionRoot(terrainCandidates) : root;
+      const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
       if (file.name.toLowerCase().endsWith(".glb")) setSourceSceneAsset(file);
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
@@ -1024,10 +1029,16 @@ export function TerrainStudioModal({
         (value) => minY + value * (maxY - minY),
       );
       baselineRef.current = new Float32Array(heightsRef.current);
+      const vegetationCount = candidates.filter((candidate) => candidate.role === "vegetation").length;
+      const waterCount = candidates.filter((candidate) => candidate.role === "water").length;
+      const buildingCount = candidates.filter((candidate) => candidate.role === "building").length;
+      const classificationNote = terrainCandidates.length > 0
+        ? `自动识别 ${terrainCandidates.length} 个地形网格，仅烘焙地形；树木/植被 ${vegetationCount} 个、水体 ${waterCount} 个、建筑 ${buildingCount} 个均未进入高度图。`
+        : "未识别到明确命名的地形网格，本次按完整模型烘焙；若模型含树木或建筑，请先将地形网格命名为 Terrain/Ground 后重新导入，避免它们影响高度图。";
       const sourceNote = file.name.toLowerCase().endsWith(".glb")
-        ? "原始 GLB 将作为独立资源随 Scene Pack 导出；其中树木、建筑和水面不会被高度图吞掉。"
+        ? "原始 GLB 将作为独立资源随 Scene Pack 导出，完整保留原始对象与材质。"
         : "注意：OBJ/GLTF 外部贴图与附属文件尚未打包，原始场景不会随 Scene Pack 完整保留。请优先使用自包含 GLB。";
-      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${sourceNote} ${baked.warning}`);
+      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${classificationNote} ${sourceNote} ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
       setSourceSceneAsset(null);
