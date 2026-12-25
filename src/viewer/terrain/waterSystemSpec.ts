@@ -58,6 +58,52 @@ export interface SceneWaterSystemState {
   waterfallMinDropMeters: number;
 }
 
+export interface SceneWaterSurfaceHit {
+  type: "lake" | "stream";
+  id: string;
+  levelY: number;
+  flowSpeed: number;
+}
+
+/** Returns the highest extracted lake or stream surface covering a world XZ point. */
+export function sampleSceneWaterSurface(
+  x: number,
+  z: number,
+  state: SceneWaterSystemState,
+): SceneWaterSurfaceHit | null {
+  let best: SceneWaterSurfaceHit | null = null;
+  for (const lake of state.lakes) {
+    if (!Number.isFinite(lake.radiusX) || !Number.isFinite(lake.radiusZ) ||
+        lake.radiusX <= 0 || lake.radiusZ <= 0) continue;
+    const nx = (x - lake.centerX) / lake.radiusX;
+    const nz = (z - lake.centerZ) / lake.radiusZ;
+    if (nx * nx + nz * nz <= 1 && (!best || lake.waterLevelY > best.levelY)) {
+      best = { type: "lake", id: lake.id, levelY: lake.waterLevelY, flowSpeed: 0 };
+    }
+  }
+  for (const stream of state.streams) {
+    if (stream.points.length < 2 || stream.widthMeters <= 0) continue;
+    const points = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const lengthSq = dx * dx + dz * dz;
+      if (lengthSq <= 1e-8) continue;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq));
+      const px = a.x + dx * t;
+      const pz = a.z + dz * t;
+      if (Math.hypot(x - px, z - pz) > stream.widthMeters * 0.5) continue;
+      const levelY = a.y + (b.y - a.y) * t;
+      if (!best || levelY > best.levelY) {
+        best = { type: "stream", id: stream.id, levelY, flowSpeed: stream.flowSpeed };
+      }
+    }
+  }
+  return best;
+}
+
 export interface WaterQualityPolicy {
   enableFlowUv: boolean;
   enableTransparency: boolean;
