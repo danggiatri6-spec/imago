@@ -4443,7 +4443,7 @@ export function ViewerRuntime({
               />
             </Environment>
 
-            {/* Second Life-Style 4-Layer Elevation Textured & Sculptable Land + 4m Parcels */}
+            {/* Second Life-Style 8-Layer Elevation Textured & Sculptable Land + 4m Parcels */}
             <group visible={!chromaBgHex && spaceTier !== "chatroom"}>
             {!isStandaloneWorld && (
             <>
