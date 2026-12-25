@@ -122,27 +122,28 @@ export async function buildTerrainPbrAtlases(
       const innerX = tileX + TILE_INSET;
       const innerY = tileY + TILE_INSET;
 
-      const albedoTexture = await tryLoadTexture(loader, layer.customUrl);
+      const [albedoTexture, normalTexture, roughnessTexture, aoTexture, metallicTexture] = await Promise.all([
+        tryLoadTexture(loader, layer.customUrl),
+        tryLoadTexture(loader, layer.normalUrl),
+        tryLoadTexture(loader, layer.roughnessUrl),
+        tryLoadTexture(loader, layer.aoUrl),
+        tryLoadTexture(loader, layer.metallicUrl),
+      ]);
       const resolvedAlbedo = albedoTexture ?? createProceduralTerrainTexture(layer.preset);
       temporaryTextures.push(resolvedAlbedo);
+      if (normalTexture) temporaryTextures.push(normalTexture);
+      for (const texture of [roughnessTexture, aoTexture, metallicTexture]) {
+        if (texture) temporaryTextures.push(texture);
+      }
       albedoContext.drawImage(resolvedAlbedo.image as CanvasImageSource, innerX, innerY, INNER_SIZE, INNER_SIZE);
       extendTileGutter(albedoContext, tileX, tileY);
 
-      const normalTexture = await tryLoadTexture(loader, layer.normalUrl);
-      if (normalTexture) temporaryTextures.push(normalTexture);
       normalContext.fillStyle = "rgb(128,128,255)";
       normalContext.fillRect(innerX, innerY, INNER_SIZE, INNER_SIZE);
       if (normalTexture) {
         normalContext.drawImage(normalTexture.image as CanvasImageSource, innerX, innerY, INNER_SIZE, INNER_SIZE);
       }
       extendTileGutter(normalContext, tileX, tileY);
-
-      const roughnessTexture = await tryLoadTexture(loader, layer.roughnessUrl);
-      const aoTexture = await tryLoadTexture(loader, layer.aoUrl);
-      const metallicTexture = await tryLoadTexture(loader, layer.metallicUrl);
-      for (const texture of [roughnessTexture, aoTexture, metallicTexture]) {
-        if (texture) temporaryTextures.push(texture);
-      }
       const roughness = readRedChannel(roughnessTexture, INNER_SIZE);
       const ao = readRedChannel(aoTexture, INNER_SIZE);
       const metallic = readRedChannel(metallicTexture, INNER_SIZE);
