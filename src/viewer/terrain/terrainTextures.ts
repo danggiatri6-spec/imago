@@ -68,6 +68,31 @@ export const DEFAULT_ELEVATION_RANGES: TerrainElevationRanges = {
   blendWidth: 0.55,
 };
 
+const ELEVATION_BOUNDARY_KEYS = [
+  "level1To2", "level2To3", "level3To4", "level4To5",
+  "level5To6", "level6To7", "level7To8",
+] as const;
+
+export function normalizeTerrainElevationRanges(
+  input: TerrainElevationRanges,
+): TerrainElevationRanges {
+  const output = { ...DEFAULT_ELEVATION_RANGES, ...input };
+  const values = ELEVATION_BOUNDARY_KEYS.map((key) =>
+    Math.max(-1.5, Math.min(10, Number.isFinite(input[key]) ? input[key] : DEFAULT_ELEVATION_RANGES[key])),
+  );
+  for (let i = 1; i < values.length; i++) {
+    values[i] = Math.max(values[i], values[i - 1] + 0.01);
+  }
+  for (let i = values.length - 2; i >= 0; i--) {
+    values[i] = Math.min(values[i], values[i + 1] - 0.01);
+  }
+  ELEVATION_BOUNDARY_KEYS.forEach((key, index) => {
+    output[key] = Number(values[index].toFixed(2));
+  });
+  output.blendWidth = Math.max(0.01, Math.min(3, Number.isFinite(input.blendWidth) ? input.blendWidth : DEFAULT_ELEVATION_RANGES.blendWidth));
+  return output;
+}
+
 function seededRand(seed: number) {
   let s = seed >>> 0;
   return () => {
