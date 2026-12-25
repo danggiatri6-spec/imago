@@ -36,8 +36,13 @@ describe("Scene Pack v2 source assets", () => {
       contentType: "model/gltf-binary",
       data: glbBytes,
     }];
-    const scene = createSceneManifestV2(terrain, [0, 4], environment, assets.map(({ path, contentType }) => ({ path, contentType })));
+    const sceneObjects = [{
+      nodePath: [0, 2], name: "Pine_Tree", role: "vegetation" as const, action: "keep-object" as const,
+      triangleCount: 128, materialNames: ["Bark", "Leaves"], boundsMeters: { x: 2, y: 8, z: 2 },
+    }];
+    const scene = createSceneManifestV2(terrain, [0, 4], environment, assets.map(({ path, contentType }) => ({ path, contentType })), sceneObjects);
     expect(scene.assets).toEqual([{ path: "assets/source-scene.glb", contentType: "model/gltf-binary" }]);
+    expect(scene.sceneObjects).toEqual(sceneObjects);
 
     const archive = await createScenePackV2Archive(terrain, scene, water, assets);
     const bytes = new Uint8Array(await archive.arrayBuffer());
