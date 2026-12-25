@@ -321,16 +321,27 @@ export async function createScenePackV2Archive(
   }
   const heightmap = encodeHeightmapPng(terrain);
   const splatmap = encodeSplatmapPng(terrain);
-  const declaredAssets = new Set((scene.assets ?? []).map((asset) => asset.path));
-  const suppliedAssets = new Set<string>();
+  const declaredAssets = new Map<string, string>();
+  for (const asset of scene.assets ?? []) {
+    if (!asset.path.startsWith("assets/") || asset.path.includes("\\") ||
+        asset.path.endsWith("/") || asset.path.split("/").some((part) => !part || part === "." || part === "..") ||
+        !asset.contentType.trim() || declaredAssets.has(asset.path)) {
+      throw new Error("Scene Pack 资源清单无效或包含重复路径");
+    }
+    declaredAssets.set(asset.path, asset.contentType);
+  }
+  const suppliedAssets = new Map<string, string>();
   for (const asset of assets) {
-    if (!asset.path.startsWith("assets/") || asset.path.split("/").includes("..")) {
-      throw new Error("Scene Pack 资源路径必须位于 assets/ 目录且不能包含 ..");
+    if (!asset.path.startsWith("assets/") || asset.path.includes("\\") ||
+        asset.path.endsWith("/") || asset.path.split("/").some((part) => !part || part === "." || part === "..") ||
+        !asset.contentType.trim()) {
+      throw new Error("Scene Pack 资源路径必须安全地位于 assets/ 目录");
     }
     if (suppliedAssets.has(asset.path)) throw new Error(`Scene Pack 资源路径重复：${asset.path}`);
-    suppliedAssets.add(asset.path);
+    suppliedAssets.set(asset.path, asset.contentType);
   }
-  if (declaredAssets.size !== suppliedAssets.size || [...declaredAssets].some((path) => !suppliedAssets.has(path))) {
+  if (declaredAssets.size !== suppliedAssets.size ||
+      [...declaredAssets].some(([path, contentType]) => suppliedAssets.get(path) !== contentType)) {
     throw new Error("scene.json 中声明的资源与归档内资源不一致");
   }
   return createStoredZip([
