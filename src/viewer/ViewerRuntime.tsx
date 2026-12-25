@@ -16,7 +16,10 @@ import {
 import type { AppearanceEditFocus } from "./camera/slCamera";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
-import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
+import { WaterfallSurface } from "./environment/WaterfallSurface";
+import type { RiverSplinePoint } from "./environment/waterRuntime";
+import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig, type LocalLakeBodySpec } from "./environment/multiWaterSystem";
+import { loadSceneWaterSystem, WATER_SYSTEM_SAVE_EVENT, type SceneWaterSystemState } from "./terrain/waterSystemSpec";
 import { UnderwaterAndCausticsLayer } from "./environment/UnderwaterAndCausticsLayer";
 import { WaterM6InteractionLayer } from "./environment/WaterM6InteractionLayer";
 import { WaterM7RainLayer } from "./environment/WaterM7RainLayer";
