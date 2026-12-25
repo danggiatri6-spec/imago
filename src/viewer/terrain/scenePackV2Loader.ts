@@ -229,6 +229,7 @@ export function resolveSceneObjectNode<T extends { children: T[] }>(
 export interface SceneObjectRestoreSummary {
   hiddenBakedTerrain: number;
   visibleObjects: number;
+  hiddenExtractedWater: number;
   unresolvedObjects: number;
 }
 
@@ -244,6 +245,7 @@ export function applySceneObjectActions<T extends { children: T[]; visible?: boo
   const summary: SceneObjectRestoreSummary = {
     hiddenBakedTerrain: 0,
     visibleObjects: 0,
+    hiddenExtractedWater: 0,
     unresolvedObjects: 0,
   };
   for (const record of records) {
@@ -255,6 +257,9 @@ export function applySceneObjectActions<T extends { children: T[]; visible?: boo
     if (record.action === "bake-terrain") {
       node.visible = false;
       summary.hiddenBakedTerrain++;
+    } else if (record.action === "extract-water" && record.waterExtracted) {
+      node.visible = false;
+      summary.hiddenExtractedWater++;
     } else {
       node.visible = true;
       summary.visibleObjects++;
