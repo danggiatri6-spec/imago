@@ -61,6 +61,39 @@ describe("Scene Pack v2 source assets", () => {
     await expect(createScenePackV2Archive(terrain, scene, water)).rejects.toThrow("资源与归档内资源不一致");
   });
 
+  it("rejects terrain data that does not match the manifest resolution or footprint", async () => {
+    const terrain = createTerrain();
+    const scene = createSceneManifestV2(terrain, [0, 4], environment);
+    const mismatchedResolution = {
+      ...scene,
+      terrain: { ...scene.terrain, resolution: 512 },
+    };
+    await expect(createScenePackV2Archive(
+      terrain, mismatchedResolution, water,
+    )).rejects.toThrow("分辨率或尺寸不一致");
+
+    const mismatchedSize = {
+      ...scene,
+      terrain: { ...scene.terrain, sizeMeters: 128 },
+    };
+    await expect(createScenePackV2Archive(
+      terrain, mismatchedSize, water,
+    )).rejects.toThrow("分辨率或尺寸不一致");
+  });
+
+  it("rejects malformed height and splat samples before encoding", async () => {
+    const terrain = createTerrain();
+    const scene = createSceneManifestV2(terrain, [0, 4], environment);
+    terrain.heights[0] = Number.NaN;
+    await expect(createScenePackV2Archive(terrain, scene, water)).rejects.toThrow("高度样本");
+
+    const secondTerrain = createTerrain();
+    secondTerrain.splatWeights[0] = -0.1;
+    await expect(createScenePackV2Archive(
+      secondTerrain, createSceneManifestV2(secondTerrain, [0, 4], environment), water,
+    )).rejects.toThrow("材质权重样本");
+  });
+
   it("keeps old v2 manifests valid when no extra assets are provided", async () => {
     const terrain = createTerrain();
     const scene = createSceneManifestV2(terrain, [0, 4], environment);
