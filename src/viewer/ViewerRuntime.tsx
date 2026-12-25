@@ -58,6 +58,7 @@ import {
 } from "../services/platformSession";
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
+import { scheduleWebGLRestoreVerification } from "./runtime/webglRecovery";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
@@ -308,15 +309,16 @@ interface BoundaryState {
   message?: string;
 }
 
-class ViewerErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
+class ViewerErrorBoundary extends Component<{ children: ReactNode; onError?: (error: Error) => void }, BoundaryState> {
   state: BoundaryState = { hasError: false };
 
   static getDerivedStateFromError(error: Error): BoundaryState {
     return { hasError: true, message: error.message };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Handled by fallback UI
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    // Notify the runtime so it can expose the pure-chat recovery path.
+    this.props.onError?.(error);
   }
 
   render() {
@@ -595,7 +597,26 @@ export function ViewerRuntime({
   );
   const criticalQualityStreakRef = useRef(0);
   const [webglProbeNonce, setWebglProbeNonce] = useState(0);
-  const webglSupport = useMemo(() => detectWebGLSupport(), [webglProbeNonce]);
+  const [webglProbeComplete, setWebglProbeComplete] = useState(false);
+  const [webglSupport, setWebglSupport] = useState<ReturnType<typeof detectWebGLSupport>>({
+    supported: true,
+    version: "webgl2",
+    rendererName: "probe-pending",
+    maxTextureSize: 0,
+    isSoftwareRenderer: false,
+    lowMemoryDevice: false,
+  });
+  const webglProbeNonceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    // Capability probing creates a real browser WebGL context. Keep that side
+    // effect out of render and guard Strict Mode's effect replay for each nonce.
+    if (webglProbeNonceRef.current === webglProbeNonce) return;
+    webglProbeNonceRef.current = webglProbeNonce;
+    setWebglProbeComplete(false);
+    setWebglSupport(detectWebGLSupport());
+    setWebglProbeComplete(true);
+  }, [webglProbeNonce]);
   const isMobileTouch = useMemo(() => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent), []);
   const initialSpaceTierResolved: SpaceTierId = initialSpaceTier ?? initialPrefs?.spaceTier ?? "town";
   const initialAvatarLocationKey = `${worldId}:${initialSpaceTierResolved}`;
@@ -2390,23 +2411,15 @@ export function ViewerRuntime({
   }, []);
 
   useEffect(() => {
+    // Capability is probed once by detectWebGLSupport(). Do not create a
+    // second throwaway context here: the probe releases its context, and
+    // React Three Fiber owns the real renderer context on the scene canvas.
     setLifecycle("initializing");
     setAssetError(null);
     setInteractionNotice(null);
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!ctx) {
-        setWebglError("WebGL is unavailable in this browser.");
-        setLifecycle("failed");
-        return;
-      }
-      setWebglError(null);
-      setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
-    } catch {
-      setWebglError("Unable to initialize WebGL context.");
-      setLifecycle("failed");
-    }
+    setWebglError(null);
+    setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
+
     return () => {
       setLifecycle("disposing");
     };
@@ -3910,6 +3923,14 @@ export function ViewerRuntime({
     };
   }, []);
 
+  if (!webglProbeComplete && !pureChatMode) {
+    return (
+      <div className="viewer-fallback" role="status" aria-live="polite">
+        正在检测 WebGL 2 图形能力…
+      </div>
+    );
+  }
+
   if (!webglSupport.supported && !pureChatMode) {
     return (
       <div
@@ -3954,7 +3975,10 @@ export function ViewerRuntime({
           <button
             type="button"
             className="filter"
-            onClick={() => setWebglProbeNonce((nonce) => nonce + 1)}
+            onClick={() => {
+              setWebglProbeComplete(false);
+              setWebglProbeNonce((nonce) => nonce + 1);
+            }}
           >
             🔄 重新检测 WebGL
           </button>
@@ -3976,6 +4000,7 @@ export function ViewerRuntime({
             className="primary"
             onClick={() => {
               handleQualityChange("low");
+              webglAutoRecoverRef.current = 0;
               setWebglError(null);
               setLifecycle("initializing");
               setCanvasResetKey((k) => k + 1);
@@ -4219,7 +4244,13 @@ export function ViewerRuntime({
         </div>
       ) : (
         <>
-      <ViewerErrorBoundary>
+      <ViewerErrorBoundary
+        key={canvasResetKey}
+        onError={(error) => {
+          setWebglError(error.message || "3D renderer initialization failed.");
+          setLifecycle("failed");
+        }}
+      >
         <Suspense fallback={<div className="viewer-fallback">{t("Initializing 3D scene…")}</div>}>
           <Canvas
             key={canvasResetKey}
@@ -4245,7 +4276,7 @@ export function ViewerRuntime({
               near: 0.1,
               far: 6000,
             }}
-            onCreated={({ gl, scene, camera }) => {
+            onCreated={({ gl, scene, camera, invalidate }) => {
               sceneRef.current = scene;
               cameraRef.current = camera;
               rendererRef.current = gl;
@@ -4254,6 +4285,13 @@ export function ViewerRuntime({
               canvasEventsAbortRef.current = eventController;
               const eventOptions = { signal: eventController.signal };
               const canvas = gl.domElement;
+              let webglRecoveryTimer: number | null = null;
+              eventController.signal.addEventListener("abort", () => {
+                if (webglRecoveryTimer !== null) {
+                  window.clearTimeout(webglRecoveryTimer);
+                  webglRecoveryTimer = null;
+                }
+              }, { once: true });
               if (onCaptureWorldScreenshot) {
                 window.setTimeout(() => {
                   try {
@@ -4314,9 +4352,17 @@ export function ViewerRuntime({
                     webglAutoRecoverRef.current += 1;
                     handleQualityChange("low");
                     setInteractionNotice("⚠️ 检测到显存重置，正在自动切换省电模式恢复 3D 场景…");
-                    window.setTimeout(() => {
-                      setCanvasResetKey((k) => k + 1);
-                    }, 350);
+                    if (webglRecoveryTimer !== null) window.clearTimeout(webglRecoveryTimer);
+                    // Give the browser time to restore this context in place.
+                    // Remounting immediately can interrupt the browser's restore
+                    // event and discard Three.js resources before it can recover.
+                    webglRecoveryTimer = window.setTimeout(() => {
+                      webglRecoveryTimer = null;
+                      if (!eventController.signal.aborted) {
+                        setWebglError("WebGL context could not be restored. Retry in low-power mode or continue in chat.");
+                        setLifecycle("failed");
+                      }
+                    }, 8000);
                     return;
                   }
                   setWebglError("WebGL context was lost.");
@@ -4327,9 +4373,32 @@ export function ViewerRuntime({
               canvas.addEventListener(
                 "webglcontextrestored",
                 () => {
+                  if (webglRecoveryTimer !== null) {
+                    window.clearTimeout(webglRecoveryTimer);
+                    webglRecoveryTimer = null;
+                  }
+                  // Three.js rebuilds its internal WebGL state on this event, but
+                  // scene resources are re-uploaded lazily during subsequent renders.
+                  // Request frames first; do not announce the viewer as ready merely
+                  // because the browser dispatched the restoration event.
                   setWebglError(null);
-                  setLifecycle("ready");
-                  setInteractionNotice("✅ 3D WebGL 渲染上下文已自动恢复");
+                  setLifecycle("initializing");
+                  setInteractionNotice("♻️ 图形上下文已恢复，正在重新提交场景资源…");
+                  invalidate();
+                  scheduleWebGLRestoreVerification({
+                    signal: eventController.signal,
+                    requestFrame: window.requestAnimationFrame.bind(window),
+                    cancelFrame: window.cancelAnimationFrame.bind(window),
+                    isContextLost: () => gl.getContext().isContextLost(),
+                    onUnavailable: () => {
+                      setWebglError("WebGL context was restored but became unavailable again.");
+                      setLifecycle("failed");
+                    },
+                    onReady: () => {
+                      setLifecycle("ready");
+                      setInteractionNotice("✅ 3D 渲染已恢复");
+                    },
+                  });
                 },
                 eventOptions,
               );
