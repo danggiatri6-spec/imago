@@ -263,10 +263,10 @@ export function buildTerrainChunkGeometryData(
   }
 
   const edges: number[][] = [];
-  if (chunk.skirtNorth) edges.push(Array.from({ length: side }, (_, i) => topIndex(i, 0)));
-  if (chunk.skirtEast) edges.push(Array.from({ length: side }, (_, i) => topIndex(segments, i)));
-  if (chunk.skirtSouth) edges.push(Array.from({ length: side }, (_, i) => topIndex(segments - i, segments)));
-  if (chunk.skirtWest) edges.push(Array.from({ length: side }, (_, i) => topIndex(0, segments - i)));
+  if (chunk.skirtNorth && neighborSegments.north === undefined) edges.push(Array.from({ length: side }, (_, i) => topIndex(i, 0)));
+  if (chunk.skirtEast && neighborSegments.east === undefined) edges.push(Array.from({ length: side }, (_, i) => topIndex(segments, i)));
+  if (chunk.skirtSouth && neighborSegments.south === undefined) edges.push(Array.from({ length: side }, (_, i) => topIndex(segments - i, segments)));
+  if (chunk.skirtWest && neighborSegments.west === undefined) edges.push(Array.from({ length: side }, (_, i) => topIndex(0, segments - i)));
 
   for (const edge of edges) {
     const skirtIndices: number[] = [];
