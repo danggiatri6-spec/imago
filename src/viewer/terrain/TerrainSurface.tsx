@@ -490,6 +490,7 @@ export function TerrainSurface({
   }, []);
   const [resolvedAtlases, setResolvedAtlases] = useState<TerrainPbrAtlases>(fallbackAtlases);
   const atlasRef = useRef<TerrainPbrAtlases>(fallbackAtlases);
+  const retiredAtlasesRef = useRef<TerrainPbrAtlases[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -501,7 +502,7 @@ export function TerrainSurface({
       const previous = atlasRef.current;
       atlasRef.current = atlases;
       setResolvedAtlases(atlases);
-      disposeTerrainPbrAtlases(previous);
+      retiredAtlasesRef.current.push(previous);
     }).catch((error) => {
       if (!cancelled) console.warn("Terrain PBR atlas build failed; using previous textures.", error);
     });
@@ -517,6 +518,8 @@ export function TerrainSurface({
 
   useEffect(() => () => {
     disposeTerrainPbrAtlases(atlasRef.current);
+    for (const atlases of retiredAtlasesRef.current) disposeTerrainPbrAtlases(atlases);
+    retiredAtlasesRef.current = [];
   }, []);
 
   const material = useMemo(() => {
@@ -612,6 +615,8 @@ export function TerrainSurface({
     (material.uniforms.uFogColor.value as THREE.Color).set(fogColor);
     material.uniforms.uRainWetness.value = rainWetness;
     material.uniforms.uRainReflectivity.value = rainGroundReflectivity;
+    for (const retired of retiredAtlasesRef.current) disposeTerrainPbrAtlases(retired);
+    retiredAtlasesRef.current = [];
   }, [
     material,
     resolvedAtlases,
