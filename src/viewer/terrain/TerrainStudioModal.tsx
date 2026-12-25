@@ -5,7 +5,7 @@ import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
-import { classifyMeshScene, createMeshSelectionRoot } from "./meshSceneClassifier";
+import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput } from "./scenePackV2";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
@@ -160,6 +160,10 @@ export function TerrainStudioModal({
   const [globalElevationStep, setGlobalElevationStep] = useState(1);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [sourceSceneAsset, setSourceSceneAsset] = useState<File | null>(null);
+  const [meshImportCandidates, setMeshImportCandidates] = useState<MeshSceneCandidate[]>([]);
+  const [meshCandidateActions, setMeshCandidateActions] = useState<Record<string, MeshSceneAction>>({});
+  const [meshImportFileName, setMeshImportFileName] = useState<string | null>(null);
+  const pendingMeshRootRef = useRef<THREE.Object3D | null>(null);
   const [cloudPublishOpen, setCloudPublishOpen] = useState(false);
   const [cloudApiBase, setCloudApiBase] = useState("https://viewer.inrealm.cc");
   const [ownerApiKey, setOwnerApiKey] = useState("");
@@ -1014,55 +1018,85 @@ export function TerrainStudioModal({
     setRenderTick((t) => t + 1);
   };
 
-  const handleBakeMeshFile = async (file: File) => {
-    let root: THREE.Object3D | null = null;
+  const disposeImportedMeshRoot = (root: THREE.Object3D | null) => {
+    if (!root) return;
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        for (const value of Object.values(material)) {
+          if (value instanceof THREE.Texture) value.dispose();
+        }
+        material.dispose();
+      }
+    });
+  };
+
+  const handleInspectMeshFile = async (file: File) => {
+    disposeImportedMeshRoot(pendingMeshRootRef.current);
+    pendingMeshRootRef.current = null;
     setSourceSceneAsset(null);
+    setMeshImportCandidates([]);
+    setMeshCandidateActions({});
+    setMeshImportFileName(null);
     try {
-      root = await parseMeshFile(file);
+      const root = await parseMeshFile(file);
       root.updateMatrixWorld(true);
       const candidates = classifyMeshScene(root);
-      const terrainCandidates = candidates.filter((candidate) => candidate.role === "terrain" && candidate.action === "bake-terrain");
-      if (terrainCandidates.length === 0 && candidates.length > 1) {
-        throw new Error("模型包含多个网格，但未识别到明确的 Terrain/Ground 网格。为避免把树木、建筑误烘焙进高度图，请先在建模软件中命名地形网格后重新导入；原始 GLB 不会被修改。");
+      if (!candidates.length) {
+        disposeImportedMeshRoot(root);
+        throw new Error("文件中没有可识别的网格对象。");
       }
-      const bakeRoot = terrainCandidates.length > 0 ? createMeshSelectionRoot(terrainCandidates) : root;
+      pendingMeshRootRef.current = root;
+      setMeshImportCandidates(candidates);
+      setMeshCandidateActions(Object.fromEntries(candidates.map((candidate) => [candidate.id, candidate.action])));
+      setMeshImportFileName(file.name);
+      setStatusNotice(`已分析 ${file.name}：发现 ${candidates.length} 个网格。请逐项确认用途，再执行地形烘焙。`);
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "模型分析失败");
+    }
+  };
+
+  const handleConfirmMeshBake = async () => {
+    const root = pendingMeshRootRef.current;
+    if (!root || !meshImportFileName) {
+      setStatusNotice("请先导入 OBJ/GLB/glTF 模型并完成对象分类。");
+      return;
+    }
+    const selectedTerrain = meshImportCandidates
+      .filter((candidate) => meshCandidateActions[candidate.id] === "bake-terrain")
+      .map((candidate) => ({ ...candidate, action: "bake-terrain" as const }));
+    if (!selectedTerrain.length) {
+      setStatusNotice("尚未选择任何地形网格。请至少将一个对象设为“烘焙为地形”。");
+      return;
+    }
+    try {
+      const bakeRoot = createMeshSelectionRoot(selectedTerrain);
       const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
-      if (file.name.toLowerCase().endsWith(".glb")) setSourceSceneAsset(file);
+      if (meshImportFileName.toLowerCase().endsWith(".glb")) {
+        setSourceSceneAsset((window as Window & { __unused?: never }) ? null : null);
+      }
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
       const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, v2Resolution, GRID_RES);
-      heightsRef.current = Float32Array.from(
-        bakedPreviewHeights,
-        (value) => minY + value * (maxY - minY),
-      );
+      heightsRef.current = Float32Array.from(bakedPreviewHeights, (value) => minY + value * (maxY - minY));
       baselineRef.current = new Float32Array(heightsRef.current);
-      const vegetationCount = candidates.filter((candidate) => candidate.role === "vegetation").length;
-      const waterCount = candidates.filter((candidate) => candidate.role === "water").length;
-      const buildingCount = candidates.filter((candidate) => candidate.role === "building").length;
-      const classificationNote = terrainCandidates.length > 0
-        ? `自动识别 ${terrainCandidates.length} 个地形网格，仅烘焙地形；树木/植被 ${vegetationCount} 个、水体 ${waterCount} 个、建筑 ${buildingCount} 个均未进入高度图。`
-        : "未识别到明确命名的地形网格，本次按完整模型烘焙；若模型含树木或建筑，请先将地形网格命名为 Terrain/Ground 后重新导入，避免它们影响高度图。";
-      const sourceNote = file.name.toLowerCase().endsWith(".glb")
-        ? "原始 GLB 将作为独立资源随 Scene Pack 导出，完整保留原始对象与材质。"
-        : "注意：OBJ/GLTF 外部贴图与附属文件尚未打包，原始场景不会随 Scene Pack 完整保留。请优先使用自包含 GLB。";
-      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${classificationNote} ${sourceNote} ${baked.warning}`);
+      const preservedCount = meshImportCandidates.filter((candidate) =>
+        ["keep-object", "extract-water", "ignore-heightmap", "review"].includes(meshCandidateActions[candidate.id] ?? candidate.action),
+      ).length;
+      setStatusNotice(`已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}² 源分辨率 · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。其余 ${preservedCount} 个网格未参与高度图；水体自动提取尚未实现，完整对象仍保留在原始 GLB 资源中。 ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
-      setSourceSceneAsset(null);
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
+      return;
     } finally {
-      root?.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) return;
-        object.geometry.dispose();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        for (const material of materials) {
-          for (const value of Object.values(material)) {
-            if (value instanceof THREE.Texture) value.dispose();
-          }
-          material.dispose();
-        }
-      });
+      disposeImportedMeshRoot(root);
+      pendingMeshRootRef.current = null;
     }
+    setMeshImportCandidates([]);
+    setMeshCandidateActions({});
+    setMeshImportFileName(null);
   };
 
   return (
@@ -1276,7 +1310,7 @@ export function TerrainStudioModal({
               </label>
               <button type="button" className="primary" style={{ fontSize: 11 }} onClick={handleGenerateTerrainV2}>生成 InRealm 地貌</button>
               <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => meshInputRef.current?.click()}>从 .OBJ / .GLB 烘焙地形</button>
-              <input ref={meshInputRef} type="file" accept=".obj,.glb,.gltf" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleBakeMeshFile(file); e.target.value = ""; }} />
+              <input ref={meshInputRef} type="file" accept=".obj,.glb,.gltf" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleInspectMeshFile(file); e.target.value = ""; }} />
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => importInputRef.current?.click()}>
