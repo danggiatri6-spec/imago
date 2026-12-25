@@ -51,8 +51,8 @@ describe("mesh-to-terrain baker", () => {
     expect(result.terrain.heights).toHaveLength(256 * 256);
     // The 20x10 source occupies the middle half of the square Z footprint.
     // The padded area is extended from the nearest valid edge, not left at minY.
-    expect(result.terrain.heights[0]).toBeGreaterThan(0.1);
-    expect(result.terrain.heights[255 * 256]).toBeGreaterThan(0.1);
+    expect(result.terrain.heights[128]).toBeGreaterThan(0.1);
+    expect(result.terrain.heights[255 * 256 + 128]).toBeGreaterThan(0.1);
     expect(result.warning).toContain("宽高比");
     root.geometry.dispose();
     if (root.material instanceof THREE.Material) root.material.dispose();
