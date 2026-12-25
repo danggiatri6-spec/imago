@@ -135,7 +135,7 @@ export interface ScenePackSceneV2 {
   version: 2;
   terrain: {
     sizeMeters: number;
-    /** World-space X/Z center; absent in legacy v2 packs (defaults to 0,0). */
+    /** X/Z center in the original source-GLB world frame; absent in legacy v2 packs (defaults to 0,0). */
     centerMeters?: { x: number; z: number };
     heightRangeMeters: [number, number];
     heightmap: string;
