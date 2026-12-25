@@ -11,7 +11,7 @@ import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type 
 import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { resampleHeightfield, resampleSplatWeights } from "./terrainResampling";
-import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackTerrainMaterialLayerV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, editorToSourceXZ, sourceToEditorXZ, transformSceneLengthToEditor, transformSceneLengthToSource, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackTerrainMaterialLayerV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
 import { applySceneObjectActions, decodeScenePackHeightmap, decodeScenePackHeightmapFloat32, decodeScenePackSplatmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
@@ -1007,20 +1007,13 @@ export function TerrainStudioModal({
         )
       : resampleHeightfield(heightsRef.current, GRID_RES, exportResolution);
     const sourceTransform = sourceSceneTransformRef.current;
-    const toSourceX = (x: number) => x / sourceTransform.scale + sourceTransform.centerX;
-    const toSourceZ = (z: number) => z / sourceTransform.scale + sourceTransform.centerZ;
-    const toSourceLength = (value: number) => value / sourceTransform.scale;
+    const toSourcePoint = (x: number, z: number) => editorToSourceXZ({ x, z }, sourceTransform);
+    const toSourceLength = (value: number) => transformSceneLengthToSource(value, sourceTransform);
     const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, toSourceLength(terrainFrameRef.current.sizeMeters), seaLevel);
-    terrain.centerMeters = {
-      x: toSourceX(terrainFrameRef.current.centerMeters.x),
-      z: toSourceZ(terrainFrameRef.current.centerMeters.z),
-    };
+    terrain.centerMeters = toSourcePoint(terrainFrameRef.current.centerMeters.x, terrainFrameRef.current.centerMeters.z);
     if (highResolutionSource) {
       terrain.heights = new Float32Array(highResolutionSource.heights);
-      if (highResolutionSource.centerMeters) terrain.centerMeters = {
-        x: toSourceX(highResolutionSource.centerMeters.x),
-        z: toSourceZ(highResolutionSource.centerMeters.z),
-      };
+      if (highResolutionSource.centerMeters) terrain.centerMeters = toSourcePoint(highResolutionSource.centerMeters.x, highResolutionSource.centerMeters.z);
     }
     if (highResolutionSplatWeightsRef.current) {
       terrain.splatWeights = new Float32Array(highResolutionSplatWeightsRef.current);
@@ -1040,21 +1033,22 @@ export function TerrainStudioModal({
         waveAmplitude, waveFrequency, horizonFog,
       },
       lakes: waterSystem.lakes.map((lake) => ({
-        id: lake.id, center: { x: toSourceX(lake.centerX), z: toSourceZ(lake.centerZ) },
+        id: lake.id, center: toSourcePoint(lake.centerX, lake.centerZ),
         radiusMeters: toSourceLength(Math.max(lake.radiusX, lake.radiusZ)),
         radiusX: toSourceLength(lake.radiusX), radiusZ: toSourceLength(lake.radiusZ),
         elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
         shallowColor: lake.shallowColor, deepColor: lake.deepColor, opacity: lake.opacity,
       })),
       streams: waterSystem.streams.map((stream) => ({
-        id: stream.id, points: stream.points.map((point) => ({ x: toSourceX(point.x), y: point.y, z: toSourceZ(point.z) })),
+        id: stream.id, points: stream.points.map((point) => ({ ...toSourcePoint(point.x, point.z), y: point.y })),
         widthMeters: toSourceLength(stream.widthMeters), flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
         shallowColor: stream.shallowColor, foamColor: stream.foamColor, reverseFlow: stream.reverseFlow,
       })),
       waterfalls: waterSystem.waterfalls.map((waterfall) => ({
         ...waterfall,
-        topX: toSourceX(waterfall.topX), topZ: toSourceZ(waterfall.topZ),
-        bottomX: toSourceX(waterfall.bottomX), bottomZ: toSourceZ(waterfall.bottomZ),
+        ...toSourcePoint(waterfall.topX, waterfall.topZ),
+        bottomX: toSourcePoint(waterfall.bottomX, waterfall.bottomZ).x,
+        bottomZ: toSourcePoint(waterfall.bottomX, waterfall.bottomZ).z,
         widthMeters: toSourceLength(waterfall.widthMeters),
       })) as ScenePackWaterfallV2[],
       waterfallSlopeThresholdDeg: waterSystem.waterfallSlopeThresholdDeg,
@@ -1202,21 +1196,17 @@ export function TerrainStudioModal({
       // exact same XZ transform to every dependent item. Legacy packs keep their
       // historical origin-centred terrain convention.
       if (!glbAsset) sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
-      const transformSourceX = (x: number) => hasSourceWorldTerrainFrame && glbAsset
-        ? (x - sourceCenterX) * sourceFitScale : x;
-      const transformSourceZ = (z: number) => hasSourceWorldTerrainFrame && glbAsset
-        ? (z - sourceCenterZ) * sourceFitScale : z;
+      const sourceTransform = sourceSceneTransformRef.current;
+      const transformSourcePoint = (x: number, z: number) => hasSourceWorldTerrainFrame && glbAsset
+        ? sourceToEditorXZ({ x, z }, sourceTransform) : { x, z };
       const transformSourceLength = (value: number) => hasSourceWorldTerrainFrame && glbAsset
-        ? value * sourceFitScale : value;
+        ? transformSceneLengthToEditor(value, sourceTransform) : value;
       const sourceTerrainCenter = loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 };
-      const importedTerrainCenter = {
-        x: transformSourceX(sourceTerrainCenter.x),
-        z: transformSourceZ(sourceTerrainCenter.z),
-      };
+      const importedTerrainCenter = transformSourcePoint(sourceTerrainCenter.x, sourceTerrainCenter.z);
       const importedTerrainSize = transformSourceLength(loaded.scene.terrain.sizeMeters);
       const lakes: LakeWaterBody[] = water.lakes.map((lake) => ({
         id: lake.id, name: lake.id,
-        centerX: transformSourceX(lake.center.x), centerZ: transformSourceZ(lake.center.z),
+        centerX: transformSourcePoint(lake.center.x, lake.center.z).x, centerZ: transformSourcePoint(lake.center.x, lake.center.z).z,
         radiusX: transformSourceLength(lake.radiusX ?? lake.radiusMeters),
         radiusZ: transformSourceLength(lake.radiusZ ?? lake.radiusMeters),
         waterLevelY: lake.elevationMeters,
@@ -1226,9 +1216,9 @@ export function TerrainStudioModal({
       const streams: StreamSplineWater[] = water.streams.map((stream) => ({
         id: stream.id, name: stream.id,
         points: stream.points.map((point) => ({
-          x: transformSourceX(point.x),
-          y: Number.isFinite(point.y) ? point.y! : sampleHeightAtWorld(restoredHeights, GRID_RES, importedTerrainSize, transformSourceX(point.x) - importedTerrainCenter.x, transformSourceZ(point.z) - importedTerrainCenter.z) - 0.12,
-          z: transformSourceZ(point.z),
+          x: transformSourcePoint(point.x, point.z).x,
+          y: Number.isFinite(point.y) ? point.y! : sampleHeightAtWorld(restoredHeights, GRID_RES, importedTerrainSize, transformSourcePoint(point.x, point.z).x - importedTerrainCenter.x, transformSourcePoint(point.x, point.z).z - importedTerrainCenter.z) - 0.12,
+          z: transformSourcePoint(point.x, point.z).z,
         })),
         widthMeters: transformSourceLength(stream.widthMeters), flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity,
         reverseFlow: stream.reverseFlow,
@@ -1237,10 +1227,10 @@ export function TerrainStudioModal({
       }));
       const waterfalls = (water.waterfalls ?? []).map((waterfall) => ({
         ...waterfall,
-        topX: transformSourceX(waterfall.topX),
-        topZ: transformSourceZ(waterfall.topZ),
-        bottomX: transformSourceX(waterfall.bottomX),
-        bottomZ: transformSourceZ(waterfall.bottomZ),
+        topX: transformSourcePoint(waterfall.topX, waterfall.topZ).x,
+        topZ: transformSourcePoint(waterfall.topX, waterfall.topZ).z,
+        bottomX: transformSourcePoint(waterfall.bottomX, waterfall.bottomZ).x,
+        bottomZ: transformSourcePoint(waterfall.bottomX, waterfall.bottomZ).z,
         widthMeters: transformSourceLength(waterfall.widthMeters),
       }));
       const waterfallSlopeThresholdDeg = water.waterfallSlopeThresholdDeg ?? 45;
