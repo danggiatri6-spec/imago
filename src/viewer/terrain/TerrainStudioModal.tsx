@@ -164,6 +164,7 @@ export function TerrainStudioModal({
   const [meshCandidateActions, setMeshCandidateActions] = useState<Record<string, MeshSceneAction>>({});
   const [meshImportFileName, setMeshImportFileName] = useState<string | null>(null);
   const pendingMeshRootRef = useRef<THREE.Object3D | null>(null);
+  const pendingMeshFileRef = useRef<File | null>(null);
   const [cloudPublishOpen, setCloudPublishOpen] = useState(false);
   const [cloudApiBase, setCloudApiBase] = useState("https://viewer.inrealm.cc");
   const [ownerApiKey, setOwnerApiKey] = useState("");
@@ -1036,6 +1037,7 @@ export function TerrainStudioModal({
   const handleInspectMeshFile = async (file: File) => {
     disposeImportedMeshRoot(pendingMeshRootRef.current);
     pendingMeshRootRef.current = null;
+    pendingMeshFileRef.current = null;
     setSourceSceneAsset(null);
     setMeshImportCandidates([]);
     setMeshCandidateActions({});
@@ -1049,6 +1051,7 @@ export function TerrainStudioModal({
         throw new Error("文件中没有可识别的网格对象。");
       }
       pendingMeshRootRef.current = root;
+      pendingMeshFileRef.current = file;
       setMeshImportCandidates(candidates);
       setMeshCandidateActions(Object.fromEntries(candidates.map((candidate) => [candidate.id, candidate.action])));
       setMeshImportFileName(file.name);
@@ -1074,8 +1077,8 @@ export function TerrainStudioModal({
     try {
       const bakeRoot = createMeshSelectionRoot(selectedTerrain);
       const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
-      if (meshImportFileName.toLowerCase().endsWith(".glb")) {
-        setSourceSceneAsset((window as Window & { __unused?: never }) ? null : null);
+      if (meshImportFileName.toLowerCase().endsWith(".glb") && pendingMeshFileRef.current) {
+        setSourceSceneAsset(pendingMeshFileRef.current);
       }
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
@@ -1093,6 +1096,7 @@ export function TerrainStudioModal({
     } finally {
       disposeImportedMeshRoot(root);
       pendingMeshRootRef.current = null;
+      pendingMeshFileRef.current = null;
     }
     setMeshImportCandidates([]);
     setMeshCandidateActions({});
@@ -1311,6 +1315,49 @@ export function TerrainStudioModal({
               <button type="button" className="primary" style={{ fontSize: 11 }} onClick={handleGenerateTerrainV2}>生成 InRealm 地貌</button>
               <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => meshInputRef.current?.click()}>从 .OBJ / .GLB 烘焙地形</button>
               <input ref={meshInputRef} type="file" accept=".obj,.glb,.gltf" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleInspectMeshFile(file); e.target.value = ""; }} />
+
+               {meshImportCandidates.length > 0 && (
+                 <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, borderRadius: 8, border: "1px solid rgba(56,189,248,0.28)", background: "rgba(15,23,42,0.72)" }}>
+                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                     <strong style={{ fontSize: 11, color: "#bae6fd" }}>场景对象分类 · {meshImportFileName}</strong>
+                     <span style={{ fontSize: 10, color: "#94a3b8" }}>{meshImportCandidates.length} 个网格</span>
+                   </div>
+                   <div style={{ maxHeight: 220, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                     {meshImportCandidates.map((candidate) => (
+                       <div key={candidate.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 132px", gap: 6, alignItems: "center", padding: "6px 0", borderBottom: "1px solid rgba(148,163,184,0.12)" }}>
+                         <div style={{ minWidth: 0 }}>
+                           <div title={candidate.name} style={{ fontSize: 10, color: "#e2e8f0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{candidate.name}</div>
+                           <div style={{ fontSize: 9, color: "#94a3b8" }}>{candidate.triangleCount.toLocaleString()} triangles · {candidate.boundsMeters.x.toFixed(1)}×{candidate.boundsMeters.y.toFixed(1)}×{candidate.boundsMeters.z.toFixed(1)}m</div>
+                           {candidate.reasons[0] && <div style={{ fontSize: 9, color: "#64748b" }}>{candidate.reasons[0]}</div>}
+                         </div>
+                         <select className="filter" aria-label={`设置 ${candidate.name} 的场景用途`} value={meshCandidateActions[candidate.id] ?? candidate.action}
+                           onChange={(event) => setMeshCandidateActions((current) => ({ ...current, [candidate.id]: event.target.value as MeshSceneAction }))}
+                           style={{ width: "100%", minWidth: 0, fontSize: 10 }}>
+                           <option value="bake-terrain">烘焙为地形</option>
+                           <option value="keep-object">保留为模型</option>
+                           <option value="extract-water">标记为水体</option>
+                           <option value="ignore-heightmap">忽略高度图</option>
+                           <option value="review">待确认</option>
+                         </select>
+                       </div>
+                     ))}
+                   </div>
+                   <div style={{ display: "flex", gap: 6 }}>
+                     <button type="button" className="primary" style={{ flex: 1, fontSize: 10 }} onClick={() => void handleConfirmMeshBake()}>
+                       烘焙已选地形（{meshImportCandidates.filter((item) => meshCandidateActions[item.id] === "bake-terrain").length}）
+                     </button>
+                     <button type="button" className="filter" style={{ fontSize: 10 }} onClick={() => {
+                       disposeImportedMeshRoot(pendingMeshRootRef.current);
+                       pendingMeshRootRef.current = null;
+                       pendingMeshFileRef.current = null;
+                       setMeshImportCandidates([]);
+                       setMeshCandidateActions({});
+                       setMeshImportFileName(null);
+                     }}>取消</button>
+                   </div>
+                   <div style={{ fontSize: 9, color: "#fbbf24" }}>水体目前只做用途标记；原始 GLB 会完整保留，但水面提取/重建尚未接通。</div>
+                 </div>
+               )}
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => importInputRef.current?.click()}>
