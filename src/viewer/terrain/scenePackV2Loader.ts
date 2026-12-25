@@ -195,7 +195,15 @@ function validateScenePackWater(value: unknown): Record<string, unknown> {
 
   // Older v2 archives stored ocean settings only as flat fields. Normalize
   // them to the nested representation while preserving the original fields.
-  const rawOcean = isRecord(value.ocean) ? value.ocean : {
+  const rawOcean = isRecord(value.ocean) ? {
+    enabled: value.ocean.enabled,
+    levelMeters: value.ocean.levelMeters,
+    shallowColor: value.ocean.shallowColor,
+    deepColor: value.ocean.deepColor,
+    waveAmplitude: value.ocean.waveAmplitude ?? 0.4,
+    waveFrequency: value.ocean.waveFrequency ?? 1.2,
+    horizonFog: value.ocean.horizonFog ?? true,
+  } : {
     enabled: value.enabled,
     levelMeters: value.levelY,
     shallowColor: value.shallowColor,
@@ -213,10 +221,10 @@ function validateScenePackWater(value: unknown): Record<string, unknown> {
   }
 
   for (const lake of value.lakes) {
-    if (!isRecord(lake) || typeof lake.id !== "string" || !isRecord(lake.center) ||
+    if (!isRecord(lake) || typeof lake.id !== "string" || !lake.id.trim() || !isRecord(lake.center) ||
         !finiteNumber(lake.center.x) || !finiteNumber(lake.center.z) ||
         !finiteNumber(lake.radiusMeters) || lake.radiusMeters <= 0 ||
-        !finiteNumber(lake.elevationMeters) || !finiteNumber(lake.rippleStrength) ||
+        !finiteNumber(lake.elevationMeters) || !finiteNumber(lake.rippleStrength) || lake.rippleStrength < 0 || lake.rippleStrength > 1 ||
         (lake.radiusX !== undefined && (!finiteNumber(lake.radiusX) || lake.radiusX <= 0)) ||
         (lake.radiusZ !== undefined && (!finiteNumber(lake.radiusZ) || lake.radiusZ <= 0)) ||
         (lake.opacity !== undefined && (!finiteNumber(lake.opacity) || lake.opacity < 0 || lake.opacity > 1)) ||
@@ -226,7 +234,7 @@ function validateScenePackWater(value: unknown): Record<string, unknown> {
   }
 
   for (const stream of value.streams) {
-    if (!isRecord(stream) || typeof stream.id !== "string" || !Array.isArray(stream.points) ||
+    if (!isRecord(stream) || typeof stream.id !== "string" || !stream.id.trim() || !Array.isArray(stream.points) ||
         stream.points.length < 2 || !stream.points.every((point) =>
           isRecord(point) && finiteNumber(point.x) && finiteNumber(point.z) &&
           (point.y === undefined || finiteNumber(point.y))) ||
@@ -240,7 +248,7 @@ function validateScenePackWater(value: unknown): Record<string, unknown> {
   }
 
   if (value.waterfalls !== undefined && (!Array.isArray(value.waterfalls) || value.waterfalls.some((fall) =>
-    !isRecord(fall) || typeof fall.id !== "string" || typeof fall.name !== "string" ||
+    !isRecord(fall) || typeof fall.id !== "string" || !fall.id.trim() || typeof fall.name !== "string" ||
     ![fall.topX, fall.topY, fall.topZ, fall.bottomX, fall.bottomY, fall.bottomZ,
       fall.widthMeters, fall.dropHeightMeters, fall.slopeDeg, fall.flowSpeed].every(finiteNumber) ||
     Number(fall.widthMeters) <= 0 || Number(fall.dropHeightMeters) < 0 ||
