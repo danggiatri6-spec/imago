@@ -6,6 +6,7 @@ import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, parseMeshFile } from "./meshToTerrainBaker";
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
+import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
 import { applySceneObjectActions, decodeScenePackHeightmap, loadScenePackV2Archive } from "./scenePackV2Loader";
@@ -1206,41 +1207,75 @@ export function TerrainStudioModal({
     const selectedTerrain = meshImportCandidates
       .filter((candidate) => meshCandidateActions[candidate.id] === "bake-terrain")
       .map((candidate) => ({ ...candidate, action: "bake-terrain" as const }));
-    if (!selectedTerrain.length) {
-      setStatusNotice("尚未选择任何地形网格。请至少将一个对象设为“烘焙为地形”。");
+    const selectedWater = meshImportCandidates.filter((candidate) => meshCandidateActions[candidate.id] === "extract-water");
+    if (!selectedTerrain.length && !selectedWater.length) {
+      setStatusNotice("尚未选择地形烘焙或水体提取对象。");
       return;
     }
     try {
-      const bakeRoot = createMeshSelectionRoot(selectedTerrain);
-      const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
-      let bakedAlbedo: Blob | null = null;
-      try {
-        bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, v2Resolution);
-      } catch (textureError) {
-        console.warn("Terrain albedo bake skipped:", textureError);
+      const extractedLakes: LakeWaterBody[] = [];
+      const extractedStreams: StreamSplineWater[] = [];
+      const extractedIds = new Set<string>();
+      const extractionNotes: string[] = [];
+      for (const candidate of selectedWater) {
+        const result = extractWaterFromMesh(candidate.node, { id: `mesh-water-${candidate.id}`, name: candidate.name });
+        if (result.kind === "lake") {
+          extractedLakes.push(result.water);
+          extractedIds.add(candidate.id);
+          extractionNotes.push(`${candidate.name} → 湖泊（${result.confidence}）`);
+        } else if (result.kind === "stream") {
+          extractedStreams.push(result.water);
+          extractedIds.add(candidate.id);
+          extractionNotes.push(`${candidate.name} → 溪流（${result.confidence}）`);
+        } else {
+          extractionNotes.push(`${candidate.name} 保留原模型：${result.reason}`);
+        }
       }
-      setTerrainAlbedoAsset(bakedAlbedo);
+      if (extractedLakes.length || extractedStreams.length) {
+        setWaterSystem((prev) => ({
+          ...prev,
+          lakes: [...prev.lakes, ...extractedLakes],
+          streams: [...prev.streams, ...extractedStreams],
+        }));
+      }
+
+      let bakedWarning = "";
+      let bakedAlbedo: Blob | null = null;
+      if (selectedTerrain.length) {
+        const bakeRoot = createMeshSelectionRoot(selectedTerrain);
+        const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
+        try {
+          bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, v2Resolution);
+        } catch (textureError) {
+          console.warn("Terrain albedo bake skipped:", textureError);
+        }
+        bakedWarning = baked.warning;
+        setTerrainAlbedoAsset(bakedAlbedo);
+        pushSnapshot();
+        const [minY, maxY] = baked.heightRangeMeters;
+        const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, v2Resolution, GRID_RES);
+        heightsRef.current = Float32Array.from(bakedPreviewHeights, (value) => minY + value * (maxY - minY));
+        baselineRef.current = new Float32Array(heightsRef.current);
+      }
       if (meshImportFileName.toLowerCase().endsWith(".glb") && pendingMeshFileRef.current) {
         setSourceSceneAsset(pendingMeshFileRef.current);
-        setSourceSceneObjects(meshImportCandidates.map((candidate) => ({
-          nodePath: candidate.nodePath,
-          name: candidate.name,
-          role: candidate.role,
-          action: meshCandidateActions[candidate.id] ?? candidate.action,
-          triangleCount: candidate.triangleCount,
-          materialNames: candidate.materialNames,
-          boundsMeters: candidate.boundsMeters,
-        })));
+        setSourceSceneObjects(meshImportCandidates.map((candidate) => {
+          const chosenAction = meshCandidateActions[candidate.id] ?? candidate.action;
+          const action = chosenAction === "extract-water" && !extractedIds.has(candidate.id) ? "keep-object" : chosenAction;
+          return {
+            nodePath: candidate.nodePath, name: candidate.name, role: candidate.role,
+            action, triangleCount: candidate.triangleCount, materialNames: candidate.materialNames,
+            boundsMeters: candidate.boundsMeters,
+          };
+        }));
       }
-      pushSnapshot();
-      const [minY, maxY] = baked.heightRangeMeters;
-      const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, v2Resolution, GRID_RES);
-      heightsRef.current = Float32Array.from(bakedPreviewHeights, (value) => minY + value * (maxY - minY));
-      baselineRef.current = new Float32Array(heightsRef.current);
-      const preservedCount = meshImportCandidates.filter((candidate) =>
-        ["keep-object", "extract-water", "ignore-heightmap", "review"].includes(meshCandidateActions[candidate.id] ?? candidate.action),
-      ).length;
-      setStatusNotice(`已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}² 源分辨率 · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。${bakedAlbedo ? "已生成顶视材质合成贴图。" : "材质贴图烘焙失败，仍保留原始模型资源。"} 其余 ${preservedCount} 个网格未参与高度图；水体自动提取尚未实现。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始对象与材质已随 GLB 源资源保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${baked.warning}`);
+      const preservedCount = meshImportCandidates.filter((candidate) => {
+        const action = meshCandidateActions[candidate.id] ?? candidate.action;
+        return action !== "bake-terrain" && !(action === "extract-water" && extractedIds.has(candidate.id));
+      }).length;
+      const terrainNote = selectedTerrain.length ? `已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}²。` : "未执行地形烘焙。";
+      const waterNote = extractionNotes.length ? `水体处理：${extractionNotes.join("；")}。` : "未选择水体网格。";
+      setStatusNotice(`${terrainNote}${waterNote}${extractedLakes.length} 个湖泊、${extractedStreams.length} 条溪流已加入水体系统。${bakedAlbedo ? "已生成顶视材质合成贴图。" : selectedTerrain.length ? "材质贴图烘焙失败，仍保留原始模型资源。" : ""} 其余 ${preservedCount} 个网格继续保留。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始 GLB 资源已保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${bakedWarning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
