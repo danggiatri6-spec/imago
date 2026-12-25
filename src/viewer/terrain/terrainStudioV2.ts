@@ -21,6 +21,8 @@ export interface TerrainV2Options {
 export interface TerrainV2Data {
   resolution: number;
   sizeMeters: number;
+  /** World-space X/Z center of this terrain patch; omitted means legacy origin (0,0). */
+  centerMeters?: TerrainPoint;
   seed: number;
   preset: TerrainV2Preset;
   heights: Float32Array;
