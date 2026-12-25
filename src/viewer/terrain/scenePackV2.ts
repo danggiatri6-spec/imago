@@ -16,6 +16,14 @@ export interface ScenePackLakeV2 {
 }
 export interface ScenePackStreamV2 {
   id: string; points: TerrainPoint[]; widthMeters: number; flowSpeed: number; foamIntensity: number;
+  reverseFlow?: boolean;
+}
+export interface ScenePackWaterfallV2 {
+  id: string; name: string; sourceStreamId?: string;
+  topX: number; topY: number; topZ: number;
+  bottomX: number; bottomY: number; bottomZ: number;
+  widthMeters: number; dropHeightMeters: number; slopeDeg: number;
+  flowSpeed: number; mistEnabled: boolean; autoDetected: boolean;
 }
 export interface ScenePackWaterV2 {
   /** Legacy single-ocean fields retained for existing v2 readers. */
@@ -26,6 +34,8 @@ export interface ScenePackWaterV2 {
   ocean: ScenePackOceanV2;
   lakes: ScenePackLakeV2[];
   streams: ScenePackStreamV2[];
+  /** Waterfall curtains are optional for older Scene Pack v2 producers. */
+  waterfalls?: ScenePackWaterfallV2[];
 }
 export interface ScenePackEnvironmentV2 {
   skySource: "sl-native" | "custom";
@@ -55,7 +65,7 @@ export function serializeWaterV2(input: ScenePackWaterV2): string {
     shallowColor: ocean.shallowColor,
     deepColor: ocean.deepColor,
   };
-  return JSON.stringify({ ...legacy, ocean, lakes: input.lakes, streams: input.streams }, null, 2);
+  return JSON.stringify({ ...legacy, ocean, lakes: input.lakes, streams: input.streams, waterfalls: input.waterfalls ?? [] }, null, 2);
 }
 export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (input.version !== 2) throw new Error("仅支持 Scene Pack v2");
