@@ -6037,19 +6037,37 @@ export function ViewerRuntime({
                     break;
                   case "inviteGroup":
                   case "giveCard":
-                    setSocialPanelOpen(true);
-                    setInteractionNotice(action === "inviteGroup" ? "已打开社交面板；群组邀请流程尚未接通。" : "已打开社交面板；名片发送流程尚未接通。");
+                    setInteractionNotice(action === "inviteGroup" ? "群组邀请尚未实现；本次未发送邀请。" : "名片发送尚未实现；本次未发送名片。");
                     break;
                   case "faceTowards":
                     setAltZoomTarget(ctx.worldPoint ?? { x: avatarPosRef.current.x, y: avatarPosRef.current.y + 1.2, z: avatarPosRef.current.z });
                     setSlCameraMode("alt-zoom");
                     break;
                   case "drop":
-                  case "detachAll":
-                    openFirestormAppearance("shape");
-                    setAvatarStudioOpen(true);
-                    setInteractionNotice(action === "drop" ? "已打开穿戴管理；Drop 到地面的实际操作尚未接通。" : "已打开穿戴管理；请在此管理附着物，批量摘除仍待接通。");
+                    setInteractionNotice("Drop to Ground 尚未实现；附着物保持穿戴状态，未执行任何变更。");
                     break;
+                  case "detachAll":
+                    handleUnequipAll();
+                    break;
+                  case "detach": {
+                    const attachmentId = ctx.targetId;
+                    if (!attachmentId) {
+                      setInteractionNotice("无法摘除附着物：未识别目标附件。");
+                      break;
+                    }
+                    const accessoryMatch = accessories.some((id) => id === attachmentId);
+                    const nativeWearableMatch = nativeWearables.some((item) => item.id === attachmentId);
+                    if (accessoryMatch) {
+                      setAccessories((prev) => prev.filter((id) => id !== attachmentId));
+                      setInteractionNotice(`已摘除附着物「${ctx.targetName ?? attachmentId}」。`);
+                    } else if (nativeWearableMatch) {
+                      setHiddenVrmMeshIds((prev) => prev.includes(attachmentId) ? prev : [...prev, attachmentId]);
+                      setInteractionNotice(`已隐藏并摘除穿戴部件「${ctx.targetName ?? attachmentId}」。`);
+                    } else {
+                      setInteractionNotice("无法摘除该附着物：目标 ID 未映射到当前 Avatar 的可穿戴部件。");
+                    }
+                    break;
+                  }
                   case "editPbr": {
                     const targetId = ctx.targetId;
                     const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
@@ -6080,10 +6098,12 @@ export function ViewerRuntime({
                     setInteractionNotice(`已打开「${target.name}」的内容物品树。`);
                     break;
                   }
-                  case "gestures":
                   case "textureRefresh":
                     showroomStore.triggerTextureRefresh();
                     setInteractionNotice("🔄 已触发本地材质与贴图刷新。");
+                    break;
+                  case "gestures":
+                    setInteractionNotice("Gestures 库尚未接入；没有播放或发送手势。");
                     break;
                   case "textures":
                   case "muteParticleOwner":
