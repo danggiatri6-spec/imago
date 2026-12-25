@@ -176,7 +176,7 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
   }
   if (value.terrain.materialLayers !== undefined) {
     const layers = value.terrain.materialLayers;
-    if (!Array.isArray(layers) || layers.length !== 4) {
+    if (!Array.isArray(layers) || (layers.length !== 4 && layers.length !== 8)) {
       throw new Error("Scene Pack 地形材质层清单无效");
     }
     const allowedPresets = ["sand", "grass", "rock", "snow", "moss", "sakura", "basalt", "cobble"];
@@ -188,7 +188,7 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
     const indices = new Set<number>();
     for (const layer of layers) {
       if (!isRecord(layer) || !Number.isInteger(layer.index) || Number(layer.index) < 0 ||
-          Number(layer.index) > 3 || indices.has(Number(layer.index)) ||
+          Number(layer.index) > 7 || (layers.length === 4 && Number(layer.index) > 3) || indices.has(Number(layer.index)) ||
           typeof layer.name !== "string" || !layer.name.trim() ||
           typeof layer.preset !== "string" || !allowedPresets.includes(layer.preset) ||
           !finiteNumber(layer.tileScale) || layer.tileScale <= 0) {
