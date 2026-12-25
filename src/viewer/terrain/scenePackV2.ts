@@ -92,7 +92,7 @@ export function serializeWaterV2(input: ScenePackWaterV2): string {
 }
 export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (input.version !== 2) throw new Error("仅支持 Scene Pack v2");
-  if (input.terrain.resolution !== 256 && input.terrain.resolution !== 512) {
+  if (!Number.isInteger(input.terrain.resolution) || input.terrain.resolution < 256 || input.terrain.resolution > 2048) {
     throw new Error("地形分辨率必须为 256 或 512");
   }
   if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0]) {
