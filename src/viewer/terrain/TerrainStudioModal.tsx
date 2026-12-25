@@ -69,10 +69,6 @@ const BRUSH_TOOLS: Array<{ id: "raise" | "lower" | "flatten" | "smooth" | "rough
   { id: "revert", label: "还原" },
 ];
 
-function bakeSizeForStatus(candidates: MeshSceneCandidate[]): number {
-  return Math.max(0, ...candidates.map((candidate) => Math.max(candidate.boundsMeters.x, candidate.boundsMeters.z)));
-}
-
 function resampleHeightfield(source: Float32Array, sourceResolution: number, targetResolution: number): Float32Array {
   if (source.length !== sourceResolution * sourceResolution) throw new Error("高度场尺寸与源分辨率不匹配");
   if (sourceResolution === targetResolution) return new Float32Array(source);
