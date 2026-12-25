@@ -920,6 +920,16 @@ export function TerrainStudioModal({
       streams: waterSystem.streams.map((stream) => ({
         id: stream.id, points: stream.points.map((point) => ({ x: point.x, z: point.z })),
         widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
+        ...(stream.reverseFlow ? { reverseFlow: true } : {}),
+      })),
+      waterfalls: waterSystem.waterfalls.map((waterfall) => ({
+        id: waterfall.id, name: waterfall.name,
+        ...(waterfall.sourceStreamId ? { sourceStreamId: waterfall.sourceStreamId } : {}),
+        topX: waterfall.topX, topY: waterfall.topY, topZ: waterfall.topZ,
+        bottomX: waterfall.bottomX, bottomY: waterfall.bottomY, bottomZ: waterfall.bottomZ,
+        widthMeters: waterfall.widthMeters, dropHeightMeters: waterfall.dropHeightMeters,
+        slopeDeg: waterfall.slopeDeg, flowSpeed: waterfall.flowSpeed,
+        mistEnabled: waterfall.mistEnabled, autoDetected: waterfall.autoDetected,
       })),
     });
     const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
