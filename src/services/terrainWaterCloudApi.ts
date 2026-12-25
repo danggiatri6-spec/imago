@@ -12,8 +12,8 @@ export interface TerrainWaterRevisionResult {
 }
 
 function apiUrl(base: string, path: string): string {
-  const normalized = base.trim().replace(/\\/+$/, "");
-  if (!/^https?:\\/\\//i.test(normalized)) {
+  const normalized = base.trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(normalized)) {
     throw new Error("Cloud API Base 必须以 http:// 或 https:// 开头");
   }
   return normalized + path;
