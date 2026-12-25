@@ -2135,16 +2135,21 @@ export function TerrainStudioModal({
                       let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
                       for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
                       const span = Math.max(0.0001, max - min);
-                      const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+                      const frame = terrainFrameRef.current;
+                      const terrain = createTerrainV2FromHeightfield(source, GRID_RES, frame.sizeMeters, seaLevel);
+                      terrain.centerMeters = { ...frame.centerMeters };
                       carveStreamChannel(terrain, { points: splinePoints, widthMeters: splineWidth, depthMeters: 1.2 });
                       heightsRef.current = Float32Array.from(terrain.heights, (value) => min + value * span);
                     } else {
-                      applySplineStroke(heightsRef.current, GRID_RES, terrainSize, splinePoints, splineWidth, splineMode);
+                      const frame = terrainFrameRef.current;
+                      const localPoints = splinePoints.map((point) => ({ x: point.x - frame.centerMeters.x, z: point.z - frame.centerMeters.z }));
+                      applySplineStroke(heightsRef.current, GRID_RES, frame.sizeMeters, localPoints, splineWidth, splineMode);
                     }
                     if (splineMode === "river") {
+                      const frame = terrainFrameRef.current;
                       const enrichedPts = splinePoints.map((pt) => ({
                         x: pt.x,
-                        y: sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, pt.x, pt.z),
+                        y: sampleHeightAtWorld(heightsRef.current, GRID_RES, frame.sizeMeters, pt.x - frame.centerMeters.x, pt.z - frame.centerMeters.z),
                         z: pt.z,
                       }));
                       const stream: StreamSplineWater = {
@@ -2159,14 +2164,28 @@ export function TerrainStudioModal({
                         shallowColor: "#38bdf8",
                         foamColor: "#f0f9ff",
                       };
+                      const localStream: StreamSplineWater = {
+                        ...stream,
+                        points: stream.points.map((point) => ({
+                          ...point,
+                          x: point.x - frame.centerMeters.x,
+                          z: point.z - frame.centerMeters.z,
+                        })),
+                      };
                       const foundFalls = detectWaterfallsFromStream(
-                        stream,
+                        localStream,
                         heightsRef.current,
                         GRID_RES,
-                        terrainSize,
+                        frame.sizeMeters,
                         waterSystem.waterfallSlopeThresholdDeg,
                         waterSystem.waterfallMinDropMeters,
-                      );
+                      ).map((fall) => ({
+                        ...fall,
+                        topX: fall.topX + frame.centerMeters.x,
+                        topZ: fall.topZ + frame.centerMeters.z,
+                        bottomX: fall.bottomX + frame.centerMeters.x,
+                        bottomZ: fall.bottomZ + frame.centerMeters.z,
+                      }));
                       setWaterSystem((prev) => ({
                         ...prev,
                         streams: [...prev.streams, stream],
