@@ -60,7 +60,8 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
     const searchable = [object.name, ...ancestorNames, ...materialNames].filter(Boolean).join(" ");
     const matching = RULES.find((rule) => rule.tokens.test(searchable));
     const triangleCount = getTriangleCount(object);
-    const hasMultipleMaterialGroups = object.geometry.groups.length > 1 || materialNames.length > 1;
+    const materialSlotCount = Array.isArray(object.material) ? object.material.length : 1;
+    const hasMultipleMaterialGroups = materialSlotCount > 1 && (object.geometry.groups.length > 1 || materialNames.length > 1);
     const role: MeshSceneRole = matching?.role ?? "review";
     const action: MeshSceneAction = matching?.action ?? "review";
     const confidence = matching
