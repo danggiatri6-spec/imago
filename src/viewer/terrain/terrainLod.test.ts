@@ -42,9 +42,9 @@ describe("chunked terrain LOD", () => {
     const near = getTerrainChunkSegmentsWithHysteresis(20, 256, 2048, 512, chunk);
     expect(near).toBe(512);
     expect(getTerrainChunkSegmentsWithHysteresis(52, 256, 2048, 512, chunk)).toBe(256);
-    expect(getTerrainChunkSegmentsWithHysteresis(55, 256, 2048, 512, chunk)).toBe(256);
-    expect(getTerrainChunkSegmentsWithHysteresis(60, 256, 2048, 512, chunk)).toBe(128);
-    expect(getTerrainChunkSegmentsWithHysteresis(80, 64, 2048, 512, chunk)).toBe(128);
+    expect(getTerrainChunkSegmentsWithHysteresis(55, 256, 2048, 512, chunk)).toBe(128);
+    expect(getTerrainChunkSegmentsWithHysteresis(100, 128, 2048, 512, chunk)).toBe(128);
+    expect(getTerrainChunkSegmentsWithHysteresis(110, 128, 2048, 512, chunk)).toBe(64);
     expect(getTerrainChunkSegmentsWithHysteresis(220, 32, 2048, 512, chunk)).toBe(64);
     expect(getTerrainChunkSegmentsWithHysteresis(270, 64, 2048, 512, chunk)).toBe(64);
     expect(getTerrainChunkSegmentsWithHysteresis(300, 64, 2048, 512, chunk)).toBe(32);
