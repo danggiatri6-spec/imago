@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2, type ScenePackWaterV2 } from "./scenePackV2";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
+import { DEFAULT_ELEVATION_RANGES } from "./terrainTextures";
 import { applySceneObjectActions, decodeScenePackHeightmapFloat32, decodeScenePackSplatmapPixels, loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
 
 const environment = { skySource: "sl-native" as const, weather: "clear" as const, timeOfDay: 12, fogDensity: 0.01 };
@@ -95,12 +96,13 @@ describe("Scene Pack v2 loader", () => {
       { index: 7 as const, name: "Snow", preset: "snow" as const, tileScale: 0.12 },
     ];
     const manifest = createSceneManifestV2(
-      sourceTerrain, [0, 1], environment, [], [], materialLayers,
+      sourceTerrain, [0, 1], environment, [], [], materialLayers, DEFAULT_ELEVATION_RANGES,
     );
     const archive = await createScenePackV2Archive(sourceTerrain, manifest, water);
     const loaded = await loadScenePackV2Archive(archive);
     expect(loaded.scene.terrain.materialLayers).toHaveLength(8);
     expect(loaded.scene.terrain.materialLayers?.[7].preset).toBe("snow");
+    expect(loaded.scene.terrain.elevationRanges).toEqual(DEFAULT_ELEVATION_RANGES);
   });
 
   it("round-trips four PBR material layers and their referenced texture assets", async () => {
