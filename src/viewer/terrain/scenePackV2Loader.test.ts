@@ -184,11 +184,10 @@ describe("Scene Pack v2 loader", () => {
       ...baseManifest,
       assets: [asset, asset],
     };
-    const duplicateAssetArchive = await createScenePackV2Archive(
+    await expect(createScenePackV2Archive(
       sourceTerrain, duplicateAssetManifest, water,
       [{ ...asset, data: new Uint8Array([1, 2, 3]) }],
-    );
-    await expect(loadScenePackV2Archive(duplicateAssetArchive)).rejects.toThrow("重复路径");
+    )).rejects.toThrow("重复路径");
   });
 
   it("rejects a corrupt or non-ZIP archive", async () => {
