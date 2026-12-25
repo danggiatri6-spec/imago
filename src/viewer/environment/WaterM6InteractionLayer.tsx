@@ -116,6 +116,10 @@ export function WaterM6InteractionLayer({
   const lastBoatRippleT = useRef(0);
   const foamCursorRef = useRef(0);
 
+  const showBuoyantProps = waterEnabled ||
+    (sampleWaterSurface?.(11.5, -10.5) !== null && sampleWaterSurface?.(11.5, -10.5) !== undefined) ||
+    (sampleWaterSurface?.(7.4, -8.2) !== null && sampleWaterSurface?.(7.4, -8.2) !== undefined);
+
   const softFoamTexture = useMemo(() => createSoftFoamTexture(), []);
   useEffect(() => {
     return () => {
@@ -297,7 +301,7 @@ export function WaterM6InteractionLayer({
     }
 
     // Periodic gentle wake ripple under buoyant boat
-    if (waterEnabled && t - lastBoatRippleT.current > 2.4) {
+    if (sampleSurfaceY(boatStateRef.current.x, boatStateRef.current.z) !== null && t - lastBoatRippleT.current > 2.4) {
       simRef.current.spawn(boatStateRef.current.x, boatStateRef.current.z, 0.55, 1.8, 1.9);
       lastBoatRippleT.current = t;
     }
@@ -333,7 +337,7 @@ export function WaterM6InteractionLayer({
 
   return (
     <group name="WaterM6InteractionLayer">
-      {waterEnabled && <>
+      {showBuoyantProps && <>
       {/* Buoyant Cozy ACG Wooden Rowboat */}
       <group ref={boatGroupRef} position={[11.5, waterLevelY + 0.14, -10.5]} name="BuoyantRowboat">
         <mesh castShadow receiveShadow position={[0, 0.08, 0]}>
