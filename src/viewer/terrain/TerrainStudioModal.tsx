@@ -1485,6 +1485,7 @@ export function TerrainStudioModal({
       setStatusNotice("尚未选择地形烘焙或水体提取对象。");
       return;
     }
+    let keepPendingRootForPreview = false;
     try {
       const extractedLakes: LakeWaterBody[] = [];
       const extractedStreams: StreamSplineWater[] = [];
@@ -1556,7 +1557,7 @@ export function TerrainStudioModal({
       }
       if (meshImportFileName.toLowerCase().endsWith(".glb") && pendingMeshFileRef.current) {
         setSourceSceneAsset(pendingMeshFileRef.current);
-        setSourceSceneObjects(meshImportCandidates.map((candidate) => {
+        const sceneObjects = meshImportCandidates.map((candidate) => {
           const chosenAction = meshCandidateActions[candidate.id] ?? candidate.action;
           const action = chosenAction === "extract-water" && !extractedIds.has(candidate.id) ? "keep-object" : chosenAction;
           return {
@@ -1565,7 +1566,13 @@ export function TerrainStudioModal({
             boundsMeters: candidate.boundsMeters,
             ...(action === "extract-water" && extractedIds.has(candidate.id) ? { waterExtracted: true } : {}),
           };
-        }));
+        });
+        setSourceSceneObjects(sceneObjects);
+        applySceneObjectActions(root, sceneObjects);
+        if (restoredSceneRootRef.current) disposeImportedMeshRoot(restoredSceneRootRef.current);
+        restoredSceneRootRef.current = root;
+        setRestoredSceneRoot(root);
+        keepPendingRootForPreview = true;
       }
       const preservedCount = meshImportCandidates.filter((candidate) => {
         const action = meshCandidateActions[candidate.id] ?? candidate.action;
@@ -1578,7 +1585,7 @@ export function TerrainStudioModal({
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
     } finally {
-      disposeImportedMeshRoot(root);
+      if (!keepPendingRootForPreview) disposeImportedMeshRoot(root);
       pendingMeshRootRef.current = null;
       pendingMeshFileRef.current = null;
     }
