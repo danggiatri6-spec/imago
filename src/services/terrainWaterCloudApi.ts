@@ -73,7 +73,7 @@ export async function uploadTerrainWaterRevision(
     const segments = path.split("/");
     if (!path || path.startsWith("/") || path.includes("\\") ||
         segments.some((part) => !part || part === "." || part === "..") ||
-        !path.startsWith("assets/models/") || !/\\.(glb|gltf)$/i.test(path)) {
+        !path.startsWith("assets/models/") || !/\.(glb|gltf)$/i.test(path)) {
       throw new Error(`Scene Pack 资产路径无效：${asset.path}`);
     }
     if (seenAssetPaths.has(path)) throw new Error(`Scene Pack 资产路径重复：${path}`);
