@@ -33,6 +33,12 @@ function flattenMenuItems(nodes: readonly SlMenuItemNode[]): SlMenuItemNode[] {
 }
 
 describe("Firestorm-compatible fixed eight-sector menus", () => {
+  it("does not advertise SL XML import as complete while its viewer upload flow is disconnected", () => {
+    expect(SL_ACTION_REGISTRY["build.upload.glb"].status).toBe("implemented");
+    expect(SL_ACTION_REGISTRY["build.upload.slXml"].status).toBe("partial");
+    expect(SL_ACTION_REGISTRY["build.upload.slXml"].implementation).toContain("explicit unsupported notice");
+  });
+
   it("renders top-level menu labels in Chinese-English bilingual mode", () => {
     expect(getMenuLabel({ label: "Avatar 化身" }, "bi")).toBe("化身 / Avatar");
     expect(getMenuLabel({ label: "个人资料 Profile" }, "bi")).toBe("个人资料 / Profile");
