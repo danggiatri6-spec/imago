@@ -1,0 +1,92 @@
+import * as THREE from "three";
+
+export type MeshSceneRole = "terrain" | "vegetation" | "water" | "building" | "rock" | "preserve" | "review";
+export type MeshSceneAction = "bake-terrain" | "keep-object" | "extract-water" | "review";
+
+export interface MeshSceneCandidate {
+  id: string;
+  name: string;
+  node: THREE.Mesh;
+  role: MeshSceneRole;
+  action: MeshSceneAction;
+  confidence: "high" | "medium" | "low";
+  triangleCount: number;
+  materialNames: string[];
+  boundsMeters: { x: number; y: number; z: number };
+  reasons: string[];
+}
+
+const RULES: Array<{ role: MeshSceneRole; action: MeshSceneAction; tokens: RegExp; reason: string }> = [
+  { role: "vegetation", action: "keep-object", tokens: /tree|foliage|leaf|leaves|bush|shrub|plant|grass|flower|palm|pine|oak|fern|树|植被|灌木|草|花|棕榈|松树/i, reason: "名称包含植被关键词；应保留为独立场景对象" },
+  { role: "water", action: "extract-water", tokens: /water|ocean|sea|lake|river|stream|pond|waterfall|水|海洋|海面|湖|河|溪|瀑布/i, reason: "名称包含水体关键词；应进入独立水体流程，不烘焙为地形" },
+  { role: "building", action: "keep-object", tokens: /building|house|home|wall|roof|bridge|road|structure|architecture|楼|房|建筑|墙|屋顶|桥|道路/i, reason: "名称包含建筑或构筑物关键词；应保留独立网格与碰撞体" },
+  { role: "rock", action: "keep-object", tokens: /rock|stone|boulder|cliff|岩石|石头|巨石|悬崖/i, reason: "名称包含岩石关键词；默认保留，可由创作者选择烘焙" },
+  { role: "terrain", action: "bake-terrain", tokens: /terrain|ground|landscape|地形|地面|山体|地表/i, reason: "名称明确表示地形；可作为高度图烘焙候选" },
+];
+
+function getMaterialNames(mesh: THREE.Mesh): string[] {
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  return materials.map((material) => material?.name?.trim()).filter((name): name is string => Boolean(name));
+}
+
+function getTriangleCount(mesh: THREE.Mesh): number {
+  const geometry = mesh.geometry;
+  const index = geometry.getIndex();
+  const position = geometry.getAttribute("position");
+  if (!position) return 0;
+  const count = index ? index.count : position.count;
+  const groups = geometry.groups;
+  return groups.length
+    ? groups.reduce((sum, group) => sum + Math.floor(group.count / 3), 0)
+    : Math.floor(count / 3);
+}
+
+/**
+ * Non-destructive first-pass classifier. It never edits, reparents, splits, or disposes
+ * source meshes. Ambiguous and merged meshes stay in review rather than being guessed.
+ */
+export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
+  root.updateMatrixWorld(true);
+  const candidates: MeshSceneCandidate[] = [];
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const box = new THREE.Box3().setFromObject(object);
+    const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
+    const materialNames = getMaterialNames(object);
+    const searchable = [object.name, ...materialNames].filter(Boolean).join(" ");
+    const matching = RULES.find((rule) => rule.tokens.test(searchable));
+    const triangleCount = getTriangleCount(object);
+    const hasMultipleMaterialGroups = object.geometry.groups.length > 1 || materialNames.length > 1;
+    const role: MeshSceneRole = matching?.role ?? "review";
+    const action: MeshSceneAction = matching?.action ?? "review";
+    const confidence = matching
+      ? (object.name && matching.tokens.test(object.name) && !hasMultipleMaterialGroups ? "high" : "medium")
+      : "low";
+    const reasons = matching ? [matching.reason] : ["未能可靠识别用途；保留原模型并交由创作者确认"];
+    if (hasMultipleMaterialGroups) {
+      reasons.push("该网格包含多个材质/材质组；当前不会按材质自动拆分，以免破坏 UV、法线或共享拓扑");
+    }
+    if (triangleCount === 0) reasons.push("网格缺少有效三角形，需检查源模型");
+    candidates.push({
+      id: object.uuid,
+      name: object.name?.trim() || `未命名网格 ${candidates.length + 1}`,
+      node: object,
+      role: hasMultipleMaterialGroups && role === "terrain" ? "review" : role,
+      action: hasMultipleMaterialGroups && action === "bake-terrain" ? "review" : action,
+      confidence: hasMultipleMaterialGroups && action === "bake-terrain" ? "low" : confidence,
+      triangleCount,
+      materialNames,
+      boundsMeters: { x: size.x, y: size.y, z: size.z },
+      reasons,
+    });
+  });
+  return candidates;
+}
+
+export function summarizeMeshScene(candidates: MeshSceneCandidate[]): Record<MeshSceneRole, number> {
+  const summary: Record<MeshSceneRole, number> = {
+    terrain: 0, vegetation: 0, water: 0, building: 0, rock: 0, preserve: 0, review: 0,
+  };
+  for (const candidate of candidates) summary[candidate.role]++;
+  return summary;
+}
