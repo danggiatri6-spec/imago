@@ -90,6 +90,8 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
+      - key: VITE_INREALM_VIEWER_API_BASE_URL
+        value: https://viewer.inrealm.cc
       # Optional: override the same-origin presign endpoint and the R2 public CDN base.
       # Defaults are /api/upload/presign and empty (URLs returned by the Worker).
       - key: VITE_R2_PRESIGN_API
