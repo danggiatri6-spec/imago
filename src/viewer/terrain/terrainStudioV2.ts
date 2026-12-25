@@ -284,9 +284,12 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
     const i = z * terrain.resolution + x;
     const channel = 1 - smoothstep(halfWidth * 0.45, halfWidth, hit.distance);
     const bankWeight = 1 - smoothstep(halfWidth, bank, hit.distance);
-    const targetBed = upstreamBed + (downstreamBed - upstreamBed) * hit.progress;
-    const blendedBed = terrain.heights[i]! + (targetBed - terrain.heights[i]!) * channel;
-    terrain.heights[i] = clamp(Math.min(terrain.heights[i]!, blendedBed), 0, 1);
+    // Always cut the channel relative to the local ground. Endpoint heights
+    // define the flow direction; only add extra grade when the natural drop is
+    // insufficient, rather than lifting low sections up to an absolute target.
+    const additionalGrade = Math.max(0, minimumDrop - (upstream - downstream));
+    const localCut = depth + additionalGrade * hit.progress;
+    terrain.heights[i] = clamp(terrain.heights[i]! - localCut * channel, 0, 1);
     const wi = i * 3;
     if (bankWeight > 0) {
       const blend = clamp(bankWeight * 0.85, 0, 0.85);
