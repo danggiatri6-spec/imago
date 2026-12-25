@@ -28,8 +28,8 @@ function barycentricXZ(
 /**
  * Fills uncovered samples from the nearest covered sample using a multi-source
  * breadth-first traversal. This prevents empty pixels from becoming minY cliffs.
- * The source coverage is retained separately so callers can still distinguish
- * measured terrain from padded terrain in later material-bake stages.
+ * Coverage is used to identify the source footprint during baking; the current
+ * TerrainV2Data contract does not yet persist a coverage mask.
  */
 function fillUncoveredHeights(heights: Float32Array, covered: Uint8Array, resolution: number): void {
   const queue = new Int32Array(heights.length);
