@@ -6,6 +6,7 @@ import {
   getTerrainChunkSegments,
   getTerrainChunkSegmentsWithHysteresis,
   getTerrainChunkNeighborSegments,
+  getTerrainChunkBoundaryNormal,
   getTerrainHeightfieldNormal,
   getTerrainChunksIntersectingBrush,
 } from "./terrainLod";
@@ -73,6 +74,48 @@ describe("chunked terrain LOD", () => {
     expect(normal[2]).toBeCloseTo(-3 / length, 5);
     expect(Math.hypot(...normal)).toBeCloseTo(1, 7);
   });
+  it("interpolates shared boundary normals consistently on all four edges", () => {
+    const size = 96;
+    const resolution = 97;
+    const heights = new Float32Array(resolution * resolution);
+    const step = size / (resolution - 1);
+    for (let z = 0; z < resolution; z++) {
+      for (let x = 0; x < resolution; x++) {
+        const worldX = -size / 2 + x * step;
+        const worldZ = -size / 2 + z * step;
+        heights[z * resolution + x] = 0.8 * worldX - 1.3 * worldZ + Math.sin(worldX * 0.11) * 2;
+      }
+    }
+    const chunk = createTerrainChunks(size, 32).find((item) => item.id === "terrain-1-1")!;
+    const edgeNames = ["west", "east", "north", "south"] as const;
+    for (const edge of edgeNames) {
+      const neighborSegments = { [edge]: 4 };
+      const t = 0.375;
+      const actual = getTerrainChunkBoundaryNormal(
+        heights, resolution, size, chunk, edge, t, 8, neighborSegments,
+      );
+      const a = getTerrainHeightfieldNormal(
+        heights, resolution, size,
+        edge === "west" ? chunk.minX : edge === "east" ? chunk.maxX : chunk.minX + chunk.width * 0.25,
+        edge === "north" ? chunk.minZ : edge === "south" ? chunk.maxZ : chunk.minZ + chunk.depth * 0.25,
+      );
+      const b = getTerrainHeightfieldNormal(
+        heights, resolution, size,
+        edge === "west" ? chunk.minX : edge === "east" ? chunk.maxX : chunk.minX + chunk.width * 0.5,
+        edge === "north" ? chunk.minZ : edge === "south" ? chunk.maxZ : chunk.minZ + chunk.depth * 0.5,
+      );
+      const mixed = a.map((value, index) => value * 0.5 + b[index] * 0.5);
+      const length = Math.hypot(...mixed);
+      expect(actual[0]).toBeCloseTo(mixed[0] / length, 6);
+      expect(actual[1]).toBeCloseTo(mixed[1] / length, 6);
+      expect(actual[2]).toBeCloseTo(mixed[2] / length, 6);
+      expect(Math.hypot(...actual)).toBeCloseTo(1, 7);
+    }
+    expect(() => getTerrainChunkBoundaryNormal(
+      heights, resolution, size, chunk, "west", 1.1, 8, { west: 4 },
+    )).toThrow();
+  });
+
   it("stitches a fine edge to the coarser neighbor's piecewise-linear height profile", () => {
     const size = 64;
     const resolution = 65;
