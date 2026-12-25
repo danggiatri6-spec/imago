@@ -8,6 +8,7 @@ import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, getMeshBakeResolution, 
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
 import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
+import { resampleHeightfield, resampleSplatWeights } from "./terrainResampling";
 import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
 import { applySceneObjectActions, decodeScenePackHeightmap, decodeScenePackSplatmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
@@ -68,53 +69,6 @@ const BRUSH_TOOLS: Array<{ id: "raise" | "lower" | "flatten" | "smooth" | "rough
   { id: "roughen", label: "噪点" },
   { id: "revert", label: "还原" },
 ];
-
-function resampleHeightfield(source: Float32Array, sourceResolution: number, targetResolution: number): Float32Array {
-  if (source.length !== sourceResolution * sourceResolution) throw new Error("高度场尺寸与源分辨率不匹配");
-  if (sourceResolution === targetResolution) return new Float32Array(source);
-  const output = new Float32Array(targetResolution * targetResolution);
-  for (let y = 0; y < targetResolution; y++) {
-    const sy = y * (sourceResolution - 1) / (targetResolution - 1);
-    const y0 = Math.floor(sy), y1 = Math.min(sourceResolution - 1, y0 + 1), fy = sy - y0;
-    for (let x = 0; x < targetResolution; x++) {
-      const sx = x * (sourceResolution - 1) / (targetResolution - 1);
-      const x0 = Math.floor(sx), x1 = Math.min(sourceResolution - 1, x0 + 1), fx = sx - x0;
-      const a = source[y0 * sourceResolution + x0] * (1 - fx) + source[y0 * sourceResolution + x1] * fx;
-      const b = source[y1 * sourceResolution + x0] * (1 - fx) + source[y1 * sourceResolution + x1] * fx;
-      output[y * targetResolution + x] = a * (1 - fy) + b * fy;
-    }
-  }
-  return output;
-}
-
-function resampleSplatWeights(source: Float32Array, sourceResolution: number, targetResolution: number): Float32Array {
-  if (source.length !== sourceResolution * sourceResolution * 3) throw new Error("材质权重图尺寸与源分辨率不匹配");
-  if (sourceResolution === targetResolution) return new Float32Array(source);
-  const output = new Float32Array(targetResolution * targetResolution * 3);
-  for (let y = 0; y < targetResolution; y++) {
-    const sy = y * (sourceResolution - 1) / (targetResolution - 1);
-    const y0 = Math.floor(sy), y1 = Math.min(sourceResolution - 1, y0 + 1), fy = sy - y0;
-    for (let x = 0; x < targetResolution; x++) {
-      const sx = x * (sourceResolution - 1) / (targetResolution - 1);
-      const x0 = Math.floor(sx), x1 = Math.min(sourceResolution - 1, x0 + 1), fx = sx - x0;
-      const target = (y * targetResolution + x) * 3;
-      for (let channel = 0; channel < 3; channel++) {
-        const a0 = source[(y0 * sourceResolution + x0) * 3 + channel];
-        const a1 = source[(y0 * sourceResolution + x1) * 3 + channel];
-        const b0 = source[(y1 * sourceResolution + x0) * 3 + channel];
-        const b1 = source[(y1 * sourceResolution + x1) * 3 + channel];
-        const a = a0 * (1 - fx) + a1 * fx;
-        const b = b0 * (1 - fx) + b1 * fx;
-        output[target + channel] = a * (1 - fy) + b * fy;
-      }
-      const total = output[target] + output[target + 1] + output[target + 2] || 1;
-      output[target] /= total;
-      output[target + 1] /= total;
-      output[target + 2] /= total;
-    }
-  }
-  return output;
-}
 
 function splatmapColorRgb(weights: Float32Array, pixelIndex: number): [number, number, number] {
   const offset = pixelIndex * 3;
