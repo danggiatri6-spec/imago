@@ -28,6 +28,7 @@ export interface TerrainV2Data {
   splatWeights: SplatWeights;
   /** Vertical range represented by normalized height values, in metres. */
   heightRangeMeters?: number;
+  minHeightMeters?: number;
 }
 
 export interface TerrainPoint { x: number; z: number }
@@ -162,6 +163,7 @@ export function generateTerrainV2(options: TerrainV2Options): TerrainV2Data {
   return {
     resolution, sizeMeters, seed, preset: options.preset,
     heightRangeMeters: maxHeight,
+    minHeightMeters: 0,
     heights: smoothed,
     splatWeights: calculateWeights(smoothed, resolution, waterLevel),
   };
@@ -176,7 +178,7 @@ export function carveLakeBasin(
   const depth = Math.max(0, options.depthMeters ?? 2.5) / Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters);
   const target = options.elevationMeters === undefined
     ? null
-    : clamp(options.elevationMeters / Math.max(1, terrain.sizeMeters), 0, 1);
+    : clamp((options.elevationMeters - (terrain.minHeightMeters ?? 0)) / Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters), 0, 1);
   const half = terrain.sizeMeters / 2;
   for (let z = 0; z < terrain.resolution; z++) for (let x = 0; x < terrain.resolution; x++) {
     const wx = (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
@@ -250,7 +252,7 @@ export function createTerrainV2FromHeightfield(
   const span = Math.max(0.0001, max - min);
   const heights = Float32Array.from(source, (value) => clamp((value - min) / span, 0, 1));
   return {
-    resolution, sizeMeters, seed: 0, preset: "coral-island", heightRangeMeters: span, heights,
+    resolution, sizeMeters, seed: 0, preset: "coral-island", heightRangeMeters: span, minHeightMeters: min, heights,
     splatWeights: calculateWeights(heights, resolution, clamp((waterLevelMeters - min) / span, 0, 1)),
   };
 }
