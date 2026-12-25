@@ -28,7 +28,7 @@ describe("Terrain Studio v2 core", () => {
     expect(terrain.heights[128 * 256 + 160]).toBeLessThan(beforeStream);
   });
   it("maps an absolute lake elevation against the terrain's actual vertical range", () => {
-    const source = new Float32Array(32 * 32).fill(10);
+    const source = Float32Array.from({ length: 32 * 32 }, (_, i) => 10 + (i % 32) * (8 / 31));
     const terrain = createTerrainV2FromHeightfield(source, 32, 256, 0);
     terrain.heights.fill(1);
     carveLakeBasin(terrain, { center: { x: 0, z: 0 }, radiusMeters: 32, depthMeters: 2, elevationMeters: 14 });
