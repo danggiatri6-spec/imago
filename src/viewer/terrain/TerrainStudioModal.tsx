@@ -1004,7 +1004,8 @@ export function TerrainStudioModal({
             value * (highResolutionSource.heightRangeMeters[1] - highResolutionSource.heightRangeMeters[0]),
         )
       : resampleHeightfield(heightsRef.current, GRID_RES, exportResolution);
-    const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, highResolutionSource?.sizeMeters ?? terrainSize, seaLevel);
+    const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, terrainFrameRef.current.sizeMeters, seaLevel);
+    terrain.centerMeters = { ...terrainFrameRef.current.centerMeters };
     if (highResolutionSource) {
       terrain.heights = new Float32Array(highResolutionSource.heights);
       if (highResolutionSource.centerMeters) terrain.centerMeters = { ...highResolutionSource.centerMeters };
