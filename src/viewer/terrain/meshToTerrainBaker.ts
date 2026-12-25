@@ -276,17 +276,22 @@ function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: number, region
  * Bakes the visible top-facing material composite into an XZ-aligned PNG.
  * This is a lit diffuse composite (not a lossless export of individual PBR maps).
  */
-export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution: number): Promise<Blob> {
+export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution: number, region?: MeshTerrainBakeRegion): Promise<Blob> {
   if (typeof document === "undefined") throw new Error("贴图烘焙需要浏览器环境");
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
   if (bounds.isEmpty()) throw new Error("模型没有可烘焙的贴图表面");
-  const sizeMeters = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
+  const footprint = resolveBakeRegion(bounds, region);
+  const sizeMeters = Math.max(footprint.maxX - footprint.minX, footprint.maxZ - footprint.minZ);
   const heightRange = Math.max(0.1, bounds.max.y - bounds.min.y);
   if (!(sizeMeters > 0)) throw new Error("模型水平尺寸无效");
+  const centerX = (footprint.minX + footprint.maxX) * 0.5;
+  const centerZ = (footprint.minZ + footprint.maxZ) * 0.5;
 
   const scene = new THREE.Scene();
   const center = bounds.getCenter(new THREE.Vector3());
+  center.x = centerX;
+  center.z = centerZ;
   const camera = new THREE.OrthographicCamera(
     -sizeMeters / 2, sizeMeters / 2, sizeMeters / 2, -sizeMeters / 2, 0.1, heightRange + 30,
   );
