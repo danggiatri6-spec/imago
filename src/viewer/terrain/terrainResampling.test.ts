@@ -39,6 +39,27 @@ describe("terrain data resampling", () => {
     expect(Array.from(resampleSplatWeights(source, 2, 2))).toEqual(Array.from(source));
   });
 
+  it("normalizes same-resolution splatmaps and supplies grass for empty pixels", () => {
+    const source = new Float32Array([
+      2, 2, 0,
+      0, 0, 0,
+      0.25, 0.25, 0.5,
+      1, 0, 0,
+    ]);
+    const result = resampleSplatWeights(source, 2, 2);
+    expect(Array.from(result.slice(0, 3))).toEqual([0.5, 0.5, 0]);
+    expect(Array.from(result.slice(3, 6))).toEqual([0, 1, 0]);
+    expect(Array.from(result.slice(6, 9))).toEqual([0.25, 0.25, 0.5]);
+    expect(Array.from(result.slice(9, 12))).toEqual([1, 0, 0]);
+  });
+
+  it("rejects non-finite or negative splat weights even without resampling", () => {
+    expect(() => resampleSplatWeights(new Float32Array([1, -0.1, 0, 1, 0, 0]), 2, 2)).toThrow("材质权重样本无效");
+    const invalid = new Float32Array([1, 0, 0, 1, 0, 0]);
+    invalid[4] = Number.NaN;
+    expect(() => resampleSplatWeights(invalid, 2, 2)).toThrow("材质权重样本无效");
+  });
+
   it("rejects invalid source dimensions and sample counts", () => {
     expect(() => resampleHeightfield(new Float32Array(3), 2, 2)).toThrow();
     expect(() => resampleHeightfield(new Float32Array(4), 1, 2)).toThrow();
