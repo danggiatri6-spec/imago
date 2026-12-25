@@ -64,7 +64,7 @@ describe("GLB water mesh extraction", () => {
 
   it("extracts a curved stream centerline from segmented water mesh cross sections", () => {
     const mesh = makeCurvedStream([
-      [-20, 0], [-10, 5], [0, -5], [10, 5], [20, 0],
+      [-30, 0], [-15, 8], [0, -8], [15, 8], [30, 0],
     ]);
     const result = extractWaterFromMesh(mesh, { id: "curved-stream", name: "Curved River" });
     expect(result.kind).toBe("stream");
