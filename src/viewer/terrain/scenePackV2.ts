@@ -27,6 +27,27 @@ export interface ScenePackWaterfallV2 {
   widthMeters: number; dropHeightMeters: number; slopeDeg: number; flowSpeed: number;
   mistEnabled: boolean; autoDetected: boolean;
 }
+
+/** Canonical Viewer-side query representation; horizontal X/Y, elevation Z. */
+export interface ScenePackRuntimeWaterBodyV1 {
+  id: string;
+  type: "ocean" | "lake" | "pool" | "stream";
+  priority: number;
+  version: number;
+  surfaceElevationZ: number;
+  boundary:
+    | { kind: "global" }
+    | { kind: "ellipse"; centerX: number; centerY: number; radiusX: number; radiusY: number }
+    | { kind: "river-spline"; points: Array<{
+        x: number; y: number; surfaceElevationZ: number; widthMeters: number; flowSpeedMps: number;
+      }> };
+}
+export interface ScenePackWaterRuntimeV1 {
+  schemaVersion: 1;
+  coordinateSystem: "inrealm_z_up";
+  bodies: ScenePackRuntimeWaterBodyV1[];
+}
+
 export interface ScenePackWaterV2 {
   /** Legacy single-ocean fields retained for existing v2 readers. */
   enabled?: boolean;
@@ -91,6 +112,71 @@ export interface ScenePackSceneV2 {
   sceneObjects?: ScenePackSceneObjectV2[];
 }
 
+export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePackWaterRuntimeV1 {
+  const bodies: ScenePackRuntimeWaterBodyV1[] = [];
+  if (input.ocean.enabled) {
+    bodies.push({
+      id: "ocean-global",
+      type: "ocean",
+      priority: 0,
+      version: 1,
+      surfaceElevationZ: input.ocean.levelMeters,
+      boundary: { kind: "global" },
+    });
+  }
+  for (const lake of input.lakes) {
+    const radiusX = lake.radiusX ?? lake.radiusMeters;
+    const radiusY = lake.radiusZ ?? lake.radiusMeters;
+    if (!lake.id.trim() || ![lake.center.x, lake.center.z, radiusX, radiusY, lake.elevationMeters].every(Number.isFinite) ||
+        radiusX <= 0 || radiusY <= 0) {
+      throw new Error("Scene Pack 湖泊水体数据无效");
+    }
+    bodies.push({
+      id: lake.id,
+      type: "lake",
+      priority: 10,
+      version: 1,
+      surfaceElevationZ: lake.elevationMeters,
+      boundary: {
+        kind: "ellipse",
+        centerX: lake.center.x,
+        centerY: -lake.center.z,
+        radiusX,
+        radiusY,
+      },
+    });
+  }
+  for (const stream of input.streams) {
+    if (!stream.id.trim() || stream.points.length < 2 ||
+        !Number.isFinite(stream.widthMeters) || stream.widthMeters <= 0 ||
+        !Number.isFinite(stream.flowSpeed) || stream.flowSpeed < 0) {
+      throw new Error("Scene Pack 溪流水体数据无效");
+    }
+    const sourcePoints = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
+    const points = sourcePoints.map((point) => ({
+      x: point.x,
+      y: -point.z,
+      surfaceElevationZ: point.y ?? input.ocean.levelMeters,
+      widthMeters: stream.widthMeters,
+      flowSpeedMps: stream.flowSpeed,
+    }));
+    if (points.some((point) => ![point.x, point.y, point.surfaceElevationZ].every(Number.isFinite)) ||
+        points.slice(1).every((point, index) =>
+          Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y) <= 1e-6)) {
+      throw new Error("Scene Pack 溪流控制点无效或全部重合");
+    }
+    bodies.push({
+      id: stream.id,
+      type: "stream",
+      priority: 20,
+      version: 1,
+      surfaceElevationZ: points[0]!.surfaceElevationZ,
+      boundary: { kind: "river-spline", points },
+    });
+  }
+  return { schemaVersion: 1, coordinateSystem: "inrealm_z_up", bodies };
+}
+
 export function serializeWaterV2(input: ScenePackWaterV2): string {
   const ocean = { ...input.ocean };
   const legacy = {
@@ -99,8 +185,9 @@ export function serializeWaterV2(input: ScenePackWaterV2): string {
     shallowColor: ocean.shallowColor,
     deepColor: ocean.deepColor,
   };
+  const runtime = createScenePackWaterRuntimeV1(input);
   return JSON.stringify({
-    ...legacy, ocean, lakes: input.lakes, streams: input.streams,
+    ...legacy, ocean, lakes: input.lakes, streams: input.streams, runtime,
     ...(input.waterfalls ? { waterfalls: input.waterfalls } : {}),
     ...(input.waterfallSlopeThresholdDeg !== undefined ? { waterfallSlopeThresholdDeg: input.waterfallSlopeThresholdDeg } : {}),
     ...(input.waterfallMinDropMeters !== undefined ? { waterfallMinDropMeters: input.waterfallMinDropMeters } : {}),
