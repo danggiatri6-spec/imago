@@ -68,6 +68,25 @@ describe("Scene Pack v2 loader", () => {
     expect(view.getFloat32(4, true)).toBeCloseTo(sourceTerrain.heights[1], 7);
   });
 
+  it("preserves a high-resolution mesh-baked heightmap above the editor preview resolution", async () => {
+    const resolution = 1024;
+    const source = new Float32Array(resolution * resolution).fill(0.25);
+    source[0] = 0;
+    source[1] = 1;
+    source[source.length - 1] = 0.8765432;
+    const highResolutionTerrain = createTerrainV2FromHeightfield(source, resolution, 256, 0);
+    const manifest = createSceneManifestV2(highResolutionTerrain, [0, 100], environment);
+    const archive = await createScenePackV2Archive(highResolutionTerrain, manifest, water);
+    const loaded = await loadScenePackV2Archive(archive);
+    expect(loaded.scene.terrain.resolution).toBe(1024);
+    const floatHeightmap = loaded.files.get("terrain/heightmap.f32");
+    expect(floatHeightmap?.size).toBe(resolution * resolution * 4);
+    const view = new DataView(await floatHeightmap!.arrayBuffer());
+    expect(view.getFloat32(0, true)).toBeCloseTo(0, 6);
+    expect(view.getFloat32(4, true)).toBeCloseTo(1, 6);
+    expect(view.getFloat32((source.length - 1) * 4, true)).toBeCloseTo(0.8765432, 6);
+  });
+
   it("round-trips extended lake, stream elevation and waterfall data", async () => {
     const sourceTerrain = terrain();
     const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
