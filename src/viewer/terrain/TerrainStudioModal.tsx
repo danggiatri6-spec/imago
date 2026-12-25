@@ -1157,11 +1157,47 @@ export function TerrainStudioModal({
       }
 
       const water = loaded.water as unknown as ScenePackWaterV2;
-      const importedTerrainCenter = loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 };
-      const importedTerrainSize = loaded.scene.terrain.sizeMeters;
+      const hasSourceWorldTerrainFrame = loaded.scene.terrain.centerMeters !== undefined;
+      let parsedRoot: THREE.Object3D | null = null;
+      let restoreSummary = { hiddenBakedTerrain: 0, visibleObjects: 0, hiddenExtractedWater: 0, unresolvedObjects: 0 };
+      let sourceCenterX = 0;
+      let sourceCenterZ = 0;
+      let sourceFitScale = 1;
+      const glbAsset = loaded.sourceSceneAssets.find((asset) => asset.path.toLowerCase().endsWith(".glb"));
+      if (glbAsset) {
+        parsedRoot = await parseMeshFile(new File([glbAsset.blob], "restored-scene.glb", { type: glbAsset.contentType }));
+        parsedRoot.updateMatrixWorld(true);
+        restoreSummary = applySceneObjectActions(parsedRoot, loaded.scene.sceneObjects ?? []);
+        const bounds = new THREE.Box3().setFromObject(parsedRoot);
+        sourceCenterX = (bounds.min.x + bounds.max.x) * 0.5;
+        sourceCenterZ = (bounds.min.z + bounds.max.z) * 0.5;
+        const sourceSize = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
+        sourceFitScale = sourceSize > 0 ? terrainSize / sourceSize : 1;
+        parsedRoot.scale.set(sourceFitScale, 1, sourceFitScale);
+        parsedRoot.position.set(-sourceCenterX * sourceFitScale, 0, -sourceCenterZ * sourceFitScale);
+        parsedRoot.updateMatrixWorld(true);
+      }
+      // New packs store terrain/water coordinates in the original GLB world frame.
+      // The restored GLB is fitted to the editor's current workspace, so apply the
+      // exact same XZ transform to every dependent item. Legacy packs keep their
+      // historical origin-centred terrain convention.
+      const transformSourceX = (x: number) => hasSourceWorldTerrainFrame && glbAsset
+        ? (x - sourceCenterX) * sourceFitScale : x;
+      const transformSourceZ = (z: number) => hasSourceWorldTerrainFrame && glbAsset
+        ? (z - sourceCenterZ) * sourceFitScale : z;
+      const transformSourceLength = (value: number) => hasSourceWorldTerrainFrame && glbAsset
+        ? value * sourceFitScale : value;
+      const sourceTerrainCenter = loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 };
+      const importedTerrainCenter = {
+        x: transformSourceX(sourceTerrainCenter.x),
+        z: transformSourceZ(sourceTerrainCenter.z),
+      };
+      const importedTerrainSize = transformSourceLength(loaded.scene.terrain.sizeMeters);
       const lakes: LakeWaterBody[] = water.lakes.map((lake) => ({
-        id: lake.id, name: lake.id, centerX: lake.center.x, centerZ: lake.center.z,
-        radiusX: lake.radiusX ?? lake.radiusMeters, radiusZ: lake.radiusZ ?? lake.radiusMeters,
+        id: lake.id, name: lake.id,
+        centerX: transformSourceX(lake.center.x), centerZ: transformSourceZ(lake.center.z),
+        radiusX: transformSourceLength(lake.radiusX ?? lake.radiusMeters),
+        radiusZ: transformSourceLength(lake.radiusZ ?? lake.radiusMeters),
         waterLevelY: lake.elevationMeters,
         shallowColor: lake.shallowColor ?? water.ocean.shallowColor,
         deepColor: lake.deepColor ?? water.ocean.deepColor, opacity: lake.opacity ?? 0.84,
@@ -1169,35 +1205,25 @@ export function TerrainStudioModal({
       const streams: StreamSplineWater[] = water.streams.map((stream) => ({
         id: stream.id, name: stream.id,
         points: stream.points.map((point) => ({
-          x: point.x,
-          y: Number.isFinite(point.y) ? point.y! : sampleHeightAtWorld(restoredHeights, GRID_RES, importedTerrainSize, point.x - importedTerrainCenter.x, point.z - importedTerrainCenter.z) - 0.12,
-          z: point.z,
+          x: transformSourceX(point.x),
+          y: Number.isFinite(point.y) ? point.y! : sampleHeightAtWorld(restoredHeights, GRID_RES, importedTerrainSize, transformSourceX(point.x) - importedTerrainCenter.x, transformSourceZ(point.z) - importedTerrainCenter.z) - 0.12,
+          z: transformSourceZ(point.z),
         })),
-        widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity,
+        widthMeters: transformSourceLength(stream.widthMeters), flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity,
         reverseFlow: stream.reverseFlow,
         shallowColor: stream.shallowColor ?? water.ocean.shallowColor,
         foamColor: stream.foamColor ?? "#dffaff",
       }));
-      const waterfalls = (water.waterfalls ?? []).map((waterfall) => ({ ...waterfall }));
+      const waterfalls = (water.waterfalls ?? []).map((waterfall) => ({
+        ...waterfall,
+        topX: transformSourceX(waterfall.topX),
+        topZ: transformSourceZ(waterfall.topZ),
+        bottomX: transformSourceX(waterfall.bottomX),
+        bottomZ: transformSourceZ(waterfall.bottomZ),
+        widthMeters: transformSourceLength(waterfall.widthMeters),
+      }));
       const waterfallSlopeThresholdDeg = water.waterfallSlopeThresholdDeg ?? 45;
       const waterfallMinDropMeters = water.waterfallMinDropMeters ?? 1.5;
-
-      let parsedRoot: THREE.Object3D | null = null;
-      let restoreSummary = { hiddenBakedTerrain: 0, visibleObjects: 0, hiddenExtractedWater: 0, unresolvedObjects: 0 };
-      const glbAsset = loaded.sourceSceneAssets.find((asset) => asset.path.toLowerCase().endsWith(".glb"));
-      if (glbAsset) {
-        parsedRoot = await parseMeshFile(new File([glbAsset.blob], "restored-scene.glb", { type: glbAsset.contentType }));
-        parsedRoot.updateMatrixWorld(true);
-        restoreSummary = applySceneObjectActions(parsedRoot, loaded.scene.sceneObjects ?? []);
-        const bounds = new THREE.Box3().setFromObject(parsedRoot);
-        const centerX = (bounds.min.x + bounds.max.x) * 0.5;
-        const centerZ = (bounds.min.z + bounds.max.z) * 0.5;
-        const sourceSize = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
-        const fitScale = sourceSize > 0 ? terrainSize / sourceSize : 1;
-        parsedRoot.scale.set(fitScale, 1, fitScale);
-        parsedRoot.position.set(-centerX * fitScale, 0, -centerZ * fitScale);
-        parsedRoot.updateMatrixWorld(true);
-      }
 
       pushSnapshot();
       heightsRef.current = restoredHeights;
@@ -1207,10 +1233,10 @@ export function TerrainStudioModal({
         heights: new Float32Array(normalized),
         resolution: loaded.scene.terrain.resolution,
         heightRangeMeters: [minY, maxY],
-        sizeMeters: loaded.scene.terrain.sizeMeters,
-        centerMeters: loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 },
+        sizeMeters: importedTerrainSize,
+        centerMeters: importedTerrainCenter,
       };
-      terrainFrameRef.current = { sizeMeters: loaded.scene.terrain.sizeMeters, centerMeters: loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 } };
+      terrainFrameRef.current = { sizeMeters: importedTerrainSize, centerMeters: importedTerrainCenter };
       baselineRef.current = new Float32Array(restoredHeights);
       setWaterSystem({
         version: 1, lakes, streams, waterfalls,
