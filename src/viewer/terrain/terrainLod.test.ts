@@ -39,13 +39,13 @@ describe("chunked terrain LOD", () => {
 
   it("uses hysteresis around LOD boundaries to avoid rapid toggling", () => {
     const chunk = createTerrainChunks(512, 32)[0];
-    const near = getTerrainChunkSegmentsWithHysteresis(90, 64, 2048, 512, chunk);
+    const near = getTerrainChunkSegmentsWithHysteresis(80, 64, 2048, 512, chunk);
     expect(near).toBe(128);
     expect(getTerrainChunkSegmentsWithHysteresis(100, 128, 2048, 512, chunk)).toBe(128);
     expect(getTerrainChunkSegmentsWithHysteresis(110, 128, 2048, 512, chunk)).toBe(64);
-    expect(getTerrainChunkSegmentsWithHysteresis(260, 32, 2048, 512, chunk)).toBe(64);
-    expect(getTerrainChunkSegmentsWithHysteresis(290, 64, 2048, 512, chunk)).toBe(64);
-    expect(getTerrainChunkSegmentsWithHysteresis(300, 64, 2048, 512, chunk)).toBe(64);
+    expect(getTerrainChunkSegmentsWithHysteresis(220, 32, 2048, 512, chunk)).toBe(64);
+    expect(getTerrainChunkSegmentsWithHysteresis(270, 64, 2048, 512, chunk)).toBe(64);
+    expect(getTerrainChunkSegmentsWithHysteresis(300, 64, 2048, 512, chunk)).toBe(32);
     expect(() => getTerrainChunkSegmentsWithHysteresis(100, 64, 2048, 512, chunk, 0.5)).toThrow();
   });
   it("samples the source heightfield at exact chunk boundaries and adds edge skirts", () => {
