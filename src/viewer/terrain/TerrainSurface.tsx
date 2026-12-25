@@ -15,7 +15,7 @@ import {
   getTerrainChunkSegments,
   getTerrainChunkSegmentsWithHysteresis,
   getTerrainChunkNeighborSegments,
-  getTerrainHeightfieldNormal,
+  getTerrainChunkBoundaryNormal,
   getTerrainChunksIntersectingBrush,
   type TerrainChunkNeighborSegments,
 } from "./terrainLod";
@@ -332,29 +332,9 @@ function TerrainChunkMesh({ chunk, segments, neighborSegments, rebuildToken, ter
     next.computeVertexNormals();
     const normalAttribute = next.getAttribute("normal") as THREE.BufferAttribute;
     const setBoundaryNormal = (vertexIndex: number, edge: keyof TerrainChunkNeighborSegments, t: number) => {
-      const coarseSegments = neighborSegments[edge];
-      const normalAt = (edgeT: number) => {
-        const x = edge === "west" ? chunk.minX : edge === "east" ? chunk.maxX : chunk.minX + chunk.width * edgeT;
-        const z = edge === "north" ? chunk.minZ : edge === "south" ? chunk.maxZ : chunk.minZ + chunk.depth * edgeT;
-        return getTerrainHeightfieldNormal(heightsRef.current, sourceResolution, terrainSize, x, z);
-      };
-      let normal: [number, number, number];
-      if (coarseSegments !== undefined && coarseSegments < segments && segments % coarseSegments === 0) {
-        const scaled = t * coarseSegments;
-        const lower = Math.min(coarseSegments - 1, Math.floor(scaled));
-        const fraction = Math.max(0, Math.min(1, scaled - lower));
-        const a = normalAt(lower / coarseSegments);
-        const b = normalAt((lower + 1) / coarseSegments);
-        const mixed: [number, number, number] = [
-          a[0] * (1 - fraction) + b[0] * fraction,
-          a[1] * (1 - fraction) + b[1] * fraction,
-          a[2] * (1 - fraction) + b[2] * fraction,
-        ];
-        const length = Math.hypot(...mixed) || 1;
-        normal = [mixed[0] / length, mixed[1] / length, mixed[2] / length];
-      } else {
-        normal = normalAt(t);
-      }
+      const normal = getTerrainChunkBoundaryNormal(
+        heightsRef.current, sourceResolution, terrainSize, chunk, edge, t, segments, neighborSegments,
+      );
       normalAttribute.setXYZ(vertexIndex, normal[0], normal[1], normal[2]);
     };
     const side = segments + 1;
