@@ -143,7 +143,7 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
       !Array.isArray(range) || range.length !== 2 ||
       !range.every((v) => typeof v === "number" && Number.isFinite(v)) ||
       Number(range[1]) <= Number(range[0]) ||
-      (terrain.resolution !== 256 && terrain.resolution !== 512) ||
+      (!Number.isInteger(terrain.resolution) || Number(terrain.resolution) < 256 || Number(terrain.resolution) > 2048) ||
       terrain.heightmap !== "terrain/heightmap.png" || terrain.splatmap !== "terrain/splatmap.png") {
     throw new Error("Scene Pack 地形清单无效");
   }
