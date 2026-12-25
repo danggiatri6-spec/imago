@@ -1430,8 +1430,13 @@ export function TerrainStudioModal({
   };
 
   const handleInspectMeshFile = async (file: File) => {
-    disposeImportedMeshRoot(pendingMeshRootRef.current);
+    const previousRoots = new Set<THREE.Object3D>();
+    if (pendingMeshRootRef.current) previousRoots.add(pendingMeshRootRef.current);
+    if (restoredSceneRootRef.current) previousRoots.add(restoredSceneRootRef.current);
+    previousRoots.forEach(disposeImportedMeshRoot);
     pendingMeshRootRef.current = null;
+    restoredSceneRootRef.current = null;
+    setRestoredSceneRoot(null);
     pendingMeshFileRef.current = null;
     sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
     setSourceSceneAsset(null);
@@ -1635,7 +1640,9 @@ export function TerrainStudioModal({
 
   useEffect(() => {
     if (!open) {
-      disposeImportedMeshRoot(pendingMeshRootRef.current);
+      if (pendingMeshRootRef.current && pendingMeshRootRef.current !== restoredSceneRootRef.current) {
+        disposeImportedMeshRoot(pendingMeshRootRef.current);
+      }
       pendingMeshRootRef.current = null;
       pendingMeshFileRef.current = null;
       setMeshImportCandidates([]);
