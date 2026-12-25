@@ -82,9 +82,20 @@ describe("Terrain Studio v2 core", () => {
     const water = JSON.parse(serializeWaterV2({
       ocean: { enabled: true, levelMeters: 2, shallowColor: "#22c9bd", deepColor: "#034", waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true },
       lakes: [{ id: "lake-1", center: { x: 1, z: 2 }, radiusMeters: 20, elevationMeters: 3, rippleStrength: 0.2 }],
-      streams: [{ id: "stream-1", points: [{ x: 0, z: 0 }, { x: 2, z: 1 }, { x: 4, z: 2 }], widthMeters: 5, flowSpeed: 1, foamIntensity: 0.4 }],
+      streams: [{ id: "stream-1", points: [{ x: 0, z: 0 }, { x: 2, z: 1 }, { x: 4, z: 2 }], widthMeters: 5, flowSpeed: 1, foamIntensity: 0.4, reverseFlow: true }],
+      waterfalls: [{
+        id: "fall-1", name: "Waterfall #1", sourceStreamId: "stream-1",
+        topX: 4, topY: 8, topZ: 2, bottomX: 5, bottomY: 3, bottomZ: 2,
+        widthMeters: 5, dropHeightMeters: 5, slopeDeg: 78,
+        flowSpeed: 1.6, mistEnabled: true, autoDetected: true,
+      }],
     }));
-    expect(water).toMatchObject({ enabled: true, levelY: 2, ocean: { enabled: true }, lakes: [{ id: "lake-1" }], streams: [{ id: "stream-1" }] });
+    expect(water).toMatchObject({
+      enabled: true, levelY: 2, ocean: { enabled: true },
+      lakes: [{ id: "lake-1" }],
+      streams: [{ id: "stream-1", reverseFlow: true }],
+      waterfalls: [{ id: "fall-1", sourceStreamId: "stream-1", dropHeightMeters: 5 }],
+    });
     const terrain = generateTerrainV2({ resolution: 256, preset: "coral-island" });
     const manifest = createSceneManifestV2(terrain, [-5, 80], { skySource: "custom", weather: "clear", timeOfDay: 12, fogDensity: 0.01 });
     const heightPng = encodeHeightmapPng(terrain);
