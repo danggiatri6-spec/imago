@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { generateTerrainHeightfield } from "./terrainEngine";
+import {
+  buildTerrainChunkGeometryData,
+  createTerrainChunks,
+  getTerrainChunkSegments,
+} from "./terrainLod";
+
+describe("chunked terrain LOD", () => {
+  it("tiles square terrain bounds without gaps or overlaps", () => {
+    const chunks = createTerrainChunks(96, 32);
+    expect(chunks).toHaveLength(9);
+    expect(chunks[0]).toMatchObject({ minX: -48, maxX: -16, minZ: -48, maxZ: -16 });
+    expect(chunks[8]).toMatchObject({ minX: 16, maxX: 48, minZ: 16, maxZ: 48 });
+    expect(chunks.reduce((sum, chunk) => sum + chunk.width * chunk.depth, 0)).toBe(96 * 96);
+    expect(() => createTerrainChunks(0, 32)).toThrow();
+  });
+
+  it("reduces chunk grid density with distance and never exceeds source sample density", () => {
+    const chunk = createTerrainChunks(512, 32)[0];
+    const near = getTerrainChunkSegments(20, 2048, 512, chunk);
+    const middle = getTerrainChunkSegments(180, 2048, 512, chunk);
+    const far = getTerrainChunkSegments(700, 2048, 512, chunk);
+    expect(near).toBe(64);
+    expect(middle).toBe(32);
+    expect(far).toBe(8);
+    expect(getTerrainChunkSegments(20, 97, 512, chunk)).toBe(4);
+    expect(() => getTerrainChunkSegments(-1, 97, 512, chunk)).toThrow();
+  });
+
+  it("samples the source heightfield at exact chunk boundaries and adds edge skirts", () => {
+    const resolution = 33;
+    const size = 96;
+    const heights = generateTerrainHeightfield(resolution, size, "island", 19);
+    const chunk = createTerrainChunks(size, 32)[0];
+    const data = buildTerrainChunkGeometryData(heights, resolution, size, chunk, 8, 2);
+    const topVertexCount = 9 * 9;
+    expect(data.positions).toHaveLength((topVertexCount + 4 * 9) * 3);
+    expect(data.indices.length).toBeGreaterThan(8 * 8 * 6);
+    expect(data.positions[1]).toBeCloseTo(heights[0], 4);
+    expect(data.positions[3 * 8 * 8 + 1]).toBeCloseTo(
+      heights[8 * resolution + 8],
+      4,
+    );
+    expect(Array.from(data.positions).every(Number.isFinite)).toBe(true);
+    expect(() => buildTerrainChunkGeometryData(heights, resolution, size, chunk, 0)).toThrow();
+  });
+});
