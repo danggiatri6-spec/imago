@@ -871,6 +871,7 @@ export function TerrainStudioModal({
       lakes: waterSystem.lakes.map((lake) => ({
         id: lake.id, center: { x: lake.centerX, z: lake.centerZ },
         radiusMeters: Math.max(lake.radiusX, lake.radiusZ), elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
+        ...(lake.boundaryPoints?.length ? { boundaryPoints: lake.boundaryPoints.map((point) => ({ x: point.x, z: point.z })) } : {}),
       })),
       streams: waterSystem.streams.map((stream) => ({
         id: stream.id, points: stream.points.map((point) => ({ x: point.x, z: point.z })),
@@ -1499,6 +1500,19 @@ export function TerrainStudioModal({
                 <input type="range" min={2} max={40} value={splineWidth} onChange={(e) => setSplineWidth(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <div style={{ fontSize: 11, color: "#94a3b8" }}>在俯视图逐点绘制溪流中心线（至少 2 点），完成后生成水体并写入 Scene Pack。</div>
+              <button type="button" className="filter" disabled={splinePoints.length < 3} onClick={() => {
+                const xs = splinePoints.map((p) => p.x), zs = splinePoints.map((p) => p.z);
+                const lake: LakeWaterBody = {
+                  id: "lake-poly-" + Date.now().toString(36), name: "自由湖泊 #" + (waterSystem.lakes.length + 1),
+                  centerX: (Math.min(...xs) + Math.max(...xs)) / 2, centerZ: (Math.min(...zs) + Math.max(...zs)) / 2,
+                  radiusX: Math.max(1, (Math.max(...xs) - Math.min(...xs)) / 2), radiusZ: Math.max(1, (Math.max(...zs) - Math.min(...zs)) / 2),
+                  waterLevelY: Math.max(...splinePoints.map((p) => sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, p.x, p.z))),
+                  shallowColor: "#38bdf8", deepColor: "#0c4a6e", opacity: 0.85,
+                  boundaryPoints: splinePoints.map((p) => ({ x: p.x, z: p.z })),
+                };
+                setWaterSystem((prev) => ({ ...prev, lakes: [...prev.lakes, lake] })); setSplinePoints([]);
+                setStatusNotice("已创建自由岸线湖泊印章；边界多边形将写入 Scene Pack 水体数据。");
+              }}>完成自由湖泊印章 ({splinePoints.length} 点)</button>
               <div style={{ display: "flex", gap: 6 }}>
                 <button type="button" className="filter" style={{ flex: 1 }} disabled={splinePoints.length < 2} onClick={() => {
                   const stream: StreamSplineWater = {
