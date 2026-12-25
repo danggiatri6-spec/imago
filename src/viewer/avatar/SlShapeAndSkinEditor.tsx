@@ -1446,7 +1446,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
   const [savedTextures, setSavedTextures] = useState<SavedSkinTexture[]>([]);
   const [textureLibraryOpen, setTextureLibraryOpen] = useState(false);
   const [activeZone, setActiveZone] = useState<SkinZoneId>("head");
-  const [activeTab, setActiveTab] = useState<SkinTabId>("color");
   const [notice, setNotice] = useState<string | null>(null);
   const [autoFocus, setAutoFocus] = useState(true);
   const importRef = useRef<HTMLInputElement | null>(null);
@@ -1520,7 +1519,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
   }, []);
 
   const pbr = ensurePbr(skin);
-  const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS, ...(skin.params ?? {}) };
   const isDirty = JSON.stringify(skin) !== JSON.stringify(baselineSkin);
 
   const commitSkin = (next: SlSkinSlots) => {
@@ -1532,10 +1530,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
       setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     }
-  };
-
-  const updateParam = (key: keyof SlSkinParams, val: number) => {
-    commitSkin({ ...skinRef.current, params: { ...params, [key]: val } });
   };
 
   const updatePbrMap = (zone: SkinZoneId, channel: SkinPbrChannel, dataUrl: string | null) => {
@@ -1702,7 +1696,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
                   title={`点击选择 ${z.label} 贴图（PNG / JPEG / WebP）`}
                   onClick={() => {
                     setActiveZone(z.id);
-                    setActiveTab("pbr");
                     zonePickerRefs.current[z.id]?.click();
                   }}
                   style={{
@@ -1829,7 +1822,7 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
         onRefocus={() => dispatchAppearanceFocus(focusZone)}
       />
 
-      {/* Firestorm panel_edit_skin.xml Single-Expansion Accordion (4 Firestorm tabs + PBR Maps) */}
+      {/* Texture-only Skin PBR Maps (sliders removed per user design) */}
       <div
         style={{
           display: "flex",
@@ -1843,105 +1836,8 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
           border: "1px solid #3f3f3a",
         }}
       >
-        {SKIN_PARAM_TABS.map((tab) => {
-          const expanded = activeTab === tab.id;
-          return (
-            <div key={tab.id} style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>
-              <button
-                type="button"
-                aria-expanded={expanded}
-                onClick={() => setActiveTab(tab.id)}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: "5px 8px",
-                  border: "none",
-                  background: expanded ? "#4c568c" : "#32322e",
-                  color: "#ffffff",
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
-              >
-                <span>{expanded ? "▾" : "▸"} {tab.label}</span>
-                <span style={{ fontSize: 10, color: expanded ? "#dbeafe" : "#94a3b8" }}>{tab.sliders.length}</span>
-              </button>
-
-              {expanded && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                    padding: 8,
-                    background: "#1e1e1c",
-                    maxHeight: 250,
-                    overflowY: "auto",
-                  }}
-                >
-                  {tab.sliders.map((s) => {
-                    const val = Number(params[s.key] ?? DEFAULT_SL_SKIN_PARAMS[s.key] ?? 0);
-                    return (
-                      <label
-                        key={s.key}
-                        style={{ display: "flex", flexDirection: "column", gap: 3, paddingBottom: 6, borderBottom: "1px solid rgba(255,255,255,0.06)" }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#e2e8f0", fontWeight: 600 }}>
-                          <span
-                            title={t("双击恢复默认值")}
-                            onDoubleClick={() => updateParam(s.key, DEFAULT_SL_SKIN_PARAMS[s.key])}
-                          >
-                            {localizeFirestormLabel(s.label)}
-                          </span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={val}
-                            onChange={(e) => updateParam(s.key, Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
-                            style={{
-                              width: 46,
-                              fontSize: 11,
-                              textAlign: "right",
-                              padding: "1px 5px",
-                              borderRadius: 3,
-                              border: "1px solid #5a5a54",
-                              background: "#dcdcd6",
-                              color: "#111110",
-                              fontWeight: 700,
-                            }}
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={val}
-                          onChange={(e) => updateParam(s.key, Number(e.target.value))}
-                          style={{ width: "100%", accentColor: "#7888d1" }}
-                        />
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#94a3b8" }}>
-                          <span>{s.minLabel}</span>
-                          <span>{s.maxLabel}</span>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {/* Extended PBR Maps Accordion Tab */}
         <div style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>
-          <button
-            type="button"
-            aria-expanded={activeTab === "pbr"}
-            onClick={() => setActiveTab("pbr")}
+          <div
             style={{
               width: "100%",
               display: "flex",
@@ -1950,43 +1846,15 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
               fontSize: 11,
               fontWeight: 700,
               padding: "5px 8px",
-              border: "none",
-              background: activeTab === "pbr" ? "#4c568c" : "#32322e",
+              background: "#4c568c",
               color: "#ffffff",
-              cursor: "pointer",
-              textAlign: "left",
             }}
           >
-            <span>{activeTab === "pbr" ? "▾" : "▸"} PBR Maps ({activeZone.toUpperCase()})</span>
-            <span style={{ fontSize: 10, color: activeTab === "pbr" ? "#dbeafe" : "#94a3b8" }}>5</span>
-          </button>
+            <span>▾ PBR Maps ({activeZone.toUpperCase()})</span>
+            <span style={{ fontSize: 10, color: "#dbeafe" }}>5</span>
+          </div>
 
-          {activeTab === "pbr" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, background: "#1e1e1c" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, paddingBottom: 6, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
-                <label style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 600 }}>
-                  Roughness：{params.skinRoughness}
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={params.skinRoughness}
-                    onChange={(e) => updateParam("skinRoughness", Number(e.target.value))}
-                    style={{ width: "100%", accentColor: "#7888d1" }}
-                  />
-                </label>
-                <label style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 600 }}>
-                  Metallic：{params.skinMetallic}
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={params.skinMetallic}
-                    onChange={(e) => updateParam("skinMetallic", Number(e.target.value))}
-                    style={{ width: "100%", accentColor: "#7888d1" }}
-                  />
-                </label>
-              </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, background: "#1e1e1c" }}>
               {SKIN_PBR_CHANNELS.map((ch) => {
                 const url = pbr[activeZone][ch.key];
                 const refKey = `${activeZone}-${ch.key}`;
@@ -2046,7 +1914,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
                 );
               })}
             </div>
-          )}
         </div>
       </div>
 
