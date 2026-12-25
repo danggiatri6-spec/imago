@@ -959,7 +959,7 @@ export function TerrainStudioModal({
   const handleBakeMeshFile = async (file: File) => {
     try {
       const root = await parseMeshFile(file);
-      const baked = bakeObjectToTerrain(root, 512);
+      const baked = await bakeObjectToTerrain(root, 512);
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
       heightsRef.current = Float32Array.from(
