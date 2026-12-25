@@ -1241,7 +1241,7 @@ export function TerrainStudioModal({
       }
 
       let bakedWarning = "";
-      let bakedResolutionUsed = v2Resolution;
+      let bakedResolutionUsed: number = v2Resolution;
       let bakedSizeMetersUsed = 0;
       let bakedAlbedo: Blob | null = null;
       if (selectedTerrain.length) {
