@@ -189,7 +189,7 @@ import {
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
 import { TerrainStudioModal } from "./terrain/TerrainStudioModal";
-import { loadSavedTerrainPbrLayers } from "./terrain/terrainPbrStorage";
+import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrain/terrainPbrStorage";
 import { addParcelAccessEntry, bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, removeParcelAccessEntry, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
 import { fetchRegionEnvironment, updateRegionSettings } from "../services/regionEstateApi";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
@@ -1662,6 +1662,10 @@ export function ViewerRuntime({
   useEffect(() => {
     setTerrainLayers(loadSavedTerrainPbrLayers(worldId));
   }, [worldId]);
+
+  useEffect(() => {
+    saveTerrainPbrLayers(worldId, terrainLayers);
+  }, [worldId, terrainLayers]);
   const layerBlobUrlsRef = useRef<Array<string | null>>([null, null, null, null]);
   const importedGlbAssetsRef = useRef<ImportedGlbAsset[]>([]);
   importedGlbAssetsRef.current = importedGlbAssets;
@@ -7177,6 +7181,7 @@ export function ViewerRuntime({
           <TerrainStudioModal
             open={terrainStudioOpen && canEditLand}
             onApplyPbrLayers={setTerrainLayers}
+            pbrLayers={terrainLayers}
             onClose={() => setTerrainStudioOpen(false)}
             simId={worldId}
             simTitle={title}
