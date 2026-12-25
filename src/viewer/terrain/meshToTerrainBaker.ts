@@ -353,6 +353,26 @@ export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution
       const sourceStart = sourceY * resolution * 4;
       image.data.set(pixels.subarray(sourceStart, sourceStart + resolution * 4), y * resolution * 4);
     }
+    if (region) {
+      // The terrain data is square even when the authored selection is not.
+      // Extend the selected rectangle's edge texels into the square padding,
+      // matching the height baker's nearest-height edge extension.
+      const minPixelX = Math.max(0, Math.min(resolution - 1, Math.round(((region.minX - (centerX - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1))));
+      const maxPixelX = Math.max(0, Math.min(resolution - 1, Math.round(((region.maxX - (centerX - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1))));
+      const minPixelY = Math.max(0, Math.min(resolution - 1, Math.round(((region.minZ - (centerZ - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1))));
+      const maxPixelY = Math.max(0, Math.min(resolution - 1, Math.round(((region.maxZ - (centerZ - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1))));
+      const sourcePixels = new Uint8ClampedArray(image.data);
+      for (let y = 0; y < resolution; y++) {
+        const sourceY = Math.max(minPixelY, Math.min(maxPixelY, y));
+        for (let x = 0; x < resolution; x++) {
+          if (x >= minPixelX && x <= maxPixelX && y >= minPixelY && y <= maxPixelY) continue;
+          const sourceX = Math.max(minPixelX, Math.min(maxPixelX, x));
+          const targetOffset = (y * resolution + x) * 4;
+          const sourceOffset = (sourceY * resolution + sourceX) * 4;
+          image.data.set(sourcePixels.subarray(sourceOffset, sourceOffset + 4), targetOffset);
+        }
+      }
+    }
     context.putImageData(image, 0, 0);
     return await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("地形贴图 PNG 编码失败")), "image/png");
