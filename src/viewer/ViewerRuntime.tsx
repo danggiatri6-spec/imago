@@ -1684,7 +1684,10 @@ export function ViewerRuntime({
 
   const extractedRiverSpecs = useMemo(() => sceneWaterSystem.streams
     .filter((stream) => Array.isArray(stream.points) && stream.points.length >= 2 &&
-      Number.isFinite(stream.widthMeters) && stream.widthMeters > 0)
+      stream.points.every((point) => point &&
+        Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z)) &&
+      Number.isFinite(stream.widthMeters) && stream.widthMeters > 0 &&
+      Number.isFinite(stream.flowSpeed))
     .map((stream) => {
       const sourcePoints = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
       const points: RiverSplinePoint[] = sourcePoints.map((point) => ({
