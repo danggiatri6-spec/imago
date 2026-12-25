@@ -98,6 +98,25 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     return tileOffset + vec2(8.5 / 1024.0) + tile * (495.0 / 1024.0);
   }
 
+  const float TERRAIN_PI = 3.14159265359;
+
+  float distributionGGX(float nDotH, float roughnessValue) {
+    float a = roughnessValue * roughnessValue;
+    float a2 = a * a;
+    float denominator = nDotH * nDotH * (a2 - 1.0) + 1.0;
+    return a2 / max(TERRAIN_PI * denominator * denominator, 0.0001);
+  }
+
+  float geometrySchlickGGX(float nDotX, float roughnessValue) {
+    float r = roughnessValue + 1.0;
+    float k = (r * r) / 8.0;
+    return nDotX / max(nDotX * (1.0 - k) + k, 0.0001);
+  }
+
+  vec3 fresnelSchlick(float cosine, vec3 f0) {
+    return f0 + (1.0 - f0) * pow(1.0 - clamp(cosine, 0.0, 1.0), 5.0);
+  }
+
   float hash21(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
     p += dot(p, p + 34.5);
@@ -233,18 +252,24 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     float wetness = clamp(uRainWetness, 0.0, 1.0);
     albedo *= mix(1.0, 0.66, wetness * (0.35 + 0.65 * puddleMask));
 
-    // Metallic-roughness lighting with tangent-space normal, AO and packed ORM.
+    // Cook-Torrance GGX metallic-roughness lighting with tangent-space normal and AO.
     vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 H = normalize(L + V);
     float NdotL = max(dot(N, L), 0.0);
+    float NdotV = max(dot(N, V), 0.001);
+    float NdotH = max(dot(N, H), 0.0);
+    float VdotH = max(dot(V, H), 0.0);
     vec3 hemiLight = mix(vec3(0.20, 0.25, 0.28), uSkyColor * 0.72, N.y * 0.5 + 0.5);
-    vec3 directLight = uSunColor * NdotL * 1.15;
-    float specularPower = mix(128.0, 4.0, roughness * roughness);
-    float specularTerm = pow(max(dot(N, H), 0.0), specularPower) * (1.0 - roughness * 0.5);
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
-    vec3 diffuseLight = albedo * (1.0 - metallic) * (hemiLight * 0.62 * mix(1.0, ambientOcclusion, 0.85) + directLight * 0.85);
-    vec3 specularLight = F0 * uSunColor * specularTerm * NdotL;
-    vec3 litColor = diffuseLight + specularLight;
+    vec3 F = fresnelSchlick(VdotH, F0);
+    float D = distributionGGX(NdotH, roughness);
+    float G = geometrySchlickGGX(NdotV, roughness) * geometrySchlickGGX(max(NdotL, 0.001), roughness);
+    vec3 specular = (D * G * F) / max(4.0 * NdotV * max(NdotL, 0.001), 0.001);
+    vec3 diffuseWeight = (vec3(1.0) - F) * (1.0 - metallic);
+    vec3 diffuse = diffuseWeight * albedo / TERRAIN_PI;
+    vec3 ambientLight = albedo * (1.0 - metallic) * hemiLight * 0.62 * mix(1.0, ambientOcclusion, 0.85);
+    vec3 directLight = (diffuse + specular) * uSunColor * NdotL * 1.15;
+    vec3 litColor = ambientLight + directLight;
 
     if (wetness > 0.01 && uRainReflectivity > 0.01) {
       vec2 rip = computeTerrainRainRipple(xz, uTime) * wetness * (0.35 + 0.65 * puddleMask) * flatMask * aboveWater;
