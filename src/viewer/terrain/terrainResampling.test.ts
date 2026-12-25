@@ -54,8 +54,12 @@ describe("terrain data resampling", () => {
   });
 
   it("rejects non-finite or negative splat weights even without resampling", () => {
-    expect(() => resampleSplatWeights(new Float32Array([1, -0.1, 0, 1, 0, 0]), 2, 2)).toThrow("材质权重样本无效");
-    const invalid = new Float32Array([1, 0, 0, 1, 0, 0]);
+    const negative = new Float32Array(2 * 2 * 4);
+    negative[0] = 1;
+    negative[1] = -0.1;
+    expect(() => resampleSplatWeights(negative, 2, 2)).toThrow("材质权重样本无效");
+    const invalid = new Float32Array(2 * 2 * 4);
+    invalid[0] = 1;
     invalid[4] = Number.NaN;
     expect(() => resampleSplatWeights(invalid, 2, 2)).toThrow("材质权重样本无效");
   });
