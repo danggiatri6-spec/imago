@@ -13,6 +13,7 @@ import {
   buildTerrainChunkGeometryData,
   createTerrainChunks,
   getTerrainChunkSegments,
+  getTerrainChunksIntersectingBrush,
 } from "./terrainLod";
 import {
   createProceduralTerrainTexture,
@@ -302,6 +303,40 @@ function ParcelBorders({
   );
 }
 
+type TerrainChunkMeshProps = {
+  chunk: ReturnType<typeof createTerrainChunks>[number];
+  segments: number;
+  rebuildToken: number;
+  terrainRevision: number;
+  heightsRef: MutableRefObject<Float32Array>;
+  sourceResolution: number;
+  terrainSize: number;
+  material: THREE.Material;
+  onPointerDown: (event: ThreeEvent<PointerEvent>) => void;
+  onPointerMove: (event: ThreeEvent<PointerEvent>) => void;
+  onPointerUp: (event: ThreeEvent<PointerEvent>) => void;
+  onPointerOut: (event: ThreeEvent<PointerEvent>) => void;
+};
+
+function TerrainChunkMesh({ chunk, segments, rebuildToken, terrainRevision, heightsRef, sourceResolution, terrainSize, material, onPointerDown, onPointerMove, onPointerUp, onPointerOut }: TerrainChunkMeshProps) {
+  const geometry = useMemo(() => {
+    const data = buildTerrainChunkGeometryData(heightsRef.current, sourceResolution, terrainSize, chunk, segments, 8);
+    const next = new THREE.BufferGeometry();
+    next.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+    next.setIndex(Array.from(data.indices));
+    next.computeVertexNormals();
+    next.computeBoundingSphere();
+    return next;
+  }, [heightsRef, sourceResolution, terrainSize, chunk, segments, rebuildToken, terrainRevision]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  return (
+    <mesh name={"WorldSlTerrain-" + chunk.id} geometry={geometry} material={material} receiveShadow castShadow
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerOut={onPointerOut}
+    />
+  );
+}
 /**
  * Second Life-style sculpted heightmap terrain with:
  * - 4-Layer Elevation Custom Texture Splatting & organic gradient blending (GLSL)
@@ -345,6 +380,7 @@ export function TerrainSurface({
   const [landSelectionRect, setLandSelectionRect] = useState<{ minX: number; maxX: number; minZ: number; maxZ: number } | null>(null);
   const landSelectionStartRef = useRef<{ x: number; z: number } | null>(null);
   const [localRev, setLocalRev] = useState(0);
+  const [chunkDirtyVersions, setChunkDirtyVersions] = useState<Record<string, number>>({});
   const sourceResolution = Math.round(Math.sqrt(heightsRef.current.length));
   const camera = useThree((state) => state.camera);
   const chunkSize = terrainSize > 512 ? 128 : terrainSize > 256 ? 64 : 32;
@@ -430,29 +466,6 @@ export function TerrainSurface({
     layers[3].customUrl,
   ]);
 
-  const chunkGeometries = useMemo(() => chunks.map((chunk, index) => {
-    const segments = chunkSegments[index] ?? 8;
-    const data = buildTerrainChunkGeometryData(
-      heightsRef.current,
-      sourceResolution,
-      terrainSize,
-      chunk,
-      segments,
-      8,
-    );
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
-    geometry.setIndex(Array.from(data.indices));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    return { chunk, geometry };
-  }), [chunks, chunkSegments, heightsRef, sourceResolution, terrainSize, terrainRevision, localRev]);
-
-  useEffect(() => {
-    return () => {
-      for (const item of chunkGeometries) item.geometry.dispose();
-    };
-  }, [chunkGeometries]);
 
   const material = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -587,6 +600,14 @@ export function TerrainSurface({
     );
     if (changed) {
       setLocalRev((r) => r + 1);
+      const affectedChunkIds = getTerrainChunksIntersectingBrush(chunks, point.x, point.z, brushRadius);
+      if (affectedChunkIds.length > 0) {
+        setChunkDirtyVersions((previous) => {
+          const next = { ...previous };
+          for (const id of affectedChunkIds) next[id] = (previous[id] ?? 0) + 1;
+          return next;
+        });
+      }
     }
   };
 
@@ -695,14 +716,17 @@ export function TerrainSurface({
 
   return (
     <>
-      {chunkGeometries.map(({ chunk, geometry }) => (
-        <mesh
+      {chunks.map((chunk, index) => (
+        <TerrainChunkMesh
           key={chunk.id}
-          name={`WorldSlTerrain-${chunk.id}`}
-          geometry={geometry}
+          chunk={chunk}
+          segments={chunkSegments[index] ?? 8}
+          rebuildToken={chunkDirtyVersions[chunk.id] ?? 0}
+          terrainRevision={terrainRevision}
+          heightsRef={heightsRef}
+          sourceResolution={sourceResolution}
+          terrainSize={terrainSize}
           material={material}
-          receiveShadow
-          castShadow
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
