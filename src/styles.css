@@ -4230,10 +4230,22 @@ textarea:focus-visible,
 /* Classic top toolbar stays visible above the minimal rail and docked panels */
 .ir-with-classic-top .ir-minimal-shell,
 .ir-with-classic-top .ir-rail {
-  top: var(--ir-top-offset, 56px);
+  top: calc(var(--ir-top-offset, 56px) + 8px);
+  bottom: auto;
+  left: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--ir-border);
+  padding: 8px 4px;
+  gap: 6px;
+}
+.ir-with-classic-top .ir-rail-spacer {
+  flex: 0 0 8px;
 }
 .ir-with-classic-top .ir-docked-panel {
   top: calc(var(--ir-top-offset, 56px) + 8px);
+}
+.ir-with-classic-top .ir-docked-panel.left {
+  left: calc(var(--ir-rail-w) + 16px);
 }
 /* Leave room for the classic right-side chiclet bar above the second docked panel */
 .ir-with-classic-top .ir-docked-panel.right {

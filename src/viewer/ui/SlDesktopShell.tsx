@@ -902,6 +902,7 @@ export function SlDesktopShell({
       </div>
 
       {/* ================= SL LEFT SIDETOOLBAR (pressed button = blue accent) ================= */}
+      {!useMinimalLayout && (
       <nav className="sl-side-floater-bar" aria-label={t("InRealm Side Floater Bar")}>
         {getVisibleSideFloaterItems(isSignedIn).map((item) => {
           const active = activeSideFloater === item.id;
@@ -923,6 +924,7 @@ export function SlDesktopShell({
           );
         })}
       </nav>
+      )}
 
       {(activeSideFloater === "people" || activeSideFloater === "conversations") && (
         <SlSideFloaterPanels
