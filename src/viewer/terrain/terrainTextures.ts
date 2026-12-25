@@ -11,7 +11,7 @@ export type TerrainTexturePresetId =
   | "cobble";
 
 export interface TerrainTextureLayer {
-  index: 0 | 1 | 2 | 3;
+  index: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   name: string;
   preset: TerrainTexturePresetId;
   customUrl: string | null;
@@ -23,13 +23,15 @@ export interface TerrainTextureLayer {
 }
 
 export interface TerrainElevationRanges {
-  /** Height boundary between Layer 1 (Low) and Layer 2 (Low-Mid) */
+  /** Seven independently adjustable height boundaries for eight material layers. */
   level1To2: number;
-  /** Height boundary between Layer 2 (Low-Mid) and Layer 3 (High-Mid) */
   level2To3: number;
-  /** Height boundary between Layer 3 (High-Mid) and Layer 4 (High) */
   level3To4: number;
-  /** Smooth gradient transition width between adjacent height layers (meters) */
+  level4To5: number;
+  level5To6: number;
+  level6To7: number;
+  level7To8: number;
+  /** Smooth gradient transition width between adjacent height layers (meters). */
   blendWidth: number;
 }
 
@@ -45,17 +47,25 @@ export const TERRAIN_TEXTURE_PRESETS: Array<{ id: TerrainTexturePresetId; label:
 ];
 
 export const DEFAULT_TERRAIN_LAYERS: TerrainTextureLayer[] = [
-  { index: 0, name: "高度层 1 (低海拔 · 水底/沙滩)", preset: "sand", customUrl: null, tileScale: 0.22 },
-  { index: 1, name: "高度层 2 (中低海拔 · 草地/平原)", preset: "grass", customUrl: null, tileScale: 0.20 },
-  { index: 2, name: "高度层 3 (中高海拔 · 岩石/山坡)", preset: "rock", customUrl: null, tileScale: 0.16 },
-  { index: 3, name: "高度层 4 (高海拔 · 峰顶/雪地)", preset: "snow", customUrl: null, tileScale: 0.18 },
+  { index: 0, name: "高度层 1（海岸/沙滩）", preset: "sand", customUrl: null, tileScale: 0.22 },
+  { index: 1, name: "高度层 2（低地/草原）", preset: "grass", customUrl: null, tileScale: 0.20 },
+  { index: 2, name: "高度层 3（森林/苔藓）", preset: "moss", customUrl: null, tileScale: 0.18 },
+  { index: 3, name: "高度层 4（花地/樱花）", preset: "sakura", customUrl: null, tileScale: 0.18 },
+  { index: 4, name: "高度层 5（石径/石板）", preset: "cobble", customUrl: null, tileScale: 0.16 },
+  { index: 5, name: "高度层 6（山坡/岩石）", preset: "rock", customUrl: null, tileScale: 0.16 },
+  { index: 6, name: "高度层 7（高山/玄武岩）", preset: "basalt", customUrl: null, tileScale: 0.14 },
+  { index: 7, name: "高度层 8（雪线/雪顶）", preset: "snow", customUrl: null, tileScale: 0.12 },
 ];
 
 export const DEFAULT_ELEVATION_RANGES: TerrainElevationRanges = {
   level1To2: 0.45,
-  level2To3: 2.35,
-  level3To4: 4.6,
-  blendWidth: 1.15,
+  level2To3: 1.4,
+  level3To4: 2.35,
+  level4To5: 3.3,
+  level5To6: 3.9,
+  level6To7: 4.6,
+  level7To8: 5.3,
+  blendWidth: 0.55,
 };
 
 function seededRand(seed: number) {
