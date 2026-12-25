@@ -177,6 +177,10 @@ describe("PC Top Menu Registry, Permissions & Unimplemented Pie Guards", () => {
     const reportSector = getPieSubmenuSectors("object", ["more", "more"]).find((s) => s.id === "report")!;
     const touchSector = getPieSectors("object").find((s) => s.id === "touch")!;
     expect(UNIMPLEMENTED_PIE_ACTIONS.has("pay")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("inviteGroup")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("giveCard")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("drop")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("gestures")).toBe(true);
     expect(isPieSectorLocked(reportSector, "creator", true)).toBe(true);
     expect(getPieSectorDisabledReason(reportSector, "creator", true)).toBe("Not yet implemented");
     expect(isPieSectorLocked(touchSector, "player", false)).toBe(false);
