@@ -21,9 +21,9 @@ describe("chunked terrain LOD", () => {
     const near = getTerrainChunkSegments(20, 2048, 512, chunk);
     const middle = getTerrainChunkSegments(180, 2048, 512, chunk);
     const far = getTerrainChunkSegments(700, 2048, 512, chunk);
-    expect(near).toBe(64);
-    expect(middle).toBe(32);
-    expect(far).toBe(8);
+    expect(near).toBe(128);
+    expect(middle).toBe(64);
+    expect(far).toBe(16);
     expect(getTerrainChunkSegments(20, 97, 512, chunk)).toBe(4);
     expect(() => getTerrainChunkSegments(-1, 97, 512, chunk)).toThrow();
   });
