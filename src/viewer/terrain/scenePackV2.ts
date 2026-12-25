@@ -11,6 +11,8 @@ export interface ScenePackOceanV2 {
 }
 export interface ScenePackLakeV2 {
   id: string; center: TerrainPoint; radiusMeters: number; elevationMeters: number; rippleStrength: number;
+  /** Optional freeform shoreline polygon in scene-root local X/Z meters. */
+  boundaryPoints?: TerrainPoint[];
 }
 export interface ScenePackStreamV2 {
   id: string; points: TerrainPoint[]; widthMeters: number; flowSpeed: number; foamIntensity: number;
