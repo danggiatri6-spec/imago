@@ -102,7 +102,8 @@ export function getTerrainChunkSegmentsWithHysteresis(
     throw new Error("LOD hysteresis ratio must be in [0, 0.5)");
   }
   const nextSegments = getTerrainChunkSegments(distanceMeters, sourceResolution, terrainSize, chunk);
-  if (nextSegments === currentSegments) return currentSegments;
+  const maximumAllowedSegments = getTerrainChunkSegments(0, sourceResolution, terrainSize, chunk);
+  if (currentSegments > maximumAllowedSegments || nextSegments === currentSegments) return nextSegments;
   const transitionDistance: Record<number, number> = { 512: 24, 256: 48, 128: 96, 64: 256, 32: 512, 16: 768 };
   if (nextSegments > currentSegments) {
     const boundary = transitionDistance[nextSegments];
