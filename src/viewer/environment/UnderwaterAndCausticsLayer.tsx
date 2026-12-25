@@ -17,6 +17,7 @@ export interface UnderwaterAndCausticsLayerProps {
   opticalPresetId?: UnderwaterOpticalPresetId;
   waveSpeedScale?: number;
   onUnderwaterStateChange?: (state: UnderwaterCameraState) => void;
+  sampleWaterSurface?: (x: number, z: number) => number | null;
 }
 
 const CAUSTICS_VERT = /* glsl */ `
@@ -64,9 +65,11 @@ export function UnderwaterAndCausticsLayer({
   opticalPresetId = "tropical-clear",
   waveSpeedScale = 1.0,
   onUnderwaterStateChange,
+  sampleWaterSurface,
 }: UnderwaterAndCausticsLayerProps) {
   const { camera } = useThree();
   const matRef = useRef<THREE.ShaderMaterial | null>(null);
+  const causticsMeshRef = useRef<THREE.Mesh | null>(null);
   const stateMachineRef = useRef(new CameraUnderwaterStateMachine(0.08));
   const lastReportRef = useRef<{ underwater: boolean; blend: number }>({ underwater: false, blend: 0 });
 
@@ -95,8 +98,15 @@ export function UnderwaterAndCausticsLayer({
       matRef.current.uniforms.uTime!.value += dt * waveSpeedScale;
     }
 
-    const effectiveWaterY = waterEnabled ? waterLevelY : -99;
+    const localWaterY = sampleWaterSurface?.(camera.position.x, camera.position.z) ?? null;
+    const effectiveWaterY = localWaterY ?? (waterEnabled ? waterLevelY : -99);
     const next = stateMachineRef.current.update(camera.position.y, effectiveWaterY, dt, preset);
+    if (causticsMeshRef.current) {
+      const hasWater = localWaterY !== null || waterEnabled;
+      causticsMeshRef.current.visible = hasWater && m5Config.enabled;
+      const surfaceY = localWaterY ?? waterLevelY;
+      causticsMeshRef.current.position.set(camera.position.x, surfaceY - 0.58, camera.position.z);
+    }
     if (
       next.isUnderwater !== lastReportRef.current.underwater ||
       Math.abs(next.submersionFactor - lastReportRef.current.blend) > 0.04
@@ -106,10 +116,10 @@ export function UnderwaterAndCausticsLayer({
     }
   });
 
-  if (!waterEnabled || !m5Config.enabled) return null;
+  if (!m5Config.enabled) return null;
 
   return (
-    <mesh position={[0, waterLevelY - 0.58, 0]} raycast={() => null} rotation={[-Math.PI / 2, 0, 0]} renderOrder={0}>
+    <mesh ref={causticsMeshRef} visible={waterEnabled} position={[0, waterLevelY - 0.58, 0]} raycast={() => null} rotation={[-Math.PI / 2, 0, 0]} renderOrder={0}>
       <planeGeometry args={[92, 92, 1, 1]} />
       <shaderMaterial
         ref={matRef}
