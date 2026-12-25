@@ -233,7 +233,7 @@ export function TerrainStudioModal({
   const heightsRef = useRef<Float32Array>(new Float32Array(baselineRef.current));
   const splatWeightsRef = useRef<Float32Array | null>(null);
   const highResolutionSplatWeightsRef = useRef<Float32Array | null>(null);
-  const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number] } | null>(null);
+  const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number]; sizeMeters: number } | null>(null);
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
   const [historyMeta, setHistoryMeta] = useState({ undo: 0, redo: 0 });
@@ -986,7 +986,7 @@ export function TerrainStudioModal({
             value * (highResolutionSource.heightRangeMeters[1] - highResolutionSource.heightRangeMeters[0]),
         )
       : resampleHeightfield(heightsRef.current, GRID_RES, exportResolution);
-    const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, terrainSize, seaLevel);
+    const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, highResolutionSource?.sizeMeters ?? terrainSize, seaLevel);
     if (highResolutionSource) terrain.heights = new Float32Array(highResolutionSource.heights);
     if (highResolutionSplatWeightsRef.current) {
       terrain.splatWeights = new Float32Array(highResolutionSplatWeightsRef.current);
@@ -1183,6 +1183,7 @@ export function TerrainStudioModal({
         heights: new Float32Array(normalized),
         resolution: loaded.scene.terrain.resolution,
         heightRangeMeters: [minY, maxY],
+        sizeMeters: loaded.scene.terrain.sizeMeters,
       };
       baselineRef.current = new Float32Array(restoredHeights);
       setWaterSystem({
@@ -1441,6 +1442,7 @@ export function TerrainStudioModal({
           heights: new Float32Array(baked.terrain.heights),
           resolution: bakeResolution,
           heightRangeMeters: [minY, maxY],
+          sizeMeters: baked.sizeMeters,
         };
         baselineRef.current = new Float32Array(heightsRef.current);
       }
