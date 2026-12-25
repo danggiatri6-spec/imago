@@ -34,7 +34,11 @@ export function resampleSplatWeights(
       source.length !== sourceResolution * sourceResolution * 3) {
     throw new Error("材质权重图尺寸与分辨率不匹配");
   }
-  if (sourceResolution === targetResolution) return new Float32Array(source);
+  for (let i = 0; i < source.length; i++) {
+    if (!Number.isFinite(source[i]) || source[i] < 0) {
+      throw new Error(`材质权重样本无效：索引 ${i}`);
+    }
+  }
   const output = new Float32Array(targetResolution * targetResolution * 3);
   for (let y = 0; y < targetResolution; y++) {
     const sy = y * (sourceResolution - 1) / (targetResolution - 1);
