@@ -2,7 +2,7 @@ name: Viewer CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/menu-interaction-phase3]
   pull_request:
     branches: [main]
 
