@@ -940,7 +940,7 @@ export function TerrainStudioModal({
   const handleGenerateTerrainV2 = () => {
     pushSnapshot();
     const generated = generateTerrainV2({
-      resolution: 512,
+      resolution: v2Resolution,
       sizeMeters: terrainSize,
       seed,
       preset: terrainV2Preset,
@@ -949,9 +949,10 @@ export function TerrainStudioModal({
       smoothingIterations: v2Smoothing,
       waterLevel: v2WaterLevel,
     });
-    heightsRef.current = Float32Array.from(generated.heights, (value) => value * v2MaxHeight);
+    const previewHeights = resampleHeightfield(generated.heights, v2Resolution, GRID_RES);
+    heightsRef.current = Float32Array.from(previewHeights, (value) => value * v2MaxHeight);
     baselineRef.current = new Float32Array(heightsRef.current);
-    setStatusNotice(`InRealm 地貌已生成：${terrainV2Preset} · Seed ${seed} · 512²`);
+    setStatusNotice(`InRealm 地貌已生成：${terrainV2Preset} · Seed ${seed} · ${v2Resolution}² 源分辨率 / ${GRID_RES}² 编辑预览`);
     setRenderTick((t) => t + 1);
   };
 
