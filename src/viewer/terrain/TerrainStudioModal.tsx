@@ -1208,6 +1208,7 @@ export function TerrainStudioModal({
         sizeMeters: loaded.scene.terrain.sizeMeters,
         centerMeters: loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 },
       };
+      terrainFrameRef.current = { sizeMeters: loaded.scene.terrain.sizeMeters, centerMeters: loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 } };
       baselineRef.current = new Float32Array(restoredHeights);
       setWaterSystem({
         version: 1, lakes, streams, waterfalls,
