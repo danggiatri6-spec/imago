@@ -35,6 +35,7 @@ export interface BuildWorkspaceBarProps {
   onExportHeightmapPng: () => void;
   onExportRawHeightmap: () => void;
   onExportOpenSimHeightmap: () => void;
+  onSaveToInRealm?: () => void | Promise<void>;
   primPlaceShape?: QuickPrimSpec["shape"] | null;
   primGridSnap?: boolean;
   onSelectPrimPlaceShape?: (shape: QuickPrimSpec["shape"] | null) => void;
@@ -72,6 +73,7 @@ export const BuildWorkspaceBar: React.FC<BuildWorkspaceBarProps> = ({
   onExportHeightmapPng,
   onExportRawHeightmap,
   onExportOpenSimHeightmap,
+  onSaveToInRealm,
   primPlaceShape = null,
   primGridSnap = true,
   onSelectPrimPlaceShape,
@@ -500,6 +502,25 @@ export const BuildWorkspaceBar: React.FC<BuildWorkspaceBarProps> = ({
           ) : (
             <>
               <span style={{ color: "#94a3b8", fontSize: 11 }}>统一导出入口：</span>
+              {onSaveToInRealm && (
+                <button
+                  type="button"
+                  onClick={() => { void onSaveToInRealm(); }}
+                  title="将当前 Imago 场景和 GLB 资源保存到 InRealm Viewer 云端场景库"
+                  style={{
+                    padding: "4px 10px",
+                    borderRadius: 6,
+                    border: "1px solid rgba(52, 211, 153, 0.55)",
+                    background: "rgba(5, 150, 105, 0.22)",
+                    color: "#a7f3d0",
+                    cursor: "pointer",
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                  }}
+                >
+                  ☁️ 保存到 InRealm Viewer
+                </button>
+              )}
               <button
                 type="button"
                 disabled={!permissions.canEditLand}
