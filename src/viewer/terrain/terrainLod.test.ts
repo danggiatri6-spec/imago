@@ -123,6 +123,60 @@ describe("chunked terrain LOD", () => {
     )).toThrow();
   });
 
+  it("matches fine-edge normals to the coarse neighbor interpolation on all four sides", () => {
+    const size = 96;
+    const resolution = 193;
+    const heights = new Float32Array(resolution * resolution);
+    const step = size / (resolution - 1);
+    for (let z = 0; z < resolution; z++) {
+      for (let x = 0; x < resolution; x++) {
+        const worldX = -size / 2 + x * step;
+        const worldZ = -size / 2 + z * step;
+        heights[z * resolution + x] =
+          Math.sin(worldX * 0.17) * 2.4 + Math.cos(worldZ * 0.13) * 1.7 + worldX * 0.08;
+      }
+    }
+    const chunks = createTerrainChunks(size, 32);
+    const fine = chunks.find((chunk) => chunk.id === "terrain-1-1")!;
+    const cases = [
+      { edge: "west", neighborId: "terrain-1-0", neighborEdge: "east" },
+      { edge: "east", neighborId: "terrain-1-2", neighborEdge: "west" },
+      { edge: "north", neighborId: "terrain-0-1", neighborEdge: "south" },
+      { edge: "south", neighborId: "terrain-2-1", neighborEdge: "north" },
+    ] as const;
+    const fineSegments = 16;
+    const coarseSegments = 4;
+
+    for (const { edge, neighborId, neighborEdge } of cases) {
+      const neighbor = chunks.find((chunk) => chunk.id === neighborId)!;
+      const fineNormalSettings = { [edge]: coarseSegments };
+      for (const t of [0.125, 0.375, 0.625, 0.875]) {
+        const actual = getTerrainChunkBoundaryNormal(
+          heights, resolution, size, fine, edge, t, fineSegments, fineNormalSettings,
+        );
+        const scaled = t * coarseSegments;
+        const lower = Math.floor(scaled);
+        const fraction = scaled - lower;
+        const pointOnNeighborEdge = (edgeT: number) => {
+          const x = neighborEdge === "west" ? neighbor.minX
+            : neighborEdge === "east" ? neighbor.maxX
+            : neighbor.minX + neighbor.width * edgeT;
+          const z = neighborEdge === "north" ? neighbor.minZ
+            : neighborEdge === "south" ? neighbor.maxZ
+            : neighbor.minZ + neighbor.depth * edgeT;
+          return getTerrainHeightfieldNormal(heights, resolution, size, x, z);
+        };
+        const a = pointOnNeighborEdge(lower / coarseSegments);
+        const b = pointOnNeighborEdge((lower + 1) / coarseSegments);
+        const mixed = a.map((value, index) => value * (1 - fraction) + b[index] * fraction);
+        const length = Math.hypot(...mixed);
+        expect(actual[0]).toBeCloseTo(mixed[0] / length, 6);
+        expect(actual[1]).toBeCloseTo(mixed[1] / length, 6);
+        expect(actual[2]).toBeCloseTo(mixed[2] / length, 6);
+      }
+    }
+  });
+
   it("stitches a fine edge to the coarser neighbor's piecewise-linear height profile", () => {
     const size = 64;
     const resolution = 65;
