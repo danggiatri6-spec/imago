@@ -26,10 +26,10 @@ describe("SL-style terrain engine", () => {
     const patch = Float32Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     const merged = applyTerrainHeightfieldPatch(base, 5, 8, patch, 3, 4, { x: 2, z: -2 });
     expect(merged[0]).toBe(-1);
-    expect(merged[2 * 5 + 2]).toBe(0);
-    expect(merged[2 * 5 + 3]).toBe(1);
-    expect(merged[2 * 5 + 4]).toBe(2);
-    expect(merged[0 * 5 + 2]).toBe(6);
+    expect(merged[0 * 5 + 2]).toBe(0);
+    expect(merged[0 * 5 + 3]).toBe(1);
+    expect(merged[0 * 5 + 4]).toBe(2);
+    expect(merged[2 * 5 + 2]).toBe(6);
     expect(merged[2 * 5 + 0]).toBe(-1);
     expect(base.every((value) => value === -1)).toBe(true);
   });
