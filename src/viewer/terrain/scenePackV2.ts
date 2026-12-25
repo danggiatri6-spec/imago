@@ -31,6 +31,9 @@ export interface ScenePackEnvironmentV2 {
   timeOfDay: number;
   fogDensity: number;
 }
+export interface ScenePackAssetDescriptor { path: string; contentType: string; }
+export interface ScenePackAssetInput extends ScenePackAssetDescriptor { data: Blob | Uint8Array | string; }
+
 export interface ScenePackSceneV2 {
   version: 2;
   terrain: {
@@ -72,6 +75,7 @@ export function createSceneManifestV2(
   terrain: TerrainV2Data,
   heightRangeMeters: [number, number],
   environment: ScenePackEnvironmentV2,
+  assets: ScenePackAssetDescriptor[] = [],
 ): ScenePackSceneV2 {
   return {
     version: 2,
@@ -84,6 +88,7 @@ export function createSceneManifestV2(
     },
     water: "water/water.json",
     environment,
+    ...(assets.length ? { assets } : {}),
   };
 }
 
@@ -249,13 +254,27 @@ export async function createScenePackV2Archive(
   terrain: TerrainV2Data,
   scene: ScenePackSceneV2,
   waterJson: string,
+  assets: ScenePackAssetInput[] = [],
 ): Promise<Blob> {
   const heightmap = encodeHeightmapPng(terrain);
   const splatmap = encodeSplatmapPng(terrain);
+  const declaredAssets = new Set((scene.assets ?? []).map((asset) => asset.path));
+  const suppliedAssets = new Set<string>();
+  for (const asset of assets) {
+    if (!asset.path.startsWith("assets/") || asset.path.split("/").includes("..")) {
+      throw new Error("Scene Pack 资源路径必须位于 assets/ 目录且不能包含 ..");
+    }
+    if (suppliedAssets.has(asset.path)) throw new Error(`Scene Pack 资源路径重复：${asset.path}`);
+    suppliedAssets.add(asset.path);
+  }
+  if (declaredAssets.size !== suppliedAssets.size || [...declaredAssets].some((path) => !suppliedAssets.has(path))) {
+    throw new Error("scene.json 中声明的资源与归档内资源不一致");
+  }
   return createStoredZip([
     { path: "terrain/heightmap.png", data: heightmap },
     { path: "terrain/splatmap.png", data: splatmap },
     { path: "water/water.json", data: waterJson },
     { path: "scene.json", data: serializeSceneV2(scene) },
+    ...assets.map(({ path, data }) => ({ path, data })),
   ]);
 }
