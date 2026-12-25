@@ -99,4 +99,19 @@ describe("mesh scene classifier", () => {
     (ground.material as THREE.Material).dispose();
   });
 
+  it("does not mistake street meshes for trees and recognizes camel-case node names", () => {
+    const root = new THREE.Group();
+    const street = makeMesh("Street_Road");
+    const pine = makeMesh("pineTree_LOD0");
+    root.add(street, pine);
+    const result = classifyMeshScene(root);
+    expect(result[0].role).toBe("building");
+    expect(result[1].role).toBe("vegetation");
+    root.clear();
+    for (const mesh of [street, pine]) {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+  });
+
 });
