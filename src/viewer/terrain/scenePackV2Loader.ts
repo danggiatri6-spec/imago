@@ -148,6 +148,8 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
   const terrain = value.terrain;
   const range = terrain.heightRangeMeters;
   if (!Number.isFinite(terrain.sizeMeters) || Number(terrain.sizeMeters) <= 0 ||
+      (terrain.centerMeters !== undefined && (!isRecord(terrain.centerMeters) ||
+        !finiteNumber(terrain.centerMeters.x) || !finiteNumber(terrain.centerMeters.z))) ||
       !Array.isArray(range) || range.length !== 2 ||
       !range.every((v) => typeof v === "number" && Number.isFinite(v)) ||
       Number(range[1]) <= Number(range[0]) ||
