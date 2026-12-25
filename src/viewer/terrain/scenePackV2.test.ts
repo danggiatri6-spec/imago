@@ -94,6 +94,26 @@ describe("Scene Pack v2 source assets", () => {
     )).rejects.toThrow("材质权重样本");
   });
 
+  it("rejects unsafe source asset paths and mismatched content types", async () => {
+    const terrain = createTerrain();
+    const unsafePath = "assets/../outside.glb";
+    const unsafeScene = createSceneManifestV2(terrain, [0, 4], environment, [
+      { path: unsafePath, contentType: "model/gltf-binary" },
+    ]);
+    await expect(createScenePackV2Archive(
+      terrain, unsafeScene, water,
+      [{ path: unsafePath, contentType: "model/gltf-binary", data: new Uint8Array([1]) }],
+    )).rejects.toThrow("资源清单无效");
+
+    const declared = createSceneManifestV2(terrain, [0, 4], environment, [
+      { path: "assets/source.glb", contentType: "model/gltf-binary" },
+    ]);
+    await expect(createScenePackV2Archive(
+      terrain, declared, water,
+      [{ path: "assets/source.glb", contentType: "image/png", data: new Uint8Array([1]) }],
+    )).rejects.toThrow("资源与归档内资源不一致");
+  });
+
   it("keeps old v2 manifests valid when no extra assets are provided", async () => {
     const terrain = createTerrain();
     const scene = createSceneManifestV2(terrain, [0, 4], environment);
