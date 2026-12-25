@@ -878,9 +878,12 @@ export function TerrainStudioModal({
         widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
       })),
     });
+    const sceneAssets: ScenePackAssetInput[] = sourceSceneAsset
+      ? [{ path: "assets/source-scene.glb", contentType: "model/gltf-binary", data: sourceSceneAsset }]
+      : [];
     const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
       skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
-    });
+    }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })));
     return {
       terrain,
       scene,
@@ -888,6 +891,7 @@ export function TerrainStudioModal({
       sceneJson: JSON.stringify(scene, null, 2),
       heightmap: encodeHeightmapPng(terrain),
       splatmap: encodeSplatmapPng(terrain),
+      assets: sceneAssets,
     };
   };
 
@@ -899,7 +903,9 @@ export function TerrainStudioModal({
       const link = document.createElement("a");
       link.href = url; link.download = `${simTitle.replace(/[^a-z0-9_-]+/gi, "-") || "inrealm-scene"}.inrealm`;
       link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      setStatusNotice(payload.assets.length\n        ? "已导出 Scene Pack v2：包含地形、水体、scene.json 和原始 GLB（树木、建筑等仍保留在源模型中）"\n        : "已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json。未附带原始 GLB 场景资源。");
+      setStatusNotice(payload.assets.length
+        ? "已导出 Scene Pack v2：包含地形、水体、scene.json 和原始 GLB（树木、建筑等仍保留在源模型中）"
+        : "已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json。未附带原始 GLB 场景资源。");
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack v2 导出失败");
     }
@@ -1005,9 +1011,11 @@ export function TerrainStudioModal({
 
   const handleBakeMeshFile = async (file: File) => {
     let root: THREE.Object3D | null = null;
+    setSourceSceneAsset(null);
     try {
       root = await parseMeshFile(file);
       const baked = await bakeObjectToTerrain(root, v2Resolution);
+      if (file.name.toLowerCase().endsWith(".glb")) setSourceSceneAsset(file);
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
       const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, v2Resolution, GRID_RES);
@@ -1016,9 +1024,13 @@ export function TerrainStudioModal({
         (value) => minY + value * (maxY - minY),
       );
       baselineRef.current = new Float32Array(heightsRef.current);
-      const sourceNote = file.name.toLowerCase().endsWith(".glb")\n        ? "原始 GLB 将作为独立资源随 Scene Pack 导出；其中树木、建筑和水面不会被高度图吞掉。"\n        : "注意：OBJ/GLTF 外部贴图与附属文件尚未打包，原始场景不会随 Scene Pack 完整保留。请优先使用自包含 GLB。";\n      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${sourceNote} ${baked.warning}`);
+      const sourceNote = file.name.toLowerCase().endsWith(".glb")
+        ? "原始 GLB 将作为独立资源随 Scene Pack 导出；其中树木、建筑和水面不会被高度图吞掉。"
+        : "注意：OBJ/GLTF 外部贴图与附属文件尚未打包，原始场景不会随 Scene Pack 完整保留。请优先使用自包含 GLB。";
+      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${sourceNote} ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
+      setSourceSceneAsset(null);
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
     } finally {
       root?.traverse((object) => {
