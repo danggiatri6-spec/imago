@@ -2157,13 +2157,21 @@ export function ViewerRuntime({
   const handleUploadLayerTexture = useCallback((index: 0 | 1 | 2 | 3, file: File) => {
     if (layerBlobUrlsRef.current[index]) {
       URL.revokeObjectURL(layerBlobUrlsRef.current[index]!);
+      layerBlobUrlsRef.current[index] = null;
     }
-    const blobUrl = URL.createObjectURL(file);
-    layerBlobUrlsRef.current[index] = blobUrl;
-    setTerrainLayers((prev) =>
-      prev.map((layer) => (layer.index === index ? { ...layer, customUrl: blobUrl } : layer)),
-    );
-    setInteractionNotice(`已为高度层 ${index + 1} 加载自定义贴图: ${file.name}`);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        setInteractionNotice("自定义地形贴图读取失败。");
+        return;
+      }
+      setTerrainLayers((prev) =>
+        prev.map((layer) => (layer.index === index ? { ...layer, customUrl: reader.result as string } : layer)),
+      );
+      setInteractionNotice(`已为高度层 ${index + 1} 加载并保存自定义贴图: ${file.name}`);
+    };
+    reader.onerror = () => setInteractionNotice("自定义地形贴图读取失败。");
+    reader.readAsDataURL(file);
   }, []);
 
   const handleClearLayerCustomTexture = useCallback((index: 0 | 1 | 2 | 3) => {
