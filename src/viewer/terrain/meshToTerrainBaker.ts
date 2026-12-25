@@ -17,6 +17,23 @@ export interface MeshBakeResult {
   warning: string;
 }
 
+/** Optional local XZ footprint, in the imported scene's world coordinates. */
+export interface MeshTerrainBakeRegion {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+function resolveBakeRegion(bounds: THREE.Box3, region?: MeshTerrainBakeRegion) {
+  if (!region) return {
+    minX: bounds.min.x, maxX: bounds.max.x, minZ: bounds.min.z, maxZ: bounds.max.z,
+  };
+  const values = [region.minX, region.maxX, region.minZ, region.maxZ];
+  if (!values.every(Number.isFinite) || region.maxX <= region.minX || region.maxZ <= region.minZ)
+    throw new Error("局部地形转换范围无效");
+  return region;
+}
+
 function barycentricXZ(
   px: number, pz: number,
   ax: number, az: number, bx: number, bz: number, cx: number, cz: number,
@@ -66,14 +83,15 @@ function fillUncoveredHeights(heights: Float32Array, covered: Uint8Array, resolu
 }
 
 /** CPU-side top-surface rasterization. No source mesh bytes are uploaded. */
-export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number): MeshBakeResult {
+export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number, region?: MeshTerrainBakeRegion): MeshBakeResult {
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
   if (bounds.isEmpty()) throw new Error("模型没有可烘焙的网格");
-  const sizeX = bounds.max.x - bounds.min.x, sizeZ = bounds.max.z - bounds.min.z;
+  const footprint = resolveBakeRegion(bounds, region);
+  const sizeX = footprint.maxX - footprint.minX, sizeZ = footprint.maxZ - footprint.minZ;
   const sizeMeters = Math.max(sizeX, sizeZ);
-  const centerX = (bounds.min.x + bounds.max.x) * 0.5;
-  const centerZ = (bounds.min.z + bounds.max.z) * 0.5;
+  const centerX = (footprint.minX + footprint.maxX) * 0.5;
+  const centerZ = (footprint.minZ + footprint.maxZ) * 0.5;
   const minY = bounds.min.y, maxY = bounds.max.y;
   if (!(sizeMeters > 0) || !(maxY > minY)) throw new Error("模型包围盒尺寸无效");
   const heights = new Float32Array(resolution * resolution);
@@ -130,13 +148,16 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number)
  * GPU top-down height bake. The orthographic render target stores normalized
  * world-space Y in RGB and coverage in alpha. Empty pixels remain zero.
  */
-function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: number): MeshBakeResult {
+function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: number, region?: MeshTerrainBakeRegion): MeshBakeResult {
   if (typeof document === "undefined") throw new Error("WebGL terrain bake requires a browser document");
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
   if (bounds.isEmpty()) throw new Error("模型没有可烘焙的网格");
-  const sizeX = bounds.max.x - bounds.min.x, sizeZ = bounds.max.z - bounds.min.z;
+  const footprint = resolveBakeRegion(bounds, region);
+  const sizeX = footprint.maxX - footprint.minX, sizeZ = footprint.maxZ - footprint.minZ;
   const sizeMeters = Math.max(sizeX, sizeZ);
+  const centerX = (footprint.minX + footprint.maxX) * 0.5;
+  const centerZ = (footprint.minZ + footprint.maxZ) * 0.5;
   const minY = bounds.min.y, maxY = bounds.max.y;
   const heightRange = maxY - minY;
   if (!(sizeMeters > 0) || !(heightRange > 0)) throw new Error("模型包围盒尺寸无效");
@@ -148,16 +169,8 @@ function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: number): MeshB
     0.1, heightRange + 30,
   );
   camera.up.set(0, 0, -1);
-  camera.position.set(
-    (bounds.min.x + bounds.max.x) * 0.5,
-    maxY + 10,
-    (bounds.min.z + bounds.max.z) * 0.5,
-  );
-  camera.lookAt(
-    (bounds.min.x + bounds.max.x) * 0.5,
-    (minY + maxY) * 0.5,
-    (bounds.min.z + bounds.max.z) * 0.5,
-  );
+  camera.position.set(centerX, maxY + 10, centerZ);
+  camera.lookAt(centerX, (minY + maxY) * 0.5, centerZ);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
 
@@ -330,11 +343,11 @@ export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution
 }
 
 /** Prefer GPU orthographic baking; keep deterministic CPU rasterization as a WebGL fallback. */
-export async function bakeObjectToTerrain(root: THREE.Object3D, resolution: number): Promise<MeshBakeResult> {
+export async function bakeObjectToTerrain(root: THREE.Object3D, resolution: number, region?: MeshTerrainBakeRegion): Promise<MeshBakeResult> {
   try {
-    return bakeObjectToTerrainGpu(root, resolution);
+    return bakeObjectToTerrainGpu(root, resolution, region);
   } catch {
-    const fallback = bakeObjectToTerrainCpu(root, resolution);
+    const fallback = bakeObjectToTerrainCpu(root, resolution, region);
     return {
       ...fallback,
       warning: `${fallback.warning}（当前设备 WebGL 烘焙不可用，已使用 CPU 顶面栅格回退。）`,
