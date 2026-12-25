@@ -11,7 +11,7 @@ import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type 
 import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { resampleHeightfield, resampleSplatWeights } from "./terrainResampling";
-import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackTerrainMaterialLayerV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
 import { applySceneObjectActions, decodeScenePackHeightmap, decodeScenePackHeightmapFloat32, decodeScenePackSplatmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
@@ -54,6 +54,46 @@ export interface TerrainStudioModalProps {
 const STUDIO_STORAGE_PREFIX = "inrealm_terrain_studio_v1_";
 const MAX_HISTORY_STEPS = 30;
 const GRID_RES = 512; // 512×512 procedural generation and preview heightfield
+
+function dataUrlToScenePackAsset(
+  dataUrl: string | null | undefined,
+  layerIndex: number,
+  slot: "albedo" | "normal" | "roughness" | "ao" | "metallic",
+): ScenePackAssetInput | null {
+  if (!dataUrl?.startsWith("data:")) return null;
+  const comma = dataUrl.indexOf(",");
+  if (comma < 0) return null;
+  const metadata = dataUrl.slice(5, comma);
+  const contentType = metadata.split(";")[0] || "application/octet-stream";
+  if (!contentType.startsWith("image/")) return null;
+  const isBase64 = metadata.split(";").includes("base64");
+  const payload = dataUrl.slice(comma + 1);
+  let bytes: Uint8Array;
+  if (isBase64) {
+    const binary = atob(payload);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  } else {
+    bytes = new TextEncoder().encode(decodeURIComponent(payload));
+  }
+  const extension = contentType === "image/jpeg" ? "jpg"
+    : contentType === "image/webp" ? "webp" : "png";
+  return {
+    path: `assets/terrain-pbr/layer-${layerIndex}-${slot}.${extension}`,
+    contentType,
+    data: bytes,
+  };
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("无法恢复 PBR 材质贴图"));
+    reader.readAsDataURL(blob);
+  });
+}
+
 
 const STAMP_LABELS: Array<{ id: TerrainStampKind; label: string; icon: string }> = [
   { id: "mountain", label: "主峰", icon: "⛰" },
