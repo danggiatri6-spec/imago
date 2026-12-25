@@ -208,6 +208,20 @@ describe("chunked terrain LOD", () => {
     }
   });
 
+  it("omits internal skirts when a stitched neighbor is present", () => {
+    const size = 64;
+    const resolution = 65;
+    const heights = generateTerrainHeightfield(resolution, size, "island", 29);
+    const chunks = createTerrainChunks(size, 32);
+    const chunk = chunks[0];
+    const data = buildTerrainChunkGeometryData(
+      heights, resolution, size, chunk, 8, 8,
+      { east: 8, south: 8 },
+    );
+    expect(data.positions).toHaveLength(9 * 9 * 3);
+    expect(data.indices).toHaveLength(8 * 8 * 6);
+  });
+
   it("samples the source heightfield at exact chunk boundaries and adds edge skirts", () => {
     const resolution = 33;
     const size = 96;
