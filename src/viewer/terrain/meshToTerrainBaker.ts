@@ -25,6 +25,40 @@ function barycentricXZ(
   return u >= -1e-5 && v >= -1e-5 && w >= -1e-5 ? [u, v, w] : null;
 }
 
+/**
+ * Fills uncovered samples from the nearest covered sample using a multi-source
+ * breadth-first traversal. This prevents empty pixels from becoming minY cliffs.
+ * The source coverage is retained separately so callers can still distinguish
+ * measured terrain from padded terrain in later material-bake stages.
+ */
+function fillUncoveredHeights(heights: Float32Array, covered: Uint8Array, resolution: number): void {
+  const queue = new Int32Array(heights.length);
+  let head = 0;
+  let tail = 0;
+  for (let i = 0; i < covered.length; i++) {
+    if (covered[i]) queue[tail++] = i;
+  }
+  if (tail === 0) throw new Error("模型未覆盖任何地形像素");
+
+  while (head < tail) {
+    const index = queue[head++];
+    const x = index % resolution;
+    const z = Math.floor(index / resolution);
+    const neighbors = [
+      x > 0 ? index - 1 : -1,
+      x + 1 < resolution ? index + 1 : -1,
+      z > 0 ? index - resolution : -1,
+      z + 1 < resolution ? index + resolution : -1,
+    ];
+    for (const next of neighbors) {
+      if (next < 0 || covered[next]) continue;
+      covered[next] = 1;
+      heights[next] = heights[index];
+      queue[tail++] = next;
+    }
+  }
+}
+
 /** CPU-side top-surface rasterization. No source mesh bytes are uploaded. */
 export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 512): MeshBakeResult {
   root.updateMatrixWorld(true);
@@ -32,6 +66,8 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 5
   if (bounds.isEmpty()) throw new Error("模型没有可烘焙的网格");
   const sizeX = bounds.max.x - bounds.min.x, sizeZ = bounds.max.z - bounds.min.z;
   const sizeMeters = Math.max(sizeX, sizeZ);
+  const centerX = (bounds.min.x + bounds.max.x) * 0.5;
+  const centerZ = (bounds.min.z + bounds.max.z) * 0.5;
   const minY = bounds.min.y, maxY = bounds.max.y;
   if (!(sizeMeters > 0) || !(maxY > minY)) throw new Error("模型包围盒尺寸无效");
   const heights = new Float32Array(resolution * resolution);
@@ -51,13 +87,14 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 5
     };
     for (let tri = 0; tri + 2 < count; tri += 3) {
       const a = readVertex(tri), b = readVertex(tri + 1), c = readVertex(tri + 2);
-      const minX = Math.max(0, Math.floor(((Math.min(a.x, b.x, c.x) - bounds.min.x) / sizeX) * (resolution - 1)));
-      const maxX = Math.min(resolution - 1, Math.ceil(((Math.max(a.x, b.x, c.x) - bounds.min.x) / sizeX) * (resolution - 1)));
-      const minZ = Math.max(0, Math.floor(((Math.min(a.z, b.z, c.z) - bounds.min.z) / sizeZ) * (resolution - 1)));
-      const maxZ = Math.min(resolution - 1, Math.ceil(((Math.max(a.z, b.z, c.z) - bounds.min.z) / sizeZ) * (resolution - 1)));
+      // Fit the source bounds inside a square terrain footprint without stretching.
+      const minX = Math.max(0, Math.floor(((Math.min(a.x, b.x, c.x) - (centerX - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1)));
+      const maxX = Math.min(resolution - 1, Math.ceil(((Math.max(a.x, b.x, c.x) - (centerX - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1)));
+      const minZ = Math.max(0, Math.floor(((Math.min(a.z, b.z, c.z) - (centerZ - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1)));
+      const maxZ = Math.min(resolution - 1, Math.ceil(((Math.max(a.z, b.z, c.z) - (centerZ - sizeMeters * 0.5)) / sizeMeters) * (resolution - 1)));
       for (let z = minZ; z <= maxZ; z++) for (let x = minX; x <= maxX; x++) {
-        const wx = bounds.min.x + (x / (resolution - 1)) * sizeX;
-        const wz = bounds.min.z + (z / (resolution - 1)) * sizeZ;
+        const wx = centerX - sizeMeters * 0.5 + (x / (resolution - 1)) * sizeMeters;
+        const wz = centerZ - sizeMeters * 0.5 + (z / (resolution - 1)) * sizeMeters;
         const weights = barycentricXZ(wx, wz, a.x, a.z, b.x, b.z, c.x, c.z);
         if (!weights) continue;
         const y = weights[0] * a.y + weights[1] * b.y + weights[2] * c.y;
@@ -69,6 +106,7 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 5
       }
     }
   });
+  fillUncoveredHeights(heights, covered, resolution);
   const terrain: TerrainV2Data = {
     resolution, sizeMeters, seed: 0, preset: "coral-island", heights,
     splatWeights: new Float32Array(resolution * resolution * 3),
@@ -78,7 +116,7 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 5
     terrain,
     heightRangeMeters: [minY, maxY],
     sizeMeters,
-    warning: "高度图为 2.5D；洞穴或悬空结构建议保留为独立叠加 GLB。",
+    warning: "已按原始宽高比适配正方形地形范围，并以最近有效地表高度填充模型覆盖区外的空白；高度图仍为 2.5D，洞穴或悬空结构请保留为独立 GLB。原模型 Albedo/PBR 贴图尚未烘焙。",
   };
 }
 
@@ -184,6 +222,15 @@ function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: 256 | 512): Me
       }
     }
     if (coveredPixels === 0) throw new Error("模型未覆盖任何地形像素");
+    const covered = new Uint8Array(resolution * resolution);
+    for (let z = 0; z < resolution; z++) {
+      const sourceRow = resolution - 1 - z;
+      for (let x = 0; x < resolution; x++) {
+        const source = (sourceRow * resolution + x) * 4;
+        covered[z * resolution + x] = pixels[source + 3] > 0 ? 1 : 0;
+      }
+    }
+    fillUncoveredHeights(heights, covered, resolution);
 
     const terrain: TerrainV2Data = {
       resolution, sizeMeters, seed: 0, preset: "coral-island", heights,
@@ -194,7 +241,7 @@ function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: 256 | 512): Me
       terrain,
       heightRangeMeters: [minY, maxY],
       sizeMeters,
-      warning: "高度图为 2.5D；洞穴或悬空结构建议保留为独立叠加 GLB。",
+      warning: "已按原始宽高比适配正方形地形范围，并以最近有效地表高度填充模型覆盖区外的空白；高度图仍为 2.5D，洞穴或悬空结构请保留为独立 GLB。原模型 Albedo/PBR 贴图尚未烘焙。",
     };
   } finally {
     renderer.setRenderTarget(null);
