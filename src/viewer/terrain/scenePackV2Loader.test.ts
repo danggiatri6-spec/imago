@@ -36,6 +36,36 @@ describe("Scene Pack v2 loader", () => {
     expect(loaded.files.has("terrain/splatmap.png")).toBe(true);
   });
 
+  it("round-trips extended lake, stream elevation and waterfall data", async () => {
+    const sourceTerrain = terrain();
+    const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
+    const detailedWater = serializeWaterV2({
+      ocean: { enabled: true, levelMeters: 0, shallowColor: "#38c9c0", deepColor: "#06466b", waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true },
+      lakes: [{
+        id: "lake-1", center: { x: 12, z: -8 }, radiusMeters: 20, radiusX: 12, radiusZ: 20,
+        elevationMeters: 4.5, rippleStrength: 0.2, shallowColor: "#55bbdd", deepColor: "#124466", opacity: 0.72,
+      }],
+      streams: [{
+        id: "stream-1", points: [{ x: -4, y: 8.25, z: 2 }, { x: 6, y: 5.5, z: 9 }],
+        widthMeters: 3, flowSpeed: 1.4, foamIntensity: 0.5, shallowColor: "#33aacc", foamColor: "#ffffff", reverseFlow: true,
+      }],
+      waterfalls: [{
+        id: "fall-1", name: "Waterfall", sourceStreamId: "stream-1",
+        topX: 6, topY: 5.5, topZ: 9, bottomX: 7, bottomY: 1.5, bottomZ: 10,
+        widthMeters: 3, dropHeightMeters: 4, slopeDeg: 70, flowSpeed: 2.2, mistEnabled: true, autoDetected: true,
+      }],
+      waterfallSlopeThresholdDeg: 52, waterfallMinDropMeters: 2.5,
+    });
+    const archive = await createScenePackV2Archive(sourceTerrain, manifest, detailedWater);
+    const loaded = await loadScenePackV2Archive(archive);
+    expect(loaded.water.lakes[0]).toMatchObject({ radiusX: 12, radiusZ: 20, opacity: 0.72 });
+    expect(loaded.water.streams[0].points[0]).toMatchObject({ x: -4, y: 8.25, z: 2 });
+    expect(loaded.water.streams[0].reverseFlow).toBe(true);
+    expect(loaded.water.waterfalls[0]).toMatchObject({ id: "fall-1", dropHeightMeters: 4, mistEnabled: true });
+    expect(loaded.water.waterfallSlopeThresholdDeg).toBe(52);
+    expect(loaded.water.waterfallMinDropMeters).toBe(2.5);
+  });
+
   it("keeps legacy v2 archives without source object metadata compatible", async () => {
     const sourceTerrain = terrain();
     const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
