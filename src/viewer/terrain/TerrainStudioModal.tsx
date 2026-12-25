@@ -853,7 +853,13 @@ export function TerrainStudioModal({
       regionStartRef.current = world;
       setRegionSelection({ x0: world.x, z0: world.z, x1: world.x, z1: world.z });
     } else if (toolMode === "spline") {
-      setSplinePoints((prev) => [...prev, world]);
+      setSplinePoints((prev) => {
+        if (prev.length >= 8) {
+          setStatusNotice("溪流最多允许 8 个控制点，请完成当前路径或清空后重画。");
+          return prev;
+        }
+        return [...prev, world];
+      });
     }
   };
 
@@ -1552,7 +1558,7 @@ export function TerrainStudioModal({
                 setStatusNotice("已创建自由岸线湖泊印章；边界多边形将写入 Scene Pack 水体数据。");
               }}>完成自由湖泊印章 ({splinePoints.length} 点)</button>
               <div style={{ display: "flex", gap: 6 }}>
-                <button type="button" className="filter" style={{ flex: 1 }} disabled={splinePoints.length < 2} onClick={() => {
+                <button type="button" className="filter" style={{ flex: 1 }} disabled={splinePoints.length < 3 || splinePoints.length > 8} onClick={() => {
                   pushSnapshot();
                   const source = heightsRef.current;
                   const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
