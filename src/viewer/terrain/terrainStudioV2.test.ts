@@ -27,6 +27,28 @@ describe("Terrain Studio v2 core", () => {
     });
     expect(terrain.heights[128 * 256 + 160]).toBeLessThan(beforeStream);
   });
+  it("gives a stream channel a continuous downhill longitudinal bed profile", () => {
+    const resolution = 65;
+    const source = Float32Array.from({ length: resolution * resolution }, (_, index) => {
+      const x = index % resolution;
+      return 12 - (x / (resolution - 1)) * 4;
+    });
+    const terrain = createTerrainV2FromHeightfield(source, resolution, 64, 0);
+    carveStreamChannel(terrain, {
+      points: [
+        { x: -20, z: 0 }, { x: -10, z: 0 }, { x: 0, z: 0 },
+        { x: 10, z: 0 }, { x: 20, z: 0 },
+      ],
+      widthMeters: 4,
+      depthMeters: 1.2,
+    });
+    const centerRow = Math.floor(resolution / 2) * resolution;
+    const upstream = terrain.heights[centerRow + 12]!;
+    const middle = terrain.heights[centerRow + 32]!;
+    const downstream = terrain.heights[centerRow + 52]!;
+    expect(upstream).toBeGreaterThan(middle);
+    expect(middle).toBeGreaterThan(downstream);
+  });
   it("carves a freeform lake basin only inside its shoreline polygon", () => {
     const source = Float32Array.from({ length: 32 * 32 }, (_, index) => 5 + (index % 32) * (5 / 31));
     const terrain = createTerrainV2FromHeightfield(source, 32, 32, 0);
