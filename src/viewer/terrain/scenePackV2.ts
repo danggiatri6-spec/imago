@@ -1,5 +1,6 @@
 import type { TerrainV2Data, TerrainPoint } from "./terrainStudioV2";
 import type { MeshSceneAction, MeshSceneRole } from "./meshSceneClassifier";
+import type { TerrainTexturePresetId } from "./terrainTextures";
 
 export interface ScenePackOceanV2 {
   enabled: boolean;
@@ -60,6 +61,18 @@ export interface ScenePackSceneObjectV2 {
   waterExtracted?: boolean;
 }
 
+export interface ScenePackTerrainMaterialLayerV2 {
+  index: 0 | 1 | 2 | 3;
+  name: string;
+  preset: TerrainTexturePresetId;
+  tileScale: number;
+  albedo?: string;
+  normal?: string;
+  roughness?: string;
+  ao?: string;
+  metallic?: string;
+}
+
 export interface ScenePackSceneV2 {
   version: 2;
   terrain: {
@@ -69,6 +82,7 @@ export interface ScenePackSceneV2 {
     splatmap: string;
     resolution: number;
     heightmapFloat32?: string;
+    materialLayers?: ScenePackTerrainMaterialLayerV2[];
   };
   water: "water/water.json";
   environment: ScenePackEnvironmentV2;
@@ -99,6 +113,19 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0]) {
     throw new Error("地形尺寸或高度范围无效");
   }
+  if (input.terrain.materialLayers !== undefined) {
+    if (input.terrain.materialLayers.length !== 4) throw new Error("Scene Pack 必须包含四个地形材质层");
+    const indices = new Set<number>();
+    const allowedPresets: TerrainTexturePresetId[] = ["sand", "grass", "rock", "snow", "moss", "sakura", "basalt", "cobble"];
+    for (const layer of input.terrain.materialLayers) {
+      if (!Number.isInteger(layer.index) || layer.index < 0 || layer.index > 3 || indices.has(layer.index) ||
+          !layer.name.trim() || !allowedPresets.includes(layer.preset) ||
+          !Number.isFinite(layer.tileScale) || layer.tileScale <= 0) {
+        throw new Error("Scene Pack 地形材质层参数无效");
+      }
+      indices.add(layer.index);
+    }
+  }
   if (!Number.isFinite(input.environment.timeOfDay) || input.environment.timeOfDay < 0 || input.environment.timeOfDay > 24) {
     throw new Error("timeOfDay 必须在 0 到 24 之间");
   }
@@ -110,6 +137,7 @@ export function createSceneManifestV2(
   environment: ScenePackEnvironmentV2,
   assets: ScenePackAssetDescriptor[] = [],
   sceneObjects: ScenePackSceneObjectV2[] = [],
+  materialLayers: ScenePackTerrainMaterialLayerV2[] = [],
 ): ScenePackSceneV2 {
   return {
     version: 2,
@@ -120,6 +148,7 @@ export function createSceneManifestV2(
       splatmap: "terrain/splatmap.png",
       resolution: terrain.resolution,
       heightmapFloat32: "terrain/heightmap.f32",
+      ...(materialLayers.length ? { materialLayers } : {}),
     },
     water: "water/water.json",
     environment,
