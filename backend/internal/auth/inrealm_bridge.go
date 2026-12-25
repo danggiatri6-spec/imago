@@ -12,6 +12,7 @@ import (
 
 type inRealmExportClaims struct {
 	SourceSceneID string `json:"source_scene_id"`
+	SourceOwnerID string `json:"source_owner_id"`
 	Issuer    string   `json:"iss"`
 	Audience  string   `json:"aud"`
 	Subject   string   `json:"sub"`
@@ -65,6 +66,7 @@ func (s *Service) issueInRealmExportToken(w http.ResponseWriter, r *http.Request
 	now := time.Now().UTC()
 	claims := inRealmExportClaims{
 		SourceSceneID: request.SourceSceneID,
+		SourceOwnerID: sourceOwnerID,
 		Issuer: "imago",
 		Audience: "inrealm-scene-bridge",
 		Subject: user.ID,
@@ -91,5 +93,6 @@ func (s *Service) issueInRealmExportToken(w http.ResponseWriter, r *http.Request
 		"userId": user.ID,
 		"role": user.EffectiveRole,
 		"sourceSceneId": request.SourceSceneID,
+		"sourceOwnerId": sourceOwnerID,
 	})
 }
