@@ -174,6 +174,19 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
       assetPaths.add(safePath);
     }
   }
+  if (value.terrain.elevationRanges !== undefined) {
+    const ranges = value.terrain.elevationRanges;
+    if (!isRecord(ranges)) throw new Error("Scene Pack 地形高度层阈值无效");
+    const boundaries = [
+      ranges.level1To2, ranges.level2To3, ranges.level3To4, ranges.level4To5,
+      ranges.level5To6, ranges.level6To7, ranges.level7To8,
+    ];
+    if (boundaries.some((value) => !finiteNumber(value)) ||
+        boundaries.some((value, index) => index > 0 && Number(value) <= Number(boundaries[index - 1])) ||
+        !finiteNumber(ranges.blendWidth) || ranges.blendWidth < 0.01 || ranges.blendWidth > 3) {
+      throw new Error("Scene Pack 地形高度层阈值无效");
+    }
+  }
   if (value.terrain.materialLayers !== undefined) {
     const layers = value.terrain.materialLayers;
     if (!Array.isArray(layers) || (layers.length !== 4 && layers.length !== 8)) {
