@@ -5,6 +5,7 @@ import {
   SANDBOX_OCEAN_SIZE,
   SANDBOX_TERRAIN_SIZE,
   applyTerraformBrush,
+  applyTerrainHeightfieldPatch,
   computeTerrainVertexColors,
   createAnnaParcel,
   createSandboxParcel,
@@ -20,6 +21,19 @@ import {
 } from "./terrainEngine";
 
 describe("SL-style terrain engine", () => {
+  it("merges an offset local terrain patch without changing samples outside its footprint", () => {
+    const base = new Float32Array(25).fill(-1);
+    const patch = Float32Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const merged = applyTerrainHeightfieldPatch(base, 5, 8, patch, 3, 4, { x: 2, z: -2 });
+    expect(merged[0]).toBe(-1);
+    expect(merged[2 * 5 + 2]).toBe(0);
+    expect(merged[2 * 5 + 3]).toBe(1);
+    expect(merged[2 * 5 + 4]).toBe(2);
+    expect(merged[0 * 5 + 2]).toBe(6);
+    expect(merged[2 * 5 + 0]).toBe(-1);
+    expect(base.every((value) => value === -1)).toBe(true);
+  });
+
   it("generates deterministic heightfields per preset and seed", () => {
     const a = generateTerrainHeightfield(33, 64, "island", 42);
     const b = generateTerrainHeightfield(33, 64, "island", 42);
