@@ -248,6 +248,7 @@ function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: 256 | 512): Me
     target.dispose();
     heightMaterial.dispose();
     renderer.dispose();
+    scene.remove(root);
   }
 }
 
