@@ -397,6 +397,20 @@ export function TerrainSurface({
     )),
   );
 
+  // Reinitialize LOD when a different terrain or heightmap is loaded. The state
+  // initializer only runs on mount, so relying on it alone leaves stale segment
+  // counts when the chunk layout or source sample density changes.
+  useEffect(() => {
+    camera.getWorldPosition(lodCameraPositionRef.current);
+    const cameraPosition = lodCameraPositionRef.current;
+    setChunkSegments(chunks.map((chunk) => getTerrainChunkSegments(
+      cameraPosition.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
+      sourceResolution,
+      terrainSize,
+      chunk,
+    )));
+  }, [camera, chunks, sourceResolution, terrainSize]);
+
   const cancelLongPress = () => {
     if (longPressTimerRef.current !== null) {
       window.clearTimeout(longPressTimerRef.current);
