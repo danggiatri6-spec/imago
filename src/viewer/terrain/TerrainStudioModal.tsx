@@ -5,6 +5,8 @@ import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
+import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
+import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2 } from "./scenePackV2";
 import {
   detectWaterfallsFromStream,
   loadSceneWaterSystem,
@@ -680,6 +682,39 @@ export function TerrainStudioModal({
     setRenderTick((tick) => tick + 1);
     setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
   };
+  const handleExportScenePackV2 = async () => {
+    try {
+      const terrain = createTerrainV2FromHeightfield(heightsRef.current, GRID_RES, terrainSize, seaLevel);
+      let minHeight = Number.POSITIVE_INFINITY, maxHeight = Number.NEGATIVE_INFINITY;
+      for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
+      const waterJson = serializeWaterV2({
+        ocean: {
+          enabled: oceanPreview, levelMeters: seaLevel, shallowColor: "#38bdf8", deepColor: "#06365a",
+          waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true,
+        },
+        lakes: waterSystem.lakes.map((lake) => ({
+          id: lake.id, center: { x: lake.centerX, z: lake.centerZ },
+          radiusMeters: Math.max(lake.radiusX, lake.radiusZ), elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
+        })),
+        streams: waterSystem.streams.map((stream) => ({
+          id: stream.id, points: stream.points.map((point) => ({ x: point.x, z: point.z })),
+          widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: 0.35,
+        })),
+      });
+      const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
+        skySource: "custom", weather: "clear", timeOfDay: 12, fogDensity: 0.01,
+      });
+      const archive = await createScenePackV2Archive(terrain, scene, waterJson);
+      const url = URL.createObjectURL(archive);
+      const link = document.createElement("a");
+      link.href = url; link.download = `${simTitle.replace(/[^a-z0-9_-]+/gi, "-") || "inrealm-scene"}.inrealm`;
+      link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setStatusNotice("已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json");
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "Scene Pack v2 导出失败");
+    }
+  };
+
   const handleSaveAndClose = () => {
     try {
       window.localStorage.setItem(
@@ -841,6 +876,7 @@ export function TerrainStudioModal({
           <button type="button" className="filter" style={{ fontSize: 11 }} onClick={onClose}>
             放弃改动
           </button>
+          <button type="button" className="filter" style={{ fontSize: 11, padding: "6px 10px" }} onClick={() => void handleExportScenePackV2()}>导出 .inrealm v2</button>
           <button type="button" className="primary" style={{ fontSize: 12, padding: "6px 14px" }} onClick={handleSaveAndClose}>
             应用地形并保存
           </button>
