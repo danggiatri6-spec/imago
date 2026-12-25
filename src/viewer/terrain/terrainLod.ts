@@ -132,6 +132,43 @@ export function getTerrainHeightfieldNormal(
   return [-dx / length, 1 / length, -dz / length];
 }
 
+/** Returns the LOD-consistent normal for a vertex on a shared chunk boundary. */
+export function getTerrainChunkBoundaryNormal(
+  heights: Float32Array,
+  sourceResolution: number,
+  terrainSize: number,
+  chunk: TerrainChunkBounds,
+  edge: keyof TerrainChunkNeighborSegments,
+  t: number,
+  segments: number,
+  neighborSegments: TerrainChunkNeighborSegments,
+): [number, number, number] {
+  if (!Number.isFinite(t) || t < 0 || t > 1 || !Number.isInteger(segments) || segments < 1) {
+    throw new Error("Invalid terrain boundary normal coordinates");
+  }
+  const normalAt = (edgeT: number) => {
+    const x = edge === "west" ? chunk.minX : edge === "east" ? chunk.maxX : chunk.minX + chunk.width * edgeT;
+    const z = edge === "north" ? chunk.minZ : edge === "south" ? chunk.maxZ : chunk.minZ + chunk.depth * edgeT;
+    return getTerrainHeightfieldNormal(heights, sourceResolution, terrainSize, x, z);
+  };
+  const coarseSegments = neighborSegments[edge];
+  if (coarseSegments === undefined || coarseSegments >= segments || segments % coarseSegments !== 0) {
+    return normalAt(t);
+  }
+  const scaled = t * coarseSegments;
+  const lower = Math.min(coarseSegments - 1, Math.floor(scaled));
+  const fraction = Math.max(0, Math.min(1, scaled - lower));
+  const a = normalAt(lower / coarseSegments);
+  const b = normalAt((lower + 1) / coarseSegments);
+  const mixed: [number, number, number] = [
+    a[0] * (1 - fraction) + b[0] * fraction,
+    a[1] * (1 - fraction) + b[1] * fraction,
+    a[2] * (1 - fraction) + b[2] * fraction,
+  ];
+  const length = Math.hypot(...mixed) || 1;
+  return [mixed[0] / length, mixed[1] / length, mixed[2] / length];
+}
+
 export interface TerrainChunkNeighborSegments {
   west?: number;
   east?: number;
