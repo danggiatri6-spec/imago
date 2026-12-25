@@ -95,7 +95,7 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
   vec2 terrainAtlasUv(vec2 worldUv, float layerIndex) {
     vec2 tile = fract(worldUv);
     vec2 tileOffset = vec2(mod(layerIndex, 2.0), floor(layerIndex * 0.5)) * 0.5;
-    return tileOffset + vec2(1.5 / 1024.0) + tile * (509.0 / 1024.0);
+    return tileOffset + vec2(8.5 / 1024.0) + tile * (495.0 / 1024.0);
   }
 
   float hash21(vec2 p) {
@@ -246,9 +246,9 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
       vec2 rip = computeTerrainRainRipple(xz, uTime) * wetness * (0.35 + 0.65 * puddleMask) * flatMask * aboveWater;
       vec3 Nrip = normalize(N + vec3(rip.x * 0.48, 0.0, rip.y * 0.48));
       vec3 R = reflect(-V, Nrip);
-      vec3 H = normalize(L + V);
+      vec3 Hwet = normalize(L + V);
       float fresnel = 0.1 + 0.9 * pow(1.0 - max(dot(Nrip, V), 0.0), 2.1);
-      float spec = pow(max(dot(Nrip, H), 0.0), mix(96.0, 28.0, roughness));
+      float spec = pow(max(dot(Nrip, Hwet), 0.0), mix(96.0, 28.0, roughness));
       float reflStrength = wetness * clamp(uRainReflectivity, 0.0, 1.8) * (0.42 + 0.58 * puddleMask) * aboveWater;
       vec3 invertedSkyRefl = mix(uFogColor * 1.02, uSkyColor * 1.12, pow(clamp(R.y, 0.0, 1.0), 0.55));
       float sunDiscRefl = pow(max(dot(R, L), 0.0), 42.0);
@@ -614,7 +614,7 @@ export function TerrainSurface({
     material.uniforms.uRainReflectivity.value = rainGroundReflectivity;
   }, [
     material,
-    resolvedTextures,
+    resolvedAtlases,
     layers,
     elevationRanges,
     waterLevelY,
