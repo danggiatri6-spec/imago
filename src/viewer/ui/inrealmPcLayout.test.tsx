@@ -129,6 +129,23 @@ describe("InRealm PC minimal layout", () => {
   });
 });
 
+describe("My Outfits menu routing", () => {
+  it("opens the Avatar rail directly on the saved outfits tab in minimal layout", () => {
+    expect(viewerRuntime).toContain('detail: { id: "avatar", avatarTab: "outfits" }');
+    expect(minimalShell).toContain('detail.avatarTab');
+    expect(minimalShell).toContain('setAvatarTab(detail.avatarTab)');
+    expect(minimalShell).toContain('setOpenPanels((cur) => cur.includes("avatar") ? cur : toggleIrPanel(cur, "avatar"))');
+  });
+
+  it("keeps My Outfits action distinct from the ordinary Outfit action", () => {
+    const ordinary = viewerRuntime.slice(viewerRuntime.indexOf('case "me.appearance.outfit":'), viewerRuntime.indexOf('case "me.appearance.myOutfit":'));
+    const saved = viewerRuntime.slice(viewerRuntime.indexOf('case "me.appearance.myOutfit":'), viewerRuntime.indexOf('case "me.appearance.hover":'));
+    expect(ordinary).toContain('setAvatarStudioTabRequest({ tab: "outfit"');
+    expect(saved).toContain('avatarTab: "outfits"');
+    expect(saved).toContain("已保存穿搭");
+  });
+});
+
 describe("Friends menu search routing", () => {
   it("opens the Places rail panel and focuses its search field in the minimal layout", () => {
     expect(viewerRuntime).toContain('new CustomEvent("inrealm:open-rail-panel", { detail: "places" })');
