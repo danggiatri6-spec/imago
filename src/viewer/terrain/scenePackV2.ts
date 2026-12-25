@@ -130,7 +130,7 @@ export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePac
   for (const lake of input.lakes) {
     const radiusX = lake.radiusX ?? lake.radiusMeters;
     const radiusY = lake.radiusZ ?? lake.radiusMeters;
-    if (!lake.id.trim() || ![lake.center.x, lake.center.z, radiusX, radiusY, lake.elevationMeters].every(Number.isFinite) ||
+    if (!lake.id.trim() || lake.id.length > 96 || ![lake.center.x, lake.center.z, radiusX, radiusY, lake.elevationMeters].every(Number.isFinite) ||
         radiusX <= 0 || radiusY <= 0) {
       throw new Error("Scene Pack 湖泊水体数据无效");
     }
@@ -150,7 +150,7 @@ export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePac
     });
   }
   for (const stream of input.streams) {
-    if (!stream.id.trim() || stream.points.length < 2 ||
+    if (!stream.id.trim() || stream.id.length > 96 || stream.points.length < 2 || stream.points.length > 8192 ||
         !Number.isFinite(stream.widthMeters) || stream.widthMeters <= 0 ||
         !Number.isFinite(stream.flowSpeed) || stream.flowSpeed < 0) {
       throw new Error("Scene Pack 溪流水体数据无效");
@@ -177,6 +177,7 @@ export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePac
       boundary: { kind: "river-spline", points },
     });
   }
+  if (bodies.length > 1024) throw new Error("Scene Pack 水体数量超过 1024 个限制");
   const ids = new Set<string>();
   for (const body of bodies) {
     if (!body.id.trim() || ids.has(body.id)) {
