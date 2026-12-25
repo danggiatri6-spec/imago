@@ -227,6 +227,53 @@ describe("Scene Pack v2 canonical water runtime", () => {
     })).toThrow("溪流水体数据无效");
   });
 
+  it("exports waterfall curtains in canonical Viewer coordinates", () => {
+    const json = JSON.parse(serializeWaterV2({
+      ocean: {
+        enabled: false, levelMeters: 20, shallowColor: "#38c9c0", deepColor: "#06466b",
+        waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true,
+      },
+      lakes: [],
+      streams: [],
+      waterfalls: [{
+        id: "fall-01", name: "Falls", sourceStreamId: "stream-01",
+        topX: 10, topY: 30, topZ: -4,
+        bottomX: 10.2, bottomY: 24, bottomZ: -4.1,
+        widthMeters: 5, dropHeightMeters: 6, slopeDeg: 89,
+        flowSpeed: 2.2, mistEnabled: true, autoDetected: true,
+      }],
+    }));
+    expect(json.runtime.waterfalls).toHaveLength(1);
+    expect(json.runtime.waterfalls[0]).toMatchObject({
+      id: "fall-01", sourceStreamId: "stream-01",
+      top: { x: 10, y: 4, z: 30 },
+      bottom: { x: 10.2, y: 4.1, z: 24 },
+      widthMeters: 5, dropHeightMeters: 6, flowSpeedMps: 2.2, mistEnabled: true,
+    });
+  });
+
+  it("rejects invalid waterfall geometry and duplicate waterfall IDs", () => {
+    const base = {
+      id: "fall-01", name: "Falls",
+      topX: 0, topY: 12, topZ: 0,
+      bottomX: 0, bottomY: 8, bottomZ: 0,
+      widthMeters: 4, dropHeightMeters: 4, slopeDeg: 90,
+      flowSpeed: 1.5, mistEnabled: true, autoDetected: false,
+    };
+    const ocean = {
+      enabled: false, levelMeters: 0, shallowColor: "#38c9c0", deepColor: "#06466b",
+      waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true,
+    };
+    expect(() => serializeWaterV2({
+      ocean, lakes: [], streams: [],
+      waterfalls: [{ ...base, topY: 6 }],
+    })).toThrow("瀑布幕布数据无效");
+    expect(() => serializeWaterV2({
+      ocean, lakes: [], streams: [],
+      waterfalls: [base, { ...base }],
+    })).toThrow("水体 ID 为空或重复");
+  });
+
   it("rejects duplicate water body IDs and non-finite ocean level", () => {
     const ocean = {
       enabled: true, levelMeters: 0, shallowColor: "#38c9c0", deepColor: "#06466b",
