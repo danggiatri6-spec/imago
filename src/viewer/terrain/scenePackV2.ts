@@ -507,7 +507,8 @@ export async function createScenePackV2Archive(
   }
   if (scene.version !== 2 || scene.terrain.resolution !== terrain.resolution ||
       Math.abs(scene.terrain.sizeMeters - terrain.sizeMeters) > 0.001 ||
-      JSON.stringify(scene.terrain.centerMeters ?? { x: 0, z: 0 }) !== JSON.stringify(terrain.centerMeters ?? { x: 0, z: 0 })) {
+      (scene.terrain.centerMeters?.x ?? 0) !== (terrain.centerMeters?.x ?? 0) ||
+      (scene.terrain.centerMeters?.z ?? 0) !== (terrain.centerMeters?.z ?? 0)) {
     throw new Error("Scene Pack 清单与地形分辨率或尺寸不一致");
   }
   for (let i = 0; i < terrain.heights.length; i++) {
