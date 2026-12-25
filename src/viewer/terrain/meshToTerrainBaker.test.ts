@@ -70,6 +70,7 @@ describe("mesh-to-terrain baker", () => {
     const region = { minX: -2, maxX: 2, minZ: -3, maxZ: 1 };
     const result = bakeObjectToTerrainCpu(root, 256, region);
     expect(result.sizeMeters).toBe(4);
+    expect(result.terrain.centerMeters).toEqual({ x: 0, z: -1 });
     expect(result.terrain.resolution).toBe(256);
     expect(result.terrain.heights).toHaveLength(256 * 256);
     expect(result.heightRangeMeters[0]).toBeCloseTo(1.4, 4);
