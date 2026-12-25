@@ -967,9 +967,14 @@ export function TerrainStudioModal({
     const highResolutionSource = highResolutionHeightmapRef.current;
     const exportResolution = highResolutionSource?.resolution ?? v2Resolution;
     const exportHeights = highResolutionSource
-      ? new Float32Array(highResolutionSource.heights)
+      ? Float32Array.from(
+          highResolutionSource.heights,
+          (value) => highResolutionSource.heightRangeMeters[0] +
+            value * (highResolutionSource.heightRangeMeters[1] - highResolutionSource.heightRangeMeters[0]),
+        )
       : resampleHeightfield(heightsRef.current, GRID_RES, exportResolution);
     const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, terrainSize, seaLevel);
+    if (highResolutionSource) terrain.heights = new Float32Array(highResolutionSource.heights);
     if (highResolutionSplatWeightsRef.current) {
       terrain.splatWeights = new Float32Array(highResolutionSplatWeightsRef.current);
     } else if (splatWeightsRef.current) {
