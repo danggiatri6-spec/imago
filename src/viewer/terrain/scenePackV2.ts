@@ -2,6 +2,32 @@ import type { TerrainV2Data, TerrainPoint } from "./terrainStudioV2";
 import type { MeshSceneAction, MeshSceneRole } from "./meshSceneClassifier";
 import type { TerrainElevationRanges, TerrainTexturePresetId } from "./terrainTextures";
 
+export interface ScenePackSourceTransformV2 {
+  scale: number;
+  centerX: number;
+  centerZ: number;
+}
+
+/** Maps original source-GLB XZ coordinates into the fitted editor workspace. */
+export function sourceToEditorXZ(point: { x: number; z: number }, transform: ScenePackSourceTransformV2): { x: number; z: number } {
+  return { x: (point.x - transform.centerX) * transform.scale, z: (point.z - transform.centerZ) * transform.scale };
+}
+
+/** Reverses sourceToEditorXZ before serializing a pack that retains the original GLB. */
+export function editorToSourceXZ(point: { x: number; z: number }, transform: ScenePackSourceTransformV2): { x: number; z: number } {
+  if (!Number.isFinite(transform.scale) || transform.scale <= 0) throw new Error("场景坐标缩放无效");
+  return { x: point.x / transform.scale + transform.centerX, z: point.z / transform.scale + transform.centerZ };
+}
+
+export function transformSceneLengthToEditor(value: number, transform: ScenePackSourceTransformV2): number {
+  return value * transform.scale;
+}
+
+export function transformSceneLengthToSource(value: number, transform: ScenePackSourceTransformV2): number {
+  if (!Number.isFinite(transform.scale) || transform.scale <= 0) throw new Error("场景坐标缩放无效");
+  return value / transform.scale;
+}
+
 export interface ScenePackOceanV2 {
   enabled: boolean;
   levelMeters: number;
