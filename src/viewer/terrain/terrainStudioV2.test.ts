@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2 } from "./terrainStudioV2";
-import { createSceneManifestV2, serializeSceneV2, serializeWaterV2 } from "./scenePackV2";
+import { createSceneManifestV2, encodeHeightmapPng, encodeSplatmapPng, serializeSceneV2, serializeWaterV2 } from "./scenePackV2";
 
 describe("Terrain Studio v2 core", () => {
   it("generates normalized deterministic height and normalized RGB splat weights", () => {
@@ -36,6 +36,14 @@ describe("Terrain Studio v2 core", () => {
     expect(water).toMatchObject({ enabled: true, levelY: 2, ocean: { enabled: true }, lakes: [{ id: "lake-1" }], streams: [{ id: "stream-1" }] });
     const terrain = generateTerrainV2({ resolution: 256, preset: "coral-island" });
     const manifest = createSceneManifestV2(terrain, [-5, 80], { skySource: "custom", weather: "clear", timeOfDay: 12, fogDensity: 0.01 });
+    const heightPng = encodeHeightmapPng(terrain);
+    const splatPng = encodeSplatmapPng(terrain);
+    expect(heightPng.type).toBe("image/png");
+    expect(splatPng.type).toBe("image/png");
+    const heightHeader = new Uint8Array(await heightPng.arrayBuffer()).slice(24, 26);
+    const splatHeader = new Uint8Array(await splatPng.arrayBuffer()).slice(24, 26);
+    expect(Array.from(heightHeader)).toEqual([8, 0]); // 8-bit grayscale
+    expect(Array.from(splatHeader)).toEqual([8, 2]); // 8-bit RGB
     expect(JSON.parse(serializeSceneV2(manifest))).toMatchObject({
       version: 2,
       terrain: { heightmap: "terrain/heightmap.png", splatmap: "terrain/splatmap.png", resolution: 256 },
