@@ -13,10 +13,10 @@ type PbrSlotKey = "customUrl" | "normalUrl" | "roughnessUrl" | "aoUrl" | "metall
 
 const PBR_SLOTS: Array<{ key: PbrSlotKey; label: string; hint: string }> = [
   { key: "customUrl", label: "Albedo", hint: "漫反射颜色" },
-  { key: "normalUrl", label: "Normal", hint: "法线贴图" },
-  { key: "roughnessUrl", label: "Roughness", hint: "粗糙度" },
-  { key: "aoUrl", label: "AO", hint: "环境遮蔽" },
-  { key: "metallicUrl", label: "Metallic", hint: "金属度" },
+  { key: "normalUrl", label: "Normal", hint: "切线空间 RGB 法线贴图" },
+  { key: "roughnessUrl", label: "Roughness", hint: "灰度贴图 · 白色更粗糙" },
+  { key: "aoUrl", label: "AO", hint: "灰度贴图 · 白色无遮挡" },
+  { key: "metallicUrl", label: "Metallic", hint: "灰度贴图 · 白色为金属" },
 ];
 
 export function loadSavedTerrainPbrLayers(simId: string): TerrainTextureLayer[] {
