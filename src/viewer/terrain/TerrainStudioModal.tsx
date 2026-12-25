@@ -1157,6 +1157,8 @@ export function TerrainStudioModal({
       }
 
       const water = loaded.water as unknown as ScenePackWaterV2;
+      const importedTerrainCenter = loaded.scene.terrain.centerMeters ?? { x: 0, z: 0 };
+      const importedTerrainSize = loaded.scene.terrain.sizeMeters;
       const lakes: LakeWaterBody[] = water.lakes.map((lake) => ({
         id: lake.id, name: lake.id, centerX: lake.center.x, centerZ: lake.center.z,
         radiusX: lake.radiusX ?? lake.radiusMeters, radiusZ: lake.radiusZ ?? lake.radiusMeters,
@@ -1168,7 +1170,7 @@ export function TerrainStudioModal({
         id: stream.id, name: stream.id,
         points: stream.points.map((point) => ({
           x: point.x,
-          y: Number.isFinite(point.y) ? point.y! : sampleHeightAtWorld(restoredHeights, GRID_RES, terrainSize, point.x, point.z) - 0.12,
+          y: Number.isFinite(point.y) ? point.y! : sampleHeightAtWorld(restoredHeights, GRID_RES, importedTerrainSize, point.x - importedTerrainCenter.x, point.z - importedTerrainCenter.z) - 0.12,
           z: point.z,
         })),
         widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity,
