@@ -927,6 +927,10 @@ export function TerrainStudioModal({
   };
 
   const handlePublishTerrainWater = async () => {
+    if (sourceSceneAsset) {
+      setStatusNotice("当前云端 terrain-water Revision 接口只接收地形与水体文件，不支持原始 GLB。为避免树木、建筑等资源静默丢失，请先导出本地 .inrealm；待云端资产上传接口接通后再发布完整场景。");
+      return;
+    }
     setCloudBusy(true);
     try {
       const payload = buildScenePackV2Payload();
