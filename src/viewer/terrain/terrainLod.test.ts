@@ -54,16 +54,24 @@ describe("chunked terrain LOD", () => {
     expect(() => getTerrainChunkSegmentsWithHysteresis(100, 64, 2048, 96, chunk, 0.5)).toThrow();
   });
 
-  it("produces identical boundary normals for the same world coordinate across LODs", () => {
+  it("derives normalized boundary normals from the shared heightfield slope", () => {
     const size = 64;
     const resolution = 65;
-    const heights = generateTerrainHeightfield(resolution, size, "island", 47);
-    const normalA = getTerrainHeightfieldNormal(heights, resolution, size, 0, -16);
-    const normalB = getTerrainHeightfieldNormal(heights, resolution, size, 0, -16);
-    expect(normalA[0]).toBeCloseTo(normalB[0], 7);
-    expect(normalA[1]).toBeCloseTo(normalB[1], 7);
-    expect(normalA[2]).toBeCloseTo(normalB[2], 7);
-    expect(Math.hypot(...normalA)).toBeCloseTo(1, 7);
+    const heights = new Float32Array(resolution * resolution);
+    const step = size / (resolution - 1);
+    for (let z = 0; z < resolution; z++) {
+      for (let x = 0; x < resolution; x++) {
+        const worldX = -size / 2 + x * step;
+        const worldZ = -size / 2 + z * step;
+        heights[z * resolution + x] = 2 * worldX + 3 * worldZ;
+      }
+    }
+    const normal = getTerrainHeightfieldNormal(heights, resolution, size, 0, 0);
+    const length = Math.sqrt(14);
+    expect(normal[0]).toBeCloseTo(-2 / length, 5);
+    expect(normal[1]).toBeCloseTo(1 / length, 5);
+    expect(normal[2]).toBeCloseTo(-3 / length, 5);
+    expect(Math.hypot(...normal)).toBeCloseTo(1, 7);
   });
   it("stitches a fine edge to the coarser neighbor's piecewise-linear height profile", () => {
     const size = 64;
