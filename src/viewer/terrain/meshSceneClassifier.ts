@@ -88,6 +88,22 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
   return candidates;
 }
 
+
+/** Builds a temporary world-transform-preserving group for baking only selected mesh nodes. */
+export function createMeshSelectionRoot(candidates: MeshSceneCandidate[]): THREE.Group {
+  const selectedRoot = new THREE.Group();
+  selectedRoot.name = "TerrainBakeSelection";
+  for (const candidate of candidates) {
+    const clone = candidate.node.clone(false);
+    clone.matrixAutoUpdate = false;
+    clone.matrix.copy(candidate.node.matrixWorld);
+    clone.matrixWorld.copy(candidate.node.matrixWorld);
+    selectedRoot.add(clone);
+  }
+  selectedRoot.updateMatrixWorld(true);
+  return selectedRoot;
+}
+
 export function summarizeMeshScene(candidates: MeshSceneCandidate[]): Record<MeshSceneRole, number> {
   const summary: Record<MeshSceneRole, number> = {
     terrain: 0, vegetation: 0, water: 0, building: 0, rock: 0, preserve: 0, review: 0,
