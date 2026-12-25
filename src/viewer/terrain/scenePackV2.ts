@@ -113,6 +113,9 @@ export interface ScenePackSceneV2 {
 }
 
 export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePackWaterRuntimeV1 {
+  if (!Number.isFinite(input.ocean.levelMeters)) {
+    throw new Error("Scene Pack 海平面高度无效");
+  }
   const bodies: ScenePackRuntimeWaterBodyV1[] = [];
   if (input.ocean.enabled) {
     bodies.push({
@@ -173,6 +176,13 @@ export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePac
       surfaceElevationZ: points[0]!.surfaceElevationZ,
       boundary: { kind: "river-spline", points },
     });
+  }
+  const ids = new Set<string>();
+  for (const body of bodies) {
+    if (!body.id.trim() || ids.has(body.id)) {
+      throw new Error(`Scene Pack 水体 ID 为空或重复：${body.id}`);
+    }
+    ids.add(body.id);
   }
   return { schemaVersion: 1, coordinateSystem: "inrealm_z_up", bodies };
 }
