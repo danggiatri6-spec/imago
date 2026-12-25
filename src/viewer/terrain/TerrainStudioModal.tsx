@@ -1467,6 +1467,7 @@ export function TerrainStudioModal({
       setMeshImportFileName(file.name);
       setStatusNotice(`已分析 ${file.name}：发现 ${candidates.length} 个网格。请逐项确认用途，再执行地形烘焙。`);
     } catch (err) {
+      sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
       setStatusNotice(err instanceof Error ? err.message : "模型分析失败");
     }
   };
@@ -1891,6 +1892,7 @@ export function TerrainStudioModal({
                        disposeImportedMeshRoot(pendingMeshRootRef.current);
                        pendingMeshRootRef.current = null;
                        pendingMeshFileRef.current = null;
+                       sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
                        setMeshImportCandidates([]);
                        setMeshCandidateActions({});
                        setMeshImportFileName(null);
