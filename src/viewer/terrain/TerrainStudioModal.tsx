@@ -7,7 +7,7 @@ import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Pr
 import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, parseMeshFile } from "./meshToTerrainBaker";
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
 import { applySceneObjectActions, decodeScenePackHeightmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
@@ -916,12 +916,19 @@ export function TerrainStudioModal({
       },
       lakes: waterSystem.lakes.map((lake) => ({
         id: lake.id, center: { x: lake.centerX, z: lake.centerZ },
-        radiusMeters: Math.max(lake.radiusX, lake.radiusZ), elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
+        radiusMeters: Math.max(lake.radiusX, lake.radiusZ),
+        radiusX: lake.radiusX, radiusZ: lake.radiusZ,
+        elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
+        shallowColor: lake.shallowColor, deepColor: lake.deepColor, opacity: lake.opacity,
       })),
       streams: waterSystem.streams.map((stream) => ({
-        id: stream.id, points: stream.points.map((point) => ({ x: point.x, z: point.z })),
+        id: stream.id, points: stream.points.map((point) => ({ x: point.x, y: point.y, z: point.z })),
         widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
+        shallowColor: stream.shallowColor, foamColor: stream.foamColor, reverseFlow: stream.reverseFlow,
       })),
+      waterfalls: waterSystem.waterfalls.map((waterfall) => ({ ...waterfall })) as ScenePackWaterfallV2[],
+      waterfallSlopeThresholdDeg: waterSystem.waterfallSlopeThresholdDeg,
+      waterfallMinDropMeters: waterSystem.waterfallMinDropMeters,
     });
     const sceneAssets: ScenePackAssetInput[] = [
       ...(sourceSceneAsset ? [{ path: "assets/source-scene.glb", contentType: "model/gltf-binary", data: sourceSceneAsset }] : []),
@@ -970,17 +977,26 @@ export function TerrainStudioModal({
       const water = loaded.water as unknown as ScenePackWaterV2;
       const lakes: LakeWaterBody[] = water.lakes.map((lake) => ({
         id: lake.id, name: lake.id, centerX: lake.center.x, centerZ: lake.center.z,
-        radiusX: lake.radiusMeters, radiusZ: lake.radiusMeters, waterLevelY: lake.elevationMeters,
-        shallowColor: water.ocean.shallowColor, deepColor: water.ocean.deepColor, opacity: 0.84,
+        radiusX: lake.radiusX ?? lake.radiusMeters, radiusZ: lake.radiusZ ?? lake.radiusMeters,
+        waterLevelY: lake.elevationMeters,
+        shallowColor: lake.shallowColor ?? water.ocean.shallowColor,
+        deepColor: lake.deepColor ?? water.ocean.deepColor, opacity: lake.opacity ?? 0.84,
       }));
       const streams: StreamSplineWater[] = water.streams.map((stream) => ({
         id: stream.id, name: stream.id,
         points: stream.points.map((point) => ({
-          x: point.x, y: sampleHeightAtWorld(restoredHeights, GRID_RES, terrainSize, point.x, point.z) - 0.12, z: point.z,
+          x: point.x,
+          y: Number.isFinite(point.y) ? point.y! : sampleHeightAtWorld(restoredHeights, GRID_RES, terrainSize, point.x, point.z) - 0.12,
+          z: point.z,
         })),
         widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity,
-        shallowColor: water.ocean.shallowColor, foamColor: "#dffaff",
+        reverseFlow: stream.reverseFlow,
+        shallowColor: stream.shallowColor ?? water.ocean.shallowColor,
+        foamColor: stream.foamColor ?? "#dffaff",
       }));
+      const waterfalls = (water.waterfalls ?? []).map((waterfall) => ({ ...waterfall }));
+      const waterfallSlopeThresholdDeg = water.waterfallSlopeThresholdDeg ?? 45;
+      const waterfallMinDropMeters = water.waterfallMinDropMeters ?? 1.5;
 
       let parsedRoot: THREE.Object3D | null = null;
       let restoreSummary = { hiddenBakedTerrain: 0, visibleObjects: 0, unresolvedObjects: 0 };
@@ -1003,8 +1019,8 @@ export function TerrainStudioModal({
       heightsRef.current = restoredHeights;
       baselineRef.current = new Float32Array(restoredHeights);
       setWaterSystem({
-        version: 1, lakes, streams, waterfalls: [],
-        waterfallSlopeThresholdDeg: 45, waterfallMinDropMeters: 1.5,
+        version: 1, lakes, streams, waterfalls,
+        waterfallSlopeThresholdDeg, waterfallMinDropMeters,
       });
       setOceanPreview(water.ocean.enabled);
       setSeaLevel(water.ocean.levelMeters);
