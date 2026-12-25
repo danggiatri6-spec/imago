@@ -114,9 +114,39 @@ export function getTerrainChunkSegmentsWithHysteresis(
   }
   return nextSegments;
 }
+export interface TerrainChunkNeighborSegments {
+  west?: number;
+  east?: number;
+  north?: number;
+  south?: number;
+}
+
+/** Finds touching neighbors and returns the coarsest segment count on each shared edge. */
+export function getTerrainChunkNeighborSegments(
+  chunks: TerrainChunkBounds[],
+  segmentsById: Record<string, number>,
+  chunk: TerrainChunkBounds,
+): TerrainChunkNeighborSegments {
+  const epsilon = 1e-6;
+  const result: TerrainChunkNeighborSegments = {};
+  for (const neighbor of chunks) {
+    if (neighbor.id === chunk.id) continue;
+    const overlapZ = Math.min(chunk.maxZ, neighbor.maxZ) - Math.max(chunk.minZ, neighbor.minZ);
+    const overlapX = Math.min(chunk.maxX, neighbor.maxX) - Math.max(chunk.minX, neighbor.minX);
+    const neighborSegments = segmentsById[neighbor.id];
+    if (!Number.isInteger(neighborSegments) || neighborSegments < 1) continue;
+    if (Math.abs(chunk.minX - neighbor.maxX) <= epsilon && overlapZ > epsilon) result.west = Math.min(result.west ?? Infinity, neighborSegments);
+    if (Math.abs(chunk.maxX - neighbor.minX) <= epsilon && overlapZ > epsilon) result.east = Math.min(result.east ?? Infinity, neighborSegments);
+    if (Math.abs(chunk.minZ - neighbor.maxZ) <= epsilon && overlapX > epsilon) result.north = Math.min(result.north ?? Infinity, neighborSegments);
+    if (Math.abs(chunk.maxZ - neighbor.minZ) <= epsilon && overlapX > epsilon) result.south = Math.min(result.south ?? Infinity, neighborSegments);
+  }
+  return result;
+}
+
 /**
- * Builds a chunk-local grid from the original heightfield. A narrow downward skirt
- * is added on all four edges to conceal cracks where neighboring chunks use different LODs.
+ * Builds a chunk-local grid from the original heightfield. Fine vertices along a
+ * shared edge are snapped to the coarser neighbor's piecewise-linear edge profile,
+ * eliminating T-junction height mismatches. Skirts remain a secondary safeguard.
  */
 export function buildTerrainChunkGeometryData(
   heights: Float32Array,
@@ -125,6 +155,7 @@ export function buildTerrainChunkGeometryData(
   chunk: TerrainChunkBounds,
   segments: number,
   skirtDepth = 1.5,
+  neighborSegments: TerrainChunkNeighborSegments = {},
 ): TerrainChunkGeometryData {
   if (sourceResolution < 2 || heights.length !== sourceResolution * sourceResolution) {
     throw new Error("Invalid terrain heightfield dimensions");
@@ -137,13 +168,32 @@ export function buildTerrainChunkGeometryData(
   const indices: number[] = [];
   const topIndex = (x: number, z: number) => z * side + x;
 
+  const edgeHeight = (edge: "west" | "east" | "north" | "south", t: number, fallback: number) => {
+    const coarseSegments = neighborSegments[edge];
+    if (!coarseSegments || coarseSegments >= segments || segments % coarseSegments !== 0) return fallback;
+    const scaled = t * coarseSegments;
+    const lower = Math.min(coarseSegments - 1, Math.floor(scaled));
+    const fraction = Math.max(0, Math.min(1, scaled - lower));
+    const sample = (edgeT: number) => {
+      const x = edge === "west" ? chunk.minX : edge === "east" ? chunk.maxX : chunk.minX + chunk.width * edgeT;
+      const z = edge === "north" ? chunk.minZ : edge === "south" ? chunk.maxZ : chunk.minZ + chunk.depth * edgeT;
+      return sampleTerrainHeight(heights, sourceResolution, terrainSize, x, z);
+    };
+    return sample(lower / coarseSegments) * (1 - fraction) + sample((lower + 1) / coarseSegments) * fraction;
+  };
+
   for (let z = 0; z <= segments; z++) {
     const tz = z / segments;
     const worldZ = chunk.minZ + chunk.depth * tz;
     for (let x = 0; x <= segments; x++) {
       const tx = x / segments;
       const worldX = chunk.minX + chunk.width * tx;
-      positions.push(worldX, sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX, worldZ), worldZ);
+      let height = sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX, worldZ);
+      if (x === 0) height = edgeHeight("west", tz, height);
+      if (x === segments) height = edgeHeight("east", tz, height);
+      if (z === 0) height = edgeHeight("north", tx, height);
+      if (z === segments) height = edgeHeight("south", tx, height);
+      positions.push(worldX, height, worldZ);
     }
   }
 
