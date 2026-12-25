@@ -82,6 +82,32 @@ describe("Scene Pack v2 loader", () => {
     expect(view.getFloat32(4, true)).toBeCloseTo(sourceTerrain.heights[1], 7);
   });
 
+  it("round-trips four PBR material layers and their referenced texture assets", async () => {
+    const sourceTerrain = terrain();
+    const textureAsset = {
+      path: "assets/terrain-pbr/layer-0-normal.png",
+      contentType: "image/png",
+    };
+    const materialLayers = [
+      { index: 0 as const, name: "Sand", preset: "sand" as const, tileScale: 0.22, normal: textureAsset.path },
+      { index: 1 as const, name: "Grass", preset: "grass" as const, tileScale: 0.2 },
+      { index: 2 as const, name: "Rock", preset: "rock" as const, tileScale: 0.16 },
+      { index: 3 as const, name: "Snow", preset: "snow" as const, tileScale: 0.18 },
+    ];
+    const manifest = createSceneManifestV2(
+      sourceTerrain, [0, 1], environment, [textureAsset], [], materialLayers,
+    );
+    const archive = await createScenePackV2Archive(
+      sourceTerrain, manifest, water,
+      [{ ...textureAsset, data: new Uint8Array([10, 20, 30]) }],
+    );
+    const loaded = await loadScenePackV2Archive(archive);
+    expect(loaded.scene.terrain.materialLayers).toHaveLength(4);
+    expect(loaded.scene.terrain.materialLayers?.[0].normal).toBe(textureAsset.path);
+    expect(Array.from(new Uint8Array(await loaded.files.get(textureAsset.path)!.arrayBuffer())))
+      .toEqual([10, 20, 30]);
+  });
+
   it("preserves a high-resolution mesh-baked heightmap above the editor preview resolution", async () => {
     const resolution = 1024;
     const source = new Float32Array(resolution * resolution).fill(0.25);
