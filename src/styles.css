@@ -2513,7 +2513,7 @@ textarea:focus-visible,
 .sl-menu-clickaway {
   position: fixed;
   inset: 0;
-  z-index: var(--z-popover);
+  z-index: calc(var(--z-popover) - 1);
   pointer-events: auto;
 }
 

@@ -672,6 +672,7 @@ export const EXPLORER_TOP_MENU_IDS: readonly string[] = ["avatar", "comm", "worl
 /** Creator / land-owner entries are hidden (not merely locked) for signed-out visitors. */
 export function isExplorerVisibleItem(item: SlMenuItemNode): boolean {
   if (item.creatorOnly) return false;
+  if (item.actionId === "world.landmark") return false;
   if (item.actionId) {
     const entry = SL_ACTION_REGISTRY[item.actionId];
     if (entry && entry.permission !== "any") return false;

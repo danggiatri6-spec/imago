@@ -6149,11 +6149,11 @@ export function ViewerRuntime({
                     setInteractionNotice(`已打开「${target.name}」的内容物品树。`);
                     break;
                   }
-                  case "gestures":
                   case "textureRefresh":
                     showroomStore.triggerTextureRefresh();
                     setInteractionNotice("🔄 已触发本地材质与贴图刷新。");
                     break;
+                  case "gestures":
                   case "textures":
                   case "muteParticleOwner":
                   case "displayNormal":
@@ -6256,6 +6256,10 @@ export function ViewerRuntime({
                     break;
                   }
                   case "world.landmark": {
+                    if (!isSignedIn) {
+                      setInteractionNotice("🔒 探索者模式无法创建地标，请登录后重试");
+                      break;
+                    }
                     setCreateLandmarkName(`${title} Landmark`);
                     setCreateLandmarkOpen(true);
                     break;
