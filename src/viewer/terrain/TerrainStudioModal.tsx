@@ -47,7 +47,7 @@ export interface TerrainStudioModalProps {
   terrainSize: number;
   initialPreset?: TerrainPreset;
   initialOceanEnabled?: boolean;
-  onSave?: (heights: Float32Array, resolution: number, seaLevel: number, metadata?: { preset: TerrainPreset; seed: number; islandCount: number; mountainRangeCount: number }) => void;
+  onSave?: (heights: Float32Array, resolution: number, seaLevel: number, metadata?: { preset: TerrainPreset; seed: number; islandCount: number; mountainRangeCount: number; terrainFrame?: { sizeMeters: number; centerMeters: { x: number; z: number } } }) => void;
   onApplyPbrLayers?: (layers: TerrainTextureLayer[]) => void;
   pbrLayers?: TerrainTextureLayer[];
   elevationRanges?: TerrainElevationRanges;
@@ -314,7 +314,7 @@ export function TerrainStudioModal({
     try {
       const raw = window.localStorage.getItem(`${STUDIO_STORAGE_PREFIX}${simId}`);
       if (raw) {
-        const parsed = JSON.parse(raw) as { heights?: number[]; seaLevel?: number; preset?: TerrainPreset; seed?: number; islandCount?: number; mountainRangeCount?: number };
+        const parsed = JSON.parse(raw) as { heights?: number[]; seaLevel?: number; preset?: TerrainPreset; seed?: number; islandCount?: number; mountainRangeCount?: number; terrainFrame?: { sizeMeters?: number; centerMeters?: { x?: number; z?: number } } };
         if (Array.isArray(parsed.heights) && parsed.heights.length === GRID_RES * GRID_RES) {
           baselineRef.current = buildPresetHeightfield(
             GRID_RES,
@@ -325,6 +325,11 @@ export function TerrainStudioModal({
             parsed.mountainRangeCount ?? 3,
           );
           heightsRef.current = Float32Array.from(parsed.heights);
+          const savedFrame = parsed.terrainFrame;
+          if (savedFrame && Number.isFinite(savedFrame.sizeMeters) && Number(savedFrame.sizeMeters) > 0 &&
+              Number.isFinite(savedFrame.centerMeters?.x) && Number.isFinite(savedFrame.centerMeters?.z)) {
+            terrainFrameRef.current = { sizeMeters: Number(savedFrame.sizeMeters), centerMeters: { x: Number(savedFrame.centerMeters?.x), z: Number(savedFrame.centerMeters?.z) } };
+          }
           if (typeof parsed.seaLevel === "number") setSeaLevel(parsed.seaLevel);
           if (parsed.preset) setPreset(parsed.preset);
           if (typeof parsed.seed === "number") setSeed(parsed.seed);
@@ -1352,6 +1357,7 @@ export function TerrainStudioModal({
           islandCount,
           mountainRangeCount,
           heights: Array.from(heightsRef.current),
+          terrainFrame: { sizeMeters: terrainFrameRef.current.sizeMeters, centerMeters: { ...terrainFrameRef.current.centerMeters } },
           savedAtIso: new Date().toISOString(),
         }),
       );
@@ -1364,13 +1370,18 @@ export function TerrainStudioModal({
     } catch {
       // ignore quota error
     }
-    onSave?.(new Float32Array(heightsRef.current), GRID_RES, seaLevel, { preset, seed, islandCount, mountainRangeCount });
+    onSave?.(new Float32Array(heightsRef.current), GRID_RES, seaLevel, {
+      preset, seed, islandCount, mountainRangeCount,
+      terrainFrame: { sizeMeters: terrainFrameRef.current.sizeMeters, centerMeters: { ...terrainFrameRef.current.centerMeters } },
+    });
     onClose();
   };
 
   const handleImportFile = async (file: File) => {
     try {
       pushSnapshot();
+      terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
+      sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
       if (file.name.toLowerCase().endsWith(".raw")) {
         const buf = await file.arrayBuffer();
         heightsRef.current = decodeSlRawHeightmap(buf, GRID_RES);
@@ -1386,6 +1397,7 @@ export function TerrainStudioModal({
 
   const handleGenerateTerrainV2 = () => {
     pushSnapshot();
+    terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
     const generated = generateTerrainV2({
       resolution: v2Resolution,
       sizeMeters: terrainSize,
@@ -1739,6 +1751,7 @@ export function TerrainStudioModal({
                   onClick={() => {
                     pushSnapshot();
                     const next = buildPresetHeightfield(GRID_RES, terrainSize, preset, seed, islandCount, mountainRangeCount);
+                    terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
                     baselineRef.current = new Float32Array(next);
                     heightsRef.current = next;
                     setStatusNotice(`预览已生成：${preset} · Seed ${seed} · ${islandCount}岛 / ${mountainRangeCount}山脉 · ${GRID_RES}²`);
@@ -2143,11 +2156,11 @@ export function TerrainStudioModal({
                         heightsRef.current,
                         baselineRef.current,
                         GRID_RES,
-                        terrainSize,
-                        regionSelection.x0,
-                        regionSelection.z0,
-                        regionSelection.x1,
-                        regionSelection.z1,
+                        terrainFrameRef.current.sizeMeters,
+                        regionSelection.x0 - terrainFrameRef.current.centerMeters.x,
+                        regionSelection.z0 - terrainFrameRef.current.centerMeters.z,
+                        regionSelection.x1 - terrainFrameRef.current.centerMeters.x,
+                        regionSelection.z1 - terrainFrameRef.current.centerMeters.z,
                         regionShape,
                         op,
                         targetHeight,
