@@ -1046,7 +1046,8 @@ export function TerrainStudioModal({
       })),
       waterfalls: waterSystem.waterfalls.map((waterfall) => ({
         ...waterfall,
-        ...toSourcePoint(waterfall.topX, waterfall.topZ),
+        topX: toSourcePoint(waterfall.topX, waterfall.topZ).x,
+        topZ: toSourcePoint(waterfall.topX, waterfall.topZ).z,
         bottomX: toSourcePoint(waterfall.bottomX, waterfall.bottomZ).x,
         bottomZ: toSourcePoint(waterfall.bottomX, waterfall.bottomZ).z,
         widthMeters: toSourceLength(waterfall.widthMeters),
@@ -1404,6 +1405,7 @@ export function TerrainStudioModal({
     disposeImportedMeshRoot(pendingMeshRootRef.current);
     pendingMeshRootRef.current = null;
     pendingMeshFileRef.current = null;
+    sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
     setSourceSceneAsset(null);
     setSourceSceneObjects([]);
     setMeshImportCandidates([]);
