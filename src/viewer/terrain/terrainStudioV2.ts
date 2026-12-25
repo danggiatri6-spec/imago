@@ -37,6 +37,10 @@ export interface LakeCarveOptions {
   radiusMeters: number;
   depthMeters?: number;
   elevationMeters?: number;
+  /** Optional freeform shoreline polygon in scene-root local X/Z meters. */
+  boundaryPoints?: TerrainPoint[];
+  /** Width of the inward shoreline shelf/falloff in metres. */
+  bankMeters?: number;
 }
 export interface StreamCarveOptions {
   points: TerrainPoint[];
@@ -179,18 +183,47 @@ export function carveLakeBasin(
   const target = options.elevationMeters === undefined
     ? null
     : clamp((options.elevationMeters - (terrain.minHeightMeters ?? 0)) / Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters), 0, 1);
+  const boundary = options.boundaryPoints?.filter((point) => Number.isFinite(point.x) && Number.isFinite(point.z)) ?? [];
+  if (options.boundaryPoints && (boundary.length < 3 || boundary.length > 256)) {
+    throw new Error("湖泊岸线必须包含 3 到 256 个有效点");
+  }
   const half = terrain.sizeMeters / 2;
+  const bankMeters = Math.max(0.5, options.bankMeters ?? radius * 0.22);
+  const insidePolygon = (px: number, pz: number): boolean => {
+    let inside = false;
+    for (let i = 0, j = boundary.length - 1; i < boundary.length; j = i++) {
+      const a = boundary[i]!, b = boundary[j]!;
+      const crosses = (a.z > pz) !== (b.z > pz) &&
+        px < ((b.x - a.x) * (pz - a.z)) / ((b.z - a.z) || Number.EPSILON) + a.x;
+      if (crosses) inside = !inside;
+    }
+    return inside;
+  };
+  const distanceToBoundary = (px: number, pz: number): number => {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < boundary.length; i++) {
+      const a = boundary[i]!, b = boundary[(i + 1) % boundary.length]!;
+      nearest = Math.min(nearest, distanceToSegment(px, pz, a, b).distance);
+    }
+    return nearest;
+  };
   for (let z = 0; z < terrain.resolution; z++) for (let x = 0; x < terrain.resolution; x++) {
     const wx = (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
     const wz = (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
-    const d = Math.hypot(wx - options.center.x, wz - options.center.z) / radius;
-    if (d >= 1) continue;
-    const falloff = 1 - smoothstep(0.55, 1, d);
+    let falloff: number;
+    if (boundary.length >= 3) {
+      if (!insidePolygon(wx, wz)) continue;
+      falloff = smoothstep(0, bankMeters, distanceToBoundary(wx, wz));
+    } else {
+      const d = Math.hypot(wx - options.center.x, wz - options.center.z) / radius;
+      if (d >= 1) continue;
+      falloff = 1 - smoothstep(0.55, 1, d);
+    }
     const i = z * terrain.resolution + x;
     const lowered = target === null ? terrain.heights[i] - depth * falloff : Math.min(terrain.heights[i], target - depth * 0.35 * falloff);
     terrain.heights[i] = clamp(lowered, 0, 1);
   }
-  terrain.splatWeights = calculateWeights(terrain.heights, terrain.resolution, 0.34);
+  terrain.splatWeights = calculateWeights(terrain.heights, terrain.resolution, target ?? 0.34);
 }
 
 function distanceToSegment(px: number, pz: number, a: TerrainPoint, b: TerrainPoint): { distance: number; t: number } {
