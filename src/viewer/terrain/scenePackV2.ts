@@ -278,7 +278,7 @@ export async function createScenePackV2Archive(
   for (const asset of assetFiles) {
     const parts = asset.path.split("/");
     if (reserved.has(asset.path) || asset.path.startsWith("/") ||
-        asset.path.includes("\\\\") || parts.some((part) => !part || part === "." || part === "..")) {
+        asset.path.includes("\\") || parts.some((part) => !part || part === "." || part === "..")) {
       throw new Error(`Scene Pack v2 资产路径无效：${asset.path}`);
     }
     files.push({ path: asset.path, data: asset.data });
