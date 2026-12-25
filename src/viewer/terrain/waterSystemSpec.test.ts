@@ -51,7 +51,7 @@ describe("sampleSceneWaterSurface", () => {
         widthMeters: 1, flowSpeed: 1.4, shallowColor: "#6ed7e8", foamColor: "#ffffff",
       }],
     };
-    expect(sampleSceneWaterSurface(5, 0.625, state)).toMatchObject({
+    expect(sampleSceneWaterSurface(5.625, 0.625, state)).toMatchObject({
       type: "stream", id: "curved-stream",
     });
   });
