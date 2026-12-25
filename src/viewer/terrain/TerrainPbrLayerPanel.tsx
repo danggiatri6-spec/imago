@@ -1,13 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_TERRAIN_LAYERS,
   TERRAIN_TEXTURE_PRESETS,
   type TerrainTextureLayer,
   type TerrainTexturePresetId,
 } from "./terrainTextures";
-
-export const TERRAIN_PBR_STORAGE_PREFIX = "inrealm_terrain_pbr_v1_";
-export const TERRAIN_PBR_SAVE_EVENT = "inrealm:terrain-pbr-save";
 
 type PbrSlotKey = "customUrl" | "normalUrl" | "roughnessUrl" | "aoUrl" | "metallicUrl";
 
@@ -19,29 +16,14 @@ const PBR_SLOTS: Array<{ key: PbrSlotKey; label: string; hint: string }> = [
   { key: "metallicUrl", label: "Metallic", hint: "灰度贴图 · 白色为金属" },
 ];
 
-export function loadSavedTerrainPbrLayers(simId: string): TerrainTextureLayer[] {
-  if (typeof window === "undefined") return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-  try {
-    const raw = window.localStorage.getItem(`${TERRAIN_PBR_STORAGE_PREFIX}${simId}`);
-    if (!raw) return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-    const parsed = JSON.parse(raw) as TerrainTextureLayer[];
-    if (!Array.isArray(parsed) || parsed.length !== 4) {
-      return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-    }
-    return parsed.map((l, idx) => ({
-      ...DEFAULT_TERRAIN_LAYERS[idx],
-      ...l,
-    }));
-  } catch {
-    return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-  }
-}
+import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrainPbrStorage";
 
 export interface TerrainPbrLayerPanelProps {
   simId: string;
+  onChange?: (layers: TerrainTextureLayer[]) => void;
 }
 
-export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
+export function TerrainPbrLayerPanel({ simId, onChange }: TerrainPbrLayerPanelProps) {
   const [layers, setLayers] = useState<TerrainTextureLayer[]>(() => loadSavedTerrainPbrLayers(simId));
   const [activeLayerIdx, setActiveLayerIdx] = useState<0 | 1 | 2 | 3>(1);
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,14 +31,16 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
 
   const persist = (next: TerrainTextureLayer[]) => {
     setLayers(next);
-    try {
-      window.localStorage.setItem(`${TERRAIN_PBR_STORAGE_PREFIX}${simId}`, JSON.stringify(next));
-      window.dispatchEvent(new CustomEvent(TERRAIN_PBR_SAVE_EVENT, { detail: { simId, layers: next } }));
-    } catch {
-      setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
-      window.dispatchEvent(new CustomEvent(TERRAIN_PBR_SAVE_EVENT, { detail: { simId, layers: next } }));
-    }
+    const saved = saveTerrainPbrLayers(simId, next);
+    onChange?.(next);
+    if (!saved) setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
   };
+
+  useEffect(() => {
+    const next = loadSavedTerrainPbrLayers(simId);
+    setLayers(next);
+    onChange?.(next);
+  }, [simId, onChange]);
 
   const activeLayer = layers[activeLayerIdx];
 
