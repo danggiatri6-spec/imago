@@ -33,7 +33,22 @@ describe("Scene Pack v2 loader", () => {
     expect(loaded.sourceSceneAssets).toHaveLength(1);
     expect([...new Uint8Array(await loaded.sourceSceneAssets[0].blob.arrayBuffer())]).toEqual([...glb]);
     expect(loaded.files.has("terrain/heightmap.png")).toBe(true);
+    expect(loaded.files.has("terrain/heightmap.f32")).toBe(true);
     expect(loaded.files.has("terrain/splatmap.png")).toBe(true);
+  });
+
+  it("round-trips Float32 height samples without 8-bit quantization loss", async () => {
+    const sourceTerrain = terrain();
+    sourceTerrain.heights[0] = 0.1234567;
+    sourceTerrain.heights[1] = 0.5001234;
+    const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
+    const archive = await createScenePackV2Archive(sourceTerrain, manifest, water);
+    const loaded = await loadScenePackV2Archive(archive);
+    const blob = loaded.files.get("terrain/heightmap.f32");
+    expect(blob).toBeTruthy();
+    const view = new DataView(await blob!.arrayBuffer());
+    expect(view.getFloat32(0, true)).toBeCloseTo(sourceTerrain.heights[0], 7);
+    expect(view.getFloat32(4, true)).toBeCloseTo(sourceTerrain.heights[1], 7);
   });
 
   it("round-trips extended lake, stream elevation and waterfall data", async () => {
