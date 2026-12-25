@@ -1,0 +1,140 @@
+import { sampleTerrainHeight } from "./terrainEngine";
+
+export interface TerrainChunkBounds {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  width: number;
+  depth: number;
+  centerX: number;
+  centerZ: number;
+}
+
+export interface TerrainChunkGeometryData {
+  positions: Float32Array;
+  indices: Uint32Array;
+}
+
+/** Splits the square terrain bounds into deterministic, gap-free chunks. */
+export function createTerrainChunks(terrainSize: number, chunkSize = 32): TerrainChunkBounds[] {
+  if (!Number.isFinite(terrainSize) || terrainSize <= 0 || !Number.isFinite(chunkSize) || chunkSize <= 0) {
+    throw new Error("Terrain and chunk sizes must be positive finite numbers");
+  }
+  const half = terrainSize * 0.5;
+  const chunks: TerrainChunkBounds[] = [];
+  let row = 0;
+  for (let minZ = -half; minZ < half - 1e-6; minZ += chunkSize, row++) {
+    let column = 0;
+    const maxZ = Math.min(half, minZ + chunkSize);
+    for (let minX = -half; minX < half - 1e-6; minX += chunkSize, column++) {
+      const maxX = Math.min(half, minX + chunkSize);
+      chunks.push({
+        id: `terrain-${row}-${column}`,
+        minX,
+        maxX,
+        minZ,
+        maxZ,
+        width: maxX - minX,
+        depth: maxZ - minZ,
+        centerX: (minX + maxX) * 0.5,
+        centerZ: (minZ + maxZ) * 0.5,
+      });
+    }
+  }
+  return chunks;
+}
+
+/** Chooses a power-of-two grid density from camera distance, bounded by source sample density. */
+export function getTerrainChunkSegments(
+  distanceMeters: number,
+  sourceResolution: number,
+  terrainSize: number,
+  chunk: TerrainChunkBounds,
+): number {
+  if (!Number.isFinite(distanceMeters) || distanceMeters < 0) throw new Error("Chunk distance must be finite and non-negative");
+  if (!Number.isInteger(sourceResolution) || sourceResolution < 2 || terrainSize <= 0) {
+    throw new Error("Invalid terrain source dimensions");
+  }
+  const distanceTarget = distanceMeters < 96 ? 64 : distanceMeters < 256 ? 32 : distanceMeters < 512 ? 16 : 8;
+  const sourceDensity = Math.max(
+    1,
+    Math.ceil(((sourceResolution - 1) * chunk.width) / terrainSize),
+    Math.ceil(((sourceResolution - 1) * chunk.depth) / terrainSize),
+  );
+  const limit = Math.min(distanceTarget, sourceDensity);
+  let segments = 1;
+  while (segments * 2 <= limit) segments *= 2;
+  return segments;
+}
+
+/**
+ * Builds a chunk-local grid from the original heightfield. A narrow downward skirt
+ * is added on all four edges to conceal cracks where neighboring chunks use different LODs.
+ */
+export function buildTerrainChunkGeometryData(
+  heights: Float32Array,
+  sourceResolution: number,
+  terrainSize: number,
+  chunk: TerrainChunkBounds,
+  segments: number,
+  skirtDepth = 1.5,
+): TerrainChunkGeometryData {
+  if (sourceResolution < 2 || heights.length !== sourceResolution * sourceResolution) {
+    throw new Error("Invalid terrain heightfield dimensions");
+  }
+  if (!Number.isInteger(segments) || segments < 1 || !Number.isFinite(skirtDepth) || skirtDepth < 0) {
+    throw new Error("Invalid terrain chunk geometry settings");
+  }
+  const side = segments + 1;
+  const topCount = side * side;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const topIndex = (x: number, z: number) => z * side + x;
+
+  for (let z = 0; z <= segments; z++) {
+    const tz = z / segments;
+    const worldZ = chunk.minZ + chunk.depth * tz;
+    for (let x = 0; x <= segments; x++) {
+      const tx = x / segments;
+      const worldX = chunk.minX + chunk.width * tx;
+      positions.push(worldX, sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX, worldZ), worldZ);
+    }
+  }
+
+  for (let z = 0; z < segments; z++) {
+    for (let x = 0; x < segments; x++) {
+      const a = topIndex(x, z);
+      const b = topIndex(x + 1, z);
+      const c = topIndex(x, z + 1);
+      const d = topIndex(x + 1, z + 1);
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const edges: number[][] = [];
+  edges.push(Array.from({ length: side }, (_, i) => topIndex(i, 0)));
+  edges.push(Array.from({ length: side }, (_, i) => topIndex(segments, i)));
+  edges.push(Array.from({ length: side }, (_, i) => topIndex(segments - i, segments)));
+  edges.push(Array.from({ length: side }, (_, i) => topIndex(0, segments - i)));
+
+  for (const edge of edges) {
+    const skirtIndices: number[] = [];
+    for (const sourceIndex of edge) {
+      const offset = sourceIndex * 3;
+      const skirtIndex = positions.length / 3;
+      positions.push(positions[offset], positions[offset + 1] - skirtDepth, positions[offset + 2]);
+      skirtIndices.push(sourceIndex, skirtIndex);
+    }
+    for (let i = 0; i < edge.length - 1; i++) {
+      const topA = skirtIndices[i * 2];
+      const bottomA = skirtIndices[i * 2 + 1];
+      const topB = skirtIndices[(i + 1) * 2];
+      const bottomB = skirtIndices[(i + 1) * 2 + 1];
+      indices.push(topA, bottomA, topB, topB, bottomA, bottomB);
+    }
+  }
+
+  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
+}
