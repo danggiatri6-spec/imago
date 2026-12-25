@@ -534,22 +534,59 @@ export function TerrainStudioModal({
     terrainMesh.receiveShadow = true;
     scene.add(terrainMesh);
 
-    // A translucent, reflective water plane makes coastlines and submerged areas legible.
+    // Animated ocean surface: vertical vertex displacement plus color/fog blending.
     let waterMesh: THREE.Mesh | null = null;
+    let oceanMaterial: THREE.ShaderMaterial | null = null;
     if (oceanPreview) {
-      const waterGeometry = new THREE.PlaneGeometry(terrainSize * 1.08, terrainSize * 1.08, 1, 1);
+      const waterGeometry = new THREE.PlaneGeometry(terrainSize * 1.08, terrainSize * 1.08, 96, 96);
       waterGeometry.rotateX(-Math.PI / 2);
-      const waterMaterial = new THREE.MeshPhysicalMaterial({
-        color: oceanColors.preview,
-        roughness: Math.max(0.08, 0.3 - waveAmplitude * 0.2),
-        metalness: 0.12,
+      oceanMaterial = new THREE.ShaderMaterial({
         transparent: true,
-        opacity: 0.68,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.12,
         depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uWaveAmplitude: { value: waveAmplitude },
+          uWaveFrequency: { value: waveFrequency },
+          uShallow: { value: new THREE.Color(oceanColors.shallow) },
+          uDeep: { value: new THREE.Color(oceanColors.deep) },
+          uSky: { value: new THREE.Color(skyColor) },
+          uHorizonFog: { value: horizonFog ? 1 : 0 },
+        },
+        vertexShader: `
+          uniform float uTime;
+          uniform float uWaveAmplitude;
+          uniform float uWaveFrequency;
+          varying vec2 vUv;
+          varying float vWave;
+          void main() {
+            vUv = uv;
+            float waveA = sin(position.x * uWaveFrequency + uTime * 0.85);
+            float waveB = cos(position.z * uWaveFrequency * 0.72 - uTime * 0.63);
+            vWave = waveA * waveB;
+            vec3 displaced = position;
+            displaced.y += vWave * uWaveAmplitude;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uShallow;
+          uniform vec3 uDeep;
+          uniform vec3 uSky;
+          uniform float uHorizonFog;
+          varying vec2 vUv;
+          varying float vWave;
+          void main() {
+            float depth = smoothstep(0.05, 0.95, vUv.y);
+            vec3 water = mix(uShallow, uDeep, depth * 0.82);
+            float crest = smoothstep(0.55, 0.96, vWave);
+            water = mix(water, vec3(0.88, 0.97, 1.0), crest * 0.10);
+            water = mix(water, uSky, uHorizonFog * smoothstep(0.55, 1.0, vUv.y) * 0.28);
+            gl_FragColor = vec4(water, 0.84);
+          }
+        `,
       });
-      waterMesh = new THREE.Mesh(waterGeometry, waterMaterial);
+      waterMesh = new THREE.Mesh(waterGeometry, oceanMaterial);
       waterMesh.position.y = seaLevel + 0.04;
       waterMesh.receiveShadow = true;
       scene.add(waterMesh);
@@ -684,7 +721,9 @@ export function TerrainStudioModal({
     resizeObserver?.observe(canvas);
     resize();
     renderer.setAnimationLoop((time) => {
-      for (const material of flowMaterials) material.uniforms.uTime.value = time * 0.001;
+      const seconds = time * 0.001;
+      if (oceanMaterial) oceanMaterial.uniforms.uTime.value = seconds;
+      for (const material of flowMaterials) material.uniforms.uTime.value = seconds;
       renderer.render(scene, camera);
     });
 
