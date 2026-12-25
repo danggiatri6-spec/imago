@@ -42,10 +42,21 @@ export interface ScenePackRuntimeWaterBodyV1 {
         x: number; y: number; surfaceElevationZ: number; widthMeters: number; flowSpeedMps: number;
       }> };
 }
+export interface ScenePackRuntimeWaterfallV1 {
+  id: string;
+  sourceStreamId?: string;
+  top: { x: number; y: number; z: number };
+  bottom: { x: number; y: number; z: number };
+  widthMeters: number;
+  dropHeightMeters: number;
+  flowSpeedMps: number;
+  mistEnabled: boolean;
+}
 export interface ScenePackWaterRuntimeV1 {
   schemaVersion: 1;
   coordinateSystem: "inrealm_z_up";
   bodies: ScenePackRuntimeWaterBodyV1[];
+  waterfalls: ScenePackRuntimeWaterfallV1[];
 }
 
 export interface ScenePackWaterV2 {
@@ -177,7 +188,34 @@ export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePac
       boundary: { kind: "river-spline", points },
     });
   }
-  if (bodies.length > 1024) throw new Error("Scene Pack 水体数量超过 1024 个限制");
+  const waterfalls = (input.waterfalls ?? []).map((waterfall) => {
+    const values = [
+      waterfall.topX, waterfall.topY, waterfall.topZ,
+      waterfall.bottomX, waterfall.bottomY, waterfall.bottomZ,
+      waterfall.widthMeters, waterfall.dropHeightMeters, waterfall.flowSpeed,
+    ];
+    const horizontalLength = Math.hypot(
+      waterfall.bottomX - waterfall.topX,
+      waterfall.bottomZ - waterfall.topZ,
+    );
+    if (!waterfall.id.trim() || waterfall.id.length > 96 ||
+        !values.every(Number.isFinite) || waterfall.widthMeters <= 0 ||
+        waterfall.dropHeightMeters <= 0 || waterfall.flowSpeed < 0 ||
+        waterfall.topY <= waterfall.bottomY || horizontalLength > Math.max(0.25, waterfall.widthMeters * 2)) {
+      throw new Error("Scene Pack 瀑布幕布数据无效");
+    }
+    return {
+      id: waterfall.id,
+      ...(waterfall.sourceStreamId ? { sourceStreamId: waterfall.sourceStreamId } : {}),
+      top: { x: waterfall.topX, y: -waterfall.topZ, z: waterfall.topY },
+      bottom: { x: waterfall.bottomX, y: -waterfall.bottomZ, z: waterfall.bottomY },
+      widthMeters: waterfall.widthMeters,
+      dropHeightMeters: waterfall.dropHeightMeters,
+      flowSpeedMps: waterfall.flowSpeed,
+      mistEnabled: waterfall.mistEnabled,
+    };
+  });
+  if (bodies.length + waterfalls.length > 1024) throw new Error("Scene Pack 水体数量超过 1024 个限制");
   const ids = new Set<string>();
   for (const body of bodies) {
     if (!body.id.trim() || ids.has(body.id)) {
@@ -185,7 +223,13 @@ export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePac
     }
     ids.add(body.id);
   }
-  return { schemaVersion: 1, coordinateSystem: "inrealm_z_up", bodies };
+  for (const waterfall of waterfalls) {
+    if (!waterfall.id.trim() || ids.has(waterfall.id)) {
+      throw new Error(`Scene Pack 水体 ID 为空或重复：${waterfall.id}`);
+    }
+    ids.add(waterfall.id);
+  }
+  return { schemaVersion: 1, coordinateSystem: "inrealm_z_up", bodies, waterfalls };
 }
 
 export function serializeWaterV2(input: ScenePackWaterV2): string {
