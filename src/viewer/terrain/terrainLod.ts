@@ -74,7 +74,7 @@ export function getTerrainChunkSegments(
   chunk: TerrainChunkBounds,
 ): number {
   if (!Number.isFinite(distanceMeters) || distanceMeters < 0) throw new Error("Chunk distance must be finite and non-negative");
-  if (!Number.isInteger(sourceResolution) || sourceResolution < 2 || terrainSize <= 0) {
+  if (!Number.isInteger(sourceResolution) || sourceResolution < 2 || !Number.isFinite(terrainSize) || terrainSize <= 0) {
     throw new Error("Invalid terrain source dimensions");
   }
   const distanceTarget = distanceMeters < 24 ? 512 : distanceMeters < 48 ? 256 : distanceMeters < 96 ? 128 : distanceMeters < 256 ? 64 : distanceMeters < 512 ? 32 : distanceMeters < 768 ? 16 : 8;
@@ -122,6 +122,17 @@ export function getTerrainHeightfieldNormal(
   worldX: number,
   worldZ: number,
 ): [number, number, number] {
+  if (
+    !Number.isInteger(sourceResolution) ||
+    sourceResolution < 2 ||
+    heights.length !== sourceResolution * sourceResolution ||
+    !Number.isFinite(terrainSize) ||
+    terrainSize <= 0 ||
+    !Number.isFinite(worldX) ||
+    !Number.isFinite(worldZ)
+  ) {
+    throw new Error("Invalid terrain heightfield normal input");
+  }
   const step = terrainSize / (sourceResolution - 1);
   const epsilon = step * 0.5;
   const dx = (sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX + epsilon, worldZ)
@@ -212,7 +223,13 @@ export function buildTerrainChunkGeometryData(
   skirtDepth = 1.5,
   neighborSegments: TerrainChunkNeighborSegments = {},
 ): TerrainChunkGeometryData {
-  if (sourceResolution < 2 || heights.length !== sourceResolution * sourceResolution) {
+  if (
+    !Number.isInteger(sourceResolution) ||
+    sourceResolution < 2 ||
+    heights.length !== sourceResolution * sourceResolution ||
+    !Number.isFinite(terrainSize) ||
+    terrainSize <= 0
+  ) {
     throw new Error("Invalid terrain heightfield dimensions");
   }
   if (!Number.isInteger(segments) || segments < 1 || !Number.isFinite(skirtDepth) || skirtDepth < 0) {
