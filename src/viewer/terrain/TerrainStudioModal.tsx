@@ -1344,7 +1344,8 @@ export function TerrainStudioModal({
                          <div style={{ minWidth: 0 }}>
                            <div title={candidate.name} style={{ fontSize: 10, color: "#e2e8f0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{candidate.name}</div>
                            <div style={{ fontSize: 9, color: "#94a3b8" }}>{candidate.triangleCount.toLocaleString()} triangles · {candidate.boundsMeters.x.toFixed(1)}×{candidate.boundsMeters.y.toFixed(1)}×{candidate.boundsMeters.z.toFixed(1)}m</div>
-                           {candidate.reasons[0] && <div style={{ fontSize: 9, color: "#64748b" }}>{candidate.reasons[0]}</div>}
+                           {candidate.materialNames.length > 0 && <div style={{ fontSize: 9, color: "#94a3b8" }}>材质：{candidate.materialNames.join(", ")}</div>}
+                           {candidate.reasons.length > 0 && <div style={{ fontSize: 9, color: "#64748b" }}>{candidate.reasons.join(" · ")}</div>}
                          </div>
                          <select className="filter" aria-label={`设置 ${candidate.name} 的场景用途`} value={meshCandidateActions[candidate.id] ?? candidate.action}
                            onChange={(event) => setMeshCandidateActions((current) => ({ ...current, [candidate.id]: event.target.value as MeshSceneAction }))}
