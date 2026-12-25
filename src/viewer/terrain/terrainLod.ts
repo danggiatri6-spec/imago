@@ -89,6 +89,30 @@ export function getTerrainChunkSegments(
   return segments;
 }
 
+/** Applies a distance hysteresis band so small camera movements do not thrash chunk geometry. */
+export function getTerrainChunkSegmentsWithHysteresis(
+  distanceMeters: number,
+  currentSegments: number,
+  sourceResolution: number,
+  terrainSize: number,
+  chunk: TerrainChunkBounds,
+  hysteresisRatio = 0.12,
+): number {
+  if (!Number.isFinite(hysteresisRatio) || hysteresisRatio < 0 || hysteresisRatio >= 0.5) {
+    throw new Error("LOD hysteresis ratio must be in [0, 0.5)");
+  }
+  const nextSegments = getTerrainChunkSegments(distanceMeters, sourceResolution, terrainSize, chunk);
+  if (nextSegments === currentSegments) return currentSegments;
+  const transitionDistance: Record<number, number> = { 128: 96, 64: 256, 32: 512, 16: 768 };
+  if (nextSegments > currentSegments) {
+    const boundary = transitionDistance[nextSegments];
+    if (boundary !== undefined && distanceMeters >= boundary * (1 - hysteresisRatio)) return currentSegments;
+  } else {
+    const boundary = transitionDistance[currentSegments];
+    if (boundary !== undefined && distanceMeters <= boundary * (1 + hysteresisRatio)) return currentSegments;
+  }
+  return nextSegments;
+}
 /**
  * Builds a chunk-local grid from the original heightfield. A narrow downward skirt
  * is added on all four edges to conceal cracks where neighboring chunks use different LODs.
