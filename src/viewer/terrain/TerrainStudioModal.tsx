@@ -1086,6 +1086,35 @@ export function TerrainStudioModal({
       const sourceSplatWeights = await decodeScenePackSplatmap(splatmapBlob, loaded.scene.terrain.resolution);
       const restoredSplatWeights = resampleSplatWeights(sourceSplatWeights, loaded.scene.terrain.resolution, GRID_RES);
 
+      let pbrLayerCount = 0;
+      let pbrStorageSaved = true;
+      if (loaded.scene.terrain.materialLayers?.length) {
+        const currentPbrLayers = loadSavedTerrainPbrLayers(simId);
+        const restoredPbrLayers = await Promise.all(loaded.scene.terrain.materialLayers.map(async (layer) => {
+          const readTexture = async (assetPath?: string): Promise<string | null> => {
+            if (!assetPath) return null;
+            const blob = loaded.files.get(assetPath);
+            if (!blob) throw new Error(`Scene Pack 缺少 PBR 贴图资源：${assetPath}`);
+            return blobToDataUrl(blob);
+          };
+          return {
+            ...currentPbrLayers[layer.index],
+            index: layer.index,
+            name: layer.name,
+            preset: layer.preset,
+            tileScale: layer.tileScale,
+            customUrl: await readTexture(layer.albedo),
+            normalUrl: await readTexture(layer.normal),
+            roughnessUrl: await readTexture(layer.roughness),
+            aoUrl: await readTexture(layer.ao),
+            metallicUrl: await readTexture(layer.metallic),
+          };
+        }));
+        pbrStorageSaved = saveTerrainPbrLayers(simId, restoredPbrLayers);
+        onApplyPbrLayers?.(restoredPbrLayers);
+        pbrLayerCount = restoredPbrLayers.length;
+      }
+
       const water = loaded.water as unknown as ScenePackWaterV2;
       const lakes: LakeWaterBody[] = water.lakes.map((lake) => ({
         id: lake.id, name: lake.id, centerX: lake.center.x, centerZ: lake.center.z,
@@ -1164,7 +1193,7 @@ export function TerrainStudioModal({
         ? `；原场景宽度 ${loaded.scene.terrain.sizeMeters.toFixed(1)}m，已适配当前编辑区域 ${terrainSize.toFixed(1)}m`
         : "";
       setStatusNotice(
-        `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、材质权重已恢复、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个、隐藏已提取水面源网格 ${restoreSummary.hiddenExtractedWater} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water" && !item.waterExtracted) ? "；发现旧版水体标记但缺少提取数据，源网格已保留显示。" : ""}${scaleNote}`,
+        `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、材质权重已恢复、PBR 材质层 ${pbrLayerCount || "未包含"}、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个、隐藏已提取水面源网格 ${restoreSummary.hiddenExtractedWater} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water" && !item.waterExtracted) ? "；发现旧版水体标记但缺少提取数据，源网格已保留显示。" : ""}${pbrLayerCount && !pbrStorageSaved ? "；PBR 贴图已应用到当前会话，但浏览器缓存已满，请保留导出的 Scene Pack。" : ""}${scaleNote}`,
       );
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack 导入失败");
