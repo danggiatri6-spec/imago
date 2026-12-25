@@ -5,6 +5,7 @@ import {
   createTerrainChunks,
   getTerrainChunkSegments,
   getTerrainChunkSegmentsWithHysteresis,
+  getTerrainChunkNeighborSegments,
   getTerrainChunksIntersectingBrush,
 } from "./terrainLod";
 
@@ -51,6 +52,33 @@ describe("chunked terrain LOD", () => {
     expect(getTerrainChunkSegmentsWithHysteresis(10, 512, 97, 512, createTerrainChunks(512, 32)[0])).toBe(4);
     expect(() => getTerrainChunkSegmentsWithHysteresis(100, 64, 2048, 96, chunk, 0.5)).toThrow();
   });
+  it("stitches a fine edge to the coarser neighbor's piecewise-linear height profile", () => {
+    const size = 64;
+    const resolution = 65;
+    const heights = generateTerrainHeightfield(resolution, size, "island", 31);
+    const chunks = createTerrainChunks(size, 32);
+    const coarse = chunks[0];
+    const fine = chunks[1];
+    const segmentsById = { [coarse.id]: 4, [fine.id]: 8 };
+    const fineNeighbors = getTerrainChunkNeighborSegments(chunks, segmentsById, fine);
+    expect(fineNeighbors.west).toBe(4);
+
+    const coarseData = buildTerrainChunkGeometryData(heights, resolution, size, coarse, 4, 0);
+    const fineData = buildTerrainChunkGeometryData(heights, resolution, size, fine, 8, 0, fineNeighbors);
+    const coarseSide = 5;
+    const fineSide = 9;
+    for (let i = 0; i <= 8; i++) {
+      const fineOffset = (i * fineSide) * 3;
+      const coarseIndex = Math.floor(i / 2);
+      const fraction = (i % 2) * 0.5;
+      const a = coarseData.positions[(coarseIndex * coarseSide + 4) * 3 + 1];
+      const b = coarseData.positions[(Math.min(4, coarseIndex + 1) * coarseSide + 4) * 3 + 1];
+      const expected = a * (1 - fraction) + b * fraction;
+      expect(fineData.positions[fineOffset + 1]).toBeCloseTo(expected, 5);
+      expect(fineData.positions[fineOffset]).toBeCloseTo(fine.minX, 5);
+    }
+  });
+
   it("samples the source heightfield at exact chunk boundaries and adds edge skirts", () => {
     const resolution = 33;
     const size = 96;
