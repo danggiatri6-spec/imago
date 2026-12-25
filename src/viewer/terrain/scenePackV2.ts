@@ -12,9 +12,19 @@ export interface ScenePackOceanV2 {
 }
 export interface ScenePackLakeV2 {
   id: string; center: TerrainPoint; radiusMeters: number; elevationMeters: number; rippleStrength: number;
+  /** Optional v2 extensions; older packs use radiusMeters for both axes. */
+  radiusX?: number; radiusZ?: number; shallowColor?: string; deepColor?: string; opacity?: number;
 }
+export interface ScenePackStreamPointV2 extends TerrainPoint { y?: number }
 export interface ScenePackStreamV2 {
-  id: string; points: TerrainPoint[]; widthMeters: number; flowSpeed: number; foamIntensity: number;
+  id: string; points: ScenePackStreamPointV2[]; widthMeters: number; flowSpeed: number; foamIntensity: number;
+  shallowColor?: string; foamColor?: string; reverseFlow?: boolean;
+}
+export interface ScenePackWaterfallV2 {
+  id: string; name: string; sourceStreamId?: string;
+  topX: number; topY: number; topZ: number; bottomX: number; bottomY: number; bottomZ: number;
+  widthMeters: number; dropHeightMeters: number; slopeDeg: number; flowSpeed: number;
+  mistEnabled: boolean; autoDetected: boolean;
 }
 export interface ScenePackWaterV2 {
   /** Legacy single-ocean fields retained for existing v2 readers. */
@@ -25,6 +35,10 @@ export interface ScenePackWaterV2 {
   ocean: ScenePackOceanV2;
   lakes: ScenePackLakeV2[];
   streams: ScenePackStreamV2[];
+  /** Optional extensions keep older Scene Pack v2 archives readable. */
+  waterfalls?: ScenePackWaterfallV2[];
+  waterfallSlopeThresholdDeg?: number;
+  waterfallMinDropMeters?: number;
 }
 export interface ScenePackEnvironmentV2 {
   skySource: "sl-native" | "custom";
@@ -67,7 +81,12 @@ export function serializeWaterV2(input: ScenePackWaterV2): string {
     shallowColor: ocean.shallowColor,
     deepColor: ocean.deepColor,
   };
-  return JSON.stringify({ ...legacy, ocean, lakes: input.lakes, streams: input.streams }, null, 2);
+  return JSON.stringify({
+    ...legacy, ocean, lakes: input.lakes, streams: input.streams,
+    ...(input.waterfalls ? { waterfalls: input.waterfalls } : {}),
+    ...(input.waterfallSlopeThresholdDeg !== undefined ? { waterfallSlopeThresholdDeg: input.waterfallSlopeThresholdDeg } : {}),
+    ...(input.waterfallMinDropMeters !== undefined ? { waterfallMinDropMeters: input.waterfallMinDropMeters } : {}),
+  }, null, 2);
 }
 export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (input.version !== 2) throw new Error("仅支持 Scene Pack v2");
