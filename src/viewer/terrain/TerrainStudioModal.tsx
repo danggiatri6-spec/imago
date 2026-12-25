@@ -7,7 +7,8 @@ import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Pr
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2 } from "./scenePackV2";
+import { applySceneObjectActions, decodeScenePackHeightmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
   detectWaterfallsFromStream,
@@ -161,6 +162,8 @@ export function TerrainStudioModal({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [sourceSceneAsset, setSourceSceneAsset] = useState<File | null>(null);
   const [sourceSceneObjects, setSourceSceneObjects] = useState<ScenePackSceneObjectV2[]>([]);
+  const [restoredSceneRoot, setRestoredSceneRoot] = useState<THREE.Object3D | null>(null);
+  const restoredSceneRootRef = useRef<THREE.Object3D | null>(null);
   const [meshImportCandidates, setMeshImportCandidates] = useState<MeshSceneCandidate[]>([]);
   const [meshCandidateActions, setMeshCandidateActions] = useState<Record<string, MeshSceneAction>>({});
   const [meshImportFileName, setMeshImportFileName] = useState<string | null>(null);
@@ -185,6 +188,7 @@ export function TerrainStudioModal({
   const canvas3DRef = useRef<HTMLCanvasElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const meshInputRef = useRef<HTMLInputElement | null>(null);
+  const scenePackInputRef = useRef<HTMLInputElement | null>(null);
   const draggingRef = useRef<boolean>(false);
   const panningRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
   const orbit3DRef = useRef<{ startX: number; startY: number; baseYaw: number; basePitch: number } | null>(null);
@@ -542,6 +546,9 @@ export function TerrainStudioModal({
     terrainMesh.receiveShadow = true;
     scene.add(terrainMesh);
 
+    const previewSceneRoot = restoredSceneRoot?.clone(true) ?? null;
+    if (previewSceneRoot) scene.add(previewSceneRoot);
+
     // Animated ocean surface: vertical vertex displacement plus color/fog blending.
     let waterMesh: THREE.Mesh | null = null;
     let oceanMaterial: THREE.ShaderMaterial | null = null;
@@ -750,6 +757,7 @@ export function TerrainStudioModal({
       if (waterMesh?.material instanceof THREE.Material) waterMesh.material.dispose();
       for (const geometry of localWaterGeometries) geometry.dispose();
       for (const material of localWaterMaterials) material.dispose();
+      if (previewSceneRoot) scene.remove(previewSceneRoot);
       renderer.setAnimationLoop(null);
       groundGeometry.dispose();
       groundMaterial.dispose();
@@ -757,7 +765,7 @@ export function TerrainStudioModal({
       for (const material of gridMaterials) material.dispose();
       renderer.dispose();
     };
-  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, oceanPalette, waveAmplitude, horizonFog, fogDensity, weather, timeOfDay, waterSystem]);
+  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, oceanPalette, waveAmplitude, horizonFog, fogDensity, weather, timeOfDay, waterSystem, restoredSceneRoot]);
 
   if (!open) return null;
 
@@ -915,6 +923,84 @@ export function TerrainStudioModal({
         : "已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json。未附带原始 GLB 场景资源。");
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack v2 导出失败");
+    }
+  };
+
+  const handleImportScenePack = async (file: File) => {
+    try {
+      const loaded = await loadScenePackV2Archive(file);
+      const terrainBlob = loaded.files.get(loaded.scene.terrain.heightmap);
+      if (!terrainBlob) throw new Error("Scene Pack 缺少高度图");
+      const normalized = await decodeScenePackHeightmap(terrainBlob, loaded.scene.terrain.resolution);
+      const [minY, maxY] = loaded.scene.terrain.heightRangeMeters;
+      const sourceHeights = resampleHeightfield(normalized, loaded.scene.terrain.resolution, GRID_RES);
+      const restoredHeights = Float32Array.from(sourceHeights, (value) => minY + value * (maxY - minY));
+
+      const water = loaded.water as unknown as ScenePackWaterV2;
+      const lakes: LakeWaterBody[] = water.lakes.map((lake) => ({
+        id: lake.id, name: lake.id, centerX: lake.center.x, centerZ: lake.center.z,
+        radiusX: lake.radiusMeters, radiusZ: lake.radiusMeters, waterLevelY: lake.elevationMeters,
+        shallowColor: water.ocean.shallowColor, deepColor: water.ocean.deepColor, opacity: 0.84,
+      }));
+      const streams: StreamSplineWater[] = water.streams.map((stream) => ({
+        id: stream.id, name: stream.id,
+        points: stream.points.map((point) => ({
+          x: point.x, y: sampleHeightAtWorld(restoredHeights, GRID_RES, terrainSize, point.x, point.z) - 0.12, z: point.z,
+        })),
+        widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity,
+        shallowColor: water.ocean.shallowColor, foamColor: "#dffaff",
+      }));
+
+      let parsedRoot: THREE.Object3D | null = null;
+      let restoreSummary = { hiddenBakedTerrain: 0, visibleObjects: 0, unresolvedObjects: 0 };
+      const glbAsset = loaded.sourceSceneAssets.find((asset) => asset.path.toLowerCase().endsWith(".glb"));
+      if (glbAsset) {
+        parsedRoot = await parseMeshFile(new File([glbAsset.blob], "restored-scene.glb", { type: glbAsset.contentType }));
+        parsedRoot.updateMatrixWorld(true);
+        restoreSummary = applySceneObjectActions(parsedRoot, loaded.scene.sceneObjects ?? []);
+        const bounds = new THREE.Box3().setFromObject(parsedRoot);
+        const centerX = (bounds.min.x + bounds.max.x) * 0.5;
+        const centerZ = (bounds.min.z + bounds.max.z) * 0.5;
+        const sourceSize = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
+        const fitScale = sourceSize > 0 ? terrainSize / sourceSize : 1;
+        parsedRoot.scale.setScalar(fitScale);
+        parsedRoot.position.set(-centerX * fitScale, 0, -centerZ * fitScale);
+        parsedRoot.updateMatrixWorld(true);
+      }
+
+      pushSnapshot();
+      heightsRef.current = restoredHeights;
+      baselineRef.current = new Float32Array(restoredHeights);
+      setWaterSystem({
+        version: 1, lakes, streams, waterfalls: [],
+        waterfallSlopeThresholdDeg: 45, waterfallMinDropMeters: 1.5,
+      });
+      setOceanPreview(water.ocean.enabled);
+      setSeaLevel(water.ocean.levelMeters);
+      setWaveAmplitude(water.ocean.waveAmplitude);
+      setWaveFrequency(water.ocean.waveFrequency);
+      setHorizonFog(water.ocean.horizonFog);
+      setOceanPalette("tropical");
+      setWeather(loaded.scene.environment.weather);
+      setTimeOfDay(loaded.scene.environment.timeOfDay);
+      setFogDensity(loaded.scene.environment.fogDensity);
+      setUseSlNativeSky(loaded.scene.environment.skySource === "sl-native");
+      setV2Resolution(loaded.scene.terrain.resolution as 256 | 512);
+      setSourceSceneAsset(glbAsset ? new File([glbAsset.blob], "source-scene.glb", { type: glbAsset.contentType }) : null);
+      setSourceSceneObjects(loaded.scene.sceneObjects ?? []);
+
+      if (restoredSceneRootRef.current) disposeImportedMeshRoot(restoredSceneRootRef.current);
+      restoredSceneRootRef.current = parsedRoot;
+      setRestoredSceneRoot(parsedRoot);
+      setRenderTick((tick) => tick + 1);
+      const scaleNote = Math.abs(loaded.scene.terrain.sizeMeters - terrainSize) > 0.01
+        ? `；原场景宽度 ${loaded.scene.terrain.sizeMeters.toFixed(1)}m，已适配当前编辑区域 ${terrainSize.toFixed(1)}m`
+        : "";
+      setStatusNotice(
+        `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${scaleNote}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water") ? "；标记为水体的 GLB 网格仍保留原模型，尚未自动提取为水面。" : ""}`,
+      );
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "Scene Pack 导入失败");
     }
   };
 
@@ -1114,6 +1200,8 @@ export function TerrainStudioModal({
   };
 
   useEffect(() => () => {
+    disposeImportedMeshRoot(restoredSceneRootRef.current);
+    restoredSceneRootRef.current = null;
     disposeImportedMeshRoot(pendingMeshRootRef.current);
     pendingMeshRootRef.current = null;
     pendingMeshFileRef.current = null;
@@ -1340,7 +1428,8 @@ export function TerrainStudioModal({
                 <input type="range" min={0.05} max={0.9} step={0.01} value={v2WaterLevel} onChange={(e) => setV2WaterLevel(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
               <button type="button" className="primary" style={{ fontSize: 11 }} onClick={handleGenerateTerrainV2}>生成 InRealm 地貌</button>
-              <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => meshInputRef.current?.click()}>从 .OBJ / .GLB 烘焙地形</button>
+              <div style={{ display: "flex", gap: 6 }}><button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => meshInputRef.current?.click()}>从 .OBJ / .GLB 烘焙地形</button><button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => scenePackInputRef.current?.click()}>导入 .inrealm 场景包</button></div>
+              <input ref={scenePackInputRef} type="file" accept=".inrealm,.zip" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleImportScenePack(file); e.target.value = ""; }} />
               <input ref={meshInputRef} type="file" accept=".obj,.glb,.gltf" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleInspectMeshFile(file); e.target.value = ""; }} />
 
                {meshImportCandidates.length > 0 && (
