@@ -33,6 +33,15 @@ const water = serializeWaterV2({
 });
 
 describe("Scene Pack v2 source assets", () => {
+  it("round-trips source GLB coordinates and dimensions through editor fitting", () => {
+    const transform = { scale: 1.25, centerX: 42, centerZ: -18 };
+    const sourcePoint = { x: 67.5, z: 31.25 };
+    const editorPoint = sourceToEditorXZ(sourcePoint, transform);
+    expect(editorPoint).toEqual({ x: 31.875, z: 61.5625 });
+    expect(editorToSourceXZ(editorPoint, transform)).toEqual(sourcePoint);
+    expect(transformSceneLengthToSource(transformSceneLengthToEditor(24, transform), transform)).toBeCloseTo(24);
+  });
+
   it("declares and archives a self-contained source GLB without changing legacy manifests", async () => {
     const terrain = createTerrain();
     const glbBytes = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 0x02, 0x00]);
