@@ -176,6 +176,7 @@ export function ObjectEditPanel({
   hideWater = false,
   onChangeHideWater,
   onOpenCreatorGlbPanel,
+  onImportLocalMesh,
   onExportEntireSkyboxGlb,
   onRunInventoryScript,
   onStopInventoryScript,
