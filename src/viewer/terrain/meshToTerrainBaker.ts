@@ -251,6 +251,77 @@ function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: 256 | 512): Me
   }
 }
 
+
+/**
+ * Bakes the visible top-facing material composite into an XZ-aligned PNG.
+ * This is a lit diffuse composite (not a lossless export of individual PBR maps).
+ */
+export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution: 256 | 512): Promise<Blob> {
+  if (typeof document === "undefined") throw new Error("贴图烘焙需要浏览器环境");
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  if (bounds.isEmpty()) throw new Error("模型没有可烘焙的贴图表面");
+  const sizeMeters = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
+  const heightRange = Math.max(0.1, bounds.max.y - bounds.min.y);
+  if (!(sizeMeters > 0)) throw new Error("模型水平尺寸无效");
+
+  const scene = new THREE.Scene();
+  const center = bounds.getCenter(new THREE.Vector3());
+  const camera = new THREE.OrthographicCamera(
+    -sizeMeters / 2, sizeMeters / 2, sizeMeters / 2, -sizeMeters / 2, 0.1, heightRange + 30,
+  );
+  camera.up.set(0, 0, -1);
+  camera.position.set(center.x, bounds.max.y + 10, center.z);
+  camera.lookAt(center.x, center.y, center.z);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+
+  const ambient = new THREE.HemisphereLight(0xffffff, 0x777777, 1.7);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+  sun.position.set(center.x + sizeMeters * 0.35, bounds.max.y + heightRange, center.z - sizeMeters * 0.4);
+  scene.add(ambient, sun, root);
+
+  const renderer = new THREE.WebGLRenderer({
+    canvas: document.createElement("canvas"), antialias: false, alpha: true, preserveDrawingBuffer: false,
+  });
+  const target = new THREE.WebGLRenderTarget(resolution, resolution, {
+    format: THREE.RGBAFormat, type: THREE.UnsignedByteType,
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true,
+  });
+  try {
+    renderer.setPixelRatio(1);
+    renderer.setSize(resolution, resolution, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setClearColor(0x000000, 0);
+    renderer.setRenderTarget(target);
+    renderer.clear(true, true, true);
+    renderer.render(scene, camera);
+    const pixels = new Uint8Array(resolution * resolution * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, resolution, resolution, pixels);
+    const canvas = document.createElement("canvas");
+    canvas.width = resolution;
+    canvas.height = resolution;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("无法创建地形贴图编码上下文");
+    const image = context.createImageData(resolution, resolution);
+    for (let y = 0; y < resolution; y++) {
+      const sourceY = resolution - 1 - y;
+      const sourceStart = sourceY * resolution * 4;
+      image.data.set(pixels.subarray(sourceStart, sourceStart + resolution * 4), y * resolution * 4);
+    }
+    context.putImageData(image, 0, 0);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("地形贴图 PNG 编码失败")), "image/png");
+    });
+  } finally {
+    renderer.setRenderTarget(null);
+    target.dispose();
+    renderer.dispose();
+    scene.remove(root);
+  }
+}
+
 /** Prefer GPU orthographic baking; keep deterministic CPU rasterization as a WebGL fallback. */
 export async function bakeObjectToTerrain(root: THREE.Object3D, resolution: 256 | 512): Promise<MeshBakeResult> {
   try {
