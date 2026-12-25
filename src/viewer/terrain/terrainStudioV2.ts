@@ -232,3 +232,22 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
 export function rebuildTerrainSplatWeights(terrain: TerrainV2Data, waterLevel = 0.34): void {
   terrain.splatWeights = calculateWeights(terrain.heights, terrain.resolution, waterLevel);
 }
+
+
+/** Converts the live editable heightfield (in metres) into normalized v2 height and splat channels. */
+export function createTerrainV2FromHeightfield(
+  source: Float32Array,
+  resolution: number,
+  sizeMeters: number,
+  waterLevelMeters = 0,
+): TerrainV2Data {
+  if (source.length !== resolution * resolution) throw new Error("高度场尺寸与分辨率不匹配");
+  let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
+  for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
+  const span = Math.max(0.0001, max - min);
+  const heights = Float32Array.from(source, (value) => clamp((value - min) / span, 0, 1));
+  return {
+    resolution, sizeMeters, seed: 0, preset: "coral-island", heights,
+    splatWeights: calculateWeights(heights, resolution, clamp((waterLevelMeters - min) / span, 0, 1)),
+  };
+}
