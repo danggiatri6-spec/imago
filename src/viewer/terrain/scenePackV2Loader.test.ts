@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2 } from "./scenePackV2";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
+import { applySceneObjectActions, loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
 
 const environment = { skySource: "sl-native" as const, weather: "clear" as const, timeOfDay: 12, fogDensity: 0.01 };
 const water = serializeWaterV2({
@@ -53,5 +53,19 @@ describe("Scene Pack v2 loader", () => {
     const root = { id: "root", children: [{ id: "a", children: [{ id: "b", children: [] }] }] };
     expect(resolveSceneObjectNode(root, { nodePath: [0, 0] })?.id).toBe("b");
     expect(resolveSceneObjectNode(root, { nodePath: [4, 0] })).toBeNull();
+  });
+  it("hides baked source terrain but restores non-terrain objects", () => {
+    const root = { visible: true, children: [
+      { visible: true, children: [] },
+      { visible: true, children: [] },
+    ] };
+    const summary = applySceneObjectActions(root, [
+      { nodePath: [0], name: "Ground", role: "terrain", action: "bake-terrain", triangleCount: 2, materialNames: [], boundsMeters: { x: 1, y: 1, z: 1 } },
+      { nodePath: [1], name: "Tree", role: "vegetation", action: "keep-object", triangleCount: 2, materialNames: [], boundsMeters: { x: 1, y: 2, z: 1 } },
+      { nodePath: [9], name: "Missing", role: "building", action: "keep-object", triangleCount: 2, materialNames: [], boundsMeters: { x: 1, y: 1, z: 1 } },
+    ]);
+    expect(root.children[0].visible).toBe(false);
+    expect(root.children[1].visible).toBe(true);
+    expect(summary).toEqual({ hiddenBakedTerrain: 1, visibleObjects: 1, unresolvedObjects: 1 });
   });
 });
