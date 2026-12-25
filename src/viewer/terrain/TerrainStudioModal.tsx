@@ -304,6 +304,7 @@ export function TerrainStudioModal({
     redoRef.current = [];
     historyFrameRef.current = [];
     redoFrameRef.current = [];
+    setHistoryMeta({ undo: 0, redo: 0 });
     splatWeightsRef.current = null;
     highResolutionSplatWeightsRef.current = null;
     highResolutionHeightmapRef.current = null;
@@ -1295,8 +1296,8 @@ export function TerrainStudioModal({
       restoredSceneRootRef.current = parsedRoot;
       setRestoredSceneRoot(parsedRoot);
       setRenderTick((tick) => tick + 1);
-      const scaleNote = Math.abs(loaded.scene.terrain.sizeMeters - terrainSize) > 0.01
-        ? `；原场景宽度 ${loaded.scene.terrain.sizeMeters.toFixed(1)}m，已适配当前编辑区域 ${terrainSize.toFixed(1)}m`
+      const scaleNote = Math.abs(importedTerrainSize - terrainSize) > 0.01
+        ? `；地形补丁宽度 ${importedTerrainSize.toFixed(1)}m，当前编辑区域 ${terrainSize.toFixed(1)}m`
         : "";
       setStatusNotice(
         `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、材质权重已恢复、PBR 材质层 ${pbrLayerCount || "未包含"}、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个、隐藏已提取水面源网格 ${restoreSummary.hiddenExtractedWater} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water" && !item.waterExtracted) ? "；发现旧版水体标记但缺少提取数据，源网格已保留显示。" : ""}${pbrLayerCount && !pbrStorageSaved ? "；PBR 贴图已应用到当前会话，但浏览器缓存已满，请保留导出的 Scene Pack。" : ""}${scaleNote}`,
