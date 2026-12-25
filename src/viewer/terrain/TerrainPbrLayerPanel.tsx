@@ -4,7 +4,7 @@ import {
   type TerrainTextureLayer,
   type TerrainTexturePresetId,
 } from "./terrainTextures";
-import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrainPbrStorage";
+import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers, TERRAIN_PBR_SAVE_EVENT } from "./terrainPbrStorage";
 
 type PbrSlotKey = "customUrl" | "normalUrl" | "roughnessUrl" | "aoUrl" | "metallicUrl";
 
@@ -38,6 +38,14 @@ export function TerrainPbrLayerPanel({ simId, onChange }: TerrainPbrLayerPanelPr
     const next = loadSavedTerrainPbrLayers(simId);
     setLayers(next);
     onChange?.(next);
+    const handleExternalSave = (event: Event) => {
+      const detail = (event as CustomEvent<{ simId?: string; layers?: TerrainTextureLayer[] }>).detail;
+      if (detail?.simId !== simId || !Array.isArray(detail.layers) || detail.layers.length !== 4) return;
+      setLayers(detail.layers);
+      onChange?.(detail.layers);
+    };
+    window.addEventListener(TERRAIN_PBR_SAVE_EVENT, handleExternalSave);
+    return () => window.removeEventListener(TERRAIN_PBR_SAVE_EVENT, handleExternalSave);
   }, [simId, onChange]);
 
   const activeLayer = layers[activeLayerIdx];
