@@ -49,6 +49,7 @@ export interface TerrainStudioModalProps {
   initialOceanEnabled?: boolean;
   onSave?: (heights: Float32Array, resolution: number, seaLevel: number, metadata?: { preset: TerrainPreset; seed: number; islandCount: number; mountainRangeCount: number }) => void;
   onApplyPbrLayers?: (layers: TerrainTextureLayer[]) => void;
+  pbrLayers?: TerrainTextureLayer[];
 }
 
 const STUDIO_STORAGE_PREFIX = "inrealm_terrain_studio_v1_";
@@ -147,6 +148,7 @@ export function TerrainStudioModal({
   initialOceanEnabled = true,
   onSave,
   onApplyPbrLayers,
+  pbrLayers,
 }: TerrainStudioModalProps) {
   const maxBrushRadius = useMemo(() => Math.max(48, Math.round(terrainSize / 4)), [terrainSize]);
 
@@ -964,6 +966,8 @@ export function TerrainStudioModal({
     setRenderTick((tick) => tick + 1);
     setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
   };
+  const activePbrLayers = pbrLayers ?? loadSavedTerrainPbrLayers(simId);
+
   const buildScenePackV2Payload = () => {
     const highResolutionSource = highResolutionHeightmapRef.current;
     const exportResolution = highResolutionSource?.resolution ?? v2Resolution;
@@ -1013,7 +1017,7 @@ export function TerrainStudioModal({
       ...(sourceSceneAsset ? [{ path: "assets/source-scene.glb", contentType: "model/gltf-binary", data: sourceSceneAsset }] : []),
       ...(terrainAlbedoAsset ? [{ path: "assets/terrain-albedo.png", contentType: "image/png", data: terrainAlbedoAsset }] : []),
     ];
-    const savedPbrLayers = loadSavedTerrainPbrLayers(simId);
+    const savedPbrLayers = activePbrLayers;
     const materialLayers: ScenePackTerrainMaterialLayerV2[] = savedPbrLayers.map((layer, index) => {
       const descriptor: ScenePackTerrainMaterialLayerV2 = {
         index: index as 0 | 1 | 2 | 3,
@@ -1089,7 +1093,7 @@ export function TerrainStudioModal({
       let pbrLayerCount = 0;
       let pbrStorageSaved = true;
       if (loaded.scene.terrain.materialLayers?.length) {
-        const currentPbrLayers = loadSavedTerrainPbrLayers(simId);
+        const currentPbrLayers = activePbrLayers;
         const restoredPbrLayers = await Promise.all(loaded.scene.terrain.materialLayers.map(async (layer) => {
           const readTexture = async (assetPath?: string): Promise<string | null> => {
             if (!assetPath) return null;
