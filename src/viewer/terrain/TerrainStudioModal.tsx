@@ -1190,7 +1190,9 @@ export function TerrainStudioModal({
         sourceCenterZ = (bounds.min.z + bounds.max.z) * 0.5;
         const sourceSize = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
         sourceFitScale = sourceSize > 0 ? terrainSize / sourceSize : 1;
-        sourceSceneTransformRef.current = { scale: sourceFitScale, centerX: sourceCenterX, centerZ: sourceCenterZ };
+        sourceSceneTransformRef.current = hasSourceWorldTerrainFrame
+          ? { scale: sourceFitScale, centerX: sourceCenterX, centerZ: sourceCenterZ }
+          : { scale: 1, centerX: 0, centerZ: 0 };
         parsedRoot.scale.set(sourceFitScale, 1, sourceFitScale);
         parsedRoot.position.set(-sourceCenterX * sourceFitScale, 0, -sourceCenterZ * sourceFitScale);
         parsedRoot.updateMatrixWorld(true);
