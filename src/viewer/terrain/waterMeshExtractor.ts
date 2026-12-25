@@ -27,7 +27,7 @@ export function extractWaterFromMesh(
   let totalArea = 0;
   let horizontalArea = 0;
   let weightedY = 0;
-  const points: THREE.Vector3[] = [];
+  const horizontalSamples: Array<{ x: number; y: number; z: number; area: number }> = [];
   const bounds = new THREE.Box3();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const ab = new THREE.Vector3(), ac = new THREE.Vector3(), normal = new THREE.Vector3();
@@ -50,11 +50,18 @@ export function extractWaterFromMesh(
       const centerY = (a.y + b.y + c.y) / 3;
       weightedY += centerY * area;
     }
-    points.push(a.clone(), b.clone(), c.clone());
+    if (Math.abs(normal.y) / area2 >= MIN_HORIZONTAL_AREA_RATIO) {
+      horizontalSamples.push({
+        x: (a.x + b.x + c.x) / 3,
+        y: (a.y + b.y + c.y) / 3,
+        z: (a.z + b.z + c.z) / 3,
+        area,
+      });
+    }
     bounds.expandByPoint(a); bounds.expandByPoint(b); bounds.expandByPoint(c);
   }
 
-  if (totalArea <= 1e-8 || points.length < 3) return { kind: "review", reason: "网格没有有效三角面。" };
+  if (totalArea <= 1e-8 || horizontalSamples.length === 0) return { kind: "review", reason: "网格没有有效三角面。" };
   const horizontalRatio = horizontalArea / totalArea;
   const size = bounds.getSize(new THREE.Vector3());
   if (horizontalRatio < MIN_HORIZONTAL_AREA_RATIO) {
@@ -84,29 +91,86 @@ export function extractWaterFromMesh(
     };
   }
 
-  const meanX = points.reduce((sum, point) => sum + point.x, 0) / points.length;
-  const meanZ = points.reduce((sum, point) => sum + point.z, 0) / points.length;
+  const sampleArea = horizontalSamples.reduce((sum, sample) => sum + sample.area, 0);
+  const meanX = horizontalSamples.reduce((sum, sample) => sum + sample.x * sample.area, 0) / sampleArea;
+  const meanZ = horizontalSamples.reduce((sum, sample) => sum + sample.z * sample.area, 0) / sampleArea;
   let xx = 0, zz = 0, xz = 0;
-  for (const point of points) {
-    const dx = point.x - meanX, dz = point.z - meanZ;
-    xx += dx * dx; zz += dz * dz; xz += dx * dz;
+  for (const sample of horizontalSamples) {
+    const dx = sample.x - meanX, dz = sample.z - meanZ;
+    xx += dx * dx * sample.area;
+    zz += dz * dz * sample.area;
+    xz += dx * dz * sample.area;
   }
   const angle = 0.5 * Math.atan2(2 * xz, xx - zz);
   const axisX = Math.cos(angle), axisZ = Math.sin(angle);
+  const sideX = -axisZ, sideZ = axisX;
   let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
-  for (const point of points) {
-    const projection = (point.x - meanX) * axisX + (point.z - meanZ) * axisZ;
+  for (const sample of horizontalSamples) {
+    const projection = (sample.x - meanX) * axisX + (sample.z - meanZ) * axisZ;
     min = Math.min(min, projection);
     max = Math.max(max, projection);
   }
-  const pointA = { x: meanX + axisX * min, y: levelY, z: meanZ + axisZ * min };
-  const pointB = { x: meanX + axisX * max, y: levelY, z: meanZ + axisZ * max };
+  const axisLength = Math.max(0.001, max - min);
+  const estimatedWidth = Math.max(0.5, horizontalArea / axisLength);
+  const binCount = Math.max(2, Math.min(16, Math.ceil(axisLength / Math.max(estimatedWidth * 1.5, 4))));
+  const bins = Array.from({ length: binCount }, () => ({
+    x: 0, y: 0, z: 0, area: 0,
+  }));
+  for (const sample of horizontalSamples) {
+    const projection = (sample.x - meanX) * axisX + (sample.z - meanZ) * axisZ;
+    const binIndex = Math.min(binCount - 1, Math.floor(((projection - min) / axisLength) * binCount));
+    const bin = bins[binIndex];
+    bin.x += sample.x * sample.area;
+    bin.y += sample.y * sample.area;
+    bin.z += sample.z * sample.area;
+    bin.area += sample.area;
+  }
+  const centerline = bins
+    .filter((bin) => bin.area > 1e-8)
+    .map((bin) => ({
+      x: bin.x / bin.area,
+      y: bin.y / bin.area,
+      z: bin.z / bin.area,
+    }));
+  const distinctCenterline = centerline.filter((point, index) =>
+    index === 0 || Math.hypot(
+      point.x - centerline[index - 1].x,
+      point.z - centerline[index - 1].z,
+    ) > 0.1,
+  );
+  const lateralValues = distinctCenterline.map((point) =>
+    (point.x - meanX) * sideX + (point.z - meanZ) * sideZ,
+  );
+  const lateralSpread = lateralValues.length
+    ? Math.max(...lateralValues) - Math.min(...lateralValues)
+    : 0;
+  const pathLength = distinctCenterline.slice(1).reduce((sum, point, index) =>
+    sum + Math.hypot(
+      point.x - distinctCenterline[index].x,
+      point.z - distinctCenterline[index].z,
+    ), 0);
+  const widthMeters = Math.max(0.5, Math.min(
+    Math.min(size.x, size.z),
+    horizontalArea / Math.max(axisLength, pathLength),
+  ));
+  const isCurved = distinctCenterline.length >= 3 && lateralSpread > widthMeters * 0.35;
+  const streamPoints = isCurved
+    ? distinctCenterline
+    : [
+        { x: meanX + axisX * min, y: levelY, z: meanZ + axisZ * min },
+        { x: meanX + axisX * max, y: levelY, z: meanZ + axisZ * max },
+      ];
+  const confidence = aspect >= 4 && horizontalRatio > 0.97 && isCurved ? "high"
+    : aspect >= 4 && horizontalRatio > 0.97 ? "high" : "medium";
+  const reason = isCurved
+    ? "检测到细长水面；已按沿主轴分段的截面面积中心拟合弯曲溪流中心线，仍建议检查分叉和急弯。"
+    : "检测到细长水面；已按主轴拟合为两点溪流中心线，复杂弯曲或分叉河道需要人工增加控制点。";
   return {
     kind: "stream",
-    confidence: aspect >= 4 && horizontalRatio > 0.97 ? "high" : "medium",
-    reason: "检测到细长水面；已按主轴拟合为两点溪流中心线，弯曲河道需要人工增加控制点。",
+    confidence,
+    reason,
     water: {
-      id, name, points: [pointA, pointB], widthMeters: Math.min(size.x, size.z),
+      id, name, points: streamPoints, widthMeters,
       flowSpeed: 1, foamIntensity: 0.35, shallowColor: "#38bdf8", foamColor: "#dffaff",
     },
   };
