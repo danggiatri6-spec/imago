@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createSceneManifestV2,
   createScenePackV2Archive,
+  serializeSceneV2,
   serializeWaterV2,
   type ScenePackEnvironmentV2,
 } from "./scenePackV2";
@@ -102,9 +103,10 @@ describe("Scene Pack v2 source assets", () => {
       { index: 2 as const, name: "Rock", preset: "rock" as const, tileScale: 0.16 },
       { index: 3 as const, name: "Snow", preset: "snow" as const, tileScale: 0.18 },
     ];
-    expect(() => createSceneManifestV2(
+    const manifest = createSceneManifestV2(
       terrain, [0, 4], environment, [], [], materialLayers,
-    )).toThrow("PBR 材质贴图引用不存在");
+    );
+    expect(() => serializeSceneV2(manifest)).toThrow("PBR 材质贴图引用不存在");
   });
 
   it("rejects unsafe source asset paths and mismatched content types", async () => {
