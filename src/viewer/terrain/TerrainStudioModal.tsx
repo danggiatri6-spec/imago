@@ -165,6 +165,9 @@ export function TerrainStudioModal({
   const [v2WaterLevel, setV2WaterLevel] = useState(0.34);
   const [v2Resolution, setV2Resolution] = useState<256 | 512>(512);
   const [meshBakeCellSize, setMeshBakeCellSize] = useState(0.2);
+  const [meshBakeLocalRegion, setMeshBakeLocalRegion] = useState(false);
+  const [meshBakeLocalWidth, setMeshBakeLocalWidth] = useState(32);
+  const [meshBakeLocalDepth, setMeshBakeLocalDepth] = useState(32);
   const [seed, setSeed] = useState(20261221);
   const [islandCount, setIslandCount] = useState(8);
   const [mountainRangeCount, setMountainRangeCount] = useState(3);
@@ -1409,11 +1412,20 @@ export function TerrainStudioModal({
       if (selectedTerrain.length) {
         const bakeRoot = createMeshSelectionRoot(selectedTerrain);
         const bakeBounds = new THREE.Box3().setFromObject(bakeRoot);
-        const bakeSizeMeters = Math.max(bakeBounds.max.x - bakeBounds.min.x, bakeBounds.max.z - bakeBounds.min.z);
+        const bakeCenter = bakeBounds.getCenter(new THREE.Vector3());
+        const bakeRegion = meshBakeLocalRegion ? {
+          minX: bakeCenter.x - meshBakeLocalWidth * 0.5,
+          maxX: bakeCenter.x + meshBakeLocalWidth * 0.5,
+          minZ: bakeCenter.z - meshBakeLocalDepth * 0.5,
+          maxZ: bakeCenter.z + meshBakeLocalDepth * 0.5,
+        } : undefined;
+        const bakeSizeMeters = bakeRegion
+          ? Math.max(meshBakeLocalWidth, meshBakeLocalDepth)
+          : Math.max(bakeBounds.max.x - bakeBounds.min.x, bakeBounds.max.z - bakeBounds.min.z);
         const bakeResolution = getMeshBakeResolution(bakeSizeMeters, meshBakeCellSize, v2Resolution, 2048);
         bakedResolutionUsed = bakeResolution;
         bakedSizeMetersUsed = bakeSizeMeters;
-        const baked = await bakeObjectToTerrain(bakeRoot, bakeResolution);
+        const baked = await bakeObjectToTerrain(bakeRoot, bakeResolution, bakeRegion);
         try {
           bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, bakeResolution);
         } catch (textureError) {
@@ -1449,7 +1461,7 @@ export function TerrainStudioModal({
         const action = meshCandidateActions[candidate.id] ?? candidate.action;
         return action !== "bake-terrain" && !(action === "extract-water" && extractedIds.has(candidate.id));
       }).length;
-      const terrainNote = selectedTerrain.length ? `已烘焙 ${selectedTerrain.length} 个地形网格 · ${bakedResolutionUsed}²（目标分割 ${meshBakeCellSize.toFixed(2)}m，约 ${(bakedSizeMetersUsed / (bakedResolutionUsed - 1)).toFixed(3)}m/格）；高分辨率数据已保留用于 Scene Pack，当前编辑预览 ${GRID_RES}²。` : "未执行地形烘焙。";
+      const terrainNote = selectedTerrain.length ? `已烘焙 ${selectedTerrain.length} 个地形网格${meshBakeLocalRegion ? `（局部 ${meshBakeLocalWidth}×${meshBakeLocalDepth}m）` : "（整个所选模型）"} · ${bakedResolutionUsed}²（目标分割 ${meshBakeCellSize.toFixed(2)}m，约 ${(bakedSizeMetersUsed / (bakedResolutionUsed - 1)).toFixed(3)}m/格）；高分辨率数据已保留用于 Scene Pack，当前编辑预览 ${GRID_RES}²。` : "未执行地形烘焙。";
       const waterNote = extractionNotes.length ? `水体处理：${extractionNotes.join("；")}。` : "未选择水体网格。";
       setStatusNotice(`${terrainNote}${waterNote}${extractedLakes.length} 个湖泊、${extractedStreams.length} 条溪流已加入水体系统。${bakedAlbedo ? "已生成顶视材质合成贴图。" : selectedTerrain.length ? "材质贴图烘焙失败，仍保留原始模型资源。" : ""} 其余 ${preservedCount} 个网格继续保留。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始 GLB 资源已保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${bakedWarning}`);
       setRenderTick((t) => t + 1);
@@ -1726,7 +1738,23 @@ export function TerrainStudioModal({
                      ))}
                    </div>
                    <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 10, color: "#cbd5e1" }}>
-                      地面最小分割大小
+                      <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 10, color: "#cbd5e1" }}>
+                      <span>转换范围</span>
+                      <select className="filter" value={meshBakeLocalRegion ? "local" : "whole"} onChange={(event) => setMeshBakeLocalRegion(event.target.value === "local")} style={{ width: 130, fontSize: 10 }}>
+                        <option value="whole">整个所选模型</option>
+                        <option value="local">局部地形区域</option>
+                      </select>
+                    </label>
+                    {meshBakeLocalRegion && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                      <label style={{ fontSize: 10, color: "#cbd5e1" }}>局部宽度（米）
+                        <input type="number" min={1} max={4096} step={1} value={meshBakeLocalWidth} onChange={(event) => setMeshBakeLocalWidth(Math.max(1, Number(event.target.value) || 1))} style={{ width: "100%" }} />
+                      </label>
+                      <label style={{ fontSize: 10, color: "#cbd5e1" }}>局部深度（米）
+                        <input type="number" min={1} max={4096} step={1} value={meshBakeLocalDepth} onChange={(event) => setMeshBakeLocalDepth(Math.max(1, Number(event.target.value) || 1))} style={{ width: "100%" }} />
+                      </label>
+                      <div style={{ gridColumn: "1 / -1", fontSize: 9, color: "#94a3b8" }}>局部区域以所选模型包围盒中心为中心裁切；区域外模型部分不会进入高度图，仍可作为原始 GLB 对象保留。当前局部烘焙会保留所选模型的整体高度范围。</div>
+                    </div>}
+                    地面最小分割大小
                       <select className="filter" value={meshBakeCellSize} onChange={(event) => setMeshBakeCellSize(Number(event.target.value))} style={{ width: 110, fontSize: 10 }}>
                         <option value={1}>1.00 m（较粗）</option>
                         <option value={0.5}>0.50 m</option>
