@@ -393,15 +393,24 @@ export function TerrainStudioModal({
       y: top + ((wz + terrainSize / 2) / terrainSize) * mapSize,
     });
     for (const lake of waterSystem.lakes) {
-      const c = worldToPx(lake.centerX, lake.centerZ);
-      const rxPx = (lake.radiusX / terrainSize) * mapSize;
-      const rzPx = (lake.radiusZ / terrainSize) * mapSize;
       ctx.save();
       ctx.fillStyle = "rgba(56, 189, 248, 0.42)";
       ctx.strokeStyle = "#7dd3fc";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.ellipse(c.x, c.y, Math.max(4, rxPx), Math.max(4, rzPx), 0, 0, Math.PI * 2);
+      if (lake.boundaryPoints && lake.boundaryPoints.length >= 3) {
+        lake.boundaryPoints.forEach((point, index) => {
+          const p = worldToPx(point.x, point.z);
+          if (index === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+      } else {
+        const c = worldToPx(lake.centerX, lake.centerZ);
+        const rxPx = (lake.radiusX / terrainSize) * mapSize;
+        const rzPx = (lake.radiusZ / terrainSize) * mapSize;
+        ctx.ellipse(c.x, c.y, Math.max(4, rxPx), Math.max(4, rzPx), 0, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -598,9 +607,35 @@ export function TerrainStudioModal({
     const localWaterGeometries: THREE.BufferGeometry[] = [];
     const localWaterMaterials: THREE.Material[] = [];
     for (const lake of waterSystem.lakes) {
-      const geometry = new THREE.CircleGeometry(1, 48);
-      geometry.rotateX(-Math.PI / 2);
-      geometry.scale(Math.max(1, lake.radiusX), 1, Math.max(1, lake.radiusZ));
+      let geometry: THREE.BufferGeometry;
+      if (lake.boundaryPoints && lake.boundaryPoints.length >= 3) {
+        const points = lake.boundaryPoints
+          .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.z))
+          .filter((point, index, all) => index === 0 ||
+            Math.hypot(point.x - all[index - 1]!.x, point.z - all[index - 1]!.z) > 1e-4);
+        if (points.length > 2 && Math.hypot(
+          points[0]!.x - points[points.length - 1]!.x,
+          points[0]!.z - points[points.length - 1]!.z,
+        ) < 1e-4) points.pop();
+        const contour = points.map((point) => new THREE.Vector2(point.x, point.z));
+        const triangles = contour.length >= 3 ? THREE.ShapeUtils.triangulateShape(contour, []) : [];
+        if (triangles.length > 0) {
+          geometry = new THREE.BufferGeometry();
+          geometry.setAttribute("position", new THREE.Float32BufferAttribute(
+            points.flatMap((point) => [point.x, 0, point.z]), 3,
+          ));
+          geometry.setIndex(triangles.flatMap((triangle) => triangle));
+          geometry.computeVertexNormals();
+        } else {
+          geometry = new THREE.CircleGeometry(1, 48);
+          geometry.rotateX(-Math.PI / 2);
+          geometry.scale(Math.max(1, lake.radiusX), 1, Math.max(1, lake.radiusZ));
+        }
+      } else {
+        geometry = new THREE.CircleGeometry(1, 48);
+        geometry.rotateX(-Math.PI / 2);
+        geometry.scale(Math.max(1, lake.radiusX), 1, Math.max(1, lake.radiusZ));
+      }
       const material = new THREE.MeshPhysicalMaterial({
         color: lake.shallowColor, roughness: 0.16, metalness: 0.08,
         transparent: true, opacity: lake.opacity, clearcoat: 0.85,
