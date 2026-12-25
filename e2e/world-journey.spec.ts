@@ -18,11 +18,11 @@ test.describe("WORLD Core User Journey & Performance Baseline", () => {
     });
 
     // 1. 发现页 (Discovery)
-    await page.goto("/#/");
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("body")).toContainText(/WORLD|Explore|广场|发现/i);
 
     // 2. 详情页 / 直接进入示范世界 (Detail -> Enter World)
-    await page.goto("/#/worlds/demo-creator-plaza");
+    await page.goto("/s/creator-plaza", { waitUntil: "domcontentloaded" });
     const canvas = page.locator("canvas").first();
     await expect(canvas).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(2500);
