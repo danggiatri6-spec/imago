@@ -73,4 +73,30 @@ describe("mesh scene classifier", () => {
       materials.forEach((material) => material.dispose());
     }
   });
+ 
+  it("creates a bake-only subset with world transforms and leaves source hierarchy intact", () => {
+    const root = new THREE.Group();
+    root.position.set(10, 2, -4);
+    const terrainGroup = new THREE.Group();
+    terrainGroup.position.set(3, 0, 5);
+    const ground = makeMesh("Terrain_Ground");
+    ground.position.set(1, 0, 2);
+    terrainGroup.add(ground);
+    root.add(terrainGroup);
+    root.updateMatrixWorld(true);
+
+    const [candidate] = classifyMeshScene(root);
+    const selection = createMeshSelectionRoot([candidate]);
+    selection.updateMatrixWorld(true);
+    const expected = new THREE.Vector3(0, 0, 0).applyMatrix4(ground.matrixWorld);
+    const actual = new THREE.Vector3(0, 0, 0).applyMatrix4(selection.children[0].matrixWorld);
+
+    expect(actual.distanceTo(expected)).toBeLessThan(1e-6);
+    expect(ground.parent).toBe(terrainGroup);
+    expect(selection.children).toHaveLength(1);
+    root.clear();
+    ground.geometry.dispose();
+    (ground.material as THREE.Material).dispose();
+  });
+
 });
