@@ -177,13 +177,79 @@ export async function createStoredZip(files: StoredZipFile[]): Promise<Blob> {
   return new Blob([concatBytes([...locals, centralDirectory, end])], { type: "application/zip" });
 }
 
+function writeU32BE(target: Uint8Array, offset: number, value: number): void {
+  target[offset] = (value >>> 24) & 255; target[offset + 1] = (value >>> 16) & 255;
+  target[offset + 2] = (value >>> 8) & 255; target[offset + 3] = value & 255;
+}
+function adler32(bytes: Uint8Array): number {
+  let a = 1, b = 0;
+  for (const byte of bytes) { a = (a + byte) % 65521; b = (b + a) % 65521; }
+  return ((b << 16) | a) >>> 0;
+}
+function pngChunk(type: string, data: Uint8Array): Uint8Array {
+  const name = new TextEncoder().encode(type);
+  const chunk = new Uint8Array(12 + data.length);
+  writeU32BE(chunk, 0, data.length); chunk.set(name, 4); chunk.set(data, 8);
+  const checksumInput = new Uint8Array(name.length + data.length);
+  checksumInput.set(name); checksumInput.set(data, name.length);
+  writeU32BE(chunk, 8 + data.length, crc32(checksumInput));
+  return chunk;
+}
+/** Zlib stream containing valid uncompressed DEFLATE blocks; avoids native dependencies. */
+function zlibStore(bytes: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = [new Uint8Array([0x78, 0x01])];
+  for (let offset = 0; offset < bytes.length;) {
+    const length = Math.min(65535, bytes.length - offset);
+    const final = offset + length >= bytes.length;
+    const block = new Uint8Array(5 + length);
+    block[0] = final ? 1 : 0;
+    block[1] = length & 255; block[2] = (length >>> 8) & 255;
+    const inverse = (~length) & 0xffff;
+    block[3] = inverse & 255; block[4] = (inverse >>> 8) & 255;
+    block.set(bytes.subarray(offset, offset + length), 5);
+    parts.push(block); offset += length;
+  }
+  const checksum = new Uint8Array(4);
+  writeU32BE(checksum, 0, adler32(bytes)); parts.push(checksum);
+  return concatBytes(parts);
+}
+function encodePng(width: number, height: number, colorType: 0 | 2, pixels: Uint8Array): Blob {
+  const channels = colorType === 0 ? 1 : 3;
+  if (pixels.length !== width * height * channels) throw new Error("PNG 像素数据尺寸不匹配");
+  const scanlines = new Uint8Array(height * (width * channels + 1));
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * channels + 1);
+    scanlines[row] = 0;
+    scanlines.set(pixels.subarray(y * width * channels, (y + 1) * width * channels), row + 1);
+  }
+  const ihdr = new Uint8Array(13);
+  writeU32BE(ihdr, 0, width); writeU32BE(ihdr, 4, height);
+  ihdr[8] = 8; ihdr[9] = colorType; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  return new Blob([concatBytes([signature, pngChunk("IHDR", ihdr), pngChunk("IDAT", zlibStore(scanlines)), pngChunk("IEND", new Uint8Array())])], { type: "image/png" });
+}
+export function encodeHeightmapPng(terrain: TerrainV2Data): Blob {
+  const pixels = Uint8Array.from(terrain.heights, (value) => Math.round(Math.max(0, Math.min(1, value)) * 255));
+  return encodePng(terrain.resolution, terrain.resolution, 0, pixels);
+}
+export function encodeSplatmapPng(terrain: TerrainV2Data): Blob {
+  const pixels = new Uint8Array(terrain.heights.length * 3);
+  for (let i = 0; i < terrain.heights.length; i++) {
+    const w = i * 3, total = terrain.splatWeights[w] + terrain.splatWeights[w + 1] + terrain.splatWeights[w + 2] || 1;
+    pixels[w] = Math.round(terrain.splatWeights[w] / total * 255);
+    pixels[w + 1] = Math.round(terrain.splatWeights[w + 1] / total * 255);
+    pixels[w + 2] = Math.round(terrain.splatWeights[w + 2] / total * 255);
+  }
+  return encodePng(terrain.resolution, terrain.resolution, 2, pixels);
+}
+
 export async function createScenePackV2Archive(
   terrain: TerrainV2Data,
   scene: ScenePackSceneV2,
   waterJson: string,
 ): Promise<Blob> {
-  const heightmap = await imageDataToPng(createHeightmapImageData(terrain));
-  const splatmap = await imageDataToPng(createSplatmapImageData(terrain));
+  const heightmap = encodeHeightmapPng(terrain);
+  const splatmap = encodeSplatmapPng(terrain);
   return createStoredZip([
     { path: "terrain/heightmap.png", data: heightmap },
     { path: "terrain/splatmap.png", data: splatmap },
