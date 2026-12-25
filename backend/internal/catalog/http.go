@@ -284,7 +284,7 @@ func (h *Handler) listCreators(w http.ResponseWriter, r *http.Request) {
 		SELECT DISTINCT u.id::text, COALESCE(u.display_name, '')
 		FROM imago_users u
 		JOIN imago_spaces s ON s.owner_user_id = u.id AND s.status = 'published'
-		ORDER BY u.display_name, u.id
+		ORDER BY COALESCE(u.display_name, ''), u.id::text
 		LIMIT 200`)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "CREATOR_LIST_FAILED", "could not list creators")
