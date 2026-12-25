@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { classifyMeshScene, summarizeMeshScene } from "./meshSceneClassifier";
+import { classifyMeshScene, createMeshSelectionRoot, summarizeMeshScene } from "./meshSceneClassifier";
 
 function makeMesh(name: string): THREE.Mesh {
   const geometry = new THREE.BoxGeometry(2, 1, 2);
