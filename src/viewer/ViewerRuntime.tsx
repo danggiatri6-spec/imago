@@ -225,6 +225,7 @@ import {
 import { TerrainSurface } from "./terrain/TerrainSurface";
 import {
   DEFAULT_ELEVATION_RANGES,
+  normalizeTerrainElevationRanges,
   type TerrainElevationRanges,
   type TerrainTextureLayer,
   type TerrainTexturePresetId,
@@ -2182,6 +2183,10 @@ export function ViewerRuntime({
     setTerrainLayers((prev) =>
       prev.map((layer) => (layer.index === index ? { ...layer, customUrl: null } : layer)),
     );
+  }, []);
+
+  const handleChangeElevationRanges = useCallback((next: TerrainElevationRanges) => {
+    setElevationRanges(normalizeTerrainElevationRanges(next));
   }, []);
 
   const handleUpdateLayerScale = useCallback((index: TerrainTextureLayer["index"], tileScale: number) => {
@@ -7163,7 +7168,7 @@ export function ViewerRuntime({
             onUploadLayerTexture={handleUploadLayerTexture}
             onClearLayerCustomTexture={handleClearLayerCustomTexture}
             onUpdateLayerScale={handleUpdateLayerScale}
-            onChangeElevationRanges={setElevationRanges}
+            onChangeElevationRanges={handleChangeElevationRanges}
             showParcels={showParcels}
             onToggleShowParcels={() => setShowParcels((s) => !s)}
             parcels={parcels}
