@@ -191,6 +191,28 @@ describe("Scene Pack v2 loader", () => {
     await expect(loadScenePackV2Archive(await createScenePackV2Archive(sourceTerrain, manifest, duplicateLakes)))
       .rejects.toThrow("湖泊参数无效");
 
+    const validStream = { id: "stream-1", points: [{ x: 0, z: 0 }, { x: 4, z: 4 }], widthMeters: 2, flowSpeed: 1 };
+    const duplicateStreams = JSON.stringify({ ocean, lakes: [], streams: [validStream, { ...validStream }] });
+    await expect(loadScenePackV2Archive(await createScenePackV2Archive(sourceTerrain, manifest, duplicateStreams)))
+      .rejects.toThrow("溪流参数无效");
+
+    const duplicateWaterfalls = JSON.stringify({
+      ocean, lakes: [], streams: [validStream],
+      waterfalls: [{
+        id: "fall-1", name: "Fall", sourceStreamId: "stream-1",
+        topX: 0, topY: 5, topZ: 0, bottomX: 1, bottomY: 1, bottomZ: 1,
+        widthMeters: 2, dropHeightMeters: 4, slopeDeg: 60, flowSpeed: 1,
+        mistEnabled: true, autoDetected: false,
+      }, {
+        id: "fall-1", name: "Fall copy", sourceStreamId: "stream-1",
+        topX: 4, topY: 5, topZ: 4, bottomX: 5, bottomY: 1, bottomZ: 5,
+        widthMeters: 2, dropHeightMeters: 4, slopeDeg: 60, flowSpeed: 1,
+        mistEnabled: true, autoDetected: false,
+      }],
+    });
+    await expect(loadScenePackV2Archive(await createScenePackV2Archive(sourceTerrain, manifest, duplicateWaterfalls)))
+      .rejects.toThrow("瀑布参数无效");
+
     const zeroLengthStream = JSON.stringify({
       ocean, lakes: [],
       streams: [{ id: "stream-1", points: [{ x: 1, z: 1 }, { x: 1, z: 1 }], widthMeters: 2, flowSpeed: 1 }],
