@@ -59,7 +59,7 @@ describe("sampleSceneWaterSurface", () => {
   it("ignores malformed persisted water records and non-finite query coordinates", () => {
     const malformed = {
       version: 1,
-      lakes: [null, { centerX: 0, centerZ: 0, radiusX: 3, radiusZ: 3, waterLevelY: 2 }],
+      lakes: [null, { centerX: 0, centerZ: 0, radiusX: Number.NaN, radiusZ: 3, waterLevelY: 2 }],
       streams: [null, { points: null, widthMeters: 2 }],
       waterfalls: [],
       waterfallSlopeThresholdDeg: 35,
