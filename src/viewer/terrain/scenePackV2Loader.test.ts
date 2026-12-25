@@ -42,14 +42,16 @@ describe("Scene Pack v2 loader", () => {
       255, 0, 0, 255,
       0, 128, 128, 255,
       0, 0, 0, 255,
+      0, 255, 0, 255,
     ]);
-    const weights = decodeScenePackSplatmapPixels(pixels, 3, 1, 3);
+    const weights = decodeScenePackSplatmapPixels(pixels, 2, 2, 2);
     expect(Array.from(weights.slice(0, 3))).toEqual([1, 0, 0]);
     expect(weights[3]).toBe(0);
     expect(weights[4]).toBeCloseTo(0.5, 6);
     expect(weights[5]).toBeCloseTo(0.5, 6);
     expect(Array.from(weights.slice(6, 9))).toEqual([0, 1, 0]);
-    expect(() => decodeScenePackSplatmapPixels(pixels, 2, 1, 2)).toThrow("尺寸不匹配");
+    expect(Array.from(weights.slice(9, 12))).toEqual([0, 1, 0]);
+    expect(() => decodeScenePackSplatmapPixels(pixels, 1, 2, 2)).toThrow("尺寸不匹配");
   });
 
   it("round-trips Float32 height samples without 8-bit quantization loss", async () => {
