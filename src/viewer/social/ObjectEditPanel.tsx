@@ -281,8 +281,6 @@ export function ObjectEditPanel({
   const selectFaceMode = Boolean(item?.selectFaceMode);
   const stretchBothSides = Boolean(item?.stretchBothSides);
   const stretchTextures = item?.stretchTextures ?? true;
-  const isPhysical = Boolean(item?.isPhysical);
-  const isTemporary = Boolean(item?.isTemporary);
   const baseMatLayers: ObjectMaterialLayers = item?.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
   const selectedFaceLayer = selectFaceMode && item?.selectedFaceIndex !== undefined
     ? item.selectedFaceMaterials?.[item.selectedFaceIndex]
@@ -1115,14 +1113,6 @@ export function ObjectEditPanel({
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item?.locked)} disabled={!item} onChange={(e) => onUpdate({ locked: e.target.checked })} />
                 <span>{t("已鎖住")}</span>
-              </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={isPhysical} disabled={!item} onChange={(e) => onUpdate({ isPhysical: e.target.checked })} />
-                <span>{t("物理性")}</span>
-              </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={isTemporary} disabled={!item} onChange={(e) => onUpdate({ isTemporary: e.target.checked })} />
-                <span>{t("暫時性")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item && item.walkable === false)} disabled={!item} onChange={(e) => onUpdate({ walkable: !e.target.checked })} />
