@@ -220,7 +220,7 @@ export function carveLakeBasin(
       falloff = 1 - smoothstep(0.55, 1, d);
     }
     const i = z * terrain.resolution + x;
-    const lowered = target === null ? terrain.heights[i] - depth * falloff : Math.min(terrain.heights[i], target - depth * 0.35 * falloff);
+    const lowered = target === null ? terrain.heights[i] - depth * falloff : Math.min(terrain.heights[i], target - depth * falloff);
     terrain.heights[i] = clamp(lowered, 0, 1);
   }
   terrain.splatWeights = calculateWeights(terrain.heights, terrain.resolution, target ?? 0.34);
