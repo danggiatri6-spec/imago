@@ -1652,6 +1652,43 @@ export function ViewerRuntime({
   capturePanelOpenRef.current = capturePanelOpen;
   const [landCanvasTouching, setLandCanvasTouching] = useState(false);
   const [multiWater, setMultiWater] = useState<MultiWaterConfig>(DEFAULT_MULTI_WATER_CONFIG);
+  const [sceneWaterSystem, setSceneWaterSystem] = useState<SceneWaterSystemState>(() => loadSceneWaterSystem(worldId));
+  useEffect(() => {
+    setSceneWaterSystem(loadSceneWaterSystem(worldId));
+    const handleWaterSystemSave = (event: Event) => {
+      const detail = (event as CustomEvent<{ simId?: string; state?: SceneWaterSystemState }>).detail;
+      if (detail?.simId === worldId && detail.state) setSceneWaterSystem(detail.state);
+    };
+    window.addEventListener(WATER_SYSTEM_SAVE_EVENT, handleWaterSystemSave);
+    return () => window.removeEventListener(WATER_SYSTEM_SAVE_EVENT, handleWaterSystemSave);
+  }, [worldId]);
+
+  const extractedLakeSpecs = useMemo<LocalLakeBodySpec[]>(() => sceneWaterSystem.lakes
+    .filter((lake) => Number.isFinite(lake.centerX) && Number.isFinite(lake.centerZ) &&
+      Number.isFinite(lake.radiusX) && lake.radiusX > 0 && Number.isFinite(lake.radiusZ) &&
+      lake.radiusZ > 0 && Number.isFinite(lake.waterLevelY))
+    .map((lake) => ({
+      ...lake,
+      enabled: true,
+      levelY: lake.waterLevelY,
+    })), [sceneWaterSystem.lakes]);
+
+  const extractedRiverSpecs = useMemo(() => sceneWaterSystem.streams
+    .filter((stream) => Array.isArray(stream.points) && stream.points.length >= 2 &&
+      Number.isFinite(stream.widthMeters) && stream.widthMeters > 0)
+    .map((stream) => {
+      const sourcePoints = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
+      const points: RiverSplinePoint[] = sourcePoints.map((point) => ({
+        x: point.x,
+        y: point.y,
+        z: point.z,
+        widthMeters: stream.widthMeters,
+        flowSpeedMps: stream.flowSpeed,
+      }));
+      const surfaceY = points.reduce((sum, point) => sum + (point.y ?? 0), 0) / points.length;
+      return { stream, points, surfaceY };
+    }), [sceneWaterSystem.streams]);
+
   const [isSculpting, setIsSculpting] = useState(false);
   const [terraformTool, setTerraformTool] = useState<TerraformTool>("raise");
   const [brushRadius, setBrushRadius] = useState(6.0);
