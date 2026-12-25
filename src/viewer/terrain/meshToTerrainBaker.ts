@@ -26,7 +26,7 @@ function barycentricXZ(
 }
 
 /** CPU-side top-surface rasterization. No source mesh bytes are uploaded. */
-export function bakeObjectToTerrain(root: THREE.Object3D, resolution: 256 | 512): MeshBakeResult {
+export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 512): MeshBakeResult {
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
   if (bounds.isEmpty()) throw new Error("模型没有可烘焙的网格");
@@ -80,6 +80,141 @@ export function bakeObjectToTerrain(root: THREE.Object3D, resolution: 256 | 512)
     sizeMeters,
     warning: "高度图为 2.5D；洞穴或悬空结构建议保留为独立叠加 GLB。",
   };
+}
+
+/**
+ * GPU top-down height bake. The orthographic render target stores normalized
+ * world-space Y in RGB and coverage in alpha. Empty pixels remain zero.
+ */
+function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: 256 | 512): MeshBakeResult {
+  if (typeof document === "undefined") throw new Error("WebGL terrain bake requires a browser document");
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  if (bounds.isEmpty()) throw new Error("模型没有可烘焙的网格");
+  const sizeX = bounds.max.x - bounds.min.x, sizeZ = bounds.max.z - bounds.min.z;
+  const sizeMeters = Math.max(sizeX, sizeZ);
+  const minY = bounds.min.y, maxY = bounds.max.y;
+  const heightRange = maxY - minY;
+  if (!(sizeMeters > 0) || !(heightRange > 0)) throw new Error("模型包围盒尺寸无效");
+
+  const scene = new THREE.Scene();
+  scene.add(root);
+  const camera = new THREE.OrthographicCamera(
+    -sizeMeters / 2, sizeMeters / 2, sizeMeters / 2, -sizeMeters / 2,
+    0.1, heightRange + 30,
+  );
+  camera.up.set(0, 0, -1);
+  camera.position.set(
+    (bounds.min.x + bounds.max.x) * 0.5,
+    maxY + 10,
+    (bounds.min.z + bounds.max.z) * 0.5,
+  );
+  camera.lookAt(
+    (bounds.min.x + bounds.max.x) * 0.5,
+    (minY + maxY) * 0.5,
+    (bounds.min.z + bounds.max.z) * 0.5,
+  );
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+
+  const heightMaterial = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    depthTest: true,
+    depthWrite: true,
+    uniforms: {
+      uMinY: { value: minY },
+      uHeightRange: { value: heightRange },
+    },
+    vertexShader: `
+      varying float vWorldY;
+      void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldY = worldPosition.y;
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform float uMinY;
+      uniform float uHeightRange;
+      varying float vWorldY;
+      void main() {
+        float normalizedHeight = clamp((vWorldY - uMinY) / uHeightRange, 0.0, 1.0);
+        gl_FragColor = vec4(normalizedHeight, normalizedHeight, normalizedHeight, 1.0);
+      }
+    `,
+  });
+  const renderer = new THREE.WebGLRenderer({
+    canvas: document.createElement("canvas"),
+    antialias: false,
+    alpha: true,
+    preserveDrawingBuffer: false,
+  });
+  const target = new THREE.WebGLRenderTarget(resolution, resolution, {
+    format: THREE.RGBAFormat,
+    type: THREE.UnsignedByteType,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: true,
+    stencilBuffer: false,
+  });
+  try {
+    renderer.setPixelRatio(1);
+    renderer.setSize(resolution, resolution, false);
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setClearColor(0x000000, 0);
+    scene.overrideMaterial = heightMaterial;
+    renderer.setRenderTarget(target);
+    renderer.clear(true, true, true);
+    renderer.render(scene, camera);
+
+    const pixels = new Uint8Array(resolution * resolution * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, resolution, resolution, pixels);
+    const heights = new Float32Array(resolution * resolution);
+    let coveredPixels = 0;
+    for (let z = 0; z < resolution; z++) {
+      // readRenderTargetPixels starts at the bottom row; heightfield z=0 is minZ.
+      const sourceRow = resolution - 1 - z;
+      for (let x = 0; x < resolution; x++) {
+        const source = (sourceRow * resolution + x) * 4;
+        const targetIndex = z * resolution + x;
+        if (pixels[source + 3] > 0) {
+          heights[targetIndex] = pixels[source] / 255;
+          coveredPixels++;
+        }
+      }
+    }
+    if (coveredPixels === 0) throw new Error("模型未覆盖任何地形像素");
+
+    const terrain: TerrainV2Data = {
+      resolution, sizeMeters, seed: 0, preset: "coral-island", heights,
+      splatWeights: new Float32Array(resolution * resolution * 3),
+    };
+    rebuildTerrainSplatWeights(terrain, 0.02);
+    return {
+      terrain,
+      heightRangeMeters: [minY, maxY],
+      sizeMeters,
+      warning: "高度图为 2.5D；洞穴或悬空结构建议保留为独立叠加 GLB。",
+    };
+  } finally {
+    renderer.setRenderTarget(null);
+    target.dispose();
+    heightMaterial.dispose();
+    renderer.dispose();
+  }
+}
+
+/** Prefer GPU orthographic baking; keep deterministic CPU rasterization as a WebGL fallback. */
+export async function bakeObjectToTerrain(root: THREE.Object3D, resolution: 256 | 512): Promise<MeshBakeResult> {
+  try {
+    return bakeObjectToTerrainGpu(root, resolution);
+  } catch {
+    const fallback = bakeObjectToTerrainCpu(root, resolution);
+    return {
+      ...fallback,
+      warning: `${fallback.warning}（当前设备 WebGL 烘焙不可用，已使用 CPU 顶面栅格回退。）`,
+    };
+  }
 }
 
 export async function parseMeshFile(file: File): Promise<THREE.Object3D> {
