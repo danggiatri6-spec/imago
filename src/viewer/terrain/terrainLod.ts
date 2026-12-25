@@ -54,6 +54,18 @@ export function createTerrainChunks(terrainSize: number, chunkSize = 32): Terrai
   return chunks;
 }
 
+/** Returns only chunks whose XZ bounds intersect a circular sculpt brush. */
+export function getTerrainChunksIntersectingBrush(chunks: TerrainChunkBounds[], centerX: number, centerZ: number, radius: number): string[] {
+  if (![centerX, centerZ, radius].every(Number.isFinite) || radius < 0) throw new Error("Brush bounds must be finite and radius non-negative");
+  const radiusSquared = radius * radius;
+  return chunks.filter((chunk) => {
+    const nearestX = Math.max(chunk.minX, Math.min(centerX, chunk.maxX));
+    const nearestZ = Math.max(chunk.minZ, Math.min(centerZ, chunk.maxZ));
+    const dx = centerX - nearestX;
+    const dz = centerZ - nearestZ;
+    return dx * dx + dz * dz <= radiusSquared;
+  }).map((chunk) => chunk.id);
+}
 /** Chooses a power-of-two grid density from camera distance, bounded by source sample density. */
 export function getTerrainChunkSegments(
   distanceMeters: number,
