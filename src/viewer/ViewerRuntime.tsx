@@ -1667,7 +1667,7 @@ export function ViewerRuntime({
     }
     saveTerrainPbrLayers(worldId, terrainLayers);
   }, [worldId, terrainLayers]);
-  const layerBlobUrlsRef = useRef<Array<string | null>>([null, null, null, null]);
+  const layerBlobUrlsRef = useRef<Array<string | null>>(Array(8).fill(null));
   const importedGlbAssetsRef = useRef<ImportedGlbAsset[]>([]);
   importedGlbAssetsRef.current = importedGlbAssets;
   useEffect(() => {
@@ -2140,7 +2140,7 @@ export function ViewerRuntime({
   );
 
   const handleUpdateLayerPreset = useCallback(
-    (index: 0 | 1 | 2 | 3, preset: TerrainTexturePresetId) => {
+    (index: TerrainTextureLayer["index"], preset: TerrainTexturePresetId) => {
       if (layerBlobUrlsRef.current[index]) {
         URL.revokeObjectURL(layerBlobUrlsRef.current[index]!);
         layerBlobUrlsRef.current[index] = null;
@@ -2154,7 +2154,7 @@ export function ViewerRuntime({
     [],
   );
 
-  const handleUploadLayerTexture = useCallback((index: 0 | 1 | 2 | 3, file: File) => {
+  const handleUploadLayerTexture = useCallback((index: TerrainTextureLayer["index"], file: File) => {
     if (layerBlobUrlsRef.current[index]) {
       URL.revokeObjectURL(layerBlobUrlsRef.current[index]!);
       layerBlobUrlsRef.current[index] = null;
@@ -2174,7 +2174,7 @@ export function ViewerRuntime({
     reader.readAsDataURL(file);
   }, []);
 
-  const handleClearLayerCustomTexture = useCallback((index: 0 | 1 | 2 | 3) => {
+  const handleClearLayerCustomTexture = useCallback((index: TerrainTextureLayer["index"]) => {
     if (layerBlobUrlsRef.current[index]) {
       URL.revokeObjectURL(layerBlobUrlsRef.current[index]!);
       layerBlobUrlsRef.current[index] = null;
@@ -2184,7 +2184,7 @@ export function ViewerRuntime({
     );
   }, []);
 
-  const handleUpdateLayerScale = useCallback((index: 0 | 1 | 2 | 3, tileScale: number) => {
+  const handleUpdateLayerScale = useCallback((index: TerrainTextureLayer["index"], tileScale: number) => {
     setTerrainLayers((prev) =>
       prev.map((layer) => (layer.index === index ? { ...layer, tileScale } : layer)),
     );
