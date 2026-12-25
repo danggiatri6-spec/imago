@@ -44,7 +44,14 @@ export const ANNA_OCEAN_SIZE = 960;
 export const SANDBOX_TERRAIN_SIZE = 1024;
 export const SANDBOX_OCEAN_SIZE = 1600;
 export const TERRAIN_RESOLUTION = 97; // 96x96 quads = 1m per vertex
-export const SL_PARCEL_GRID_STEP = 4; // Second Life standard 4m x 4m parcel subdivision grid
+export const SL_PARCEL_GRID_STEP = 4;
+
+/** Caps the live terrain mesh vertex grid while retaining the original high-resolution heightfield for sampling and editing. */
+export function getTerrainRenderResolution(sourceResolution: number, maximumResolution = 513): number {
+  if (!Number.isInteger(sourceResolution) || sourceResolution < 2) throw new Error("Terrain source resolution must be an integer >= 2");
+  if (!Number.isInteger(maximumResolution) || maximumResolution < 2) throw new Error("Terrain render limit must be an integer >= 2");
+  return Math.min(sourceResolution, maximumResolution);
+} // Second Life standard 4m x 4m parcel subdivision grid
 
 function hash2D(ix: number, iz: number, seed: number): number {
   let n = ix * 374761393 + iz * 668265263 + seed * 1442695041;
