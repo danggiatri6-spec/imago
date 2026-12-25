@@ -126,6 +126,17 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
       indices.add(layer.index);
     }
   }
+  if (input.terrain.materialLayers !== undefined) {
+    const assetPaths = new Set((input.assets ?? []).map((asset) => asset.path));
+    for (const layer of input.terrain.materialLayers) {
+      for (const key of ["albedo", "normal", "roughness", "ao", "metallic"] as const) {
+        const path = layer[key];
+        if (path !== undefined && (!path.startsWith("assets/") || !assetPaths.has(path))) {
+          throw new Error("Scene Pack PBR 材质贴图引用不存在或路径无效");
+        }
+      }
+    }
+  }
   if (!Number.isFinite(input.environment.timeOfDay) || input.environment.timeOfDay < 0 || input.environment.timeOfDay > 24) {
     throw new Error("timeOfDay 必须在 0 到 24 之间");
   }
