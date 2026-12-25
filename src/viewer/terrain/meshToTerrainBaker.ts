@@ -92,8 +92,10 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number,
   const sizeMeters = Math.max(sizeX, sizeZ);
   const centerX = (footprint.minX + footprint.maxX) * 0.5;
   const centerZ = (footprint.minZ + footprint.maxZ) * 0.5;
-  const minY = bounds.min.y, maxY = bounds.max.y;
-  if (!(sizeMeters > 0) || !(maxY > minY)) throw new Error("模型包围盒尺寸无效");
+  if (!(sizeMeters > 0)) throw new Error("模型包围盒尺寸无效");
+  // Keep real world heights until coverage is known. A local bake must not
+  // inherit distant peaks from the rest of the source model's bounding box.
+  const rawHeights = new Float32Array(resolution * resolution);
   const heights = new Float32Array(resolution * resolution);
   const covered = new Uint8Array(resolution * resolution);
   const positions = new THREE.Vector3();
@@ -119,17 +121,33 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number,
       for (let z = minZ; z <= maxZ; z++) for (let x = minX; x <= maxX; x++) {
         const wx = centerX - sizeMeters * 0.5 + (x / (resolution - 1)) * sizeMeters;
         const wz = centerZ - sizeMeters * 0.5 + (z / (resolution - 1)) * sizeMeters;
+        // A rectangular selection is stored in the terrain system's square
+        // heightfield; do not accidentally bake geometry in its padded margins.
+        if (wx < footprint.minX || wx > footprint.maxX || wz < footprint.minZ || wz > footprint.maxZ) continue;
         const weights = barycentricXZ(wx, wz, a.x, a.z, b.x, b.z, c.x, c.z);
         if (!weights) continue;
         const y = weights[0] * a.y + weights[1] * b.y + weights[2] * c.y;
         const i = z * resolution + x;
-        if (!covered[i] || y > minY + heights[i] * (maxY - minY)) {
-          heights[i] = (y - minY) / (maxY - minY);
+        if (!covered[i] || y > rawHeights[i]) {
+          rawHeights[i] = y;
           covered[i] = 1;
         }
       }
     }
   });
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < rawHeights.length; i++) {
+    if (!covered[i]) continue;
+    minY = Math.min(minY, rawHeights[i]);
+    maxY = Math.max(maxY, rawHeights[i]);
+  }
+  if (!Number.isFinite(minY) || !Number.isFinite(maxY) || !(maxY > minY))
+    throw new Error("所选区域没有有效的地形高度变化");
+  const heightRange = maxY - minY;
+  for (let i = 0; i < rawHeights.length; i++) {
+    if (covered[i]) heights[i] = (rawHeights[i] - minY) / heightRange;
+  }
   fillUncoveredHeights(heights, covered, resolution);
   const terrain: TerrainV2Data = {
     resolution, sizeMeters, seed: 0, preset: "coral-island", heights,
@@ -349,6 +367,10 @@ export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution
 
 /** Prefer GPU orthographic baking; keep deterministic CPU rasterization as a WebGL fallback. */
 export async function bakeObjectToTerrain(root: THREE.Object3D, resolution: number, region?: MeshTerrainBakeRegion): Promise<MeshBakeResult> {
+  // The GPU path currently normalizes against the full mesh bounds. Use the
+  // region-aware CPU rasterizer for local conversions so distant geometry
+  // cannot reduce local height precision or leak into a rectangular selection.
+  if (region) return bakeObjectToTerrainCpu(root, resolution, region);
   try {
     return bakeObjectToTerrainGpu(root, resolution, region);
   } catch {
