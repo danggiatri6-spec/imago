@@ -1628,6 +1628,7 @@ export function TerrainStudioModal({
     setSourceSceneAsset(null);
     setSourceSceneObjects([]);
     setTerrainAlbedoAsset(null);
+    setWaterSystem(loadSceneWaterSystem(simId));
     setMeshImportCandidates([]);
     setMeshCandidateActions({});
     setMeshImportFileName(null);
