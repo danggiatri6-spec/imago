@@ -111,6 +111,14 @@ export function extractWaterFromMesh(
     max = Math.max(max, projection);
   }
   const axisLength = Math.max(0.001, max - min);
+  let streamMin = Number.POSITIVE_INFINITY, streamMax = Number.NEGATIVE_INFINITY;
+  for (const x of [bounds.min.x, bounds.max.x]) {
+    for (const z of [bounds.min.z, bounds.max.z]) {
+      const projection = (x - meanX) * axisX + (z - meanZ) * axisZ;
+      streamMin = Math.min(streamMin, projection);
+      streamMax = Math.max(streamMax, projection);
+    }
+  }
   const estimatedWidth = Math.max(0.5, horizontalArea / axisLength);
   const binCount = Math.max(2, Math.min(16, Math.ceil(axisLength / Math.max(estimatedWidth * 1.5, 4))));
   const bins = Array.from({ length: binCount }, () => ({
@@ -157,8 +165,8 @@ export function extractWaterFromMesh(
   const streamPoints = isCurved
     ? distinctCenterline
     : [
-        { x: meanX + axisX * min, y: levelY, z: meanZ + axisZ * min },
-        { x: meanX + axisX * max, y: levelY, z: meanZ + axisZ * max },
+        { x: meanX + axisX * streamMin, y: levelY, z: meanZ + axisZ * streamMin },
+        { x: meanX + axisX * streamMax, y: levelY, z: meanZ + axisZ * streamMax },
       ];
   const confidence = aspect >= 4 && horizontalRatio > 0.97 ? "high" : "medium";
   const reason = isCurved
