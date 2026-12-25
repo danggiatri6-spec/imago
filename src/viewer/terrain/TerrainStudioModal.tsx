@@ -1427,7 +1427,7 @@ export function TerrainStudioModal({
         bakedSizeMetersUsed = bakeSizeMeters;
         const baked = await bakeObjectToTerrain(bakeRoot, bakeResolution, bakeRegion);
         try {
-          bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, bakeResolution);
+          bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, bakeResolution, bakeRegion);
         } catch (textureError) {
           console.warn("Terrain albedo bake skipped:", textureError);
         }
