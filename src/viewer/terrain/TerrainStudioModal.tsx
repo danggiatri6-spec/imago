@@ -658,7 +658,7 @@ export function TerrainStudioModal({
 
     const flowMaterials: THREE.ShaderMaterial[] = [];
     for (const stream of waterSystem.streams) {
-      if (stream.points.length < 3) continue;
+      if (stream.points.length < 2) continue;
       const curve = new THREE.CatmullRomCurve3(stream.points.map((point) =>
         new THREE.Vector3(point.x, point.y + 0.06, point.z),
       ));
