@@ -194,12 +194,13 @@ export function WaterM6InteractionLayer({
       if (local !== null && local !== undefined && Number.isFinite(local)) return local;
       return waterEnabled ? sampleY(x, z) : null;
     };
+    const sampleBuoyantY = (x: number, z: number) => sampleSurfaceY(x, z) ?? sampleY(x, z);
 
     if (waterEnabled) {
       boatStateRef.current = stepBuoyantBody(
         boatStateRef.current,
         dt,
-        sampleY,
+        sampleBuoyantY,
         DEFAULT_BOAT_BUOYANCY,
       );
       if (boatGroupRef.current) {
@@ -208,7 +209,7 @@ export function WaterM6InteractionLayer({
         boatGroupRef.current.rotation.set(b.pitch, b.yaw, b.roll);
       }
 
-      ringStateRef.current = stepBuoyantBody(ringStateRef.current, dt, sampleY, {
+      ringStateRef.current = stepBuoyantBody(ringStateRef.current, dt, sampleBuoyantY, {
         halfLength: 0.55,
         halfWidth: 0.55,
         draftOffset: 0.06,
