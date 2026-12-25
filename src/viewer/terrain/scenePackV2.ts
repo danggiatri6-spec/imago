@@ -109,6 +109,8 @@ export interface ScenePackSceneV2 {
   version: 2;
   terrain: {
     sizeMeters: number;
+    /** World-space X/Z center; absent in legacy v2 packs (defaults to 0,0). */
+    centerMeters?: { x: number; z: number };
     heightRangeMeters: [number, number];
     heightmap: string;
     splatmap: string;
@@ -253,7 +255,9 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (!Number.isInteger(input.terrain.resolution) || input.terrain.resolution < 256 || input.terrain.resolution > 2048) {
     throw new Error("地形分辨率必须为 256 或 512");
   }
-  if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0]) {
+  if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0] ||
+      (input.terrain.centerMeters !== undefined &&
+        (!Number.isFinite(input.terrain.centerMeters.x) || !Number.isFinite(input.terrain.centerMeters.z)))) {
     throw new Error("地形尺寸或高度范围无效");
   }
   if (input.terrain.elevationRanges !== undefined) {
@@ -310,6 +314,7 @@ export function createSceneManifestV2(
     version: 2,
     terrain: {
       sizeMeters: terrain.sizeMeters,
+      ...(terrain.centerMeters ? { centerMeters: { ...terrain.centerMeters } } : {}),
       heightRangeMeters,
       heightmap: "terrain/heightmap.png",
       splatmap: "terrain/splatmap.png",
@@ -501,7 +506,8 @@ export async function createScenePackV2Archive(
     throw new Error("Scene Pack 地形采样数据与分辨率不匹配");
   }
   if (scene.version !== 2 || scene.terrain.resolution !== terrain.resolution ||
-      Math.abs(scene.terrain.sizeMeters - terrain.sizeMeters) > 0.001) {
+      Math.abs(scene.terrain.sizeMeters - terrain.sizeMeters) > 0.001 ||
+      JSON.stringify(scene.terrain.centerMeters ?? { x: 0, z: 0 }) !== JSON.stringify(terrain.centerMeters ?? { x: 0, z: 0 })) {
     throw new Error("Scene Pack 清单与地形分辨率或尺寸不一致");
   }
   for (let i = 0; i < terrain.heights.length; i++) {
