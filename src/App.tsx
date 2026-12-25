@@ -1196,6 +1196,8 @@ export default function App() {
               <ViewerRuntime
                 worldId={selectedSpace.id}
                 title={selectedSpace.title}
+                description={worldDetail?.description ?? selectedSpace.description ?? ""}
+                visibility={worldDetail?.visibility ?? selectedSpace.visibility ?? "private"}
                 isDemo={activeIsDemo}
                 manifest={activeManifest}
                 budget={worldDetail?.performanceBudget}
@@ -1531,6 +1533,8 @@ export default function App() {
               key={selectedSpace.id}
               worldId={selectedSpace.id}
               title={selectedSpace.title}
+              description={worldDetail?.description ?? selectedSpace.description ?? ""}
+              visibility={worldDetail?.visibility ?? selectedSpace.visibility ?? "private"}
               isDemo={activeIsDemo}
               manifest={activeManifest}
               budget={worldDetail?.performanceBudget}
