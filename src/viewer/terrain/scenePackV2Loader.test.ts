@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2, type ScenePackWaterV2 } from "./scenePackV2";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { applySceneObjectActions, loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
+import { applySceneObjectActions, decodeScenePackSplatmapPixels, loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
 
 const environment = { skySource: "sl-native" as const, weather: "clear" as const, timeOfDay: 12, fogDensity: 0.01 };
 const water = serializeWaterV2({
@@ -35,6 +35,21 @@ describe("Scene Pack v2 loader", () => {
     expect(loaded.files.has("terrain/heightmap.png")).toBe(true);
     expect(loaded.files.has("terrain/heightmap.f32")).toBe(true);
     expect(loaded.files.has("terrain/splatmap.png")).toBe(true);
+  });
+
+  it("decodes RGB splatmap pixels into normalized beach, grass and rock weights", () => {
+    const pixels = new Uint8ClampedArray([
+      255, 0, 0, 255,
+      0, 128, 128, 255,
+      0, 0, 0, 255,
+    ]);
+    const weights = decodeScenePackSplatmapPixels(pixels, 3, 1, 3);
+    expect(Array.from(weights.slice(0, 3))).toEqual([1, 0, 0]);
+    expect(weights[3]).toBe(0);
+    expect(weights[4]).toBeCloseTo(0.5, 6);
+    expect(weights[5]).toBeCloseTo(0.5, 6);
+    expect(Array.from(weights.slice(6, 9))).toEqual([0, 1, 0]);
+    expect(() => decodeScenePackSplatmapPixels(pixels, 2, 1, 2)).toThrow("尺寸不匹配");
   });
 
   it("round-trips Float32 height samples without 8-bit quantization loss", async () => {
