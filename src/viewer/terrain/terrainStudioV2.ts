@@ -182,9 +182,11 @@ export function carveLakeBasin(
     ? null
     : clamp((options.elevationMeters - (terrain.minHeightMeters ?? 0)) / Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters), 0, 1);
   const half = terrain.sizeMeters / 2;
+  const centerX = terrain.centerMeters?.x ?? 0;
+  const centerZ = terrain.centerMeters?.z ?? 0;
   for (let z = 0; z < terrain.resolution; z++) for (let x = 0; x < terrain.resolution; x++) {
-    const wx = (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
-    const wz = (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wx = centerX + (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wz = centerZ + (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
     const d = Math.hypot(wx - options.center.x, wz - options.center.z) / radius;
     if (d >= 1) continue;
     const falloff = 1 - smoothstep(0.55, 1, d);
@@ -206,12 +208,14 @@ function distanceToSegment(px: number, pz: number, a: TerrainPoint, b: TerrainPo
 export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveOptions): void {
   if (options.points.length < 3 || options.points.length > 8) throw new Error("溪流路径必须包含 3 到 8 个点");
   const half = terrain.sizeMeters / 2;
+  const centerX = terrain.centerMeters?.x ?? 0;
+  const centerZ = terrain.centerMeters?.z ?? 0;
   const halfWidth = Math.max(0.5, options.widthMeters) / 2;
   const depth = Math.max(0, options.depthMeters ?? 1.2) / Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters);
   const bank = Math.max(halfWidth, options.bankMeters ?? halfWidth * 1.8);
   for (let z = 0; z < terrain.resolution; z++) for (let x = 0; x < terrain.resolution; x++) {
-    const wx = (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
-    const wz = (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wx = centerX + (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wz = centerZ + (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
     let nearest = Number.POSITIVE_INFINITY;
     for (let p = 0; p < options.points.length - 1; p++) {
       nearest = Math.min(nearest, distanceToSegment(wx, wz, options.points[p], options.points[p + 1]).distance);
