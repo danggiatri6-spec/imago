@@ -414,13 +414,13 @@ export function LandEditorPanel({
             <p className="avatar-panel-label">{t("高度渐变融合阈值 (Elevation Ranges)")}</p>
             <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
               <span>层 1 → 层 2 高度</span>
-              <span>{elevationRanges.level1To2.toFixed(2)}m</span>
+              <input type="number" min={-1.5} max={3.5} step={0.01} value={elevationRanges.level1To2} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, level1To2: Number(e.target.value) })} aria-label="层1到层2高度阈值（米）" style={{ width: 76, fontSize: 11 }} />
             </label>
             <input
               type="range"
               min={-1.5}
               max={3.5}
-              step={0.05}
+              step={0.01}
               value={elevationRanges.level1To2}
               onChange={(e) =>
                 onChangeElevationRanges({ ...elevationRanges, level1To2: Number(e.target.value) })
@@ -430,13 +430,13 @@ export function LandEditorPanel({
 
             <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: 4 }}>
               <span>层 2 → 层 3 高度</span>
-              <span>{elevationRanges.level2To3.toFixed(2)}m</span>
+              <input type="number" min={0.5} max={6.5} step={0.01} value={elevationRanges.level2To3} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, level2To3: Number(e.target.value) })} aria-label="层2到层3高度阈值（米）" style={{ width: 76, fontSize: 11 }} />
             </label>
             <input
               type="range"
               min={0.5}
               max={6.5}
-              step={0.05}
+              step={0.01}
               value={elevationRanges.level2To3}
               onChange={(e) =>
                 onChangeElevationRanges({ ...elevationRanges, level2To3: Number(e.target.value) })
@@ -446,13 +446,13 @@ export function LandEditorPanel({
 
             <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: 4 }}>
               <span>层 3 → 层 4 高度</span>
-              <span>{elevationRanges.level3To4.toFixed(2)}m</span>
+              <input type="number" min={2.0} max={10.0} step={0.01} value={elevationRanges.level3To4} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, level3To4: Number(e.target.value) })} aria-label="层3到层4高度阈值（米）" style={{ width: 76, fontSize: 11 }} />
             </label>
             <input
               type="range"
               min={2.0}
               max={10.0}
-              step={0.05}
+              step={0.01}
               value={elevationRanges.level3To4}
               onChange={(e) =>
                 onChangeElevationRanges({ ...elevationRanges, level3To4: Number(e.target.value) })
@@ -462,13 +462,13 @@ export function LandEditorPanel({
 
             <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: 4 }}>
               <span>{t("层间渐变融合宽度 (Blend)")}</span>
-              <span>{elevationRanges.blendWidth.toFixed(2)}m</span>
+              <input type="number" min={0.01} max={3.0} step={0.01} value={elevationRanges.blendWidth} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, blendWidth: Number(e.target.value) })} aria-label="层间渐变融合宽度（米）" style={{ width: 76, fontSize: 11 }} />
             </label>
             <input
               type="range"
               min={0.1}
               max={3.0}
-              step={0.05}
+              step={0.01}
               value={elevationRanges.blendWidth}
               onChange={(e) =>
                 onChangeElevationRanges({ ...elevationRanges, blendWidth: Number(e.target.value) })
