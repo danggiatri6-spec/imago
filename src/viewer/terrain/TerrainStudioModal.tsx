@@ -963,7 +963,7 @@ export function TerrainStudioModal({
         const centerZ = (bounds.min.z + bounds.max.z) * 0.5;
         const sourceSize = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
         const fitScale = sourceSize > 0 ? terrainSize / sourceSize : 1;
-        parsedRoot.scale.setScalar(fitScale);
+        parsedRoot.scale.set(fitScale, 1, fitScale);
         parsedRoot.position.set(-centerX * fitScale, 0, -centerZ * fitScale);
         parsedRoot.updateMatrixWorld(true);
       }
