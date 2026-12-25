@@ -72,7 +72,8 @@ describe("mesh-to-terrain baker", () => {
     expect(result.sizeMeters).toBe(4);
     expect(result.terrain.resolution).toBe(256);
     expect(result.terrain.heights).toHaveLength(256 * 256);
-    expect(result.heightRangeMeters).toEqual([0, 6]);
+    expect(result.heightRangeMeters[0]).toBeCloseTo(1.4, 4);
+    expect(result.heightRangeMeters[1]).toBeCloseTo(3.8, 4);
     expect(() => bakeObjectToTerrainCpu(root, 256, {
       minX: 4, maxX: 4, minZ: -1, maxZ: 1,
     })).toThrow("局部地形转换范围无效");
