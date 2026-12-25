@@ -15,6 +15,7 @@ export interface MiniMapFloaterProps {
   waterLevelY: number;
   avatarPos: { x: number; y: number; z: number };
   placedObjects: PlacedWorldObject[];
+  remotePeers?: Array<{ userId: string; x: number; z: number }>;
   sampleGroundHeight: (x: number, z: number) => number;
   onTeleportTo: (x: number, z: number) => void;
   onOpenWorldMap: () => void;
@@ -30,6 +31,7 @@ export function MiniMapFloater({
   waterLevelY,
   avatarPos,
   placedObjects,
+  remotePeers = [],
   sampleGroundHeight,
   onTeleportTo,
   onOpenWorldMap,
@@ -96,6 +98,19 @@ export function MiniMapFloater({
       ctx.fill();
     }
 
+    // Remote visitors (green dots, no name labels)
+    for (const peer of remotePeers) {
+      const { px, py } = worldCoordsToMapPixel(peer.x, peer.z, transform);
+      if (px < -4 || px > MINIMAP_PX + 4 || py < -4 || py > MINIMAP_PX + 4) continue;
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
     // Avatar marker at center
     const centerPx = MINIMAP_PX * 0.5;
     ctx.fillStyle = "#22c55e";
@@ -110,7 +125,7 @@ export function MiniMapFloater({
     ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
     ctx.font = "bold 10px system-ui, sans-serif";
     ctx.fillText("N", MINIMAP_PX / 2 - 4, 12);
-  }, [open, placedObjects, sampleGroundHeight, transform, waterLevelY, worldSpan]);
+  }, [open, placedObjects, remotePeers, sampleGroundHeight, transform, waterLevelY, worldSpan]);
 
   if (!open) return null;
 

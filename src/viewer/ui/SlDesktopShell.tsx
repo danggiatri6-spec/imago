@@ -389,9 +389,9 @@ export function SlDesktopShell({
   const rigInfo = AVATAR_RIG_CAPABILITIES[activeRig];
   const fpsColor = fps >= 45 ? "#9ecbff" : fps >= 25 ? "#e2e8f0" : "#fca5a5";
   const topStackOffset =
-    26 +
-    (barPrefs.showNavBar ? 28 : 0) +
-    (isApprovedCreator(role) && creatorModeActive ? 30 : 0);
+    30 +
+    (barPrefs.showNavBar ? 40 : 0) +
+    (isApprovedCreator(role) && creatorModeActive ? 34 : 0);
 
   const [pcLayoutMode, setPcLayoutMode] = useState<"minimal" | "classic">(() => {
     try {

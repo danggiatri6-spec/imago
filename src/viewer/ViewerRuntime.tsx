@@ -788,6 +788,7 @@ export function ViewerRuntime({
     initialPrefs?.multiplayerEnabled ?? true,
   );
   const [, setRemotePeerCount] = useState(0);
+  const [remoteMapPeers, setRemoteMapPeers] = useState<Array<{ userId: string; x: number; z: number }>>([]);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishInviteCode, setPublishInviteCode] = useState("WORLD-2026");
   const [publishReport, setPublishReport] = useState<CreatorPublishReport | null>(null);
@@ -4670,6 +4671,7 @@ export function ViewerRuntime({
               avatarPosRef={avatarPosRef}
               sampleGroundHeight={sampleGroundHeight}
               onPeerCountChange={setRemotePeerCount}
+              onPeersUpdate={setRemoteMapPeers}
               onPeerSelect={(peer) => {
                 last3DObjectClickRef.current = performance.now();
                 const matched = DIRECTORY_PEOPLE.find((p) => {
@@ -6967,6 +6969,7 @@ export function ViewerRuntime({
               z: avatarPosRef.current.z,
             }}
             placedObjects={placedObjects}
+            remotePeers={remoteMapPeers}
             sampleGroundHeight={sampleGroundHeight}
             onTeleportTo={(x, z) => {
               setTeleportRequest({ x, z, nonce: Date.now() });
@@ -6986,6 +6989,7 @@ export function ViewerRuntime({
               z: avatarPosRef.current.z,
             }}
             placedObjects={placedObjects}
+            remotePeers={remoteMapPeers}
             sampleGroundHeight={sampleGroundHeight}
             onTeleportTo={(x, z) => {
               setTeleportRequest({ x, z, nonce: Date.now() });

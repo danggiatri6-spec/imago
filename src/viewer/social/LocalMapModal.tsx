@@ -46,6 +46,7 @@ export interface LocalMapModalProps {
   waterLevelY: number;
   avatarPos: { x: number; y: number; z: number };
   placedObjects: PlacedWorldObject[];
+  remotePeers?: Array<{ userId: string; x: number; z: number }>;
   sampleGroundHeight: (x: number, z: number) => number;
   onTeleportTo: (x: number, z: number) => void;
 }
@@ -60,6 +61,7 @@ export function LocalMapModal({
   waterLevelY,
   avatarPos,
   placedObjects,
+  remotePeers = [],
   sampleGroundHeight,
   onTeleportTo,
 }: LocalMapModalProps) {
@@ -169,6 +171,19 @@ export function LocalMapModal({
       }
     }
 
+    // 3b. Remote visitors (green dots, no name labels)
+    for (const peer of remotePeers) {
+      const { px, py } = worldCoordsToMapPixel(peer.x, peer.z, transform);
+      if (px < -6 || px > MAP_SIZE + 6 || py < -6 || py > MAP_SIZE + 6) continue;
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    }
+
     // 4. Current Avatar Marker
     const av = worldCoordsToMapPixel(avatarPos.x, avatarPos.z, transform);
     ctx.fillStyle = "#22c55e";
@@ -178,7 +193,7 @@ export function LocalMapModal({
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 2;
     ctx.stroke();
-  }, [open, transform, worldSpan, waterLevelY, placedObjects, avatarPos.x, avatarPos.z, sampleGroundHeight]);
+  }, [open, transform, worldSpan, waterLevelY, placedObjects, remotePeers, avatarPos.x, avatarPos.z, sampleGroundHeight]);
 
   if (!open) return null;
 
