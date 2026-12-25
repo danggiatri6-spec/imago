@@ -77,8 +77,10 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D uAlbedoAtlas;
   uniform sampler2D uNormalAtlas;
   uniform sampler2D uOrmAtlas;
-  uniform vec4 uTileScales;   // x=L1, y=L2, z=L3, w=L4
-  uniform vec3 uLevels;       // x=L1->L2, y=L2->L3, z=L3->L4
+  uniform vec4 uTileScalesA;
+  uniform vec4 uTileScalesB;
+  uniform vec4 uElevationLevelsA;
+  uniform vec3 uElevationLevelsB;
   uniform float uBlendWidth;
   uniform float uWaterLevelY;
   uniform vec3 uSunDir;
@@ -94,8 +96,8 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
 
   vec2 terrainAtlasUv(vec2 worldUv, float layerIndex) {
     vec2 tile = fract(worldUv);
-    vec2 tileOffset = vec2(mod(layerIndex, 2.0), floor(layerIndex * 0.5)) * 0.5;
-    return tileOffset + vec2(8.5 / 1024.0) + tile * (495.0 / 1024.0);
+    vec2 tileOffset = vec2(mod(layerIndex, 4.0), floor(layerIndex * 0.25)) * vec2(0.25, 0.5);
+    return tileOffset + vec2(8.5 / 2048.0, 8.5 / 1024.0) + tile * vec2(495.0 / 2048.0, 495.0 / 1024.0);
   }
 
   const float TERRAIN_PI = 3.14159265359;
@@ -186,44 +188,76 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     vec3 baseN = normalize(vWorldNormal);
     vec3 L = normalize(uSunDir);
 
-    // Four independently tiled material layers share three packed GPU atlases.
-    vec2 uv0 = terrainAtlasUv(xz * uTileScales.x, 0.0);
-    vec2 uv1 = terrainAtlasUv(xz * uTileScales.y, 1.0);
-    vec2 uv2 = terrainAtlasUv(xz * uTileScales.z, 2.0);
-    vec2 uv3 = terrainAtlasUv(xz * uTileScales.w, 3.0);
+    // Eight independently tiled material layers share three packed GPU atlases.
+    vec2 uv0 = terrainAtlasUv(xz * uTileScalesA.x, 0.0);
+    vec2 uv1 = terrainAtlasUv(xz * uTileScalesA.y, 1.0);
+    vec2 uv2 = terrainAtlasUv(xz * uTileScalesA.z, 2.0);
+    vec2 uv3 = terrainAtlasUv(xz * uTileScalesA.w, 3.0);
+    vec2 uv4 = terrainAtlasUv(xz * uTileScalesB.x, 4.0);
+    vec2 uv5 = terrainAtlasUv(xz * uTileScalesB.y, 5.0);
+    vec2 uv6 = terrainAtlasUv(xz * uTileScalesB.z, 6.0);
+    vec2 uv7 = terrainAtlasUv(xz * uTileScalesB.w, 7.0);
     vec3 c0 = texture2D(uAlbedoAtlas, uv0).rgb;
     vec3 c1 = texture2D(uAlbedoAtlas, uv1).rgb;
     vec3 c2 = texture2D(uAlbedoAtlas, uv2).rgb;
     vec3 c3 = texture2D(uAlbedoAtlas, uv3).rgb;
+    vec3 c4 = texture2D(uAlbedoAtlas, uv4).rgb;
+    vec3 c5 = texture2D(uAlbedoAtlas, uv5).rgb;
+    vec3 c6 = texture2D(uAlbedoAtlas, uv6).rgb;
+    vec3 c7 = texture2D(uAlbedoAtlas, uv7).rgb;
     vec3 n0 = texture2D(uNormalAtlas, uv0).rgb * 2.0 - 1.0;
     vec3 n1 = texture2D(uNormalAtlas, uv1).rgb * 2.0 - 1.0;
     vec3 n2 = texture2D(uNormalAtlas, uv2).rgb * 2.0 - 1.0;
     vec3 n3 = texture2D(uNormalAtlas, uv3).rgb * 2.0 - 1.0;
+    vec3 n4 = texture2D(uNormalAtlas, uv4).rgb * 2.0 - 1.0;
+    vec3 n5 = texture2D(uNormalAtlas, uv5).rgb * 2.0 - 1.0;
+    vec3 n6 = texture2D(uNormalAtlas, uv6).rgb * 2.0 - 1.0;
+    vec3 n7 = texture2D(uNormalAtlas, uv7).rgb * 2.0 - 1.0;
     vec3 orm0 = texture2D(uOrmAtlas, uv0).rgb;
     vec3 orm1 = texture2D(uOrmAtlas, uv1).rgb;
     vec3 orm2 = texture2D(uOrmAtlas, uv2).rgb;
     vec3 orm3 = texture2D(uOrmAtlas, uv3).rgb;
+    vec3 orm4 = texture2D(uOrmAtlas, uv4).rgb;
+    vec3 orm5 = texture2D(uOrmAtlas, uv5).rgb;
+    vec3 orm6 = texture2D(uOrmAtlas, uv6).rgb;
+    vec3 orm7 = texture2D(uOrmAtlas, uv7).rgb;
 
     // Organic FBM height perturbation prevents artificial horizontal stripes
     float halfBlend = max(uBlendWidth * 0.5, 0.05);
     float organicNoise = (fbm(xz * 0.14) - 0.5) * uBlendWidth * 0.82;
     float h = vWorldPos.y + organicNoise;
 
-    // SL 4-layer smooth elevation blending: Layer 1 -> Layer 2 -> Layer 3 -> Layer 4
-    float b12 = smoothstep(uLevels.x - halfBlend, uLevels.x + halfBlend, h);
-    float b23 = smoothstep(uLevels.y - halfBlend, uLevels.y + halfBlend, h);
-    float b34 = smoothstep(uLevels.z - halfBlend, uLevels.z + halfBlend, h);
+    // Seven centimeter-adjustable boundaries blend eight terrain material layers.
+    float b12 = smoothstep(uElevationLevelsA.x - halfBlend, uElevationLevelsA.x + halfBlend, h);
+    float b23 = smoothstep(uElevationLevelsA.y - halfBlend, uElevationLevelsA.y + halfBlend, h);
+    float b34 = smoothstep(uElevationLevelsA.z - halfBlend, uElevationLevelsA.z + halfBlend, h);
+    float b45 = smoothstep(uElevationLevelsA.w - halfBlend, uElevationLevelsA.w + halfBlend, h);
+    float b56 = smoothstep(uElevationLevelsB.x - halfBlend, uElevationLevelsB.x + halfBlend, h);
+    float b67 = smoothstep(uElevationLevelsB.y - halfBlend, uElevationLevelsB.y + halfBlend, h);
+    float b78 = smoothstep(uElevationLevelsB.z - halfBlend, uElevationLevelsB.z + halfBlend, h);
 
     vec3 albedo = mix(c0, c1, b12);
     albedo = mix(albedo, c2, b23);
     albedo = mix(albedo, c3, b34);
+    albedo = mix(albedo, c4, b45);
+    albedo = mix(albedo, c5, b56);
+    albedo = mix(albedo, c6, b67);
+    albedo = mix(albedo, c7, b78);
 
     vec3 tangentNormal = mix(n0, n1, b12);
     tangentNormal = mix(tangentNormal, n2, b23);
-    tangentNormal = normalize(mix(tangentNormal, n3, b34));
+    tangentNormal = mix(tangentNormal, n3, b34);
+    tangentNormal = mix(tangentNormal, n4, b45);
+    tangentNormal = mix(tangentNormal, n5, b56);
+    tangentNormal = mix(tangentNormal, n6, b67);
+    tangentNormal = normalize(mix(tangentNormal, n7, b78));
     vec3 orm = mix(orm0, orm1, b12);
     orm = mix(orm, orm2, b23);
     orm = mix(orm, orm3, b34);
+    orm = mix(orm, orm4, b45);
+    orm = mix(orm, orm5, b56);
+    orm = mix(orm, orm6, b67);
+    orm = mix(orm, orm7, b78);
     float roughness = clamp(orm.g, 0.04, 1.0);
     float ambientOcclusion = clamp(orm.r, 0.0, 1.0);
     float metallic = clamp(orm.b, 0.0, 1.0);
@@ -234,7 +268,7 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     // Subtle cliff slope blending toward Layer 3 rock on steep slopes above water
     float slope = 1.0 - clamp(N.y, 0.0, 1.0);
     float cliffMask = smoothstep(0.18, 0.45, slope) * smoothstep(uWaterLevelY + 0.1, uWaterLevelY + 1.2, vWorldPos.y);
-    albedo = mix(albedo, c2 * 0.92, cliffMask * 0.72);
+    albedo = mix(albedo, c5 * 0.92, cliffMask * 0.72);
 
     // Wet shoreline darkening right around water level
     float wetBand = 1.0 - smoothstep(uWaterLevelY - 0.2, uWaterLevelY + 0.35, vWorldPos.y);
@@ -559,19 +593,21 @@ export function TerrainSurface({
         uAlbedoAtlas: { value: resolvedAtlases.albedo },
         uNormalAtlas: { value: resolvedAtlases.normal },
         uOrmAtlas: { value: resolvedAtlases.orm },
-        uTileScales: {
+        uTileScalesA: {
+          value: new THREE.Vector4(layers[0].tileScale, layers[1].tileScale, layers[2].tileScale, layers[3].tileScale),
+        },
+        uTileScalesB: {
+          value: new THREE.Vector4(layers[4].tileScale, layers[5].tileScale, layers[6].tileScale, layers[7].tileScale),
+        },
+        uElevationLevelsA: {
           value: new THREE.Vector4(
-            layers[0].tileScale,
-            layers[1].tileScale,
-            layers[2].tileScale,
-            layers[3].tileScale,
+            elevationRanges.level1To2, elevationRanges.level2To3,
+            elevationRanges.level3To4, elevationRanges.level4To5,
           ),
         },
-        uLevels: {
+        uElevationLevelsB: {
           value: new THREE.Vector3(
-            elevationRanges.level1To2,
-            elevationRanges.level2To3,
-            elevationRanges.level3To4,
+            elevationRanges.level5To6, elevationRanges.level6To7, elevationRanges.level7To8,
           ),
         },
         uBlendWidth: { value: elevationRanges.blendWidth },
@@ -625,16 +661,18 @@ export function TerrainSurface({
     material.uniforms.uAlbedoAtlas.value = resolvedAtlases.albedo;
     material.uniforms.uNormalAtlas.value = resolvedAtlases.normal;
     material.uniforms.uOrmAtlas.value = resolvedAtlases.orm;
-    (material.uniforms.uTileScales.value as THREE.Vector4).set(
-      layers[0].tileScale,
-      layers[1].tileScale,
-      layers[2].tileScale,
-      layers[3].tileScale,
+    (material.uniforms.uTileScalesA.value as THREE.Vector4).set(
+      layers[0].tileScale, layers[1].tileScale, layers[2].tileScale, layers[3].tileScale,
     );
-    (material.uniforms.uLevels.value as THREE.Vector3).set(
-      elevationRanges.level1To2,
-      elevationRanges.level2To3,
-      elevationRanges.level3To4,
+    (material.uniforms.uTileScalesB.value as THREE.Vector4).set(
+      layers[4].tileScale, layers[5].tileScale, layers[6].tileScale, layers[7].tileScale,
+    );
+    (material.uniforms.uElevationLevelsA.value as THREE.Vector4).set(
+      elevationRanges.level1To2, elevationRanges.level2To3,
+      elevationRanges.level3To4, elevationRanges.level4To5,
+    );
+    (material.uniforms.uElevationLevelsB.value as THREE.Vector3).set(
+      elevationRanges.level5To6, elevationRanges.level6To7, elevationRanges.level7To8,
     );
     material.uniforms.uBlendWidth.value = elevationRanges.blendWidth;
     material.uniforms.uWaterLevelY.value = waterLevelY;
