@@ -180,7 +180,7 @@ export function LandEditorPanel({
           style={{ flex: 1, fontSize: 12 }}
           onClick={() => setTab("textures")}
         >
-          4层贴图
+          8层贴图
         </button>
         <button
           type="button"
