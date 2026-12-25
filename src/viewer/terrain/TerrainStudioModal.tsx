@@ -1079,7 +1079,7 @@ export function TerrainStudioModal({
               </button>
               <select className="filter" value={targetSceneId} onChange={(e) => setTargetSceneId(e.target.value)} style={{ flex: 1, minWidth: 0 }} disabled={cloudScenes.length === 0}>
                 <option value="">选择目标 Scene</option>
-                {cloudScenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title} · r{scene.current_revision}</option>)}
+                {cloudScenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title} · r{scene.current_revision} / live r{scene.approved_revision ?? 0}</option>)}
               </select>
             </div>
             <div style={{ fontSize: 10, color: "#94a3b8", lineHeight: 1.5 }}>
