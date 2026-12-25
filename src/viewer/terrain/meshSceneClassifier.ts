@@ -58,6 +58,7 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
       if (parent.name?.trim()) ancestorNames.push(parent.name.trim());
     }
     const searchable = [object.name, ...ancestorNames, ...materialNames].filter(Boolean).join(" ");
+    const hierarchyLabel = [...ancestorNames].reverse().concat(object.name?.trim() || []).filter(Boolean).join(" / ");
     const matching = RULES.find((rule) => rule.tokens.test(searchable));
     const triangleCount = getTriangleCount(object);
     const materialSlotCount = Array.isArray(object.material) ? object.material.length : 1;
@@ -74,7 +75,7 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
     if (triangleCount === 0) reasons.push("网格缺少有效三角形，需检查源模型");
     candidates.push({
       id: object.uuid,
-      name: object.name?.trim() || `未命名网格 ${candidates.length + 1}`,
+      name: object.name?.trim() || (hierarchyLabel ? `${hierarchyLabel} / 未命名网格` : `未命名网格 ${candidates.length + 1}`),
       node: object,
       role: hasMultipleMaterialGroups && role === "terrain" ? "review" : role,
       action: hasMultipleMaterialGroups && action === "bake-terrain" ? "review" : action,
