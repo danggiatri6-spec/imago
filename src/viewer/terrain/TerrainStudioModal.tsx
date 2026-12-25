@@ -364,6 +364,12 @@ export function TerrainStudioModal({
     const mapSize = Math.min(w, h) * 0.88 * zoom;
     const left = (w - mapSize) / 2 + pan.x;
     const top = (h - mapSize) / 2 + pan.y;
+    const localTerrain = highResolutionHeightmapRef.current;
+    const previewSizeMeters = localTerrain?.sizeMeters ?? terrainSize;
+    const previewCenter = localTerrain?.centerMeters ?? { x: 0, z: 0 };
+    const previewMapSize = mapSize * previewSizeMeters / terrainSize;
+    const previewLeft = left + ((previewCenter.x - previewSizeMeters / 2 + terrainSize / 2) / terrainSize) * mapSize;
+    const previewTop = top + ((previewCenter.z - previewSizeMeters / 2 + terrainSize / 2) / terrainSize) * mapSize;
 
     const off = document.createElement("canvas");
     off.width = GRID_RES;
@@ -376,7 +382,7 @@ export function TerrainStudioModal({
         for (let ix = 0; ix < GRID_RES; ix++) {
           const idx = iz * GRID_RES + ix;
           const elev = heights[idx];
-          const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
+          const slope = computeSlopeDeg(heights, GRID_RES, previewSizeMeters, ix, iz);
           let [r, g, b] = heightColorRgb(elev, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
           if (splatWeightsRef.current && !(oceanPreview && elev < seaLevel - 0.5)) {
             [r, g, b] = splatmapColorRgb(splatWeightsRef.current, idx);
@@ -395,7 +401,7 @@ export function TerrainStudioModal({
       }
       octx.putImageData(img, 0, 0);
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(off, left, top, mapSize, mapSize);
+      ctx.drawImage(off, previewLeft, previewTop, previewMapSize, previewMapSize);
     }
 
     // 64m grid overlay
@@ -554,6 +560,9 @@ export function TerrainStudioModal({
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, terrainSize * 12);
     const heights = heightsRef.current;
+    const localTerrain = highResolutionHeightmapRef.current;
+    const previewSizeMeters = localTerrain?.sizeMeters ?? terrainSize;
+    const previewCenter = localTerrain?.centerMeters ?? { x: 0, z: 0 };
     const positions = new Float32Array(GRID_RES * GRID_RES * 3);
     const colors = new Float32Array(GRID_RES * GRID_RES * 3);
     const indices = new Uint32Array((GRID_RES - 1) * (GRID_RES - 1) * 6);
@@ -571,10 +580,10 @@ export function TerrainStudioModal({
         maxHeight = Math.max(maxHeight, elevation);
         heightSum += elevation;
         const offset = index * 3;
-        positions[offset] = (ix / (GRID_RES - 1) - 0.5) * terrainSize;
+        positions[offset] = (ix / (GRID_RES - 1) - 0.5) * previewSizeMeters;
         positions[offset + 1] = elevation;
-        positions[offset + 2] = (iz / (GRID_RES - 1) - 0.5) * terrainSize;
-        const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
+        positions[offset + 2] = (iz / (GRID_RES - 1) - 0.5) * previewSizeMeters;
+        const slope = computeSlopeDeg(heights, GRID_RES, previewSizeMeters, ix, iz);
         let [red, green, blue] = heightColorRgb(elevation, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
         if (splatWeightsRef.current && !(oceanPreview && elevation < seaLevel - 0.5)) {
           [red, green, blue] = splatmapColorRgb(splatWeightsRef.current, index);
@@ -621,6 +630,7 @@ export function TerrainStudioModal({
       side: THREE.DoubleSide,
     });
     const terrainMesh = new THREE.Mesh(terrainGeometry, terrainMaterial);
+    terrainMesh.position.set(previewCenter.x, 0, previewCenter.z);
     terrainMesh.castShadow = true;
     terrainMesh.receiveShadow = true;
     scene.add(terrainMesh);
@@ -809,18 +819,18 @@ export function TerrainStudioModal({
     sun.shadow.camera.bottom = -terrainSize;
     sun.shadow.bias = -0.00015;
     scene.add(sun);
-    sun.target.position.set(0, heightSum / heights.length, 0);
+    sun.target.position.set(previewCenter.x, heightSum / heights.length, previewCenter.z);
     scene.add(sun.target);
 
     const targetY = (minHeight + maxHeight) * 0.5;
-    const distance = terrainSize * 1.9 / zoom3D;
+    const distance = Math.max(terrainSize, previewSizeMeters) * 1.9 / zoom3D;
     const horizontal = Math.cos(pitch3D) * distance;
     camera.position.set(
-      Math.sin(yaw3D) * horizontal,
+      previewCenter.x + Math.sin(yaw3D) * horizontal,
       targetY + Math.sin(pitch3D) * distance,
-      Math.cos(yaw3D) * horizontal,
+      previewCenter.z + Math.cos(yaw3D) * horizontal,
     );
-    camera.lookAt(0, targetY, 0);
+    camera.lookAt(previewCenter.x, targetY, previewCenter.z);
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
