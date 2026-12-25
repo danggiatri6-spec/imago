@@ -88,7 +88,6 @@ export function buildTerrainChunkGeometryData(
     throw new Error("Invalid terrain chunk geometry settings");
   }
   const side = segments + 1;
-  const topCount = side * side;
   const positions: number[] = [];
   const indices: number[] = [];
   const topIndex = (x: number, z: number) => z * side + x;
