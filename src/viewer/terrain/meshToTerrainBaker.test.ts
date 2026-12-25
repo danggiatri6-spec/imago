@@ -65,6 +65,25 @@ describe("mesh-to-terrain baker", () => {
     if (root.material instanceof THREE.Material) root.material.dispose();
   });
 
+  it("bakes only an authored local XZ region instead of the whole mesh bounds", () => {
+    const root = sampleSlope();
+    const region = { minX: -2, maxX: 2, minZ: -3, maxZ: 1 };
+    const result = bakeObjectToTerrainCpu(root, 256, region);
+    expect(result.sizeMeters).toBe(4);
+    expect(result.terrain.resolution).toBe(256);
+    expect(result.terrain.heights).toHaveLength(256 * 256);
+    expect(result.heightRangeMeters).toEqual([0, 6]);
+    expect(() => bakeObjectToTerrainCpu(root, 256, {
+      minX: 4, maxX: 4, minZ: -1, maxZ: 1,
+    })).toThrow("局部地形转换范围无效");
+    root.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        if (object.material instanceof THREE.Material) object.material.dispose();
+      }
+    });
+  });
+
   it("keeps a deterministic CPU top-surface fallback available", () => {
     const root = sampleSlope();
     const result = bakeObjectToTerrainCpu(root, 256);
