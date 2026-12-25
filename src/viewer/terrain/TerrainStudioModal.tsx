@@ -1088,7 +1088,7 @@ export function TerrainStudioModal({
       const preservedCount = meshImportCandidates.filter((candidate) =>
         ["keep-object", "extract-water", "ignore-heightmap", "review"].includes(meshCandidateActions[candidate.id] ?? candidate.action),
       ).length;
-      setStatusNotice(`已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}² 源分辨率 · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。其余 ${preservedCount} 个网格未参与高度图；水体自动提取尚未实现，完整对象仍保留在原始 GLB 资源中。 ${baked.warning}`);
+      setStatusNotice(`已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}² 源分辨率 · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。其余 ${preservedCount} 个网格未参与高度图；水体自动提取尚未实现。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始对象与材质已随 GLB 源资源保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
