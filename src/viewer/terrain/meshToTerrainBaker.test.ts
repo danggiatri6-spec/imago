@@ -84,6 +84,29 @@ describe("mesh-to-terrain baker", () => {
     });
   });
 
+  it("normalizes local height from samples inside the selected footprint only", () => {
+    const root = new THREE.Group();
+    root.add(sampleSlope());
+    const remoteGeometry = new THREE.BufferGeometry();
+    remoteGeometry.setAttribute("position", new THREE.Float32BufferAttribute([
+      20, 100, 20,  22, 100, 20,  20, 100, 22,
+    ], 3));
+    root.add(new THREE.Mesh(remoteGeometry, new THREE.MeshBasicMaterial()));
+    const result = bakeObjectToTerrainCpu(root, 256, {
+      minX: -2, maxX: 2, minZ: -2, maxZ: 2,
+    });
+
+    expect(result.heightRangeMeters[1]).toBeLessThan(10);
+    expect(result.heightRangeMeters[0]).toBeGreaterThan(0);
+    expect(Math.max(...result.terrain.heights)).toBeCloseTo(1, 5);
+    root.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        if (object.material instanceof THREE.Material) object.material.dispose();
+      }
+    });
+  });
+
   it("keeps a deterministic CPU top-surface fallback available", () => {
     const root = sampleSlope();
     const result = bakeObjectToTerrainCpu(root, 256);
