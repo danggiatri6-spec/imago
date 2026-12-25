@@ -6374,23 +6374,35 @@ export function ViewerRuntime({
                     setInteractionNotice("🔍 已切换至 Focus Tool (Ctrl+1)");
                     break;
                   case "build.tool.create":
-                    if (!perms.allowCreateObjects) return;
+                    if (!perms.allowCreateObjects) {
+                      setInteractionNotice("🔒 当前土地不允许创建对象；请在自己的土地或已授权的 Creator 区域操作。");
+                      return;
+                    }
                     setBuildFloaterOpen(true);
                     setPrimPlaceShape("box");
                     setInteractionNotice("🪄 已启用点地创建 Prim（点击地面放置 Box，按 Esc 退出）");
                     break;
                   case "build.tool.move":
-                    if (!perms.allowModifyObjects) return;
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 当前土地或选中对象不允许修改；请确认对象权限后重试。");
+                      return;
+                    }
                     setSlGizmoMode("translate");
                     setBuildFloaterOpen(true);
                     break;
                   case "build.tool.rotate":
-                    if (!perms.allowModifyObjects) return;
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 当前土地或选中对象不允许修改；请确认对象权限后重试。");
+                      return;
+                    }
                     setSlGizmoMode("rotate");
                     setBuildFloaterOpen(true);
                     break;
                   case "build.tool.scale":
-                    if (!perms.allowModifyObjects) return;
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 当前土地或选中对象不允许修改；请确认对象权限后重试。");
+                      return;
+                    }
                     setSlGizmoMode("scale");
                     setBuildFloaterOpen(true);
                     break;
