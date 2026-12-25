@@ -27,6 +27,7 @@ const translations: Record<string, string> = {
   "Places to explore": "探索世界",
   "Live world catalogue": "在线世界目录",
   "Connecting to WORLD API…": "正在连接世界服务…",
+  "Refreshing cached worlds…": "正在刷新缓存的世界…",
   "API unavailable": "服务暂不可用",
   "Local preview catalogue": "本地预览目录",
   "Search spaces": "搜索空间",
