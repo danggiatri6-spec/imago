@@ -56,6 +56,19 @@ describe("sampleSceneWaterSurface", () => {
     });
   });
 
+  it("ignores malformed persisted water records and non-finite query coordinates", () => {
+    const malformed = {
+      version: 1,
+      lakes: [null, { centerX: 0, centerZ: 0, radiusX: 3, radiusZ: 3, waterLevelY: 2 }],
+      streams: [null, { points: null, widthMeters: 2 }],
+      waterfalls: [],
+      waterfallSlopeThresholdDeg: 35,
+      waterfallMinDropMeters: 1.5,
+    } as unknown as SceneWaterSystemState;
+    expect(sampleSceneWaterSurface(0, 0, malformed)).toBeNull();
+    expect(sampleSceneWaterSurface(Number.NaN, 0, emptyWater)).toBeNull();
+  });
+
   it("returns the highest surface where lakes and streams overlap", () => {
     const state: SceneWaterSystemState = {
       ...emptyWater,
