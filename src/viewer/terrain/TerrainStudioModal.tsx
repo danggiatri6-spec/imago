@@ -4,7 +4,7 @@ import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
-import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
+import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, parseMeshFile } from "./meshToTerrainBaker";
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2 } from "./scenePackV2";
@@ -161,6 +161,7 @@ export function TerrainStudioModal({
   const [globalElevationStep, setGlobalElevationStep] = useState(1);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [sourceSceneAsset, setSourceSceneAsset] = useState<File | null>(null);
+  const [terrainAlbedoAsset, setTerrainAlbedoAsset] = useState<Blob | null>(null);
   const [sourceSceneObjects, setSourceSceneObjects] = useState<ScenePackSceneObjectV2[]>([]);
   const [restoredSceneRoot, setRestoredSceneRoot] = useState<THREE.Object3D | null>(null);
   const restoredSceneRootRef = useRef<THREE.Object3D | null>(null);
@@ -532,6 +533,13 @@ export function TerrainStudioModal({
     const terrainGeometry = new THREE.BufferGeometry();
     terrainGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     terrainGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const terrainUvs = new Float32Array(GRID_RES * GRID_RES * 2);
+    for (let iz = 0; iz < GRID_RES; iz++) for (let ix = 0; ix < GRID_RES; ix++) {
+      const uvOffset = (iz * GRID_RES + ix) * 2;
+      terrainUvs[uvOffset] = ix / (GRID_RES - 1);
+      terrainUvs[uvOffset + 1] = iz / (GRID_RES - 1);
+    }
+    terrainGeometry.setAttribute("uv", new THREE.BufferAttribute(terrainUvs, 2));
     terrainGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
     terrainGeometry.computeVertexNormals();
 
@@ -547,6 +555,18 @@ export function TerrainStudioModal({
     scene.add(terrainMesh);
 
     const previewSceneRoot = restoredSceneRoot?.clone(true) ?? null;
+    let terrainAlbedoTexture: THREE.Texture | null = null;
+    let terrainAlbedoUrl: string | null = null;
+    if (terrainAlbedoAsset) {
+      terrainAlbedoUrl = URL.createObjectURL(terrainAlbedoAsset);
+      new THREE.TextureLoader().load(terrainAlbedoUrl, (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        terrainAlbedoTexture = texture;
+        terrainMaterial.map = texture;
+        terrainMaterial.vertexColors = false;
+        terrainMaterial.needsUpdate = true;
+      });
+    }
     if (previewSceneRoot) scene.add(previewSceneRoot);
 
     // Animated ocean surface: vertical vertex displacement plus color/fog blending.
@@ -758,6 +778,8 @@ export function TerrainStudioModal({
       for (const geometry of localWaterGeometries) geometry.dispose();
       for (const material of localWaterMaterials) material.dispose();
       if (previewSceneRoot) scene.remove(previewSceneRoot);
+      terrainAlbedoTexture?.dispose();
+      if (terrainAlbedoUrl) URL.revokeObjectURL(terrainAlbedoUrl);
       renderer.setAnimationLoop(null);
       groundGeometry.dispose();
       groundMaterial.dispose();
@@ -765,7 +787,7 @@ export function TerrainStudioModal({
       for (const material of gridMaterials) material.dispose();
       renderer.dispose();
     };
-  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, oceanPalette, waveAmplitude, horizonFog, fogDensity, weather, timeOfDay, waterSystem, restoredSceneRoot]);
+  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, oceanPalette, waveAmplitude, horizonFog, fogDensity, weather, timeOfDay, waterSystem, restoredSceneRoot, terrainAlbedoAsset]);
 
   if (!open) return null;
 
@@ -893,9 +915,10 @@ export function TerrainStudioModal({
         widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
       })),
     });
-    const sceneAssets: ScenePackAssetInput[] = sourceSceneAsset
-      ? [{ path: "assets/source-scene.glb", contentType: "model/gltf-binary", data: sourceSceneAsset }]
-      : [];
+    const sceneAssets: ScenePackAssetInput[] = [
+      ...(sourceSceneAsset ? [{ path: "assets/source-scene.glb", contentType: "model/gltf-binary", data: sourceSceneAsset }] : []),
+      ...(terrainAlbedoAsset ? [{ path: "assets/terrain-albedo.png", contentType: "image/png", data: terrainAlbedoAsset }] : []),
+    ];
     const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
       skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
     }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })), sourceSceneObjects);
@@ -987,6 +1010,7 @@ export function TerrainStudioModal({
       setUseSlNativeSky(loaded.scene.environment.skySource === "sl-native");
       setV2Resolution(loaded.scene.terrain.resolution as 256 | 512);
       setSourceSceneAsset(glbAsset ? new File([glbAsset.blob], "source-scene.glb", { type: glbAsset.contentType }) : null);
+      setTerrainAlbedoAsset(loaded.files.get("assets/terrain-albedo.png") ?? null);
       setSourceSceneObjects(loaded.scene.sceneObjects ?? []);
 
       if (restoredSceneRootRef.current) disposeImportedMeshRoot(restoredSceneRootRef.current);
@@ -1165,6 +1189,13 @@ export function TerrainStudioModal({
     try {
       const bakeRoot = createMeshSelectionRoot(selectedTerrain);
       const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
+      let bakedAlbedo: Blob | null = null;
+      try {
+        bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, v2Resolution);
+      } catch (textureError) {
+        console.warn("Terrain albedo bake skipped:", textureError);
+      }
+      setTerrainAlbedoAsset(bakedAlbedo);
       if (meshImportFileName.toLowerCase().endsWith(".glb") && pendingMeshFileRef.current) {
         setSourceSceneAsset(pendingMeshFileRef.current);
         setSourceSceneObjects(meshImportCandidates.map((candidate) => ({
@@ -1185,7 +1216,7 @@ export function TerrainStudioModal({
       const preservedCount = meshImportCandidates.filter((candidate) =>
         ["keep-object", "extract-water", "ignore-heightmap", "review"].includes(meshCandidateActions[candidate.id] ?? candidate.action),
       ).length;
-      setStatusNotice(`已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}² 源分辨率 · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。其余 ${preservedCount} 个网格未参与高度图；水体自动提取尚未实现。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始对象与材质已随 GLB 源资源保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${baked.warning}`);
+      setStatusNotice(`已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}² 源分辨率 · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。${bakedAlbedo ? "已生成顶视材质合成贴图。" : "材质贴图烘焙失败，仍保留原始模型资源。"} 其余 ${preservedCount} 个网格未参与高度图；水体自动提取尚未实现。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始对象与材质已随 GLB 源资源保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
