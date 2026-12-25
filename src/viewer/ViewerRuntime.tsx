@@ -1667,9 +1667,10 @@ export function ViewerRuntime({
     sampleSceneWaterSurface(x, z, sceneWaterSystem)?.levelY ?? null, [sceneWaterSystem]);
 
   const extractedLakeSpecs = useMemo<LocalLakeBodySpec[]>(() => sceneWaterSystem.lakes
-    .filter((lake) => Number.isFinite(lake.centerX) && Number.isFinite(lake.centerZ) &&
+    .filter((lake) => Boolean(lake) && Number.isFinite(lake.centerX) && Number.isFinite(lake.centerZ) &&
       Number.isFinite(lake.radiusX) && lake.radiusX > 0 && Number.isFinite(lake.radiusZ) &&
-      lake.radiusZ > 0 && Number.isFinite(lake.waterLevelY))
+      lake.radiusZ > 0 && Number.isFinite(lake.waterLevelY) && Number.isFinite(lake.opacity) &&
+      typeof lake.shallowColor === "string" && typeof lake.deepColor === "string")
     .map((lake) => ({
       ...lake,
       enabled: true,
@@ -1677,6 +1678,7 @@ export function ViewerRuntime({
     })), [sceneWaterSystem.lakes]);
 
   const extractedWaterfallSpecs = useMemo(() => sceneWaterSystem.waterfalls.filter((waterfall) =>
+    Boolean(waterfall) &&
     [waterfall.topX, waterfall.topY, waterfall.topZ, waterfall.bottomX, waterfall.bottomY,
       waterfall.bottomZ, waterfall.widthMeters, waterfall.flowSpeed].every(Number.isFinite) &&
     waterfall.widthMeters > 0 && waterfall.bottomY < waterfall.topY
