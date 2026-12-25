@@ -6,7 +6,8 @@ import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2 } from "./scenePackV2";
+import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
   detectWaterfallsFromStream,
   loadSceneWaterSystem,
@@ -138,6 +139,12 @@ export function TerrainStudioModal({
   const [zoom3D, setZoom3D] = useState(1);
   const [globalElevationStep, setGlobalElevationStep] = useState(1);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [cloudPublishOpen, setCloudPublishOpen] = useState(false);
+  const [cloudApiBase, setCloudApiBase] = useState("https://viewer.inrealm.cc");
+  const [ownerApiKey, setOwnerApiKey] = useState("");
+  const [cloudScenes, setCloudScenes] = useState<InRealmCloudScene[]>([]);
+  const [targetSceneId, setTargetSceneId] = useState("");
+  const [cloudBusy, setCloudBusy] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
   const [waterSystem, setWaterSystem] = useState<SceneWaterSystemState>(() => loadSceneWaterSystem(simId));
 
@@ -784,31 +791,43 @@ export function TerrainStudioModal({
     setRenderTick((tick) => tick + 1);
     setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
   };
+  const buildScenePackV2Payload = () => {
+    const terrain = createTerrainV2FromHeightfield(heightsRef.current, GRID_RES, terrainSize, seaLevel);
+    let minHeight = Number.POSITIVE_INFINITY, maxHeight = Number.NEGATIVE_INFINITY;
+    for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
+    const waterJson = serializeWaterV2({
+      ocean: {
+        enabled: oceanPreview, levelMeters: seaLevel,
+        shallowColor: oceanPalette === "deep" ? "#167da0" : oceanPalette === "dusk" ? "#d28b79" : "#38c9c0",
+        deepColor: oceanPalette === "deep" ? "#031d3d" : oceanPalette === "dusk" ? "#3b365d" : "#06466b",
+        waveAmplitude, waveFrequency, horizonFog,
+      },
+      lakes: waterSystem.lakes.map((lake) => ({
+        id: lake.id, center: { x: lake.centerX, z: lake.centerZ },
+        radiusMeters: Math.max(lake.radiusX, lake.radiusZ), elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
+      })),
+      streams: waterSystem.streams.map((stream) => ({
+        id: stream.id, points: stream.points.map((point) => ({ x: point.x, z: point.z })),
+        widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
+      })),
+    });
+    const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
+      skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
+    });
+    return {
+      terrain,
+      scene,
+      waterJson,
+      sceneJson: JSON.stringify(scene, null, 2),
+      heightmap: encodeHeightmapPng(terrain),
+      splatmap: encodeSplatmapPng(terrain),
+    };
+  };
+
   const handleExportScenePackV2 = async () => {
     try {
-      const terrain = createTerrainV2FromHeightfield(heightsRef.current, GRID_RES, terrainSize, seaLevel);
-      let minHeight = Number.POSITIVE_INFINITY, maxHeight = Number.NEGATIVE_INFINITY;
-      for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
-      const waterJson = serializeWaterV2({
-        ocean: {
-          enabled: oceanPreview, levelMeters: seaLevel,
-          shallowColor: oceanPalette === "deep" ? "#167da0" : oceanPalette === "dusk" ? "#d28b79" : "#38c9c0",
-          deepColor: oceanPalette === "deep" ? "#031d3d" : oceanPalette === "dusk" ? "#3b365d" : "#06466b",
-          waveAmplitude, waveFrequency, horizonFog,
-        },
-        lakes: waterSystem.lakes.map((lake) => ({
-          id: lake.id, center: { x: lake.centerX, z: lake.centerZ },
-          radiusMeters: Math.max(lake.radiusX, lake.radiusZ), elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
-        })),
-        streams: waterSystem.streams.map((stream) => ({
-          id: stream.id, points: stream.points.map((point) => ({ x: point.x, z: point.z })),
-          widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
-        })),
-      });
-      const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
-        skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
-      });
-      const archive = await createScenePackV2Archive(terrain, scene, waterJson);
+      const payload = buildScenePackV2Payload();
+      const archive = await createScenePackV2Archive(payload.terrain, payload.scene, payload.waterJson);
       const url = URL.createObjectURL(archive);
       const link = document.createElement("a");
       link.href = url; link.download = `${simTitle.replace(/[^a-z0-9_-]+/gi, "-") || "inrealm-scene"}.inrealm`;
@@ -816,6 +835,39 @@ export function TerrainStudioModal({
       setStatusNotice("已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json");
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack v2 导出失败");
+    }
+  };
+
+  const handleLoadCloudScenes = async () => {
+    setCloudBusy(true);
+    try {
+      const scenes = await listInRealmCloudScenes(cloudApiBase, ownerApiKey);
+      setCloudScenes(scenes);
+      setTargetSceneId((current) => current || scenes[0]?.id || "");
+      setStatusNotice(`已读取 ${scenes.length} 个云端场景`);
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "读取云端场景失败");
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handlePublishTerrainWater = async () => {
+    setCloudBusy(true);
+    try {
+      const payload = buildScenePackV2Payload();
+      const result = await uploadTerrainWaterRevision(cloudApiBase, ownerApiKey, targetSceneId, {
+        sceneJson: payload.sceneJson,
+        waterJson: payload.waterJson,
+        heightmap: payload.heightmap,
+        splatmap: payload.splatmap,
+      });
+      setStatusNotice(`已创建云端 Revision #${result.revision_number}。该版本仍需 InRealm 管理员审核，不会自动公开。`);
+      setCloudPublishOpen(false);
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "云端上传失败");
+    } finally {
+      setCloudBusy(false);
     }
   };
 
@@ -981,6 +1033,7 @@ export function TerrainStudioModal({
             放弃改动
           </button>
           <button type="button" className="filter" style={{ fontSize: 11, padding: "6px 10px" }} onClick={() => void handleExportScenePackV2()}>导出 .inrealm v2</button>
+          <button type="button" className="filter" style={{ fontSize: 11, padding: "6px 10px" }} onClick={() => setCloudPublishOpen(true)}>云端发布</button>
           <button type="button" className="primary" style={{ fontSize: 12, padding: "6px 14px" }} onClick={handleSaveAndClose}>
             应用地形并保存
           </button>
@@ -989,6 +1042,38 @@ export function TerrainStudioModal({
           </button>
         </div>
       </header>
+
+      {cloudPublishOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 10050, display: "grid", placeItems: "center", background: "rgba(2,6,23,0.72)", padding: 16 }}>
+          <section style={{ width: "min(460px, 100%)", padding: 18, borderRadius: 12, border: "1px solid rgba(56,189,248,0.35)", background: "#111827", color: "#e2e8f0", display: "flex", flexDirection: "column", gap: 10, boxShadow: "0 20px 70px rgba(0,0,0,0.5)" }}>
+            <strong style={{ fontSize: 15 }}>发布 Terrain / Water Revision</strong>
+            <label style={{ fontSize: 11 }}>Cloud API Base
+              <input className="filter" value={cloudApiBase} onChange={(e) => setCloudApiBase(e.target.value)} placeholder="https://viewer.inrealm.cc" style={{ width: "100%", marginTop: 4 }} />
+            </label>
+            <label style={{ fontSize: 11 }}>Owner API Key（仅保存在当前页面内存）
+              <input className="filter" type="password" autoComplete="off" value={ownerApiKey} onChange={(e) => setOwnerApiKey(e.target.value)} placeholder="输入 Owner API Key" style={{ width: "100%", marginTop: 4 }} />
+            </label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="filter" disabled={cloudBusy || !ownerApiKey.trim()} onClick={() => void handleLoadCloudScenes()} style={{ fontSize: 11 }}>
+                {cloudBusy ? "处理中…" : "读取目标 Scene"}
+              </button>
+              <select className="filter" value={targetSceneId} onChange={(e) => setTargetSceneId(e.target.value)} style={{ flex: 1, minWidth: 0 }} disabled={cloudScenes.length === 0}>
+                <option value="">选择目标 Scene</option>
+                {cloudScenes.map((scene) => <option key={scene.id} value={scene.id}>{scene.title} · r{scene.current_revision}</option>)}
+              </select>
+            </div>
+            <div style={{ fontSize: 10, color: "#94a3b8", lineHeight: 1.5 }}>
+              将上传 scene.json、water.json、heightmap.png 和 splatmap.png，并创建一个新 Revision。保存不等于发布；新版本仍需 InRealm 管理员审核。
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="filter" onClick={() => setCloudPublishOpen(false)}>取消</button>
+              <button type="button" className="primary" disabled={cloudBusy || !ownerApiKey.trim() || !targetSceneId} onClick={() => void handlePublishTerrainWater()}>
+                {cloudBusy ? "上传中…" : "上传并创建 Revision"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Main 3-column Workspace */}
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
