@@ -959,11 +959,12 @@ export function TerrainStudioModal({
   const handleBakeMeshFile = async (file: File) => {
     try {
       const root = await parseMeshFile(file);
-      const baked = await bakeObjectToTerrain(root, 512);
+      const baked = await bakeObjectToTerrain(root, v2Resolution);
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
+      const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, v2Resolution, GRID_RES);
       heightsRef.current = Float32Array.from(
-        baked.terrain.heights,
+        bakedPreviewHeights,
         (value) => minY + value * (maxY - minY),
       );
       baselineRef.current = new Float32Array(heightsRef.current);
@@ -971,7 +972,7 @@ export function TerrainStudioModal({
         const mesh = object as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
       });
-      setStatusNotice(`已烘焙 ${file.name} · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${baked.warning}`);
+      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
