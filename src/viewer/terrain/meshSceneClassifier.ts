@@ -17,11 +17,11 @@ export interface MeshSceneCandidate {
 }
 
 const RULES: Array<{ role: MeshSceneRole; action: MeshSceneAction; tokens: RegExp; reason: string }> = [
-  { role: "vegetation", action: "keep-object", tokens: /tree|foliage|leaf|leaves|bush|shrub|plant|grass|flower|palm|pine|oak|fern|树|植被|灌木|草|花|棕榈|松树/i, reason: "名称包含植被关键词；应保留为独立场景对象" },
-  { role: "water", action: "extract-water", tokens: /water|ocean|sea|lake|river|stream|pond|waterfall|水|海洋|海面|湖|河|溪|瀑布/i, reason: "名称包含水体关键词；应进入独立水体流程，不烘焙为地形" },
-  { role: "building", action: "keep-object", tokens: /building|house|home|wall|roof|bridge|road|structure|architecture|楼|房|建筑|墙|屋顶|桥|道路/i, reason: "名称包含建筑或构筑物关键词；应保留独立网格与碰撞体" },
-  { role: "rock", action: "keep-object", tokens: /rock|stone|boulder|cliff|岩石|石头|巨石|悬崖/i, reason: "名称包含岩石关键词；默认保留，可由创作者选择烘焙" },
-  { role: "terrain", action: "bake-terrain", tokens: /terrain|ground|landscape|地形|地面|山体|地表/i, reason: "名称明确表示地形；可作为高度图烘焙候选" },
+  { role: "vegetation", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:tree|foliage|leaf|leaves|bush|shrub|plant|grass(?:land)?|flower|palm|pine|oak|fern)(?:$|[^a-z0-9])|树|植被|灌木|草|花|棕榈|松树/i, reason: "名称包含植被关键词；应保留为独立场景对象" },
+  { role: "water", action: "extract-water", tokens: /(?:^|[^a-z0-9])(?:water(?:body|surface)?|ocean|sea|lake|river|stream|pond|waterfall)(?:$|[^a-z0-9])|水|海洋|海面|湖|河|溪|瀑布/i, reason: "名称包含水体关键词；应进入独立水体流程，不烘焙为地形" },
+  { role: "building", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:building|house|home|wall|roof|bridge|road|structure|architecture)(?:$|[^a-z0-9])|楼|房|建筑|墙|屋顶|桥|道路/i, reason: "名称包含建筑或构筑物关键词；应保留独立网格与碰撞体" },
+  { role: "rock", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:rock|rocks|stone|boulder|cliff)(?:$|[^a-z0-9])|岩石|石头|巨石|悬崖/i, reason: "名称包含岩石关键词；默认保留，可由创作者选择烘焙" },
+  { role: "terrain", action: "bake-terrain", tokens: /(?:^|[^a-z0-9])(?:terrain|ground|groundplane|landscape)(?:$|[^a-z0-9])|地形|地面|山体|地表/i, reason: "名称明确表示地形；可作为高度图烘焙候选" },
 ];
 
 function getMaterialNames(mesh: THREE.Mesh): string[] {
@@ -57,7 +57,11 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
     for (let parent = object.parent; parent; parent = parent.parent) {
       if (parent.name?.trim()) ancestorNames.push(parent.name.trim());
     }
-    const searchable = [object.name, ...ancestorNames, ...materialNames].filter(Boolean).join(" ");
+    const searchable = [object.name, ...ancestorNames, ...materialNames]
+      .filter(Boolean)
+      .join(" ")
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .toLowerCase();
     const hierarchyLabel = [...ancestorNames].reverse().concat(object.name?.trim() || []).filter(Boolean).join(" / ");
     const matching = RULES.find((rule) => rule.tokens.test(searchable));
     const triangleCount = getTriangleCount(object);
