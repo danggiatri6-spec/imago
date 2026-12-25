@@ -71,10 +71,11 @@ export function sampleSceneWaterSurface(
   z: number,
   state: SceneWaterSystemState,
 ): SceneWaterSurfaceHit | null {
-  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !state ||
+      !Array.isArray(state.lakes) || !Array.isArray(state.streams)) return null;
   let best: SceneWaterSurfaceHit | null = null;
   for (const lake of state.lakes) {
-    if (!Number.isFinite(lake.centerX) || !Number.isFinite(lake.centerZ) ||
+    if (!lake || !Number.isFinite(lake.centerX) || !Number.isFinite(lake.centerZ) ||
         !Number.isFinite(lake.waterLevelY) || !Number.isFinite(lake.radiusX) ||
         !Number.isFinite(lake.radiusZ) || lake.radiusX <= 0 || lake.radiusZ <= 0) continue;
     const nx = (x - lake.centerX) / lake.radiusX;
@@ -84,7 +85,7 @@ export function sampleSceneWaterSurface(
     }
   }
   for (const stream of state.streams) {
-    if (stream.points.length < 2 || !Number.isFinite(stream.widthMeters) ||
+    if (!stream || !Array.isArray(stream.points) || stream.points.length < 2 || !Number.isFinite(stream.widthMeters) ||
         stream.widthMeters <= 0) continue;
     const points = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
     const isValidPoint = (point: StreamControlPoint) =>
