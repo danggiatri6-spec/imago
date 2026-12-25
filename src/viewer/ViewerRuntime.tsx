@@ -1676,6 +1676,12 @@ export function ViewerRuntime({
       levelY: lake.waterLevelY,
     })), [sceneWaterSystem.lakes]);
 
+  const extractedWaterfallSpecs = useMemo(() => sceneWaterSystem.waterfalls.filter((waterfall) =>
+    [waterfall.topX, waterfall.topY, waterfall.topZ, waterfall.bottomX, waterfall.bottomY,
+      waterfall.bottomZ, waterfall.widthMeters, waterfall.flowSpeed].every(Number.isFinite) &&
+    waterfall.widthMeters > 0 && waterfall.bottomY < waterfall.topY
+  ), [sceneWaterSystem.waterfalls]);
+
   const extractedRiverSpecs = useMemo(() => sceneWaterSystem.streams
     .filter((stream) => Array.isArray(stream.points) && stream.points.length >= 2 &&
       Number.isFinite(stream.widthMeters) && stream.widthMeters > 0)
@@ -4647,7 +4653,7 @@ export function ViewerRuntime({
                 />
               ))}
 
-            {sceneWaterSystem.waterfalls.map((waterfall) => (
+            {extractedWaterfallSpecs.map((waterfall) => (
                 <WaterfallSurface
                   key={`extracted-${waterfall.id}`}
                   waterfall={waterfall}
