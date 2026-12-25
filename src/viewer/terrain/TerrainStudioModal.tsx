@@ -709,7 +709,7 @@ export function TerrainStudioModal({
         })),
         streams: waterSystem.streams.map((stream) => ({
           id: stream.id, points: stream.points.map((point) => ({ x: point.x, z: point.z })),
-          widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: 0.35,
+          widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
         })),
       });
       const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
@@ -770,18 +770,6 @@ export function TerrainStudioModal({
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "导入高度图失败");
     }
-  };
-
-  const applyV2Carving = (carve: (terrain: ReturnType<typeof createTerrainV2FromHeightfield>) => void) => {
-    const source = heightsRef.current;
-    let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
-    for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
-    const span = Math.max(0.0001, max - min);
-    const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
-    pushSnapshot();
-    carve(terrain);
-    heightsRef.current = Float32Array.from(terrain.heights, (value) => min + value * span);
-    setRenderTick((t) => t + 1);
   };
 
   const handleGenerateTerrainV2 = () => {
@@ -1344,6 +1332,7 @@ export function TerrainStudioModal({
                         points: enrichedPts,
                         widthMeters: splineWidth,
                         flowSpeed: 1.0,
+                        foamIntensity: 0.35,
                         reverseFlow:
                           enrichedPts.length >= 2 && enrichedPts[0].y < enrichedPts[enrichedPts.length - 1].y,
                         shallowColor: "#38bdf8",
@@ -1457,6 +1446,34 @@ export function TerrainStudioModal({
                 style={{ width: "100%" }}
               />
             </label>
+            {waterSystem.lakes.map((lake) => (
+              <div key={lake.id} style={{ padding: 8, borderRadius: 8, background: "rgba(19,22,41,0.85)", border: "1px solid rgba(56,189,248,0.2)", display: "flex", flexDirection: "column", gap: 5 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
+                  <strong>{lake.name}</strong>
+                  <button type="button" className="filter" style={{ fontSize: 10 }} onClick={() => setWaterSystem((prev) => ({ ...prev, lakes: prev.lakes.filter((item) => item.id !== lake.id) }))}>删除</button>
+                </div>
+                <label style={{ fontSize: 10 }}>半径：{lake.radiusX.toFixed(0)}m
+                  <input type="range" min={4} max={Math.max(8, terrainSize / 3)} value={lake.radiusX} onChange={(e) => { const radius = Number(e.target.value); setWaterSystem((prev) => ({ ...prev, lakes: prev.lakes.map((item) => item.id === lake.id ? { ...item, radiusX: radius, radiusZ: radius } : item) })); }} style={{ width: "100%" }} />
+                </label>
+                <label style={{ fontSize: 10 }}>独立水位：{lake.waterLevelY.toFixed(1)}m
+                  <input type="range" min={-20} max={80} step={0.5} value={lake.waterLevelY} onChange={(e) => setWaterSystem((prev) => ({ ...prev, lakes: prev.lakes.map((item) => item.id === lake.id ? { ...item, waterLevelY: Number(e.target.value) } : item) }))} style={{ width: "100%" }} />
+                </label>
+              </div>
+            ))}
+            {waterSystem.streams.map((stream) => (
+              <div key={stream.id} style={{ padding: 8, borderRadius: 8, background: "rgba(19,22,41,0.85)", border: "1px solid rgba(56,189,248,0.2)", display: "flex", flexDirection: "column", gap: 5 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
+                  <strong>{stream.name}</strong>
+                  <button type="button" className="filter" style={{ fontSize: 10 }} onClick={() => setWaterSystem((prev) => ({ ...prev, streams: prev.streams.filter((item) => item.id !== stream.id), waterfalls: prev.waterfalls.filter((item) => item.sourceStreamId !== stream.id) }))}>删除</button>
+                </div>
+                <label style={{ fontSize: 10 }}>流速：{stream.flowSpeed.toFixed(1)}
+                  <input type="range" min={0.1} max={5} step={0.1} value={stream.flowSpeed} onChange={(e) => setWaterSystem((prev) => ({ ...prev, streams: prev.streams.map((item) => item.id === stream.id ? { ...item, flowSpeed: Number(e.target.value) } : item) }))} style={{ width: "100%" }} />
+                </label>
+                <label style={{ fontSize: 10 }}>白沫强度：{(stream.foamIntensity ?? 0.35).toFixed(2)}
+                  <input type="range" min={0} max={1} step={0.05} value={stream.foamIntensity ?? 0.35} onChange={(e) => setWaterSystem((prev) => ({ ...prev, streams: prev.streams.map((item) => item.id === stream.id ? { ...item, foamIntensity: Number(e.target.value) } : item) }))} style={{ width: "100%" }} />
+                </label>
+              </div>
+            ))}
             {waterSystem.waterfalls.map((wf) => (
               <div
                 key={wf.id}
