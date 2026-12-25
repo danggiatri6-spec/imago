@@ -1439,8 +1439,9 @@ export function TerrainStudioModal({
     setMeshImportCandidates([]);
     setMeshCandidateActions({});
     setMeshImportFileName(null);
+    let importedRoot: THREE.Object3D | null = null;
     try {
-      const root = await parseMeshFile(file);
+      const root = importedRoot = await parseMeshFile(file);
       root.updateMatrixWorld(true);
       const sourceBounds = new THREE.Box3().setFromObject(root);
       if (sourceBounds.isEmpty()) throw new Error("模型没有有效的空间范围。");
@@ -1457,15 +1458,18 @@ export function TerrainStudioModal({
       const candidates = classifyMeshScene(root);
       if (!candidates.length) {
         disposeImportedMeshRoot(root);
+        importedRoot = null;
         throw new Error("文件中没有可识别的网格对象。");
       }
       pendingMeshRootRef.current = root;
+      importedRoot = null;
       pendingMeshFileRef.current = file;
       setMeshImportCandidates(candidates);
       setMeshCandidateActions(Object.fromEntries(candidates.map((candidate) => [candidate.id, candidate.action])));
       setMeshImportFileName(file.name);
       setStatusNotice(`已分析 ${file.name}：发现 ${candidates.length} 个网格。请逐项确认用途，再执行地形烘焙。`);
     } catch (err) {
+      disposeImportedMeshRoot(importedRoot);
       sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
       setStatusNotice(err instanceof Error ? err.message : "模型分析失败");
     }
