@@ -386,6 +386,31 @@ export function applySceneObjectActions<T extends { children: T[]; visible?: boo
   return summary;
 }
 
+/** Decode and validate the lossless little-endian Float32 heightmap payload. */
+export async function decodeScenePackHeightmapFloat32(
+  blob: Blob,
+  expectedResolution: number,
+): Promise<Float32Array> {
+  if (!Number.isInteger(expectedResolution) || expectedResolution < 2) {
+    throw new Error("高度图分辨率无效");
+  }
+  const buffer = await blob.arrayBuffer();
+  const sampleCount = expectedResolution * expectedResolution;
+  if (buffer.byteLength !== sampleCount * 4) {
+    throw new Error("Float32 高度图字节长度与分辨率不匹配");
+  }
+  const view = new DataView(buffer);
+  const heights = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    const value = view.getFloat32(i * 4, true);
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new Error(`Float32 高度图样本无效：索引 ${i} 不在 [0,1] 范围内`);
+    }
+    heights[i] = value;
+  }
+  return heights;
+}
+
 /** Converts decoded RGBA pixels into normalized interleaved beach/grass/rock weights. */
 export function decodeScenePackSplatmapPixels(
   pixels: Uint8ClampedArray,
