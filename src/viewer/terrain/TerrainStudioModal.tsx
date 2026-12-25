@@ -66,6 +66,24 @@ const BRUSH_TOOLS: Array<{ id: "raise" | "lower" | "flatten" | "smooth" | "rough
   { id: "revert", label: "还原" },
 ];
 
+function resampleHeightfield(source: Float32Array, sourceResolution: number, targetResolution: number): Float32Array {
+  if (source.length !== sourceResolution * sourceResolution) throw new Error("高度场尺寸与源分辨率不匹配");
+  if (sourceResolution === targetResolution) return new Float32Array(source);
+  const output = new Float32Array(targetResolution * targetResolution);
+  for (let y = 0; y < targetResolution; y++) {
+    const sy = y * (sourceResolution - 1) / (targetResolution - 1);
+    const y0 = Math.floor(sy), y1 = Math.min(sourceResolution - 1, y0 + 1), fy = sy - y0;
+    for (let x = 0; x < targetResolution; x++) {
+      const sx = x * (sourceResolution - 1) / (targetResolution - 1);
+      const x0 = Math.floor(sx), x1 = Math.min(sourceResolution - 1, x0 + 1), fx = sx - x0;
+      const a = source[y0 * sourceResolution + x0] * (1 - fx) + source[y0 * sourceResolution + x1] * fx;
+      const b = source[y1 * sourceResolution + x0] * (1 - fx) + source[y1 * sourceResolution + x1] * fx;
+      output[y * targetResolution + x] = a * (1 - fy) + b * fy;
+    }
+  }
+  return output;
+}
+
 function heightColorRgb(h: number, seaLevel: number, slopeDeg: number, slopeThresholdDeg: number): [number, number, number] {
   if (h < seaLevel - 4) return [12, 54, 98];
   if (h < seaLevel - 0.5) return [24, 108, 152];
@@ -97,6 +115,7 @@ export function TerrainStudioModal({
   const [v2RidgeWeight, setV2RidgeWeight] = useState(0.55);
   const [v2Smoothing, setV2Smoothing] = useState(2);
   const [v2WaterLevel, setV2WaterLevel] = useState(0.34);
+  const [v2Resolution, setV2Resolution] = useState<256 | 512>(512);
   const [seed, setSeed] = useState(20261221);
   const [islandCount, setIslandCount] = useState(8);
   const [mountainRangeCount, setMountainRangeCount] = useState(3);
@@ -792,7 +811,8 @@ export function TerrainStudioModal({
     setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
   };
   const buildScenePackV2Payload = () => {
-    const terrain = createTerrainV2FromHeightfield(heightsRef.current, GRID_RES, terrainSize, seaLevel);
+    const exportHeights = resampleHeightfield(heightsRef.current, GRID_RES, v2Resolution);
+    const terrain = createTerrainV2FromHeightfield(exportHeights, v2Resolution, terrainSize, seaLevel);
     let minHeight = Number.POSITIVE_INFINITY, maxHeight = Number.NEGATIVE_INFINITY;
     for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
     const waterJson = serializeWaterV2({
@@ -1130,7 +1150,10 @@ export function TerrainStudioModal({
                 </label>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
                   分辨率
-                  <input className="filter" value="512 × 512" readOnly style={{ width: "100%", marginTop: 4 }} />
+                  <select className="filter" value={v2Resolution} onChange={(e) => setV2Resolution(Number(e.target.value) as 256 | 512)} style={{ width: "100%", marginTop: 4 }}>
+                    <option value={256}>256 × 256</option>
+                    <option value={512}>512 × 512</option>
+                  </select>
                 </label>
                 <label style={{ fontSize: 11, color: "#cbd5e1" }}>
                   海岛数量：{islandCount}
