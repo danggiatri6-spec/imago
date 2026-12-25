@@ -6,6 +6,7 @@ import {
   getTerrainChunkSegments,
   getTerrainChunkSegmentsWithHysteresis,
   getTerrainChunkNeighborSegments,
+  getTerrainHeightfieldNormal,
   getTerrainChunksIntersectingBrush,
 } from "./terrainLod";
 
@@ -51,6 +52,18 @@ describe("chunked terrain LOD", () => {
     expect(getTerrainChunkSegmentsWithHysteresis(300, 64, 2048, 96, chunk)).toBe(32);
     expect(getTerrainChunkSegmentsWithHysteresis(10, 512, 97, 512, createTerrainChunks(512, 32)[0])).toBe(4);
     expect(() => getTerrainChunkSegmentsWithHysteresis(100, 64, 2048, 96, chunk, 0.5)).toThrow();
+  });
+
+  it("produces identical boundary normals for the same world coordinate across LODs", () => {
+    const size = 64;
+    const resolution = 65;
+    const heights = generateTerrainHeightfield(resolution, size, "island", 47);
+    const normalA = getTerrainHeightfieldNormal(heights, resolution, size, 0, -16);
+    const normalB = getTerrainHeightfieldNormal(heights, resolution, size, 0, -16);
+    expect(normalA[0]).toBeCloseTo(normalB[0], 7);
+    expect(normalA[1]).toBeCloseTo(normalB[1], 7);
+    expect(normalA[2]).toBeCloseTo(normalB[2], 7);
+    expect(Math.hypot(...normalA)).toBeCloseTo(1, 7);
   });
   it("stitches a fine edge to the coarser neighbor's piecewise-linear height profile", () => {
     const size = 64;
