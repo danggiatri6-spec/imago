@@ -82,6 +82,42 @@ describe("Scene Pack v2 loader", () => {
     expect(restoredWater.waterfallMinDropMeters).toBe(2.5);
   });
 
+  it("normalizes legacy flat ocean fields from older v2 archives", async () => {
+    const sourceTerrain = terrain();
+    const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
+    const legacyWater = JSON.stringify({
+      enabled: true,
+      levelY: 3.5,
+      shallowColor: "#55bbdd",
+      deepColor: "#124466",
+      lakes: [],
+      streams: [],
+    });
+    const archive = await createScenePackV2Archive(sourceTerrain, manifest, legacyWater);
+    const loaded = await loadScenePackV2Archive(archive);
+    expect(loaded.water.ocean).toMatchObject({
+      enabled: true,
+      levelMeters: 3.5,
+      shallowColor: "#55bbdd",
+      deepColor: "#124466",
+      waveAmplitude: 0.4,
+      waveFrequency: 1.2,
+      horizonFog: true,
+    });
+  });
+
+  it("rejects malformed lake and stream water data before restoring a scene", async () => {
+    const sourceTerrain = terrain();
+    const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
+    const malformedWater = JSON.stringify({
+      ocean: { enabled: true, levelMeters: 0, shallowColor: "#38c9c0", deepColor: "#06466b", waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true },
+      lakes: [{ id: "bad-lake", center: { x: 0, z: 0 }, radiusMeters: -4, elevationMeters: 1, rippleStrength: 0.2 }],
+      streams: [],
+    });
+    const archive = await createScenePackV2Archive(sourceTerrain, manifest, malformedWater);
+    await expect(loadScenePackV2Archive(archive)).rejects.toThrow("湖泊参数无效");
+  });
+
   it("keeps legacy v2 archives without source object metadata compatible", async () => {
     const sourceTerrain = terrain();
     const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
