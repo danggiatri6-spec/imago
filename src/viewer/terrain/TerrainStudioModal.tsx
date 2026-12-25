@@ -1046,7 +1046,7 @@ export function TerrainStudioModal({
         ? `；原场景宽度 ${loaded.scene.terrain.sizeMeters.toFixed(1)}m，已适配当前编辑区域 ${terrainSize.toFixed(1)}m`
         : "";
       setStatusNotice(
-        `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${scaleNote}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water") ? "；标记为水体的 GLB 网格仍保留原模型，尚未自动提取为水面。" : ""}`,
+        `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个、隐藏已提取水面源网格 ${restoreSummary.hiddenExtractedWater} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water" && !item.waterExtracted) ? "；发现旧版水体标记但缺少提取数据，源网格已保留显示。" : ""}${scaleNote}`,
       );
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack 导入失败");
