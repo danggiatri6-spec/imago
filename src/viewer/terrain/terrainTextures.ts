@@ -86,6 +86,14 @@ export function normalizeTerrainElevationRanges(
   for (let i = values.length - 2; i >= 0; i--) {
     values[i] = Math.min(values[i], values[i + 1] - 0.01);
   }
+  if (values[values.length - 1] > 10) {
+    const shift = values[values.length - 1] - 10;
+    for (let i = 0; i < values.length; i++) values[i] -= shift;
+  }
+  if (values[0] < -1.5) {
+    const shift = -1.5 - values[0];
+    for (let i = 0; i < values.length; i++) values[i] += shift;
+  }
   ELEVATION_BOUNDARY_KEYS.forEach((key, index) => {
     output[key] = Number(values[index].toFixed(2));
   });
