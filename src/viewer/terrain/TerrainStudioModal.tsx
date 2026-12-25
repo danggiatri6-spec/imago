@@ -1364,7 +1364,7 @@ export function TerrainStudioModal({
       );
       window.dispatchEvent(
         new CustomEvent("inrealm:terrain-studio-save", {
-          detail: { simId, resolution: GRID_RES, seaLevel, preset, seed, islandCount, mountainRangeCount, heights: heightsRef.current },
+          detail: { simId, resolution: GRID_RES, seaLevel, preset, seed, islandCount, mountainRangeCount, heights: heightsRef.current, terrainFrame: { sizeMeters: terrainFrameRef.current.sizeMeters, centerMeters: { ...terrainFrameRef.current.centerMeters } } },
         }),
       );
       saveSceneWaterSystem(simId, waterSystem);
