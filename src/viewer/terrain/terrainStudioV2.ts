@@ -263,6 +263,7 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
   const downstream = forward ? endHeight : startHeight;
   const minimumDrop = (Math.max(0, options.minimumGrade ?? 0.005) * totalLength) / heightRange;
   const targetDrop = Math.max(upstream - downstream, minimumDrop);
+  const upstreamBed = upstream - depth;
   const downstreamBed = upstream - targetDrop - depth;
   const nearestPathProgress = (px: number, pz: number): { distance: number; progress: number } => {
     let nearest = Number.POSITIVE_INFINITY, progress = 0;
@@ -283,9 +284,9 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
     const i = z * terrain.resolution + x;
     const channel = 1 - smoothstep(halfWidth * 0.45, halfWidth, hit.distance);
     const bankWeight = 1 - smoothstep(halfWidth, bank, hit.distance);
-    const targetBed = upstream + (downstreamBed - upstream) * hit.progress;
-    const carved = terrain.heights[i]! - depth * channel;
-    terrain.heights[i] = clamp(Math.min(carved, targetBed + depth * (1 - channel)), 0, 1);
+    const targetBed = upstreamBed + (downstreamBed - upstreamBed) * hit.progress;
+    const blendedBed = terrain.heights[i]! + (targetBed - terrain.heights[i]!) * channel;
+    terrain.heights[i] = clamp(Math.min(terrain.heights[i]!, blendedBed), 0, 1);
     const wi = i * 3;
     if (bankWeight > 0) {
       const blend = clamp(bankWeight * 0.85, 0, 0.85);
