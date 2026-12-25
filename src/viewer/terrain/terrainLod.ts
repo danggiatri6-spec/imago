@@ -57,7 +57,7 @@ export function getTerrainChunkSegments(
   if (!Number.isInteger(sourceResolution) || sourceResolution < 2 || terrainSize <= 0) {
     throw new Error("Invalid terrain source dimensions");
   }
-  const distanceTarget = distanceMeters < 96 ? 64 : distanceMeters < 256 ? 32 : distanceMeters < 512 ? 16 : 8;
+  const distanceTarget = distanceMeters < 96 ? 128 : distanceMeters < 256 ? 64 : distanceMeters < 512 ? 32 : distanceMeters < 768 ? 16 : 8;
   const sourceDensity = Math.max(
     1,
     Math.ceil(((sourceResolution - 1) * chunk.width) / terrainSize),
