@@ -1219,13 +1219,13 @@ export function TerrainStudioModal({
   };
 
   const handlePublishTerrainWater = async () => {
-    const payload = buildScenePackV2Payload();
-    if (payload.assets.length > 0) {
-      setStatusNotice("当前云端 terrain-water Revision 接口只接收地形与水体文件，不支持 GLB、烘焙地表贴图或 PBR 材质贴图。为避免资产静默丢失，请先导出完整本地 .inrealm；待云端资产上传接口接通后再发布完整场景。");
-      return;
-    }
     setCloudBusy(true);
     try {
+      const payload = buildScenePackV2Payload();
+      if (payload.assets.length > 0) {
+        setStatusNotice("当前云端 terrain-water Revision 接口只接收地形与水体文件，不支持 GLB、烘焙地表贴图或 PBR 材质贴图。为避免资产静默丢失，请先导出完整本地 .inrealm；待云端资产上传接口接通后再发布完整场景。");
+        return;
+      }
       const result = await uploadTerrainWaterRevision(cloudApiBase, ownerApiKey, targetSceneId, {
         sceneJson: payload.sceneJson,
         waterJson: payload.waterJson,
