@@ -1,4 +1,5 @@
 import type { TerrainV2Data, TerrainPoint } from "./terrainStudioV2";
+import type { MeshSceneAction, MeshSceneRole } from "./meshSceneClassifier";
 
 export interface ScenePackOceanV2 {
   enabled: boolean;
@@ -33,6 +34,15 @@ export interface ScenePackEnvironmentV2 {
 }
 export interface ScenePackAssetDescriptor { path: string; contentType: string; }
 export interface ScenePackAssetInput extends ScenePackAssetDescriptor { data: Blob | Uint8Array | string; }
+export interface ScenePackSceneObjectV2 {
+  nodePath: number[];
+  name: string;
+  role: MeshSceneRole;
+  action: MeshSceneAction;
+  triangleCount: number;
+  materialNames: string[];
+  boundsMeters: { x: number; y: number; z: number };
+}
 
 export interface ScenePackSceneV2 {
   version: 2;
@@ -46,6 +56,7 @@ export interface ScenePackSceneV2 {
   water: "water/water.json";
   environment: ScenePackEnvironmentV2;
   assets?: Array<{ path: string; contentType: string }>;
+  sceneObjects?: ScenePackSceneObjectV2[];
 }
 
 export function serializeWaterV2(input: ScenePackWaterV2): string {
@@ -76,6 +87,7 @@ export function createSceneManifestV2(
   heightRangeMeters: [number, number],
   environment: ScenePackEnvironmentV2,
   assets: ScenePackAssetDescriptor[] = [],
+  sceneObjects: ScenePackSceneObjectV2[] = [],
 ): ScenePackSceneV2 {
   return {
     version: 2,
@@ -89,6 +101,7 @@ export function createSceneManifestV2(
     water: "water/water.json",
     environment,
     ...(assets.length ? { assets } : {}),
+    ...(sceneObjects.length ? { sceneObjects } : {}),
   };
 }
 
