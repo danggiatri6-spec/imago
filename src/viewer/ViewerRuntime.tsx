@@ -19,7 +19,7 @@ import { LocalLakeSurface } from "./environment/LocalLakeSurface";
 import { WaterfallSurface } from "./environment/WaterfallSurface";
 import type { RiverSplinePoint } from "./environment/waterRuntime";
 import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig, type LocalLakeBodySpec } from "./environment/multiWaterSystem";
-import { loadSceneWaterSystem, WATER_SYSTEM_SAVE_EVENT, type SceneWaterSystemState } from "./terrain/waterSystemSpec";
+import { loadSceneWaterSystem, sampleSceneWaterSurface, WATER_SYSTEM_SAVE_EVENT, type SceneWaterSystemState } from "./terrain/waterSystemSpec";
 import { UnderwaterAndCausticsLayer } from "./environment/UnderwaterAndCausticsLayer";
 import { WaterM6InteractionLayer } from "./environment/WaterM6InteractionLayer";
 import { WaterM7RainLayer } from "./environment/WaterM7RainLayer";
@@ -1662,6 +1662,9 @@ export function ViewerRuntime({
     window.addEventListener(WATER_SYSTEM_SAVE_EVENT, handleWaterSystemSave);
     return () => window.removeEventListener(WATER_SYSTEM_SAVE_EVENT, handleWaterSystemSave);
   }, [worldId]);
+
+  const sampleExtractedWaterSurface = useCallback((x: number, z: number) =>
+    sampleSceneWaterSurface(x, z, sceneWaterSystem)?.levelY ?? null, [sceneWaterSystem]);
 
   const extractedLakeSpecs = useMemo<LocalLakeBodySpec[]>(() => sceneWaterSystem.lakes
     .filter((lake) => Number.isFinite(lake.centerX) && Number.isFinite(lake.centerZ) &&
@@ -4617,8 +4620,7 @@ export function ViewerRuntime({
                   sunDirection={[atmosphere.sunDir.x, atmosphere.sunDir.y, atmosphere.sunDir.z]}
                 />
               ))}
-            {envSettings.waterMode !== "off" &&
-              extractedLakeSpecs.map((lake) => (
+            {extractedLakeSpecs.map((lake) => (
                 <LocalLakeSurface
                   key={`extracted-${lake.id}`}
                   lake={{ ...lake, opacity: lake.opacity * envSettings.waterOpacity }}
@@ -4630,8 +4632,7 @@ export function ViewerRuntime({
                 />
               ))}
 
-            {envSettings.waterMode !== "off" &&
-              extractedRiverSpecs.map(({ stream, points, surfaceY }) => (
+            {extractedRiverSpecs.map(({ stream, points, surfaceY }) => (
                 <RiverSplineSurface
                   key={`extracted-${stream.id}`}
                   points={points}
@@ -4646,8 +4647,7 @@ export function ViewerRuntime({
                 />
               ))}
 
-            {envSettings.waterMode !== "off" &&
-              sceneWaterSystem.waterfalls.map((waterfall) => (
+            {sceneWaterSystem.waterfalls.map((waterfall) => (
                 <WaterfallSurface
                   key={`extracted-${waterfall.id}`}
                   waterfall={waterfall}
@@ -4674,6 +4674,7 @@ export function ViewerRuntime({
               qualityPreset={qualityPreset}
               visible={spaceTier !== "room" && spaceTier !== "chatroom"}
               avatarPosRef={avatarPosRef}
+              sampleWaterSurface={sampleExtractedWaterSurface}
             />
             </>
             )}
