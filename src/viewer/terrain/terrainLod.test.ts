@@ -20,8 +20,8 @@ describe("chunked terrain LOD", () => {
   it("marks only chunks intersecting the sculpt brush, including border overlaps", () => {
     const chunks = createTerrainChunks(96, 32);
     expect(getTerrainChunksIntersectingBrush(chunks, -32, -32, 2)).toEqual(["terrain-0-0"]);
-    expect(getTerrainChunksIntersectingBrush(chunks, 0, 0, 1)).toEqual(["terrain-0-1", "terrain-1-0", "terrain-1-1", "terrain-1-2", "terrain-2-1", "terrain-2-2"]);
-    expect(getTerrainChunksIntersectingBrush(chunks, -16, -16, 0)).toEqual(["terrain-0-0"]);
+    expect(getTerrainChunksIntersectingBrush(chunks, 0, 0, 1)).toEqual(["terrain-1-1"]);
+    expect(getTerrainChunksIntersectingBrush(chunks, -16, -16, 0)).toEqual(["terrain-0-0", "terrain-0-1", "terrain-1-0", "terrain-1-1"]);
     expect(() => getTerrainChunksIntersectingBrush(chunks, 0, 0, -1)).toThrow();
   });
   it("reduces chunk grid density with distance and never exceeds source sample density", () => {
