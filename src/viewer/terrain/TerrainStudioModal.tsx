@@ -1591,6 +1591,9 @@ export function TerrainStudioModal({
                     // Sample the newly carved channel so the preview ribbon follows the river bed.
                     points: splinePoints.map((p) => ({ x: p.x, y: sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, p.x, p.z) + 0.08, z: p.z })),
                     widthMeters: splineWidth, flowSpeed: 1.2, foamIntensity: 0.35,
+                    reverseFlow:
+                      sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, splinePoints[0]!.x, splinePoints[0]!.z) <
+                      sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, splinePoints[splinePoints.length - 1]!.x, splinePoints[splinePoints.length - 1]!.z),
                     shallowColor: "#38bdf8", foamColor: "#e0f2fe",
                   };
                   setWaterSystem((prev) => ({ ...prev, streams: [...prev.streams, stream] }));
