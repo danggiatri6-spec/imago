@@ -298,6 +298,27 @@ export async function createScenePackV2Archive(
   waterJson: string,
   assets: ScenePackAssetInput[] = [],
 ): Promise<Blob> {
+  const expectedSamples = terrain.resolution * terrain.resolution;
+  if (!Number.isInteger(terrain.resolution) || terrain.resolution < 2 ||
+      terrain.heights.length !== expectedSamples || terrain.splatWeights.length !== expectedSamples * 3) {
+    throw new Error("Scene Pack 地形采样数据与分辨率不匹配");
+  }
+  if (scene.version !== 2 || scene.terrain.resolution !== terrain.resolution ||
+      Math.abs(scene.terrain.sizeMeters - terrain.sizeMeters) > 0.001) {
+    throw new Error("Scene Pack 清单与地形分辨率或尺寸不一致");
+  }
+  for (let i = 0; i < terrain.heights.length; i++) {
+    if (!Number.isFinite(terrain.heights[i]) || terrain.heights[i] < 0 || terrain.heights[i] > 1) {
+      throw new Error("Scene Pack 高度样本必须是 [0,1] 范围内的有限数值");
+    }
+    const offset = i * 3;
+    const r = terrain.splatWeights[offset];
+    const g = terrain.splatWeights[offset + 1];
+    const b = terrain.splatWeights[offset + 2];
+    if (![r, g, b].every(Number.isFinite) || r < 0 || g < 0 || b < 0 || r + g + b <= 1e-8) {
+      throw new Error("Scene Pack 材质权重样本无效");
+    }
+  }
   const heightmap = encodeHeightmapPng(terrain);
   const splatmap = encodeSplatmapPng(terrain);
   const declaredAssets = new Set((scene.assets ?? []).map((asset) => asset.path));
