@@ -368,6 +368,8 @@ function MetricsMonitor({
 export interface ViewerRuntimeProps {
   worldId: string;
   title: string;
+  description?: string;
+  visibility?: string;
   isDemo?: boolean;
   manifest?: WorldSceneManifest;
   budget?: PerformanceBudget;
@@ -468,6 +470,8 @@ function resolveInRealmWaterTint(
 export function ViewerRuntime({
   worldId,
   title,
+  description = "",
+  visibility = "private",
   manifest = DEFAULT_DEMO_SCENE,
   showHud = true,
   defaultVrmUrl = getDefaultVrmAvatarUrl(),
@@ -6990,8 +6994,8 @@ export function ViewerRuntime({
                         const saved = await saveImagoSceneToInRealm({
                           sourceSceneId: worldId,
                           title,
-                          description: "",
-                          visibility: "private",
+                          description,
+                          visibility: visibility === "public" || visibility === "unlisted" ? visibility : "private",
                           sourceRevision: "current",
                           sceneManifest: manifest as unknown as Record<string, unknown>,
                           glb: blob,
