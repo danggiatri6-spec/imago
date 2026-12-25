@@ -7,7 +7,7 @@ import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Pr
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2 } from "./scenePackV2";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
   detectWaterfallsFromStream,
@@ -160,6 +160,7 @@ export function TerrainStudioModal({
   const [globalElevationStep, setGlobalElevationStep] = useState(1);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [sourceSceneAsset, setSourceSceneAsset] = useState<File | null>(null);
+  const [sourceSceneObjects, setSourceSceneObjects] = useState<ScenePackSceneObjectV2[]>([]);
   const [meshImportCandidates, setMeshImportCandidates] = useState<MeshSceneCandidate[]>([]);
   const [meshCandidateActions, setMeshCandidateActions] = useState<Record<string, MeshSceneAction>>({});
   const [meshImportFileName, setMeshImportFileName] = useState<string | null>(null);
@@ -889,7 +890,7 @@ export function TerrainStudioModal({
       : [];
     const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
       skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
-    }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })));
+    }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })), sourceSceneObjects);
     return {
       terrain,
       scene,
@@ -910,7 +911,7 @@ export function TerrainStudioModal({
       link.href = url; link.download = `${simTitle.replace(/[^a-z0-9_-]+/gi, "-") || "inrealm-scene"}.inrealm`;
       link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       setStatusNotice(payload.assets.length
-        ? "已导出 Scene Pack v2：包含地形、水体、scene.json 和原始 GLB（树木、建筑等仍保留在源模型中）"
+        ? `已导出 Scene Pack v2：包含原始 GLB、${sourceSceneObjects.length} 条网格用途记录、地形和水体。`
         : "已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json。未附带原始 GLB 场景资源。");
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack v2 导出失败");
@@ -1039,6 +1040,7 @@ export function TerrainStudioModal({
     pendingMeshRootRef.current = null;
     pendingMeshFileRef.current = null;
     setSourceSceneAsset(null);
+    setSourceSceneObjects([]);
     setMeshImportCandidates([]);
     setMeshCandidateActions({});
     setMeshImportFileName(null);
@@ -1079,6 +1081,15 @@ export function TerrainStudioModal({
       const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
       if (meshImportFileName.toLowerCase().endsWith(".glb") && pendingMeshFileRef.current) {
         setSourceSceneAsset(pendingMeshFileRef.current);
+        setSourceSceneObjects(meshImportCandidates.map((candidate) => ({
+          nodePath: candidate.nodePath,
+          name: candidate.name,
+          role: candidate.role,
+          action: meshCandidateActions[candidate.id] ?? candidate.action,
+          triangleCount: candidate.triangleCount,
+          materialNames: candidate.materialNames,
+          boundsMeters: candidate.boundsMeters,
+        })));
       }
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
