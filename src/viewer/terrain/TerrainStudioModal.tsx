@@ -1266,6 +1266,7 @@ export function TerrainStudioModal({
             nodePath: candidate.nodePath, name: candidate.name, role: candidate.role,
             action, triangleCount: candidate.triangleCount, materialNames: candidate.materialNames,
             boundsMeters: candidate.boundsMeters,
+            ...(action === "extract-water" && extractedIds.has(candidate.id) ? { waterExtracted: true } : {}),
           };
         }));
       }
@@ -1551,7 +1552,7 @@ export function TerrainStudioModal({
                    </div>
                    <div style={{ display: "flex", gap: 6 }}>
                      <button type="button" className="primary" style={{ flex: 1, fontSize: 10 }} onClick={() => void handleConfirmMeshBake()}>
-                       烘焙已选地形（{meshImportCandidates.filter((item) => meshCandidateActions[item.id] === "bake-terrain").length}）
+                       处理选中对象（地形 {meshImportCandidates.filter((item) => meshCandidateActions[item.id] === "bake-terrain").length} / 水体 {meshImportCandidates.filter((item) => meshCandidateActions[item.id] === "extract-water").length}）
                      </button>
                      <button type="button" className="filter" style={{ fontSize: 10 }} onClick={() => {
                        disposeImportedMeshRoot(pendingMeshRootRef.current);
