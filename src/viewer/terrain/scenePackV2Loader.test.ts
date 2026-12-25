@@ -38,6 +38,15 @@ describe("Scene Pack v2 loader", () => {
     expect(loaded.files.has("terrain/splatmap.png")).toBe(true);
   });
 
+  it("round-trips local terrain center metadata", async () => {
+    const sourceTerrain = terrain();
+    sourceTerrain.centerMeters = { x: 23.75, z: -11.5 };
+    const manifest = createSceneManifestV2(sourceTerrain, [0, 10], environment);
+    const archive = await createScenePackV2Archive(sourceTerrain, manifest, water);
+    const loaded = await loadScenePackV2Archive(archive);
+    expect(loaded.scene.terrain.centerMeters).toEqual({ x: 23.75, z: -11.5 });
+  });
+
   it("decodes little-endian Float32 heightmaps and rejects invalid samples", async () => {
     const bytes = new ArrayBuffer(16);
     const view = new DataView(bytes);
