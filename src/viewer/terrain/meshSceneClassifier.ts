@@ -53,7 +53,11 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
     const box = new THREE.Box3().setFromObject(object);
     const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
     const materialNames = getMaterialNames(object);
-    const searchable = [object.name, ...materialNames].filter(Boolean).join(" ");
+    const ancestorNames: string[] = [];
+    for (let parent = object.parent; parent; parent = parent.parent) {
+      if (parent.name?.trim()) ancestorNames.push(parent.name.trim());
+    }
+    const searchable = [object.name, ...ancestorNames, ...materialNames].filter(Boolean).join(" ");
     const matching = RULES.find((rule) => rule.tokens.test(searchable));
     const triangleCount = getTriangleCount(object);
     const hasMultipleMaterialGroups = object.geometry.groups.length > 1 || materialNames.length > 1;
