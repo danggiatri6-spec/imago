@@ -234,6 +234,7 @@ export function TerrainStudioModal({
   const splatWeightsRef = useRef<Float32Array | null>(null);
   const highResolutionSplatWeightsRef = useRef<Float32Array | null>(null);
   const terrainFrameRef = useRef<{ sizeMeters: number; centerMeters: { x: number; z: number } }>({ sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } });
+  const sourceSceneTransformRef = useRef<{ scale: number; centerX: number; centerZ: number }>({ scale: 1, centerX: 0, centerZ: 0 });
   const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number]; sizeMeters: number; centerMeters?: { x: number; z: number } } | null>(null);
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
@@ -290,6 +291,7 @@ export function TerrainStudioModal({
     highResolutionSplatWeightsRef.current = null;
     highResolutionHeightmapRef.current = null;
     terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
+    sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
     const base = buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, seed, islandCount, mountainRangeCount);
     baselineRef.current = base;
     try {
@@ -1004,11 +1006,21 @@ export function TerrainStudioModal({
             value * (highResolutionSource.heightRangeMeters[1] - highResolutionSource.heightRangeMeters[0]),
         )
       : resampleHeightfield(heightsRef.current, GRID_RES, exportResolution);
-    const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, terrainFrameRef.current.sizeMeters, seaLevel);
-    terrain.centerMeters = { ...terrainFrameRef.current.centerMeters };
+    const sourceTransform = sourceSceneTransformRef.current;
+    const toSourceX = (x: number) => x / sourceTransform.scale + sourceTransform.centerX;
+    const toSourceZ = (z: number) => z / sourceTransform.scale + sourceTransform.centerZ;
+    const toSourceLength = (value: number) => value / sourceTransform.scale;
+    const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, toSourceLength(terrainFrameRef.current.sizeMeters), seaLevel);
+    terrain.centerMeters = {
+      x: toSourceX(terrainFrameRef.current.centerMeters.x),
+      z: toSourceZ(terrainFrameRef.current.centerMeters.z),
+    };
     if (highResolutionSource) {
       terrain.heights = new Float32Array(highResolutionSource.heights);
-      if (highResolutionSource.centerMeters) terrain.centerMeters = { ...highResolutionSource.centerMeters };
+      if (highResolutionSource.centerMeters) terrain.centerMeters = {
+        x: toSourceX(highResolutionSource.centerMeters.x),
+        z: toSourceZ(highResolutionSource.centerMeters.z),
+      };
     }
     if (highResolutionSplatWeightsRef.current) {
       terrain.splatWeights = new Float32Array(highResolutionSplatWeightsRef.current);
@@ -1028,18 +1040,23 @@ export function TerrainStudioModal({
         waveAmplitude, waveFrequency, horizonFog,
       },
       lakes: waterSystem.lakes.map((lake) => ({
-        id: lake.id, center: { x: lake.centerX, z: lake.centerZ },
-        radiusMeters: Math.max(lake.radiusX, lake.radiusZ),
-        radiusX: lake.radiusX, radiusZ: lake.radiusZ,
+        id: lake.id, center: { x: toSourceX(lake.centerX), z: toSourceZ(lake.centerZ) },
+        radiusMeters: toSourceLength(Math.max(lake.radiusX, lake.radiusZ)),
+        radiusX: toSourceLength(lake.radiusX), radiusZ: toSourceLength(lake.radiusZ),
         elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
         shallowColor: lake.shallowColor, deepColor: lake.deepColor, opacity: lake.opacity,
       })),
       streams: waterSystem.streams.map((stream) => ({
-        id: stream.id, points: stream.points.map((point) => ({ x: point.x, y: point.y, z: point.z })),
-        widthMeters: stream.widthMeters, flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
+        id: stream.id, points: stream.points.map((point) => ({ x: toSourceX(point.x), y: point.y, z: toSourceZ(point.z) })),
+        widthMeters: toSourceLength(stream.widthMeters), flowSpeed: stream.flowSpeed, foamIntensity: stream.foamIntensity ?? 0.35,
         shallowColor: stream.shallowColor, foamColor: stream.foamColor, reverseFlow: stream.reverseFlow,
       })),
-      waterfalls: waterSystem.waterfalls.map((waterfall) => ({ ...waterfall })) as ScenePackWaterfallV2[],
+      waterfalls: waterSystem.waterfalls.map((waterfall) => ({
+        ...waterfall,
+        topX: toSourceX(waterfall.topX), topZ: toSourceZ(waterfall.topZ),
+        bottomX: toSourceX(waterfall.bottomX), bottomZ: toSourceZ(waterfall.bottomZ),
+        widthMeters: toSourceLength(waterfall.widthMeters),
+      })) as ScenePackWaterfallV2[],
       waterfallSlopeThresholdDeg: waterSystem.waterfallSlopeThresholdDeg,
       waterfallMinDropMeters: waterSystem.waterfallMinDropMeters,
     });
@@ -1173,6 +1190,7 @@ export function TerrainStudioModal({
         sourceCenterZ = (bounds.min.z + bounds.max.z) * 0.5;
         const sourceSize = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z);
         sourceFitScale = sourceSize > 0 ? terrainSize / sourceSize : 1;
+        sourceSceneTransformRef.current = { scale: sourceFitScale, centerX: sourceCenterX, centerZ: sourceCenterZ };
         parsedRoot.scale.set(sourceFitScale, 1, sourceFitScale);
         parsedRoot.position.set(-sourceCenterX * sourceFitScale, 0, -sourceCenterZ * sourceFitScale);
         parsedRoot.updateMatrixWorld(true);
@@ -1181,6 +1199,7 @@ export function TerrainStudioModal({
       // The restored GLB is fitted to the editor's current workspace, so apply the
       // exact same XZ transform to every dependent item. Legacy packs keep their
       // historical origin-centred terrain convention.
+      if (!glbAsset) sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
       const transformSourceX = (x: number) => hasSourceWorldTerrainFrame && glbAsset
         ? (x - sourceCenterX) * sourceFitScale : x;
       const transformSourceZ = (z: number) => hasSourceWorldTerrainFrame && glbAsset
