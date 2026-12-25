@@ -276,6 +276,47 @@ export function resampleTerrainHeightfield(
   return out;
 }
 
+/** Applies a square patch heightfield to the matching world-space XZ region of a larger terrain. */
+export function applyTerrainHeightfieldPatch(
+  base: Float32Array,
+  baseResolution: number,
+  baseSizeMeters: number,
+  patch: Float32Array,
+  patchResolution: number,
+  patchSizeMeters: number,
+  patchCenter: { x: number; z: number },
+): Float32Array {
+  if (baseResolution < 2 || patchResolution < 2 ||
+      base.length !== baseResolution * baseResolution ||
+      patch.length !== patchResolution * patchResolution ||
+      !Number.isFinite(baseSizeMeters) || baseSizeMeters <= 0 ||
+      !Number.isFinite(patchSizeMeters) || patchSizeMeters <= 0 ||
+      !Number.isFinite(patchCenter.x) || !Number.isFinite(patchCenter.z)) {
+    throw new Error("Invalid terrain patch dimensions or frame");
+  }
+  const output = new Float32Array(base);
+  const halfBase = baseSizeMeters * 0.5;
+  const halfPatch = patchSizeMeters * 0.5;
+  for (let z = 0; z < baseResolution; z++) {
+    const worldZ = (z / (baseResolution - 1)) * baseSizeMeters - halfBase;
+    const v = (worldZ - patchCenter.z + halfPatch) / patchSizeMeters;
+    if (v < 0 || v > 1) continue;
+    const pz = v * (patchResolution - 1);
+    const z0 = Math.floor(pz), z1 = Math.min(patchResolution - 1, z0 + 1), tz = pz - z0;
+    for (let x = 0; x < baseResolution; x++) {
+      const worldX = (x / (baseResolution - 1)) * baseSizeMeters - halfBase;
+      const u = (worldX - patchCenter.x + halfPatch) / patchSizeMeters;
+      if (u < 0 || u > 1) continue;
+      const px = u * (patchResolution - 1);
+      const x0 = Math.floor(px), x1 = Math.min(patchResolution - 1, x0 + 1), tx = px - x0;
+      const a = patch[z0 * patchResolution + x0] * (1 - tx) + patch[z0 * patchResolution + x1] * tx;
+      const b = patch[z1 * patchResolution + x0] * (1 - tx) + patch[z1 * patchResolution + x1] * tx;
+      output[z * baseResolution + x] = a * (1 - tz) + b * tz;
+    }
+  }
+  return output;
+}
+
 /**
  * Samples terrain height at any world (x, z) using bilinear interpolation.
  */
