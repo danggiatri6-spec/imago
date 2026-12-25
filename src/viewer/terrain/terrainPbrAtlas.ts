@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { createProceduralTerrainTexture, type TerrainTextureLayer } from "./terrainTextures";
 
 export interface TerrainPbrAtlases {
-  albedo: THREE.CanvasTexture;
-  normal: THREE.CanvasTexture;
-  orm: THREE.CanvasTexture;
+  albedo: THREE.Texture;
+  normal: THREE.Texture;
+  orm: THREE.Texture;
 }
 
 const ATLAS_SIZE = 1024;
