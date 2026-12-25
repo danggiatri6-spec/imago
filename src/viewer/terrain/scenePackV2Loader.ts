@@ -1,0 +1,226 @@
+import type { ScenePackSceneObjectV2, ScenePackSceneV2 } from "./scenePackV2";
+
+const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
+const MAX_ENTRY_BYTES = 256 * 1024 * 1024;
+const EOCD_SIGNATURE = 0x06054b50;
+const CENTRAL_SIGNATURE = 0x02014b50;
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+export interface LoadedScenePackV2 {
+  scene: ScenePackSceneV2;
+  water: Record<string, unknown>;
+  files: Map<string, Blob>;
+  sourceSceneAssets: Array<{ path: string; contentType: string; blob: Blob }>;
+}
+
+interface CentralEntry {
+  path: string;
+  method: number;
+  crc: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  localOffset: number;
+}
+
+function readU16(view: DataView, offset: number): number {
+  if (offset + 2 > view.byteLength) throw new Error("Scene Pack ZIP 结构损坏");
+  return view.getUint16(offset, true);
+}
+function readU32(view: DataView, offset: number): number {
+  if (offset + 4 > view.byteLength) throw new Error("Scene Pack ZIP 结构损坏");
+  return view.getUint32(offset, true);
+}
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function normalizeArchivePath(path: string): string {
+  const normalized = path.replace(/\\/g, "/");
+  if (!normalized || normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized) ||
+      normalized.split("/").some((part) => part === ".." || part === ".")) {
+    throw new Error(`Scene Pack 包含不安全的资源路径：${path}`);
+  }
+  return normalized;
+}
+function findEocd(view: DataView): number {
+  const min = Math.max(0, view.byteLength - 22 - 0xffff);
+  for (let offset = view.byteLength - 22; offset >= min; offset--) {
+    if (readU32(view, offset) === EOCD_SIGNATURE) {
+      const commentLength = readU16(view, offset + 20);
+      if (offset + 22 + commentLength === view.byteLength) return offset;
+    }
+  }
+  throw new Error("不是有效的 Scene Pack ZIP 文件（缺少目录结束标记）");
+}
+function readCentralDirectory(bytes: Uint8Array): CentralEntry[] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const eocd = findEocd(view);
+  const disk = readU16(view, eocd + 4);
+  const centralDisk = readU16(view, eocd + 6);
+  const diskEntries = readU16(view, eocd + 8);
+  const totalEntries = readU16(view, eocd + 10);
+  const centralSize = readU32(view, eocd + 12);
+  const centralOffset = readU32(view, eocd + 16);
+  if (disk !== 0 || centralDisk !== 0 || diskEntries !== totalEntries) {
+    throw new Error("不支持分卷 ZIP Scene Pack");
+  }
+  if (totalEntries === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
+    throw new Error("暂不支持 ZIP64 Scene Pack");
+  }
+  if (centralOffset + centralSize > eocd) throw new Error("Scene Pack ZIP 中央目录越界");
+
+  const entries: CentralEntry[] = [];
+  const seen = new Set<string>();
+  let offset = centralOffset;
+  for (let i = 0; i < totalEntries; i++) {
+    if (readU32(view, offset) !== CENTRAL_SIGNATURE) throw new Error("Scene Pack ZIP 中央目录损坏");
+    const flags = readU16(view, offset + 8);
+    const method = readU16(view, offset + 10);
+    const crc = readU32(view, offset + 16);
+    const compressedSize = readU32(view, offset + 20);
+    const uncompressedSize = readU32(view, offset + 24);
+    const nameLength = readU16(view, offset + 28);
+    const extraLength = readU16(view, offset + 30);
+    const commentLength = readU16(view, offset + 32);
+    const localOffset = readU32(view, offset + 42);
+    const nameStart = offset + 46;
+    const next = nameStart + nameLength + extraLength + commentLength;
+    if (next > view.byteLength) throw new Error("Scene Pack ZIP 文件名或扩展字段越界");
+    if ((flags & 1) !== 0) throw new Error("不支持加密的 Scene Pack ZIP");
+    if (method !== 0 && method !== 8) throw new Error(`不支持 ZIP 压缩方式：${method}`);
+    if (uncompressedSize > MAX_ENTRY_BYTES || compressedSize > MAX_ENTRY_BYTES) {
+      throw new Error("Scene Pack 单个资源超过 256 MB 限制");
+    }
+    const path = normalizeArchivePath(UTF8.decode(bytes.subarray(nameStart, nameStart + nameLength)));
+    if (path.endsWith("/")) { offset = next; continue; }
+    if (seen.has(path)) throw new Error(`Scene Pack 存在重复资源路径：${path}`);
+    seen.add(path);
+    entries.push({ path, method, crc, compressedSize, uncompressedSize, localOffset });
+    offset = next;
+  }
+  if (offset !== centralOffset + centralSize) throw new Error("Scene Pack ZIP 中央目录长度不匹配");
+  return entries;
+}
+async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
+  if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器不支持 ZIP Deflate 解压");
+  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function extractEntry(bytes: Uint8Array, entry: CentralEntry): Promise<Uint8Array> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const offset = entry.localOffset;
+  if (readU32(view, offset) !== 0x04034b50) throw new Error(`资源头损坏：${entry.path}`);
+  const flags = readU16(view, offset + 6);
+  const method = readU16(view, offset + 8);
+  const nameLength = readU16(view, offset + 26);
+  const extraLength = readU16(view, offset + 28);
+  if ((flags & 1) !== 0 || method !== entry.method) throw new Error(`资源压缩标记不一致：${entry.path}`);
+  const dataStart = offset + 30 + nameLength + extraLength;
+  const dataEnd = dataStart + entry.compressedSize;
+  if (dataEnd > bytes.byteLength) throw new Error(`资源数据越界：${entry.path}`);
+  const compressed = bytes.subarray(dataStart, dataEnd);
+  const result = entry.method === 0 ? new Uint8Array(compressed) : await inflateRaw(compressed);
+  if (result.byteLength !== entry.uncompressedSize || crc32(result) !== entry.crc) {
+    throw new Error(`资源校验失败（长度或 CRC32 不匹配）：${entry.path}`);
+  }
+  return result;
+}
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function validateSceneManifest(value: unknown): ScenePackSceneV2 {
+  if (!isRecord(value) || value.version !== 2 || !isRecord(value.terrain) ||
+      !isRecord(value.environment) || value.water !== "water/water.json") {
+    throw new Error("Scene Pack scene.json 格式无效或版本不受支持");
+  }
+  const terrain = value.terrain;
+  const range = terrain.heightRangeMeters;
+  if (!Number.isFinite(terrain.sizeMeters) || Number(terrain.sizeMeters) <= 0 ||
+      !Array.isArray(range) || range.length !== 2 ||
+      !range.every((v) => typeof v === "number" && Number.isFinite(v)) ||
+      Number(range[1]) <= Number(range[0]) ||
+      (terrain.resolution !== 256 && terrain.resolution !== 512) ||
+      terrain.heightmap !== "terrain/heightmap.png" || terrain.splatmap !== "terrain/splatmap.png") {
+    throw new Error("Scene Pack 地形清单无效");
+  }
+  const environment = value.environment;
+  if (!["sl-native", "custom"].includes(String(environment.skySource)) ||
+      !["clear", "sunset", "night", "cloudy", "light-rain", "heavy-rain", "snow"].includes(String(environment.weather)) ||
+      !Number.isFinite(environment.timeOfDay) || Number(environment.timeOfDay) < 0 ||
+      Number(environment.timeOfDay) > 24 || !Number.isFinite(environment.fogDensity)) {
+    throw new Error("Scene Pack 环境清单无效");
+  }
+  if (value.assets !== undefined && (!Array.isArray(value.assets) || value.assets.some((asset) =>
+    !isRecord(asset) || typeof asset.path !== "string" || !asset.path.startsWith("assets/") ||
+    typeof asset.contentType !== "string" || asset.path.includes("..")))) {
+    throw new Error("Scene Pack 资源清单无效");
+  }
+  if (value.sceneObjects !== undefined && (!Array.isArray(value.sceneObjects) || value.sceneObjects.some((item) =>
+    !isRecord(item) || !Array.isArray(item.nodePath) ||
+    !item.nodePath.every((part) => Number.isInteger(part) && Number(part) >= 0) ||
+    typeof item.name !== "string" || !["terrain", "vegetation", "water", "building", "rock", "review"].includes(String(item.role)) ||
+    !["bake-terrain", "keep-object", "extract-water", "ignore-heightmap", "review"].includes(String(item.action))))) {
+    throw new Error("Scene Pack 对象分类清单无效");
+  }
+  return value as unknown as ScenePackSceneV2;
+}
+
+/**
+ * Reads Imago's ZIP-based Scene Pack v2. Both STORE (our exporter) and
+ * standard Deflate entries are supported. Files are returned as Blobs so GLB
+ * assets can be handed directly to GLTFLoader without copying through text.
+ */
+export async function loadScenePackV2Archive(input: Blob | ArrayBuffer | Uint8Array): Promise<LoadedScenePackV2> {
+  const source = input instanceof Blob ? await input.arrayBuffer() : input instanceof Uint8Array ? input : input;
+  if (source.byteLength > MAX_ARCHIVE_BYTES) throw new Error("Scene Pack 超过 512 MB 限制");
+  const bytes = new Uint8Array(source);
+  const entries = readCentralDirectory(bytes);
+  const files = new Map<string, Blob>();
+  for (const entry of entries) {
+    const content = await extractEntry(bytes, entry);
+    files.set(entry.path, new Blob([content as BlobPart], {
+      type: entry.path.endsWith(".glb") ? "model/gltf-binary" :
+        entry.path.endsWith(".png") ? "image/png" : "application/octet-stream",
+    }));
+  }
+  const sceneBlob = files.get("scene.json");
+  const waterBlob = files.get("water/water.json");
+  const heightmap = files.get("terrain/heightmap.png");
+  const splatmap = files.get("terrain/splatmap.png");
+  if (!sceneBlob || !waterBlob || !heightmap || !splatmap) {
+    throw new Error("Scene Pack 缺少 scene.json、水体或地形贴图资源");
+  }
+  const scene = validateSceneManifest(JSON.parse(await sceneBlob.text()));
+  const water = JSON.parse(await waterBlob.text());
+  if (!isRecord(water) || !isRecord(water.ocean) || !Array.isArray(water.lakes) || !Array.isArray(water.streams)) {
+    throw new Error("Scene Pack water.json 格式无效");
+  }
+  const declared = new Map((scene.assets ?? []).map((asset) => [asset.path, asset.contentType]));
+  const actual = [...files.keys()].filter((path) => path.startsWith("assets/"));
+  if (declared.size !== actual.length || actual.some((path) => !declared.has(path))) {
+    throw new Error("Scene Pack 声明的资源与归档内容不一致");
+  }
+  const sourceSceneAssets = actual.map((path) => ({
+    path,
+    contentType: declared.get(path) ?? "application/octet-stream",
+    blob: files.get(path)!,
+  }));
+  return { scene, water, files, sourceSceneAssets };
+}
+
+/** Resolves a recorded mesh by its original child-index path after GLB reload. */
+export function resolveSceneObjectNode<T extends { children: T[] }>(
+  root: T,
+  record: Pick<ScenePackSceneObjectV2, "nodePath">,
+): T | null {
+  let current: T | undefined = root;
+  for (const index of record.nodePath) {
+    current = current?.children[index];
+    if (!current) return null;
+  }
+  return current ?? null;
+}
