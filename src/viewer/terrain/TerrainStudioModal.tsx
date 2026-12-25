@@ -225,6 +225,8 @@ export function TerrainStudioModal({
   const baselineRef = useRef<Float32Array>(buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, 20261221, 8, 3));
   const heightsRef = useRef<Float32Array>(new Float32Array(baselineRef.current));
   const splatWeightsRef = useRef<Float32Array | null>(null);
+  const highResolutionSplatWeightsRef = useRef<Float32Array | null>(null);
+  const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number] } | null>(null);
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
   const [historyMeta, setHistoryMeta] = useState({ undo: 0, redo: 0 });
@@ -241,6 +243,8 @@ export function TerrainStudioModal({
 
   const pushSnapshot = useCallback(() => {
     splatWeightsRef.current = null;
+    highResolutionSplatWeightsRef.current = null;
+    highResolutionHeightmapRef.current = null;
     historyRef.current.push(new Float32Array(heightsRef.current));
     if (historyRef.current.length > MAX_HISTORY_STEPS) historyRef.current.shift();
     redoRef.current = [];
@@ -252,6 +256,8 @@ export function TerrainStudioModal({
     if (!prev) return;
     redoRef.current.push(new Float32Array(heightsRef.current));
     splatWeightsRef.current = null;
+    highResolutionSplatWeightsRef.current = null;
+    highResolutionHeightmapRef.current = null;
     heightsRef.current = prev;
     setHistoryMeta({ undo: historyRef.current.length, redo: redoRef.current.length });
     setRenderTick((t) => t + 1);
@@ -262,6 +268,8 @@ export function TerrainStudioModal({
     if (!next) return;
     historyRef.current.push(new Float32Array(heightsRef.current));
     splatWeightsRef.current = null;
+    highResolutionSplatWeightsRef.current = null;
+    highResolutionHeightmapRef.current = null;
     heightsRef.current = next;
     setHistoryMeta({ undo: historyRef.current.length, redo: redoRef.current.length });
     setRenderTick((t) => t + 1);
@@ -956,11 +964,22 @@ export function TerrainStudioModal({
     setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
   };
   const buildScenePackV2Payload = () => {
-    const exportHeights = resampleHeightfield(heightsRef.current, GRID_RES, v2Resolution);
-    const terrain = createTerrainV2FromHeightfield(exportHeights, v2Resolution, terrainSize, seaLevel);
-    if (splatWeightsRef.current) terrain.splatWeights = resampleSplatWeights(splatWeightsRef.current, GRID_RES, v2Resolution);
-    let minHeight = Number.POSITIVE_INFINITY, maxHeight = Number.NEGATIVE_INFINITY;
-    for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
+    const highResolutionSource = highResolutionHeightmapRef.current;
+    const exportResolution = highResolutionSource?.resolution ?? v2Resolution;
+    const exportHeights = highResolutionSource
+      ? new Float32Array(highResolutionSource.heights)
+      : resampleHeightfield(heightsRef.current, GRID_RES, exportResolution);
+    const terrain = createTerrainV2FromHeightfield(exportHeights, exportResolution, terrainSize, seaLevel);
+    if (highResolutionSplatWeightsRef.current) {
+      terrain.splatWeights = new Float32Array(highResolutionSplatWeightsRef.current);
+    } else if (splatWeightsRef.current) {
+      terrain.splatWeights = resampleSplatWeights(splatWeightsRef.current, GRID_RES, exportResolution);
+    }
+    let minHeight = highResolutionSource?.heightRangeMeters[0] ?? Number.POSITIVE_INFINITY;
+    let maxHeight = highResolutionSource?.heightRangeMeters[1] ?? Number.NEGATIVE_INFINITY;
+    if (!highResolutionSource) {
+      for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
+    }
     const waterJson = serializeWaterV2({
       ocean: {
         enabled: oceanPreview, levelMeters: seaLevel,
@@ -1086,6 +1105,12 @@ export function TerrainStudioModal({
       pushSnapshot();
       heightsRef.current = restoredHeights;
       splatWeightsRef.current = restoredSplatWeights;
+      highResolutionSplatWeightsRef.current = new Float32Array(sourceSplatWeights);
+      highResolutionHeightmapRef.current = {
+        heights: new Float32Array(normalized),
+        resolution: loaded.scene.terrain.resolution,
+        heightRangeMeters: [minY, maxY],
+      };
       baselineRef.current = new Float32Array(restoredHeights);
       setWaterSystem({
         version: 1, lakes, streams, waterfalls,
@@ -1328,8 +1353,13 @@ export function TerrainStudioModal({
         setTerrainAlbedoAsset(bakedAlbedo);
         pushSnapshot();
         const [minY, maxY] = baked.heightRangeMeters;
-        const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, v2Resolution, GRID_RES);
+        const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, bakedResolution, GRID_RES);
         heightsRef.current = Float32Array.from(bakedPreviewHeights, (value) => minY + value * (maxY - minY));
+        highResolutionHeightmapRef.current = {
+          heights: new Float32Array(baked.terrain.heights),
+          resolution: bakedResolution,
+          heightRangeMeters: [minY, maxY],
+        };
         baselineRef.current = new Float32Array(heightsRef.current);
       }
       if (meshImportFileName.toLowerCase().endsWith(".glb") && pendingMeshFileRef.current) {
