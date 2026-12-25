@@ -53,8 +53,8 @@ describe("Terrain Studio v2 core", () => {
     terrain.heights.fill(1);
     carveLakeBasin(terrain, { center: { x: 0, z: 0 }, radiusMeters: 32, depthMeters: 2, elevationMeters: 14 });
     const center = terrain.heights[16 * 32 + 16];
-    expect(center).toBeLessThanOrEqual(0.5);
-    expect(center).toBeGreaterThanOrEqual(0);
+    // Water level 14m maps to 0.5; a configured 2m depth over an 8m range maps to 0.25.
+    expect(center).toBeCloseTo(0.25, 4);
   });
   it("serializes backward-compatible ocean plus lakes and streams and a v2 scene manifest", async () => {
     const water = JSON.parse(serializeWaterV2({
