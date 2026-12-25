@@ -529,6 +529,75 @@ export function TerrainStudioModal({
       scene.add(waterMesh);
     }
 
+    const localWaterGeometries: THREE.BufferGeometry[] = [];
+    const localWaterMaterials: THREE.Material[] = [];
+    for (const lake of waterSystem.lakes) {
+      const geometry = new THREE.CircleGeometry(1, 48);
+      geometry.rotateX(-Math.PI / 2);
+      geometry.scale(Math.max(1, lake.radiusX), 1, Math.max(1, lake.radiusZ));
+      const material = new THREE.MeshPhysicalMaterial({
+        color: lake.shallowColor, roughness: 0.16, metalness: 0.08,
+        transparent: true, opacity: lake.opacity, clearcoat: 0.85,
+        depthWrite: false, side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(lake.centerX, lake.waterLevelY + 0.035, lake.centerZ);
+      scene.add(mesh);
+      localWaterGeometries.push(geometry);
+      localWaterMaterials.push(material);
+    }
+
+    const flowMaterials: THREE.ShaderMaterial[] = [];
+    for (const stream of waterSystem.streams) {
+      if (stream.points.length < 3) continue;
+      const curve = new THREE.CatmullRomCurve3(stream.points.map((point) =>
+        new THREE.Vector3(point.x, point.y + 0.06, point.z),
+      ));
+      const segments = Math.max(32, stream.points.length * 16);
+      const positions = new Float32Array((segments + 1) * 2 * 3);
+      const uvs = new Float32Array((segments + 1) * 2 * 2);
+      const indices = new Uint32Array(segments * 6);
+      const halfWidth = Math.max(0.5, stream.widthMeters * 0.5);
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const point = curve.getPointAt(t);
+        const tangent = curve.getTangentAt(t).setY(0).normalize();
+        const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize().multiplyScalar(halfWidth);
+        const left = point.clone().add(side), right = point.clone().sub(side);
+        const base = i * 6;
+        positions.set([left.x, left.y, left.z, right.x, right.y, right.z], i * 6);
+        uvs.set([0, t * 8, 1, t * 8], i * 4);
+        if (i < segments) {
+          const vertex = i * 2;
+          const offset = i * 6;
+          indices.set([vertex, vertex + 1, vertex + 2, vertex + 1, vertex + 3, vertex + 2], offset);
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+      geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+      geometry.computeVertexNormals();
+      const material = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uSpeed: { value: Math.max(0.1, stream.flowSpeed) },
+          uFoam: { value: Math.max(0, Math.min(1, stream.foamIntensity ?? 0.35)) },
+          uWater: { value: new THREE.Color(stream.shallowColor) },
+          uFoamColor: { value: new THREE.Color(stream.foamColor) },
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float uTime; uniform float uSpeed; uniform float uFoam; uniform vec3 uWater; uniform vec3 uFoamColor; varying vec2 vUv; void main() { float flow = fract(vUv.y * 1.8 - uTime * uSpeed * 0.22); float ripple = (1.0 - smoothstep(0.02, 0.18, flow)) * 0.18; float crest = sin(vUv.x * 31.0 + vUv.y * 5.0 - uTime * uSpeed * 1.8) * 0.5 + 0.5; float foam = smoothstep(0.78, 0.98, crest) * uFoam; vec3 color = mix(uWater, uFoamColor, clamp(ripple + foam, 0.0, 1.0)); gl_FragColor = vec4(color, 0.88); }`,
+      });
+      const ribbon = new THREE.Mesh(geometry, material);
+      ribbon.renderOrder = 3;
+      scene.add(ribbon);
+      localWaterGeometries.push(geometry);
+      localWaterMaterials.push(material);
+      flowMaterials.push(material);
+    }
+
     const groundGeometry = new THREE.PlaneGeometry(terrainSize * 2.8, terrainSize * 2.8);
     groundGeometry.rotateX(-Math.PI / 2);
     const groundMaterial = new THREE.MeshStandardMaterial({ color: "#344653", roughness: 1 });
@@ -589,7 +658,10 @@ export function TerrainStudioModal({
     const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     resizeObserver?.observe(canvas);
     resize();
-    renderer.render(scene, camera);
+    renderer.setAnimationLoop((time) => {
+      for (const material of flowMaterials) material.uniforms.uTime.value = time * 0.001;
+      renderer.render(scene, camera);
+    });
 
     return () => {
       resizeObserver?.disconnect();
@@ -597,13 +669,16 @@ export function TerrainStudioModal({
       terrainMaterial.dispose();
       waterMesh?.geometry.dispose();
       if (waterMesh?.material instanceof THREE.Material) waterMesh.material.dispose();
+      for (const geometry of localWaterGeometries) geometry.dispose();
+      for (const material of localWaterMaterials) material.dispose();
+      renderer.setAnimationLoop(null);
       groundGeometry.dispose();
       groundMaterial.dispose();
       grid.geometry.dispose();
       for (const material of gridMaterials) material.dispose();
       renderer.dispose();
     };
-  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, oceanPalette, waveAmplitude, horizonFog, fogDensity, weather, timeOfDay]);
+  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, oceanPalette, waveAmplitude, horizonFog, fogDensity, weather, timeOfDay, waterSystem]);
 
   if (!open) return null;
 
