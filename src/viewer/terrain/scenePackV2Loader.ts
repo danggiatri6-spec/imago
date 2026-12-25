@@ -272,8 +272,9 @@ function validateScenePackWater(value: unknown): Record<string, unknown> {
     throw new Error("Scene Pack 海洋参数无效");
   }
 
+  const lakeIds = new Set<string>();
   for (const lake of value.lakes) {
-    if (!isRecord(lake) || typeof lake.id !== "string" || !lake.id.trim() || !isRecord(lake.center) ||
+    if (!isRecord(lake) || typeof lake.id !== "string" || !lake.id.trim() || lakeIds.has(lake.id) || !isRecord(lake.center) ||
         !finiteNumber(lake.center.x) || !finiteNumber(lake.center.z) ||
         !finiteNumber(lake.radiusMeters) || lake.radiusMeters <= 0 ||
         !finiteNumber(lake.elevationMeters) || !finiteNumber(lake.rippleStrength) || lake.rippleStrength < 0 || lake.rippleStrength > 1 ||
@@ -283,10 +284,12 @@ function validateScenePackWater(value: unknown): Record<string, unknown> {
         !optionalString(lake.shallowColor) || !optionalString(lake.deepColor)) {
       throw new Error("Scene Pack 湖泊参数无效");
     }
+    lakeIds.add(lake.id);
   }
 
+  const streamIds = new Set<string>();
   for (const stream of value.streams) {
-    if (!isRecord(stream) || typeof stream.id !== "string" || !stream.id.trim() || !Array.isArray(stream.points) ||
+    if (!isRecord(stream) || typeof stream.id !== "string" || !stream.id.trim() || streamIds.has(stream.id) || !Array.isArray(stream.points) ||
         stream.points.length < 2 || !stream.points.every((point) =>
           isRecord(point) && finiteNumber(point.x) && finiteNumber(point.z) &&
           (point.y === undefined || finiteNumber(point.y))) ||
@@ -297,16 +300,30 @@ function validateScenePackWater(value: unknown): Record<string, unknown> {
         !optionalString(stream.shallowColor) || !optionalString(stream.foamColor)) {
       throw new Error("Scene Pack 溪流参数无效");
     }
+    let hasLength = false;
+    for (let i = 1; i < stream.points.length; i++) {
+      const previous = stream.points[i - 1] as Record<string, unknown>;
+      const current = stream.points[i] as Record<string, unknown>;
+      const dx = Number(current.x) - Number(previous.x);
+      const dz = Number(current.z) - Number(previous.z);
+      const dy = Number(current.y ?? 0) - Number(previous.y ?? 0);
+      if (Math.hypot(dx, dy, dz) > 1e-4) hasLength = true;
+    }
+    if (!hasLength) throw new Error("Scene Pack 溪流路径长度无效");
+    streamIds.add(stream.id);
   }
 
   if (value.waterfalls !== undefined && (!Array.isArray(value.waterfalls) || value.waterfalls.some((fall) =>
-    !isRecord(fall) || typeof fall.id !== "string" || !fall.id.trim() || typeof fall.name !== "string" ||
+    !isRecord(fall) || typeof fall.id !== "string" || !fall.id.trim() || typeof fall.name !== "string" || !fall.name.trim() ||
     ![fall.topX, fall.topY, fall.topZ, fall.bottomX, fall.bottomY, fall.bottomZ,
       fall.widthMeters, fall.dropHeightMeters, fall.slopeDeg, fall.flowSpeed].every(finiteNumber) ||
-    Number(fall.widthMeters) <= 0 || Number(fall.dropHeightMeters) < 0 ||
+    Number(fall.widthMeters) <= 0 || Number(fall.dropHeightMeters) <= 0 ||
     Number(fall.slopeDeg) < 0 || Number(fall.slopeDeg) > 90 || Number(fall.flowSpeed) < 0 ||
     typeof fall.mistEnabled !== "boolean" || typeof fall.autoDetected !== "boolean" ||
-    (fall.sourceStreamId !== undefined && typeof fall.sourceStreamId !== "string")))) {
+    (fall.sourceStreamId !== undefined && (typeof fall.sourceStreamId !== "string" || !fall.sourceStreamId.trim() || !streamIds.has(fall.sourceStreamId)))))) {
+    throw new Error("Scene Pack 瀑布参数无效");
+  }
+  if (Array.isArray(value.waterfalls) && new Set(value.waterfalls.map((fall) => (fall as Record<string, unknown>).id)).size !== value.waterfalls.length) {
     throw new Error("Scene Pack 瀑布参数无效");
   }
   if ((value.waterfallSlopeThresholdDeg !== undefined &&
