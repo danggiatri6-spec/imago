@@ -150,7 +150,7 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number,
   }
   fillUncoveredHeights(heights, covered, resolution);
   const terrain: TerrainV2Data = {
-    resolution, sizeMeters, seed: 0, preset: "coral-island", heights,
+    resolution, sizeMeters, centerMeters: { x: centerX, z: centerZ }, seed: 0, preset: "coral-island", heights,
     splatWeights: new Float32Array(resolution * resolution * 3),
   };
   rebuildTerrainSplatWeights(terrain, 0.02);
