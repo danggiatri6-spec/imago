@@ -94,6 +94,19 @@ describe("Scene Pack v2 source assets", () => {
     )).rejects.toThrow("材质权重样本");
   });
 
+  it("rejects PBR material layers that reference undeclared texture assets", () => {
+    const terrain = createTerrain();
+    const materialLayers = [
+      { index: 0 as const, name: "Sand", preset: "sand" as const, tileScale: 0.22, normal: "assets/missing-normal.png" },
+      { index: 1 as const, name: "Grass", preset: "grass" as const, tileScale: 0.2 },
+      { index: 2 as const, name: "Rock", preset: "rock" as const, tileScale: 0.16 },
+      { index: 3 as const, name: "Snow", preset: "snow" as const, tileScale: 0.18 },
+    ];
+    expect(() => createSceneManifestV2(
+      terrain, [0, 4], environment, [], [], materialLayers,
+    )).toThrow("PBR 材质贴图引用不存在");
+  });
+
   it("rejects unsafe source asset paths and mismatched content types", async () => {
     const terrain = createTerrain();
     const unsafePath = "assets/../outside.glb";
