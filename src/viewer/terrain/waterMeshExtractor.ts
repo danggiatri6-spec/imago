@@ -93,8 +93,12 @@ export function extractWaterFromMesh(
   }
   const angle = 0.5 * Math.atan2(2 * xz, xx - zz);
   const axisX = Math.cos(angle), axisZ = Math.sin(angle);
-  const projections = points.map((point) => (point.x - meanX) * axisX + (point.z - meanZ) * axisZ);
-  const min = Math.min(...projections), max = Math.max(...projections);
+  let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
+  for (const point of points) {
+    const projection = (point.x - meanX) * axisX + (point.z - meanZ) * axisZ;
+    min = Math.min(min, projection);
+    max = Math.max(max, projection);
+  }
   const pointA = { x: meanX + axisX * min, y: levelY, z: meanZ + axisZ * min };
   const pointB = { x: meanX + axisX * max, y: levelY, z: meanZ + axisZ * max };
   return {
