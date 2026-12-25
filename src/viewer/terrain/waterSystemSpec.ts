@@ -71,10 +71,12 @@ export function sampleSceneWaterSurface(
   z: number,
   state: SceneWaterSystemState,
 ): SceneWaterSurfaceHit | null {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
   let best: SceneWaterSurfaceHit | null = null;
   for (const lake of state.lakes) {
-    if (!Number.isFinite(lake.radiusX) || !Number.isFinite(lake.radiusZ) ||
-        lake.radiusX <= 0 || lake.radiusZ <= 0) continue;
+    if (!Number.isFinite(lake.centerX) || !Number.isFinite(lake.centerZ) ||
+        !Number.isFinite(lake.waterLevelY) || !Number.isFinite(lake.radiusX) ||
+        !Number.isFinite(lake.radiusZ) || lake.radiusX <= 0 || lake.radiusZ <= 0) continue;
     const nx = (x - lake.centerX) / lake.radiusX;
     const nz = (z - lake.centerZ) / lake.radiusZ;
     if (nx * nx + nz * nz <= 1 && (!best || lake.waterLevelY > best.levelY)) {
@@ -90,7 +92,10 @@ export function sampleSceneWaterSurface(
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const lengthSq = dx * dx + dz * dz;
-      if (lengthSq <= 1e-8) continue;
+      if (lengthSq <= 1e-8 || !Number.isFinite(lengthSq) ||
+          !Number.isFinite(a.y) || !Number.isFinite(b.y) ||
+          !Number.isFinite(a.x) || !Number.isFinite(a.z) ||
+          !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq));
       const px = a.x + dx * t;
       const pz = a.z + dz * t;
