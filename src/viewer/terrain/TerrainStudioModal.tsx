@@ -1443,6 +1443,18 @@ export function TerrainStudioModal({
     try {
       const root = await parseMeshFile(file);
       root.updateMatrixWorld(true);
+      const sourceBounds = new THREE.Box3().setFromObject(root);
+      if (sourceBounds.isEmpty()) throw new Error("模型没有有效的空间范围。");
+      const sourceCenterX = (sourceBounds.min.x + sourceBounds.max.x) * 0.5;
+      const sourceCenterZ = (sourceBounds.min.z + sourceBounds.max.z) * 0.5;
+      const sourceSize = Math.max(sourceBounds.max.x - sourceBounds.min.x, sourceBounds.max.z - sourceBounds.min.z);
+      const fitScale = sourceSize > 0 ? terrainSize / sourceSize : 1;
+      root.scale.set(fitScale, 1, fitScale);
+      root.position.set(-sourceCenterX * fitScale, 0, -sourceCenterZ * fitScale);
+      root.updateMatrixWorld(true);
+      sourceSceneTransformRef.current = file.name.toLowerCase().endsWith(".glb")
+        ? { scale: fitScale, centerX: sourceCenterX, centerZ: sourceCenterZ }
+        : { scale: 1, centerX: 0, centerZ: 0 };
       const candidates = classifyMeshScene(root);
       if (!candidates.length) {
         disposeImportedMeshRoot(root);
