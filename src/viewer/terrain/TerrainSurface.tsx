@@ -199,8 +199,12 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     albedo = mix(albedo, c2, b23);
     albedo = mix(albedo, c3, b34);
 
-    vec3 tangentNormal = normalize(mix(mix(n0, n1, b12), mix(n2, n3, b34), max(b23, b34)));
-    vec3 orm = mix(mix(orm0, orm1, b12), mix(orm2, orm3, b34), max(b23, b34));
+    vec3 tangentNormal = mix(n0, n1, b12);
+    tangentNormal = mix(tangentNormal, n2, b23);
+    tangentNormal = normalize(mix(tangentNormal, n3, b34));
+    vec3 orm = mix(orm0, orm1, b12);
+    orm = mix(orm, orm2, b23);
+    orm = mix(orm, orm3, b34);
     float roughness = clamp(orm.g, 0.04, 1.0);
     float ambientOcclusion = clamp(orm.r, 0.0, 1.0);
     float metallic = clamp(orm.b, 0.0, 1.0);
@@ -238,9 +242,9 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     float specularPower = mix(128.0, 4.0, roughness * roughness);
     float specularTerm = pow(max(dot(N, H), 0.0), specularPower) * (1.0 - roughness * 0.5);
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
-    vec3 diffuseLight = albedo * (1.0 - metallic) * (hemiLight * 0.62 + directLight * 0.85);
+    vec3 diffuseLight = albedo * (1.0 - metallic) * (hemiLight * 0.62 * mix(1.0, ambientOcclusion, 0.85) + directLight * 0.85);
     vec3 specularLight = F0 * uSunColor * specularTerm * NdotL;
-    vec3 litColor = (diffuseLight + specularLight) * mix(1.0, ambientOcclusion, 0.85);
+    vec3 litColor = diffuseLight + specularLight;
 
     if (wetness > 0.01 && uRainReflectivity > 0.01) {
       vec2 rip = computeTerrainRainRipple(xz, uTime) * wetness * (0.35 + 0.65 * puddleMask) * flatMask * aboveWater;
