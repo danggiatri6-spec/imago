@@ -364,6 +364,68 @@ export function applySceneObjectActions<T extends { children: T[]; visible?: boo
   return summary;
 }
 
+/** Converts decoded RGBA pixels into normalized interleaved beach/grass/rock weights. */
+export function decodeScenePackSplatmapPixels(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  expectedResolution: number,
+): Float32Array {
+  if (width !== expectedResolution || height !== expectedResolution ||
+      pixels.length !== width * height * 4) {
+    throw new Error("材质权重图尺寸不匹配");
+  }
+  const weights = new Float32Array(width * height * 3);
+  for (let i = 0; i < width * height; i++) {
+    const pixel = i * 4;
+    const weight = i * 3;
+    const r = pixels[pixel] / 255;
+    const g = pixels[pixel + 1] / 255;
+    const b = pixels[pixel + 2] / 255;
+    const total = r + g + b;
+    if (total <= 1e-8) {
+      weights[weight] = 0;
+      weights[weight + 1] = 1;
+      weights[weight + 2] = 0;
+    } else {
+      weights[weight] = r / total;
+      weights[weight + 1] = g / total;
+      weights[weight + 2] = b / total;
+    }
+  }
+  return weights;
+}
+
+/** Decode RGB splatmap PNG into normalized interleaved beach/grass/rock weights. */
+export async function decodeScenePackSplatmap(
+  blob: Blob,
+  expectedResolution: number,
+): Promise<Float32Array> {
+  if (typeof createImageBitmap === "undefined") {
+    throw new Error("当前浏览器不支持 Scene Pack PNG 解码");
+  }
+  const bitmap = await createImageBitmap(blob);
+  try {
+    if (bitmap.width !== expectedResolution || bitmap.height !== expectedResolution) {
+      throw new Error(`材质权重图尺寸不匹配：预期 ${expectedResolution}×${expectedResolution}，实际 ${bitmap.width}×${bitmap.height}`);
+    }
+    const canvas = typeof OffscreenCanvas !== "undefined"
+      ? new OffscreenCanvas(bitmap.width, bitmap.height)
+      : Object.assign(document.createElement("canvas"), { width: bitmap.width, height: bitmap.height });
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("无法创建材质权重图解码上下文");
+    context.drawImage(bitmap, 0, 0);
+    return decodeScenePackSplatmapPixels(
+      context.getImageData(0, 0, bitmap.width, bitmap.height).data,
+      bitmap.width,
+      bitmap.height,
+      expectedResolution,
+    );
+  } finally {
+    bitmap.close();
+  }
+}
+
 /** Decode the grayscale heightmap PNG into normalized [0,1] samples. */
 export async function decodeScenePackHeightmap(
   blob: Blob,
