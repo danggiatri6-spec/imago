@@ -1315,11 +1315,11 @@ export function TerrainStudioModal({
         setTerrainAlbedoAsset(bakedAlbedo);
         pushSnapshot();
         const [minY, maxY] = baked.heightRangeMeters;
-        const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, bakedResolution, GRID_RES);
+        const bakedPreviewHeights = resampleHeightfield(baked.terrain.heights, bakeResolution, GRID_RES);
         heightsRef.current = Float32Array.from(bakedPreviewHeights, (value) => minY + value * (maxY - minY));
         highResolutionHeightmapRef.current = {
           heights: new Float32Array(baked.terrain.heights),
-          resolution: bakedResolution,
+          resolution: bakeResolution,
           heightRangeMeters: [minY, maxY],
         };
         baselineRef.current = new Float32Array(heightsRef.current);
