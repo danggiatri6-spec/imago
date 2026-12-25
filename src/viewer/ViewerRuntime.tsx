@@ -5940,10 +5940,6 @@ export function ViewerRuntime({
                     setSocialPanelOpen(true);
                     setInteractionNotice("群组面板：可在社交面板切换头顶群组头衔 (Tag)");
                     break;
-                  case "detach":
-                    setAvatarStudioOpen(true);
-                    setInteractionNotice(`已打开附着物管理，可摘下「${(ctx.targetName ?? "附着物").replace(/^My Attachment\s*·\s*/i, "")}」`);
-                    break;
                   case "inspect":
                     if (ctx.targetType === "avatar_other" && ctx.targetId) {
                       setSelectedPeerProfile({
@@ -5953,8 +5949,28 @@ export function ViewerRuntime({
                         position: [ctx.worldPoint?.x ?? 0, ctx.worldPoint?.y ?? 0, ctx.worldPoint?.z ?? 0],
                         bio: "InRealm Avatar · 通过右键个人资料查看。",
                       });
-                    } else if (ctx.targetType === "attachment_self" || ctx.targetType === "attachment_other") {
-                      setInteractionNotice("附着物 Inspect 菜单入口已就位；作者、品牌与来源详情面板尚未接通。");
+                    } else if (ctx.targetType === "attachment_self") {
+                      const wearable = nativeWearables.find((item) => item.id === ctx.targetId);
+                      const accessoryId = accessories.find((id) => id === ctx.targetId);
+                      const details = wearable
+                        ? `名称：${wearable.name}；类别：${wearable.category}；部件 ID：${wearable.id}`
+                        : accessoryId
+                          ? `道具 ID：${accessoryId}`
+                          : `名称：${ctx.targetName ?? "未命名附着物"}；目标 ID：${ctx.targetId ?? "不可用"}`;
+                      showroomStore.appendNearbyChat("Inspect", details, true);
+                      setInteractionNotice(wearable || accessoryId
+                        ? `已显示附着物「${ctx.targetName ?? wearable?.name ?? accessoryId}」的本地可用信息。`
+                        : "已显示点击目标的基本信息；该目标未映射到当前 Avatar 的可穿戴清单。");
+                    } else if (ctx.targetType === "attachment_other") {
+                      const position = ctx.worldPoint
+                        ? `位置：X ${ctx.worldPoint.x.toFixed(2)} / Y ${ctx.worldPoint.y.toFixed(2)} / Z ${ctx.worldPoint.z.toFixed(2)}`
+                        : "位置：不可用";
+                      showroomStore.appendNearbyChat(
+                        "Inspect",
+                        `${ctx.targetName ?? "Avatar Attachment"}；目标 ID：${ctx.targetId ?? "不可用"}；${position}。远程附件的作者、资产来源和权限元数据当前不可用。`,
+                        true,
+                      );
+                      setInteractionNotice("已显示远程附着物当前可获得的信息；作者、资产来源和权限详情尚未由服务端提供。");
                     } else {
                       showroomStore.setAboutLandOpen(true);
                       showroomStore.appendNearbyChat(
