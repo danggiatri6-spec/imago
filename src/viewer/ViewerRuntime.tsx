@@ -225,7 +225,6 @@ import {
 import { TerrainSurface } from "./terrain/TerrainSurface";
 import {
   DEFAULT_ELEVATION_RANGES,
-  DEFAULT_TERRAIN_LAYERS,
   type TerrainElevationRanges,
   type TerrainTextureLayer,
   type TerrainTexturePresetId,
