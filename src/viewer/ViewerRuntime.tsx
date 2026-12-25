@@ -6407,13 +6407,15 @@ export function ViewerRuntime({
                     setBuildFloaterOpen(true);
                     break;
                   case "build.upload.glb":
-                  case "build.upload.slXml":
                     if (!perms.allowCreateObjects) {
-                      setInteractionNotice("🔒 访客模式禁止上传模型");
+                      setInteractionNotice("🔒 当前土地不允许导入模型；请在自己的土地或已授权的 Creator 区域操作。");
                       return;
                     }
                     setBuildFloaterOpen(true);
                     setUploadRequest((request) => request + 1);
+                    break;
+                  case "build.upload.slXml":
+                    setInteractionNotice("SL XML / OXP 导入尚未接入独立解析与预览流程；本入口暂不接受文件，避免误把 XML 当作网格模型导入。");
                     break;
                   case "build.upload.exhibit":
                     if (!isSignedIn) {
