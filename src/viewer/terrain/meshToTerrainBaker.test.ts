@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { bakeObjectToTerrain, bakeObjectToTerrainCpu } from "./meshToTerrainBaker";
+import { bakeObjectToTerrain, bakeObjectToTerrainCpu, getMeshBakeResolution } from "./meshToTerrainBaker";
 
 function sampleSlope(): THREE.Mesh {
   const geometry = new THREE.BufferGeometry();
@@ -13,6 +13,13 @@ function sampleSlope(): THREE.Mesh {
 }
 
 describe("mesh-to-terrain baker", () => {
+  it("converts a requested minimum cell size into a bounded heightmap resolution", () => {
+    expect(getMeshBakeResolution(100, 0.2, 512, 2048)).toBe(512);
+    expect(getMeshBakeResolution(100, 0.05, 512, 2048)).toBe(2001);
+    expect(getMeshBakeResolution(1000, 0.02, 512, 2048)).toBe(2048);
+    expect(() => getMeshBakeResolution(10, 0)).toThrow("最小分割尺寸");
+  });
+
   it("bakes a normalized top surface and derives RGB splat weights", async () => {
     const root = sampleSlope();
     const result = await bakeObjectToTerrain(root, 256);
