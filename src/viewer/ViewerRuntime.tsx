@@ -7196,6 +7196,8 @@ export function ViewerRuntime({
             open={terrainStudioOpen && canEditLand}
             onApplyPbrLayers={setTerrainLayers}
             pbrLayers={terrainLayers}
+            elevationRanges={elevationRanges}
+            onApplyElevationRanges={handleChangeElevationRanges}
             onClose={() => setTerrainStudioOpen(false)}
             simId={worldId}
             simTitle={title}
