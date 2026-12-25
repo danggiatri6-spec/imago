@@ -4617,6 +4617,45 @@ export function ViewerRuntime({
                   sunDirection={[atmosphere.sunDir.x, atmosphere.sunDir.y, atmosphere.sunDir.z]}
                 />
               ))}
+            {envSettings.waterMode !== "off" &&
+              extractedLakeSpecs.map((lake) => (
+                <LocalLakeSurface
+                  key={`extracted-${lake.id}`}
+                  lake={{ ...lake, opacity: lake.opacity * envSettings.waterOpacity }}
+                  visible={spaceTier !== "room" && spaceTier !== "chatroom"}
+                  skyColor={atmosphere.zenith}
+                  sunDir={atmosphere.sunDir}
+                  sunColor={atmosphere.sunColor}
+                  reflectivity={envSettings.waterReflectivity}
+                />
+              ))}
+
+            {envSettings.waterMode !== "off" &&
+              extractedRiverSpecs.map(({ stream, points, surfaceY }) => (
+                <RiverSplineSurface
+                  key={`extracted-${stream.id}`}
+                  points={points}
+                  surfaceY={surfaceY}
+                  opacity={0.88 * envSettings.waterOpacity}
+                  reflectivity={envSettings.waterReflectivity}
+                  sunDirection={[atmosphere.sunDir.x, atmosphere.sunDir.y, atmosphere.sunDir.z]}
+                  shallowColor={stream.shallowColor}
+                  foamColor={stream.foamColor}
+                  foamIntensity={stream.foamIntensity ?? 0.35}
+                  visible={spaceTier !== "room" && spaceTier !== "chatroom"}
+                />
+              ))}
+
+            {envSettings.waterMode !== "off" &&
+              sceneWaterSystem.waterfalls.map((waterfall) => (
+                <WaterfallSurface
+                  key={`extracted-${waterfall.id}`}
+                  waterfall={waterfall}
+                  opacity={0.9 * envSettings.waterOpacity}
+                  visible={spaceTier !== "room" && spaceTier !== "chatroom"}
+                />
+              ))}
+
 
             <UnderwaterAndCausticsLayer
               waterLevelY={envSettings.waterLevelY}
