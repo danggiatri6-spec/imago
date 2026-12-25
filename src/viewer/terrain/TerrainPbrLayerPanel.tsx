@@ -23,7 +23,7 @@ export interface TerrainPbrLayerPanelProps {
 
 export function TerrainPbrLayerPanel({ simId, onChange }: TerrainPbrLayerPanelProps) {
   const [layers, setLayers] = useState<TerrainTextureLayer[]>(() => loadSavedTerrainPbrLayers(simId));
-  const [activeLayerIdx, setActiveLayerIdx] = useState<0 | 1 | 2 | 3>(1);
+  const [activeLayerIdx, setActiveLayerIdx] = useState<TerrainTextureLayer["index"]>(1);
   const [notice, setNotice] = useState<string | null>(null);
   const fileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -40,7 +40,7 @@ export function TerrainPbrLayerPanel({ simId, onChange }: TerrainPbrLayerPanelPr
     onChange?.(next);
     const handleExternalSave = (event: Event) => {
       const detail = (event as CustomEvent<{ simId?: string; layers?: TerrainTextureLayer[] }>).detail;
-      if (detail?.simId !== simId || !Array.isArray(detail.layers) || detail.layers.length !== 4) return;
+      if (detail?.simId !== simId || !Array.isArray(detail.layers) || detail.layers.length !== 8) return;
       setLayers(detail.layers);
       onChange?.(detail.layers);
     };
@@ -65,15 +65,15 @@ export function TerrainPbrLayerPanel({ simId, onChange }: TerrainPbrLayerPanelPr
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <strong style={{ fontSize: 13 }}>PBR 地形材质贴图（4 层）</strong>
+      <strong style={{ fontSize: 13 }}>PBR 地形材质贴图（8 层）</strong>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
-        {([0, 1, 2, 3] as const).map((idx) => (
+        {layers.map((layer, idx) => (
           <button
-            key={idx}
+            key={layer.index}
             type="button"
             className={activeLayerIdx === idx ? "filter active" : "filter"}
             style={{ fontSize: 11, padding: "5px 4px" }}
-            onClick={() => setActiveLayerIdx(idx)}
+            onClick={() => setActiveLayerIdx(idx as TerrainTextureLayer["index"])}
           >
             层 {idx + 1}
           </button>
