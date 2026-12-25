@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  DEFAULT_TERRAIN_LAYERS,
   TERRAIN_TEXTURE_PRESETS,
   type TerrainTextureLayer,
   type TerrainTexturePresetId,
 } from "./terrainTextures";
+import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrainPbrStorage";
 
 type PbrSlotKey = "customUrl" | "normalUrl" | "roughnessUrl" | "aoUrl" | "metallicUrl";
 
@@ -15,8 +15,6 @@ const PBR_SLOTS: Array<{ key: PbrSlotKey; label: string; hint: string }> = [
   { key: "aoUrl", label: "AO", hint: "灰度贴图 · 白色无遮挡" },
   { key: "metallicUrl", label: "Metallic", hint: "灰度贴图 · 白色为金属" },
 ];
-
-import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrainPbrStorage";
 
 export interface TerrainPbrLayerPanelProps {
   simId: string;
