@@ -71,7 +71,7 @@ export async function uploadTerrainWaterRevision(
   for (const asset of files.assets ?? []) {
     const path = asset.path.trim();
     const segments = path.split("/");
-    if (!path || path.startsWith("/") || path.includes("\\\\") ||
+    if (!path || path.startsWith("/") || path.includes("\\") ||
         segments.some((part) => !part || part === "." || part === "..") ||
         !path.startsWith("assets/models/") || !/\\.(glb|gltf)$/i.test(path)) {
       throw new Error(`Scene Pack 资产路径无效：${asset.path}`);
