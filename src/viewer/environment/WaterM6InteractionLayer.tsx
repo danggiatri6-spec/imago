@@ -194,34 +194,40 @@ export function WaterM6InteractionLayer({
       if (local !== null && local !== undefined && Number.isFinite(local)) return local;
       return waterEnabled ? sampleY(x, z) : null;
     };
-    const sampleBuoyantY = (x: number, z: number) => sampleSurfaceY(x, z) ?? sampleY(x, z);
+    const stepBuoyantOnAvailableWater = (
+      state: BuoyantBodyState,
+      buoyancy: typeof DEFAULT_BOAT_BUOYANCY,
+    ) => {
+      const centerWaterY = sampleSurfaceY(state.x, state.z);
+      if (centerWaterY === null) return state;
+      return stepBuoyantBody(state, dt, (x, z) => {
+        const localWaterY = sampleWaterSurface?.(x, z);
+        if (localWaterY !== null && localWaterY !== undefined && Number.isFinite(localWaterY)) {
+          return localWaterY;
+        }
+        return waterEnabled ? sampleY(x, z) : centerWaterY;
+      }, buoyancy);
+    };
 
-    if (waterEnabled) {
-      boatStateRef.current = stepBuoyantBody(
-        boatStateRef.current,
-        dt,
-        sampleBuoyantY,
-        DEFAULT_BOAT_BUOYANCY,
-      );
-      if (boatGroupRef.current) {
-        const b = boatStateRef.current;
-        boatGroupRef.current.position.set(b.x, b.y, b.z);
-        boatGroupRef.current.rotation.set(b.pitch, b.yaw, b.roll);
-      }
+    boatStateRef.current = stepBuoyantOnAvailableWater(boatStateRef.current, DEFAULT_BOAT_BUOYANCY);
+    if (boatGroupRef.current) {
+      const b = boatStateRef.current;
+      boatGroupRef.current.position.set(b.x, b.y, b.z);
+      boatGroupRef.current.rotation.set(b.pitch, b.yaw, b.roll);
+    }
 
-      ringStateRef.current = stepBuoyantBody(ringStateRef.current, dt, sampleBuoyantY, {
-        halfLength: 0.55,
-        halfWidth: 0.55,
-        draftOffset: 0.06,
-        buoyancyStiffness: 22,
-        verticalDamping: 5.5,
-        gravity: 9.81,
-      });
-      if (floatRingRef.current) {
-        const r = ringStateRef.current;
-        floatRingRef.current.position.set(r.x, r.y, r.z);
-        floatRingRef.current.rotation.set(Math.PI / 2 + r.pitch, r.roll, r.yaw);
-      }
+    ringStateRef.current = stepBuoyantOnAvailableWater(ringStateRef.current, {
+      halfLength: 0.55,
+      halfWidth: 0.55,
+      draftOffset: 0.06,
+      buoyancyStiffness: 22,
+      verticalDamping: 5.5,
+      gravity: 9.81,
+    });
+    if (floatRingRef.current) {
+      const r = ringStateRef.current;
+      floatRingRef.current.position.set(r.x, r.y, r.z);
+      floatRingRef.current.rotation.set(Math.PI / 2 + r.pitch, r.roll, r.yaw);
     }
 
     // Spawn subtle, organic wake ripples + soft dispersed foam puffs when avatar wades in water
