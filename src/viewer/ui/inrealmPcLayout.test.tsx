@@ -27,6 +27,7 @@ const desktopShell = readFileSync(resolve(process.cwd(), "src/viewer/ui/SlDeskto
 const chatSource = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmChatCapsule.tsx"), "utf8");
 const avatarFloater = readFileSync(resolve(process.cwd(), "src/viewer/ui/AvatarOutfitsFloater.tsx"), "utf8");
 const sidePanels = readFileSync(resolve(process.cwd(), "src/viewer/ui/InRealmSidePanels.tsx"), "utf8");
+const viewerRuntime = readFileSync(resolve(process.cwd(), "src/viewer/ViewerRuntime.tsx"), "utf8");
 
 function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
   const map = new Map<string, string>();
@@ -125,6 +126,19 @@ describe("InRealm PC minimal layout", () => {
     expect(css).toMatch(/\.ir-docked-titlebar\s*\{[\s\S]*?min-height: 30px[\s\S]*?padding: 3px 6px 3px 10px/);
     expect(css).toMatch(/\.ir-docked-titlebar \[data-imago-window-close\]\s*\{[\s\S]*?22px/);
     expect(css).not.toContain(".ir-tab-row");
+  });
+});
+
+describe("Friends menu search routing", () => {
+  it("opens the Places rail panel and focuses its search field in the minimal layout", () => {
+    expect(viewerRuntime).toContain('new CustomEvent("inrealm:open-rail-panel", { detail: "places" })');
+    expect(viewerRuntime).toContain('document.querySelector<HTMLInputElement>(".ir-minimal-shell .ir-search")?.focus()');
+    expect(sidePanels).toContain('aria-label={t("Search places or people")}');
+  });
+
+  it("opens and focuses the classic people-and-places search field outside the minimal layout", () => {
+    expect(viewerRuntime).toContain('openRightPanel("search")');
+    expect(viewerRuntime).toContain('document.querySelector<HTMLInputElement>(\'.avatar-panel input[aria-label="Search people and places"]\')?.focus()');
   });
 });
 
