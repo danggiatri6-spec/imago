@@ -224,3 +224,69 @@ export function resolveSceneObjectNode<T extends { children: T[] }>(
   }
   return current ?? null;
 }
+
+
+export interface SceneObjectRestoreSummary {
+  hiddenBakedTerrain: number;
+  visibleObjects: number;
+  unresolvedObjects: number;
+}
+
+/**
+ * Applies persisted per-mesh actions to a freshly parsed GLB scene.
+ * Baked terrain meshes are hidden to prevent drawing the source terrain twice;
+ * all other roles remain visible until their dedicated runtime systems take over.
+ */
+export function applySceneObjectActions<T extends { children: T[]; visible?: boolean }>(
+  root: T,
+  records: ScenePackSceneObjectV2[] = [],
+): SceneObjectRestoreSummary {
+  const summary: SceneObjectRestoreSummary = {
+    hiddenBakedTerrain: 0,
+    visibleObjects: 0,
+    unresolvedObjects: 0,
+  };
+  for (const record of records) {
+    const node = resolveSceneObjectNode(root, record);
+    if (!node) {
+      summary.unresolvedObjects++;
+      continue;
+    }
+    if (record.action === "bake-terrain") {
+      node.visible = false;
+      summary.hiddenBakedTerrain++;
+    } else {
+      node.visible = true;
+      summary.visibleObjects++;
+    }
+  }
+  return summary;
+}
+
+/** Decode the grayscale heightmap PNG into normalized [0,1] samples. */
+export async function decodeScenePackHeightmap(
+  blob: Blob,
+  expectedResolution: number,
+): Promise<Float32Array> {
+  if (typeof createImageBitmap === "undefined") {
+    throw new Error("当前浏览器不支持 Scene Pack PNG 解码");
+  }
+  const bitmap = await createImageBitmap(blob);
+  try {
+    if (bitmap.width !== expectedResolution || bitmap.height !== expectedResolution) {
+      throw new Error(`高度图尺寸不匹配：预期 ${expectedResolution}×${expectedResolution}，实际 ${bitmap.width}×${bitmap.height}`);
+    }
+    const canvas = typeof OffscreenCanvas !== "undefined"
+      ? new OffscreenCanvas(bitmap.width, bitmap.height)
+      : Object.assign(document.createElement("canvas"), { width: bitmap.width, height: bitmap.height });
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("无法创建高度图解码上下文");
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const heights = new Float32Array(expectedResolution * expectedResolution);
+    for (let i = 0; i < heights.length; i++) heights[i] = pixels[i * 4] / 255;
+    return heights;
+  } finally {
+    bitmap.close();
+  }
+}
