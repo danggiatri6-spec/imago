@@ -1102,6 +1102,12 @@ export function TerrainStudioModal({
     setMeshImportFileName(null);
   };
 
+  useEffect(() => () => {
+    disposeImportedMeshRoot(pendingMeshRootRef.current);
+    pendingMeshRootRef.current = null;
+    pendingMeshFileRef.current = null;
+  }, []);
+
   useEffect(() => {
     if (!open) {
       disposeImportedMeshRoot(pendingMeshRootRef.current);
