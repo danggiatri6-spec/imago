@@ -263,8 +263,6 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
   const downstream = forward ? endHeight : startHeight;
   const minimumDrop = (Math.max(0, options.minimumGrade ?? 0.005) * totalLength) / heightRange;
   const targetDrop = Math.max(upstream - downstream, minimumDrop);
-  const upstreamBed = upstream - depth;
-  const downstreamBed = upstream - targetDrop - depth;
   const nearestPathProgress = (px: number, pz: number): { distance: number; progress: number } => {
     let nearest = Number.POSITIVE_INFINITY, progress = 0;
     for (let p = 0; p < options.points.length - 1; p++) {
