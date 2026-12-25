@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   createSceneManifestV2,
   createScenePackV2Archive,
+  editorToSourceXZ,
+  sourceToEditorXZ,
+  transformSceneLengthToEditor,
+  transformSceneLengthToSource,
   serializeSceneV2,
   serializeWaterV2,
   type ScenePackEnvironmentV2,
