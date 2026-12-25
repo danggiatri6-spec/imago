@@ -1094,7 +1094,7 @@ export function TerrainStudioModal({
       let pbrStorageSaved = true;
       if (loaded.scene.terrain.materialLayers?.length) {
         const currentPbrLayers = activePbrLayers;
-        const restoredPbrLayers = await Promise.all(loaded.scene.terrain.materialLayers.map(async (layer) => {
+        const restoredPbrLayers = await Promise.all([...loaded.scene.terrain.materialLayers].sort((a, b) => a.index - b.index).map(async (layer) => {
           const readTexture = async (assetPath?: string): Promise<string | null> => {
             if (!assetPath) return null;
             const blob = loaded.files.get(assetPath);
