@@ -1001,7 +1001,7 @@ export function TerrainStudioModal({
       const waterfallMinDropMeters = water.waterfallMinDropMeters ?? 1.5;
 
       let parsedRoot: THREE.Object3D | null = null;
-      let restoreSummary = { hiddenBakedTerrain: 0, visibleObjects: 0, unresolvedObjects: 0 };
+      let restoreSummary = { hiddenBakedTerrain: 0, visibleObjects: 0, hiddenExtractedWater: 0, unresolvedObjects: 0 };
       const glbAsset = loaded.sourceSceneAssets.find((asset) => asset.path.toLowerCase().endsWith(".glb"));
       if (glbAsset) {
         parsedRoot = await parseMeshFile(new File([glbAsset.blob], "restored-scene.glb", { type: glbAsset.contentType }));
