@@ -11,6 +11,35 @@ function makePlane(width: number, depth: number, y = 2): THREE.Mesh {
   return mesh;
 }
 
+function makeCurvedStream(points: Array<[number, number]>, width = 2): THREE.Mesh {
+  const positions: number[] = [];
+  const left: Array<[number, number]> = [];
+  const right: Array<[number, number]> = [];
+  for (let i = 0; i < points.length; i++) {
+    const previous = points[Math.max(0, i - 1)];
+    const next = points[Math.min(points.length - 1, i + 1)];
+    const dx = next[0] - previous[0];
+    const dz = next[1] - previous[1];
+    const length = Math.hypot(dx, dz) || 1;
+    const offsetX = (-dz / length) * width * 0.5;
+    const offsetZ = (dx / length) * width * 0.5;
+    left.push([points[i][0] + offsetX, points[i][1] + offsetZ]);
+    right.push([points[i][0] - offsetX, points[i][1] - offsetZ]);
+  }
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = left[i], b = right[i], c = left[i + 1], d = right[i + 1];
+    positions.push(
+      a[0], 2, a[1], c[0], 2, c[1], b[0], 2, b[1],
+      b[0], 2, b[1], c[0], 2, c[1], d[0], 2, d[1],
+    );
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+  mesh.updateMatrixWorld(true);
+  return mesh;
+}
+
 describe("GLB water mesh extraction", () => {
   it("extracts a compact horizontal mesh as an elliptical lake", () => {
     const result = extractWaterFromMesh(makePlane(20, 12), { id: "lake-a", name: "Pond" });
@@ -31,6 +60,22 @@ describe("GLB water mesh extraction", () => {
       result.water.points[1].x - result.water.points[0].x,
       result.water.points[1].z - result.water.points[0].z,
     )).toBeGreaterThan(35);
+  });
+
+  it("extracts a curved stream centerline from segmented water mesh cross sections", () => {
+    const mesh = makeCurvedStream([
+      [-20, 0], [-10, 5], [0, -5], [10, 5], [20, 0],
+    ]);
+    const result = extractWaterFromMesh(mesh, { id: "curved-stream", name: "Curved River" });
+    expect(result.kind).toBe("stream");
+    if (result.kind !== "stream") return;
+    expect(result.water.points.length).toBeGreaterThanOrEqual(3);
+    const zValues = result.water.points.map((point) => point.z);
+    expect(Math.max(...zValues) - Math.min(...zValues)).toBeGreaterThan(5);
+    expect(result.water.widthMeters).toBeGreaterThan(1);
+    expect(result.water.widthMeters).toBeLessThan(3);
+    mesh.geometry.dispose();
+    if (mesh.material instanceof THREE.Material) mesh.material.dispose();
   });
 
   it("sends steep or non-planar meshes to manual review", () => {
