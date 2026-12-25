@@ -557,10 +557,17 @@ export function TerrainStudioModal({
     const previewSceneRoot = restoredSceneRoot?.clone(true) ?? null;
     let terrainAlbedoTexture: THREE.Texture | null = null;
     let terrainAlbedoUrl: string | null = null;
+    let terrainAlbedoLoadCancelled = false;
     if (terrainAlbedoAsset) {
       terrainAlbedoUrl = URL.createObjectURL(terrainAlbedoAsset);
       new THREE.TextureLoader().load(terrainAlbedoUrl, (texture) => {
+        // The bake's top image row represents minimum world Z, matching UV v=0.
+        texture.flipY = false;
         texture.colorSpace = THREE.SRGBColorSpace;
+        if (terrainAlbedoLoadCancelled) {
+          texture.dispose();
+          return;
+        }
         terrainAlbedoTexture = texture;
         terrainMaterial.map = texture;
         terrainMaterial.vertexColors = false;
@@ -770,6 +777,7 @@ export function TerrainStudioModal({
     });
 
     return () => {
+      terrainAlbedoLoadCancelled = true;
       resizeObserver?.disconnect();
       terrainGeometry.dispose();
       terrainMaterial.dispose();
