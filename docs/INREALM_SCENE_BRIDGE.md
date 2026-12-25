@@ -19,7 +19,7 @@ Set the same strong secret (at least 32 characters) on both server services:
 - Imago API: `IMAGO_INREALM_BRIDGE_SECRET`
 - InRealm Cloud API: `INREALM_BRIDGE_SECRET`
 
-Set `VITE_INREALM_VIEWER_API_BASE_URL=https://viewer.inrealm.cc` on the Imago web build. Add `https://inrealm.cc` to InRealm Cloud's `INREALM_CORS_ORIGINS`.
+Set `VITE_INREALM_VIEWER_API_BASE_URL=https://viewer.inrealm.cc` on the Imago web build. Add `https://inrealm.cc` to InRealm Cloud's `INREALM_CORS_ORIGINS`, and add `https://viewer.inrealm.cc` to Imago API's `IMAGO_ALLOWED_ORIGIN` so the InRealm Owner Console can request a scoped scene-list token.
 
 ## Current compatibility boundary
 
