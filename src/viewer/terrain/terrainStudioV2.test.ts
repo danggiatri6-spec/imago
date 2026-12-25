@@ -27,7 +27,7 @@ describe("Terrain Studio v2 core", () => {
     });
     expect(terrain.heights[128 * 256 + 160]).toBeLessThan(beforeStream);
   });
-  it("serializes backward-compatible ocean plus lakes and streams and a v2 scene manifest", () => {
+  it("serializes backward-compatible ocean plus lakes and streams and a v2 scene manifest", async () => {
     const water = JSON.parse(serializeWaterV2({
       ocean: { enabled: true, levelMeters: 2, shallowColor: "#22c9bd", deepColor: "#034", waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true },
       lakes: [{ id: "lake-1", center: { x: 1, z: 2 }, radiusMeters: 20, elevationMeters: 3, rippleStrength: 0.2 }],
