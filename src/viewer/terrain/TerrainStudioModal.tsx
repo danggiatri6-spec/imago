@@ -1615,7 +1615,6 @@ export function TerrainStudioModal({
     pendingMeshFileRef.current = null;
     restoredSceneRootRef.current = null;
     sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
-    terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
     setRestoredSceneRoot(null);
     setSourceSceneAsset(null);
     setSourceSceneObjects([]);
@@ -1628,7 +1627,7 @@ export function TerrainStudioModal({
     historyFrameRef.current = [];
     redoFrameRef.current = [];
     setHistoryMeta({ undo: 0, redo: 0 });
-  }, [simId, terrainSize]);
+  }, [simId]);
 
   useEffect(() => {
     if (!open) {
