@@ -300,14 +300,14 @@ export function applyTerrainHeightfieldPatch(
   for (let z = 0; z < baseResolution; z++) {
     const worldZ = (z / (baseResolution - 1)) * baseSizeMeters - halfBase;
     const v = (worldZ - patchCenter.z + halfPatch) / patchSizeMeters;
-    if (v < 0 || v > 1) continue;
-    const pz = v * (patchResolution - 1);
+    if (v < -1e-6 || v > 1 + 1e-6) continue;
+    const pz = Math.min(1, Math.max(0, v)) * (patchResolution - 1);
     const z0 = Math.floor(pz), z1 = Math.min(patchResolution - 1, z0 + 1), tz = pz - z0;
     for (let x = 0; x < baseResolution; x++) {
       const worldX = (x / (baseResolution - 1)) * baseSizeMeters - halfBase;
       const u = (worldX - patchCenter.x + halfPatch) / patchSizeMeters;
-      if (u < 0 || u > 1) continue;
-      const px = u * (patchResolution - 1);
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const px = Math.min(1, Math.max(0, u)) * (patchResolution - 1);
       const x0 = Math.floor(px), x1 = Math.min(patchResolution - 1, x0 + 1), tx = px - x0;
       const a = patch[z0 * patchResolution + x0] * (1 - tx) + patch[z0 * patchResolution + x1] * tx;
       const b = patch[z1 * patchResolution + x0] * (1 - tx) + patch[z1 * patchResolution + x1] * tx;
