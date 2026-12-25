@@ -232,6 +232,9 @@ export function TerrainStudioModal({
   // Load persisted studio heightfield if present
   useEffect(() => {
     if (!open) return;
+    splatWeightsRef.current = null;
+    highResolutionSplatWeightsRef.current = null;
+    highResolutionHeightmapRef.current = null;
     const base = buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, seed, islandCount, mountainRangeCount);
     baselineRef.current = base;
     try {
