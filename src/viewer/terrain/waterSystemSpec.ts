@@ -25,6 +25,7 @@ export interface StreamSplineWater {
   points: StreamControlPoint[];
   widthMeters: number;
   flowSpeed: number;
+  foamIntensity?: number;
   reverseFlow?: boolean;
   shallowColor: string;
   foamColor: string;
