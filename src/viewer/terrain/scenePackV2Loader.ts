@@ -174,6 +174,36 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
       assetPaths.add(safePath);
     }
   }
+  if (value.terrain.materialLayers !== undefined) {
+    const layers = value.terrain.materialLayers;
+    if (!Array.isArray(layers) || layers.length !== 4) {
+      throw new Error("Scene Pack 地形材质层清单无效");
+    }
+    const allowedPresets = ["sand", "grass", "rock", "snow", "moss", "sakura", "basalt", "cobble"];
+    const assetPaths = new Set(
+      Array.isArray(value.assets)
+        ? value.assets.filter(isRecord).map((asset) => asset.path).filter((path): path is string => typeof path === "string")
+        : [],
+    );
+    const indices = new Set<number>();
+    for (const layer of layers) {
+      if (!isRecord(layer) || !Number.isInteger(layer.index) || Number(layer.index) < 0 ||
+          Number(layer.index) > 3 || indices.has(Number(layer.index)) ||
+          typeof layer.name !== "string" || !layer.name.trim() ||
+          typeof layer.preset !== "string" || !allowedPresets.includes(layer.preset) ||
+          !finiteNumber(layer.tileScale) || layer.tileScale <= 0) {
+        throw new Error("Scene Pack 地形材质层参数无效");
+      }
+      indices.add(Number(layer.index));
+      for (const key of ["albedo", "normal", "roughness", "ao", "metallic"] as const) {
+        const assetPath = layer[key];
+        if (assetPath !== undefined &&
+            (typeof assetPath !== "string" || !assetPath.startsWith("assets/") || !assetPaths.has(assetPath))) {
+          throw new Error("Scene Pack PBR 材质贴图引用不存在或路径无效");
+        }
+      }
+    }
+  }
   if (value.sceneObjects !== undefined) {
     if (!Array.isArray(value.sceneObjects)) throw new Error("Scene Pack 对象分类清单无效");
     const nodePaths = new Set<string>();
