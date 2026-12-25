@@ -705,6 +705,66 @@ export function TerrainStudioModal({
       flowMaterials.push(material);
     }
 
+    // Render waterfall curtains in the 3D authoring preview as well as on the 2D map.
+    for (const waterfall of waterSystem.waterfalls) {
+      const dx = waterfall.bottomX - waterfall.topX;
+      const dz = waterfall.bottomZ - waterfall.topZ;
+      const horizontalLength = Math.hypot(dx, dz);
+      if (horizontalLength < 0.01 || waterfall.widthMeters <= 0) continue;
+      const halfWidth = waterfall.widthMeters * 0.5;
+      const sideX = (-dz / horizontalLength) * halfWidth;
+      const sideZ = (dx / horizontalLength) * halfWidth;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute([
+        waterfall.topX + sideX, waterfall.topY, waterfall.topZ + sideZ,
+        waterfall.topX - sideX, waterfall.topY, waterfall.topZ - sideZ,
+        waterfall.bottomX + sideX, waterfall.bottomY, waterfall.bottomZ + sideZ,
+        waterfall.bottomX - sideX, waterfall.bottomY, waterfall.bottomZ - sideZ,
+      ], 3));
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      geometry.setIndex([0, 2, 1, 2, 3, 1]);
+      geometry.computeVertexNormals();
+      const material = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uSpeed: { value: Math.max(0.1, waterfall.flowSpeed) },
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float uTime; uniform float uSpeed; varying vec2 vUv; void main() { float streak = sin(vUv.x * 42.0 + vUv.y * 8.0 - uTime * uSpeed * 5.0) * 0.5 + 0.5; float flow = smoothstep(0.08, 0.9, fract(vUv.y * 2.8 - uTime * uSpeed * 0.32)); float alpha = 0.34 + streak * 0.22 + flow * 0.16; vec3 color = mix(vec3(0.45, 0.78, 0.91), vec3(0.88, 0.97, 1.0), streak * 0.65); gl_FragColor = vec4(color, alpha); }`,
+      });
+      const curtain = new THREE.Mesh(geometry, material);
+      curtain.renderOrder = 4;
+      scene.add(curtain);
+      localWaterGeometries.push(geometry);
+      localWaterMaterials.push(material);
+      flowMaterials.push(material);
+      if (waterfall.mistEnabled) {
+        const mistGeometry = new THREE.BufferGeometry();
+        const mistPositions: number[] = [];
+        for (let i = 0; i < 18; i++) {
+          const t = i / 17;
+          const spread = (0.25 + t * 0.75) * halfWidth;
+          const angle = i * 2.399963229728653;
+          mistPositions.push(
+            waterfall.bottomX + Math.cos(angle) * spread,
+            waterfall.bottomY + 0.15 + (i % 5) * 0.12,
+            waterfall.bottomZ + Math.sin(angle) * spread,
+          );
+        }
+        mistGeometry.setAttribute("position", new THREE.Float32BufferAttribute(mistPositions, 3));
+        const mistMaterial = new THREE.PointsMaterial({
+          color: "#dff6ff", size: 0.22, transparent: true, opacity: 0.48,
+          depthWrite: false, sizeAttenuation: true,
+        });
+        const mist = new THREE.Points(mistGeometry, mistMaterial);
+        mist.renderOrder = 5;
+        scene.add(mist);
+        localWaterGeometries.push(mistGeometry);
+        localWaterMaterials.push(mistMaterial);
+      }
+    }
+
     const groundGeometry = new THREE.PlaneGeometry(terrainSize * 2.8, terrainSize * 2.8);
     groundGeometry.rotateX(-Math.PI / 2);
     const groundMaterial = new THREE.MeshStandardMaterial({ color: "#344653", roughness: 1 });
