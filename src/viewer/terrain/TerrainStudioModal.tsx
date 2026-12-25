@@ -1013,9 +1013,32 @@ export function TerrainStudioModal({
       ...(sourceSceneAsset ? [{ path: "assets/source-scene.glb", contentType: "model/gltf-binary", data: sourceSceneAsset }] : []),
       ...(terrainAlbedoAsset ? [{ path: "assets/terrain-albedo.png", contentType: "image/png", data: terrainAlbedoAsset }] : []),
     ];
+    const savedPbrLayers = loadSavedTerrainPbrLayers(simId);
+    const materialLayers: ScenePackTerrainMaterialLayerV2[] = savedPbrLayers.map((layer, index) => {
+      const descriptor: ScenePackTerrainMaterialLayerV2 = {
+        index: index as 0 | 1 | 2 | 3,
+        name: layer.name,
+        preset: layer.preset,
+        tileScale: layer.tileScale,
+      };
+      const maps = [
+        ["albedo", layer.customUrl],
+        ["normal", layer.normalUrl],
+        ["roughness", layer.roughnessUrl],
+        ["ao", layer.aoUrl],
+        ["metallic", layer.metallicUrl],
+      ] as const;
+      for (const [slot, url] of maps) {
+        const asset = dataUrlToScenePackAsset(url, index, slot);
+        if (!asset) continue;
+        sceneAssets.push(asset);
+        descriptor[slot] = asset.path;
+      }
+      return descriptor;
+    });
     const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
       skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
-    }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })), sourceSceneObjects);
+    }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })), sourceSceneObjects, materialLayers);
     return {
       terrain,
       scene,
