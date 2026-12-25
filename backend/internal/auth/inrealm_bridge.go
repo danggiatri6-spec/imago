@@ -6,10 +6,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 )
 
 type inRealmExportClaims struct {
+	SourceSceneID string `json:"source_scene_id"`
 	Issuer    string   `json:"iss"`
 	Audience  string   `json:"aud"`
 	Subject   string   `json:"sub"`
@@ -24,6 +26,13 @@ type inRealmExportClaims struct {
 // short-lived, narrowly scoped token. The signing secret is shared only by
 // the Imago API and InRealm Cloud API; it is never returned to the browser.
 func (s *Service) issueInRealmExportToken(w http.ResponseWriter, r *http.Request) {
+	var request struct { SourceSceneID string `json:"sourceSceneId"` }
+	if !decode(w, r, &request) { return }
+	request.SourceSceneID = strings.TrimSpace(request.SourceSceneID)
+	if request.SourceSceneID == "" || len(request.SourceSceneID) > 128 {
+		writeError(w, http.StatusBadRequest, "sourceSceneId is required")
+		return
+	}
 	user, ok := UserFromContext(r.Context())
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "authentication required")
@@ -31,6 +40,16 @@ func (s *Service) issueInRealmExportToken(w http.ResponseWriter, r *http.Request
 	}
 	if user.EffectiveRole != "creator" && user.EffectiveRole != "admin" {
 		writeError(w, http.StatusForbidden, "Creator or Admin role required")
+		return
+	}
+	var sourceOwnerID string
+	err := s.DB.QueryRow(r.Context(), `SELECT owner_user_id::text FROM imago_spaces WHERE id::text=$1 OR slug=$1 LIMIT 1`, request.SourceSceneID).Scan(&sourceOwnerID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "Imago scene not found")
+		return
+	}
+	if user.EffectiveRole == "creator" && sourceOwnerID != user.ID {
+		writeError(w, http.StatusForbidden, "Creator can only export scenes they own")
 		return
 	}
 	if len(s.InRealmBridgeSecret) < 32 {
@@ -45,6 +64,7 @@ func (s *Service) issueInRealmExportToken(w http.ResponseWriter, r *http.Request
 	}
 	now := time.Now().UTC()
 	claims := inRealmExportClaims{
+		SourceSceneID: request.SourceSceneID,
 		Issuer: "imago",
 		Audience: "inrealm-scene-bridge",
 		Subject: user.ID,
@@ -70,5 +90,6 @@ func (s *Service) issueInRealmExportToken(w http.ResponseWriter, r *http.Request
 		"expiresIn": 90,
 		"userId": user.ID,
 		"role": user.EffectiveRole,
+		"sourceSceneId": request.SourceSceneID,
 	})
 }
