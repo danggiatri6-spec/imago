@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2, type ScenePackWaterV2 } from "./scenePackV2";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { applySceneObjectActions, decodeScenePackSplatmapPixels, loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
+import { applySceneObjectActions, decodeScenePackHeightmapFloat32, decodeScenePackSplatmapPixels, loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
 
 const environment = { skySource: "sl-native" as const, weather: "clear" as const, timeOfDay: 12, fogDensity: 0.01 };
 const water = serializeWaterV2({
@@ -35,6 +35,20 @@ describe("Scene Pack v2 loader", () => {
     expect(loaded.files.has("terrain/heightmap.png")).toBe(true);
     expect(loaded.files.has("terrain/heightmap.f32")).toBe(true);
     expect(loaded.files.has("terrain/splatmap.png")).toBe(true);
+  });
+
+  it("decodes little-endian Float32 heightmaps and rejects invalid samples", async () => {
+    const bytes = new ArrayBuffer(16);
+    const view = new DataView(bytes);
+    [0, 0.1234567, 0.5, 1].forEach((value, index) => view.setFloat32(index * 4, value, true));
+    const decoded = await decodeScenePackHeightmapFloat32(new Blob([bytes]), 2);
+    expect(Array.from(decoded)).toEqual([0, Math.fround(0.1234567), 0.5, 1]);
+
+    const invalid = new ArrayBuffer(16);
+    const invalidView = new DataView(invalid);
+    [0, Number.NaN, 0.5, 1].forEach((value, index) => invalidView.setFloat32(index * 4, value, true));
+    await expect(decodeScenePackHeightmapFloat32(new Blob([invalid]), 2)).rejects.toThrow("样本无效");
+    await expect(decodeScenePackHeightmapFloat32(new Blob([bytes.slice(0, 8)]), 2)).rejects.toThrow("字节长度");
   });
 
   it("decodes RGB splatmap pixels into normalized beach, grass and rock weights", () => {
