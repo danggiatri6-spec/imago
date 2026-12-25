@@ -1602,6 +1602,34 @@ export function TerrainStudioModal({
     pendingMeshFileRef.current = null;
   }, []);
 
+  const previousSimIdRef = useRef(simId);
+  useEffect(() => {
+    if (previousSimIdRef.current === simId) return;
+    previousSimIdRef.current = simId;
+
+    const roots = new Set<THREE.Object3D>();
+    if (pendingMeshRootRef.current) roots.add(pendingMeshRootRef.current);
+    if (restoredSceneRootRef.current) roots.add(restoredSceneRootRef.current);
+    roots.forEach(disposeImportedMeshRoot);
+    pendingMeshRootRef.current = null;
+    pendingMeshFileRef.current = null;
+    restoredSceneRootRef.current = null;
+    sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
+    terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
+    setRestoredSceneRoot(null);
+    setSourceSceneAsset(null);
+    setSourceSceneObjects([]);
+    setTerrainAlbedoAsset(null);
+    setMeshImportCandidates([]);
+    setMeshCandidateActions({});
+    setMeshImportFileName(null);
+    historyRef.current = [];
+    redoRef.current = [];
+    historyFrameRef.current = [];
+    redoFrameRef.current = [];
+    setHistoryMeta({ undo: 0, redo: 0 });
+  }, [simId, terrainSize]);
+
   useEffect(() => {
     if (!open) {
       disposeImportedMeshRoot(pendingMeshRootRef.current);
