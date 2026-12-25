@@ -20,10 +20,14 @@ import {
   type TerrainChunkNeighborSegments,
 } from "./terrainLod";
 import {
-  createProceduralTerrainTexture,
   type TerrainElevationRanges,
   type TerrainTextureLayer,
 } from "./terrainTextures";
+import {
+  buildTerrainPbrAtlases,
+  disposeTerrainPbrAtlases,
+  type TerrainPbrAtlases,
+} from "./terrainPbrAtlas";
 
 export interface TerrainSurfaceProps {
   heightsRef: MutableRefObject<Float32Array>;
@@ -70,10 +74,9 @@ const TERRAIN_VERTEX_SHADER = /* glsl */ `
 `;
 
 const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uTex0;
-  uniform sampler2D uTex1;
-  uniform sampler2D uTex2;
-  uniform sampler2D uTex3;
+  uniform sampler2D uAlbedoAtlas;
+  uniform sampler2D uNormalAtlas;
+  uniform sampler2D uOrmAtlas;
   uniform vec4 uTileScales;   // x=L1, y=L2, z=L3, w=L4
   uniform vec3 uLevels;       // x=L1->L2, y=L2->L3, z=L3->L4
   uniform float uBlendWidth;
@@ -88,6 +91,12 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
 
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
+
+  vec2 terrainAtlasUv(vec2 worldUv, float layerIndex) {
+    vec2 tile = fract(worldUv);
+    vec2 tileOffset = vec2(mod(layerIndex, 2.0), floor(layerIndex * 0.5)) * 0.5;
+    return tileOffset + vec2(1.5 / 1024.0) + tile * (509.0 / 1024.0);
+  }
 
   float hash21(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
@@ -155,14 +164,26 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 xz = vWorldPos.xz;
-    vec3 N = normalize(vWorldNormal);
+    vec3 baseN = normalize(vWorldNormal);
     vec3 L = normalize(uSunDir);
 
-    // Sample all 4 SL elevation terrain textures with per-layer tiling
-    vec3 c0 = texture2D(uTex0, xz * uTileScales.x).rgb;
-    vec3 c1 = texture2D(uTex1, xz * uTileScales.y).rgb;
-    vec3 c2 = texture2D(uTex2, xz * uTileScales.z).rgb;
-    vec3 c3 = texture2D(uTex3, xz * uTileScales.w).rgb;
+    // Four independently tiled material layers share three packed GPU atlases.
+    vec2 uv0 = terrainAtlasUv(xz * uTileScales.x, 0.0);
+    vec2 uv1 = terrainAtlasUv(xz * uTileScales.y, 1.0);
+    vec2 uv2 = terrainAtlasUv(xz * uTileScales.z, 2.0);
+    vec2 uv3 = terrainAtlasUv(xz * uTileScales.w, 3.0);
+    vec3 c0 = texture2D(uAlbedoAtlas, uv0).rgb;
+    vec3 c1 = texture2D(uAlbedoAtlas, uv1).rgb;
+    vec3 c2 = texture2D(uAlbedoAtlas, uv2).rgb;
+    vec3 c3 = texture2D(uAlbedoAtlas, uv3).rgb;
+    vec3 n0 = texture2D(uNormalAtlas, uv0).rgb * 2.0 - 1.0;
+    vec3 n1 = texture2D(uNormalAtlas, uv1).rgb * 2.0 - 1.0;
+    vec3 n2 = texture2D(uNormalAtlas, uv2).rgb * 2.0 - 1.0;
+    vec3 n3 = texture2D(uNormalAtlas, uv3).rgb * 2.0 - 1.0;
+    vec3 orm0 = texture2D(uOrmAtlas, uv0).rgb;
+    vec3 orm1 = texture2D(uOrmAtlas, uv1).rgb;
+    vec3 orm2 = texture2D(uOrmAtlas, uv2).rgb;
+    vec3 orm3 = texture2D(uOrmAtlas, uv3).rgb;
 
     // Organic FBM height perturbation prevents artificial horizontal stripes
     float halfBlend = max(uBlendWidth * 0.5, 0.05);
@@ -177,6 +198,15 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     vec3 albedo = mix(c0, c1, b12);
     albedo = mix(albedo, c2, b23);
     albedo = mix(albedo, c3, b34);
+
+    vec3 tangentNormal = normalize(mix(mix(n0, n1, b12), mix(n2, n3, b34), max(b23, b34)));
+    vec3 orm = mix(mix(orm0, orm1, b12), mix(orm2, orm3, b34), max(b23, b34));
+    float roughness = clamp(orm.g, 0.04, 1.0);
+    float ambientOcclusion = clamp(orm.r, 0.0, 1.0);
+    float metallic = clamp(orm.b, 0.0, 1.0);
+    vec3 tangent = normalize(vec3(1.0, 0.0, 0.0) - baseN * baseN.x);
+    vec3 bitangent = normalize(cross(tangent, baseN));
+    vec3 N = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + baseN * tangentNormal.z);
 
     // Subtle cliff slope blending toward Layer 3 rock on steep slopes above water
     float slope = 1.0 - clamp(N.y, 0.0, 1.0);
@@ -199,20 +229,26 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     float wetness = clamp(uRainWetness, 0.0, 1.0);
     albedo *= mix(1.0, 0.66, wetness * (0.35 + 0.65 * puddleMask));
 
-    // Physically balanced hemisphere + directional sun lighting
+    // Metallic-roughness lighting with tangent-space normal, AO and packed ORM.
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 H = normalize(L + V);
     float NdotL = max(dot(N, L), 0.0);
     vec3 hemiLight = mix(vec3(0.20, 0.25, 0.28), uSkyColor * 0.72, N.y * 0.5 + 0.5);
     vec3 directLight = uSunColor * NdotL * 1.15;
-    vec3 litColor = albedo * (hemiLight * 0.62 + directLight * 0.85);
+    float specularPower = mix(128.0, 4.0, roughness * roughness);
+    float specularTerm = pow(max(dot(N, H), 0.0), specularPower) * (1.0 - roughness * 0.5);
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    vec3 diffuseLight = albedo * (1.0 - metallic) * (hemiLight * 0.62 + directLight * 0.85);
+    vec3 specularLight = F0 * uSunColor * specularTerm * NdotL;
+    vec3 litColor = (diffuseLight + specularLight) * mix(1.0, ambientOcclusion, 0.85);
 
     if (wetness > 0.01 && uRainReflectivity > 0.01) {
-      vec3 V = normalize(cameraPosition - vWorldPos);
       vec2 rip = computeTerrainRainRipple(xz, uTime) * wetness * (0.35 + 0.65 * puddleMask) * flatMask * aboveWater;
       vec3 Nrip = normalize(N + vec3(rip.x * 0.48, 0.0, rip.y * 0.48));
       vec3 R = reflect(-V, Nrip);
       vec3 H = normalize(L + V);
       float fresnel = 0.1 + 0.9 * pow(1.0 - max(dot(Nrip, V), 0.0), 2.1);
-      float spec = pow(max(dot(Nrip, H), 0.0), mix(28.0, 96.0, puddleMask));
+      float spec = pow(max(dot(Nrip, H), 0.0), mix(96.0, 28.0, roughness));
       float reflStrength = wetness * clamp(uRainReflectivity, 0.0, 1.8) * (0.42 + 0.58 * puddleMask) * aboveWater;
       vec3 invertedSkyRefl = mix(uFogColor * 1.02, uSkyColor * 1.12, pow(clamp(R.y, 0.0, 1.0), 0.55));
       float sunDiscRefl = pow(max(dot(R, L), 0.0), 42.0);
@@ -436,78 +472,61 @@ export function TerrainSurface({
     longPressStartRef.current = null;
   };
 
-  // Build & manage 4 textures (procedural preset or user-uploaded custom image per height layer)
-  const [resolvedTextures, setResolvedTextures] = useState<THREE.Texture[]>(() =>
-    layers.map((layer) => createProceduralTerrainTexture(layer.preset)),
-  );
+  // Build one albedo atlas, one normal atlas and one packed AO/roughness/metallic atlas.
+  const fallbackAtlases = useMemo<TerrainPbrAtlases>(() => {
+    const make = (rgba: [number, number, number, number], colorSpace: THREE.ColorSpace) => {
+      const texture = new THREE.DataTexture(new Uint8Array(rgba), 1, 1, THREE.RGBAFormat);
+      texture.colorSpace = colorSpace;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      return texture;
+    };
+    return {
+      albedo: make([128, 128, 128, 255], THREE.SRGBColorSpace),
+      normal: make([128, 128, 255, 255], THREE.NoColorSpace),
+      orm: make([255, 255, 0, 255], THREE.NoColorSpace),
+    };
+  }, []);
+  const [resolvedAtlases, setResolvedAtlases] = useState<TerrainPbrAtlases>(fallbackAtlases);
+  const atlasRef = useRef<TerrainPbrAtlases>(fallbackAtlases);
 
   useEffect(() => {
     let cancelled = false;
-    const loader = new THREE.TextureLoader();
-    const created: THREE.Texture[] = [];
-
-    const nextTextures: THREE.Texture[] = layers.map((layer) => {
-      const fallback = createProceduralTerrainTexture(layer.preset);
-      created.push(fallback);
-      return fallback;
+    void buildTerrainPbrAtlases(layers).then((atlases) => {
+      if (cancelled) {
+        disposeTerrainPbrAtlases(atlases);
+        return;
+      }
+      const previous = atlasRef.current;
+      atlasRef.current = atlases;
+      setResolvedAtlases(atlases);
+      disposeTerrainPbrAtlases(previous);
+    }).catch((error) => {
+      if (!cancelled) console.warn("Terrain PBR atlas build failed; using previous textures.", error);
     });
-
-    setResolvedTextures(nextTextures);
-
-    layers.forEach((layer, idx) => {
-      if (!layer.customUrl) return;
-      loader.load(
-        layer.customUrl,
-        (loadedTex) => {
-          if (cancelled) {
-            loadedTex.dispose();
-            return;
-          }
-          loadedTex.wrapS = THREE.RepeatWrapping;
-          loadedTex.wrapT = THREE.RepeatWrapping;
-          loadedTex.colorSpace = THREE.SRGBColorSpace;
-          loadedTex.needsUpdate = true;
-          created.push(loadedTex);
-          setResolvedTextures((prev) => {
-            const copy = [...prev];
-            copy[idx] = loadedTex;
-            return copy;
-          });
-        },
-        undefined,
-        () => {
-          // Keep procedural preset fallback if custom texture fails to decode
-        },
-      );
-    });
-
     return () => {
       cancelled = true;
-      for (const tex of created) {
-        tex.dispose();
-      }
     };
   }, [
-    layers[0].preset,
-    layers[0].customUrl,
-    layers[1].preset,
-    layers[1].customUrl,
-    layers[2].preset,
-    layers[2].customUrl,
-    layers[3].preset,
-    layers[3].customUrl,
+    layers[0].preset, layers[0].customUrl, layers[0].normalUrl, layers[0].roughnessUrl, layers[0].aoUrl, layers[0].metallicUrl,
+    layers[1].preset, layers[1].customUrl, layers[1].normalUrl, layers[1].roughnessUrl, layers[1].aoUrl, layers[1].metallicUrl,
+    layers[2].preset, layers[2].customUrl, layers[2].normalUrl, layers[2].roughnessUrl, layers[2].aoUrl, layers[2].metallicUrl,
+    layers[3].preset, layers[3].customUrl, layers[3].normalUrl, layers[3].roughnessUrl, layers[3].aoUrl, layers[3].metallicUrl,
   ]);
 
+  useEffect(() => () => {
+    disposeTerrainPbrAtlases(atlasRef.current);
+  }, []);
 
   const material = useMemo(() => {
     return new THREE.ShaderMaterial({
       vertexShader: TERRAIN_VERTEX_SHADER,
       fragmentShader: TERRAIN_FRAGMENT_SHADER,
       uniforms: {
-        uTex0: { value: resolvedTextures[0] },
-        uTex1: { value: resolvedTextures[1] },
-        uTex2: { value: resolvedTextures[2] },
-        uTex3: { value: resolvedTextures[3] },
+        uAlbedoAtlas: { value: resolvedAtlases.albedo },
+        uNormalAtlas: { value: resolvedAtlases.normal },
+        uOrmAtlas: { value: resolvedAtlases.orm },
         uTileScales: {
           value: new THREE.Vector4(
             layers[0].tileScale,
@@ -571,10 +590,9 @@ export function TerrainSurface({
 
   // Keep shader uniforms live-synced without recreating ShaderMaterial
   useEffect(() => {
-    material.uniforms.uTex0.value = resolvedTextures[0];
-    material.uniforms.uTex1.value = resolvedTextures[1];
-    material.uniforms.uTex2.value = resolvedTextures[2];
-    material.uniforms.uTex3.value = resolvedTextures[3];
+    material.uniforms.uAlbedoAtlas.value = resolvedAtlases.albedo;
+    material.uniforms.uNormalAtlas.value = resolvedAtlases.normal;
+    material.uniforms.uOrmAtlas.value = resolvedAtlases.orm;
     (material.uniforms.uTileScales.value as THREE.Vector4).set(
       layers[0].tileScale,
       layers[1].tileScale,
