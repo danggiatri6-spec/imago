@@ -28,13 +28,13 @@ describe("Terrain Studio v2 core", () => {
     expect(terrain.heights[128 * 256 + 160]).toBeLessThan(beforeStream);
   });
   it("applies lake and stream stamps relative to an offset terrain patch center", () => {
-    const terrain = generateTerrainV2({ resolution: 64, sizeMeters: 64, preset: "alpine-lake", seed: 17, smoothingIterations: 0 });
+    const terrain = generateTerrainV2({ resolution: 256, sizeMeters: 64, preset: "alpine-lake", seed: 17, smoothingIterations: 0 });
     terrain.centerMeters = { x: 120, z: -45 };
-    const centerIndex = 32 * 64 + 32;
+    const centerIndex = 128 * 256 + 128;
     const beforeLake = terrain.heights[centerIndex];
     carveLakeBasin(terrain, { center: { x: 120, z: -45 }, radiusMeters: 12, depthMeters: 3 });
     expect(terrain.heights[centerIndex]).toBeLessThan(beforeLake);
-    const streamIndex = 32 * 64 + 42;
+    const streamIndex = 128 * 256 + 168;
     const beforeStream = terrain.heights[streamIndex];
     carveStreamChannel(terrain, {
       points: [{ x: 90, z: -45 }, { x: 110, z: -45 }, { x: 130, z: -45 }, { x: 150, z: -45 }],
