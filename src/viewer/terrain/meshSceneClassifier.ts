@@ -17,7 +17,7 @@ export interface MeshSceneCandidate {
 }
 
 const RULES: Array<{ role: MeshSceneRole; action: MeshSceneAction; tokens: RegExp; reason: string }> = [
-  { role: "vegetation", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:tree|foliage|leaf|leaves|bush|shrub|plant|grass(?:land)?|flower|palm|pine|oak|fern)(?:$|[^a-z0-9])|树|植被|灌木|草|花|棕榈|松树/i, reason: "名称包含植被关键词；应保留为独立场景对象" },
+  { role: "vegetation", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:tree|vegetation|foliage|leaf|leaves|bush|shrub|plant|grass(?:land)?|flower|palm|pine|oak|fern)(?:$|[^a-z0-9])|树|植被|灌木|草|花|棕榈|松树/i, reason: "名称包含植被关键词；应保留为独立场景对象" },
   { role: "water", action: "extract-water", tokens: /(?:^|[^a-z0-9])(?:water(?:body|surface)?|ocean|sea|lake|river|stream|pond|waterfall)(?:$|[^a-z0-9])|水|海洋|海面|湖|河|溪|瀑布/i, reason: "名称包含水体关键词；应进入独立水体流程，不烘焙为地形" },
   { role: "building", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:building|house|home|wall|roof|bridge|road|structure|architecture)(?:$|[^a-z0-9])|楼|房|建筑|墙|屋顶|桥|道路/i, reason: "名称包含建筑或构筑物关键词；应保留独立网格与碰撞体" },
   { role: "rock", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:rock|rocks|stone|boulder|cliff)(?:$|[^a-z0-9])|岩石|石头|巨石|悬崖/i, reason: "名称包含岩石关键词；默认保留，可由创作者选择烘焙" },
@@ -63,16 +63,20 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
       .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
       .toLowerCase();
     const hierarchyLabel = [...ancestorNames].reverse().concat(object.name?.trim() || []).filter(Boolean).join(" / ");
-    const matching = RULES.find((rule) => rule.tokens.test(searchable));
+    const matchingRules = RULES.filter((rule) => rule.tokens.test(searchable));
+    const matching = matchingRules[0];
+    const conflictingRoles = new Set(matchingRules.map((rule) => rule.role)).size > 1;
     const triangleCount = getTriangleCount(object);
     const materialSlotCount = Array.isArray(object.material) ? object.material.length : 1;
     const hasMultipleMaterialGroups = materialSlotCount > 1 && (object.geometry.groups.length > 1 || materialNames.length > 1);
-    const role: MeshSceneRole = matching?.role ?? "review";
-    const action: MeshSceneAction = matching?.action ?? "review";
-    const confidence = matching
+    const role: MeshSceneRole = matching && !conflictingRoles ? matching.role : "review";
+    const action: MeshSceneAction = matching && !conflictingRoles ? matching.action : "review";
+    const confidence = matching && !conflictingRoles
       ? (object.name && matching.tokens.test(object.name) && !hasMultipleMaterialGroups ? "high" : "medium")
       : "low";
-    const reasons = matching ? [matching.reason] : ["未能可靠识别用途；保留原模型并交由创作者确认"];
+    const reasons = conflictingRoles
+      ? ["网格名称与材质线索指向不同用途；为避免错误烘焙，交由创作者确认"]
+      : matching ? [matching.reason] : ["未能可靠识别用途；保留原模型并交由创作者确认"];
     if (hasMultipleMaterialGroups) {
       reasons.push("该网格包含多个材质/材质组；当前不会按材质自动拆分，以免破坏 UV、法线或共享拓扑");
     }
@@ -81,9 +85,9 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
       id: object.uuid,
       name: object.name?.trim() || (hierarchyLabel ? `${hierarchyLabel} / 未命名网格` : `未命名网格 ${candidates.length + 1}`),
       node: object,
-      role: hasMultipleMaterialGroups && role === "terrain" ? "review" : role,
-      action: hasMultipleMaterialGroups && action === "bake-terrain" ? "review" : action,
-      confidence: hasMultipleMaterialGroups && action === "bake-terrain" ? "low" : confidence,
+      role: conflictingRoles || (hasMultipleMaterialGroups && role === "terrain") ? "review" : role,
+      action: conflictingRoles || (hasMultipleMaterialGroups && action === "bake-terrain") ? "review" : action,
+      confidence: conflictingRoles || (hasMultipleMaterialGroups && action === "bake-terrain") ? "low" : confidence,
       triangleCount,
       materialNames,
       boundsMeters: { x: size.x, y: size.y, z: size.z },
