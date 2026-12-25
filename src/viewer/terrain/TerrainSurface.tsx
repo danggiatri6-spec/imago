@@ -13,6 +13,7 @@ import {
   buildTerrainChunkGeometryData,
   createTerrainChunks,
   getTerrainChunkSegments,
+  getTerrainChunkSegmentsWithHysteresis,
   getTerrainChunksIntersectingBrush,
 } from "./terrainLod";
 import {
@@ -512,17 +513,18 @@ export function TerrainSurface({
     lodCheckElapsedRef.current = 0;
     activeCamera.getWorldPosition(lodCameraPositionRef.current);
     const cameraPosition = lodCameraPositionRef.current;
-    const nextSegments = chunks.map((chunk) => getTerrainChunkSegments(
-      cameraPosition.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
-      sourceResolution,
-      terrainSize,
-      chunk,
-    ));
-    setChunkSegments((previous) =>
-      previous.length === nextSegments.length && previous.every((value, index) => value === nextSegments[index])
+    setChunkSegments((previous) => {
+      const nextSegments = chunks.map((chunk, index) => getTerrainChunkSegmentsWithHysteresis(
+        cameraPosition.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
+        previous[index] ?? 8,
+        sourceResolution,
+        terrainSize,
+        chunk,
+      ));
+      return previous.length === nextSegments.length && previous.every((value, index) => value === nextSegments[index])
         ? previous
-        : nextSegments,
-    );
+        : nextSegments;
+    });
   });
 
   useEffect(() => {
