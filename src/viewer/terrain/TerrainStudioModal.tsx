@@ -233,6 +233,7 @@ export function TerrainStudioModal({
   const heightsRef = useRef<Float32Array>(new Float32Array(baselineRef.current));
   const splatWeightsRef = useRef<Float32Array | null>(null);
   const highResolutionSplatWeightsRef = useRef<Float32Array | null>(null);
+  const terrainFrameRef = useRef<{ sizeMeters: number; centerMeters: { x: number; z: number } }>({ sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } });
   const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number]; sizeMeters: number; centerMeters?: { x: number; z: number } } | null>(null);
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
@@ -288,6 +289,7 @@ export function TerrainStudioModal({
     splatWeightsRef.current = null;
     highResolutionSplatWeightsRef.current = null;
     highResolutionHeightmapRef.current = null;
+    terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
     const base = buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, seed, islandCount, mountainRangeCount);
     baselineRef.current = base;
     try {
@@ -364,9 +366,8 @@ export function TerrainStudioModal({
     const mapSize = Math.min(w, h) * 0.88 * zoom;
     const left = (w - mapSize) / 2 + pan.x;
     const top = (h - mapSize) / 2 + pan.y;
-    const localTerrain = highResolutionHeightmapRef.current;
-    const previewSizeMeters = localTerrain?.sizeMeters ?? terrainSize;
-    const previewCenter = localTerrain?.centerMeters ?? { x: 0, z: 0 };
+    const previewSizeMeters = terrainFrameRef.current.sizeMeters;
+    const previewCenter = terrainFrameRef.current.centerMeters;
     const previewMapSize = mapSize * previewSizeMeters / terrainSize;
     const previewLeft = left + ((previewCenter.x - previewSizeMeters / 2 + terrainSize / 2) / terrainSize) * mapSize;
     const previewTop = top + ((previewCenter.z - previewSizeMeters / 2 + terrainSize / 2) / terrainSize) * mapSize;
@@ -560,9 +561,8 @@ export function TerrainStudioModal({
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, terrainSize * 12);
     const heights = heightsRef.current;
-    const localTerrain = highResolutionHeightmapRef.current;
-    const previewSizeMeters = localTerrain?.sizeMeters ?? terrainSize;
-    const previewCenter = localTerrain?.centerMeters ?? { x: 0, z: 0 };
+    const previewSizeMeters = terrainFrameRef.current.sizeMeters;
+    const previewCenter = terrainFrameRef.current.centerMeters;
     const positions = new Float32Array(GRID_RES * GRID_RES * 3);
     const colors = new Float32Array(GRID_RES * GRID_RES * 3);
     const indices = new Uint32Array((GRID_RES - 1) * (GRID_RES - 1) * 6);
@@ -889,10 +889,14 @@ export function TerrainStudioModal({
     const mapSize = Math.min(canvas.width, canvas.height) * 0.88 * zoom;
     const left = (canvas.width - mapSize) / 2 + pan.x;
     const top = (canvas.height - mapSize) / 2 + pan.y;
-    const u = (cx - left) / mapSize;
-    const v = (cy - top) / mapSize;
+    const frame = terrainFrameRef.current;
+    const patchSize = mapSize * frame.sizeMeters / terrainSize;
+    const patchLeft = left + ((frame.centerMeters.x - frame.sizeMeters / 2 + terrainSize / 2) / terrainSize) * mapSize;
+    const patchTop = top + ((frame.centerMeters.z - frame.sizeMeters / 2 + terrainSize / 2) / terrainSize) * mapSize;
+    const u = (cx - patchLeft) / patchSize;
+    const v = (cy - patchTop) / patchSize;
     if (u < 0 || u > 1 || v < 0 || v > 1) return null;
-    return { x: (u - 0.5) * terrainSize, z: (v - 0.5) * terrainSize };
+    return { x: frame.centerMeters.x + (u - 0.5) * frame.sizeMeters, z: frame.centerMeters.z + (v - 0.5) * frame.sizeMeters };
   };
 
   const handle2DPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -906,20 +910,23 @@ export function TerrainStudioModal({
     if (toolMode === "brush") {
       pushSnapshot();
       draggingRef.current = true;
-      applyStudioBrush(heightsRef.current, baselineRef.current, GRID_RES, terrainSize, world.x, world.z, brushRadius, brushStrength, brushTool, falloff, targetHeight);
+      const frame = terrainFrameRef.current;
+      applyStudioBrush(heightsRef.current, baselineRef.current, GRID_RES, frame.sizeMeters, world.x - frame.centerMeters.x, world.z - frame.centerMeters.z, brushRadius, brushStrength, brushTool, falloff, targetHeight);
       setRenderTick((t) => t + 1);
     } else if (toolMode === "stamp") {
       pushSnapshot();
-      applyTerrainStamp(heightsRef.current, GRID_RES, terrainSize, world.x, world.z, stampKind, stampDiameter, stampAmplitude, stampRotation);
+      const frame = terrainFrameRef.current;
+      applyTerrainStamp(heightsRef.current, GRID_RES, frame.sizeMeters, world.x - frame.centerMeters.x, world.z - frame.centerMeters.z, stampKind, stampDiameter, stampAmplitude, stampRotation);
       if (stampKind === "lake") {
         const source = heightsRef.current;
         let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
         for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
         const span = Math.max(0.0001, max - min);
-        const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+        const terrain = createTerrainV2FromHeightfield(source, GRID_RES, frame.sizeMeters, seaLevel);
+        terrain.centerMeters = { ...frame.centerMeters };
         carveLakeBasin(terrain, { center: world, radiusMeters: stampDiameter / 2, depthMeters: Math.max(1, Math.abs(stampAmplitude)) });
         heightsRef.current = Float32Array.from(terrain.heights, (value) => min + value * span);
-        const localLevel = sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, world.x, world.z) + Math.abs(stampAmplitude) * 0.55;
+        const localLevel = sampleHeightAtWorld(heightsRef.current, GRID_RES, frame.sizeMeters, world.x - frame.centerMeters.x, world.z - frame.centerMeters.z) + Math.abs(stampAmplitude) * 0.55;
         const lake: LakeWaterBody = {
           id: `lake-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
           name: `湖泊 #${waterSystem.lakes.length + 1}`,
@@ -957,7 +964,8 @@ export function TerrainStudioModal({
     const world = clientToWorld2D(e.clientX, e.clientY);
     if (!world) return;
     if (draggingRef.current && toolMode === "brush") {
-      applyStudioBrush(heightsRef.current, baselineRef.current, GRID_RES, terrainSize, world.x, world.z, brushRadius, brushStrength, brushTool, falloff, targetHeight);
+      const frame = terrainFrameRef.current;
+      applyStudioBrush(heightsRef.current, baselineRef.current, GRID_RES, frame.sizeMeters, world.x - frame.centerMeters.x, world.z - frame.centerMeters.z, brushRadius, brushStrength, brushTool, falloff, targetHeight);
       setRenderTick((t) => t + 1);
     } else if (regionStartRef.current && toolMode === "region") {
       setRegionSelection({
@@ -1459,6 +1467,7 @@ export function TerrainStudioModal({
           sizeMeters: baked.sizeMeters,
           centerMeters: baked.terrain.centerMeters ?? { x: 0, z: 0 },
         };
+        terrainFrameRef.current = { sizeMeters: baked.sizeMeters, centerMeters: baked.terrain.centerMeters ?? { x: 0, z: 0 } };
         baselineRef.current = new Float32Array(heightsRef.current);
       }
       if (meshImportFileName.toLowerCase().endsWith(".glb") && pendingMeshFileRef.current) {
