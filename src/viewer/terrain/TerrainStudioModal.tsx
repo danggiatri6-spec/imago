@@ -4,7 +4,7 @@ import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
-import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, parseMeshFile } from "./meshToTerrainBaker";
+import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, getMeshBakeResolution, parseMeshFile } from "./meshToTerrainBaker";
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
 import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
@@ -119,6 +119,7 @@ export function TerrainStudioModal({
   const [v2Smoothing, setV2Smoothing] = useState(2);
   const [v2WaterLevel, setV2WaterLevel] = useState(0.34);
   const [v2Resolution, setV2Resolution] = useState<256 | 512>(512);
+  const [meshBakeCellSize, setMeshBakeCellSize] = useState(0.2);
   const [seed, setSeed] = useState(20261221);
   const [islandCount, setIslandCount] = useState(8);
   const [mountainRangeCount, setMountainRangeCount] = useState(3);
@@ -1243,9 +1244,12 @@ export function TerrainStudioModal({
       let bakedAlbedo: Blob | null = null;
       if (selectedTerrain.length) {
         const bakeRoot = createMeshSelectionRoot(selectedTerrain);
-        const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
+        const bakeBounds = new THREE.Box3().setFromObject(bakeRoot);
+        const bakeSizeMeters = Math.max(bakeBounds.max.x - bakeBounds.min.x, bakeBounds.max.z - bakeBounds.min.z);
+        const bakeResolution = getMeshBakeResolution(bakeSizeMeters, meshBakeCellSize, v2Resolution, 2048);
+        const baked = await bakeObjectToTerrain(bakeRoot, bakeResolution);
         try {
-          bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, v2Resolution);
+          bakedAlbedo = await bakeObjectToTerrainAlbedo(bakeRoot, bakeResolution);
         } catch (textureError) {
           console.warn("Terrain albedo bake skipped:", textureError);
         }
@@ -1274,7 +1278,7 @@ export function TerrainStudioModal({
         const action = meshCandidateActions[candidate.id] ?? candidate.action;
         return action !== "bake-terrain" && !(action === "extract-water" && extractedIds.has(candidate.id));
       }).length;
-      const terrainNote = selectedTerrain.length ? `已烘焙 ${selectedTerrain.length} 个地形网格 · ${v2Resolution}²。` : "未执行地形烘焙。";
+      const terrainNote = selectedTerrain.length ? `已烘焙 ${selectedTerrain.length} 个地形网格 · ${getMeshBakeResolution(Math.max(...selectedTerrain.map((item) => Math.max(item.boundsMeters.x, item.boundsMeters.z))), meshBakeCellSize, v2Resolution, 2048)}²（目标 ${meshBakeCellSize.toFixed(2)}m）。` : "未执行地形烘焙。";
       const waterNote = extractionNotes.length ? `水体处理：${extractionNotes.join("；")}。` : "未选择水体网格。";
       setStatusNotice(`${terrainNote}${waterNote}${extractedLakes.length} 个湖泊、${extractedStreams.length} 条溪流已加入水体系统。${bakedAlbedo ? "已生成顶视材质合成贴图。" : selectedTerrain.length ? "材质贴图烘焙失败，仍保留原始模型资源。" : ""} 其余 ${preservedCount} 个网格继续保留。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始 GLB 资源已保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${bakedWarning}`);
       setRenderTick((t) => t + 1);
