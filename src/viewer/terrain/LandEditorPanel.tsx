@@ -463,7 +463,7 @@ export function LandEditorPanel({
             </label>
             <input
               type="range"
-              min={0.1}
+              min={0.01}
               max={3.0}
               step={0.01}
               value={elevationRanges.blendWidth}
