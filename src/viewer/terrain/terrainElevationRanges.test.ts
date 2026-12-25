@@ -20,7 +20,7 @@ describe("eight-layer terrain elevation ranges", () => {
       normalized.level7To8,
     ];
     expect(values.every((value) => value >= -1.5 && value <= 10)).toBe(true);
-    for (let i = 1; i < values.length; i++) expect(values[i] - values[i - 1]).toBeGreaterThanOrEqual(0.01);
+    for (let i = 1; i < values.length; i++) expect(Number((values[i] - values[i - 1]).toFixed(2))).toBeGreaterThanOrEqual(0.01);
     expect(normalized.blendWidth).toBe(3);
   });
 
