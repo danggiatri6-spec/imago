@@ -4697,6 +4697,7 @@ export function ViewerRuntime({
               visible={spaceTier !== "room" && spaceTier !== "chatroom"}
               avatarPosRef={avatarPosRef}
               sampleGroundHeight={sampleGroundHeight}
+              sampleWaterSurface={sampleExtractedWaterSurface}
             />
 
             <StudioPortraitLights settings={studioLighting} avatarPosRef={avatarPosRef} />
