@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 export type MeshSceneRole = "terrain" | "vegetation" | "water" | "building" | "rock" | "preserve" | "review";
-export type MeshSceneAction = "bake-terrain" | "keep-object" | "extract-water" | "review";
+export type MeshSceneAction = "bake-terrain" | "keep-object" | "extract-water" | "ignore-heightmap" | "review";
 
 export interface MeshSceneCandidate {
   id: string;
