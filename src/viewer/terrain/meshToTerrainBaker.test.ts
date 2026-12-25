@@ -45,7 +45,7 @@ describe("mesh-to-terrain baker", () => {
     });
   });
 
-  it("preserves a rectangular mesh footprint without stretching and fills exterior samples", () => {
+  it("preserves the source world center for offset whole-mesh bakes", () => {\n    const root = sampleSlope();\n    root.position.set(37, 0, -22);\n    const result = bakeObjectToTerrainCpu(root, 256);\n    expect(result.terrain.centerMeters).toEqual({ x: 37, z: -22 });\n    expect(result.terrain.sizeMeters).toBe(10);\n    root.traverse((object) => {\n      if (object instanceof THREE.Mesh) {\n        object.geometry.dispose();\n        if (object.material instanceof THREE.Material) object.material.dispose();\n      }\n    });\n  });\n\n  it("preserves a rectangular mesh footprint without stretching and fills exterior samples", () => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute([
       -10, 0, -5,  10, 2, -5,  -10, 4, 5,
