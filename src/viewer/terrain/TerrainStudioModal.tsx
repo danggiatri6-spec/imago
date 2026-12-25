@@ -552,6 +552,7 @@ export function TerrainStudioModal({
           uDeep: { value: new THREE.Color(oceanColors.deep) },
           uSky: { value: new THREE.Color(skyColor) },
           uHorizonFog: { value: horizonFog ? 1 : 0 },
+          uFogDensity: { value: fogDensity },
         },
         vertexShader: `
           uniform float uTime;
@@ -574,6 +575,7 @@ export function TerrainStudioModal({
           uniform vec3 uDeep;
           uniform vec3 uSky;
           uniform float uHorizonFog;
+          uniform float uFogDensity;
           varying vec2 vUv;
           varying float vWave;
           void main() {
@@ -581,7 +583,8 @@ export function TerrainStudioModal({
             vec3 water = mix(uShallow, uDeep, depth * 0.82);
             float crest = smoothstep(0.55, 0.96, vWave);
             water = mix(water, vec3(0.88, 0.97, 1.0), crest * 0.10);
-            water = mix(water, uSky, uHorizonFog * smoothstep(0.55, 1.0, vUv.y) * 0.28);
+            float fogAmount = uHorizonFog * clamp(uFogDensity * 4.0, 0.0, 1.0) * smoothstep(0.48, 1.0, vUv.y);
+            water = mix(water, uSky, fogAmount * 0.42);
             gl_FragColor = vec4(water, 0.84);
           }
         `,
@@ -648,9 +651,13 @@ export function TerrainStudioModal({
           uFoam: { value: Math.max(0, Math.min(1, stream.foamIntensity ?? 0.35)) },
           uWater: { value: new THREE.Color(stream.shallowColor) },
           uFoamColor: { value: new THREE.Color(stream.foamColor) },
+          uFogColor: { value: new THREE.Color(skyColor) },
+          uFogNear: { value: terrainSize * 0.5 },
+          uFogFar: { value: terrainSize * (fogDensity > 0 ? Math.max(1.2, 1 / fogDensity) : 5.5) },
+          uFogEnabled: { value: horizonFog ? 1 : 0 },
         },
-        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `uniform float uTime; uniform float uSpeed; uniform float uFoam; uniform vec3 uWater; uniform vec3 uFoamColor; varying vec2 vUv; void main() { float flow = fract(vUv.y * 1.8 - uTime * uSpeed * 0.22); float ripple = (1.0 - smoothstep(0.02, 0.18, flow)) * 0.18; float crest = sin(vUv.x * 31.0 + vUv.y * 5.0 - uTime * uSpeed * 1.8) * 0.5 + 0.5; float foam = smoothstep(0.78, 0.98, crest) * uFoam; vec3 color = mix(uWater, uFoamColor, clamp(ripple + foam, 0.0, 1.0)); gl_FragColor = vec4(color, 0.88); }`,
+        vertexShader: `varying vec2 vUv; varying float vFogDepth; void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vFogDepth = -mvPosition.z; gl_Position = projectionMatrix * mvPosition; }`,
+        fragmentShader: `uniform float uTime; uniform float uSpeed; uniform float uFoam; uniform vec3 uWater; uniform vec3 uFoamColor; uniform vec3 uFogColor; uniform float uFogNear; uniform float uFogFar; uniform float uFogEnabled; varying vec2 vUv; varying float vFogDepth; void main() { float flow = fract(vUv.y * 1.8 - uTime * uSpeed * 0.22); float ripple = (1.0 - smoothstep(0.02, 0.18, flow)) * 0.18; float crest = sin(vUv.x * 31.0 + vUv.y * 5.0 - uTime * uSpeed * 1.8) * 0.5 + 0.5; float foam = smoothstep(0.78, 0.98, crest) * uFoam; vec3 color = mix(uWater, uFoamColor, clamp(ripple + foam, 0.0, 1.0)); float fog = uFogEnabled * smoothstep(uFogNear, uFogFar, vFogDepth); color = mix(color, uFogColor, fog); gl_FragColor = vec4(color, 0.88); }`,
       });
       const ribbon = new THREE.Mesh(geometry, material);
       ribbon.renderOrder = 3;
