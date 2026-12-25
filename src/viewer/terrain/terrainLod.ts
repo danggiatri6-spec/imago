@@ -10,6 +10,10 @@ export interface TerrainChunkBounds {
   depth: number;
   centerX: number;
   centerZ: number;
+  skirtWest: boolean;
+  skirtEast: boolean;
+  skirtNorth: boolean;
+  skirtSouth: boolean;
 }
 
 export interface TerrainChunkGeometryData {
@@ -40,6 +44,10 @@ export function createTerrainChunks(terrainSize: number, chunkSize = 32): Terrai
         depth: maxZ - minZ,
         centerX: (minX + maxX) * 0.5,
         centerZ: (minZ + maxZ) * 0.5,
+        skirtWest: minX > -half + 1e-6,
+        skirtEast: maxX < half - 1e-6,
+        skirtNorth: minZ > -half + 1e-6,
+        skirtSouth: maxZ < half - 1e-6,
       });
     }
   }
@@ -113,10 +121,10 @@ export function buildTerrainChunkGeometryData(
   }
 
   const edges: number[][] = [];
-  edges.push(Array.from({ length: side }, (_, i) => topIndex(i, 0)));
-  edges.push(Array.from({ length: side }, (_, i) => topIndex(segments, i)));
-  edges.push(Array.from({ length: side }, (_, i) => topIndex(segments - i, segments)));
-  edges.push(Array.from({ length: side }, (_, i) => topIndex(0, segments - i)));
+  if (chunk.skirtNorth) edges.push(Array.from({ length: side }, (_, i) => topIndex(i, 0)));
+  if (chunk.skirtEast) edges.push(Array.from({ length: side }, (_, i) => topIndex(segments, i)));
+  if (chunk.skirtSouth) edges.push(Array.from({ length: side }, (_, i) => topIndex(segments - i, segments)));
+  if (chunk.skirtWest) edges.push(Array.from({ length: side }, (_, i) => topIndex(0, segments - i)));
 
   for (const edge of edges) {
     const skirtIndices: number[] = [];
