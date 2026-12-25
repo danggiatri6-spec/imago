@@ -278,8 +278,10 @@ export async function createScenePackV2Archive(
   for (const asset of assetFiles) {
     const parts = asset.path.split("/");
     if (reserved.has(asset.path) || asset.path.startsWith("/") ||
-        asset.path.includes("\\") || parts.some((part) => !part || part === "." || part === "..")) {
-      throw new Error(`Scene Pack v2 资产路径无效：${asset.path}`);
+        asset.path.includes("\\") || parts.some((part) => !part || part === "." || part === "..") ||
+        !asset.path.startsWith("assets/models/") || !/\.(glb|gltf)$/i.test(asset.path) ||
+        !asset.contentType.trim()) {
+      throw new Error(`Scene Pack v2 资产路径或类型无效：${asset.path}`);
     }
     files.push({ path: asset.path, data: asset.data });
   }
