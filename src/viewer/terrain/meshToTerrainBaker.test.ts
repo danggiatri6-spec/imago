@@ -22,7 +22,8 @@ describe("mesh-to-terrain baker", () => {
     expect(result.heightRangeMeters).toEqual([0, 6]);
     expect(result.sizeMeters).toBe(10);
     expect(result.terrain.heights.every((height) => height >= 0 && height <= 1)).toBe(true);
-    expect(Math.max(...result.terrain.heights)).toBeGreaterThan(0.8);
+    const maximumHeight = result.terrain.heights.reduce((max, height) => Math.max(max, height), 0);
+    expect(maximumHeight).toBeGreaterThan(0.8);
     for (let i = 0; i < result.terrain.heights.length; i += 997) {
       const offset = i * 3;
       const sum = result.terrain.splatWeights[offset] + result.terrain.splatWeights[offset + 1] + result.terrain.splatWeights[offset + 2];
