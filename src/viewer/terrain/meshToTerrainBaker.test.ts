@@ -98,7 +98,7 @@ describe("mesh-to-terrain baker", () => {
 
     expect(result.heightRangeMeters[1]).toBeLessThan(10);
     expect(result.heightRangeMeters[0]).toBeGreaterThan(0);
-    expect(Math.max(...result.terrain.heights)).toBeCloseTo(1, 5);
+    expect(result.terrain.heights.reduce((max, height) => Math.max(max, height), 0)).toBeCloseTo(1, 5);
     root.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
