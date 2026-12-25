@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
+import { generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
+import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
 import {
   detectWaterfallsFromStream,
   loadSceneWaterSystem,
@@ -87,6 +89,11 @@ export function TerrainStudioModal({
 
   const [viewMode, setViewMode] = useState<StudioViewMode>("split");
   const [preset, setPreset] = useState<TerrainPreset>(initialPreset);
+  const [terrainV2Preset, setTerrainV2Preset] = useState<TerrainV2Preset>("coral-island");
+  const [v2MaxHeight, setV2MaxHeight] = useState(80);
+  const [v2RidgeWeight, setV2RidgeWeight] = useState(0.55);
+  const [v2Smoothing, setV2Smoothing] = useState(2);
+  const [v2WaterLevel, setV2WaterLevel] = useState(0.34);
   const [seed, setSeed] = useState(20261221);
   const [islandCount, setIslandCount] = useState(8);
   const [mountainRangeCount, setMountainRangeCount] = useState(3);
@@ -133,6 +140,7 @@ export function TerrainStudioModal({
   const canvas2DRef = useRef<HTMLCanvasElement | null>(null);
   const canvas3DRef = useRef<HTMLCanvasElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const meshInputRef = useRef<HTMLInputElement | null>(null);
   const draggingRef = useRef<boolean>(false);
   const panningRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
   const orbit3DRef = useRef<{ startX: number; startY: number; baseYaw: number; basePitch: number } | null>(null);
@@ -718,6 +726,46 @@ export function TerrainStudioModal({
     }
   };
 
+  const handleGenerateTerrainV2 = () => {
+    pushSnapshot();
+    const generated = generateTerrainV2({
+      resolution: 512,
+      sizeMeters: terrainSize,
+      seed,
+      preset: terrainV2Preset,
+      maxHeight: v2MaxHeight,
+      ridgeWeight: v2RidgeWeight,
+      smoothingIterations: v2Smoothing,
+      waterLevel: v2WaterLevel,
+    });
+    heightsRef.current = Float32Array.from(generated.heights, (value) => value * v2MaxHeight);
+    baselineRef.current = new Float32Array(heightsRef.current);
+    setStatusNotice(`InRealm 地貌已生成：${terrainV2Preset} · Seed ${seed} · 512²`);
+    setRenderTick((t) => t + 1);
+  };
+
+  const handleBakeMeshFile = async (file: File) => {
+    try {
+      const root = await parseMeshFile(file);
+      const baked = bakeObjectToTerrain(root, 512);
+      pushSnapshot();
+      const [minY, maxY] = baked.heightRangeMeters;
+      heightsRef.current = Float32Array.from(
+        baked.terrain.heights,
+        (value) => minY + value * (maxY - minY),
+      );
+      baselineRef.current = new Float32Array(heightsRef.current);
+      root.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+      });
+      setStatusNotice(`已烘焙 ${file.name} · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${baked.warning}`);
+      setRenderTick((t) => t + 1);
+    } catch (err) {
+      setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
+    }
+  };
+
   return (
     <div
       role="dialog"
@@ -868,6 +916,31 @@ export function TerrainStudioModal({
                   <input type="range" min={0} max={8} value={mountainRangeCount} onChange={(e) => setMountainRangeCount(Number(e.target.value))} style={{ width: "100%" }} />
                 </label>
               </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, borderRadius: 8, background: "rgba(56,189,248,0.07)", border: "1px solid rgba(56,189,248,0.24)" }}>
+              <strong style={{ fontSize: 11, color: "#7dd3fc" }}>InRealm Terrain Studio v2</strong>
+              <select className="filter" value={terrainV2Preset} onChange={(e) => setTerrainV2Preset(e.target.value as TerrainV2Preset)}>
+                <option value="coral-island">珊瑚海岛</option>
+                <option value="crescent-bay">新月海湾</option>
+                <option value="alpine-lake">高山湖泊</option>
+                <option value="coastal-cliff">海岸悬崖</option>
+                <option value="floating-island">悬浮天空岛</option>
+              </select>
+              <label style={{ fontSize: 10 }}>山势起伏：{v2MaxHeight}m
+                <input type="range" min={10} max={180} step={5} value={v2MaxHeight} onChange={(e) => setV2MaxHeight(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 10 }}>山脊锐度：{Math.round(v2RidgeWeight * 100)}%
+                <input type="range" min={0} max={1} step={0.05} value={v2RidgeWeight} onChange={(e) => setV2RidgeWeight(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 10 }}>自然风化：{v2Smoothing} 次
+                <input type="range" min={0} max={3} step={1} value={v2Smoothing} onChange={(e) => setV2Smoothing(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <label style={{ fontSize: 10 }}>局部水位：{Math.round(v2WaterLevel * 100)}%
+                <input type="range" min={0.05} max={0.9} step={0.01} value={v2WaterLevel} onChange={(e) => setV2WaterLevel(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <button type="button" className="primary" style={{ fontSize: 11 }} onClick={handleGenerateTerrainV2}>生成 InRealm 地貌</button>
+              <button type="button" className="filter" style={{ fontSize: 11 }} onClick={() => meshInputRef.current?.click()}>从 .OBJ / .GLB 烘焙地形</button>
+              <input ref={meshInputRef} type="file" accept=".obj,.glb,.gltf" style={{ display: "none" }} onChange={(e) => { const file = e.target.files?.[0]; if (file) void handleBakeMeshFile(file); e.target.value = ""; }} />
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button type="button" className="filter" style={{ flex: 1, fontSize: 11 }} onClick={() => importInputRef.current?.click()}>
