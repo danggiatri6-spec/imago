@@ -4,6 +4,12 @@ import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import type { TerrainV2Data } from "./terrainStudioV2";
 import { rebuildTerrainSplatWeights } from "./terrainStudioV2";
 
+export function getMeshBakeResolution(sizeMeters: number, minimumCellSizeMeters: number, minimumResolution = 256, maximumResolution = 2048): number {
+  if (!Number.isFinite(sizeMeters) || sizeMeters <= 0) throw new Error("地形水平尺寸必须大于 0");
+  if (!Number.isFinite(minimumCellSizeMeters) || minimumCellSizeMeters <= 0) throw new Error("最小分割尺寸必须大于 0");
+  return Math.min(maximumResolution, Math.max(minimumResolution, Math.ceil(sizeMeters / minimumCellSizeMeters) + 1));
+}
+
 export interface MeshBakeResult {
   terrain: TerrainV2Data;
   heightRangeMeters: [number, number];
@@ -60,7 +66,7 @@ function fillUncoveredHeights(heights: Float32Array, covered: Uint8Array, resolu
 }
 
 /** CPU-side top-surface rasterization. No source mesh bytes are uploaded. */
-export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 512): MeshBakeResult {
+export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number): MeshBakeResult {
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
   if (bounds.isEmpty()) throw new Error("模型没有可烘焙的网格");
@@ -124,7 +130,7 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: 256 | 5
  * GPU top-down height bake. The orthographic render target stores normalized
  * world-space Y in RGB and coverage in alpha. Empty pixels remain zero.
  */
-function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: 256 | 512): MeshBakeResult {
+function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: number): MeshBakeResult {
   if (typeof document === "undefined") throw new Error("WebGL terrain bake requires a browser document");
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
@@ -257,7 +263,7 @@ function bakeObjectToTerrainGpu(root: THREE.Object3D, resolution: 256 | 512): Me
  * Bakes the visible top-facing material composite into an XZ-aligned PNG.
  * This is a lit diffuse composite (not a lossless export of individual PBR maps).
  */
-export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution: 256 | 512): Promise<Blob> {
+export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution: number): Promise<Blob> {
   if (typeof document === "undefined") throw new Error("贴图烘焙需要浏览器环境");
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
@@ -324,7 +330,7 @@ export async function bakeObjectToTerrainAlbedo(root: THREE.Object3D, resolution
 }
 
 /** Prefer GPU orthographic baking; keep deterministic CPU rasterization as a WebGL fallback. */
-export async function bakeObjectToTerrain(root: THREE.Object3D, resolution: 256 | 512): Promise<MeshBakeResult> {
+export async function bakeObjectToTerrain(root: THREE.Object3D, resolution: number): Promise<MeshBakeResult> {
   try {
     return bakeObjectToTerrainGpu(root, resolution);
   } catch {
