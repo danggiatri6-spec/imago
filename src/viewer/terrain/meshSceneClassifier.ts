@@ -5,6 +5,7 @@ export type MeshSceneAction = "bake-terrain" | "keep-object" | "extract-water" |
 
 export interface MeshSceneCandidate {
   id: string;
+  nodePath: number[];
   name: string;
   node: THREE.Mesh;
   role: MeshSceneRole;
@@ -23,6 +24,18 @@ const RULES: Array<{ role: MeshSceneRole; action: MeshSceneAction; tokens: RegEx
   { role: "rock", action: "keep-object", tokens: /(?:^|[^a-z0-9])(?:rock|rocks|stone|boulder|cliff)(?:$|[^a-z0-9])|岩石|石头|巨石|悬崖/i, reason: "名称包含岩石关键词；默认保留，可由创作者选择烘焙" },
   { role: "terrain", action: "bake-terrain", tokens: /(?:^|[^a-z0-9])(?:terrain|ground|groundplane|landscape)(?:$|[^a-z0-9])|地形|地面|山体|地表/i, reason: "名称明确表示地形；可作为高度图烘焙候选" },
 ];
+
+function getNodePath(root: THREE.Object3D, node: THREE.Object3D): number[] {
+  const path: number[] = [];
+  let current: THREE.Object3D | null = node;
+  while (current && current !== root) {
+    const parent: THREE.Object3D | null = current.parent;
+    if (!parent) return [];
+    path.unshift(parent.children.indexOf(current));
+    current = parent;
+  }
+  return path;
+}
 
 function getMaterialNames(mesh: THREE.Mesh): string[] {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -83,6 +96,7 @@ export function classifyMeshScene(root: THREE.Object3D): MeshSceneCandidate[] {
     if (triangleCount === 0) reasons.push("网格缺少有效三角形，需检查源模型");
     candidates.push({
       id: object.uuid,
+      nodePath: getNodePath(root, object),
       name: object.name?.trim() || (hierarchyLabel ? `${hierarchyLabel} / 未命名网格` : `未命名网格 ${candidates.length + 1}`),
       node: object,
       role: conflictingRoles || (hasMultipleMaterialGroups && role === "terrain") ? "review" : role,
