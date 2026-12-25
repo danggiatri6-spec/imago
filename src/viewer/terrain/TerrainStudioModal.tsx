@@ -10,7 +10,7 @@ import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { resampleHeightfield, resampleSplatWeights } from "./terrainResampling";
 import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
-import { applySceneObjectActions, decodeScenePackHeightmap, decodeScenePackSplatmap, loadScenePackV2Archive } from "./scenePackV2Loader";
+import { applySceneObjectActions, decodeScenePackHeightmap, decodeScenePackHeightmapFloat32, decodeScenePackSplatmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
   detectWaterfallsFromStream,
@@ -1007,11 +1007,7 @@ export function TerrainStudioModal({
       const floatHeightmapBlob = loaded.scene.terrain.heightmapFloat32 ? loaded.files.get(loaded.scene.terrain.heightmapFloat32) : undefined;
       let normalized: Float32Array;
       if (floatHeightmapBlob) {
-        const bytes = await floatHeightmapBlob.arrayBuffer();
-        if (bytes.byteLength !== loaded.scene.terrain.resolution * loaded.scene.terrain.resolution * 4) throw new Error("Float32 高度图数据长度错误");
-        const view = new DataView(bytes);
-        normalized = new Float32Array(loaded.scene.terrain.resolution * loaded.scene.terrain.resolution);
-        for (let i = 0; i < normalized.length; i++) normalized[i] = view.getFloat32(i * 4, true);
+        normalized = await decodeScenePackHeightmapFloat32(floatHeightmapBlob, loaded.scene.terrain.resolution);
       } else {
         normalized = await decodeScenePackHeightmap(terrainBlob, loaded.scene.terrain.resolution);
       }
