@@ -9,7 +9,7 @@ export interface TerrainPbrAtlases {
 
 const ATLAS_SIZE = 1024;
 const TILE_SIZE = 512;
-const TILE_INSET = 1;
+const TILE_INSET = 8;
 const INNER_SIZE = TILE_SIZE - TILE_INSET * 2;
 
 function readRedChannel(
@@ -56,6 +56,21 @@ async function tryLoadTexture(loader: THREE.TextureLoader, url: string | null | 
   } catch {
     return null;
   }
+}
+
+function extendTileGutter(
+  context: CanvasRenderingContext2D,
+  tileX: number,
+  tileY: number,
+): void {
+  const innerX = tileX + TILE_INSET;
+  const innerY = tileY + TILE_INSET;
+  context.drawImage(context.canvas, innerX, innerY, 1, INNER_SIZE, tileX, innerY, TILE_INSET, INNER_SIZE);
+  context.drawImage(context.canvas, innerX + INNER_SIZE - 1, innerY, 1, INNER_SIZE,
+    innerX + INNER_SIZE, innerY, TILE_INSET, INNER_SIZE);
+  context.drawImage(context.canvas, tileX, innerY, TILE_SIZE, 1, tileX, tileY, TILE_SIZE, TILE_INSET);
+  context.drawImage(context.canvas, tileX, innerY + INNER_SIZE - 1, TILE_SIZE, 1,
+    tileX, innerY + INNER_SIZE, TILE_SIZE, TILE_INSET);
 }
 
 function createAtlasTexture(canvas: HTMLCanvasElement, colorSpace: THREE.ColorSpace): THREE.CanvasTexture {
@@ -110,6 +125,7 @@ export async function buildTerrainPbrAtlases(
       const resolvedAlbedo = albedoTexture ?? createProceduralTerrainTexture(layer.preset);
       temporaryTextures.push(resolvedAlbedo);
       albedoContext.drawImage(resolvedAlbedo.image as CanvasImageSource, innerX, innerY, INNER_SIZE, INNER_SIZE);
+      extendTileGutter(albedoContext, tileX, tileY);
 
       const normalTexture = await tryLoadTexture(loader, layer.normalUrl);
       if (normalTexture) temporaryTextures.push(normalTexture);
@@ -118,6 +134,7 @@ export async function buildTerrainPbrAtlases(
       if (normalTexture) {
         normalContext.drawImage(normalTexture.image as CanvasImageSource, innerX, innerY, INNER_SIZE, INNER_SIZE);
       }
+      extendTileGutter(normalContext, tileX, tileY);
 
       const roughnessTexture = await tryLoadTexture(loader, layer.roughnessUrl);
       const aoTexture = await tryLoadTexture(loader, layer.aoUrl);
@@ -136,6 +153,13 @@ export async function buildTerrainPbrAtlases(
       }
     }
     ormContext.putImageData(ormImage, 0, 0);
+    for (let layerIndex = 0; layerIndex < 4; layerIndex++) {
+      extendTileGutter(
+        ormContext,
+        (layerIndex % 2) * TILE_SIZE,
+        Math.floor(layerIndex / 2) * TILE_SIZE,
+      );
+    }
     return {
       albedo: createAtlasTexture(albedoCanvas, THREE.SRGBColorSpace),
       normal: createAtlasTexture(normalCanvas, THREE.NoColorSpace),
