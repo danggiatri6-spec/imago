@@ -62,7 +62,7 @@ export interface ScenePackSceneObjectV2 {
 }
 
 export interface ScenePackTerrainMaterialLayerV2 {
-  index: 0 | 1 | 2 | 3;
+  index: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
   name: string;
   preset: TerrainTexturePresetId;
   tileScale: number;
@@ -114,11 +114,11 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
     throw new Error("地形尺寸或高度范围无效");
   }
   if (input.terrain.materialLayers !== undefined) {
-    if (input.terrain.materialLayers.length !== 4) throw new Error("Scene Pack 必须包含四个地形材质层");
+    if (input.terrain.materialLayers.length !== 4 && input.terrain.materialLayers.length !== 8) throw new Error("Scene Pack 地形材质层数量必须为 4（旧版）或 8（当前版）");
     const indices = new Set<number>();
     const allowedPresets: TerrainTexturePresetId[] = ["sand", "grass", "rock", "snow", "moss", "sakura", "basalt", "cobble"];
     for (const layer of input.terrain.materialLayers) {
-      if (!Number.isInteger(layer.index) || layer.index < 0 || layer.index > 3 || indices.has(layer.index) ||
+      if (!Number.isInteger(layer.index) || layer.index < 0 || layer.index > 7 || (input.terrain.materialLayers.length === 4 && layer.index > 3) || indices.has(layer.index) ||
           !layer.name.trim() || !allowedPresets.includes(layer.preset) ||
           !Number.isFinite(layer.tileScale) || layer.tileScale <= 0) {
         throw new Error("Scene Pack 地形材质层参数无效");
