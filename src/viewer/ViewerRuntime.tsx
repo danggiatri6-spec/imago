@@ -1659,11 +1659,13 @@ export function ViewerRuntime({
   const [terrainLayers, setTerrainLayers] = useState<TerrainTextureLayer[]>(() => loadSavedTerrainPbrLayers(worldId));
   const [elevationRanges, setElevationRanges] =
     useState<TerrainElevationRanges>(DEFAULT_ELEVATION_RANGES);
+  const pbrWorldIdRef = useRef(worldId);
   useEffect(() => {
-    setTerrainLayers(loadSavedTerrainPbrLayers(worldId));
-  }, [worldId]);
-
-  useEffect(() => {
+    if (pbrWorldIdRef.current !== worldId) {
+      pbrWorldIdRef.current = worldId;
+      setTerrainLayers(loadSavedTerrainPbrLayers(worldId));
+      return;
+    }
     saveTerrainPbrLayers(worldId, terrainLayers);
   }, [worldId, terrainLayers]);
   const layerBlobUrlsRef = useRef<Array<string | null>>([null, null, null, null]);
