@@ -9,13 +9,13 @@ export function loadSavedTerrainPbrLayers(simId: string): TerrainTextureLayer[] 
     const raw = window.localStorage.getItem(`${TERRAIN_PBR_STORAGE_PREFIX}${simId}`);
     if (!raw) return DEFAULT_TERRAIN_LAYERS.map((layer) => ({ ...layer }));
     const parsed = JSON.parse(raw) as TerrainTextureLayer[];
-    if (!Array.isArray(parsed) || parsed.length !== 4) {
+    if (!Array.isArray(parsed) || parsed.length < 4 || parsed.length > 8) {
       return DEFAULT_TERRAIN_LAYERS.map((layer) => ({ ...layer }));
     }
-    return parsed.map((layer, index) => ({
-      ...DEFAULT_TERRAIN_LAYERS[index],
-      ...layer,
-      index: index as 0 | 1 | 2 | 3,
+    return DEFAULT_TERRAIN_LAYERS.map((defaults, index) => ({
+      ...defaults,
+      ...(parsed[index] ?? {}),
+      index: index as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7,
     }));
   } catch {
     return DEFAULT_TERRAIN_LAYERS.map((layer) => ({ ...layer }));
