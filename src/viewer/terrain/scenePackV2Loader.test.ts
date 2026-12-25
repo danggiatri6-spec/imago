@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2, type ScenePackWaterV2 } from "./scenePackV2";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { applySceneObjectActions, loadScenePackV2Archive, resolveSceneObjectNode } from "./scenePackV2Loader";
 
@@ -58,12 +58,13 @@ describe("Scene Pack v2 loader", () => {
     });
     const archive = await createScenePackV2Archive(sourceTerrain, manifest, detailedWater);
     const loaded = await loadScenePackV2Archive(archive);
-    expect(loaded.water.lakes[0]).toMatchObject({ radiusX: 12, radiusZ: 20, opacity: 0.72 });
-    expect(loaded.water.streams[0].points[0]).toMatchObject({ x: -4, y: 8.25, z: 2 });
-    expect(loaded.water.streams[0].reverseFlow).toBe(true);
-    expect(loaded.water.waterfalls[0]).toMatchObject({ id: "fall-1", dropHeightMeters: 4, mistEnabled: true });
-    expect(loaded.water.waterfallSlopeThresholdDeg).toBe(52);
-    expect(loaded.water.waterfallMinDropMeters).toBe(2.5);
+    const restoredWater = loaded.water as unknown as ScenePackWaterV2;
+    expect(restoredWater.lakes[0]).toMatchObject({ radiusX: 12, radiusZ: 20, opacity: 0.72 });
+    expect(restoredWater.streams[0].points[0]).toMatchObject({ x: -4, y: 8.25, z: 2 });
+    expect(restoredWater.streams[0].reverseFlow).toBe(true);
+    expect(restoredWater.waterfalls?.[0]).toMatchObject({ id: "fall-1", dropHeightMeters: 4, mistEnabled: true });
+    expect(restoredWater.waterfallSlopeThresholdDeg).toBe(52);
+    expect(restoredWater.waterfallMinDropMeters).toBe(2.5);
   });
 
   it("keeps legacy v2 archives without source object metadata compatible", async () => {
