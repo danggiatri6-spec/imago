@@ -218,7 +218,6 @@ import {
   mergeAdjacentParcels,
   type LandParcel,
   sampleTerrainHeight,
-  resampleTerrainHeightfield,
   applyTerrainHeightfieldPatch,
   snapToSlParcelGrid,
   TERRAIN_RESOLUTION,
