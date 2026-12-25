@@ -7318,10 +7318,13 @@ export function ViewerRuntime({
               const isFullTerrainFrame = Math.abs(frame.sizeMeters - activeTerrainSize) < 0.01 &&
                 Math.abs(frame.centerMeters.x) < 0.01 && Math.abs(frame.centerMeters.z) < 0.01;
               setInteractionNotice(
-                (isFullTerrainFrame ? "已应用完整地形：" : "已将局部地形补丁合并到现有地形：") +
-                (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) +
-                " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) +
-                "山脉；高度数据已映射到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
+                isFullTerrainFrame
+                  ? "已应用完整地形：" + (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) +
+                    " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) +
+                    "山脉；高度数据已映射到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）"
+                  : "已将局部地形补丁（" + frame.sizeMeters.toFixed(1) + "m，中心 " +
+                    frame.centerMeters.x.toFixed(1) + ", " + frame.centerMeters.z.toFixed(1) +
+                    "）合并到现有地形；补丁外区域保持不变。",
               );
             }}
           />
