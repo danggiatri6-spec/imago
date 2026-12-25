@@ -144,7 +144,7 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
       !range.every((v) => typeof v === "number" && Number.isFinite(v)) ||
       Number(range[1]) <= Number(range[0]) ||
       (!Number.isInteger(terrain.resolution) || Number(terrain.resolution) < 256 || Number(terrain.resolution) > 2048) ||
-      terrain.heightmap !== "terrain/heightmap.png" || terrain.splatmap !== "terrain/splatmap.png") {
+      terrain.heightmap !== "terrain/heightmap.png" || terrain.splatmap !== "terrain/splatmap.png" || (terrain.heightmapFloat32 !== undefined && terrain.heightmapFloat32 !== "terrain/heightmap.f32")) {
     throw new Error("Scene Pack 地形清单无效");
   }
   const environment = value.environment;
@@ -198,6 +198,12 @@ export async function loadScenePackV2Archive(input: Blob | ArrayBuffer | Uint8Ar
   const water = JSON.parse(await waterBlob.text());
   if (!isRecord(water) || !isRecord(water.ocean) || !Array.isArray(water.lakes) || !Array.isArray(water.streams)) {
     throw new Error("Scene Pack water.json 格式无效");
+  }
+  if (scene.terrain.heightmapFloat32) {
+    const floatBlob = files.get(scene.terrain.heightmapFloat32);
+    if (!floatBlob || floatBlob.size !== scene.terrain.resolution * scene.terrain.resolution * 4) {
+      throw new Error("Scene Pack Float32 高度图缺失或尺寸无效");
+    }
   }
   const declared = new Map((scene.assets ?? []).map((asset) => [asset.path, asset.contentType]));
   const actual = [...files.keys()].filter((path) => path.startsWith("assets/"));
