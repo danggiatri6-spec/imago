@@ -854,8 +854,8 @@ export function TerrainStudioModal({
       setRegionSelection({ x0: world.x, z0: world.z, x1: world.x, z1: world.z });
     } else if (toolMode === "spline") {
       setSplinePoints((prev) => {
-        if (prev.length >= 8) {
-          setStatusNotice("溪流最多允许 8 个控制点，请完成当前路径或清空后重画。");
+        if (prev.length >= 256) {
+          setStatusNotice("自由水体岸线最多允许 256 个控制点，请完成当前印章或清空后重画。");
           return prev;
         }
         return [...prev, world];
