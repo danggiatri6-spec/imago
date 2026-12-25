@@ -2,6 +2,7 @@ export interface InRealmCloudScene {
   id: string;
   title: string;
   current_revision: number;
+  approved_revision?: number;
 }
 
 export interface TerrainWaterRevisionResult {
