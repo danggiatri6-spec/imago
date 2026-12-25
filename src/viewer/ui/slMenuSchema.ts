@@ -871,6 +871,9 @@ export type PieActionId =
 export const UNIMPLEMENTED_PIE_ACTIONS: ReadonlySet<PieActionId> = new Set<PieActionId>([
   "hudMenu",
   "gestures",
+  "inviteGroup",
+  "giveCard",
+  "drop",
   "textures",
   "displayNormal",
   "displayNever",
