@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateTerrainHeightfield } from "./terrainEngine";
+import { generateTerrainHeightfield, sampleTerrainHeight } from "./terrainEngine";
 import {
   buildTerrainChunkGeometryData,
   createTerrainChunks,
@@ -37,10 +37,11 @@ describe("chunked terrain LOD", () => {
     const topVertexCount = 9 * 9;
     expect(data.positions).toHaveLength((topVertexCount + 4 * 9) * 3);
     expect(data.indices.length).toBeGreaterThan(8 * 8 * 6);
-    expect(data.positions[1]).toBeCloseTo(heights[0], 4);
-    expect(data.positions[3 * 8 * 8 + 1]).toBeCloseTo(
-      heights[8 * resolution + 8],
-      4,
+    expect(data.positions[1]).toBeCloseTo(sampleTerrainHeight(heights, resolution, size, chunk.minX, chunk.minZ), 5);
+    const lastTopOffset = (topVertexCount - 1) * 3;
+    expect(data.positions[lastTopOffset + 1]).toBeCloseTo(
+      sampleTerrainHeight(heights, resolution, size, chunk.maxX, chunk.maxZ),
+      5,
     );
     expect(Array.from(data.positions).every(Number.isFinite)).toBe(true);
     expect(() => buildTerrainChunkGeometryData(heights, resolution, size, chunk, 0)).toThrow();
