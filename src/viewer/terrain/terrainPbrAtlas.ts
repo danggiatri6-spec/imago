@@ -7,7 +7,8 @@ export interface TerrainPbrAtlases {
   orm: THREE.Texture;
 }
 
-const ATLAS_SIZE = 1024;
+const ATLAS_WIDTH = 2048;
+const ATLAS_HEIGHT = 1024;
 const TILE_SIZE = 512;
 const TILE_INSET = 8;
 const INNER_SIZE = TILE_SIZE - TILE_INSET * 2;
@@ -86,7 +87,7 @@ function createAtlasTexture(canvas: HTMLCanvasElement, colorSpace: THREE.ColorSp
 }
 
 /**
- * Combines four independently uploaded terrain layers into three GPU atlases:
+ * Combines eight independently uploaded terrain layers into three GPU atlases:
  * albedo, tangent-space normal, and packed AO/roughness/metallic (ORM).
  * Three samplers keep the shader compatible with mobile WebGL texture limits.
  */
@@ -94,14 +95,14 @@ export async function buildTerrainPbrAtlases(
   layers: TerrainTextureLayer[],
 ): Promise<TerrainPbrAtlases> {
   if (typeof document === "undefined") throw new Error("地形 PBR 贴图图集需要浏览器环境");
-  if (layers.length !== 4) throw new Error("地形 PBR 必须配置四个材质层");
+  if (layers.length !== 8) throw new Error("地形 PBR 必须配置八个材质层");
 
   const albedoCanvas = document.createElement("canvas");
   const normalCanvas = document.createElement("canvas");
   const ormCanvas = document.createElement("canvas");
   for (const canvas of [albedoCanvas, normalCanvas, ormCanvas]) {
-    canvas.width = ATLAS_SIZE;
-    canvas.height = ATLAS_SIZE;
+    canvas.width = ATLAS_WIDTH;
+    canvas.height = ATLAS_HEIGHT;
   }
   const albedoContext = albedoCanvas.getContext("2d");
   const normalContext = normalCanvas.getContext("2d");
@@ -110,14 +111,14 @@ export async function buildTerrainPbrAtlases(
     throw new Error("无法创建地形 PBR 图集画布");
   }
 
-  const ormImage = ormContext.createImageData(ATLAS_SIZE, ATLAS_SIZE);
+  const ormImage = ormContext.createImageData(ATLAS_WIDTH, ATLAS_HEIGHT);
   const loader = new THREE.TextureLoader();
   const temporaryTextures: THREE.Texture[] = [];
   try {
-    for (let layerIndex = 0; layerIndex < 4; layerIndex++) {
+    for (let layerIndex = 0; layerIndex < 8; layerIndex++) {
       const layer = layers[layerIndex];
-      const tileX = (layerIndex % 2) * TILE_SIZE;
-      const tileY = Math.floor(layerIndex / 2) * TILE_SIZE;
+      const tileX = (layerIndex % 4) * TILE_SIZE;
+      const tileY = Math.floor(layerIndex / 4) * TILE_SIZE;
       const innerX = tileX + TILE_INSET;
       const innerY = tileY + TILE_INSET;
 
@@ -148,16 +149,16 @@ export async function buildTerrainPbrAtlases(
       const packed = packOrmChannelPixels(INNER_SIZE * INNER_SIZE, ao, roughness, metallic);
       for (let y = 0; y < INNER_SIZE; y++) {
         const sourceOffset = y * INNER_SIZE * 4;
-        const targetOffset = ((innerY + y) * ATLAS_SIZE + innerX) * 4;
+        const targetOffset = ((innerY + y) * ATLAS_WIDTH + innerX) * 4;
         ormImage.data.set(packed.subarray(sourceOffset, sourceOffset + INNER_SIZE * 4), targetOffset);
       }
     }
     ormContext.putImageData(ormImage, 0, 0);
-    for (let layerIndex = 0; layerIndex < 4; layerIndex++) {
+    for (let layerIndex = 0; layerIndex < 8; layerIndex++) {
       extendTileGutter(
         ormContext,
-        (layerIndex % 2) * TILE_SIZE,
-        Math.floor(layerIndex / 2) * TILE_SIZE,
+        (layerIndex % 4) * TILE_SIZE,
+        Math.floor(layerIndex / 4) * TILE_SIZE,
       );
     }
     return {
