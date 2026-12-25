@@ -2,6 +2,8 @@ import type { ScenePackSceneObjectV2, ScenePackSceneV2 } from "./scenePackV2";
 
 const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 256 * 1024 * 1024;
+const MAX_TOTAL_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRIES = 10_000;
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const UTF8 = new TextDecoder("utf-8", { fatal: true });
@@ -73,8 +75,10 @@ function readCentralDirectory(bytes: Uint8Array): CentralEntry[] {
   }
   if (centralOffset + centralSize > eocd) throw new Error("Scene Pack ZIP 中央目录越界");
 
+  if (totalEntries > MAX_ARCHIVE_ENTRIES) throw new Error("Scene Pack 文件数量超过 10000 个限制");
   const entries: CentralEntry[] = [];
   const seen = new Set<string>();
+  let totalUncompressedSize = 0;
   let offset = centralOffset;
   for (let i = 0; i < totalEntries; i++) {
     if (readU32(view, offset) !== CENTRAL_SIGNATURE) throw new Error("Scene Pack ZIP 中央目录损坏");
@@ -94,6 +98,10 @@ function readCentralDirectory(bytes: Uint8Array): CentralEntry[] {
     if (method !== 0 && method !== 8) throw new Error(`不支持 ZIP 压缩方式：${method}`);
     if (uncompressedSize > MAX_ENTRY_BYTES || compressedSize > MAX_ENTRY_BYTES) {
       throw new Error("Scene Pack 单个资源超过 256 MB 限制");
+    }
+    totalUncompressedSize += uncompressedSize;
+    if (totalUncompressedSize > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new Error("Scene Pack 解压后总资源超过 512 MB 限制");
     }
     const path = normalizeArchivePath(UTF8.decode(bytes.subarray(nameStart, nameStart + nameLength)));
     if (path.endsWith("/")) { offset = next; continue; }
@@ -174,6 +182,82 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
  * standard Deflate entries are supported. Files are returned as Blobs so GLB
  * assets can be handed directly to GLTFLoader without copying through text.
  */
+function finiteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+function optionalString(value: unknown): boolean {
+  return value === undefined || typeof value === "string";
+}
+function validateScenePackWater(value: unknown): Record<string, unknown> {
+  if (!isRecord(value) || !Array.isArray(value.lakes) || !Array.isArray(value.streams)) {
+    throw new Error("Scene Pack water.json 格式无效");
+  }
+
+  // Older v2 archives stored ocean settings only as flat fields. Normalize
+  // them to the nested representation while preserving the original fields.
+  const rawOcean = isRecord(value.ocean) ? value.ocean : {
+    enabled: value.enabled,
+    levelMeters: value.levelY,
+    shallowColor: value.shallowColor,
+    deepColor: value.deepColor,
+    waveAmplitude: 0.4,
+    waveFrequency: 1.2,
+    horizonFog: true,
+  };
+  if (typeof rawOcean.enabled !== "boolean" || !finiteNumber(rawOcean.levelMeters) ||
+      typeof rawOcean.shallowColor !== "string" || typeof rawOcean.deepColor !== "string" ||
+      !finiteNumber(rawOcean.waveAmplitude) || rawOcean.waveAmplitude < 0 ||
+      !finiteNumber(rawOcean.waveFrequency) || rawOcean.waveFrequency < 0 ||
+      typeof rawOcean.horizonFog !== "boolean") {
+    throw new Error("Scene Pack 海洋参数无效");
+  }
+
+  for (const lake of value.lakes) {
+    if (!isRecord(lake) || typeof lake.id !== "string" || !isRecord(lake.center) ||
+        !finiteNumber(lake.center.x) || !finiteNumber(lake.center.z) ||
+        !finiteNumber(lake.radiusMeters) || lake.radiusMeters <= 0 ||
+        !finiteNumber(lake.elevationMeters) || !finiteNumber(lake.rippleStrength) ||
+        (lake.radiusX !== undefined && (!finiteNumber(lake.radiusX) || lake.radiusX <= 0)) ||
+        (lake.radiusZ !== undefined && (!finiteNumber(lake.radiusZ) || lake.radiusZ <= 0)) ||
+        (lake.opacity !== undefined && (!finiteNumber(lake.opacity) || lake.opacity < 0 || lake.opacity > 1)) ||
+        !optionalString(lake.shallowColor) || !optionalString(lake.deepColor)) {
+      throw new Error("Scene Pack 湖泊参数无效");
+    }
+  }
+
+  for (const stream of value.streams) {
+    if (!isRecord(stream) || typeof stream.id !== "string" || !Array.isArray(stream.points) ||
+        stream.points.length < 2 || !stream.points.every((point) =>
+          isRecord(point) && finiteNumber(point.x) && finiteNumber(point.z) &&
+          (point.y === undefined || finiteNumber(point.y))) ||
+        !finiteNumber(stream.widthMeters) || stream.widthMeters <= 0 ||
+        !finiteNumber(stream.flowSpeed) || stream.flowSpeed < 0 ||
+        (stream.foamIntensity !== undefined && (!finiteNumber(stream.foamIntensity) || stream.foamIntensity < 0 || stream.foamIntensity > 1)) ||
+        (stream.reverseFlow !== undefined && typeof stream.reverseFlow !== "boolean") ||
+        !optionalString(stream.shallowColor) || !optionalString(stream.foamColor)) {
+      throw new Error("Scene Pack 溪流参数无效");
+    }
+  }
+
+  if (value.waterfalls !== undefined && (!Array.isArray(value.waterfalls) || value.waterfalls.some((fall) =>
+    !isRecord(fall) || typeof fall.id !== "string" || typeof fall.name !== "string" ||
+    ![fall.topX, fall.topY, fall.topZ, fall.bottomX, fall.bottomY, fall.bottomZ,
+      fall.widthMeters, fall.dropHeightMeters, fall.slopeDeg, fall.flowSpeed].every(finiteNumber) ||
+    Number(fall.widthMeters) <= 0 || Number(fall.dropHeightMeters) < 0 ||
+    Number(fall.slopeDeg) < 0 || Number(fall.slopeDeg) > 90 || Number(fall.flowSpeed) < 0 ||
+    typeof fall.mistEnabled !== "boolean" || typeof fall.autoDetected !== "boolean" ||
+    (fall.sourceStreamId !== undefined && typeof fall.sourceStreamId !== "string")))) {
+    throw new Error("Scene Pack 瀑布参数无效");
+  }
+  if ((value.waterfallSlopeThresholdDeg !== undefined &&
+       (!finiteNumber(value.waterfallSlopeThresholdDeg) || value.waterfallSlopeThresholdDeg < 0 || value.waterfallSlopeThresholdDeg > 90)) ||
+      (value.waterfallMinDropMeters !== undefined &&
+       (!finiteNumber(value.waterfallMinDropMeters) || value.waterfallMinDropMeters < 0))) {
+    throw new Error("Scene Pack 瀑布检测阈值无效");
+  }
+  return { ...value, ocean: rawOcean };
+}
+
 export async function loadScenePackV2Archive(input: Blob | ArrayBuffer | Uint8Array): Promise<LoadedScenePackV2> {
   const source = input instanceof Blob ? await input.arrayBuffer() : input instanceof Uint8Array ? input : input;
   if (source.byteLength > MAX_ARCHIVE_BYTES) throw new Error("Scene Pack 超过 512 MB 限制");
@@ -195,10 +279,8 @@ export async function loadScenePackV2Archive(input: Blob | ArrayBuffer | Uint8Ar
     throw new Error("Scene Pack 缺少 scene.json、水体或地形贴图资源");
   }
   const scene = validateSceneManifest(JSON.parse(await sceneBlob.text()));
-  const water = JSON.parse(await waterBlob.text());
-  if (!isRecord(water) || !isRecord(water.ocean) || !Array.isArray(water.lakes) || !Array.isArray(water.streams)) {
-    throw new Error("Scene Pack water.json 格式无效");
-  }
+  const parsedWater: unknown = JSON.parse(await waterBlob.text());
+  const water = validateScenePackWater(parsedWater);
   if (scene.terrain.heightmapFloat32) {
     const floatBlob = files.get(scene.terrain.heightmapFloat32);
     if (!floatBlob || floatBlob.size !== scene.terrain.resolution * scene.terrain.resolution * 4) {
