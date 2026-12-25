@@ -3406,7 +3406,7 @@ textarea:focus-visible,
   top: 0;
   left: 0;
   right: 0;
-  z-index: var(--z-hud);
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   pointer-events: none;
