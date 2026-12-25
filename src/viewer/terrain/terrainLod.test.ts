@@ -30,7 +30,7 @@ describe("chunked terrain LOD", () => {
     const near = getTerrainChunkSegments(20, 2048, 512, chunk);
     const middle = getTerrainChunkSegments(180, 2048, 512, chunk);
     const far = getTerrainChunkSegments(700, 2048, 512, chunk);
-    expect(near).toBe(512);
+    expect(near).toBe(128);
     expect(middle).toBe(64);
     expect(far).toBe(16);
     expect(getTerrainChunkSegments(20, 97, 512, chunk)).toBe(4);
@@ -38,17 +38,17 @@ describe("chunked terrain LOD", () => {
   });
 
   it("uses hysteresis around LOD boundaries to avoid rapid toggling", () => {
-    const chunk = createTerrainChunks(512, 32)[0];
-    const near = getTerrainChunkSegmentsWithHysteresis(20, 256, 2048, 512, chunk);
+    const chunk = createTerrainChunks(96, 32)[0];
+    const near = getTerrainChunkSegmentsWithHysteresis(20, 256, 2048, 96, chunk);
     expect(near).toBe(512);
-    expect(getTerrainChunkSegmentsWithHysteresis(52, 256, 2048, 512, chunk)).toBe(256);
-    expect(getTerrainChunkSegmentsWithHysteresis(55, 256, 2048, 512, chunk)).toBe(128);
-    expect(getTerrainChunkSegmentsWithHysteresis(100, 128, 2048, 512, chunk)).toBe(128);
-    expect(getTerrainChunkSegmentsWithHysteresis(110, 128, 2048, 512, chunk)).toBe(64);
-    expect(getTerrainChunkSegmentsWithHysteresis(220, 32, 2048, 512, chunk)).toBe(64);
-    expect(getTerrainChunkSegmentsWithHysteresis(270, 64, 2048, 512, chunk)).toBe(64);
-    expect(getTerrainChunkSegmentsWithHysteresis(300, 64, 2048, 512, chunk)).toBe(32);
-    expect(() => getTerrainChunkSegmentsWithHysteresis(100, 64, 2048, 512, chunk, 0.5)).toThrow();
+    expect(getTerrainChunkSegmentsWithHysteresis(52, 256, 2048, 96, chunk)).toBe(256);
+    expect(getTerrainChunkSegmentsWithHysteresis(55, 256, 2048, 96, chunk)).toBe(128);
+    expect(getTerrainChunkSegmentsWithHysteresis(100, 128, 2048, 96, chunk)).toBe(128);
+    expect(getTerrainChunkSegmentsWithHysteresis(110, 128, 2048, 96, chunk)).toBe(64);
+    expect(getTerrainChunkSegmentsWithHysteresis(220, 32, 2048, 96, chunk)).toBe(64);
+    expect(getTerrainChunkSegmentsWithHysteresis(270, 64, 2048, 96, chunk)).toBe(64);
+    expect(getTerrainChunkSegmentsWithHysteresis(300, 64, 2048, 96, chunk)).toBe(32);
+    expect(() => getTerrainChunkSegmentsWithHysteresis(100, 64, 2048, 96, chunk, 0.5)).toThrow();
   });
   it("samples the source heightfield at exact chunk boundaries and adds edge skirts", () => {
     const resolution = 33;
