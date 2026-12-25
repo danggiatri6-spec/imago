@@ -100,6 +100,71 @@ describe("chunked terrain LOD", () => {
     }
   });
 
+  it("detects coarser neighbors on all four sides of a chunk", () => {
+    const chunks = createTerrainChunks(96, 32);
+    const center = chunks.find((chunk) => chunk.id === "terrain-1-1")!;
+    const segmentsById = Object.fromEntries(chunks.map((chunk) => [chunk.id, 8]));
+    segmentsById["terrain-1-0"] = 4;
+    segmentsById["terrain-1-2"] = 2;
+    segmentsById["terrain-0-1"] = 16;
+    segmentsById["terrain-2-1"] = 1;
+
+    expect(getTerrainChunkNeighborSegments(chunks, segmentsById, center)).toEqual({
+      west: 4,
+      east: 2,
+      north: 16,
+      south: 1,
+    });
+  });
+
+  it("keeps all four fine chunk edges aligned to their coarse neighbors", () => {
+    const size = 96;
+    const resolution = 97;
+    const heights = generateTerrainHeightfield(resolution, size, "island", 43);
+    const chunks = createTerrainChunks(size, 32);
+    const fine = chunks.find((chunk) => chunk.id === "terrain-1-1")!;
+    const neighborIds = {
+      west: "terrain-1-0",
+      east: "terrain-1-2",
+      north: "terrain-0-1",
+      south: "terrain-2-1",
+    } as const;
+    const coarseSegments = 4;
+    const fineSegments = 8;
+
+    for (const [edge, neighborId] of Object.entries(neighborIds) as Array<[keyof typeof neighborIds, string]>) {
+      const neighbor = chunks.find((chunk) => chunk.id === neighborId)!;
+      const neighbors = { [edge]: coarseSegments };
+      const fineData = buildTerrainChunkGeometryData(
+        heights, resolution, size, fine, fineSegments, 0, neighbors,
+      );
+      const coarseData = buildTerrainChunkGeometryData(
+        heights, resolution, size, neighbor, coarseSegments, 0,
+      );
+      const side = fineSegments + 1;
+      const coarseSide = coarseSegments + 1;
+      for (let i = 0; i <= fineSegments; i++) {
+        const t = i / fineSegments;
+        const fineX = edge === "west" ? 0 : edge === "east" ? fineSegments : i;
+        const fineZ = edge === "north" ? 0 : edge === "south" ? fineSegments : i;
+        const fineOffset = (fineZ * side + fineX) * 3;
+        const scaled = t * coarseSegments;
+        const lower = Math.min(coarseSegments - 1, Math.floor(scaled));
+        const fraction = Math.max(0, Math.min(1, scaled - lower));
+        const coarseEdgeIndex = (j: number) => {
+          if (edge === "west") return j * coarseSide + coarseSegments;
+          if (edge === "east") return j * coarseSide;
+          if (edge === "north") return coarseSegments * coarseSide + j;
+          return j;
+        };
+        const a = coarseData.positions[coarseEdgeIndex(lower) * 3 + 1];
+        const b = coarseData.positions[coarseEdgeIndex(lower + 1) * 3 + 1];
+        const expected = a * (1 - fraction) + b * fraction;
+        expect(fineData.positions[fineOffset + 1]).toBeCloseTo(expected, 5);
+      }
+    }
+  });
+
   it("samples the source heightfield at exact chunk boundaries and adds edge skirts", () => {
     const resolution = 33;
     const size = 96;
