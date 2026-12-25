@@ -12,7 +12,7 @@ const MIN_EXTENT_METERS = 1.5;
 
 /**
  * Converts a confirmed, nearly-horizontal water mesh into the editor's parametric
- * water model. Irregular shorelines are approximated by an ellipse or straight
+ * water model. Irregular shorelines are approximated by an ellipse or segmented
  * spline; unsupported geometry is returned for manual review, never discarded.
  */
 export function extractWaterFromMesh(
@@ -160,8 +160,7 @@ export function extractWaterFromMesh(
         { x: meanX + axisX * min, y: levelY, z: meanZ + axisZ * min },
         { x: meanX + axisX * max, y: levelY, z: meanZ + axisZ * max },
       ];
-  const confidence = aspect >= 4 && horizontalRatio > 0.97 && isCurved ? "high"
-    : aspect >= 4 && horizontalRatio > 0.97 ? "high" : "medium";
+  const confidence = aspect >= 4 && horizontalRatio > 0.97 ? "high" : "medium";
   const reason = isCurved
     ? "检测到细长水面；已按沿主轴分段的截面面积中心拟合弯曲溪流中心线，仍建议检查分叉和急弯。"
     : "检测到细长水面；已按主轴拟合为两点溪流中心线，复杂弯曲或分叉河道需要人工增加控制点。";
