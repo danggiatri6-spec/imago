@@ -85,6 +85,22 @@ describe("Scene Pack v2 loader", () => {
     expect(resolveSceneObjectNode(root, { nodePath: [0, 0] })?.id).toBe("b");
     expect(resolveSceneObjectNode(root, { nodePath: [4, 0] })).toBeNull();
   });
+  it("hides only water meshes that were successfully extracted", () => {
+    const root = { visible: true, children: [
+      { visible: true, children: [] },
+      { visible: true, children: [] },
+      { visible: true, children: [] },
+    ] };
+    const summary = applySceneObjectActions(root, [
+      { nodePath: [0], name: "LakeSurface", role: "water", action: "extract-water", waterExtracted: true, triangleCount: 20, materialNames: [], boundsMeters: { x: 10, y: 0, z: 8 } },
+      { nodePath: [1], name: "Waterfall", role: "water", action: "extract-water", triangleCount: 20, materialNames: [], boundsMeters: { x: 4, y: 5, z: 2 } },
+    ]);
+    expect(root.children[0].visible).toBe(false);
+    expect(root.children[1].visible).toBe(true);
+    expect(summary.hiddenExtractedWater).toBe(1);
+    expect(summary.visibleObjects).toBe(1);
+  });
+
   it("hides baked source terrain but restores non-terrain objects", () => {
     const root = { visible: true, children: [
       { visible: true, children: [] },
@@ -97,6 +113,6 @@ describe("Scene Pack v2 loader", () => {
     ]);
     expect(root.children[0].visible).toBe(false);
     expect(root.children[1].visible).toBe(true);
-    expect(summary).toEqual({ hiddenBakedTerrain: 1, visibleObjects: 1, unresolvedObjects: 1 });
+    expect(summary).toEqual({ hiddenBakedTerrain: 1, visibleObjects: 1, hiddenExtractedWater: 0, unresolvedObjects: 1 });
   });
 });
