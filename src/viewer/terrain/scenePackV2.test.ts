@@ -54,6 +54,15 @@ describe("Scene Pack v2 source assets", () => {
     expect(bytes).toContain(0x46);
   });
 
+  it("persists a non-origin terrain patch center and keeps legacy origin implicit", () => {
+    const terrain = createTerrain();
+    terrain.centerMeters = { x: 18.5, z: -42.25 };
+    const manifest = createSceneManifestV2(terrain, [0, 4], environment);
+    expect(manifest.terrain.centerMeters).toEqual({ x: 18.5, z: -42.25 });
+    expect(() => serializeSceneV2({ ...manifest, terrain: { ...manifest.terrain, centerMeters: { x: Number.NaN, z: 0 } } })).toThrow("地形尺寸或高度范围无效");
+    expect(createSceneManifestV2(createTerrain(), [0, 4], environment).terrain.centerMeters).toBeUndefined();
+  });
+
   it("rejects manifests whose declared source assets are absent", async () => {
     const terrain = createTerrain();
     const scene = createSceneManifestV2(terrain, [0, 4], environment, [
