@@ -1381,7 +1381,6 @@ export function TerrainStudioModal({
     try {
       pushSnapshot();
       terrainFrameRef.current = { sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } };
-      sourceSceneTransformRef.current = { scale: 1, centerX: 0, centerZ: 0 };
       if (file.name.toLowerCase().endsWith(".raw")) {
         const buf = await file.arrayBuffer();
         heightsRef.current = decodeSlRawHeightmap(buf, GRID_RES);
