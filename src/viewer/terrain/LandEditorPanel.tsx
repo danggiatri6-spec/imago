@@ -32,10 +32,10 @@ export interface LandEditorPanelProps {
   onImportRawHeightmap: (file: File) => void;
   layers: TerrainTextureLayer[];
   elevationRanges: TerrainElevationRanges;
-  onUpdateLayerPreset: (index: 0 | 1 | 2 | 3, preset: TerrainTexturePresetId) => void;
-  onUploadLayerTexture: (index: 0 | 1 | 2 | 3, file: File) => void;
-  onClearLayerCustomTexture: (index: 0 | 1 | 2 | 3) => void;
-  onUpdateLayerScale: (index: 0 | 1 | 2 | 3, tileScale: number) => void;
+  onUpdateLayerPreset: (index: TerrainTextureLayer["index"], preset: TerrainTexturePresetId) => void;
+  onUploadLayerTexture: (index: TerrainTextureLayer["index"], file: File) => void;
+  onClearLayerCustomTexture: (index: TerrainTextureLayer["index"]) => void;
+  onUpdateLayerScale: (index: TerrainTextureLayer["index"], tileScale: number) => void;
   onChangeElevationRanges: (next: TerrainElevationRanges) => void;
   showParcels: boolean;
   onToggleShowParcels: () => void;
@@ -60,6 +60,19 @@ const TOOLS: Array<{ id: TerraformTool; label: string }> = [
   { id: "smooth", label: "平滑 Smooth" },
   { id: "roughen", label: "崎岖 Noise" },
   { id: "revert", label: "还原 Revert" },
+];
+
+const ELEVATION_BOUNDARIES: Array<{
+  key: Exclude<keyof TerrainElevationRanges, "blendWidth">;
+  label: string;
+}> = [
+  { key: "level1To2", label: "层 1 → 层 2" },
+  { key: "level2To3", label: "层 2 → 层 3" },
+  { key: "level3To4", label: "层 3 → 层 4" },
+  { key: "level4To5", label: "层 4 → 层 5" },
+  { key: "level5To6", label: "层 5 → 层 6" },
+  { key: "level6To7", label: "层 6 → 层 7" },
+  { key: "level7To8", label: "层 7 → 层 8" },
 ];
 
 const PRESETS: Array<{ id: TerrainPreset; label: string }> = [
@@ -114,7 +127,7 @@ export function LandEditorPanel({
   onUpdateMultiWater,
 }: LandEditorPanelProps) {
   const [tab, setTab] = useState<"terrain" | "textures" | "parcel" | "water">("terrain");
-  const uploadInputRefs = useRef<Array<HTMLInputElement | null>>([null, null, null, null]);
+  const uploadInputRefs = useRef<Array<HTMLInputElement | null>>(Array(8).fill(null));
   const rawInputRef = useRef<HTMLInputElement | null>(null);
   const [accessUserId, setAccessUserId] = useState("");
   const [accessReason, setAccessReason] = useState("");
@@ -323,7 +336,7 @@ export function LandEditorPanel({
       {tab === "textures" && (
         <>
           <div className="avatar-panel-section">
-            <p className="avatar-panel-label">{t("SL 4层高度自定义贴图 (Ground Textures)")}</p>
+            <p className="avatar-panel-label">{t("SL 8层高度自定义贴图 (Ground Textures)")}</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {layers.map((layer) => (
                 <div
@@ -412,54 +425,38 @@ export function LandEditorPanel({
 
           <div className="avatar-panel-section">
             <p className="avatar-panel-label">{t("高度渐变融合阈值 (Elevation Ranges)")}</p>
-            <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
-              <span>层 1 → 层 2 高度</span>
-              <input type="number" min={-1.5} max={3.5} step={0.01} value={elevationRanges.level1To2} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, level1To2: Number(e.target.value) })} aria-label="层1到层2高度阈值（米）" style={{ width: 76, fontSize: 11 }} />
-            </label>
-            <input
-              type="range"
-              min={-1.5}
-              max={3.5}
-              step={0.01}
-              value={elevationRanges.level1To2}
-              onChange={(e) =>
-                onChangeElevationRanges({ ...elevationRanges, level1To2: Number(e.target.value) })
-              }
-              style={{ width: "100%" }}
-            />
-
-            <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: 4 }}>
-              <span>层 2 → 层 3 高度</span>
-              <input type="number" min={0.5} max={6.5} step={0.01} value={elevationRanges.level2To3} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, level2To3: Number(e.target.value) })} aria-label="层2到层3高度阈值（米）" style={{ width: 76, fontSize: 11 }} />
-            </label>
-            <input
-              type="range"
-              min={0.5}
-              max={6.5}
-              step={0.01}
-              value={elevationRanges.level2To3}
-              onChange={(e) =>
-                onChangeElevationRanges({ ...elevationRanges, level2To3: Number(e.target.value) })
-              }
-              style={{ width: "100%" }}
-            />
-
-            <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: 4 }}>
-              <span>层 3 → 层 4 高度</span>
-              <input type="number" min={2.0} max={10.0} step={0.01} value={elevationRanges.level3To4} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, level3To4: Number(e.target.value) })} aria-label="层3到层4高度阈值（米）" style={{ width: 76, fontSize: 11 }} />
-            </label>
-            <input
-              type="range"
-              min={2.0}
-              max={10.0}
-              step={0.01}
-              value={elevationRanges.level3To4}
-              onChange={(e) =>
-                onChangeElevationRanges({ ...elevationRanges, level3To4: Number(e.target.value) })
-              }
-              style={{ width: "100%" }}
-            />
-
+            {ELEVATION_BOUNDARIES.map((boundary) => (
+              <div key={boundary.key} style={{ marginBottom: 5 }}>
+                <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
+                  <span>{boundary.label} 高度</span>
+                  <input
+                    type="number"
+                    min={-1.5}
+                    max={10}
+                    step={0.01}
+                    value={elevationRanges[boundary.key]}
+                    onChange={(e) => onChangeElevationRanges({
+                      ...elevationRanges,
+                      [boundary.key]: Number(e.target.value),
+                    })}
+                    aria-label={`${boundary.label}高度阈值（米）`}
+                    style={{ width: 76, fontSize: 11 }}
+                  />
+                </label>
+                <input
+                  type="range"
+                  min={-1.5}
+                  max={10}
+                  step={0.01}
+                  value={elevationRanges[boundary.key]}
+                  onChange={(e) => onChangeElevationRanges({
+                    ...elevationRanges,
+                    [boundary.key]: Number(e.target.value),
+                  })}
+                  style={{ width: "100%" }}
+                />
+              </div>
+            ))}
             <label style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: 4 }}>
               <span>{t("层间渐变融合宽度 (Blend)")}</span>
               <input type="number" min={0.01} max={3.0} step={0.01} value={elevationRanges.blendWidth} onChange={(e) => onChangeElevationRanges({ ...elevationRanges, blendWidth: Number(e.target.value) })} aria-label="层间渐变融合宽度（米）" style={{ width: 76, fontSize: 11 }} />
