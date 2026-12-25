@@ -806,6 +806,7 @@ export function ViewerRuntime({
   const [equippedMakehumanIds, setEquippedMakehumanIds] = useState<string[]>([]);
   const [savedCustomMakeHumanSkins, setSavedCustomMakeHumanSkins] = useState<CustomMakeHumanSkin[]>([]);
   useEffect(() => {
+    if (!isSignedIn) return;
     let active = true;
     void hydrateCustomMakeHumanSkinUrls().then((skins) => {
       if (!active) return;
@@ -815,7 +816,7 @@ export function ViewerRuntime({
       console.warn("Could not restore local MakeHuman skins", error);
     });
     return () => { active = false; };
-  }, []);
+  }, [isSignedIn]);
   const handleCreateMakeHumanSkin = async (file: File, name: string) => {
     const skin = await saveCustomMakeHumanSkin(file, name);
     registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
@@ -904,7 +905,7 @@ export function ViewerRuntime({
   }, []);
 
   useEffect(() => {
-    if (!isApiConfigured()) return;
+    if (!isApiConfigured() || !isSignedIn) return;
     let cancelled = false;
     void fetchDeletedInventoryIds()
       .then((remoteDeletedIds) => {
@@ -921,7 +922,7 @@ export function ViewerRuntime({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isSignedIn]);
   const [createLandmarkOpen, setCreateLandmarkOpen] = useState(false);
   const [topLandmarkExpanded, setTopLandmarkExpanded] = useState(false);
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
@@ -3796,7 +3797,7 @@ export function ViewerRuntime({
         });
       }}
       roomName={`${worldId}:${spaceTier}`}
-      selfDisplayName={trustedSession?.displayName ?? "访客"}
+      selfDisplayName={isSignedIn ? (trustedSession?.displayName ?? "访客") : "访客"}
       onClose={() => setChatPanelOpen(false)}
       chatTargets={[
         { id: "mary_uuid", name: "玛丽", kind: "avatar" },
@@ -4665,7 +4666,7 @@ export function ViewerRuntime({
             <RemotePeersLayer
               enabled={multiplayerEnabled}
               roomName={`${worldId}:${spaceTier}`}
-              selfDisplayName={trustedSession?.displayName ?? ""}
+              selfDisplayName={isSignedIn ? (trustedSession?.displayName ?? "") : ""}
               spaceTier={spaceTier}
               chatroomPolicy={chatroomPolicy}
               avatarPosRef={avatarPosRef}
