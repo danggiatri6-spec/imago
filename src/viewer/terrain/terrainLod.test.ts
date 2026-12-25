@@ -10,7 +10,7 @@ describe("chunked terrain LOD", () => {
   it("tiles square terrain bounds without gaps or overlaps", () => {
     const chunks = createTerrainChunks(96, 32);
     expect(chunks).toHaveLength(9);
-    expect(chunks[0]).toMatchObject({ minX: -48, maxX: -16, minZ: -48, maxZ: -16 });
+    expect(chunks[0]).toMatchObject({ minX: -48, maxX: -16, minZ: -48, maxZ: -16, skirtWest: false, skirtEast: true, skirtNorth: false, skirtSouth: true });
     expect(chunks[8]).toMatchObject({ minX: 16, maxX: 48, minZ: 16, maxZ: 48 });
     expect(chunks.reduce((sum, chunk) => sum + chunk.width * chunk.depth, 0)).toBe(96 * 96);
     expect(() => createTerrainChunks(0, 32)).toThrow();
@@ -35,7 +35,7 @@ describe("chunked terrain LOD", () => {
     const chunk = createTerrainChunks(size, 32)[0];
     const data = buildTerrainChunkGeometryData(heights, resolution, size, chunk, 8, 2);
     const topVertexCount = 9 * 9;
-    expect(data.positions).toHaveLength((topVertexCount + 4 * 9) * 3);
+    expect(data.positions).toHaveLength((topVertexCount + 2 * 9) * 3);
     expect(data.indices.length).toBeGreaterThan(8 * 8 * 6);
     expect(data.positions[1]).toBeCloseTo(sampleTerrainHeight(heights, resolution, size, chunk.minX, chunk.minZ), 5);
     const lastTopOffset = (topVertexCount - 1) * 3;
