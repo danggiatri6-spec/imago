@@ -8,7 +8,6 @@ import {
   sampleTerrainHeight,
   resampleTerrainHeightfield,
   getTerrainRenderResolution,
-  TERRAIN_RESOLUTION,
   TERRAIN_SIZE,
   type TerraformTool,
 } from "./terrainEngine";
