@@ -1,6 +1,6 @@
 import type { TerrainV2Data, TerrainPoint } from "./terrainStudioV2";
 import type { MeshSceneAction, MeshSceneRole } from "./meshSceneClassifier";
-import type { TerrainTexturePresetId } from "./terrainTextures";
+import type { TerrainElevationRanges, TerrainTexturePresetId } from "./terrainTextures";
 
 export interface ScenePackOceanV2 {
   enabled: boolean;
@@ -83,6 +83,7 @@ export interface ScenePackSceneV2 {
     resolution: number;
     heightmapFloat32?: string;
     materialLayers?: ScenePackTerrainMaterialLayerV2[];
+    elevationRanges?: TerrainElevationRanges;
   };
   water: "water/water.json";
   environment: ScenePackEnvironmentV2;
@@ -112,6 +113,18 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
   }
   if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0]) {
     throw new Error("地形尺寸或高度范围无效");
+  }
+  if (input.terrain.elevationRanges !== undefined) {
+    const ranges = input.terrain.elevationRanges;
+    const boundaries = [
+      ranges.level1To2, ranges.level2To3, ranges.level3To4, ranges.level4To5,
+      ranges.level5To6, ranges.level6To7, ranges.level7To8,
+    ];
+    if (boundaries.some((value) => !Number.isFinite(value)) ||
+        boundaries.some((value, index) => index > 0 && value <= boundaries[index - 1]) ||
+        !Number.isFinite(ranges.blendWidth) || ranges.blendWidth < 0.01 || ranges.blendWidth > 3) {
+      throw new Error("Scene Pack 地形高度层阈值无效");
+    }
   }
   if (input.terrain.materialLayers !== undefined) {
     if (input.terrain.materialLayers.length !== 4 && input.terrain.materialLayers.length !== 8) throw new Error("Scene Pack 地形材质层数量必须为 4（旧版）或 8（当前版）");
@@ -149,6 +162,7 @@ export function createSceneManifestV2(
   assets: ScenePackAssetDescriptor[] = [],
   sceneObjects: ScenePackSceneObjectV2[] = [],
   materialLayers: ScenePackTerrainMaterialLayerV2[] = [],
+  elevationRanges?: TerrainElevationRanges,
 ): ScenePackSceneV2 {
   return {
     version: 2,
@@ -160,6 +174,7 @@ export function createSceneManifestV2(
       resolution: terrain.resolution,
       heightmapFloat32: "terrain/heightmap.f32",
       ...(materialLayers.length ? { materialLayers } : {}),
+      ...(elevationRanges ? { elevationRanges } : {}),
     },
     water: "water/water.json",
     environment,
