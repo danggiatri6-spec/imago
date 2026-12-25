@@ -259,13 +259,23 @@ export async function createScenePackV2Archive(
 ): Promise<Blob> {
   const declared = scene.assets ?? [];
   const suppliedByPath = new Map(assetFiles.map((asset) => [asset.path, asset]));
+  const declaredPaths = new Set<string>();
   if (suppliedByPath.size !== assetFiles.length || declared.length !== assetFiles.length) {
     throw new Error("Scene Pack v2 的资产声明与实际文件数量不一致");
   }
   for (const asset of declared) {
+    if (declaredPaths.has(asset.path)) {
+      throw new Error(`Scene Pack v2 资产路径重复：${asset.path}`);
+    }
+    declaredPaths.add(asset.path);
     const supplied = suppliedByPath.get(asset.path);
     if (!supplied || supplied.contentType !== asset.contentType) {
       throw new Error(`Scene Pack v2 缺少匹配的资产文件：${asset.path}`);
+    }
+  }
+  for (const asset of assetFiles) {
+    if (!declaredPaths.has(asset.path)) {
+      throw new Error(`Scene Pack v2 存在未声明的资产文件：${asset.path}`);
     }
   }
   const reserved = new Set(["scene.json", "water/water.json", "terrain/heightmap.png", "terrain/splatmap.png"]);
