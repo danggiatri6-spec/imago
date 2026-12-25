@@ -5,6 +5,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -171,6 +173,93 @@ func TestCreatePreviewSessionRejectsSignatureOverEmptyBody(t *testing.T) {
 	h.createPreviewSession(rec, req)
 	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid InRealm SL Viewer signature") {
 		t.Fatalf("expected signature mismatch, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestVerifierRunsBeforeDecodeAndPreservesSignedBody(t *testing.T) {
+	const secret = "viewer-secret-for-test"
+	const avatarUUID = "11111111-1111-4111-8111-111111111111"
+	const body = `{"sceneRef":"ocean-retreat","avatarUuid":"11111111-1111-4111-8111-111111111111"}`
+	username := slauth.NormalizeUsername("Test Resident")
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	bodyHash := sha256.Sum256([]byte(body))
+	payload := "POST|/api/v1/inrealm/preview-sessions|" + hex.EncodeToString(bodyHash[:]) +
+		"|" + avatarUUID + "|" + username + "|" + timestamp + "|"
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(payload))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/inrealm/preview-sessions", strings.NewReader(body))
+	req.Header.Set(slauth.HeaderAvatarUUID, avatarUUID)
+	req.Header.Set(slauth.HeaderUsername, "Test Resident")
+	req.Header.Set(slauth.HeaderTimestamp, timestamp)
+	req.Header.Set(slauth.HeaderSignature, hex.EncodeToString(mac.Sum(nil)))
+	verifier := &slauth.Verifier{Secret: secret}
+	if !verifier.Verify(req.Context(), req, avatarUUID, username) {
+		t.Fatal("valid HMAC signature was rejected")
+	}
+
+	var decoded struct {
+		SceneRef string `json:"sceneRef"`
+		AvatarUUID string `json:"avatarUuid"`
+	}
+	if err := json.NewDecoder(req.Body).Decode(&decoded); err != nil {
+		t.Fatalf("request body was not restored after HMAC verification: %v", err)
+	}
+	if decoded.SceneRef != "ocean-retreat" || decoded.AvatarUUID != avatarUUID {
+		t.Fatalf("decoded body mismatch after verification: %+v", decoded)
+	}
+}
+
+func TestSourceIPTrustsCloudflareHeaderOnlyWhenExplicitlyEnabled(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/", nil)
+	req.RemoteAddr = "10.0.0.10:443"
+	req.Header.Set("CF-Connecting-IP", "198.51.100.24")
+	req.Header.Set("X-Forwarded-For", "203.0.113.99")
+
+	if got := sourceIP(req, nil, true); got != "198.51.100.24" {
+		t.Fatalf("explicit Cloudflare trust returned %q, want 198.51.100.24", got)
+	}
+	if got := sourceIP(req, nil, false); got != "10.0.0.10" {
+		t.Fatalf("disabled Cloudflare trust returned %q, want direct peer", got)
+	}
+
+	req.Header.Set("CF-Connecting-IP", "198.51.100.24, 203.0.113.99")
+	if got := sourceIP(req, nil, true); got != "10.0.0.10" {
+		t.Fatalf("invalid multi-address CF-Connecting-IP returned %q, want direct peer", got)
+	}
+
+	req.Header.Del("CF-Connecting-IP")
+	req.Header.Add("CF-Connecting-IP", "198.51.100.24")
+	req.Header.Add("CF-Connecting-IP", "203.0.113.99")
+	if got := sourceIP(req, nil, true); got != "10.0.0.10" {
+		t.Fatalf("duplicate CF-Connecting-IP headers returned %q, want direct peer", got)
+	}
+}
+
+func TestSourceIPUsesForwardedAddressOnlyFromTrustedProxy(t *testing.T) {
+	_, trusted, err := net.ParseCIDR("10.0.0.0/8")
+	if err != nil { t.Fatal(err) }
+
+	proxied := httptest.NewRequest(http.MethodPost, "/", nil)
+	proxied.RemoteAddr = "10.0.0.10:443"
+	proxied.Header.Set("X-Forwarded-For", "198.51.100.24, 10.0.0.20")
+	if got := sourceIP(proxied, []*net.IPNet{trusted}, false); got != "198.51.100.24" {
+		t.Fatalf("trusted proxy client IP = %q, want 198.51.100.24", got)
+	}
+
+	multipleHeaders := httptest.NewRequest(http.MethodPost, "/", nil)
+	multipleHeaders.RemoteAddr = "10.0.0.10:443"
+	multipleHeaders.Header.Add("X-Forwarded-For", "198.51.100.24")
+	multipleHeaders.Header.Add("X-Forwarded-For", "10.0.0.20")
+	if got := sourceIP(multipleHeaders, []*net.IPNet{trusted}, false); got != "198.51.100.24" {
+		t.Fatalf("multiple X-Forwarded-For fields resolved to %q, want 198.51.100.24", got)
+	}
+
+	direct := httptest.NewRequest(http.MethodPost, "/", nil)
+	direct.RemoteAddr = "203.0.113.9:1234"
+	direct.Header.Set("X-Forwarded-For", "198.51.100.24")
+	if got := sourceIP(direct, []*net.IPNet{trusted}, false); got != "203.0.113.9" {
+		t.Fatalf("untrusted forwarded header changed source IP: got %q", got)
 	}
 }
 

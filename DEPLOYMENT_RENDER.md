@@ -19,8 +19,12 @@ The API health check is `/healthz`. It checks process health only; verify databa
 3. Before enabling the API for users, back up the Imago database and apply **all embedded migrations** to the dedicated Imago database. The current repository includes migrations through `0030_imago_role_promotion_and_homestead.sql` (the migration runner applies every embedded migration that has not already been recorded). Do not manually stop at `0026` or use a migration list copied from an older deployment note. The free Render service may not provide an interactive shell, so the free-tier path is to run the migration from a trusted local machine with Go 1.26: set `IMAGO_DATABASE_URL` in your local environment, then run `cd backend && go run ./cmd/migrate`. Alternatively, use a platform one-off job if available. Never point this command at InRealm.
 4. Deploy `imago-web`. Set `VITE_API_BASE_URL` to the exact HTTPS URL shown for the deployed API, with no trailing slash, then trigger a new static-site deploy because Vite embeds this value at build time.
 5. Set API `IMAGO_ALLOWED_ORIGIN` to the exact HTTPS origin shown for the deployed static site (scheme + host only, no path), then redeploy the API.
-6. Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (a sender verified in Resend), `IMAGO_API_PUBLIC_URL` (the deployed API HTTPS URL), and `IMAGO_WEB_URL` (the deployed static site HTTPS URL) on the API service. New registrations require email verification; existing accounts are backfilled as verified. Note that Resend's sandbox sender `onboarding@resend.dev` only delivers to the Resend account owner's own address; verify a sending domain in Resend to deliver verification mail to other addresses.
-7. Create the first Imago Admin using `POST /api/admin/bootstrap` with `X-Imago-Bootstrap-Token` (this endpoint is protected by the one-time bootstrap token, not a cookie):
+6. Configure preview rate-limit client IP trust for the actual ingress path, then redeploy:
+   - **Public Render ingress only:** Render documents that public Web Service traffic passes through Cloudflare and forwards `CF-Connecting-IP` ([Render DDoS / client IP guidance](https://render.com/articles/how-render-handles-ddos-attacks), [Render PocketBase trusted-proxy guidance](https://render.com/articles/host-pocketbase-on-render)). Set `IMAGO_TRUST_CF_CONNECTING_IP=true` only if this API is reached exclusively through Render's public ingress and no untrusted private-network caller can reach it. Render's Cloudflare edge rejects caller-supplied `CF-Connecting-IP`; do not assume the same for private-network traffic, which bypasses Cloudflare.
+   - **Other reverse proxies:** set `IMAGO_TRUSTED_PROXY_CIDRS` to the exact CIDR ranges of the direct proxy peers and confirm their forwarding-chain behavior. The API trusts `X-Forwarded-For` only behind those peers.
+   - If neither trust mode is safely established, leave both unset; the API falls back to the direct peer address. Do not copy Render outbound IP ranges as ingress proxy ranges, and never use `0.0.0.0/0` or `::/0`.
+7. Configure `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (a sender verified in Resend), `IMAGO_API_PUBLIC_URL` (the deployed API HTTPS URL), and `IMAGO_WEB_URL` (the deployed static site HTTPS URL) on the API service. New registrations require email verification; existing accounts are backfilled as verified. Note that Resend's sandbox sender `onboarding@resend.dev` only delivers to the Resend account owner's own address; verify a sending domain in Resend to deliver verification mail to other addresses.
+8. Create the first Imago Admin using `POST /api/admin/bootstrap` with `X-Imago-Bootstrap-Token` (this endpoint is protected by the one-time bootstrap token, not a cookie):
 
    ```bash
    curl -X POST https://<imago-api-host>/api/admin/bootstrap \
@@ -30,7 +34,7 @@ The API health check is `/healthz`. It checks process health only; verify databa
    ```
 
    After successful bootstrap, remove `IMAGO_ADMIN_BOOTSTRAP_TOKEN` from Render and redeploy the API.
-8. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
+9. Verify `/healthz`, `/readyz`, registration/login, cookie persistence, project permissions, Shape upload/download and Skin flows before inviting users.
 
 ## Cloudflare upload Worker
 
