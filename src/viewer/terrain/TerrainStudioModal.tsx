@@ -1553,16 +1553,25 @@ export function TerrainStudioModal({
               }}>完成自由湖泊印章 ({splinePoints.length} 点)</button>
               <div style={{ display: "flex", gap: 6 }}>
                 <button type="button" className="filter" style={{ flex: 1 }} disabled={splinePoints.length < 2} onClick={() => {
+                  pushSnapshot();
+                  const source = heightsRef.current;
+                  const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+                  carveStreamChannel(terrain, { points: splinePoints, widthMeters: splineWidth });
+                  const minHeight = terrain.minHeightMeters ?? 0;
+                  const heightSpan = terrain.heightRangeMeters ?? 1;
+                  heightsRef.current = Float32Array.from(terrain.heights, (value) => minHeight + value * heightSpan);
                   const stream: StreamSplineWater = {
                     id: "stream-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5),
                     name: "溪流 #" + (waterSystem.streams.length + 1),
-                    points: splinePoints.map((p) => ({ x: p.x, y: sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, p.x, p.z), z: p.z })),
+                    // Sample the newly carved channel so the preview ribbon follows the river bed.
+                    points: splinePoints.map((p) => ({ x: p.x, y: sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, p.x, p.z) + 0.08, z: p.z })),
                     widthMeters: splineWidth, flowSpeed: 1.2, foamIntensity: 0.35,
                     shallowColor: "#38bdf8", foamColor: "#e0f2fe",
                   };
                   setWaterSystem((prev) => ({ ...prev, streams: [...prev.streams, stream] }));
                   setSplinePoints([]);
-                  setStatusNotice("已创建「" + stream.name + "」，路径、宽度与流速将随水体数据保存");
+                  setRenderTick((tick) => tick + 1);
+                  setStatusNotice("已创建「" + stream.name + "」，并雕刻河床、刷写河岸材质；路径与流速将随水体数据保存");
                 }}>完成溪流印章 ({splinePoints.length} 点)</button>
                 <button type="button" className="filter" onClick={() => setSplinePoints([])}>清空路径</button>
               </div>
