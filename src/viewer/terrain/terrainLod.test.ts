@@ -74,6 +74,13 @@ describe("chunked terrain LOD", () => {
     expect(normal[2]).toBeCloseTo(-3 / length, 5);
     expect(Math.hypot(...normal)).toBeCloseTo(1, 7);
   });
+  it("rejects invalid heightfield normal inputs", () => {
+    const heights = new Float32Array(16);
+    expect(() => getTerrainHeightfieldNormal(heights, 1, 4, 0, 0)).toThrow();
+    expect(() => getTerrainHeightfieldNormal(heights, 4, 0, 0, 0)).toThrow();
+    expect(() => getTerrainHeightfieldNormal(heights, 4, 4, Number.NaN, 0)).toThrow();
+  });
+
   it("interpolates shared boundary normals consistently on all four edges", () => {
     const size = 96;
     const resolution = 97;
