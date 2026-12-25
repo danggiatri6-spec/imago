@@ -6162,10 +6162,25 @@ export function ViewerRuntime({
                     setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
                     setAvatarStudioOpen(true);
                     break;
-                  case "me.appearance.myOutfit":
-                    setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
-                    setAvatarStudioOpen(true);
+                  case "me.appearance.myOutfit": {
+                    const minimalShell = typeof document !== "undefined"
+                      ? document.querySelector(".ir-minimal-shell")
+                      : null;
+                    if (minimalShell) {
+                      window.dispatchEvent(new CustomEvent("inrealm:open-rail-panel", {
+                        detail: { id: "avatar", avatarTab: "outfits" },
+                      }));
+                      setInteractionNotice("已打开 Avatar & Outfits → My Outfits（已保存穿搭）");
+                    } else {
+                      setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
+                      setAvatarStudioOpen(true);
+                      window.requestAnimationFrame(() => {
+                        document.querySelector<HTMLButtonElement>('[data-imago-window="avatar-studio"] [role="tab"]')?.focus();
+                      });
+                      setInteractionNotice("已打开穿搭编辑器；如需管理已保存穿搭，请切换 My Outfits 标签。");
+                    }
                     break;
+                  }
                   case "me.appearance.hover":
                     showroomStore.setQuickPrefsOpen(true);
                     break;
