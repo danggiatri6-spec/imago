@@ -6212,9 +6212,23 @@ export function ViewerRuntime({
                   case "comm.voice":
                     openRightPanel("chat");
                     break;
-                  case "comm.friends":
-                    openRightPanel("search");
+                  case "comm.friends": {
+                    const minimalShell = typeof document !== "undefined"
+                      ? document.querySelector(".ir-minimal-shell")
+                      : null;
+                    if (minimalShell) {
+                      window.dispatchEvent(new CustomEvent("inrealm:open-rail-panel", { detail: "places" }));
+                      window.requestAnimationFrame(() => {
+                        document.querySelector<HTMLInputElement>(".ir-minimal-shell .ir-search")?.focus();
+                      });
+                    } else {
+                      openRightPanel("search");
+                      window.requestAnimationFrame(() => {
+                        document.querySelector<HTMLInputElement>('.avatar-panel input[aria-label="Search people and places"]')?.focus();
+                      });
+                    }
                     break;
+                  }
                   case "world.teleportHome": {
                     showroomStore.setActiveBooth("skin-shape-hall");
                     setTeleportRequest({ x: resolvedSpawnPoint.x, z: resolvedSpawnPoint.z, nonce: Date.now() });
