@@ -4664,6 +4664,7 @@ export function ViewerRuntime({
               opticalPresetId={underwaterPreset}
               waveSpeedScale={Math.max(0.2, envSettings.waveSpeed)}
               onUnderwaterStateChange={setUnderwaterState}
+              sampleWaterSurface={sampleExtractedWaterSurface}
             />
 
             <WaterM6InteractionLayer
