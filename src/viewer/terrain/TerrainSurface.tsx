@@ -6,7 +6,6 @@ import {
   applyTerraformBrush,
   type LandParcel,
   sampleTerrainHeight,
-  resampleTerrainHeightfield,
   TERRAIN_SIZE,
   type TerraformTool,
 } from "./terrainEngine";
