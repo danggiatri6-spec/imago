@@ -82,6 +82,27 @@ describe("Scene Pack v2 loader", () => {
     expect(view.getFloat32(4, true)).toBeCloseTo(sourceTerrain.heights[1], 7);
   });
 
+  it("round-trips all eight active terrain material layers", async () => {
+    const sourceTerrain = terrain();
+    const materialLayers = [
+      { index: 0 as const, name: "Sand", preset: "sand" as const, tileScale: 0.22 },
+      { index: 1 as const, name: "Grass", preset: "grass" as const, tileScale: 0.2 },
+      { index: 2 as const, name: "Moss", preset: "moss" as const, tileScale: 0.18 },
+      { index: 3 as const, name: "Sakura", preset: "sakura" as const, tileScale: 0.18 },
+      { index: 4 as const, name: "Cobble", preset: "cobble" as const, tileScale: 0.16 },
+      { index: 5 as const, name: "Rock", preset: "rock" as const, tileScale: 0.16 },
+      { index: 6 as const, name: "Basalt", preset: "basalt" as const, tileScale: 0.14 },
+      { index: 7 as const, name: "Snow", preset: "snow" as const, tileScale: 0.12 },
+    ];
+    const manifest = createSceneManifestV2(
+      sourceTerrain, [0, 1], environment, [], [], materialLayers,
+    );
+    const archive = await createScenePackV2Archive(sourceTerrain, manifest, water);
+    const loaded = await loadScenePackV2Archive(archive);
+    expect(loaded.scene.terrain.materialLayers).toHaveLength(8);
+    expect(loaded.scene.terrain.materialLayers?.[7].preset).toBe("snow");
+  });
+
   it("round-trips four PBR material layers and their referenced texture assets", async () => {
     const sourceTerrain = terrain();
     const textureAsset = {
