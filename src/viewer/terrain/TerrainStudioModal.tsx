@@ -992,8 +992,8 @@ export function TerrainStudioModal({
       link.href = url; link.download = `${simTitle.replace(/[^a-z0-9_-]+/gi, "-") || "inrealm-scene"}.inrealm`;
       link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       setStatusNotice(payload.assets.length
-        ? `已导出 Scene Pack v2：包含原始 GLB、${sourceSceneObjects.length} 条网格用途记录、Float32 精度地形和水体。`
-        : "已导出 Scene Pack v2：Float32 heightmap、兼容 PNG heightmap、splatmap、water.json 与 scene.json。未附带原始 GLB 场景资源。");
+        ? `已导出 Scene Pack v2：${payload.terrain.resolution}² Float32 高度图、原始 GLB、${sourceSceneObjects.length} 条网格用途记录和水体。`
+        : `已导出 Scene Pack v2：${payload.terrain.resolution}² Float32 heightmap、兼容 PNG heightmap、splatmap、water.json 与 scene.json。未附带原始 GLB 场景资源。`);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack v2 导出失败");
     }
