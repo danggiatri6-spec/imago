@@ -47,6 +47,8 @@ export interface StreamCarveOptions {
   widthMeters: number;
   depthMeters?: number;
   bankMeters?: number;
+  /** Minimum downstream bed gradient. Defaults to 0.005 (0.5%). */
+  minimumGrade?: number;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -236,29 +238,61 @@ function distanceToSegment(px: number, pz: number, a: TerrainPoint, b: TerrainPo
 /** Cuts a shallow spline-like channel and paints sandy banks along a 3–8 point stream path. */
 export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveOptions): void {
   if (options.points.length < 3 || options.points.length > 8) throw new Error("溪流路径必须包含 3 到 8 个点");
+  if (!Number.isFinite(options.widthMeters) || options.widthMeters <= 0) throw new Error("溪流宽度必须大于 0");
   const half = terrain.sizeMeters / 2;
   const halfWidth = Math.max(0.5, options.widthMeters) / 2;
-  const depth = Math.max(0, options.depthMeters ?? 1.2) / Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters);
+  const heightRange = Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters);
+  const depth = Math.max(0, options.depthMeters ?? 1.2) / heightRange;
   const bank = Math.max(halfWidth, options.bankMeters ?? halfWidth * 1.8);
+  const lengths: number[] = [0];
+  for (let i = 1; i < options.points.length; i++) {
+    const a = options.points[i - 1]!, b = options.points[i]!;
+    lengths.push(lengths[i - 1]! + Math.hypot(b.x - a.x, b.z - a.z));
+  }
+  const totalLength = lengths[lengths.length - 1]!;
+  if (totalLength < 0.01) throw new Error("溪流路径长度不足");
+  const start = options.points[0]!, end = options.points[options.points.length - 1]!;
+  const sampleNorm = (point: TerrainPoint): number => {
+    const gx = clamp(Math.round(((point.x + half) / terrain.sizeMeters) * (terrain.resolution - 1)), 0, terrain.resolution - 1);
+    const gz = clamp(Math.round(((point.z + half) / terrain.sizeMeters) * (terrain.resolution - 1)), 0, terrain.resolution - 1);
+    return terrain.heights[gz * terrain.resolution + gx] ?? 0;
+  };
+  const startHeight = sampleNorm(start), endHeight = sampleNorm(end);
+  const forward = startHeight >= endHeight;
+  const upstream = forward ? startHeight : endHeight;
+  const downstream = forward ? endHeight : startHeight;
+  const minimumDrop = (Math.max(0, options.minimumGrade ?? 0.005) * totalLength) / heightRange;
+  const targetDrop = Math.max(upstream - downstream, minimumDrop);
+  const downstreamBed = upstream - targetDrop - depth;
+  const nearestPathProgress = (px: number, pz: number): { distance: number; progress: number } => {
+    let nearest = Number.POSITIVE_INFINITY, progress = 0;
+    for (let p = 0; p < options.points.length - 1; p++) {
+      const hit = distanceToSegment(px, pz, options.points[p]!, options.points[p + 1]!);
+      if (hit.distance < nearest) {
+        nearest = hit.distance;
+        progress = (lengths[p]! + (lengths[p + 1]! - lengths[p]!) * hit.t) / totalLength;
+      }
+    }
+    return { distance: nearest, progress: forward ? progress : 1 - progress };
+  };
   for (let z = 0; z < terrain.resolution; z++) for (let x = 0; x < terrain.resolution; x++) {
     const wx = (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
     const wz = (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
-    let nearest = Number.POSITIVE_INFINITY;
-    for (let p = 0; p < options.points.length - 1; p++) {
-      nearest = Math.min(nearest, distanceToSegment(wx, wz, options.points[p], options.points[p + 1]).distance);
-    }
-    if (nearest > bank) continue;
+    const hit = nearestPathProgress(wx, wz);
+    if (hit.distance > bank) continue;
     const i = z * terrain.resolution + x;
-    const channel = 1 - smoothstep(halfWidth * 0.45, halfWidth, nearest);
-    const bankWeight = 1 - smoothstep(halfWidth, bank, nearest);
-    terrain.heights[i] = clamp(terrain.heights[i] - depth * channel, 0, 1);
+    const channel = 1 - smoothstep(halfWidth * 0.45, halfWidth, hit.distance);
+    const bankWeight = 1 - smoothstep(halfWidth, bank, hit.distance);
+    const targetBed = upstream + (downstreamBed - upstream) * hit.progress;
+    const carved = terrain.heights[i]! - depth * channel;
+    terrain.heights[i] = clamp(Math.min(carved, targetBed + depth * (1 - channel)), 0, 1);
     const wi = i * 3;
     if (bankWeight > 0) {
       const blend = clamp(bankWeight * 0.85, 0, 0.85);
-      terrain.splatWeights[wi] = terrain.splatWeights[wi] * (1 - blend) + blend;
-      terrain.splatWeights[wi + 1] *= 1 - blend;
-      terrain.splatWeights[wi + 2] *= 1 - blend;
-      const total = terrain.splatWeights[wi] + terrain.splatWeights[wi + 1] + terrain.splatWeights[wi + 2] || 1;
+      terrain.splatWeights[wi] = terrain.splatWeights[wi]! * (1 - blend) + blend;
+      terrain.splatWeights[wi + 1] = terrain.splatWeights[wi + 1]! * (1 - blend);
+      terrain.splatWeights[wi + 2] = terrain.splatWeights[wi + 2]! * (1 - blend);
+      const total = terrain.splatWeights[wi]! + terrain.splatWeights[wi + 1]! + terrain.splatWeights[wi + 2]! || 1;
       terrain.splatWeights[wi] /= total;
       terrain.splatWeights[wi + 1] /= total;
       terrain.splatWeights[wi + 2] /= total;
