@@ -238,6 +238,8 @@ export function TerrainStudioModal({
   const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number]; sizeMeters: number; centerMeters?: { x: number; z: number } } | null>(null);
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
+  const historyFrameRef = useRef<Array<{ sizeMeters: number; centerMeters: { x: number; z: number } }>>([]);
+  const redoFrameRef = useRef<Array<{ sizeMeters: number; centerMeters: { x: number; z: number } }>>([]);
   const [historyMeta, setHistoryMeta] = useState({ undo: 0, redo: 0 });
 
   const canvas2DRef = useRef<HTMLCanvasElement | null>(null);
@@ -255,8 +257,13 @@ export function TerrainStudioModal({
     highResolutionSplatWeightsRef.current = null;
     highResolutionHeightmapRef.current = null;
     historyRef.current.push(new Float32Array(heightsRef.current));
-    if (historyRef.current.length > MAX_HISTORY_STEPS) historyRef.current.shift();
+    historyFrameRef.current.push({ sizeMeters: terrainFrameRef.current.sizeMeters, centerMeters: { ...terrainFrameRef.current.centerMeters } });
+    if (historyRef.current.length > MAX_HISTORY_STEPS) {
+      historyRef.current.shift();
+      historyFrameRef.current.shift();
+    }
     redoRef.current = [];
+    redoFrameRef.current = [];
     setHistoryMeta({ undo: historyRef.current.length, redo: 0 });
   }, []);
 
@@ -264,6 +271,9 @@ export function TerrainStudioModal({
     const prev = historyRef.current.pop();
     if (!prev) return;
     redoRef.current.push(new Float32Array(heightsRef.current));
+    redoFrameRef.current.push({ sizeMeters: terrainFrameRef.current.sizeMeters, centerMeters: { ...terrainFrameRef.current.centerMeters } });
+    const previousFrame = historyFrameRef.current.pop();
+    if (previousFrame) terrainFrameRef.current = previousFrame;
     splatWeightsRef.current = null;
     highResolutionSplatWeightsRef.current = null;
     highResolutionHeightmapRef.current = null;
@@ -276,6 +286,9 @@ export function TerrainStudioModal({
     const next = redoRef.current.pop();
     if (!next) return;
     historyRef.current.push(new Float32Array(heightsRef.current));
+    historyFrameRef.current.push({ sizeMeters: terrainFrameRef.current.sizeMeters, centerMeters: { ...terrainFrameRef.current.centerMeters } });
+    const nextFrame = redoFrameRef.current.pop();
+    if (nextFrame) terrainFrameRef.current = nextFrame;
     splatWeightsRef.current = null;
     highResolutionSplatWeightsRef.current = null;
     highResolutionHeightmapRef.current = null;
@@ -287,6 +300,10 @@ export function TerrainStudioModal({
   // Load persisted studio heightfield if present
   useEffect(() => {
     if (!open) return;
+    historyRef.current = [];
+    redoRef.current = [];
+    historyFrameRef.current = [];
+    redoFrameRef.current = [];
     splatWeightsRef.current = null;
     highResolutionSplatWeightsRef.current = null;
     highResolutionHeightmapRef.current = null;
