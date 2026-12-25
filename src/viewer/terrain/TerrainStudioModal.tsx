@@ -710,10 +710,12 @@ export function TerrainStudioModal({
       const dx = waterfall.bottomX - waterfall.topX;
       const dz = waterfall.bottomZ - waterfall.topZ;
       const horizontalLength = Math.hypot(dx, dz);
-      if (horizontalLength < 0.01 || waterfall.widthMeters <= 0) continue;
+      if (waterfall.widthMeters <= 0 || waterfall.dropHeightMeters <= 0) continue;
       const halfWidth = waterfall.widthMeters * 0.5;
-      const sideX = (-dz / horizontalLength) * halfWidth;
-      const sideZ = (dx / horizontalLength) * halfWidth;
+      // A near-vertical fall has no horizontal flow vector; use world X as
+      // its width axis instead of suppressing the waterfall preview.
+      const sideX = horizontalLength < 0.01 ? halfWidth : (-dz / horizontalLength) * halfWidth;
+      const sideZ = horizontalLength < 0.01 ? 0 : (dx / horizontalLength) * halfWidth;
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute([
         waterfall.topX + sideX, waterfall.topY, waterfall.topZ + sideZ,
