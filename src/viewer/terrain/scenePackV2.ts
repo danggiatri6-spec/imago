@@ -68,6 +68,7 @@ export interface ScenePackSceneV2 {
     heightmap: string;
     splatmap: string;
     resolution: number;
+    heightmapFloat32?: string;
   };
   water: "water/water.json";
   environment: ScenePackEnvironmentV2;
@@ -118,6 +119,7 @@ export function createSceneManifestV2(
       heightmap: "terrain/heightmap.png",
       splatmap: "terrain/splatmap.png",
       resolution: terrain.resolution,
+      heightmapFloat32: "terrain/heightmap.f32",
     },
     water: "water/water.json",
     environment,
@@ -269,6 +271,12 @@ function encodePng(width: number, height: number, colorType: 0 | 2, pixels: Uint
   const pngBytes = concatBytes([signature, pngChunk("IHDR", ihdr), pngChunk("IDAT", zlibStore(scanlines)), pngChunk("IEND", new Uint8Array())]);
   return new Blob([pngBytes as unknown as BlobPart], { type: "image/png" });
 }
+export function encodeHeightmapFloat32(terrain: TerrainV2Data): Blob {
+  const bytes = new Uint8Array(terrain.heights.length * 4);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < terrain.heights.length; i++) view.setFloat32(i * 4, terrain.heights[i], true);
+  return new Blob([bytes], { type: "application/octet-stream" });
+}
 export function encodeHeightmapPng(terrain: TerrainV2Data): Blob {
   const pixels = Uint8Array.from(terrain.heights, (value) => Math.round(Math.max(0, Math.min(1, value)) * 255));
   return encodePng(terrain.resolution, terrain.resolution, 0, pixels);
@@ -306,6 +314,7 @@ export async function createScenePackV2Archive(
   }
   return createStoredZip([
     { path: "terrain/heightmap.png", data: heightmap },
+    { path: "terrain/heightmap.f32", data: encodeHeightmapFloat32(terrain) },
     { path: "terrain/splatmap.png", data: splatmap },
     { path: "water/water.json", data: waterJson },
     { path: "scene.json", data: serializeSceneV2(scene) },
