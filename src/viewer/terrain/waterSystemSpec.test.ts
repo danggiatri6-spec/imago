@@ -39,6 +39,23 @@ describe("sampleSceneWaterSurface", () => {
     expect(sampleSceneWaterSurface(5, 1.1, state)).toBeNull();
   });
 
+  it("samples the rendered curved Catmull-Rom centerline rather than only control-point chords", () => {
+    const state: SceneWaterSystemState = {
+      ...emptyWater,
+      streams: [{
+        id: "curved-stream", name: "Curved Stream",
+        points: [
+          { x: -10, y: 2, z: 0 }, { x: 0, y: 2, z: 0 },
+          { x: 10, y: 1, z: 0 }, { x: 10, y: 1, z: 10 },
+        ],
+        widthMeters: 1, flowSpeed: 1.4, shallowColor: "#6ed7e8", foamColor: "#ffffff",
+      }],
+    };
+    expect(sampleSceneWaterSurface(5, 0.625, state)).toMatchObject({
+      type: "stream", id: "curved-stream",
+    });
+  });
+
   it("returns the highest surface where lakes and streams overlap", () => {
     const state: SceneWaterSystemState = {
       ...emptyWater,
