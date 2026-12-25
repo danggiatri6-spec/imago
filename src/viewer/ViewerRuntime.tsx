@@ -6220,9 +6220,16 @@ export function ViewerRuntime({
                       z: String(Math.round(avatarPosRef.current.y + 24)),
                     });
                     const locationUrl = `${origin}?${params.toString()}`;
-                    navigator.clipboard?.writeText(locationUrl).catch(() => {});
-                    showroomStore.appendNearbyChat("Location", `Copied ${locationUrl}`, true);
-                    setInteractionNotice(`🔗 已复制位置链接: ${locationUrl}`);
+                    showroomStore.appendNearbyChat("Location", `Location URL: ${locationUrl}`, true);
+                    if (navigator.clipboard?.writeText) {
+                      void navigator.clipboard.writeText(locationUrl).then(() => {
+                        setInteractionNotice(`🔗 已复制位置链接: ${locationUrl}`);
+                      }).catch(() => {
+                        setInteractionNotice("剪贴板访问被拒绝；位置链接已发送到附近聊天，可手动复制。");
+                      });
+                    } else {
+                      setInteractionNotice("当前浏览器不支持剪贴板写入；位置链接已发送到附近聊天，可手动复制。");
+                    }
                     break;
                   }
                   case "world.tp.skinHall":
@@ -6441,6 +6448,10 @@ export function ViewerRuntime({
                   case "adv.shortcuts":
                     setShortcutsOpen(true);
                     break;
+                  default: {
+                    const exhaustiveAction: never = actionId;
+                    void exhaustiveAction;
+                  }
                 }
               }}
             />
