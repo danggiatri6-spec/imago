@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
-import { type TerrainTextureLayer } from "./terrainTextures";
+import { DEFAULT_TERRAIN_LAYERS, type TerrainTextureLayer } from "./terrainTextures";
 import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrainPbrStorage";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, getMeshBakeResolution, parseMeshFile } from "./meshToTerrainBaker";
@@ -1020,7 +1020,7 @@ export function TerrainStudioModal({
     const savedPbrLayers = activePbrLayers;
     const materialLayers: ScenePackTerrainMaterialLayerV2[] = savedPbrLayers.map((layer, index) => {
       const descriptor: ScenePackTerrainMaterialLayerV2 = {
-        index: index as 0 | 1 | 2 | 3,
+        index: index as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7,
         name: layer.name,
         preset: layer.preset,
         tileScale: layer.tileScale,
@@ -1093,8 +1093,12 @@ export function TerrainStudioModal({
       let pbrLayerCount = 0;
       let pbrStorageSaved = true;
       if (loaded.scene.terrain.materialLayers?.length) {
-        const currentPbrLayers = activePbrLayers;
-        const restoredPbrLayers = await Promise.all([...loaded.scene.terrain.materialLayers].sort((a, b) => a.index - b.index).map(async (layer) => {
+        const materialLayerByIndex = new Map(
+          loaded.scene.terrain.materialLayers.map((layer) => [layer.index, layer]),
+        );
+        const restoredPbrLayers = await Promise.all(DEFAULT_TERRAIN_LAYERS.map(async (defaults) => {
+          const layer = materialLayerByIndex.get(defaults.index);
+          if (!layer) return { ...defaults };
           const readTexture = async (assetPath?: string): Promise<string | null> => {
             if (!assetPath) return null;
             const blob = loaded.files.get(assetPath);
@@ -1102,7 +1106,7 @@ export function TerrainStudioModal({
             return blobToDataUrl(blob);
           };
           return {
-            ...currentPbrLayers[layer.index],
+            ...defaults,
             index: layer.index,
             name: layer.name,
             preset: layer.preset,
