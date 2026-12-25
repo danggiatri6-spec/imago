@@ -33,6 +33,18 @@ describe("Water M2 (Surface Base) & M3 (River Spline + Flowmap)", () => {
     expect(hasDeep).toBe(true);
   });
 
+  it("preserves varying water elevation along extracted river control points", () => {
+    const points = [
+      { x: 0, y: 5, z: 0, widthMeters: 2, flowSpeedMps: 1 },
+      { x: 5, y: 3, z: 2, widthMeters: 2, flowSpeedMps: 1.2 },
+      { x: 10, y: 1, z: 4, widthMeters: 2, flowSpeedMps: 1.4 },
+    ];
+    const mesh = buildRiverSplineMeshData(points, 6, 4, 0);
+    const heights = Array.from({ length: mesh.vertexCount }, (_, index) => mesh.positions[index * 3 + 1]!);
+    expect(Math.max(...heights)).toBeGreaterThan(4.5);
+    expect(Math.min(...heights)).toBeLessThan(1.5);
+  });
+
   it("builds continuous M3 curved river spline mesh with monotonic along-river UV and RG Flowmap", () => {
     const mesh = buildRiverSplineMeshData(DEFAULT_COASTAL_RIVER_SPLINE, 6, 4, 0.08);
     expect(mesh.totalLengthMeters).toBeGreaterThan(25);
