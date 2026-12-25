@@ -122,3 +122,72 @@ export async function imageDataToPng(imageData: ImageData): Promise<Blob> {
   if ("convertToBlob" in canvas) return canvas.convertToBlob({ type: "image/png" });
   return new Promise((resolve, reject) => (canvas as HTMLCanvasElement).toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG 编码失败")), "image/png"));
 }
+
+
+interface StoredZipFile { path: string; data: Blob | Uint8Array | string }
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function concatBytes(parts: Uint8Array[]): Uint8Array {
+  const length = parts.reduce((sum, part) => sum + part.length, 0);
+  const output = new Uint8Array(length);
+  let offset = 0;
+  for (const part of parts) { output.set(part, offset); offset += part.length; }
+  return output;
+}
+/** Builds a standards-compliant ZIP archive using STORE (no compression), with no ZIP dependency. */
+export async function createStoredZip(files: StoredZipFile[]): Promise<Blob> {
+  const encoder = new TextEncoder();
+  const locals: Uint8Array[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = encoder.encode(file.path.replace(/^\\/+/, ""));
+    const data = typeof file.data === "string" ? encoder.encode(file.data)
+      : file.data instanceof Blob ? new Uint8Array(await file.data.arrayBuffer()) : file.data;
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + name.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true); lv.setUint16(10, 0, true); lv.setUint16(12, 0x21, true);
+    lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true);
+    lv.setUint16(26, name.length, true); lv.setUint16(28, 0, true); local.set(name, 30);
+    locals.push(local, data);
+    const central = new Uint8Array(46 + name.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint16(12, 0, true); cv.setUint16(14, 0x21, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true); cv.setUint32(42, offset, true);
+    central.set(name, 46); centrals.push(central);
+    offset += local.length + data.length;
+  }
+  const centralDirectory = concatBytes(centrals);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralDirectory.length, true); ev.setUint32(16, offset, true); ev.setUint16(20, 0, true);
+  return new Blob([concatBytes([...locals, centralDirectory, end])], { type: "application/zip" });
+}
+
+export async function createScenePackV2Archive(
+  terrain: TerrainV2Data,
+  scene: ScenePackSceneV2,
+  waterJson: string,
+): Promise<Blob> {
+  const heightmap = await imageDataToPng(createHeightmapImageData(terrain));
+  const splatmap = await imageDataToPng(createSplatmapImageData(terrain));
+  return createStoredZip([
+    { path: "terrain/heightmap.png", data: heightmap },
+    { path: "terrain/splatmap.png", data: splatmap },
+    { path: "water/water.json", data: waterJson },
+    { path: "scene.json", data: serializeSceneV2(scene) },
+  ]);
+}
