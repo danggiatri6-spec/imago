@@ -43,6 +43,7 @@ describe("mesh scene classifier", () => {
     const [candidate] = classifyMeshScene(root);
     expect(candidate.role).toBe("vegetation");
     expect(candidate.action).toBe("keep-object");
+    expect(candidate.nodePath).toEqual([0, 0]);
     root.clear();
     unnamed.geometry.dispose();
     (unnamed.material as THREE.Material).dispose();
