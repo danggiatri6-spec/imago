@@ -275,10 +275,6 @@ export function ObjectEditPanel({
   const linkableTarget = item ? allObjects.find((o) => o.instanceId !== item.instanceId) : undefined;
   const perms = item?.perms ?? { modify: true, copy: true, transfer: true, export: false };
   const clickAction = item?.clickAction ?? "touch";
-  const forSale = Boolean(item?.forSale);
-  const salePrice = item?.salePrice ?? 10;
-  const showInSearch = Boolean(item?.showInSearch);
-  const shareGroup = Boolean(item?.shareGroup);
   const anyoneMove = Boolean(item?.anyoneMove);
   const anyoneCopy = Boolean(item?.anyoneCopy);
   const anyoneExport = Boolean(item?.anyoneExport) || hasOpenSimExportPermission(item?.everyonePermMask);
@@ -1037,44 +1033,15 @@ export function ObjectEditPanel({
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
               <span>{t("所有人：")}</span>
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
-              <span>{t("群組：")}</span>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ color: "#cbd5e1" }}>{t("InRealm Creators")}</span>
-                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input type="checkbox" checked={shareGroup} disabled={!item} onChange={(e) => onUpdate({ shareGroup: e.target.checked })} />
-                  <span>{t("分享")}</span>
-                </label>
-              </div>
               <span>{t("點按以：")}</span>
               <select value={clickAction} disabled={!item} onChange={(e) => onUpdate({ clickAction: e.target.value as NonNullable<PlacedWorldObject["clickAction"]> })} style={SL_DARK_INPUT_STYLE}>
                 <option value="ignore">忽略</option>
                 <option value="touch">{t("觸碰 (預設)")}</option>
-                <option value="sit">{t("坐下物件")}</option>
-                <option value="buy">{t("購買物件")}</option>
-                <option value="pay">{t("支付物件")}</option>
                 <option value="open">{t("打開內容")}</option>
                 <option value="zoom">縮放至物件</option>
               </select>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", borderTop: "1px solid #3f4754", paddingTop: 6 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={forSale} disabled={!item} onChange={(e) => onUpdate({ forSale: e.target.checked })} />
-                <span>{t("出售中：")}</span>
-              </label>
-              <span>L$</span>
-              <input
-                type="number"
-                style={{ ...SL_INPUT_STYLE, width: 58 }}
-                value={String(salePrice)}
-                disabled={!item || !forSale}
-                onChange={(e) => onUpdate({ salePrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
-              />
-              <label style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
-                <input type="checkbox" checked={showInSearch} disabled={!item} onChange={(e) => onUpdate({ showInSearch: e.target.checked })} />
-                <span>{t("顯示在搜尋中")}</span>
-              </label>
-            </div>
             {onOpenCreatorGlbPanel && (
               <button type="button" style={SL_BTN_STYLE} onClick={() => onOpenCreatorGlbPanel()}>
                 📦 打開完整 3D / SL XML 導入管理器
