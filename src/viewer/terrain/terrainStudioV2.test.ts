@@ -27,6 +27,26 @@ describe("Terrain Studio v2 core", () => {
     });
     expect(terrain.heights[128 * 256 + 160]).toBeLessThan(beforeStream);
   });
+  it("carves a freeform lake basin only inside its shoreline polygon", () => {
+    const source = new Float32Array(32 * 32).fill(5);
+    const terrain = createTerrainV2FromHeightfield(source, 32, 32, 0);
+    const centerIndex = 16 * 32 + 16;
+    const outsideIndex = 16 * 32 + 28;
+    const beforeCenter = terrain.heights[centerIndex];
+    const beforeOutside = terrain.heights[outsideIndex];
+    carveLakeBasin(terrain, {
+      center: { x: 0, z: 0 },
+      radiusMeters: 12,
+      depthMeters: 2,
+      boundaryPoints: [
+        { x: -8, z: -6 }, { x: 8, z: -6 },
+        { x: 8, z: 6 }, { x: -8, z: 6 },
+      ],
+      bankMeters: 2,
+    });
+    expect(terrain.heights[centerIndex]).toBeLessThan(beforeCenter);
+    expect(terrain.heights[outsideIndex]).toBe(beforeOutside);
+  });
   it("maps an absolute lake elevation against the terrain's actual vertical range", () => {
     const source = Float32Array.from({ length: 32 * 32 }, (_, i) => 10 + (i % 32) * (8 / 31));
     const terrain = createTerrainV2FromHeightfield(source, 32, 256, 0);
