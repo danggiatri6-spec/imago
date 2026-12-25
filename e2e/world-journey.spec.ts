@@ -9,7 +9,13 @@ test.describe("WORLD Core User Journey & Performance Baseline", () => {
     page,
   }) => {
     const pageErrors: string[] = [];
+    const webglErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (message) => {
+      if (message.type() === "error" && /WebGL|shader|GLSL|THREE\.WebGLProgram/i.test(message.text())) {
+        webglErrors.push(message.text());
+      }
+    });
 
     // 1. 发现页 (Discovery)
     await page.goto("/#/");
@@ -19,6 +25,7 @@ test.describe("WORLD Core User Journey & Performance Baseline", () => {
     await page.goto("/#/worlds/demo-creator-plaza");
     const canvas = page.locator("canvas").first();
     await expect(canvas).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(2500);
 
     // 3. 验证实时性能基线 HUD 与画质降级切换
     const qualitySelect = page.locator("select.quality-select").first();
@@ -45,5 +52,6 @@ test.describe("WORLD Core User Journey & Performance Baseline", () => {
     await expect(page.locator("body")).toContainText(/WORLD|Explore|发现/i);
 
     expect(pageErrors).toEqual([]);
+    expect(webglErrors).toEqual([]);
   });
 });
