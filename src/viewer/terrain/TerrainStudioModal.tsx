@@ -1492,6 +1492,31 @@ export function TerrainStudioModal({
             </div>
           )}
 
+          {toolMode === "spline" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong style={{ fontSize: 13 }}>湖溪水体印章 · 溪流路径</strong>
+              <label style={{ fontSize: 12 }}>溪流宽度：{splineWidth}m
+                <input type="range" min={2} max={40} value={splineWidth} onChange={(e) => setSplineWidth(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <div style={{ fontSize: 11, color: "#94a3b8" }}>在俯视图逐点绘制溪流中心线（至少 2 点），完成后生成水体并写入 Scene Pack。</div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" className="filter" style={{ flex: 1 }} disabled={splinePoints.length < 2} onClick={() => {
+                  const stream: StreamSplineWater = {
+                    id: "stream-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5),
+                    name: "溪流 #" + (waterSystem.streams.length + 1),
+                    points: splinePoints.map((p) => ({ x: p.x, y: sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, p.x, p.z), z: p.z })),
+                    widthMeters: splineWidth, flowSpeed: 1.2, foamIntensity: 0.35,
+                    shallowColor: "#38bdf8", foamColor: "#e0f2fe",
+                  };
+                  setWaterSystem((prev) => ({ ...prev, streams: [...prev.streams, stream] }));
+                  setSplinePoints([]);
+                  setStatusNotice("已创建「" + stream.name + "」，路径、宽度与流速将随水体数据保存");
+                }}>完成溪流印章 ({splinePoints.length} 点)</button>
+                <button type="button" className="filter" onClick={() => setSplinePoints([])}>清空路径</button>
+              </div>
+            </div>
+          )}
+
           {toolMode === "region" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <strong style={{ fontSize: 13 }}>区域框选批量整形</strong>
