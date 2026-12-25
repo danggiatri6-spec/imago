@@ -1092,7 +1092,6 @@ export function TerrainStudioModal({
       setRenderTick((t) => t + 1);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
-      return;
     } finally {
       disposeImportedMeshRoot(root);
       pendingMeshRootRef.current = null;
@@ -1102,6 +1101,17 @@ export function TerrainStudioModal({
     setMeshCandidateActions({});
     setMeshImportFileName(null);
   };
+
+  useEffect(() => {
+    if (!open) {
+      disposeImportedMeshRoot(pendingMeshRootRef.current);
+      pendingMeshRootRef.current = null;
+      pendingMeshFileRef.current = null;
+      setMeshImportCandidates([]);
+      setMeshCandidateActions({});
+      setMeshImportFileName(null);
+    }
+  }, [open]);
 
   return (
     <div
