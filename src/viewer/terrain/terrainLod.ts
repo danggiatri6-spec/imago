@@ -114,6 +114,24 @@ export function getTerrainChunkSegmentsWithHysteresis(
   }
   return nextSegments;
 }
+/** Returns a deterministic heightfield normal at a world coordinate, independent of chunk LOD. */
+export function getTerrainHeightfieldNormal(
+  heights: Float32Array,
+  sourceResolution: number,
+  terrainSize: number,
+  worldX: number,
+  worldZ: number,
+): [number, number, number] {
+  const step = terrainSize / (sourceResolution - 1);
+  const epsilon = step * 0.5;
+  const dx = (sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX + epsilon, worldZ)
+    - sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX - epsilon, worldZ)) / (2 * epsilon);
+  const dz = (sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX, worldZ + epsilon)
+    - sampleTerrainHeight(heights, sourceResolution, terrainSize, worldX, worldZ - epsilon)) / (2 * epsilon);
+  const length = Math.hypot(dx, 1, dz);
+  return [-dx / length, 1 / length, -dz / length];
+}
+
 export interface TerrainChunkNeighborSegments {
   west?: number;
   east?: number;
