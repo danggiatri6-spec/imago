@@ -100,6 +100,10 @@ export function TerrainStudioModal({
   const [islandCount, setIslandCount] = useState(8);
   const [mountainRangeCount, setMountainRangeCount] = useState(3);
   const [oceanPreview, setOceanPreview] = useState(initialOceanEnabled);
+  const [oceanPalette, setOceanPalette] = useState<"tropical" | "deep" | "dusk">("tropical");
+  const [waveAmplitude, setWaveAmplitude] = useState(0.4);
+  const [waveFrequency, setWaveFrequency] = useState(1.2);
+  const [horizonFog, setHorizonFog] = useState(true);
   const [seaLevel, setSeaLevel] = useState(0);
   const [slopeThresholdDeg, setSlopeThresholdDeg] = useState(35);
   const [useSlNativeSky, setUseSlNativeSky] = useState(false);
@@ -426,7 +430,20 @@ export function TerrainStudioModal({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#9db9ca");
-    scene.fog = new THREE.Fog("#9db9ca", terrainSize * 1.8, terrainSize * 5.5);
+    const oceanColors = oceanPalette === "deep"
+      ? { shallow: "#167da0", deep: "#031d3d", preview: "#075477" }
+      : oceanPalette === "dusk"
+        ? { shallow: "#d28b79", deep: "#3b365d", preview: "#805f83" }
+        : { shallow: "#38c9c0", deep: "#06466b", preview: "#238db8" };
+    const skyColor = weather === "night" ? "#10172d"
+      : weather === "sunset" ? "#d99a78"
+      : weather === "cloudy" || weather === "heavy-rain" ? "#647586"
+      : weather === "light-rain" ? "#8399a7"
+      : weather === "snow" ? "#b8c8d2"
+      : timeOfDay < 6 || timeOfDay > 19 ? "#263a5b"
+      : "#9db9ca";
+    scene.background = new THREE.Color(skyColor);
+    scene.fog = new THREE.Fog(horizonFog ? skyColor : "#9db9ca", terrainSize * 0.5, terrainSize * (fogDensity > 0 ? Math.max(1.2, 1 / fogDensity) : 5.5));
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, terrainSize * 12);
     const heights = heightsRef.current;
@@ -497,8 +514,8 @@ export function TerrainStudioModal({
       const waterGeometry = new THREE.PlaneGeometry(terrainSize * 1.08, terrainSize * 1.08, 1, 1);
       waterGeometry.rotateX(-Math.PI / 2);
       const waterMaterial = new THREE.MeshPhysicalMaterial({
-        color: "#238db8",
-        roughness: 0.2,
+        color: oceanColors.preview,
+        roughness: Math.max(0.08, 0.3 - waveAmplitude * 0.2),
         metalness: 0.12,
         transparent: true,
         opacity: 0.68,
@@ -586,7 +603,7 @@ export function TerrainStudioModal({
       for (const material of gridMaterials) material.dispose();
       renderer.dispose();
     };
-  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize]);
+  }, [open, viewMode, renderTick, yaw3D, pitch3D, zoom3D, oceanPreview, seaLevel, slopeThresholdDeg, terrainSize, oceanPalette, waveAmplitude, horizonFog, fogDensity, weather, timeOfDay]);
 
   if (!open) return null;
 
@@ -700,8 +717,10 @@ export function TerrainStudioModal({
       for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
       const waterJson = serializeWaterV2({
         ocean: {
-          enabled: oceanPreview, levelMeters: seaLevel, shallowColor: "#38bdf8", deepColor: "#06365a",
-          waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true,
+          enabled: oceanPreview, levelMeters: seaLevel,
+          shallowColor: oceanPalette === "deep" ? "#167da0" : oceanPalette === "dusk" ? "#d28b79" : "#38c9c0",
+          deepColor: oceanPalette === "deep" ? "#031d3d" : oceanPalette === "dusk" ? "#3b365d" : "#06466b",
+          waveAmplitude, waveFrequency, horizonFog,
         },
         lakes: waterSystem.lakes.map((lake) => ({
           id: lake.id, center: { x: lake.centerX, z: lake.centerZ },
@@ -1373,6 +1392,24 @@ export function TerrainStudioModal({
           )}
 
           <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
+
+          <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <strong style={{ fontSize: 13 }}>海洋 Ocean</strong>
+            <label style={{ fontSize: 11 }}>海水颜色
+              <select className="filter" value={oceanPalette} onChange={(e) => setOceanPalette(e.target.value as typeof oceanPalette)} style={{ width: "100%" }}>
+                <option value="tropical">热带青</option><option value="deep">深海蓝</option><option value="dusk">暮色海</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 11 }}>波幅：{waveAmplitude.toFixed(2)}
+              <input type="range" min={0} max={1.5} step={0.05} value={waveAmplitude} onChange={(e) => setWaveAmplitude(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label style={{ fontSize: 11 }}>波频：{waveFrequency.toFixed(1)}
+              <input type="range" min={0.2} max={4} step={0.1} value={waveFrequency} onChange={(e) => setWaveFrequency(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11 }}>
+              <input type="checkbox" checked={horizonFog} onChange={(e) => setHorizonFog(e.target.checked)} /> 地平线雾融合
+            </label>
+          </section>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <strong style={{ fontSize: 13 }}>自动材质与海平面</strong>
