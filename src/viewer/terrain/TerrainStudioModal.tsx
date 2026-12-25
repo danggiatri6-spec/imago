@@ -9,7 +9,7 @@ import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type 
 import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
-import { applySceneObjectActions, decodeScenePackHeightmap, loadScenePackV2Archive } from "./scenePackV2Loader";
+import { applySceneObjectActions, decodeScenePackHeightmap, decodeScenePackSplatmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
   detectWaterfallsFromStream,
@@ -85,6 +85,47 @@ function resampleHeightfield(source: Float32Array, sourceResolution: number, tar
     }
   }
   return output;
+}
+
+function resampleSplatWeights(source: Float32Array, sourceResolution: number, targetResolution: number): Float32Array {
+  if (source.length !== sourceResolution * sourceResolution * 3) throw new Error("材质权重图尺寸与源分辨率不匹配");
+  if (sourceResolution === targetResolution) return new Float32Array(source);
+  const output = new Float32Array(targetResolution * targetResolution * 3);
+  for (let y = 0; y < targetResolution; y++) {
+    const sy = y * (sourceResolution - 1) / (targetResolution - 1);
+    const y0 = Math.floor(sy), y1 = Math.min(sourceResolution - 1, y0 + 1), fy = sy - y0;
+    for (let x = 0; x < targetResolution; x++) {
+      const sx = x * (sourceResolution - 1) / (targetResolution - 1);
+      const x0 = Math.floor(sx), x1 = Math.min(sourceResolution - 1, x0 + 1), fx = sx - x0;
+      const target = (y * targetResolution + x) * 3;
+      for (let channel = 0; channel < 3; channel++) {
+        const a0 = source[(y0 * sourceResolution + x0) * 3 + channel];
+        const a1 = source[(y0 * sourceResolution + x1) * 3 + channel];
+        const b0 = source[(y1 * sourceResolution + x0) * 3 + channel];
+        const b1 = source[(y1 * sourceResolution + x1) * 3 + channel];
+        const a = a0 * (1 - fx) + a1 * fx;
+        const b = b0 * (1 - fx) + b1 * fx;
+        output[target + channel] = a * (1 - fy) + b * fy;
+      }
+      const total = output[target] + output[target + 1] + output[target + 2] || 1;
+      output[target] /= total;
+      output[target + 1] /= total;
+      output[target + 2] /= total;
+    }
+  }
+  return output;
+}
+
+function splatmapColorRgb(weights: Float32Array, pixelIndex: number): [number, number, number] {
+  const offset = pixelIndex * 3;
+  const beach = weights[offset];
+  const grass = weights[offset + 1];
+  const rock = weights[offset + 2];
+  return [
+    218 * beach + 82 * grass + 116 * rock,
+    202 * beach + 148 * grass + 118 * rock,
+    148 * beach + 78 * grass + 126 * rock,
+  ];
 }
 
 function heightColorRgb(h: number, seaLevel: number, slopeDeg: number, slopeThresholdDeg: number): [number, number, number] {
@@ -183,6 +224,7 @@ export function TerrainStudioModal({
 
   const baselineRef = useRef<Float32Array>(buildPresetHeightfield(GRID_RES, terrainSize, initialPreset, 20261221, 8, 3));
   const heightsRef = useRef<Float32Array>(new Float32Array(baselineRef.current));
+  const splatWeightsRef = useRef<Float32Array | null>(null);
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
   const [historyMeta, setHistoryMeta] = useState({ undo: 0, redo: 0 });
@@ -198,6 +240,7 @@ export function TerrainStudioModal({
   const regionStartRef = useRef<{ x: number; z: number } | null>(null);
 
   const pushSnapshot = useCallback(() => {
+    splatWeightsRef.current = null;
     historyRef.current.push(new Float32Array(heightsRef.current));
     if (historyRef.current.length > MAX_HISTORY_STEPS) historyRef.current.shift();
     redoRef.current = [];
@@ -208,6 +251,7 @@ export function TerrainStudioModal({
     const prev = historyRef.current.pop();
     if (!prev) return;
     redoRef.current.push(new Float32Array(heightsRef.current));
+    splatWeightsRef.current = null;
     heightsRef.current = prev;
     setHistoryMeta({ undo: historyRef.current.length, redo: redoRef.current.length });
     setRenderTick((t) => t + 1);
@@ -217,6 +261,7 @@ export function TerrainStudioModal({
     const next = redoRef.current.pop();
     if (!next) return;
     historyRef.current.push(new Float32Array(heightsRef.current));
+    splatWeightsRef.current = null;
     heightsRef.current = next;
     setHistoryMeta({ undo: historyRef.current.length, redo: redoRef.current.length });
     setRenderTick((t) => t + 1);
@@ -315,6 +360,9 @@ export function TerrainStudioModal({
           const elev = heights[idx];
           const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
           let [r, g, b] = heightColorRgb(elev, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
+          if (splatWeightsRef.current && !(oceanPreview && elev < seaLevel - 0.5)) {
+            [r, g, b] = splatmapColorRgb(splatWeightsRef.current, idx);
+          }
           // subtle contour lines every 4m
           if (Math.abs(((elev - seaLevel) % 4 + 4) % 4) < 0.22) {
             r = Math.max(0, r - 28);
@@ -509,7 +557,10 @@ export function TerrainStudioModal({
         positions[offset + 1] = elevation;
         positions[offset + 2] = (iz / (GRID_RES - 1) - 0.5) * terrainSize;
         const slope = computeSlopeDeg(heights, GRID_RES, terrainSize, ix, iz);
-        const [red, green, blue] = heightColorRgb(elevation, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
+        let [red, green, blue] = heightColorRgb(elevation, oceanPreview ? seaLevel : -999, slope, slopeThresholdDeg);
+        if (splatWeightsRef.current && !(oceanPreview && elevation < seaLevel - 0.5)) {
+          [red, green, blue] = splatmapColorRgb(splatWeightsRef.current, index);
+        }
         terrainColor.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace);
         colors[offset] = terrainColor.r;
         colors[offset + 1] = terrainColor.g;
@@ -907,6 +958,7 @@ export function TerrainStudioModal({
   const buildScenePackV2Payload = () => {
     const exportHeights = resampleHeightfield(heightsRef.current, GRID_RES, v2Resolution);
     const terrain = createTerrainV2FromHeightfield(exportHeights, v2Resolution, terrainSize, seaLevel);
+    if (splatWeightsRef.current) terrain.splatWeights = resampleSplatWeights(splatWeightsRef.current, GRID_RES, v2Resolution);
     let minHeight = Number.POSITIVE_INFINITY, maxHeight = Number.NEGATIVE_INFINITY;
     for (const value of heightsRef.current) { minHeight = Math.min(minHeight, value); maxHeight = Math.max(maxHeight, value); }
     const waterJson = serializeWaterV2({
@@ -985,6 +1037,10 @@ export function TerrainStudioModal({
       const [minY, maxY] = loaded.scene.terrain.heightRangeMeters;
       const sourceHeights = resampleHeightfield(normalized, loaded.scene.terrain.resolution, GRID_RES);
       const restoredHeights = Float32Array.from(sourceHeights, (value) => minY + value * (maxY - minY));
+      const splatmapBlob = loaded.files.get(loaded.scene.terrain.splatmap);
+      if (!splatmapBlob) throw new Error("Scene Pack 缺少材质权重图");
+      const sourceSplatWeights = await decodeScenePackSplatmap(splatmapBlob, loaded.scene.terrain.resolution);
+      const restoredSplatWeights = resampleSplatWeights(sourceSplatWeights, loaded.scene.terrain.resolution, GRID_RES);
 
       const water = loaded.water as unknown as ScenePackWaterV2;
       const lakes: LakeWaterBody[] = water.lakes.map((lake) => ({
@@ -1029,6 +1085,7 @@ export function TerrainStudioModal({
 
       pushSnapshot();
       heightsRef.current = restoredHeights;
+      splatWeightsRef.current = restoredSplatWeights;
       baselineRef.current = new Float32Array(restoredHeights);
       setWaterSystem({
         version: 1, lakes, streams, waterfalls,
@@ -1057,7 +1114,7 @@ export function TerrainStudioModal({
         ? `；原场景宽度 ${loaded.scene.terrain.sizeMeters.toFixed(1)}m，已适配当前编辑区域 ${terrainSize.toFixed(1)}m`
         : "";
       setStatusNotice(
-        `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个、隐藏已提取水面源网格 ${restoreSummary.hiddenExtractedWater} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water" && !item.waterExtracted) ? "；发现旧版水体标记但缺少提取数据，源网格已保留显示。" : ""}${scaleNote}`,
+        `已导入 Scene Pack v2：地形 ${loaded.scene.terrain.resolution}²、材质权重已恢复、湖泊 ${lakes.length}、溪流 ${streams.length}、恢复模型 ${restoreSummary.visibleObjects} 个、隐藏已烘焙地形 ${restoreSummary.hiddenBakedTerrain} 个、隐藏已提取水面源网格 ${restoreSummary.hiddenExtractedWater} 个。${restoreSummary.unresolvedObjects ? `有 ${restoreSummary.unresolvedObjects} 个网格路径失效，需复核。` : ""}${loaded.scene.sceneObjects?.some((item) => item.action === "extract-water" && !item.waterExtracted) ? "；发现旧版水体标记但缺少提取数据，源网格已保留显示。" : ""}${scaleNote}`,
       );
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack 导入失败");
