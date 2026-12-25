@@ -182,6 +182,36 @@ describe("Scene Pack v2 loader", () => {
     });
   });
 
+  it("rejects duplicate water IDs, zero-length streams and orphaned waterfalls", async () => {
+    const sourceTerrain = terrain();
+    const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
+    const ocean = { enabled: true, levelMeters: 0, shallowColor: "#38c9c0", deepColor: "#06466b", waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true };
+    const validLake = { id: "lake-1", center: { x: 0, z: 0 }, radiusMeters: 4, elevationMeters: 1, rippleStrength: 0.2 };
+    const duplicateLakes = JSON.stringify({ ocean, lakes: [validLake, { ...validLake }], streams: [] });
+    await expect(loadScenePackV2Archive(await createScenePackV2Archive(sourceTerrain, manifest, duplicateLakes)))
+      .rejects.toThrow("湖泊参数无效");
+
+    const zeroLengthStream = JSON.stringify({
+      ocean, lakes: [],
+      streams: [{ id: "stream-1", points: [{ x: 1, z: 1 }, { x: 1, z: 1 }], widthMeters: 2, flowSpeed: 1 }],
+    });
+    await expect(loadScenePackV2Archive(await createScenePackV2Archive(sourceTerrain, manifest, zeroLengthStream)))
+      .rejects.toThrow("溪流路径长度无效");
+
+    const orphanedWaterfall = JSON.stringify({
+      ocean, lakes: [],
+      streams: [{ id: "stream-1", points: [{ x: 0, z: 0 }, { x: 4, z: 4 }], widthMeters: 2, flowSpeed: 1 }],
+      waterfalls: [{
+        id: "fall-1", name: "Fall", sourceStreamId: "missing-stream",
+        topX: 0, topY: 5, topZ: 0, bottomX: 1, bottomY: 1, bottomZ: 1,
+        widthMeters: 2, dropHeightMeters: 4, slopeDeg: 60, flowSpeed: 1,
+        mistEnabled: true, autoDetected: false,
+      }],
+    });
+    await expect(loadScenePackV2Archive(await createScenePackV2Archive(sourceTerrain, manifest, orphanedWaterfall)))
+      .rejects.toThrow("瀑布参数无效");
+  });
+
   it("rejects malformed lake and stream water data before restoring a scene", async () => {
     const sourceTerrain = terrain();
     const manifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
