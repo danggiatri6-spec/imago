@@ -4692,7 +4692,6 @@ export function ViewerRuntime({
                 });
               }}
             />
-            )}
 
             {/* Pure Standalone Ponlai Island World (replaces legacy ground, water, objects & NPCs) */}
             {isPonlaiScene && (
@@ -4708,6 +4707,7 @@ export function ViewerRuntime({
                 isNight={envSettings.mood === "moonlit" || envSettings.mood === "sl-midnight-indigo" || envSettings.sunElevation <= 4}
                 reducedMotion={reducedMotion}
               />
+            )}
             {/* Authentic Ultra-Water FFT Ocean & Island inside the existing ViewerRuntime OS */}
             {isUltraWaterScene && (
               <UltraWaterSceneLayer
