@@ -174,7 +174,8 @@ export async function createStoredZip(files: StoredZipFile[]): Promise<Blob> {
   ev.setUint32(0, 0x06054b50, true); ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
   ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
   ev.setUint32(12, centralDirectory.length, true); ev.setUint32(16, offset, true); ev.setUint16(20, 0, true);
-  return new Blob([concatBytes([...locals, centralDirectory, end])], { type: "application/zip" });
+  const zipBytes = concatBytes([...locals, centralDirectory, end]);
+  return new Blob([zipBytes as unknown as BlobPart], { type: "application/zip" });
 }
 
 function writeU32BE(target: Uint8Array, offset: number, value: number): void {
@@ -226,7 +227,8 @@ function encodePng(width: number, height: number, colorType: 0 | 2, pixels: Uint
   writeU32BE(ihdr, 0, width); writeU32BE(ihdr, 4, height);
   ihdr[8] = 8; ihdr[9] = colorType; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
   const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  return new Blob([concatBytes([signature, pngChunk("IHDR", ihdr), pngChunk("IDAT", zlibStore(scanlines)), pngChunk("IEND", new Uint8Array())])], { type: "image/png" });
+  const pngBytes = concatBytes([signature, pngChunk("IHDR", ihdr), pngChunk("IDAT", zlibStore(scanlines)), pngChunk("IEND", new Uint8Array())]);
+  return new Blob([pngBytes as unknown as BlobPart], { type: "image/png" });
 }
 export function encodeHeightmapPng(terrain: TerrainV2Data): Blob {
   const pixels = Uint8Array.from(terrain.heights, (value) => Math.round(Math.max(0, Math.min(1, value)) * 255));
