@@ -162,17 +162,39 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
       Number(environment.timeOfDay) > 24 || !Number.isFinite(environment.fogDensity)) {
     throw new Error("Scene Pack 环境清单无效");
   }
-  if (value.assets !== undefined && (!Array.isArray(value.assets) || value.assets.some((asset) =>
-    !isRecord(asset) || typeof asset.path !== "string" || !asset.path.startsWith("assets/") ||
-    typeof asset.contentType !== "string" || asset.path.includes("..")))) {
-    throw new Error("Scene Pack 资源清单无效");
+  if (value.assets !== undefined) {
+    if (!Array.isArray(value.assets)) throw new Error("Scene Pack 资源清单无效");
+    const assetPaths = new Set<string>();
+    for (const asset of value.assets) {
+      if (!isRecord(asset) || typeof asset.path !== "string" || typeof asset.contentType !== "string" ||
+          !asset.contentType.trim()) throw new Error("Scene Pack 资源清单无效");
+      const safePath = normalizeArchivePath(asset.path);
+      if (safePath !== asset.path || !safePath.startsWith("assets/") || safePath.endsWith("/") ||
+          assetPaths.has(safePath)) throw new Error("Scene Pack 资源清单无效或包含重复路径");
+      assetPaths.add(safePath);
+    }
   }
-  if (value.sceneObjects !== undefined && (!Array.isArray(value.sceneObjects) || value.sceneObjects.some((item) =>
-    !isRecord(item) || !Array.isArray(item.nodePath) ||
-    !item.nodePath.every((part) => Number.isInteger(part) && Number(part) >= 0) ||
-    typeof item.name !== "string" || !["terrain", "vegetation", "water", "building", "rock", "review"].includes(String(item.role)) ||
-    !["bake-terrain", "keep-object", "extract-water", "ignore-heightmap", "review"].includes(String(item.action))))) {
-    throw new Error("Scene Pack 对象分类清单无效");
+  if (value.sceneObjects !== undefined) {
+    if (!Array.isArray(value.sceneObjects)) throw new Error("Scene Pack 对象分类清单无效");
+    const nodePaths = new Set<string>();
+    for (const item of value.sceneObjects) {
+      if (!isRecord(item) || !Array.isArray(item.nodePath) ||
+          !item.nodePath.every((part) => Number.isInteger(part) && Number(part) >= 0) ||
+          typeof item.name !== "string" || !item.name.trim() ||
+          !["terrain", "vegetation", "water", "building", "rock", "review"].includes(String(item.role)) ||
+          !["bake-terrain", "keep-object", "extract-water", "ignore-heightmap", "review"].includes(String(item.action)) ||
+          !Number.isInteger(item.triangleCount) || Number(item.triangleCount) < 0 ||
+          !Array.isArray(item.materialNames) || !item.materialNames.every((name) => typeof name === "string") ||
+          !isRecord(item.boundsMeters) ||
+          ![item.boundsMeters.x, item.boundsMeters.y, item.boundsMeters.z].every((size) => finiteNumber(size) && size >= 0) ||
+          (item.waterExtracted !== undefined && typeof item.waterExtracted !== "boolean") ||
+          (item.waterExtracted === true && item.action !== "extract-water")) {
+        throw new Error("Scene Pack 对象分类清单无效");
+      }
+      const key = item.nodePath.join("/");
+      if (nodePaths.has(key)) throw new Error("Scene Pack 对象分类清单包含重复网格路径");
+      nodePaths.add(key);
+    }
   }
   return value as unknown as ScenePackSceneV2;
 }
