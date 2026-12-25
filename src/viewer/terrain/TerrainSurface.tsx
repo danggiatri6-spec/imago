@@ -1,4 +1,4 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -7,10 +7,14 @@ import {
   type LandParcel,
   sampleTerrainHeight,
   resampleTerrainHeightfield,
-  getTerrainRenderResolution,
   TERRAIN_SIZE,
   type TerraformTool,
 } from "./terrainEngine";
+import {
+  buildTerrainChunkGeometryData,
+  createTerrainChunks,
+  getTerrainChunkSegments,
+} from "./terrainLod";
 import {
   createProceduralTerrainTexture,
   type TerrainElevationRanges,
@@ -334,7 +338,6 @@ export function TerrainSurface({
   onLongPressTerrain,
   onClickTerrainPoint,
 }: TerrainSurfaceProps) {
-  const meshRef = useRef<THREE.Mesh>(null);
   const sculptingRef = useRef(false);
   const flattenHeightRef = useRef(0.5);
   const longPressTimerRef = useRef<number | null>(null);
@@ -344,7 +347,19 @@ export function TerrainSurface({
   const landSelectionStartRef = useRef<{ x: number; z: number } | null>(null);
   const [localRev, setLocalRev] = useState(0);
   const sourceResolution = Math.round(Math.sqrt(heightsRef.current.length));
-  const renderResolution = getTerrainRenderResolution(sourceResolution);
+  const camera = useThree((state) => state.camera);
+  const chunkSize = terrainSize > 512 ? 128 : terrainSize > 256 ? 64 : 32;
+  const chunks = useMemo(() => createTerrainChunks(terrainSize, chunkSize), [terrainSize, chunkSize]);
+  const lodCameraPositionRef = useRef(new THREE.Vector3());
+  const lodCheckElapsedRef = useRef(0);
+  const [chunkSegments, setChunkSegments] = useState<number[]>(() =>
+    chunks.map((chunk) => getTerrainChunkSegments(
+      camera.position.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
+      sourceResolution,
+      terrainSize,
+      chunk,
+    )),
+  );
 
   const cancelLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -416,22 +431,29 @@ export function TerrainSurface({
     layers[3].customUrl,
   ]);
 
-  const geometry = useMemo(() => {
-    const geom = new THREE.PlaneGeometry(
+  const chunkGeometries = useMemo(() => chunks.map((chunk, index) => {
+    const segments = chunkSegments[index] ?? 8;
+    const data = buildTerrainChunkGeometryData(
+      heightsRef.current,
+      sourceResolution,
       terrainSize,
-      terrainSize,
-      renderResolution - 1,
-      renderResolution - 1,
+      chunk,
+      segments,
+      8,
     );
-    geom.rotateX(-Math.PI / 2);
-    return geom;
-  }, [terrainSize, renderResolution]);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+    geometry.setIndex(Array.from(data.indices));
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return { chunk, geometry };
+  }), [chunks, chunkSegments, heightsRef, sourceResolution, terrainSize, terrainRevision, localRev]);
 
   useEffect(() => {
     return () => {
-      geometry.dispose();
+      for (const item of chunkGeometries) item.geometry.dispose();
     };
-  }, [geometry]);
+  }, [chunkGeometries]);
 
   const material = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -471,8 +493,24 @@ export function TerrainSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera: activeCamera }, delta) => {
     material.uniforms.uTime.value += Math.min(delta, 0.05);
+    lodCheckElapsedRef.current += delta;
+    if (lodCheckElapsedRef.current < 0.25) return;
+    lodCheckElapsedRef.current = 0;
+    activeCamera.getWorldPosition(lodCameraPositionRef.current);
+    const cameraPosition = lodCameraPositionRef.current;
+    const nextSegments = chunks.map((chunk) => getTerrainChunkSegments(
+      cameraPosition.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
+      sourceResolution,
+      terrainSize,
+      chunk,
+    ));
+    setChunkSegments((previous) =>
+      previous.length === nextSegments.length && previous.every((value, index) => value === nextSegments[index])
+        ? previous
+        : nextSegments,
+    );
   });
 
   useEffect(() => {
@@ -520,25 +558,6 @@ export function TerrainSurface({
     rainGroundReflectivity,
   ]);
 
-  const syncGeometryFromHeights = () => {
-    const heights = heightsRef.current;
-    const renderHeights = sourceResolution === renderResolution
-      ? heights
-      : resampleTerrainHeightfield(heights, sourceResolution, renderResolution);
-    const posAttr = geometry.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < renderHeights.length; i++) {
-      posAttr.setY(i, renderHeights[i]);
-    }
-    posAttr.needsUpdate = true;
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-  };
-
-  useEffect(() => {
-    syncGeometryFromHeights();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [terrainRevision, geometry]);
-
   useEffect(() => {
     const stopSculpting = () => {
       cancelLongPress();
@@ -568,7 +587,6 @@ export function TerrainSurface({
       flattenHeightRef.current,
     );
     if (changed) {
-      syncGeometryFromHeights();
       setLocalRev((r) => r + 1);
     }
   };
@@ -678,18 +696,20 @@ export function TerrainSurface({
 
   return (
     <>
-      <mesh
-        ref={meshRef}
-        name="WorldSlTerrain"
-        geometry={geometry}
-        material={material}
-        receiveShadow
-        castShadow
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerOut={handlePointerOut}
-      />
+      {chunkGeometries.map(({ chunk, geometry }) => (
+        <mesh
+          key={chunk.id}
+          name={`WorldSlTerrain-${chunk.id}`}
+          geometry={geometry}
+          material={material}
+          receiveShadow
+          castShadow
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerOut={handlePointerOut}
+        />
+      ))}
 
       {editMode && cursorPos && (
         <mesh position={cursorPos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
