@@ -142,6 +142,34 @@ describe("Scene Pack v2 loader", () => {
     expect(loaded.sourceSceneAssets).toEqual([]);
   });
 
+  it("rejects invalid mesh action metadata and duplicate asset declarations", async () => {
+    const sourceTerrain = terrain();
+    const baseManifest = createSceneManifestV2(sourceTerrain, [0, 1], environment);
+    const invalidObjectManifest = {
+      ...baseManifest,
+      sceneObjects: [{
+        nodePath: [0], name: "Tree", role: "vegetation" as const, action: "keep-object" as const,
+        waterExtracted: true, triangleCount: 12, materialNames: ["Bark"],
+        boundsMeters: { x: 1, y: 2, z: 1 },
+      }],
+    };
+    const invalidObjectArchive = await createScenePackV2Archive(
+      sourceTerrain, invalidObjectManifest, water,
+    );
+    await expect(loadScenePackV2Archive(invalidObjectArchive)).rejects.toThrow("对象分类清单无效");
+
+    const asset = { path: "assets/source.glb", contentType: "model/gltf-binary" };
+    const duplicateAssetManifest = {
+      ...baseManifest,
+      assets: [asset, asset],
+    };
+    const duplicateAssetArchive = await createScenePackV2Archive(
+      sourceTerrain, duplicateAssetManifest, water,
+      [{ ...asset, data: new Uint8Array([1, 2, 3]) }],
+    );
+    await expect(loadScenePackV2Archive(duplicateAssetArchive)).rejects.toThrow("重复路径");
+  });
+
   it("rejects a corrupt or non-ZIP archive", async () => {
     await expect(loadScenePackV2Archive(new Uint8Array([1, 2, 3, 4]))).rejects.toThrow("不是有效的 Scene Pack ZIP");
   });
