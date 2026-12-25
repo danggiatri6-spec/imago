@@ -147,7 +147,7 @@ export async function createStoredZip(files: StoredZipFile[]): Promise<Blob> {
   const centrals: Uint8Array[] = [];
   let offset = 0;
   for (const file of files) {
-    const name = encoder.encode(file.path.replace(/^\\/+/, ""));
+    const name = encoder.encode(file.path.replace(/^\/+/, ""));
     const data = typeof file.data === "string" ? encoder.encode(file.data)
       : file.data instanceof Blob ? new Uint8Array(await file.data.arrayBuffer()) : file.data;
     const crc = crc32(data);
