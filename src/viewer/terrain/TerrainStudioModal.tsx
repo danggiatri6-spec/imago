@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
-import { generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
+import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { createSceneManifestV2, createScenePackV2Archive, serializeWaterV2 } from "./scenePackV2";
@@ -622,6 +622,13 @@ export function TerrainStudioModal({
       pushSnapshot();
       applyTerrainStamp(heightsRef.current, GRID_RES, terrainSize, world.x, world.z, stampKind, stampDiameter, stampAmplitude, stampRotation);
       if (stampKind === "lake") {
+        const source = heightsRef.current;
+        let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
+        for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
+        const span = Math.max(0.0001, max - min);
+        const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+        carveLakeBasin(terrain, { center: world, radiusMeters: stampDiameter / 2, depthMeters: Math.max(1, Math.abs(stampAmplitude)) });
+        heightsRef.current = Float32Array.from(terrain.heights, (value) => min + value * span);
         const localLevel = sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, world.x, world.z) + Math.abs(stampAmplitude) * 0.55;
         const lake: LakeWaterBody = {
           id: `lake-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
@@ -763,6 +770,18 @@ export function TerrainStudioModal({
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "导入高度图失败");
     }
+  };
+
+  const applyV2Carving = (carve: (terrain: ReturnType<typeof createTerrainV2FromHeightfield>) => void) => {
+    const source = heightsRef.current;
+    let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
+    for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
+    const span = Math.max(0.0001, max - min);
+    const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+    pushSnapshot();
+    carve(terrain);
+    heightsRef.current = Float32Array.from(terrain.heights, (value) => min + value * span);
+    setRenderTick((t) => t + 1);
   };
 
   const handleGenerateTerrainV2 = () => {
@@ -1289,16 +1308,30 @@ export function TerrainStudioModal({
                 宽度：{splineWidth}m
                 <input type="range" min={4} max={48} value={splineWidth} onChange={(e) => setSplineWidth(Number(e.target.value))} style={{ width: "100%" }} />
               </label>
-              <div style={{ fontSize: 11, color: "#94a3b8" }}>已在 2D 图上点选 {splinePoints.length} 个控制点</div>
+              <div style={{ fontSize: 11, color: "#94a3b8" }}>已在 2D 图上点选 {splinePoints.length} 个控制点（溪流需 3–8 个）</div>
               <div style={{ display: "flex", gap: 6 }}>
                 <button
                   type="button"
                   className="primary"
                   style={{ flex: 1, fontSize: 11 }}
-                  disabled={splinePoints.length < 2}
+                  disabled={splineMode === "river" ? splinePoints.length < 3 || splinePoints.length > 8 : splinePoints.length < 2}
                   onClick={() => {
                     pushSnapshot();
-                    applySplineStroke(heightsRef.current, GRID_RES, terrainSize, splinePoints, splineWidth, splineMode);
+                    if (splineMode === "river") {
+                      if (splinePoints.length < 3 || splinePoints.length > 8) {
+                        setStatusNotice("溪流路径需要 3 到 8 个控制点");
+                        return;
+                      }
+                      const source = heightsRef.current;
+                      let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
+                      for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
+                      const span = Math.max(0.0001, max - min);
+                      const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+                      carveStreamChannel(terrain, { points: splinePoints, widthMeters: splineWidth, depthMeters: 1.2 });
+                      heightsRef.current = Float32Array.from(terrain.heights, (value) => min + value * span);
+                    } else {
+                      applySplineStroke(heightsRef.current, GRID_RES, terrainSize, splinePoints, splineWidth, splineMode);
+                    }
                     if (splineMode === "river") {
                       const enrichedPts = splinePoints.map((pt) => ({
                         x: pt.x,
