@@ -223,7 +223,7 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     vec3 orm7 = texture2D(uOrmAtlas, uv7).rgb;
 
     // Organic FBM height perturbation prevents artificial horizontal stripes
-    float halfBlend = max(uBlendWidth * 0.5, 0.05);
+    float halfBlend = max(uBlendWidth * 0.5, 0.005);
     float organicNoise = (fbm(xz * 0.14) - 0.5) * uBlendWidth * 0.82;
     float h = vWorldPos.y + organicNoise;
 
