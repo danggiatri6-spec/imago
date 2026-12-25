@@ -621,8 +621,11 @@ export function TerrainStudioModal({
         const triangles = contour.length >= 3 ? THREE.ShapeUtils.triangulateShape(contour, []) : [];
         if (triangles.length > 0) {
           geometry = new THREE.BufferGeometry();
+          // boundaryPoints are stored in Scene Root local X/Z coordinates.
+          // The lake mesh itself is positioned at centerX/centerZ below, so its
+          // geometry must be center-relative or the polygon is translated twice.
           geometry.setAttribute("position", new THREE.Float32BufferAttribute(
-            points.flatMap((point) => [point.x, 0, point.z]), 3,
+            points.flatMap((point) => [point.x - lake.centerX, 0, point.z - lake.centerZ]), 3,
           ));
           geometry.setIndex(triangles.flatMap((triangle) => triangle));
           geometry.computeVertexNormals();
