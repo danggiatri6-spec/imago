@@ -15,6 +15,7 @@ import {
   getTerrainChunkSegments,
   getTerrainChunkSegmentsWithHysteresis,
   getTerrainChunkNeighborSegments,
+  getTerrainHeightfieldNormal,
   getTerrainChunksIntersectingBrush,
   type TerrainChunkNeighborSegments,
 } from "./terrainLod";
@@ -329,6 +330,19 @@ function TerrainChunkMesh({ chunk, segments, neighborSegments, rebuildToken, ter
     next.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
     next.setIndex(Array.from(data.indices));
     next.computeVertexNormals();
+    const normalAttribute = next.getAttribute("normal") as THREE.BufferAttribute;
+    const setBoundaryNormal = (vertexIndex: number) => {
+      const x = data.positions[vertexIndex * 3];
+      const z = data.positions[vertexIndex * 3 + 2];
+      const normal = getTerrainHeightfieldNormal(heightsRef.current, sourceResolution, terrainSize, x, z);
+      normalAttribute.setXYZ(vertexIndex, normal[0], normal[1], normal[2]);
+    };
+    const side = segments + 1;
+    if (neighborSegments.west !== undefined) for (let z = 0; z <= segments; z++) setBoundaryNormal(z * side);
+    if (neighborSegments.east !== undefined) for (let z = 0; z <= segments; z++) setBoundaryNormal(z * side + segments);
+    if (neighborSegments.north !== undefined) for (let x = 0; x <= segments; x++) setBoundaryNormal(x);
+    if (neighborSegments.south !== undefined) for (let x = 0; x <= segments; x++) setBoundaryNormal(segments * side + x);
+    normalAttribute.needsUpdate = true;
     next.computeBoundingSphere();
     return next;
   }, [heightsRef, sourceResolution, terrainSize, chunk, segments, neighborSegments, rebuildToken, terrainRevision]);
