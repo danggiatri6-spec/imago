@@ -1560,7 +1560,19 @@ export function TerrainStudioModal({
                        </div>
                      ))}
                    </div>
-                   <div style={{ display: "flex", gap: 6 }}>
+                   <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 10, color: "#cbd5e1" }}>
+                      地面最小分割大小
+                      <select className="filter" value={meshBakeCellSize} onChange={(event) => setMeshBakeCellSize(Number(event.target.value))} style={{ width: 110, fontSize: 10 }}>
+                        <option value={1}>1.00 m（较粗）</option>
+                        <option value={0.5}>0.50 m</option>
+                        <option value={0.2}>0.20 m（默认）</option>
+                        <option value={0.1}>0.10 m</option>
+                        <option value={0.05}>0.05 m（精细）</option>
+                        <option value={0.02}>0.02 m（极精细）</option>
+                      </select>
+                    </label>
+                    <div style={{ fontSize: 9, color: "#94a3b8" }}>按模型水平尺寸自动计算高度图采样密度，最大 2048 × 2048；细分越小，烘焙耗时与内存占用越高。</div>
+                    <div style={{ display: "flex", gap: 6 }}>
                      <button type="button" className="primary" style={{ flex: 1, fontSize: 10 }} onClick={() => void handleConfirmMeshBake()}>
                        处理选中对象（地形 {meshImportCandidates.filter((item) => meshCandidateActions[item.id] === "bake-terrain").length} / 水体 {meshImportCandidates.filter((item) => meshCandidateActions[item.id] === "extract-water").length}）
                      </button>
