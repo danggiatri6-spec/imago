@@ -689,9 +689,12 @@ export function SlDesktopShell({
               </select>
               <button
                 type="button"
-                className="fs-nav-icon-btn"
+                className={isSignedIn ? "fs-nav-icon-btn" : "fs-nav-icon-btn disabled"}
+                disabled={!isSignedIn}
+                aria-disabled={!isSignedIn}
+                style={!isSignedIn ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
                 onClick={() => onDispatchMenuAction("world.landmark")}
-                title={t("Landmark This Place")}
+                title={isSignedIn ? t("Landmark This Place") : t("探索者模式无法收藏地标，请先登录")}
               >
                 ★
               </button>

@@ -4661,7 +4661,6 @@ export function ViewerRuntime({
 
             <StudioPortraitLights settings={studioLighting} avatarPosRef={avatarPosRef} />
 
-            {!isStandaloneWorld && (
             <RemotePeersLayer
               enabled={multiplayerEnabled}
               roomName={`${worldId}:${spaceTier}`}
@@ -4709,8 +4708,6 @@ export function ViewerRuntime({
                 isNight={envSettings.mood === "moonlit" || envSettings.mood === "sl-midnight-indigo" || envSettings.sunElevation <= 4}
                 reducedMotion={reducedMotion}
               />
-            )}
-
             {/* Authentic Ultra-Water FFT Ocean & Island inside the existing ViewerRuntime OS */}
             {isUltraWaterScene && (
               <UltraWaterSceneLayer
