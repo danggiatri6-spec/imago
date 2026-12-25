@@ -996,8 +996,9 @@ export function TerrainStudioModal({
   };
 
   const handleBakeMeshFile = async (file: File) => {
+    let root: THREE.Object3D | null = null;
     try {
-      const root = await parseMeshFile(file);
+      root = await parseMeshFile(file);
       const baked = await bakeObjectToTerrain(root, v2Resolution);
       pushSnapshot();
       const [minY, maxY] = baked.heightRangeMeters;
@@ -1007,14 +1008,22 @@ export function TerrainStudioModal({
         (value) => minY + value * (maxY - minY),
       );
       baselineRef.current = new Float32Array(heightsRef.current);
-      root.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        if (mesh.geometry) mesh.geometry.dispose();
-      });
       setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
+    } finally {
+      root?.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          for (const value of Object.values(material)) {
+            if (value instanceof THREE.Texture) value.dispose();
+          }
+          material.dispose();
+        }
+      });
     }
   };
 
