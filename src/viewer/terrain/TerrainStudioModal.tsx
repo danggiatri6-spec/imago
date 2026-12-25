@@ -1337,7 +1337,7 @@ export function TerrainStudioModal({
         const action = meshCandidateActions[candidate.id] ?? candidate.action;
         return action !== "bake-terrain" && !(action === "extract-water" && extractedIds.has(candidate.id));
       }).length;
-      const terrainNote = selectedTerrain.length ? `已烘焙 ${selectedTerrain.length} 个地形网格 · ${bakedResolutionUsed}²（目标分割 ${meshBakeCellSize.toFixed(2)}m，约 ${(bakedSizeMetersUsed / (bakedResolutionUsed - 1)).toFixed(3)}m/格）。` : "未执行地形烘焙。";
+      const terrainNote = selectedTerrain.length ? `已烘焙 ${selectedTerrain.length} 个地形网格 · ${bakedResolutionUsed}²（目标分割 ${meshBakeCellSize.toFixed(2)}m，约 ${(bakedSizeMetersUsed / (bakedResolutionUsed - 1)).toFixed(3)}m/格）；高分辨率数据已保留用于 Scene Pack，当前编辑预览 ${GRID_RES}²。` : "未执行地形烘焙。";
       const waterNote = extractionNotes.length ? `水体处理：${extractionNotes.join("；")}。` : "未选择水体网格。";
       setStatusNotice(`${terrainNote}${waterNote}${extractedLakes.length} 个湖泊、${extractedStreams.length} 条溪流已加入水体系统。${bakedAlbedo ? "已生成顶视材质合成贴图。" : selectedTerrain.length ? "材质贴图烘焙失败，仍保留原始模型资源。" : ""} 其余 ${preservedCount} 个网格继续保留。${meshImportFileName.toLowerCase().endsWith(".glb") ? "原始 GLB 资源已保留。" : "当前格式不会随 Scene Pack 保留原始对象资源。"} ${bakedWarning}`);
       setRenderTick((t) => t + 1);
