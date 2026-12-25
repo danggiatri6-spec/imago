@@ -44,6 +44,9 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("POST /api/admin/users/{id}/entitlement", require(http.HandlerFunc(h.grantEntitlement)))
 	mux.Handle("GET /api/admin/creator-requests", require(http.HandlerFunc(h.listCreatorRequests)))
 	mux.Handle("POST /api/admin/creator-requests/{id}/decision", require(http.HandlerFunc(h.decideCreatorRequest)))
+	mux.Handle("GET /api/admin/avatar-assets", require(http.HandlerFunc(h.listAvatarAssets)))
+	mux.Handle("POST /api/admin/avatar-assets", require(http.HandlerFunc(h.createAvatarAsset)))
+	mux.Handle("PATCH /api/admin/avatar-assets/{id}/publication", require(http.HandlerFunc(h.updateAvatarAssetPublication)))
 }
 
 type creatorRequestSummary struct {
