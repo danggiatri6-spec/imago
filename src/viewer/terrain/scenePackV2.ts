@@ -56,6 +56,8 @@ export interface ScenePackSceneObjectV2 {
   triangleCount: number;
   materialNames: string[];
   boundsMeters: { x: number; y: number; z: number };
+  /** True only when this GLB mesh was successfully converted into editable water data. */
+  waterExtracted?: boolean;
 }
 
 export interface ScenePackSceneV2 {
