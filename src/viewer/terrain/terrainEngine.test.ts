@@ -12,6 +12,7 @@ import {
   generateTerrainHeightfield,
   generateArchipelagoHeightfield,
   resampleTerrainHeightfield,
+  getTerrainRenderResolution,
   offsetTerrainHeightfield,
   mergeAdjacentParcels,
   sampleTerrainHeight,
@@ -52,6 +53,14 @@ describe("SL-style terrain engine", () => {
     expect(raised[4] - raised[0]).toBeCloseTo(source[4] - source[0], 6);
     expect(source).toEqual(new Float32Array([-8, -2, 0, 7.5, 18]));
     expect(() => offsetTerrainHeightfield(source, Number.NaN)).toThrow();
+  });
+
+  it("caps runtime mesh resolution without changing the editable source resolution", () => {
+    expect(getTerrainRenderResolution(97)).toBe(97);
+    expect(getTerrainRenderResolution(512)).toBe(512);
+    expect(getTerrainRenderResolution(2048)).toBe(513);
+    expect(getTerrainRenderResolution(2048, 257)).toBe(257);
+    expect(() => getTerrainRenderResolution(1)).toThrow();
   });
 
   it("resamples high-resolution terrain to the live viewer grid while preserving bounds", () => {
