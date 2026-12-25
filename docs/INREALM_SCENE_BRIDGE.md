@@ -10,7 +10,7 @@ The Creator workspace now includes **Build → Export → 保存到 InRealm View
 - Uploads the GLB and the full source `WorldSceneManifest` to the InRealm Cloud API at `https://viewer.inrealm.cc`.
 - First save creates an InRealm draft; subsequent saves of the same Imago space create a new revision of the same InRealm Scene.
 
-The shared signing secret is never exposed to browser code. The bridge token is short-lived, scoped to one source scene, and consumed once.
+The shared signing secret is never exposed to browser code. The save token is short-lived, scoped to one source scene, and consumed once. The InRealm Owner Console can also request a separate one-use read token to list imported scenes (Creator: own scenes; Admin/Super Admin: all Imago-owned scenes).
 
 ## Deployment configuration
 
