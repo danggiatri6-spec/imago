@@ -6,7 +6,7 @@ import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, parseMeshFile } from "./meshToTerrainBaker";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
-import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput } from "./scenePackV2";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
   detectWaterfallsFromStream,
@@ -158,6 +158,7 @@ export function TerrainStudioModal({
   const [zoom3D, setZoom3D] = useState(1);
   const [globalElevationStep, setGlobalElevationStep] = useState(1);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [sourceSceneAsset, setSourceSceneAsset] = useState<File | null>(null);
   const [cloudPublishOpen, setCloudPublishOpen] = useState(false);
   const [cloudApiBase, setCloudApiBase] = useState("https://viewer.inrealm.cc");
   const [ownerApiKey, setOwnerApiKey] = useState("");
@@ -893,12 +894,12 @@ export function TerrainStudioModal({
   const handleExportScenePackV2 = async () => {
     try {
       const payload = buildScenePackV2Payload();
-      const archive = await createScenePackV2Archive(payload.terrain, payload.scene, payload.waterJson);
+      const archive = await createScenePackV2Archive(payload.terrain, payload.scene, payload.waterJson, payload.assets);
       const url = URL.createObjectURL(archive);
       const link = document.createElement("a");
       link.href = url; link.download = `${simTitle.replace(/[^a-z0-9_-]+/gi, "-") || "inrealm-scene"}.inrealm`;
       link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      setStatusNotice("已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json");
+      setStatusNotice(payload.assets.length\n        ? "已导出 Scene Pack v2：包含地形、水体、scene.json 和原始 GLB（树木、建筑等仍保留在源模型中）"\n        : "已导出 Scene Pack v2：heightmap、splatmap、water.json 与 scene.json。未附带原始 GLB 场景资源。");
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "Scene Pack v2 导出失败");
     }
@@ -1015,7 +1016,7 @@ export function TerrainStudioModal({
         (value) => minY + value * (maxY - minY),
       );
       baselineRef.current = new Float32Array(heightsRef.current);
-      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${baked.warning}`);
+      const sourceNote = file.name.toLowerCase().endsWith(".glb")\n        ? "原始 GLB 将作为独立资源随 Scene Pack 导出；其中树木、建筑和水面不会被高度图吞掉。"\n        : "注意：OBJ/GLTF 外部贴图与附属文件尚未打包，原始场景不会随 Scene Pack 完整保留。请优先使用自包含 GLB。";\n      setStatusNotice(`已烘焙 ${file.name} · ${v2Resolution}² 源分辨率 · X/Z 尺寸 ${baked.sizeMeters.toFixed(1)}m · 高度 ${minY.toFixed(1)}–${maxY.toFixed(1)}m。 ${sourceNote} ${baked.warning}`);
       setRenderTick((t) => t + 1);
     } catch (err) {
       setStatusNotice(err instanceof Error ? err.message : "模型烘焙失败");
