@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
-import { DEFAULT_TERRAIN_LAYERS, type TerrainTextureLayer } from "./terrainTextures";
+import { DEFAULT_ELEVATION_RANGES, DEFAULT_TERRAIN_LAYERS, normalizeTerrainElevationRanges, type TerrainElevationRanges, type TerrainTextureLayer } from "./terrainTextures";
 import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrainPbrStorage";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, getMeshBakeResolution, parseMeshFile } from "./meshToTerrainBaker";
@@ -50,6 +50,8 @@ export interface TerrainStudioModalProps {
   onSave?: (heights: Float32Array, resolution: number, seaLevel: number, metadata?: { preset: TerrainPreset; seed: number; islandCount: number; mountainRangeCount: number }) => void;
   onApplyPbrLayers?: (layers: TerrainTextureLayer[]) => void;
   pbrLayers?: TerrainTextureLayer[];
+  elevationRanges?: TerrainElevationRanges;
+  onApplyElevationRanges?: (ranges: TerrainElevationRanges) => void;
 }
 
 const STUDIO_STORAGE_PREFIX = "inrealm_terrain_studio_v1_";
@@ -149,6 +151,8 @@ export function TerrainStudioModal({
   onSave,
   onApplyPbrLayers,
   pbrLayers,
+  elevationRanges,
+  onApplyElevationRanges,
 }: TerrainStudioModalProps) {
   const maxBrushRadius = useMemo(() => Math.max(48, Math.round(terrainSize / 4)), [terrainSize]);
 
@@ -967,6 +971,7 @@ export function TerrainStudioModal({
     setStatusNotice(`整张地形已${direction > 0 ? "抬高" : "降低"} ${amount.toFixed(1)} m；海平面保持不变，可撤销。`);
   };
   const activePbrLayers = pbrLayers ?? loadSavedTerrainPbrLayers(simId);
+  const activeElevationRanges = elevationRanges ?? DEFAULT_ELEVATION_RANGES;
 
   const buildScenePackV2Payload = () => {
     const highResolutionSource = highResolutionHeightmapRef.current;
@@ -1042,7 +1047,7 @@ export function TerrainStudioModal({
     });
     const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
       skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
-    }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })), sourceSceneObjects, materialLayers);
+    }, sceneAssets.map(({ path, contentType }) => ({ path, contentType })), sourceSceneObjects, materialLayers, activeElevationRanges);
     return {
       terrain,
       scene,
@@ -1090,6 +1095,9 @@ export function TerrainStudioModal({
       const sourceSplatWeights = await decodeScenePackSplatmap(splatmapBlob, loaded.scene.terrain.resolution);
       const restoredSplatWeights = resampleSplatWeights(sourceSplatWeights, loaded.scene.terrain.resolution, GRID_RES);
 
+      if (loaded.scene.terrain.elevationRanges) {
+        onApplyElevationRanges?.(normalizeTerrainElevationRanges(loaded.scene.terrain.elevationRanges));
+      }
       let pbrLayerCount = 0;
       let pbrStorageSaved = true;
       if (loaded.scene.terrain.materialLayers?.length) {
