@@ -153,7 +153,8 @@ export function generateTerrainV2(options: TerrainV2Options): TerrainV2Data {
     }
     const seaFloor = options.preset === "floating-island" ? 0.04 : 0.06;
     const value = seaFloor + land * form;
-    heights[z * resolution + x] = clamp(value, 0, 1);
+    const reliefScale = clamp(maxHeight / 80, 0.25, 2);
+    heights[z * resolution + x] = clamp(waterLevel + (value - waterLevel) * reliefScale, 0, 1);
   }
   const smoothed = smoothHeightfield(heights, resolution, options.smoothingIterations ?? 2);
   return {
