@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { offsetTerrainHeightfield, type TerrainPreset } from "./terrainEngine";
 import { encodeSlRawHeightmap, decodeSlRawHeightmap } from "./slRawHeightmap";
 import { TerrainPbrLayerPanel } from "./TerrainPbrLayerPanel";
+import { type TerrainTextureLayer } from "./terrainTextures";
+import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrainPbrStorage";
 import { carveLakeBasin, carveStreamChannel, generateTerrainV2, type TerrainV2Preset } from "./terrainStudioV2";
 import { bakeObjectToTerrain, bakeObjectToTerrainAlbedo, getMeshBakeResolution, parseMeshFile } from "./meshToTerrainBaker";
 import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type MeshSceneCandidate } from "./meshSceneClassifier";
@@ -46,6 +48,7 @@ export interface TerrainStudioModalProps {
   initialPreset?: TerrainPreset;
   initialOceanEnabled?: boolean;
   onSave?: (heights: Float32Array, resolution: number, seaLevel: number, metadata?: { preset: TerrainPreset; seed: number; islandCount: number; mountainRangeCount: number }) => void;
+  onApplyPbrLayers?: (layers: TerrainTextureLayer[]) => void;
 }
 
 const STUDIO_STORAGE_PREFIX = "inrealm_terrain_studio_v1_";
@@ -103,6 +106,7 @@ export function TerrainStudioModal({
   initialPreset = "island",
   initialOceanEnabled = true,
   onSave,
+  onApplyPbrLayers,
 }: TerrainStudioModalProps) {
   const maxBrushRadius = useMemo(() => Math.max(48, Math.round(terrainSize / 4)), [terrainSize]);
 
@@ -2081,7 +2085,7 @@ export function TerrainStudioModal({
             </label>
           </section>
 
-          <TerrainPbrLayerPanel simId={simId} />
+          <TerrainPbrLayerPanel simId={simId} onChange={onApplyPbrLayers} />
 
           <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
 
