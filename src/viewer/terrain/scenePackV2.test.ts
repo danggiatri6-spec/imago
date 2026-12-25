@@ -162,28 +162,6 @@ describe("Scene Pack v2 canonical water runtime", () => {
     expect(json.runtime.bodies[0]).toMatchObject({
       id: "ocean-global", type: "ocean", surfaceElevationZ: 20, boundary: { kind: "global" },
     });
-
-
-  it("rejects duplicate water body IDs and non-finite ocean level", () => {
-    const ocean = {
-      enabled: true, levelMeters: 0, shallowColor: "#38c9c0", deepColor: "#06466b",
-      waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true,
-    };
-    const lake = {
-      id: "same-id", center: { x: 0, z: 0 }, radiusMeters: 8,
-      elevationMeters: 2, rippleStrength: 0.3,
-    };
-    expect(() => serializeWaterV2({
-      ocean, lakes: [lake], streams: [{
-        id: "same-id", points: [{ x: 0, z: 0 }, { x: 8, z: 0 }],
-        widthMeters: 3, flowSpeed: 1, foamIntensity: 0.2,
-      }],
-    })).toThrow("水体 ID 为空或重复");
-
-    expect(() => serializeWaterV2({
-      ocean: { ...ocean, levelMeters: Number.NaN }, lakes: [], streams: [],
-    })).toThrow("海平面高度无效");
-  });
     expect(json.runtime.bodies[1]).toMatchObject({
       id: "lake-01", type: "lake", surfaceElevationZ: 26,
       boundary: { kind: "ellipse", centerX: 12, centerY: 8, radiusX: 24, radiusY: 18 },
@@ -198,7 +176,6 @@ describe("Scene Pack v2 canonical water runtime", () => {
         ],
       },
     });
-    // Legacy v2 fields remain present for existing Imago Scene Pack readers.
     expect(json.lakes[0].id).toBe("lake-01");
     expect(json.streams[0].id).toBe("stream-01");
   });
@@ -248,5 +225,26 @@ describe("Scene Pack v2 canonical water runtime", () => {
         widthMeters: 0, flowSpeed: 1, foamIntensity: 0.2,
       }],
     })).toThrow("溪流水体数据无效");
+  });
+
+  it("rejects duplicate water body IDs and non-finite ocean level", () => {
+    const ocean = {
+      enabled: true, levelMeters: 0, shallowColor: "#38c9c0", deepColor: "#06466b",
+      waveAmplitude: 0.4, waveFrequency: 1.2, horizonFog: true,
+    };
+    const lake = {
+      id: "same-id", center: { x: 0, z: 0 }, radiusMeters: 8,
+      elevationMeters: 2, rippleStrength: 0.3,
+    };
+    expect(() => serializeWaterV2({
+      ocean, lakes: [lake], streams: [{
+        id: "same-id", points: [{ x: 0, z: 0 }, { x: 8, z: 0 }],
+        widthMeters: 3, flowSpeed: 1, foamIntensity: 0.2,
+      }],
+    })).toThrow("水体 ID 为空或重复");
+
+    expect(() => serializeWaterV2({
+      ocean: { ...ocean, levelMeters: Number.NaN }, lakes: [], streams: [],
+    })).toThrow("海平面高度无效");
   });
 });
