@@ -245,17 +245,43 @@ export function encodeSplatmapPng(terrain: TerrainV2Data): Blob {
   return encodePng(terrain.resolution, terrain.resolution, 2, pixels);
 }
 
+export interface ScenePackAssetFile {
+  path: string;
+  contentType: string;
+  data: Blob | Uint8Array | string;
+}
+
 export async function createScenePackV2Archive(
   terrain: TerrainV2Data,
   scene: ScenePackSceneV2,
   waterJson: string,
+  assetFiles: ScenePackAssetFile[] = [],
 ): Promise<Blob> {
-  const heightmap = encodeHeightmapPng(terrain);
-  const splatmap = encodeSplatmapPng(terrain);
-  return createStoredZip([
-    { path: "terrain/heightmap.png", data: heightmap },
-    { path: "terrain/splatmap.png", data: splatmap },
+  const declared = scene.assets ?? [];
+  const suppliedByPath = new Map(assetFiles.map((asset) => [asset.path, asset]));
+  if (suppliedByPath.size !== assetFiles.length || declared.length !== assetFiles.length) {
+    throw new Error("Scene Pack v2 的资产声明与实际文件数量不一致");
+  }
+  for (const asset of declared) {
+    const supplied = suppliedByPath.get(asset.path);
+    if (!supplied || supplied.contentType !== asset.contentType) {
+      throw new Error(`Scene Pack v2 缺少匹配的资产文件：${asset.path}`);
+    }
+  }
+  const reserved = new Set(["scene.json", "water/water.json", "terrain/heightmap.png", "terrain/splatmap.png"]);
+  const files: StoredZipFile[] = [
+    { path: "terrain/heightmap.png", data: encodeHeightmapPng(terrain) },
+    { path: "terrain/splatmap.png", data: encodeSplatmapPng(terrain) },
     { path: "water/water.json", data: waterJson },
     { path: "scene.json", data: serializeSceneV2(scene) },
-  ]);
+  ];
+  for (const asset of assetFiles) {
+    const parts = asset.path.split("/");
+    if (reserved.has(asset.path) || asset.path.startsWith("/") ||
+        asset.path.includes("\\\\") || parts.some((part) => !part || part === "." || part === "..")) {
+      throw new Error(`Scene Pack v2 资产路径无效：${asset.path}`);
+    }
+    files.push({ path: asset.path, data: asset.data });
+  }
+  return createStoredZip(files);
 }
