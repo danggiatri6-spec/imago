@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carveLakeBasin, carveStreamChannel, generateTerrainV2 } from "./terrainStudioV2";
+import { carveLakeBasin, carveStreamChannel, createTerrainV2FromHeightfield, generateTerrainV2 } from "./terrainStudioV2";
 import { createSceneManifestV2, encodeHeightmapPng, encodeSplatmapPng, serializeSceneV2, serializeWaterV2 } from "./scenePackV2";
 
 describe("Terrain Studio v2 core", () => {
@@ -26,6 +26,15 @@ describe("Terrain Studio v2 core", () => {
       widthMeters: 12,
     });
     expect(terrain.heights[128 * 256 + 160]).toBeLessThan(beforeStream);
+  });
+  it("maps an absolute lake elevation against the terrain's actual vertical range", () => {
+    const source = new Float32Array(32 * 32).fill(10);
+    const terrain = createTerrainV2FromHeightfield(source, 32, 256, 0);
+    terrain.heights.fill(1);
+    carveLakeBasin(terrain, { center: { x: 0, z: 0 }, radiusMeters: 32, depthMeters: 2, elevationMeters: 14 });
+    const center = terrain.heights[16 * 32 + 16];
+    expect(center).toBeLessThanOrEqual(0.5);
+    expect(center).toBeGreaterThanOrEqual(0);
   });
   it("serializes backward-compatible ocean plus lakes and streams and a v2 scene manifest", async () => {
     const water = JSON.parse(serializeWaterV2({
