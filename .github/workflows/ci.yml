@@ -25,6 +25,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser WebGL smoke test
+        run: pnpm exec playwright test --project=desktop-chromium
       - name: Dependency audit
         # Fails the build on known-vulnerable packages; moderate findings are
         # reported but do not block until they are triaged.
