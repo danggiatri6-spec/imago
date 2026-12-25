@@ -1,4 +1,5 @@
 name: Viewer CI
+# Keep the active terrain interaction branch covered by the same verification gates.
 
 on:
   push:
