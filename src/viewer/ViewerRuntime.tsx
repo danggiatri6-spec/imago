@@ -219,6 +219,7 @@ import {
   type LandParcel,
   sampleTerrainHeight,
   resampleTerrainHeightfield,
+  applyTerrainHeightfieldPatch,
   snapToSlParcelGrid,
   TERRAIN_RESOLUTION,
   TERRAIN_SIZE,
@@ -7298,15 +7299,29 @@ export function ViewerRuntime({
             initialPreset={currentSceneRecord?.terrainPreset ?? initialTerrainPreset ?? "archipelago"}
             initialOceanEnabled={currentSceneRecord?.oceanEnabled ?? true}
             onSave={(studioHeights, studioResolution, seaLevel, generation) => {
-              const liveHeights = resampleTerrainHeightfield(studioHeights, studioResolution, TERRAIN_RESOLUTION);
+              const frame = generation?.terrainFrame ?? { sizeMeters: activeTerrainSize, centerMeters: { x: 0, z: 0 } };
+              const liveHeights = applyTerrainHeightfieldPatch(
+                heightsRef.current,
+                TERRAIN_RESOLUTION,
+                activeTerrainSize,
+                studioHeights,
+                studioResolution,
+                frame.sizeMeters,
+                frame.centerMeters,
+              );
               heightsRef.current = liveHeights;
               baseHeightsRef.current = new Float32Array(liveHeights);
               setTerrainPreset(generation?.preset ?? "archipelago");
               setTerrainSeed(generation?.seed ?? 20261221);
               setTerrainRevision((revision) => revision + 1);
               setEnvSettings((prev) => ({ ...prev, waterLevelY: seaLevel }));
+              const isFullTerrainFrame = Math.abs(frame.sizeMeters - activeTerrainSize) < 0.01 &&
+                Math.abs(frame.centerMeters.x) < 0.01 && Math.abs(frame.centerMeters.z) < 0.01;
               setInteractionNotice(
-                "已应用程序化地形：" + (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) + " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) + "山脉；512×512 高度图已保存，并重采样到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
+                (isFullTerrainFrame ? "已应用完整地形：" : "已将局部地形补丁合并到现有地形：") +
+                (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) +
+                " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) +
+                "山脉；高度数据已映射到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
               );
             }}
           />
