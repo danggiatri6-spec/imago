@@ -14,7 +14,9 @@ import {
   createTerrainChunks,
   getTerrainChunkSegments,
   getTerrainChunkSegmentsWithHysteresis,
+  getTerrainChunkNeighborSegments,
   getTerrainChunksIntersectingBrush,
+  type TerrainChunkNeighborSegments,
 } from "./terrainLod";
 import {
   createProceduralTerrainTexture,
@@ -307,6 +309,7 @@ function ParcelBorders({
 type TerrainChunkMeshProps = {
   chunk: ReturnType<typeof createTerrainChunks>[number];
   segments: number;
+  neighborSegments: TerrainChunkNeighborSegments;
   rebuildToken: number;
   terrainRevision: number;
   heightsRef: MutableRefObject<Float32Array>;
@@ -319,16 +322,16 @@ type TerrainChunkMeshProps = {
   onPointerOut: (event: ThreeEvent<PointerEvent>) => void;
 };
 
-function TerrainChunkMesh({ chunk, segments, rebuildToken, terrainRevision, heightsRef, sourceResolution, terrainSize, material, onPointerDown, onPointerMove, onPointerUp, onPointerOut }: TerrainChunkMeshProps) {
+function TerrainChunkMesh({ chunk, segments, neighborSegments, rebuildToken, terrainRevision, heightsRef, sourceResolution, terrainSize, material, onPointerDown, onPointerMove, onPointerUp, onPointerOut }: TerrainChunkMeshProps) {
   const geometry = useMemo(() => {
-    const data = buildTerrainChunkGeometryData(heightsRef.current, sourceResolution, terrainSize, chunk, segments, 8);
+    const data = buildTerrainChunkGeometryData(heightsRef.current, sourceResolution, terrainSize, chunk, segments, 8, neighborSegments);
     const next = new THREE.BufferGeometry();
     next.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
     next.setIndex(Array.from(data.indices));
     next.computeVertexNormals();
     next.computeBoundingSphere();
     return next;
-  }, [heightsRef, sourceResolution, terrainSize, chunk, segments, rebuildToken, terrainRevision]);
+  }, [heightsRef, sourceResolution, terrainSize, chunk, segments, neighborSegments, rebuildToken, terrainRevision]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
 
@@ -519,6 +522,11 @@ export function TerrainSurface({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const neighborSegmentsByChunk = useMemo(() => {
+    const segmentsById = Object.fromEntries(chunks.map((chunk, index) => [chunk.id, chunkSegments[index] ?? 8]));
+    return Object.fromEntries(chunks.map((chunk) => [chunk.id, getTerrainChunkNeighborSegments(chunks, segmentsById, chunk)])) as Record<string, TerrainChunkNeighborSegments>;
+  }, [chunks, chunkSegments]);
 
   useFrame(({ camera: activeCamera }, delta) => {
     material.uniforms.uTime.value += Math.min(delta, 0.05);
@@ -737,6 +745,7 @@ export function TerrainSurface({
           key={chunk.id}
           chunk={chunk}
           segments={chunkSegments[index] ?? 8}
+          neighborSegments={neighborSegmentsByChunk[chunk.id] ?? {}}
           rebuildToken={chunkDirtyVersions[chunk.id] ?? 0}
           terrainRevision={terrainRevision}
           heightsRef={heightsRef}
