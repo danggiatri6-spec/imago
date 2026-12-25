@@ -276,7 +276,7 @@ func corsMiddlewareWithAPIOrigin(allowedOrigin, publicAPIURL string, next http.H
 		}
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token, X-InRealm-SL-Avatar-UUID, X-InRealm-SL-Username, X-InRealm-SL-Timestamp, X-InRealm-SL-Nonce, X-InRealm-SL-Signature")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Imago-Bootstrap-Token, X-Imago-Room-Token, X-InRealm-SL-Avatar-UUID, X-InRealm-SL-Username, X-InRealm-SL-Timestamp, X-InRealm-SL-Nonce, X-InRealm-SL-Signature")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
