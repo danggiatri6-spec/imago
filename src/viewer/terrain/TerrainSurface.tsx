@@ -6,6 +6,8 @@ import {
   applyTerraformBrush,
   type LandParcel,
   sampleTerrainHeight,
+  resampleTerrainHeightfield,
+  getTerrainRenderResolution,
   TERRAIN_RESOLUTION,
   TERRAIN_SIZE,
   type TerraformTool,
@@ -237,11 +239,12 @@ function ParcelBorders({
   const lines = useMemo(() => {
     void revision;
     const heights = heightsRef.current;
+    const sourceResolution = Math.round(Math.sqrt(heights.length));
     return parcels.map((parcel) => {
       const pts: THREE.Vector3[] = [];
       const steps = 18;
       const sampleY = (x: number, z: number) =>
-        Math.max(sampleTerrainHeight(heights, TERRAIN_RESOLUTION, terrainSize, x, z), -0.15) + 0.14;
+        Math.max(sampleTerrainHeight(heights, sourceResolution, terrainSize, x, z), -0.15) + 0.14;
 
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
@@ -341,6 +344,8 @@ export function TerrainSurface({
   const [landSelectionRect, setLandSelectionRect] = useState<{ minX: number; maxX: number; minZ: number; maxZ: number } | null>(null);
   const landSelectionStartRef = useRef<{ x: number; z: number } | null>(null);
   const [localRev, setLocalRev] = useState(0);
+  const sourceResolution = Math.round(Math.sqrt(heightsRef.current.length));
+  const renderResolution = getTerrainRenderResolution(sourceResolution);
 
   const cancelLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -416,12 +421,12 @@ export function TerrainSurface({
     const geom = new THREE.PlaneGeometry(
       terrainSize,
       terrainSize,
-      TERRAIN_RESOLUTION - 1,
-      TERRAIN_RESOLUTION - 1,
+      renderResolution - 1,
+      renderResolution - 1,
     );
     geom.rotateX(-Math.PI / 2);
     return geom;
-  }, [terrainSize]);
+  }, [terrainSize, renderResolution]);
 
   useEffect(() => {
     return () => {
@@ -518,9 +523,12 @@ export function TerrainSurface({
 
   const syncGeometryFromHeights = () => {
     const heights = heightsRef.current;
+    const renderHeights = sourceResolution === renderResolution
+      ? heights
+      : resampleTerrainHeightfield(heights, sourceResolution, renderResolution);
     const posAttr = geometry.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < heights.length; i++) {
-      posAttr.setY(i, heights[i]);
+    for (let i = 0; i < renderHeights.length; i++) {
+      posAttr.setY(i, renderHeights[i]);
     }
     posAttr.needsUpdate = true;
     geometry.computeVertexNormals();
@@ -551,7 +559,7 @@ export function TerrainSurface({
     const changed = applyTerraformBrush(
       heightsRef.current,
       baseHeightsRef.current,
-      TERRAIN_RESOLUTION,
+      sourceResolution,
       terrainSize,
       point.x,
       point.z,
@@ -709,7 +717,7 @@ export function TerrainSurface({
         <mesh
           position={[
             (landSelectionRect.minX + landSelectionRect.maxX) * 0.5,
-            sampleTerrainHeight(heightsRef.current, TERRAIN_RESOLUTION, terrainSize, (landSelectionRect.minX + landSelectionRect.maxX) * 0.5, (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5) + 0.18,
+            sampleTerrainHeight(heightsRef.current, sourceResolution, terrainSize, (landSelectionRect.minX + landSelectionRect.maxX) * 0.5, (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5) + 0.18,
             (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5,
           ]}
           rotation={[-Math.PI / 2, 0, 0]}
