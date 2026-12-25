@@ -102,6 +102,10 @@ export function TerrainStudioModal({
   const [oceanPreview, setOceanPreview] = useState(initialOceanEnabled);
   const [seaLevel, setSeaLevel] = useState(0);
   const [slopeThresholdDeg, setSlopeThresholdDeg] = useState(35);
+  const [useSlNativeSky, setUseSlNativeSky] = useState(false);
+  const [weather, setWeather] = useState<"clear" | "sunset" | "night" | "cloudy" | "light-rain" | "heavy-rain" | "snow">("clear");
+  const [timeOfDay, setTimeOfDay] = useState(12);
+  const [fogDensity, setFogDensity] = useState(0.01);
 
   const [toolMode, setToolMode] = useState<StudioToolCategory>("brush");
   const [brushTool, setBrushTool] = useState<"raise" | "lower" | "flatten" | "smooth" | "roughen" | "revert">("raise");
@@ -702,7 +706,7 @@ export function TerrainStudioModal({
         })),
       });
       const scene = createSceneManifestV2(terrain, [minHeight, Math.max(minHeight + 0.001, maxHeight)], {
-        skySource: "custom", weather: "clear", timeOfDay: 12, fogDensity: 0.01,
+        skySource: useSlNativeSky ? "sl-native" : "custom", weather, timeOfDay, fogDensity,
       });
       const archive = await createScenePackV2Archive(terrain, scene, waterJson);
       const url = URL.createObjectURL(archive);
@@ -1361,6 +1365,28 @@ export function TerrainStudioModal({
           </div>
 
           <hr style={{ borderColor: "rgba(148,163,184,0.16)", width: "100%" }} />
+
+          <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <strong style={{ fontSize: 13 }}>天空与天气（Scene Pack v2）</strong>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11 }}>
+              <input type="checkbox" checked={useSlNativeSky} onChange={(e) => setUseSlNativeSky(e.target.checked)} />
+              同步 SL 原生天空 / 天气
+            </label>
+            <label style={{ fontSize: 11 }}>天气预设
+              <select className="filter" value={weather} onChange={(e) => setWeather(e.target.value as typeof weather)} style={{ width: "100%", marginTop: 4 }}>
+                <option value="clear">晴空</option><option value="sunset">暖黄昏</option>
+                <option value="night">星空夜</option><option value="cloudy">阴天</option>
+                <option value="light-rain">小雨</option><option value="heavy-rain">大雨</option>
+                <option value="snow">下雪</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 11 }}>时段：{timeOfDay.toFixed(1)}:00
+              <input type="range" min={0} max={24} step={0.5} value={timeOfDay} onChange={(e) => setTimeOfDay(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+            <label style={{ fontSize: 11 }}>雾密度：{fogDensity.toFixed(3)}
+              <input type="range" min={0} max={0.08} step={0.001} value={fogDensity} onChange={(e) => setFogDensity(Number(e.target.value))} style={{ width: "100%" }} />
+            </label>
+          </section>
 
           <TerrainPbrLayerPanel simId={simId} />
 
