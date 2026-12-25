@@ -77,7 +77,7 @@ export function getTerrainChunkSegments(
   if (!Number.isInteger(sourceResolution) || sourceResolution < 2 || terrainSize <= 0) {
     throw new Error("Invalid terrain source dimensions");
   }
-  const distanceTarget = distanceMeters < 96 ? 128 : distanceMeters < 256 ? 64 : distanceMeters < 512 ? 32 : distanceMeters < 768 ? 16 : 8;
+  const distanceTarget = distanceMeters < 24 ? 512 : distanceMeters < 48 ? 256 : distanceMeters < 96 ? 128 : distanceMeters < 256 ? 64 : distanceMeters < 512 ? 32 : distanceMeters < 768 ? 16 : 8;
   const sourceDensity = Math.max(
     1,
     Math.ceil(((sourceResolution - 1) * chunk.width) / terrainSize),
@@ -103,7 +103,7 @@ export function getTerrainChunkSegmentsWithHysteresis(
   }
   const nextSegments = getTerrainChunkSegments(distanceMeters, sourceResolution, terrainSize, chunk);
   if (nextSegments === currentSegments) return currentSegments;
-  const transitionDistance: Record<number, number> = { 128: 96, 64: 256, 32: 512, 16: 768 };
+  const transitionDistance: Record<number, number> = { 512: 24, 256: 48, 128: 96, 64: 256, 32: 512, 16: 768 };
   if (nextSegments > currentSegments) {
     const boundary = transitionDistance[nextSegments];
     if (boundary !== undefined && distanceMeters >= boundary * (1 - hysteresisRatio)) return currentSegments;
