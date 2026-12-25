@@ -564,7 +564,6 @@ export function TerrainStudioModal({
         const tangent = curve.getTangentAt(t).setY(0).normalize();
         const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize().multiplyScalar(halfWidth);
         const left = point.clone().add(side), right = point.clone().sub(side);
-        const base = i * 6;
         positions.set([left.x, left.y, left.z, right.x, right.y, right.z], i * 6);
         uvs.set([0, t * 8, 1, t * 8], i * 4);
         if (i < segments) {
