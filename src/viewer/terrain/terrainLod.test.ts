@@ -48,6 +48,7 @@ describe("chunked terrain LOD", () => {
     expect(getTerrainChunkSegmentsWithHysteresis(220, 32, 2048, 96, chunk)).toBe(64);
     expect(getTerrainChunkSegmentsWithHysteresis(270, 64, 2048, 96, chunk)).toBe(64);
     expect(getTerrainChunkSegmentsWithHysteresis(300, 64, 2048, 96, chunk)).toBe(32);
+    expect(getTerrainChunkSegmentsWithHysteresis(10, 512, 97, 512, createTerrainChunks(512, 32)[0])).toBe(4);
     expect(() => getTerrainChunkSegmentsWithHysteresis(100, 64, 2048, 96, chunk, 0.5)).toThrow();
   });
   it("samples the source heightfield at exact chunk boundaries and adds edge skirts", () => {
