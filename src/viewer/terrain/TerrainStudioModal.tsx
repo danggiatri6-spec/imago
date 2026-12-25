@@ -1022,6 +1022,9 @@ export function TerrainStudioModal({
       root.updateMatrixWorld(true);
       const candidates = classifyMeshScene(root);
       const terrainCandidates = candidates.filter((candidate) => candidate.role === "terrain" && candidate.action === "bake-terrain");
+      if (terrainCandidates.length === 0 && candidates.length > 1) {
+        throw new Error("模型包含多个网格，但未识别到明确的 Terrain/Ground 网格。为避免把树木、建筑误烘焙进高度图，请先在建模软件中命名地形网格后重新导入；原始 GLB 不会被修改。");
+      }
       const bakeRoot = terrainCandidates.length > 0 ? createMeshSelectionRoot(terrainCandidates) : root;
       const baked = await bakeObjectToTerrain(bakeRoot, v2Resolution);
       if (file.name.toLowerCase().endsWith(".glb")) setSourceSceneAsset(file);
