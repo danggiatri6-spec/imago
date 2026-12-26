@@ -287,6 +287,8 @@ export function applyTerrainHeightfieldPatch(
   patchCenter: { x: number; z: number },
   /** Optional authored rectangle inside the square patch; padding must not overwrite base terrain. */
   patchFootprint?: { minX: number; maxX: number; minZ: number; maxZ: number },
+  /** World-space center of the destination heightfield; defaults to the origin for legacy callers. */
+  baseCenter: { x: number; z: number } = { x: 0, z: 0 },
 ): Float32Array {
   const footprintValid = patchFootprint === undefined ||
     ([patchFootprint.minX, patchFootprint.maxX, patchFootprint.minZ, patchFootprint.maxZ].every(Number.isFinite) &&
@@ -301,6 +303,7 @@ export function applyTerrainHeightfieldPatch(
       !Number.isFinite(baseSizeMeters) || baseSizeMeters <= 0 ||
       !Number.isFinite(patchSizeMeters) || patchSizeMeters <= 0 ||
       !Number.isFinite(patchCenter.x) || !Number.isFinite(patchCenter.z) ||
+      !Number.isFinite(baseCenter.x) || !Number.isFinite(baseCenter.z) ||
       !footprintValid) {
     throw new Error("Invalid terrain patch dimensions or frame");
   }
@@ -308,14 +311,14 @@ export function applyTerrainHeightfieldPatch(
   const halfBase = baseSizeMeters * 0.5;
   const halfPatch = patchSizeMeters * 0.5;
   for (let z = 0; z < baseResolution; z++) {
-    const worldZ = (z / (baseResolution - 1)) * baseSizeMeters - halfBase;
+    const worldZ = baseCenter.z + (z / (baseResolution - 1)) * baseSizeMeters - halfBase;
     if (patchFootprint && (worldZ < patchFootprint.minZ || worldZ > patchFootprint.maxZ)) continue;
     const v = (worldZ - patchCenter.z + halfPatch) / patchSizeMeters;
     if (v < -1e-6 || v > 1 + 1e-6) continue;
     const pz = Math.min(1, Math.max(0, v)) * (patchResolution - 1);
     const z0 = Math.floor(pz), z1 = Math.min(patchResolution - 1, z0 + 1), tz = pz - z0;
     for (let x = 0; x < baseResolution; x++) {
-      const worldX = (x / (baseResolution - 1)) * baseSizeMeters - halfBase;
+      const worldX = baseCenter.x + (x / (baseResolution - 1)) * baseSizeMeters - halfBase;
       if (patchFootprint && (worldX < patchFootprint.minX || worldX > patchFootprint.maxX)) continue;
       const u = (worldX - patchCenter.x + halfPatch) / patchSizeMeters;
       if (u < -1e-6 || u > 1 + 1e-6) continue;
