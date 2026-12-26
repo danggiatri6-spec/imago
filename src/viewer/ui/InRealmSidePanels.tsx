@@ -172,17 +172,19 @@ export function InRealmSidePanels({
           <button
             type="button"
             className="ir-menu-action"
-            onClick={() => {
-              if (!isSignedIn) {
-                onDispatchMenuAction("world.teleportHome");
-                return;
-              }
-              onDispatchMenuAction("world.map");
-            }}
+            onClick={() => onDispatchMenuAction("world.map")}
           >
             {t("World Map")}
           </button>
-          <button type="button" className="ir-menu-action" onClick={() => onDispatchMenuAction("world.landmark")}>
+          <button
+            type="button"
+            className={isSignedIn ? "ir-menu-action" : "ir-menu-action disabled"}
+            disabled={!isSignedIn}
+            aria-disabled={!isSignedIn}
+            style={!isSignedIn ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
+            title={!isSignedIn ? t("探索者模式无法收藏地标，请先登录") : undefined}
+            onClick={() => onDispatchMenuAction("world.landmark")}
+          >
             {t("Save Landmark")}
           </button>
         </div>

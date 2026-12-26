@@ -60,6 +60,13 @@ type Handler struct {
 	MaxActiveSessionsPerSpace int
 	// RateLimitPerMinute caps preview session creations per source per minute.
 	RateLimitPerMinute int
+	// TrustCloudflareClientIP allows CF-Connecting-IP for requests known to arrive
+	// through Render's public Cloudflare ingress. Do not enable when untrusted
+	// private-network callers can reach this handler.
+	TrustCloudflareClientIP bool
+	// TrustedProxyCIDRs lists reverse-proxy peer ranges allowed to supply X-Forwarded-For.
+	// Forwarded client IPs are ignored unless the direct TCP peer matches one of these ranges.
+	TrustedProxyCIDRs []*net.IPNet
 }
 
 type previewBucket struct {
@@ -72,19 +79,78 @@ var (
 	previewRateBuckets = map[string]*previewBucket{}
 )
 
+
+func sourceIP(r *http.Request, trusted []*net.IPNet, trustCloudflare bool) string {
+	remoteHost, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err != nil || remoteHost == "" {
+		remoteHost = strings.TrimSpace(r.RemoteAddr)
+	}
+	remoteIP := net.ParseIP(remoteHost)
+	if remoteIP == nil {
+		return remoteHost
+	}
+	// Render's public ingress is Cloudflare-backed. Trust this single-address
+	// header only behind an explicit deployment opt-in; private-network traffic
+	// bypasses Cloudflare and must not be allowed to assert it.
+	if trustCloudflare {
+		values := r.Header.Values("CF-Connecting-IP")
+		if len(values) == 1 {
+			if forwarded := net.ParseIP(strings.TrimSpace(values[0])); forwarded != nil {
+				return forwarded.String()
+			}
+		}
+	}
+	isTrusted := func(ip net.IP) bool {
+		for _, cidr := range trusted {
+			if cidr != nil && cidr.Contains(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	// Never trust client-supplied forwarding headers unless the direct peer is
+	// an explicitly configured reverse proxy.
+	if !isTrusted(remoteIP) {
+		return remoteIP.String()
+	}
+	// Multiple X-Forwarded-For header fields form one ordered list. Do not
+	// inspect only Header.Get(), which can hide additional values.
+	values := r.Header.Values("X-Forwarded-For")
+	if len(values) == 0 {
+		return remoteIP.String()
+	}
+	chain := make([]string, 0, len(values))
+	for _, value := range values {
+		chain = append(chain, strings.Split(value, ",")...)
+	}
+	ips := make([]net.IP, 0, len(chain))
+	for _, item := range chain {
+		ip := net.ParseIP(strings.TrimSpace(item))
+		if ip == nil {
+			return remoteIP.String()
+		}
+		ips = append(ips, ip)
+	}
+	// X-Forwarded-For is ordered client -> proxy. Walk from the trusted
+	// ingress backwards and select the first untrusted address.
+	for i := len(ips) - 1; i >= 0; i-- {
+		if !isTrusted(ips[i]) {
+			return ips[i].String()
+		}
+	}
+	return ips[0].String()
+}
+
 // allowPreviewRequest enforces a per-source and a global per-minute budget.
-// The source key is a one-way hash of the TCP peer address; proxy headers are
-// deliberately ignored because they are attacker controlled.
+// Forwarded client addresses are accepted only from the explicitly enabled
+// Cloudflare ingress header or a configured trusted-proxy CIDR.
 func (h *Handler) allowPreviewRequest(r *http.Request) bool {
 	perSource := h.RateLimitPerMinute
 	if perSource <= 0 {
 		perSource = defaultRatePerMinute
 	}
 	global := perSource * 10
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil || host == "" {
-		host = r.RemoteAddr
-	}
+	host := sourceIP(r, h.TrustedProxyCIDRs, h.TrustCloudflareClientIP)
 	sum := sha256.Sum256([]byte(host))
 	sourceKey := "ip:" + hex.EncodeToString(sum[:8])
 

@@ -21,6 +21,8 @@ export interface TerrainV2Options {
 export interface TerrainV2Data {
   resolution: number;
   sizeMeters: number;
+  /** World-space X/Z center of this terrain patch; omitted means legacy origin (0,0). */
+  centerMeters?: TerrainPoint;
   seed: number;
   preset: TerrainV2Preset;
   heights: Float32Array;
@@ -190,6 +192,8 @@ export function carveLakeBasin(
     throw new Error("湖泊岸线必须包含 3 到 256 个有效点");
   }
   const half = terrain.sizeMeters / 2;
+  const centerX = terrain.centerMeters?.x ?? 0;
+  const centerZ = terrain.centerMeters?.z ?? 0;
   const bankMeters = Math.max(0.5, options.bankMeters ?? radius * 0.22);
   const insidePolygon = (px: number, pz: number): boolean => {
     let inside = false;
@@ -210,8 +214,8 @@ export function carveLakeBasin(
     return nearest;
   };
   for (let z = 0; z < terrain.resolution; z++) for (let x = 0; x < terrain.resolution; x++) {
-    const wx = (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
-    const wz = (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wx = centerX + (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wz = centerZ + (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
     let falloff: number;
     if (boundary.length >= 3) {
       if (!insidePolygon(wx, wz)) continue;
@@ -240,6 +244,8 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
   if (options.points.length < 3 || options.points.length > 8) throw new Error("溪流路径必须包含 3 到 8 个点");
   if (!Number.isFinite(options.widthMeters) || options.widthMeters <= 0) throw new Error("溪流宽度必须大于 0");
   const half = terrain.sizeMeters / 2;
+  const centerX = terrain.centerMeters?.x ?? 0;
+  const centerZ = terrain.centerMeters?.z ?? 0;
   const halfWidth = Math.max(0.5, options.widthMeters) / 2;
   const heightRange = Math.max(1, terrain.heightRangeMeters ?? terrain.sizeMeters);
   const depth = Math.max(0, options.depthMeters ?? 1.2) / heightRange;
@@ -253,8 +259,8 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
   if (totalLength < 0.01) throw new Error("溪流路径长度不足");
   const start = options.points[0]!, end = options.points[options.points.length - 1]!;
   const sampleNorm = (point: TerrainPoint): number => {
-    const gx = clamp(Math.round(((point.x + half) / terrain.sizeMeters) * (terrain.resolution - 1)), 0, terrain.resolution - 1);
-    const gz = clamp(Math.round(((point.z + half) / terrain.sizeMeters) * (terrain.resolution - 1)), 0, terrain.resolution - 1);
+    const gx = clamp(Math.round(((point.x - centerX + half) / terrain.sizeMeters) * (terrain.resolution - 1)), 0, terrain.resolution - 1);
+    const gz = clamp(Math.round(((point.z - centerZ + half) / terrain.sizeMeters) * (terrain.resolution - 1)), 0, terrain.resolution - 1);
     return terrain.heights[gz * terrain.resolution + gx] ?? 0;
   };
   const startHeight = sampleNorm(start), endHeight = sampleNorm(end);
@@ -274,8 +280,8 @@ export function carveStreamChannel(terrain: TerrainV2Data, options: StreamCarveO
     return { distance: nearest, progress: forward ? progress : 1 - progress };
   };
   for (let z = 0; z < terrain.resolution; z++) for (let x = 0; x < terrain.resolution; x++) {
-    const wx = (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
-    const wz = (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wx = centerX + (x / (terrain.resolution - 1)) * terrain.sizeMeters - half;
+    const wz = centerZ + (z / (terrain.resolution - 1)) * terrain.sizeMeters - half;
     const hit = nearestPathProgress(wx, wz);
     if (hit.distance > bank) continue;
     const i = z * terrain.resolution + x;

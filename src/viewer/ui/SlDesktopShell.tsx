@@ -389,9 +389,9 @@ export function SlDesktopShell({
   const rigInfo = AVATAR_RIG_CAPABILITIES[activeRig];
   const fpsColor = fps >= 45 ? "#9ecbff" : fps >= 25 ? "#e2e8f0" : "#fca5a5";
   const topStackOffset =
-    26 +
-    (barPrefs.showNavBar ? 28 : 0) +
-    (isApprovedCreator(role) && creatorModeActive ? 30 : 0);
+    30 +
+    (barPrefs.showNavBar ? 40 : 0) +
+    (isApprovedCreator(role) && creatorModeActive ? 34 : 0);
 
   const [pcLayoutMode, setPcLayoutMode] = useState<"minimal" | "classic">(() => {
     try {
@@ -689,9 +689,12 @@ export function SlDesktopShell({
               </select>
               <button
                 type="button"
-                className="fs-nav-icon-btn"
+                className={isSignedIn ? "fs-nav-icon-btn" : "fs-nav-icon-btn disabled"}
+                disabled={!isSignedIn}
+                aria-disabled={!isSignedIn}
+                style={!isSignedIn ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
                 onClick={() => onDispatchMenuAction("world.landmark")}
-                title={t("Landmark This Place")}
+                title={isSignedIn ? t("Landmark This Place") : t("探索者模式无法收藏地标，请先登录")}
               >
                 ★
               </button>
@@ -899,6 +902,7 @@ export function SlDesktopShell({
       </div>
 
       {/* ================= SL LEFT SIDETOOLBAR (pressed button = blue accent) ================= */}
+      {!useMinimalLayout && (
       <nav className="sl-side-floater-bar" aria-label={t("InRealm Side Floater Bar")}>
         {getVisibleSideFloaterItems(isSignedIn).map((item) => {
           const active = activeSideFloater === item.id;
@@ -920,6 +924,7 @@ export function SlDesktopShell({
           );
         })}
       </nav>
+      )}
 
       {(activeSideFloater === "people" || activeSideFloater === "conversations") && (
         <SlSideFloaterPanels

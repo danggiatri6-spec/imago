@@ -23,6 +23,7 @@ export interface RemotePeersLayerProps {
   avatarPosRef: MutableRefObject<THREE.Vector3>;
   sampleGroundHeight: (x: number, z: number) => number;
   onPeerCountChange?: (count: number) => void;
+  onPeersUpdate?: (peers: Array<{ userId: string; x: number; z: number }>) => void;
   onPeerSelect?: (peer: RemotePeerState) => void;
 }
 
@@ -41,6 +42,7 @@ export function RemotePeersLayer({
   chatroomPolicy,
   avatarPosRef,
   onPeerCountChange,
+  onPeersUpdate,
   onPeerSelect,
 }: RemotePeersLayerProps) {
   const clientRef = useRef<RoomSyncClient | null>(null);
@@ -51,6 +53,7 @@ export function RemotePeersLayer({
   const previousBroadcastPositionRef = useRef<[number, number, number] | null>(null);
   const previousBroadcastYawRef = useRef(0);
   const lastCountRef = useRef(0);
+  const lastPeersKeyRef = useRef("");
   const [peerNames, setPeerNames] = useState<string[]>([]);
   const lastNamesKeyRef = useRef("");
 
@@ -61,6 +64,10 @@ export function RemotePeersLayer({
       clientRef.current = null;
       onPeerCountChange?.(0);
       lastCountRef.current = 0;
+      if (lastPeersKeyRef.current !== "") {
+        lastPeersKeyRef.current = "";
+        onPeersUpdate?.([]);
+      }
       return;
     }
     const selfId = getRoomGuestId();
@@ -119,6 +126,15 @@ export function RemotePeersLayer({
     if (combined.length !== lastCountRef.current) {
       lastCountRef.current = combined.length;
       onPeerCountChange?.(combined.length);
+    }
+    if (onPeersUpdate) {
+      const nextPeersKey = combined
+        .map((p) => `${p.userId}:${Math.round(p.position[0] * 2)}:${Math.round(p.position[2] * 2)}`)
+        .join("|");
+      if (nextPeersKey !== lastPeersKeyRef.current) {
+        lastPeersKeyRef.current = nextPeersKey;
+        onPeersUpdate(combined.map((p) => ({ userId: p.userId, x: p.position[0], z: p.position[2] })));
+      }
     }
     const nextNames = combined.map((p) => p.displayName);
     const nextKey = nextNames.join("|");

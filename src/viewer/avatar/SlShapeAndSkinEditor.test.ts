@@ -10,31 +10,19 @@ import {
 } from "./SlShapeAndSkinEditor";
 
 describe("Firestorm Edit Shape & Edit Skin parity", () => {
-  it("matches Firestorm's 9 Edit Shape accordion sections and gender-specific sliders", () => {
+  it("keeps the 4 bone-driven Edit Shape sections and gender-specific sliders", () => {
     expect(SHAPE_TABS.map((t) => t.id)).toEqual([
       "body",
       "head",
-      "eyes",
-      "ears",
-      "nose",
-      "mouth",
-      "chin",
       "torso",
       "legs",
     ]);
 
-    expect(getVisibleShapeSliders("eyes", "female").map((s) => s.key)).toContain("puffyEyelids");
-    expect(getVisibleShapeSliders("eyes", "female").map((s) => s.key)).toContain("eyePop");
-    expect(getVisibleShapeSliders("chin", "female").map((s) => s.key)).toEqual([
-      "chinAngle",
-      "jawShape",
-      "chinDepth",
-      "jawAngle",
-      "jawJut",
-      "jowls",
-      "chinCleft",
-      "upperChinCleft",
-      "chinNeck",
+    expect(getVisibleShapeSliders("head", "female").map((s) => s.key)).toEqual([
+      "headSize",
+      "headStretch",
+      "headShape",
+      "headLength",
     ]);
 
     const femaleTorso = getVisibleShapeSliders("torso", "female").map((s) => s.key);

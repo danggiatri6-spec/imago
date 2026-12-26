@@ -2013,6 +2013,9 @@ export function CameraCapturePanel({
                       onChangeBroadcastConfig({ ...broadcastConfig, relayApiBase: e.target.value })
                     }
                   />
+                  <p className="muted" style={{ fontSize: 10, margin: 0, color: "#fbbf24" }}>
+                    {t("提示：浏览器无法直推 RTMP，需自建并运行本地转推服务；普通用户推荐使用「OBS 协同」。")}
+                  </p>
                   <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, cursor: "pointer" }}>
                     <input
                       type="checkbox"

@@ -14,6 +14,7 @@ export interface Vec2XZ {
 export interface RiverSplinePoint {
   x: number;
   z: number;
+  y?: number;
   widthMeters: number;
   flowSpeedMps: number;
 }

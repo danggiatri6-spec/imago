@@ -244,7 +244,7 @@ export default function App() {
   const t = useCallback((value: string) => translate(language, value), [language]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
-  const [spaces, setSpaces] = useState<WorldSummary[]>(apiEnabled ? [] : DEMO_WORLDS);
+  const [spaces, setSpaces] = useState<WorldSummary[]>(apiEnabled ? readCachedWorlds() : DEMO_WORLDS);
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => {
     purgeExpiredTrialScenes();
     return loadCustomSims();
@@ -298,7 +298,7 @@ export default function App() {
     apiEnabled ? "loading" : "demo",
   );
   const [apiErrorMessage, setApiErrorMessage] = useState<string | null>(null);
-  const [usingCachedWorlds, setUsingCachedWorlds] = useState(false);
+  const [usingCachedWorlds, setUsingCachedWorlds] = useState(() => apiEnabled && readCachedWorlds().length > 0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [thumbLoadedIds, setThumbLoadedIds] = useState<Record<string, boolean>>({});
 
@@ -373,8 +373,12 @@ export default function App() {
     // "Connecting…" state for a long time during transient gateway hiccups.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
+        // The free Render API may be asleep. Keep the first attempt short, then
+        // allow the wake-up request enough time to survive a cold start while
+        // cached worlds remain visible in the directory.
+        const worldTimeoutMs = attempt === 0 ? 6000 : 60_000;
         const [worldsResult, creatorsResult] = await Promise.all([
-          fetchPublicWorlds({ limit: 12 }, { signal, timeoutMs: 6000 }),
+          fetchPublicWorlds({ limit: 12 }, { signal, timeoutMs: worldTimeoutMs }),
           fetchPublicCreators({ signal, timeoutMs: 6000 }).catch(() => DEMO_CREATORS),
         ]);
         setSpaces(worldsResult.data);
@@ -958,7 +962,9 @@ export default function App() {
             {apiState === "connected"
               ? t("Live world catalogue")
               : apiState === "loading"
-                ? t("Connecting to WORLD API…")
+                ? usingCachedWorlds
+                  ? t("Refreshing cached worlds…")
+                  : t("Connecting to WORLD API…")
                 : apiState === "error"
                   ? allSpaces.length > 0
                     ? t("离线缓存")
@@ -1018,6 +1024,11 @@ export default function App() {
               {allSpaces.length > 0
                 ? t("Showing cached worlds; live directory status is temporarily unavailable.")
                 : apiErrorMessage ?? t("Could not load live worlds.")}
+              {allSpaces.length > 0 && apiErrorMessage && (
+                <small style={{ display: "block", marginTop: 4, opacity: 0.82 }}>
+                  {apiErrorMessage}
+                </small>
+              )}
             </span>
             <button type="button" className="filter" onClick={() => void loadCatalogue()}>
               {t("Retry")}

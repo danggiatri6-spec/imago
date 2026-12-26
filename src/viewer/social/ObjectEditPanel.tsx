@@ -176,6 +176,7 @@ export function ObjectEditPanel({
   hideWater = false,
   onChangeHideWater,
   onOpenCreatorGlbPanel,
+  onImportLocalMesh,
   onExportEntireSkyboxGlb,
   onRunInventoryScript,
   onStopInventoryScript,
@@ -275,18 +276,12 @@ export function ObjectEditPanel({
   const linkableTarget = item ? allObjects.find((o) => o.instanceId !== item.instanceId) : undefined;
   const perms = item?.perms ?? { modify: true, copy: true, transfer: true, export: false };
   const clickAction = item?.clickAction ?? "touch";
-  const forSale = Boolean(item?.forSale);
-  const salePrice = item?.salePrice ?? 10;
-  const showInSearch = Boolean(item?.showInSearch);
-  const shareGroup = Boolean(item?.shareGroup);
   const anyoneMove = Boolean(item?.anyoneMove);
   const anyoneCopy = Boolean(item?.anyoneCopy);
   const anyoneExport = Boolean(item?.anyoneExport) || hasOpenSimExportPermission(item?.everyonePermMask);
   const selectFaceMode = Boolean(item?.selectFaceMode);
   const stretchBothSides = Boolean(item?.stretchBothSides);
   const stretchTextures = item?.stretchTextures ?? true;
-  const isPhysical = Boolean(item?.isPhysical);
-  const isTemporary = Boolean(item?.isTemporary);
   const baseMatLayers: ObjectMaterialLayers = item?.materialLayers ?? DEFAULT_OBJECT_MATERIAL_LAYERS;
   const selectedFaceLayer = selectFaceMode && item?.selectedFaceIndex !== undefined
     ? item.selectedFaceMaterials?.[item.selectedFaceIndex]
@@ -680,6 +675,18 @@ export function ObjectEditPanel({
 
   return (
     <>
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept=".glb,.gltf,.obj,.fbx,.stl,.ply,.dae,.3ds,.usdz,.3mf,.amf,.wrl,model/gltf-binary,model/gltf+json,model/obj,model/stl"
+        hidden
+        aria-label="导入 3D 模型文件"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) onImportLocalMesh?.(file);
+          event.currentTarget.value = "";
+        }}
+      />
       {/* SL Top-Center Live X / Y / Z Readout Pill (matches SL screenshot!) */}
       {item && (
         <div
@@ -1037,44 +1044,15 @@ export function ObjectEditPanel({
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
               <span>{t("所有人：")}</span>
               <span style={{ color: "#60a5fa" }}>{item?.ownerId ?? "fashiona"}</span>
-              <span>{t("群組：")}</span>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ color: "#cbd5e1" }}>{t("InRealm Creators")}</span>
-                <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <input type="checkbox" checked={shareGroup} disabled={!item} onChange={(e) => onUpdate({ shareGroup: e.target.checked })} />
-                  <span>{t("分享")}</span>
-                </label>
-              </div>
               <span>{t("點按以：")}</span>
               <select value={clickAction} disabled={!item} onChange={(e) => onUpdate({ clickAction: e.target.value as NonNullable<PlacedWorldObject["clickAction"]> })} style={SL_DARK_INPUT_STYLE}>
                 <option value="ignore">忽略</option>
                 <option value="touch">{t("觸碰 (預設)")}</option>
-                <option value="sit">{t("坐下物件")}</option>
-                <option value="buy">{t("購買物件")}</option>
-                <option value="pay">{t("支付物件")}</option>
                 <option value="open">{t("打開內容")}</option>
                 <option value="zoom">縮放至物件</option>
               </select>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", borderTop: "1px solid #3f4754", paddingTop: 6 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={forSale} disabled={!item} onChange={(e) => onUpdate({ forSale: e.target.checked })} />
-                <span>{t("出售中：")}</span>
-              </label>
-              <span>L$</span>
-              <input
-                type="number"
-                style={{ ...SL_INPUT_STYLE, width: 58 }}
-                value={String(salePrice)}
-                disabled={!item || !forSale}
-                onChange={(e) => onUpdate({ salePrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
-              />
-              <label style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
-                <input type="checkbox" checked={showInSearch} disabled={!item} onChange={(e) => onUpdate({ showInSearch: e.target.checked })} />
-                <span>{t("顯示在搜尋中")}</span>
-              </label>
-            </div>
             {onOpenCreatorGlbPanel && (
               <button type="button" style={SL_BTN_STYLE} onClick={() => onOpenCreatorGlbPanel()}>
                 📦 打開完整 3D / SL XML 導入管理器
@@ -1148,14 +1126,6 @@ export function ObjectEditPanel({
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item?.locked)} disabled={!item} onChange={(e) => onUpdate({ locked: e.target.checked })} />
                 <span>{t("已鎖住")}</span>
-              </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={isPhysical} disabled={!item} onChange={(e) => onUpdate({ isPhysical: e.target.checked })} />
-                <span>{t("物理性")}</span>
-              </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <input type="checkbox" checked={isTemporary} disabled={!item} onChange={(e) => onUpdate({ isTemporary: e.target.checked })} />
-                <span>{t("暫時性")}</span>
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <input type="checkbox" checked={Boolean(item && item.walkable === false)} disabled={!item} onChange={(e) => onUpdate({ walkable: !e.target.checked })} />

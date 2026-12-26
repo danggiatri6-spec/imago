@@ -1,4 +1,32 @@
 import type { TerrainV2Data, TerrainPoint } from "./terrainStudioV2";
+import type { MeshSceneAction, MeshSceneRole } from "./meshSceneClassifier";
+import type { TerrainElevationRanges, TerrainTexturePresetId } from "./terrainTextures";
+
+export interface ScenePackSourceTransformV2 {
+  scale: number;
+  centerX: number;
+  centerZ: number;
+}
+
+/** Maps original source-GLB XZ coordinates into the fitted editor workspace. */
+export function sourceToEditorXZ(point: { x: number; z: number }, transform: ScenePackSourceTransformV2): { x: number; z: number } {
+  return { x: (point.x - transform.centerX) * transform.scale, z: (point.z - transform.centerZ) * transform.scale };
+}
+
+/** Reverses sourceToEditorXZ before serializing a pack that retains the original GLB. */
+export function editorToSourceXZ(point: { x: number; z: number }, transform: ScenePackSourceTransformV2): { x: number; z: number } {
+  if (!Number.isFinite(transform.scale) || transform.scale <= 0) throw new Error("场景坐标缩放无效");
+  return { x: point.x / transform.scale + transform.centerX, z: point.z / transform.scale + transform.centerZ };
+}
+
+export function transformSceneLengthToEditor(value: number, transform: ScenePackSourceTransformV2): number {
+  return value * transform.scale;
+}
+
+export function transformSceneLengthToSource(value: number, transform: ScenePackSourceTransformV2): number {
+  if (!Number.isFinite(transform.scale) || transform.scale <= 0) throw new Error("场景坐标缩放无效");
+  return value / transform.scale;
+}
 
 export interface ScenePackOceanV2 {
   enabled: boolean;
@@ -13,18 +41,52 @@ export interface ScenePackLakeV2 {
   id: string; center: TerrainPoint; radiusMeters: number; elevationMeters: number; rippleStrength: number;
   /** Optional freeform shoreline polygon in scene-root local X/Z meters. */
   boundaryPoints?: TerrainPoint[];
+  /** Optional v2 extensions; older packs use radiusMeters for both axes. */
+  radiusX?: number; radiusZ?: number; shallowColor?: string; deepColor?: string; opacity?: number;
 }
+export interface ScenePackStreamPointV2 extends TerrainPoint { y?: number }
 export interface ScenePackStreamV2 {
-  id: string; points: TerrainPoint[]; widthMeters: number; flowSpeed: number; foamIntensity: number;
-  reverseFlow?: boolean;
+  id: string; points: ScenePackStreamPointV2[]; widthMeters: number; flowSpeed: number; foamIntensity: number;
+  shallowColor?: string; foamColor?: string; reverseFlow?: boolean;
 }
 export interface ScenePackWaterfallV2 {
   id: string; name: string; sourceStreamId?: string;
-  topX: number; topY: number; topZ: number;
-  bottomX: number; bottomY: number; bottomZ: number;
-  widthMeters: number; dropHeightMeters: number; slopeDeg: number;
-  flowSpeed: number; mistEnabled: boolean; autoDetected: boolean;
+  topX: number; topY: number; topZ: number; bottomX: number; bottomY: number; bottomZ: number;
+  widthMeters: number; dropHeightMeters: number; slopeDeg: number; flowSpeed: number;
+  mistEnabled: boolean; autoDetected: boolean;
 }
+
+/** Canonical Viewer-side query representation; horizontal X/Y, elevation Z. */
+export interface ScenePackRuntimeWaterBodyV1 {
+  id: string;
+  type: "ocean" | "lake" | "pool" | "stream";
+  priority: number;
+  version: number;
+  surfaceElevationZ: number;
+  boundary:
+    | { kind: "global" }
+    | { kind: "ellipse"; centerX: number; centerY: number; radiusX: number; radiusY: number }
+    | { kind: "river-spline"; points: Array<{
+        x: number; y: number; surfaceElevationZ: number; widthMeters: number; flowSpeedMps: number;
+      }> };
+}
+export interface ScenePackRuntimeWaterfallV1 {
+  id: string;
+  sourceStreamId?: string;
+  top: { x: number; y: number; z: number };
+  bottom: { x: number; y: number; z: number };
+  widthMeters: number;
+  dropHeightMeters: number;
+  flowSpeedMps: number;
+  mistEnabled: boolean;
+}
+export interface ScenePackWaterRuntimeV1 {
+  schemaVersion: 1;
+  coordinateSystem: "inrealm_z_up";
+  bodies: ScenePackRuntimeWaterBodyV1[];
+  waterfalls: ScenePackRuntimeWaterfallV1[];
+}
+
 export interface ScenePackWaterV2 {
   /** Legacy single-ocean fields retained for existing v2 readers. */
   enabled?: boolean;
@@ -34,8 +96,10 @@ export interface ScenePackWaterV2 {
   ocean: ScenePackOceanV2;
   lakes: ScenePackLakeV2[];
   streams: ScenePackStreamV2[];
-  /** Waterfall curtains are optional for older Scene Pack v2 producers. */
+  /** Optional extensions keep older Scene Pack v2 archives readable. */
   waterfalls?: ScenePackWaterfallV2[];
+  waterfallSlopeThresholdDeg?: number;
+  waterfallMinDropMeters?: number;
 }
 export interface ScenePackEnvironmentV2 {
   skySource: "sl-native" | "custom";
@@ -43,18 +107,159 @@ export interface ScenePackEnvironmentV2 {
   timeOfDay: number;
   fogDensity: number;
 }
+export interface ScenePackAssetDescriptor { path: string; contentType: string; }
+export interface ScenePackAssetInput extends ScenePackAssetDescriptor { data: Blob | Uint8Array | string; }
+export interface ScenePackSceneObjectV2 {
+  nodePath: number[];
+  name: string;
+  role: MeshSceneRole;
+  action: MeshSceneAction;
+  triangleCount: number;
+  materialNames: string[];
+  boundsMeters: { x: number; y: number; z: number };
+  /** True only when this GLB mesh was successfully converted into editable water data. */
+  waterExtracted?: boolean;
+}
+
+export interface ScenePackTerrainMaterialLayerV2 {
+  index: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  name: string;
+  preset: TerrainTexturePresetId;
+  tileScale: number;
+  albedo?: string;
+  normal?: string;
+  roughness?: string;
+  ao?: string;
+  metallic?: string;
+}
+
 export interface ScenePackSceneV2 {
   version: 2;
   terrain: {
     sizeMeters: number;
+    /** X/Z center in the original source-GLB world frame; absent in legacy v2 packs (defaults to 0,0). */
+    centerMeters?: { x: number; z: number };
     heightRangeMeters: [number, number];
     heightmap: string;
     splatmap: string;
     resolution: number;
+    heightmapFloat32?: string;
+    materialLayers?: ScenePackTerrainMaterialLayerV2[];
+    elevationRanges?: TerrainElevationRanges;
   };
   water: "water/water.json";
   environment: ScenePackEnvironmentV2;
   assets?: Array<{ path: string; contentType: string }>;
+  sceneObjects?: ScenePackSceneObjectV2[];
+}
+
+export function createScenePackWaterRuntimeV1(input: ScenePackWaterV2): ScenePackWaterRuntimeV1 {
+  if (!Number.isFinite(input.ocean.levelMeters)) {
+    throw new Error("Scene Pack 海平面高度无效");
+  }
+  const bodies: ScenePackRuntimeWaterBodyV1[] = [];
+  if (input.ocean.enabled) {
+    bodies.push({
+      id: "ocean-global",
+      type: "ocean",
+      priority: 0,
+      version: 1,
+      surfaceElevationZ: input.ocean.levelMeters,
+      boundary: { kind: "global" },
+    });
+  }
+  for (const lake of input.lakes) {
+    const radiusX = lake.radiusX ?? lake.radiusMeters;
+    const radiusY = lake.radiusZ ?? lake.radiusMeters;
+    if (!lake.id.trim() || lake.id.length > 96 || ![lake.center.x, lake.center.z, radiusX, radiusY, lake.elevationMeters].every(Number.isFinite) ||
+        radiusX <= 0 || radiusY <= 0) {
+      throw new Error("Scene Pack 湖泊水体数据无效");
+    }
+    bodies.push({
+      id: lake.id,
+      type: "lake",
+      priority: 10,
+      version: 1,
+      surfaceElevationZ: lake.elevationMeters,
+      boundary: {
+        kind: "ellipse",
+        centerX: lake.center.x,
+        centerY: -lake.center.z,
+        radiusX,
+        radiusY,
+      },
+    });
+  }
+  for (const stream of input.streams) {
+    if (!stream.id.trim() || stream.id.length > 96 || stream.points.length < 2 || stream.points.length > 8192 ||
+        !Number.isFinite(stream.widthMeters) || stream.widthMeters <= 0 ||
+        !Number.isFinite(stream.flowSpeed) || stream.flowSpeed < 0) {
+      throw new Error("Scene Pack 溪流水体数据无效");
+    }
+    const sourcePoints = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
+    const points = sourcePoints.map((point) => ({
+      x: point.x,
+      y: -point.z,
+      surfaceElevationZ: point.y ?? input.ocean.levelMeters,
+      widthMeters: stream.widthMeters,
+      flowSpeedMps: stream.flowSpeed,
+    }));
+    if (points.some((point) => ![point.x, point.y, point.surfaceElevationZ].every(Number.isFinite)) ||
+        points.slice(1).every((point, index) =>
+          Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y) <= 1e-6)) {
+      throw new Error("Scene Pack 溪流控制点无效或全部重合");
+    }
+    bodies.push({
+      id: stream.id,
+      type: "stream",
+      priority: 20,
+      version: 1,
+      surfaceElevationZ: points[0]!.surfaceElevationZ,
+      boundary: { kind: "river-spline", points },
+    });
+  }
+  const waterfalls = (input.waterfalls ?? []).map((waterfall) => {
+    const values = [
+      waterfall.topX, waterfall.topY, waterfall.topZ,
+      waterfall.bottomX, waterfall.bottomY, waterfall.bottomZ,
+      waterfall.widthMeters, waterfall.dropHeightMeters, waterfall.flowSpeed,
+    ];
+    const horizontalLength = Math.hypot(
+      waterfall.bottomX - waterfall.topX,
+      waterfall.bottomZ - waterfall.topZ,
+    );
+    if (!waterfall.id.trim() || waterfall.id.length > 96 ||
+        !values.every(Number.isFinite) || waterfall.widthMeters <= 0 ||
+        waterfall.dropHeightMeters <= 0 || waterfall.flowSpeed < 0 ||
+        waterfall.topY <= waterfall.bottomY || horizontalLength > Math.max(0.25, waterfall.widthMeters * 2)) {
+      throw new Error("Scene Pack 瀑布幕布数据无效");
+    }
+    return {
+      id: waterfall.id,
+      ...(waterfall.sourceStreamId ? { sourceStreamId: waterfall.sourceStreamId } : {}),
+      top: { x: waterfall.topX, y: -waterfall.topZ, z: waterfall.topY },
+      bottom: { x: waterfall.bottomX, y: -waterfall.bottomZ, z: waterfall.bottomY },
+      widthMeters: waterfall.widthMeters,
+      dropHeightMeters: waterfall.dropHeightMeters,
+      flowSpeedMps: waterfall.flowSpeed,
+      mistEnabled: waterfall.mistEnabled,
+    };
+  });
+  if (bodies.length + waterfalls.length > 1024) throw new Error("Scene Pack 水体数量超过 1024 个限制");
+  const ids = new Set<string>();
+  for (const body of bodies) {
+    if (!body.id.trim() || ids.has(body.id)) {
+      throw new Error(`Scene Pack 水体 ID 为空或重复：${body.id}`);
+    }
+    ids.add(body.id);
+  }
+  for (const waterfall of waterfalls) {
+    if (!waterfall.id.trim() || ids.has(waterfall.id)) {
+      throw new Error(`Scene Pack 水体 ID 为空或重复：${waterfall.id}`);
+    }
+    ids.add(waterfall.id);
+  }
+  return { schemaVersion: 1, coordinateSystem: "inrealm_z_up", bodies, waterfalls };
 }
 
 export function serializeWaterV2(input: ScenePackWaterV2): string {
@@ -65,15 +270,59 @@ export function serializeWaterV2(input: ScenePackWaterV2): string {
     shallowColor: ocean.shallowColor,
     deepColor: ocean.deepColor,
   };
-  return JSON.stringify({ ...legacy, ocean, lakes: input.lakes, streams: input.streams, waterfalls: input.waterfalls ?? [] }, null, 2);
+  const runtime = createScenePackWaterRuntimeV1(input);
+  return JSON.stringify({
+    ...legacy, ocean, lakes: input.lakes, streams: input.streams, runtime,
+    ...(input.waterfalls ? { waterfalls: input.waterfalls } : {}),
+    ...(input.waterfallSlopeThresholdDeg !== undefined ? { waterfallSlopeThresholdDeg: input.waterfallSlopeThresholdDeg } : {}),
+    ...(input.waterfallMinDropMeters !== undefined ? { waterfallMinDropMeters: input.waterfallMinDropMeters } : {}),
+  }, null, 2);
 }
 export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (input.version !== 2) throw new Error("仅支持 Scene Pack v2");
-  if (input.terrain.resolution !== 256 && input.terrain.resolution !== 512) {
+  if (!Number.isInteger(input.terrain.resolution) || input.terrain.resolution < 256 || input.terrain.resolution > 2048) {
     throw new Error("地形分辨率必须为 256 或 512");
   }
-  if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0]) {
+  if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0] ||
+      (input.terrain.centerMeters !== undefined &&
+        (!Number.isFinite(input.terrain.centerMeters.x) || !Number.isFinite(input.terrain.centerMeters.z)))) {
     throw new Error("地形尺寸或高度范围无效");
+  }
+  if (input.terrain.elevationRanges !== undefined) {
+    const ranges = input.terrain.elevationRanges;
+    const boundaries = [
+      ranges.level1To2, ranges.level2To3, ranges.level3To4, ranges.level4To5,
+      ranges.level5To6, ranges.level6To7, ranges.level7To8,
+    ];
+    if (boundaries.some((value) => !Number.isFinite(value)) ||
+        boundaries.some((value, index) => index > 0 && value <= boundaries[index - 1]) ||
+        !Number.isFinite(ranges.blendWidth) || ranges.blendWidth < 0.01 || ranges.blendWidth > 3) {
+      throw new Error("Scene Pack 地形高度层阈值无效");
+    }
+  }
+  if (input.terrain.materialLayers !== undefined) {
+    if (input.terrain.materialLayers.length !== 4 && input.terrain.materialLayers.length !== 8) throw new Error("Scene Pack 地形材质层数量必须为 4（旧版）或 8（当前版）");
+    const indices = new Set<number>();
+    const allowedPresets: TerrainTexturePresetId[] = ["sand", "grass", "rock", "snow", "moss", "sakura", "basalt", "cobble"];
+    for (const layer of input.terrain.materialLayers) {
+      if (!Number.isInteger(layer.index) || layer.index < 0 || layer.index > 7 || (input.terrain.materialLayers.length === 4 && layer.index > 3) || indices.has(layer.index) ||
+          !layer.name.trim() || !allowedPresets.includes(layer.preset) ||
+          !Number.isFinite(layer.tileScale) || layer.tileScale <= 0) {
+        throw new Error("Scene Pack 地形材质层参数无效");
+      }
+      indices.add(layer.index);
+    }
+  }
+  if (input.terrain.materialLayers !== undefined) {
+    const assetPaths = new Set((input.assets ?? []).map((asset) => asset.path));
+    for (const layer of input.terrain.materialLayers) {
+      for (const key of ["albedo", "normal", "roughness", "ao", "metallic"] as const) {
+        const path = layer[key];
+        if (path !== undefined && (!path.startsWith("assets/") || !assetPaths.has(path))) {
+          throw new Error("Scene Pack PBR 材质贴图引用不存在或路径无效");
+        }
+      }
+    }
   }
   if (!Number.isFinite(input.environment.timeOfDay) || input.environment.timeOfDay < 0 || input.environment.timeOfDay > 24) {
     throw new Error("timeOfDay 必须在 0 到 24 之间");
@@ -84,18 +333,28 @@ export function createSceneManifestV2(
   terrain: TerrainV2Data,
   heightRangeMeters: [number, number],
   environment: ScenePackEnvironmentV2,
+  assets: ScenePackAssetDescriptor[] = [],
+  sceneObjects: ScenePackSceneObjectV2[] = [],
+  materialLayers: ScenePackTerrainMaterialLayerV2[] = [],
+  elevationRanges?: TerrainElevationRanges,
 ): ScenePackSceneV2 {
   return {
     version: 2,
     terrain: {
       sizeMeters: terrain.sizeMeters,
+      ...(terrain.centerMeters ? { centerMeters: { ...terrain.centerMeters } } : {}),
       heightRangeMeters,
       heightmap: "terrain/heightmap.png",
       splatmap: "terrain/splatmap.png",
       resolution: terrain.resolution,
+      heightmapFloat32: "terrain/heightmap.f32",
+      ...(materialLayers.length ? { materialLayers } : {}),
+      ...(elevationRanges ? { elevationRanges } : {}),
     },
     water: "water/water.json",
     environment,
+    ...(assets.length ? { assets } : {}),
+    ...(sceneObjects.length ? { sceneObjects } : {}),
   };
 }
 
@@ -242,6 +501,12 @@ function encodePng(width: number, height: number, colorType: 0 | 2, pixels: Uint
   const pngBytes = concatBytes([signature, pngChunk("IHDR", ihdr), pngChunk("IDAT", zlibStore(scanlines)), pngChunk("IEND", new Uint8Array())]);
   return new Blob([pngBytes as unknown as BlobPart], { type: "image/png" });
 }
+export function encodeHeightmapFloat32(terrain: TerrainV2Data): Blob {
+  const bytes = new Uint8Array(terrain.heights.length * 4);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < terrain.heights.length; i++) view.setFloat32(i * 4, terrain.heights[i], true);
+  return new Blob([bytes], { type: "application/octet-stream" });
+}
 export function encodeHeightmapPng(terrain: TerrainV2Data): Blob {
   const pixels = Uint8Array.from(terrain.heights, (value) => Math.round(Math.max(0, Math.min(1, value)) * 255));
   return encodePng(terrain.resolution, terrain.resolution, 0, pixels);
@@ -257,55 +522,66 @@ export function encodeSplatmapPng(terrain: TerrainV2Data): Blob {
   return encodePng(terrain.resolution, terrain.resolution, 2, pixels);
 }
 
-export interface ScenePackAssetFile {
-  path: string;
-  contentType: string;
-  data: Blob | Uint8Array | string;
-}
-
 export async function createScenePackV2Archive(
   terrain: TerrainV2Data,
   scene: ScenePackSceneV2,
   waterJson: string,
-  assetFiles: ScenePackAssetFile[] = [],
+  assets: ScenePackAssetInput[] = [],
 ): Promise<Blob> {
-  const declared = scene.assets ?? [];
-  const suppliedByPath = new Map(assetFiles.map((asset) => [asset.path, asset]));
-  const declaredPaths = new Set<string>();
-  if (suppliedByPath.size !== assetFiles.length || declared.length !== assetFiles.length) {
-    throw new Error("Scene Pack v2 的资产声明与实际文件数量不一致");
+  const expectedSamples = terrain.resolution * terrain.resolution;
+  if (!Number.isInteger(terrain.resolution) || terrain.resolution < 2 ||
+      terrain.heights.length !== expectedSamples || terrain.splatWeights.length !== expectedSamples * 3) {
+    throw new Error("Scene Pack 地形采样数据与分辨率不匹配");
   }
-  for (const asset of declared) {
-    if (declaredPaths.has(asset.path)) {
-      throw new Error(`Scene Pack v2 资产路径重复：${asset.path}`);
+  if (scene.version !== 2 || scene.terrain.resolution !== terrain.resolution ||
+      Math.abs(scene.terrain.sizeMeters - terrain.sizeMeters) > 0.001 ||
+      (scene.terrain.centerMeters?.x ?? 0) !== (terrain.centerMeters?.x ?? 0) ||
+      (scene.terrain.centerMeters?.z ?? 0) !== (terrain.centerMeters?.z ?? 0)) {
+    throw new Error("Scene Pack 清单与地形分辨率或尺寸不一致");
+  }
+  for (let i = 0; i < terrain.heights.length; i++) {
+    if (!Number.isFinite(terrain.heights[i]) || terrain.heights[i] < 0 || terrain.heights[i] > 1) {
+      throw new Error("Scene Pack 高度样本必须是 [0,1] 范围内的有限数值");
     }
-    declaredPaths.add(asset.path);
-    const supplied = suppliedByPath.get(asset.path);
-    if (!supplied || supplied.contentType !== asset.contentType) {
-      throw new Error(`Scene Pack v2 缺少匹配的资产文件：${asset.path}`);
+    const offset = i * 3;
+    const r = terrain.splatWeights[offset];
+    const g = terrain.splatWeights[offset + 1];
+    const b = terrain.splatWeights[offset + 2];
+    if (![r, g, b].every(Number.isFinite) || r < 0 || g < 0 || b < 0 || r + g + b <= 1e-8) {
+      throw new Error("Scene Pack 材质权重样本无效");
     }
   }
-  for (const asset of assetFiles) {
-    if (!declaredPaths.has(asset.path)) {
-      throw new Error(`Scene Pack v2 存在未声明的资产文件：${asset.path}`);
+  const heightmap = encodeHeightmapPng(terrain);
+  const splatmap = encodeSplatmapPng(terrain);
+  const declaredAssets = new Map<string, string>();
+  for (const asset of scene.assets ?? []) {
+    if (!asset.path.startsWith("assets/") || asset.path.includes("\\") ||
+        asset.path.endsWith("/") || asset.path.split("/").some((part) => !part || part === "." || part === "..") ||
+        !asset.contentType.trim() || declaredAssets.has(asset.path)) {
+      throw new Error("Scene Pack 资源清单无效或包含重复路径");
     }
+    declaredAssets.set(asset.path, asset.contentType);
   }
-  const reserved = new Set(["scene.json", "water/water.json", "terrain/heightmap.png", "terrain/splatmap.png"]);
-  const files: StoredZipFile[] = [
-    { path: "terrain/heightmap.png", data: encodeHeightmapPng(terrain) },
-    { path: "terrain/splatmap.png", data: encodeSplatmapPng(terrain) },
+  const suppliedAssets = new Map<string, string>();
+  for (const asset of assets) {
+    if (!asset.path.startsWith("assets/") || asset.path.includes("\\") ||
+        asset.path.endsWith("/") || asset.path.split("/").some((part) => !part || part === "." || part === "..") ||
+        !asset.contentType.trim()) {
+      throw new Error("Scene Pack 资源路径必须安全地位于 assets/ 目录");
+    }
+    if (suppliedAssets.has(asset.path)) throw new Error(`Scene Pack 资源路径重复：${asset.path}`);
+    suppliedAssets.set(asset.path, asset.contentType);
+  }
+  if (declaredAssets.size !== suppliedAssets.size ||
+      [...declaredAssets].some(([path, contentType]) => suppliedAssets.get(path) !== contentType)) {
+    throw new Error("scene.json 中声明的资源与归档内资源不一致");
+  }
+  return createStoredZip([
+    { path: "terrain/heightmap.png", data: heightmap },
+    { path: "terrain/heightmap.f32", data: encodeHeightmapFloat32(terrain) },
+    { path: "terrain/splatmap.png", data: splatmap },
     { path: "water/water.json", data: waterJson },
     { path: "scene.json", data: serializeSceneV2(scene) },
-  ];
-  for (const asset of assetFiles) {
-    const parts = asset.path.split("/");
-    if (reserved.has(asset.path) || asset.path.startsWith("/") ||
-        asset.path.includes("\\") || parts.some((part) => !part || part === "." || part === "..") ||
-        !asset.path.startsWith("assets/models/") || !/\.(glb|gltf)$/i.test(asset.path) ||
-        !asset.contentType.trim()) {
-      throw new Error(`Scene Pack v2 资产路径或类型无效：${asset.path}`);
-    }
-    files.push({ path: asset.path, data: asset.data });
-  }
-  return createStoredZip(files);
+    ...assets.map(({ path, data }) => ({ path, data })),
+  ]);
 }

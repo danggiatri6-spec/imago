@@ -16,7 +16,10 @@ import {
 import type { AppearanceEditFocus } from "./camera/slCamera";
 import { RiverSplineSurface } from "./environment/RiverSplineSurface";
 import { LocalLakeSurface } from "./environment/LocalLakeSurface";
-import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig } from "./environment/multiWaterSystem";
+import { WaterfallSurface } from "./environment/WaterfallSurface";
+import type { RiverSplinePoint } from "./environment/waterRuntime";
+import { DEFAULT_MULTI_WATER_CONFIG, type MultiWaterConfig, type LocalLakeBodySpec } from "./environment/multiWaterSystem";
+import { loadSceneWaterSystem, sampleSceneWaterSurface, WATER_SYSTEM_SAVE_EVENT, type SceneWaterSystemState } from "./terrain/waterSystemSpec";
 import { UnderwaterAndCausticsLayer } from "./environment/UnderwaterAndCausticsLayer";
 import { WaterM6InteractionLayer } from "./environment/WaterM6InteractionLayer";
 import { WaterM7RainLayer } from "./environment/WaterM7RainLayer";
@@ -58,6 +61,7 @@ import {
 } from "../services/platformSession";
 import type { DynamicCollider } from "./physics/bounds";
 import { PerformanceBaselineTracker, type PerformanceBaselineSnapshot } from "./runtime/budget";
+import { scheduleWebGLRestoreVerification } from "./runtime/webglRecovery";
 import { parseRuthMaxVariantFromUri } from "./avatar/ruthMaxAvatarLoader";
 import { getMakeHumanEntryById } from "./avatar/makehumanLoader";
 import { registerCustomMakeHumanSkinEntry } from "./avatar/makehumanCatalogue";
@@ -189,6 +193,7 @@ import {
 import { detectWebGLSupport } from "./runtime/webglSupport";
 import { LandEditorPanel } from "./terrain/LandEditorPanel";
 import { TerrainStudioModal } from "./terrain/TerrainStudioModal";
+import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers } from "./terrain/terrainPbrStorage";
 import { addParcelAccessEntry, bootstrapSpaceParcels, isCloudSpaceId, joinSpaceParcels, listSpaceParcels, removeParcelAccessEntry, subdivideSpaceParcel, updateSpaceParcel } from "../services/landParcelApi";
 import { fetchRegionEnvironment, updateRegionSettings } from "../services/regionEstateApi";
 import { decodeSlRawHeightmap, encodeSlRawHeightmap, SL_RAW_TERRAIN_RESOLUTION } from "./terrain/slRawHeightmap";
@@ -214,7 +219,7 @@ import {
   mergeAdjacentParcels,
   type LandParcel,
   sampleTerrainHeight,
-  resampleTerrainHeightfield,
+  applyTerrainHeightfieldPatch,
   snapToSlParcelGrid,
   TERRAIN_RESOLUTION,
   TERRAIN_SIZE,
@@ -224,7 +229,7 @@ import {
 import { TerrainSurface } from "./terrain/TerrainSurface";
 import {
   DEFAULT_ELEVATION_RANGES,
-  DEFAULT_TERRAIN_LAYERS,
+  normalizeTerrainElevationRanges,
   type TerrainElevationRanges,
   type TerrainTextureLayer,
   type TerrainTexturePresetId,
@@ -308,15 +313,16 @@ interface BoundaryState {
   message?: string;
 }
 
-class ViewerErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
+class ViewerErrorBoundary extends Component<{ children: ReactNode; onError?: (error: Error) => void }, BoundaryState> {
   state: BoundaryState = { hasError: false };
 
   static getDerivedStateFromError(error: Error): BoundaryState {
     return { hasError: true, message: error.message };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Handled by fallback UI
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    // Notify the runtime so it can expose the pure-chat recovery path.
+    this.props.onError?.(error);
   }
 
   render() {
@@ -595,7 +601,26 @@ export function ViewerRuntime({
   );
   const criticalQualityStreakRef = useRef(0);
   const [webglProbeNonce, setWebglProbeNonce] = useState(0);
-  const webglSupport = useMemo(() => detectWebGLSupport(), [webglProbeNonce]);
+  const [webglProbeComplete, setWebglProbeComplete] = useState(false);
+  const [webglSupport, setWebglSupport] = useState<ReturnType<typeof detectWebGLSupport>>({
+    supported: true,
+    version: "webgl2",
+    rendererName: "probe-pending",
+    maxTextureSize: 0,
+    isSoftwareRenderer: false,
+    lowMemoryDevice: false,
+  });
+  const webglProbeNonceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    // Capability probing creates a real browser WebGL context. Keep that side
+    // effect out of render and guard Strict Mode's effect replay for each nonce.
+    if (webglProbeNonceRef.current === webglProbeNonce) return;
+    webglProbeNonceRef.current = webglProbeNonce;
+    setWebglProbeComplete(false);
+    setWebglSupport(detectWebGLSupport());
+    setWebglProbeComplete(true);
+  }, [webglProbeNonce]);
   const isMobileTouch = useMemo(() => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent), []);
   const initialSpaceTierResolved: SpaceTierId = initialSpaceTier ?? initialPrefs?.spaceTier ?? "town";
   const initialAvatarLocationKey = `${worldId}:${initialSpaceTierResolved}`;
@@ -767,6 +792,7 @@ export function ViewerRuntime({
     initialPrefs?.multiplayerEnabled ?? true,
   );
   const [, setRemotePeerCount] = useState(0);
+  const [remoteMapPeers, setRemoteMapPeers] = useState<Array<{ userId: string; x: number; z: number }>>([]);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishInviteCode, setPublishInviteCode] = useState("WORLD-2026");
   const [publishReport, setPublishReport] = useState<CreatorPublishReport | null>(null);
@@ -784,6 +810,7 @@ export function ViewerRuntime({
   const [equippedMakehumanIds, setEquippedMakehumanIds] = useState<string[]>([]);
   const [savedCustomMakeHumanSkins, setSavedCustomMakeHumanSkins] = useState<CustomMakeHumanSkin[]>([]);
   useEffect(() => {
+    if (!isSignedIn) return;
     let active = true;
     void hydrateCustomMakeHumanSkinUrls().then((skins) => {
       if (!active) return;
@@ -793,7 +820,7 @@ export function ViewerRuntime({
       console.warn("Could not restore local MakeHuman skins", error);
     });
     return () => { active = false; };
-  }, []);
+  }, [isSignedIn]);
   const handleCreateMakeHumanSkin = async (file: File, name: string) => {
     const skin = await saveCustomMakeHumanSkin(file, name);
     registerCustomMakeHumanSkinEntry(createCustomMakeHumanSkinEntry(skin.id, skin.name));
@@ -882,7 +909,7 @@ export function ViewerRuntime({
   }, []);
 
   useEffect(() => {
-    if (!isApiConfigured()) return;
+    if (!isApiConfigured() || !isSignedIn) return;
     let cancelled = false;
     void fetchDeletedInventoryIds()
       .then((remoteDeletedIds) => {
@@ -899,7 +926,7 @@ export function ViewerRuntime({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isSignedIn]);
   const [createLandmarkOpen, setCreateLandmarkOpen] = useState(false);
   const [topLandmarkExpanded, setTopLandmarkExpanded] = useState(false);
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
@@ -1648,6 +1675,57 @@ export function ViewerRuntime({
   capturePanelOpenRef.current = capturePanelOpen;
   const [landCanvasTouching, setLandCanvasTouching] = useState(false);
   const [multiWater, setMultiWater] = useState<MultiWaterConfig>(DEFAULT_MULTI_WATER_CONFIG);
+  const [sceneWaterSystem, setSceneWaterSystem] = useState<SceneWaterSystemState>(() => loadSceneWaterSystem(worldId));
+  useEffect(() => {
+    setSceneWaterSystem(loadSceneWaterSystem(worldId));
+    const handleWaterSystemSave = (event: Event) => {
+      const detail = (event as CustomEvent<{ simId?: string; state?: SceneWaterSystemState }>).detail;
+      if (detail?.simId === worldId && detail.state) setSceneWaterSystem(detail.state);
+    };
+    window.addEventListener(WATER_SYSTEM_SAVE_EVENT, handleWaterSystemSave);
+    return () => window.removeEventListener(WATER_SYSTEM_SAVE_EVENT, handleWaterSystemSave);
+  }, [worldId]);
+
+  const sampleExtractedWaterSurface = useCallback((x: number, z: number) =>
+    sampleSceneWaterSurface(x, z, sceneWaterSystem)?.levelY ?? null, [sceneWaterSystem]);
+
+  const extractedLakeSpecs = useMemo<LocalLakeBodySpec[]>(() => sceneWaterSystem.lakes
+    .filter((lake) => Boolean(lake) && Number.isFinite(lake.centerX) && Number.isFinite(lake.centerZ) &&
+      Number.isFinite(lake.radiusX) && lake.radiusX > 0 && Number.isFinite(lake.radiusZ) &&
+      lake.radiusZ > 0 && Number.isFinite(lake.waterLevelY) && Number.isFinite(lake.opacity) &&
+      typeof lake.shallowColor === "string" && typeof lake.deepColor === "string")
+    .map((lake) => ({
+      ...lake,
+      enabled: true,
+      levelY: lake.waterLevelY,
+    })), [sceneWaterSystem.lakes]);
+
+  const extractedWaterfallSpecs = useMemo(() => sceneWaterSystem.waterfalls.filter((waterfall) =>
+    Boolean(waterfall) &&
+    [waterfall.topX, waterfall.topY, waterfall.topZ, waterfall.bottomX, waterfall.bottomY,
+      waterfall.bottomZ, waterfall.widthMeters, waterfall.flowSpeed].every(Number.isFinite) &&
+    waterfall.widthMeters > 0 && waterfall.bottomY < waterfall.topY
+  ), [sceneWaterSystem.waterfalls]);
+
+  const extractedRiverSpecs = useMemo(() => sceneWaterSystem.streams
+    .filter((stream) => Array.isArray(stream.points) && stream.points.length >= 2 &&
+      stream.points.every((point) => point &&
+        Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z)) &&
+      Number.isFinite(stream.widthMeters) && stream.widthMeters > 0 &&
+      Number.isFinite(stream.flowSpeed))
+    .map((stream) => {
+      const sourcePoints = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
+      const points: RiverSplinePoint[] = sourcePoints.map((point) => ({
+        x: point.x,
+        y: point.y,
+        z: point.z,
+        widthMeters: stream.widthMeters,
+        flowSpeedMps: stream.flowSpeed,
+      }));
+      const surfaceY = points.reduce((sum, point) => sum + (point.y ?? 0), 0) / points.length;
+      return { stream, points, surfaceY };
+    }), [sceneWaterSystem.streams]);
+
   const [isSculpting, setIsSculpting] = useState(false);
   const [terraformTool, setTerraformTool] = useState<TerraformTool>("raise");
   const [brushRadius, setBrushRadius] = useState(6.0);
@@ -1655,10 +1733,19 @@ export function ViewerRuntime({
   const [terrainPreset, setTerrainPreset] = useState<TerrainPreset>("island");
   const [terrainSeed, setTerrainSeed] = useState(42);
   const [terrainRevision, setTerrainRevision] = useState(0);
-  const [terrainLayers, setTerrainLayers] = useState<TerrainTextureLayer[]>(DEFAULT_TERRAIN_LAYERS);
+  const [terrainLayers, setTerrainLayers] = useState<TerrainTextureLayer[]>(() => loadSavedTerrainPbrLayers(worldId));
   const [elevationRanges, setElevationRanges] =
     useState<TerrainElevationRanges>(DEFAULT_ELEVATION_RANGES);
-  const layerBlobUrlsRef = useRef<Array<string | null>>([null, null, null, null]);
+  const pbrWorldIdRef = useRef(worldId);
+  useEffect(() => {
+    if (pbrWorldIdRef.current !== worldId) {
+      pbrWorldIdRef.current = worldId;
+      setTerrainLayers(loadSavedTerrainPbrLayers(worldId));
+      return;
+    }
+    saveTerrainPbrLayers(worldId, terrainLayers);
+  }, [worldId, terrainLayers]);
+  const layerBlobUrlsRef = useRef<Array<string | null>>(Array(8).fill(null));
   const importedGlbAssetsRef = useRef<ImportedGlbAsset[]>([]);
   importedGlbAssetsRef.current = importedGlbAssets;
   useEffect(() => {
@@ -2131,7 +2218,7 @@ export function ViewerRuntime({
   );
 
   const handleUpdateLayerPreset = useCallback(
-    (index: 0 | 1 | 2 | 3, preset: TerrainTexturePresetId) => {
+    (index: TerrainTextureLayer["index"], preset: TerrainTexturePresetId) => {
       if (layerBlobUrlsRef.current[index]) {
         URL.revokeObjectURL(layerBlobUrlsRef.current[index]!);
         layerBlobUrlsRef.current[index] = null;
@@ -2145,19 +2232,27 @@ export function ViewerRuntime({
     [],
   );
 
-  const handleUploadLayerTexture = useCallback((index: 0 | 1 | 2 | 3, file: File) => {
+  const handleUploadLayerTexture = useCallback((index: TerrainTextureLayer["index"], file: File) => {
     if (layerBlobUrlsRef.current[index]) {
       URL.revokeObjectURL(layerBlobUrlsRef.current[index]!);
+      layerBlobUrlsRef.current[index] = null;
     }
-    const blobUrl = URL.createObjectURL(file);
-    layerBlobUrlsRef.current[index] = blobUrl;
-    setTerrainLayers((prev) =>
-      prev.map((layer) => (layer.index === index ? { ...layer, customUrl: blobUrl } : layer)),
-    );
-    setInteractionNotice(`已为高度层 ${index + 1} 加载自定义贴图: ${file.name}`);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        setInteractionNotice("自定义地形贴图读取失败。");
+        return;
+      }
+      setTerrainLayers((prev) =>
+        prev.map((layer) => (layer.index === index ? { ...layer, customUrl: reader.result as string } : layer)),
+      );
+      setInteractionNotice(`已为高度层 ${index + 1} 加载并保存自定义贴图: ${file.name}`);
+    };
+    reader.onerror = () => setInteractionNotice("自定义地形贴图读取失败。");
+    reader.readAsDataURL(file);
   }, []);
 
-  const handleClearLayerCustomTexture = useCallback((index: 0 | 1 | 2 | 3) => {
+  const handleClearLayerCustomTexture = useCallback((index: TerrainTextureLayer["index"]) => {
     if (layerBlobUrlsRef.current[index]) {
       URL.revokeObjectURL(layerBlobUrlsRef.current[index]!);
       layerBlobUrlsRef.current[index] = null;
@@ -2167,7 +2262,11 @@ export function ViewerRuntime({
     );
   }, []);
 
-  const handleUpdateLayerScale = useCallback((index: 0 | 1 | 2 | 3, tileScale: number) => {
+  const handleChangeElevationRanges = useCallback((next: TerrainElevationRanges) => {
+    setElevationRanges(normalizeTerrainElevationRanges(next));
+  }, []);
+
+  const handleUpdateLayerScale = useCallback((index: TerrainTextureLayer["index"], tileScale: number) => {
     setTerrainLayers((prev) =>
       prev.map((layer) => (layer.index === index ? { ...layer, tileScale } : layer)),
     );
@@ -2390,23 +2489,15 @@ export function ViewerRuntime({
   }, []);
 
   useEffect(() => {
+    // Capability is probed once by detectWebGLSupport(). Do not create a
+    // second throwaway context here: the probe releases its context, and
+    // React Three Fiber owns the real renderer context on the scene canvas.
     setLifecycle("initializing");
     setAssetError(null);
     setInteractionNotice(null);
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!ctx) {
-        setWebglError("WebGL is unavailable in this browser.");
-        setLifecycle("failed");
-        return;
-      }
-      setWebglError(null);
-      setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
-    } catch {
-      setWebglError("Unable to initialize WebGL context.");
-      setLifecycle("failed");
-    }
+    setWebglError(null);
+    setLifecycle(manifest.modelAssetUrl ? "loading-assets" : "ready");
+
     return () => {
       setLifecycle("disposing");
     };
@@ -3782,7 +3873,7 @@ export function ViewerRuntime({
         });
       }}
       roomName={`${worldId}:${spaceTier}`}
-      selfDisplayName={trustedSession?.displayName ?? "访客"}
+      selfDisplayName={isSignedIn ? (trustedSession?.displayName ?? "访客") : "访客"}
       onClose={() => setChatPanelOpen(false)}
       chatTargets={[
         { id: "mary_uuid", name: "玛丽", kind: "avatar" },
@@ -3910,6 +4001,14 @@ export function ViewerRuntime({
     };
   }, []);
 
+  if (!webglProbeComplete && !pureChatMode) {
+    return (
+      <div className="viewer-fallback" role="status" aria-live="polite">
+        正在检测 WebGL 2 图形能力…
+      </div>
+    );
+  }
+
   if (!webglSupport.supported && !pureChatMode) {
     return (
       <div
@@ -3954,7 +4053,10 @@ export function ViewerRuntime({
           <button
             type="button"
             className="filter"
-            onClick={() => setWebglProbeNonce((nonce) => nonce + 1)}
+            onClick={() => {
+              setWebglProbeComplete(false);
+              setWebglProbeNonce((nonce) => nonce + 1);
+            }}
           >
             🔄 重新检测 WebGL
           </button>
@@ -3976,6 +4078,7 @@ export function ViewerRuntime({
             className="primary"
             onClick={() => {
               handleQualityChange("low");
+              webglAutoRecoverRef.current = 0;
               setWebglError(null);
               setLifecycle("initializing");
               setCanvasResetKey((k) => k + 1);
@@ -4219,7 +4322,13 @@ export function ViewerRuntime({
         </div>
       ) : (
         <>
-      <ViewerErrorBoundary>
+      <ViewerErrorBoundary
+        key={canvasResetKey}
+        onError={(error) => {
+          setWebglError(error.message || "3D renderer initialization failed.");
+          setLifecycle("failed");
+        }}
+      >
         <Suspense fallback={<div className="viewer-fallback">{t("Initializing 3D scene…")}</div>}>
           <Canvas
             key={canvasResetKey}
@@ -4245,7 +4354,7 @@ export function ViewerRuntime({
               near: 0.1,
               far: 6000,
             }}
-            onCreated={({ gl, scene, camera }) => {
+            onCreated={({ gl, scene, camera, invalidate }) => {
               sceneRef.current = scene;
               cameraRef.current = camera;
               rendererRef.current = gl;
@@ -4254,6 +4363,13 @@ export function ViewerRuntime({
               canvasEventsAbortRef.current = eventController;
               const eventOptions = { signal: eventController.signal };
               const canvas = gl.domElement;
+              let webglRecoveryTimer: number | null = null;
+              eventController.signal.addEventListener("abort", () => {
+                if (webglRecoveryTimer !== null) {
+                  window.clearTimeout(webglRecoveryTimer);
+                  webglRecoveryTimer = null;
+                }
+              }, { once: true });
               if (onCaptureWorldScreenshot) {
                 window.setTimeout(() => {
                   try {
@@ -4314,9 +4430,17 @@ export function ViewerRuntime({
                     webglAutoRecoverRef.current += 1;
                     handleQualityChange("low");
                     setInteractionNotice("⚠️ 检测到显存重置，正在自动切换省电模式恢复 3D 场景…");
-                    window.setTimeout(() => {
-                      setCanvasResetKey((k) => k + 1);
-                    }, 350);
+                    if (webglRecoveryTimer !== null) window.clearTimeout(webglRecoveryTimer);
+                    // Give the browser time to restore this context in place.
+                    // Remounting immediately can interrupt the browser's restore
+                    // event and discard Three.js resources before it can recover.
+                    webglRecoveryTimer = window.setTimeout(() => {
+                      webglRecoveryTimer = null;
+                      if (!eventController.signal.aborted) {
+                        setWebglError("WebGL context could not be restored. Retry in low-power mode or continue in chat.");
+                        setLifecycle("failed");
+                      }
+                    }, 8000);
                     return;
                   }
                   setWebglError("WebGL context was lost.");
@@ -4327,9 +4451,32 @@ export function ViewerRuntime({
               canvas.addEventListener(
                 "webglcontextrestored",
                 () => {
+                  if (webglRecoveryTimer !== null) {
+                    window.clearTimeout(webglRecoveryTimer);
+                    webglRecoveryTimer = null;
+                  }
+                  // Three.js rebuilds its internal WebGL state on this event, but
+                  // scene resources are re-uploaded lazily during subsequent renders.
+                  // Request frames first; do not announce the viewer as ready merely
+                  // because the browser dispatched the restoration event.
                   setWebglError(null);
-                  setLifecycle("ready");
-                  setInteractionNotice("✅ 3D WebGL 渲染上下文已自动恢复");
+                  setLifecycle("initializing");
+                  setInteractionNotice("♻️ 图形上下文已恢复，正在重新提交场景资源…");
+                  invalidate();
+                  scheduleWebGLRestoreVerification({
+                    signal: eventController.signal,
+                    requestFrame: window.requestAnimationFrame.bind(window),
+                    cancelFrame: window.cancelAnimationFrame.bind(window),
+                    isContextLost: () => gl.getContext().isContextLost(),
+                    onUnavailable: () => {
+                      setWebglError("WebGL context was restored but became unavailable again.");
+                      setLifecycle("failed");
+                    },
+                    onReady: () => {
+                      setLifecycle("ready");
+                      setInteractionNotice("✅ 3D 渲染已恢复");
+                    },
+                  });
                 },
                 eventOptions,
               );
@@ -4421,7 +4568,7 @@ export function ViewerRuntime({
               />
             </Environment>
 
-            {/* Second Life-Style 4-Layer Elevation Textured & Sculptable Land + 4m Parcels */}
+            {/* Second Life-Style 8-Layer Elevation Textured & Sculptable Land + 4m Parcels */}
             <group visible={!chromaBgHex && spaceTier !== "chatroom"}>
             {!isStandaloneWorld && (
             <>
@@ -4555,6 +4702,42 @@ export function ViewerRuntime({
                   sunDirection={[atmosphere.sunDir.x, atmosphere.sunDir.y, atmosphere.sunDir.z]}
                 />
               ))}
+            {extractedLakeSpecs.map((lake) => (
+                <LocalLakeSurface
+                  key={`extracted-${lake.id}`}
+                  lake={{ ...lake, opacity: lake.opacity * envSettings.waterOpacity }}
+                  visible={spaceTier !== "room" && spaceTier !== "chatroom"}
+                  skyColor={atmosphere.zenith}
+                  sunDir={atmosphere.sunDir}
+                  sunColor={atmosphere.sunColor}
+                  reflectivity={envSettings.waterReflectivity}
+                />
+              ))}
+
+            {extractedRiverSpecs.map(({ stream, points, surfaceY }) => (
+                <RiverSplineSurface
+                  key={`extracted-${stream.id}`}
+                  points={points}
+                  surfaceY={surfaceY}
+                  opacity={0.88 * envSettings.waterOpacity}
+                  reflectivity={envSettings.waterReflectivity}
+                  sunDirection={[atmosphere.sunDir.x, atmosphere.sunDir.y, atmosphere.sunDir.z]}
+                  shallowColor={stream.shallowColor}
+                  foamColor={stream.foamColor}
+                  foamIntensity={stream.foamIntensity ?? 0.35}
+                  visible={spaceTier !== "room" && spaceTier !== "chatroom"}
+                />
+              ))}
+
+            {extractedWaterfallSpecs.map((waterfall) => (
+                <WaterfallSurface
+                  key={`extracted-${waterfall.id}`}
+                  waterfall={waterfall}
+                  opacity={0.9 * envSettings.waterOpacity}
+                  visible={spaceTier !== "room" && spaceTier !== "chatroom"}
+                />
+              ))}
+
 
             <UnderwaterAndCausticsLayer
               waterLevelY={envSettings.waterLevelY}
@@ -4563,6 +4746,7 @@ export function ViewerRuntime({
               opticalPresetId={underwaterPreset}
               waveSpeedScale={Math.max(0.2, envSettings.waveSpeed)}
               onUnderwaterStateChange={setUnderwaterState}
+              sampleWaterSurface={sampleExtractedWaterSurface}
             />
 
             <WaterM6InteractionLayer
@@ -4573,6 +4757,7 @@ export function ViewerRuntime({
               qualityPreset={qualityPreset}
               visible={spaceTier !== "room" && spaceTier !== "chatroom"}
               avatarPosRef={avatarPosRef}
+              sampleWaterSurface={sampleExtractedWaterSurface}
             />
             </>
             )}
@@ -4588,20 +4773,21 @@ export function ViewerRuntime({
               visible={spaceTier !== "room" && spaceTier !== "chatroom"}
               avatarPosRef={avatarPosRef}
               sampleGroundHeight={sampleGroundHeight}
+              sampleWaterSurface={sampleExtractedWaterSurface}
             />
 
             <StudioPortraitLights settings={studioLighting} avatarPosRef={avatarPosRef} />
 
-            {!isStandaloneWorld && (
             <RemotePeersLayer
               enabled={multiplayerEnabled}
               roomName={`${worldId}:${spaceTier}`}
-              selfDisplayName={trustedSession?.displayName ?? ""}
+              selfDisplayName={isSignedIn ? (trustedSession?.displayName ?? "") : ""}
               spaceTier={spaceTier}
               chatroomPolicy={chatroomPolicy}
               avatarPosRef={avatarPosRef}
               sampleGroundHeight={sampleGroundHeight}
               onPeerCountChange={setRemotePeerCount}
+              onPeersUpdate={setRemoteMapPeers}
               onPeerSelect={(peer) => {
                 last3DObjectClickRef.current = performance.now();
                 const matched = DIRECTORY_PEOPLE.find((p) => {
@@ -4624,7 +4810,6 @@ export function ViewerRuntime({
                 });
               }}
             />
-            )}
 
             {/* Pure Standalone Ponlai Island World (replaces legacy ground, water, objects & NPCs) */}
             {isPonlaiScene && (
@@ -4641,7 +4826,6 @@ export function ViewerRuntime({
                 reducedMotion={reducedMotion}
               />
             )}
-
             {/* Authentic Ultra-Water FFT Ocean & Island inside the existing ViewerRuntime OS */}
             {isUltraWaterScene && (
               <UltraWaterSceneLayer
@@ -5940,10 +6124,6 @@ export function ViewerRuntime({
                     setSocialPanelOpen(true);
                     setInteractionNotice("群组面板：可在社交面板切换头顶群组头衔 (Tag)");
                     break;
-                  case "detach":
-                    setAvatarStudioOpen(true);
-                    setInteractionNotice(`已打开附着物管理，可摘下「${(ctx.targetName ?? "附着物").replace(/^My Attachment\s*·\s*/i, "")}」`);
-                    break;
                   case "inspect":
                     if (ctx.targetType === "avatar_other" && ctx.targetId) {
                       setSelectedPeerProfile({
@@ -5953,8 +6133,28 @@ export function ViewerRuntime({
                         position: [ctx.worldPoint?.x ?? 0, ctx.worldPoint?.y ?? 0, ctx.worldPoint?.z ?? 0],
                         bio: "InRealm Avatar · 通过右键个人资料查看。",
                       });
-                    } else if (ctx.targetType === "attachment_self" || ctx.targetType === "attachment_other") {
-                      setInteractionNotice("附着物 Inspect 菜单入口已就位；作者、品牌与来源详情面板尚未接通。");
+                    } else if (ctx.targetType === "attachment_self") {
+                      const wearable = nativeWearables.find((item) => item.id === ctx.targetId);
+                      const accessoryId = accessories.find((id) => id === ctx.targetId);
+                      const details = wearable
+                        ? `名称：${wearable.name}；类别：${wearable.category}；部件 ID：${wearable.id}`
+                        : accessoryId
+                          ? `道具 ID：${accessoryId}`
+                          : `名称：${ctx.targetName ?? "未命名附着物"}；目标 ID：${ctx.targetId ?? "不可用"}`;
+                      showroomStore.appendNearbyChat("Inspect", details, true);
+                      setInteractionNotice(wearable || accessoryId
+                        ? `已显示附着物「${ctx.targetName ?? wearable?.name ?? accessoryId}」的本地可用信息。`
+                        : "已显示点击目标的基本信息；该目标未映射到当前 Avatar 的可穿戴清单。");
+                    } else if (ctx.targetType === "attachment_other") {
+                      const position = ctx.worldPoint
+                        ? `位置：X ${ctx.worldPoint.x.toFixed(2)} / Y ${ctx.worldPoint.y.toFixed(2)} / Z ${ctx.worldPoint.z.toFixed(2)}`
+                        : "位置：不可用";
+                      showroomStore.appendNearbyChat(
+                        "Inspect",
+                        `${ctx.targetName ?? "Avatar Attachment"}；目标 ID：${ctx.targetId ?? "不可用"}；${position}。远程附件的作者、资产来源和权限元数据当前不可用。`,
+                        true,
+                      );
+                      setInteractionNotice("已显示远程附着物当前可获得的信息；作者、资产来源和权限详情尚未由服务端提供。");
                     } else {
                       showroomStore.setAboutLandOpen(true);
                       showroomStore.appendNearbyChat(
@@ -6037,19 +6237,37 @@ export function ViewerRuntime({
                     break;
                   case "inviteGroup":
                   case "giveCard":
-                    setSocialPanelOpen(true);
-                    setInteractionNotice(action === "inviteGroup" ? "已打开社交面板；群组邀请流程尚未接通。" : "已打开社交面板；名片发送流程尚未接通。");
+                    setInteractionNotice(action === "inviteGroup" ? "群组邀请尚未实现；本次未发送邀请。" : "名片发送尚未实现；本次未发送名片。");
                     break;
                   case "faceTowards":
                     setAltZoomTarget(ctx.worldPoint ?? { x: avatarPosRef.current.x, y: avatarPosRef.current.y + 1.2, z: avatarPosRef.current.z });
                     setSlCameraMode("alt-zoom");
                     break;
                   case "drop":
-                  case "detachAll":
-                    openFirestormAppearance("shape");
-                    setAvatarStudioOpen(true);
-                    setInteractionNotice(action === "drop" ? "已打开穿戴管理；Drop 到地面的实际操作尚未接通。" : "已打开穿戴管理；请在此管理附着物，批量摘除仍待接通。");
+                    setInteractionNotice("Drop to Ground 尚未实现；附着物保持穿戴状态，未执行任何变更。");
                     break;
+                  case "detachAll":
+                    handleUnequipAll();
+                    break;
+                  case "detach": {
+                    const attachmentId = ctx.targetId;
+                    if (!attachmentId) {
+                      setInteractionNotice("无法摘除附着物：未识别目标附件。");
+                      break;
+                    }
+                    const accessoryMatch = accessories.some((id) => id === attachmentId);
+                    const nativeWearableMatch = nativeWearables.some((item) => item.id === attachmentId);
+                    if (accessoryMatch) {
+                      setAccessories((prev) => prev.filter((id) => id !== attachmentId));
+                      setInteractionNotice(`已摘除附着物「${ctx.targetName ?? attachmentId}」。`);
+                    } else if (nativeWearableMatch) {
+                      setHiddenVrmMeshIds((prev) => prev.includes(attachmentId) ? prev : [...prev, attachmentId]);
+                      setInteractionNotice(`已隐藏并摘除穿戴部件「${ctx.targetName ?? attachmentId}」。`);
+                    } else {
+                      setInteractionNotice("无法摘除该附着物：目标 ID 未映射到当前 Avatar 的可穿戴部件。");
+                    }
+                    break;
+                  }
                   case "editPbr": {
                     const targetId = ctx.targetId;
                     const target = targetId ? placedObjects.find((object) => object.instanceId === targetId) : undefined;
@@ -6080,10 +6298,12 @@ export function ViewerRuntime({
                     setInteractionNotice(`已打开「${target.name}」的内容物品树。`);
                     break;
                   }
-                  case "gestures":
                   case "textureRefresh":
                     showroomStore.triggerTextureRefresh();
                     setInteractionNotice("🔄 已触发本地材质与贴图刷新。");
+                    break;
+                  case "gestures":
+                    setInteractionNotice("Gestures 库尚未接入；没有播放或发送手势。");
                     break;
                   case "textures":
                   case "muteParticleOwner":
@@ -6126,10 +6346,25 @@ export function ViewerRuntime({
                     setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
                     setAvatarStudioOpen(true);
                     break;
-                  case "me.appearance.myOutfit":
-                    setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
-                    setAvatarStudioOpen(true);
+                  case "me.appearance.myOutfit": {
+                    const minimalShell = typeof document !== "undefined"
+                      ? document.querySelector(".ir-minimal-shell")
+                      : null;
+                    if (minimalShell) {
+                      window.dispatchEvent(new CustomEvent("inrealm:open-rail-panel", {
+                        detail: { id: "avatar", avatarTab: "outfits" },
+                      }));
+                      setInteractionNotice("已打开 Avatar & Outfits → My Outfits（已保存穿搭）");
+                    } else {
+                      setAvatarStudioTabRequest({ tab: "outfit", nonce: Date.now() });
+                      setAvatarStudioOpen(true);
+                      window.requestAnimationFrame(() => {
+                        document.querySelector<HTMLButtonElement>('[data-imago-window="avatar-studio"] [role="tab"]')?.focus();
+                      });
+                      setInteractionNotice("已打开穿搭编辑器；如需管理已保存穿搭，请切换 My Outfits 标签。");
+                    }
                     break;
+                  }
                   case "me.appearance.hover":
                     showroomStore.setQuickPrefsOpen(true);
                     break;
@@ -6176,9 +6411,23 @@ export function ViewerRuntime({
                   case "comm.voice":
                     openRightPanel("chat");
                     break;
-                  case "comm.friends":
-                    openRightPanel("search");
+                  case "comm.friends": {
+                    const minimalShell = typeof document !== "undefined"
+                      ? document.querySelector(".ir-minimal-shell")
+                      : null;
+                    if (minimalShell) {
+                      window.dispatchEvent(new CustomEvent("inrealm:open-rail-panel", { detail: "places" }));
+                      window.requestAnimationFrame(() => {
+                        document.querySelector<HTMLInputElement>(".ir-minimal-shell .ir-search")?.focus();
+                      });
+                    } else {
+                      openRightPanel("search");
+                      window.requestAnimationFrame(() => {
+                        document.querySelector<HTMLInputElement>('.avatar-panel input[aria-label="Search people and places"]')?.focus();
+                      });
+                    }
                     break;
+                  }
                   case "world.teleportHome": {
                     showroomStore.setActiveBooth("skin-shape-hall");
                     setTeleportRequest({ x: resolvedSpawnPoint.x, z: resolvedSpawnPoint.z, nonce: Date.now() });
@@ -6187,6 +6436,10 @@ export function ViewerRuntime({
                     break;
                   }
                   case "world.landmark": {
+                    if (!isSignedIn) {
+                      setInteractionNotice("🔒 探索者模式无法创建地标，请登录后重试");
+                      break;
+                    }
                     setCreateLandmarkName(`${title} Landmark`);
                     setCreateLandmarkOpen(true);
                     break;
@@ -6200,9 +6453,16 @@ export function ViewerRuntime({
                       z: String(Math.round(avatarPosRef.current.y + 24)),
                     });
                     const locationUrl = `${origin}?${params.toString()}`;
-                    navigator.clipboard?.writeText(locationUrl).catch(() => {});
-                    showroomStore.appendNearbyChat("Location", `Copied ${locationUrl}`, true);
-                    setInteractionNotice(`🔗 已复制位置链接: ${locationUrl}`);
+                    showroomStore.appendNearbyChat("Location", `Location URL: ${locationUrl}`, true);
+                    if (navigator.clipboard?.writeText) {
+                      void navigator.clipboard.writeText(locationUrl).then(() => {
+                        setInteractionNotice(`🔗 已复制位置链接: ${locationUrl}`);
+                      }).catch(() => {
+                        setInteractionNotice("剪贴板访问被拒绝；位置链接已发送到附近聊天，可手动复制。");
+                      });
+                    } else {
+                      setInteractionNotice("当前浏览器不支持剪贴板写入；位置链接已发送到附近聊天，可手动复制。");
+                    }
                     break;
                   }
                   case "world.tp.skinHall":
@@ -6302,34 +6562,48 @@ export function ViewerRuntime({
                     setInteractionNotice("🔍 已切换至 Focus Tool (Ctrl+1)");
                     break;
                   case "build.tool.create":
-                    if (!perms.allowCreateObjects) return;
+                    if (!perms.allowCreateObjects) {
+                      setInteractionNotice("🔒 当前土地不允许创建对象；请在自己的土地或已授权的 Creator 区域操作。");
+                      return;
+                    }
                     setBuildFloaterOpen(true);
                     setPrimPlaceShape("box");
                     setInteractionNotice("🪄 已启用点地创建 Prim（点击地面放置 Box，按 Esc 退出）");
                     break;
                   case "build.tool.move":
-                    if (!perms.allowModifyObjects) return;
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 当前土地或选中对象不允许修改；请确认对象权限后重试。");
+                      return;
+                    }
                     setSlGizmoMode("translate");
                     setBuildFloaterOpen(true);
                     break;
                   case "build.tool.rotate":
-                    if (!perms.allowModifyObjects) return;
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 当前土地或选中对象不允许修改；请确认对象权限后重试。");
+                      return;
+                    }
                     setSlGizmoMode("rotate");
                     setBuildFloaterOpen(true);
                     break;
                   case "build.tool.scale":
-                    if (!perms.allowModifyObjects) return;
+                    if (!perms.allowModifyObjects) {
+                      setInteractionNotice("🔒 当前土地或选中对象不允许修改；请确认对象权限后重试。");
+                      return;
+                    }
                     setSlGizmoMode("scale");
                     setBuildFloaterOpen(true);
                     break;
                   case "build.upload.glb":
-                  case "build.upload.slXml":
                     if (!perms.allowCreateObjects) {
-                      setInteractionNotice("🔒 访客模式禁止上传模型");
+                      setInteractionNotice("🔒 当前土地不允许导入模型；请在自己的土地或已授权的 Creator 区域操作。");
                       return;
                     }
                     setBuildFloaterOpen(true);
                     setUploadRequest((request) => request + 1);
+                    break;
+                  case "build.upload.slXml":
+                    setInteractionNotice("SL XML / OXP 导入尚未接入独立解析与预览流程；本入口暂不接受文件，避免误把 XML 当作网格模型导入。");
                     break;
                   case "build.upload.exhibit":
                     if (!isSignedIn) {
@@ -6421,6 +6695,10 @@ export function ViewerRuntime({
                   case "adv.shortcuts":
                     setShortcutsOpen(true);
                     break;
+                  default: {
+                    const exhaustiveAction: never = actionId;
+                    void exhaustiveAction;
+                  }
                 }
               }}
             />
@@ -6897,6 +7175,7 @@ export function ViewerRuntime({
               z: avatarPosRef.current.z,
             }}
             placedObjects={placedObjects}
+            remotePeers={remoteMapPeers}
             sampleGroundHeight={sampleGroundHeight}
             onTeleportTo={(x, z) => {
               setTeleportRequest({ x, z, nonce: Date.now() });
@@ -6916,6 +7195,7 @@ export function ViewerRuntime({
               z: avatarPosRef.current.z,
             }}
             placedObjects={placedObjects}
+            remotePeers={remoteMapPeers}
             sampleGroundHeight={sampleGroundHeight}
             onTeleportTo={(x, z) => {
               setTeleportRequest({ x, z, nonce: Date.now() });
@@ -7056,7 +7336,7 @@ export function ViewerRuntime({
             onUploadLayerTexture={handleUploadLayerTexture}
             onClearLayerCustomTexture={handleClearLayerCustomTexture}
             onUpdateLayerScale={handleUpdateLayerScale}
-            onChangeElevationRanges={setElevationRanges}
+            onChangeElevationRanges={handleChangeElevationRanges}
             showParcels={showParcels}
             onToggleShowParcels={() => setShowParcels((s) => !s)}
             parcels={parcels}
@@ -7082,6 +7362,10 @@ export function ViewerRuntime({
 
           <TerrainStudioModal
             open={terrainStudioOpen && canEditLand}
+            onApplyPbrLayers={setTerrainLayers}
+            pbrLayers={terrainLayers}
+            elevationRanges={elevationRanges}
+            onApplyElevationRanges={handleChangeElevationRanges}
             onClose={() => setTerrainStudioOpen(false)}
             simId={worldId}
             simTitle={title}
@@ -7089,15 +7373,32 @@ export function ViewerRuntime({
             initialPreset={currentSceneRecord?.terrainPreset ?? initialTerrainPreset ?? "archipelago"}
             initialOceanEnabled={currentSceneRecord?.oceanEnabled ?? true}
             onSave={(studioHeights, studioResolution, seaLevel, generation) => {
-              const liveHeights = resampleTerrainHeightfield(studioHeights, studioResolution, TERRAIN_RESOLUTION);
+              const frame = generation?.terrainFrame ?? { sizeMeters: activeTerrainSize, centerMeters: { x: 0, z: 0 } };
+              const liveHeights = applyTerrainHeightfieldPatch(
+                heightsRef.current,
+                TERRAIN_RESOLUTION,
+                activeTerrainSize,
+                studioHeights,
+                studioResolution,
+                frame.sizeMeters,
+                frame.centerMeters,
+              );
               heightsRef.current = liveHeights;
               baseHeightsRef.current = new Float32Array(liveHeights);
               setTerrainPreset(generation?.preset ?? "archipelago");
               setTerrainSeed(generation?.seed ?? 20261221);
               setTerrainRevision((revision) => revision + 1);
               setEnvSettings((prev) => ({ ...prev, waterLevelY: seaLevel }));
+              const isFullTerrainFrame = Math.abs(frame.sizeMeters - activeTerrainSize) < 0.01 &&
+                Math.abs(frame.centerMeters.x) < 0.01 && Math.abs(frame.centerMeters.z) < 0.01;
               setInteractionNotice(
-                "已应用程序化地形：" + (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) + " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) + "山脉；512×512 高度图已保存，并重采样到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）",
+                isFullTerrainFrame
+                  ? "已应用完整地形：" + (generation?.preset ?? "archipelago") + " · Seed " + (generation?.seed ?? 20261221) +
+                    " · " + (generation?.islandCount ?? 8) + "岛 / " + (generation?.mountainRangeCount ?? 3) +
+                    "山脉；高度数据已映射到当前查看器网格（" + TERRAIN_RESOLUTION + "×" + TERRAIN_RESOLUTION + "）"
+                  : "已将局部地形补丁（" + frame.sizeMeters.toFixed(1) + "m，中心 " +
+                    frame.centerMeters.x.toFixed(1) + ", " + frame.centerMeters.z.toFixed(1) +
+                    "）合并到现有地形；补丁外区域保持不变。",
               );
             }}
           />

@@ -399,7 +399,9 @@ export interface ShapeSliderSpec {
 }
 
 /**
- * Exact Firestorm `panel_edit_shape.xml` + `avatar_lad.xml` 9-section accordion & sliders.
+ * Active Edit Shape sections backed by real skeleton bone transforms on all GLB/VRM/Bento avatars.
+ * Facial morph-target tabs (Eyes/Ears/Nose/Mouth/Chin) and non-functional fine sliders were removed
+ * because web rigs do not ship SL avatar_lad vertex morph maps.
  */
 export const SHAPE_TABS: Array<{ id: ShapeTabId; label: string; sliders: ShapeSliderSpec[] }> = [
   {
@@ -419,88 +421,7 @@ export const SHAPE_TABS: Array<{ id: ShapeTabId; label: string; sliders: ShapeSl
       { key: "headSize", paramId: 682, label: "Head Size · 头大小", minLabel: "Small Head", maxLabel: "Big Head" },
       { key: "headStretch", paramId: 647, label: "Head Stretch · 头宽窄", minLabel: "Squash Head", maxLabel: "Stretch Head" },
       { key: "headShape", paramId: 193, label: "Head Shape · 头型", minLabel: "More Square", maxLabel: "More Round" },
-      { key: "eggHead", paramId: 646, label: "Egg Head · 头顶弧度", minLabel: "Chin Heavy", maxLabel: "Forehead Heavy" },
       { key: "headLength", paramId: 773, label: "Head Length · 头长度", minLabel: "Flat Head", maxLabel: "Long Head" },
-      { key: "faceShear", paramId: 662, label: "Face Shear · 面部斜度", minLabel: "Shear Right Up", maxLabel: "Shear Left Up" },
-      { key: "foreheadAngle", paramId: 629, label: "Forehead Angle · 额头倾角", minLabel: "More Vertical", maxLabel: "More Sloped" },
-      { key: "browSize", paramId: 1, label: "Brow Size · 眉骨", minLabel: "Small", maxLabel: "Large" },
-      { key: "upperCheeks", paramId: 18, label: "Upper Cheeks · 上脸颊", minLabel: "Thin", maxLabel: "Puffy" },
-      { key: "lowerCheeks", paramId: 10, label: "Lower Cheeks · 下脸颊", minLabel: "Well-Fed", maxLabel: "Sunken" },
-      { key: "cheekbones", paramId: 14, label: "Cheek Bones · 颧骨", minLabel: "Low", maxLabel: "High" },
-    ],
-  },
-  {
-    id: "eyes",
-    label: "Eyes",
-    sliders: [
-      { key: "eyeSize", paramId: 690, label: "Eye Size · 眼大小", minLabel: "Beady Eyes", maxLabel: "Anime Eyes" },
-      { key: "eyeOpening", paramId: 24, label: "Eye Opening · 睁眼度", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "eyeSpacing", paramId: 196, label: "Eye Spacing · 眼距", minLabel: "Close Set Eyes", maxLabel: "Far Set Eyes" },
-      { key: "outerEyeCorner", paramId: 650, label: "Outer Eye Corner · 外眼角", minLabel: "Corner Down", maxLabel: "Corner Up" },
-      { key: "innerEyeCorner", paramId: 880, label: "Inner Eye Corner · 内眼角", minLabel: "Corner Down", maxLabel: "Corner Up" },
-      { key: "eyeDepth", paramId: 769, label: "Eye Depth · 眼窝深度", minLabel: "Sunken Eyes", maxLabel: "Bugged Eyes" },
-      { key: "upperEyelidFold", paramId: 21, label: "Upper Eyelid Fold · 双眼皮", minLabel: "Uncreased", maxLabel: "Creased" },
-      { key: "eyeBags", paramId: 23, label: "Eye Bags · 眼袋", minLabel: "Smooth", maxLabel: "Baggy" },
-      { key: "puffyEyelids", paramId: 765, label: "Puffy Eyelids · 浮肿眼睑", minLabel: "Flat", maxLabel: "Puffy" },
-      { key: "eyelashLength", paramId: 518, label: "Eyelash Length · 睫毛长度", minLabel: "Short", maxLabel: "Long" },
-      { key: "eyePop", paramId: 664, label: "Eye Pop · 眼球突出偏斜", minLabel: "Pop Right Eye", maxLabel: "Pop Left Eye" },
-    ],
-  },
-  {
-    id: "ears",
-    label: "Ears",
-    sliders: [
-      { key: "bigEars", paramId: 35, label: "Ear Size · 耳朵大小", minLabel: "Small", maxLabel: "Large" },
-      { key: "earsOut", paramId: 15, label: "Ear Angle · 耳朵外扩", minLabel: "In", maxLabel: "Out" },
-      { key: "attachedEarlobes", paramId: 22, label: "Attached Earlobes · 耳垂", minLabel: "Unattached", maxLabel: "Attached" },
-      { key: "pointyEars", paramId: 796, label: "Ear Tips · 精灵耳尖", minLabel: "Flat", maxLabel: "Pointy" },
-    ],
-  },
-  {
-    id: "nose",
-    label: "Nose",
-    sliders: [
-      { key: "noseSize", paramId: 2, label: "Nose Size · 鼻子大小", minLabel: "Small", maxLabel: "Large" },
-      { key: "noseWidth", paramId: 517, label: "Nose Width · 鼻宽", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "nostrilWidth", paramId: 4, label: "Nostril Width · 鼻翼宽", minLabel: "Narrow", maxLabel: "Broad" },
-      { key: "nostrilDivision", paramId: 759, label: "Nostril Division · 鼻孔间距", minLabel: "High", maxLabel: "Low" },
-      { key: "noseThickness", paramId: 20, label: "Nose Thickness · 鼻梁厚度", minLabel: "Thin Nose", maxLabel: "Bulbous Nose" },
-      { key: "upperBridge", paramId: 11, label: "Upper Bridge · 上鼻梁", minLabel: "Low", maxLabel: "High" },
-      { key: "lowerBridge", paramId: 758, label: "Lower Bridge · 下鼻梁", minLabel: "Low", maxLabel: "High" },
-      { key: "bridgeWidth", paramId: 27, label: "Bridge Width · 鼻梁宽", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "noseTipAngle", paramId: 19, label: "Nose Tip Angle · 鼻尖角度", minLabel: "Downturned", maxLabel: "Upturned" },
-      { key: "noseTipShape", paramId: 6, label: "Nose Tip Shape · 鼻尖形状", minLabel: "Pointy", maxLabel: "Bulbous" },
-      { key: "crookedNose", paramId: 656, label: "Crooked Nose · 鼻偏移", minLabel: "Nose Left", maxLabel: "Nose Right" },
-    ],
-  },
-  {
-    id: "mouth",
-    label: "Mouth",
-    sliders: [
-      { key: "lipWidth", paramId: 155, label: "Lip Width · 嘴宽", minLabel: "Narrow Lips", maxLabel: "Wide Lips" },
-      { key: "lipFullness", paramId: 653, label: "Lip Fullness · 唇部饱满度", minLabel: "Less Full", maxLabel: "More Full" },
-      { key: "lipThickness", paramId: 505, label: "Lip Thickness · 唇厚", minLabel: "Thin Lips", maxLabel: "Fat Lips" },
-      { key: "lipRatio", paramId: 799, label: "Lip Ratio · 上下唇比例", minLabel: "More Upper Lip", maxLabel: "More Lower Lip" },
-      { key: "mouthPosition", paramId: 506, label: "Mouth Position · 嘴部高低", minLabel: "High", maxLabel: "Low" },
-      { key: "mouthCorner", paramId: 659, label: "Mouth Corner · 嘴角", minLabel: "Corner Down", maxLabel: "Corner Up" },
-      { key: "lipCleftDepth", paramId: 764, label: "Lip Cleft Depth · 人中深度", minLabel: "Shallow", maxLabel: "Deep" },
-      { key: "lipCleft", paramId: 25, label: "Lip Cleft · 人中宽度", minLabel: "Narrow", maxLabel: "Wide" },
-      { key: "shiftMouth", paramId: 663, label: "Shift Mouth · 嘴偏移", minLabel: "Shift Left", maxLabel: "Shift Right" },
-    ],
-  },
-  {
-    id: "chin",
-    label: "Chin",
-    sliders: [
-      { key: "chinAngle", paramId: 7, label: "Chin Angle · 下巴角度", minLabel: "Chin Out", maxLabel: "Chin In" },
-      { key: "jawShape", paramId: 17, label: "Jaw Shape · 下颌形状", minLabel: "Pointy", maxLabel: "Square" },
-      { key: "chinDepth", paramId: 185, label: "Chin Depth · 下巴深度", minLabel: "Shallow", maxLabel: "Deep" },
-      { key: "jawAngle", paramId: 760, label: "Jaw Angle · 下颌角", minLabel: "Low Jaw", maxLabel: "High Jaw" },
-      { key: "jawJut", paramId: 665, label: "Jaw Jut · 下颌咬合", minLabel: "Overbite", maxLabel: "Underbite" },
-      { key: "jowls", paramId: 12, label: "Jowls · 下颌肉", minLabel: "Less", maxLabel: "More" },
-      { key: "chinCleft", paramId: 5, label: "Chin Cleft · 下巴沟", minLabel: "Round", maxLabel: "Cleft" },
-      { key: "upperChinCleft", paramId: 13, label: "Upper Chin Cleft · 上下巴沟", minLabel: "Round", maxLabel: "Cleft" },
-      { key: "chinNeck", paramId: 8, label: "Chin-Neck · 下巴颈部", minLabel: "Tight Chin", maxLabel: "Double Chin" },
     ],
   },
   {
@@ -513,12 +434,9 @@ export const SHAPE_TABS: Array<{ id: ShapeTabId; label: string; sliders: ShapeSl
       { key: "shoulderWidth", paramId: 36, label: "Shoulders · 肩宽", minLabel: "Narrow", maxLabel: "Broad" },
       { key: "pectorals", paramId: 685, label: "Pectorals · 胸肌", minLabel: "Big Pectorals", maxLabel: "Sunken Chest", sex: "male" },
       { key: "breastSize", paramId: 105, label: "Breast Size · 胸围", minLabel: "Small", maxLabel: "Large", sex: "female" },
-      { key: "breastBuoyancy", paramId: 507, label: "Breast Buoyancy · 胸挺度", minLabel: "Less Gravity", maxLabel: "More Gravity", sex: "female" },
-      { key: "breastCleavage", paramId: 684, label: "Breast Cleavage · 胸距", minLabel: "Separate", maxLabel: "Join", sex: "female" },
       { key: "armLength", paramId: 693, label: "Arm Length · 臂长", minLabel: "Short Arms", maxLabel: "Long Arms" },
       { key: "handSize", paramId: 675, label: "Hand Size · 手大小", minLabel: "Small Hands", maxLabel: "Large Hands" },
       { key: "torsoLength", paramId: 38, label: "Torso Length · 躯干长", minLabel: "Short Torso", maxLabel: "Long Torso" },
-      { key: "loveHandles", paramId: 676, label: "Love Handles · 腰侧赘肉", minLabel: "Less Love", maxLabel: "More Love" },
       { key: "bellySize", paramId: 157, label: "Belly Size · 腹部", minLabel: "Small", maxLabel: "Big" },
     ],
   },
@@ -532,7 +450,6 @@ export const SHAPE_TABS: Array<{ id: ShapeTabId; label: string; sliders: ShapeSl
       { key: "hipLength", paramId: 842, label: "Hip Length · 胯长", minLabel: "Short Hips", maxLabel: "Long Hips" },
       { key: "buttSize", paramId: 795, label: "Butt Size · 臀部饱满", minLabel: "Flat Butt", maxLabel: "Big Butt" },
       { key: "malePackage", paramId: 879, label: "Package · 裆部轮廓", minLabel: "Coin Purse", maxLabel: "Duffle Bag", sex: "male" },
-      { key: "saddleBags", paramId: 753, label: "Saddle Bags · 大腿外侧", minLabel: "Less Saddle", maxLabel: "More Saddle" },
       { key: "kneeAngle", paramId: 841, label: "Knee Angle · 膝盖角度", minLabel: "Knock Kneed", maxLabel: "Bow Legged" },
       { key: "footSize", paramId: 515, label: "Foot Size · 脚大小", minLabel: "Small", maxLabel: "Big" },
     ],
@@ -1529,7 +1446,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
   const [savedTextures, setSavedTextures] = useState<SavedSkinTexture[]>([]);
   const [textureLibraryOpen, setTextureLibraryOpen] = useState(false);
   const [activeZone, setActiveZone] = useState<SkinZoneId>("head");
-  const [activeTab, setActiveTab] = useState<SkinTabId>("color");
   const [notice, setNotice] = useState<string | null>(null);
   const [autoFocus, setAutoFocus] = useState(true);
   const importRef = useRef<HTMLInputElement | null>(null);
@@ -1603,7 +1519,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
   }, []);
 
   const pbr = ensurePbr(skin);
-  const params: SlSkinParams = { ...DEFAULT_SL_SKIN_PARAMS, ...(skin.params ?? {}) };
   const isDirty = JSON.stringify(skin) !== JSON.stringify(baselineSkin);
 
   const commitSkin = (next: SlSkinSlots) => {
@@ -1615,10 +1530,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
       setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
       window.dispatchEvent(new CustomEvent(SL_SKIN_EVENT, { detail: next }));
     }
-  };
-
-  const updateParam = (key: keyof SlSkinParams, val: number) => {
-    commitSkin({ ...skinRef.current, params: { ...params, [key]: val } });
   };
 
   const updatePbrMap = (zone: SkinZoneId, channel: SkinPbrChannel, dataUrl: string | null) => {
@@ -1785,7 +1696,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
                   title={`点击选择 ${z.label} 贴图（PNG / JPEG / WebP）`}
                   onClick={() => {
                     setActiveZone(z.id);
-                    setActiveTab("pbr");
                     zonePickerRefs.current[z.id]?.click();
                   }}
                   style={{
@@ -1912,7 +1822,7 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
         onRefocus={() => dispatchAppearanceFocus(focusZone)}
       />
 
-      {/* Firestorm panel_edit_skin.xml Single-Expansion Accordion (4 Firestorm tabs + PBR Maps) */}
+      {/* Texture-only Skin PBR Maps (sliders removed per user design) */}
       <div
         style={{
           display: "flex",
@@ -1926,105 +1836,8 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
           border: "1px solid #3f3f3a",
         }}
       >
-        {SKIN_PARAM_TABS.map((tab) => {
-          const expanded = activeTab === tab.id;
-          return (
-            <div key={tab.id} style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>
-              <button
-                type="button"
-                aria-expanded={expanded}
-                onClick={() => setActiveTab(tab.id)}
-                style={{
-                  width: "100%",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  padding: "5px 8px",
-                  border: "none",
-                  background: expanded ? "#4c568c" : "#32322e",
-                  color: "#ffffff",
-                  cursor: "pointer",
-                  textAlign: "left",
-                }}
-              >
-                <span>{expanded ? "▾" : "▸"} {tab.label}</span>
-                <span style={{ fontSize: 10, color: expanded ? "#dbeafe" : "#94a3b8" }}>{tab.sliders.length}</span>
-              </button>
-
-              {expanded && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                    padding: 8,
-                    background: "#1e1e1c",
-                    maxHeight: 250,
-                    overflowY: "auto",
-                  }}
-                >
-                  {tab.sliders.map((s) => {
-                    const val = Number(params[s.key] ?? DEFAULT_SL_SKIN_PARAMS[s.key] ?? 0);
-                    return (
-                      <label
-                        key={s.key}
-                        style={{ display: "flex", flexDirection: "column", gap: 3, paddingBottom: 6, borderBottom: "1px solid rgba(255,255,255,0.06)" }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#e2e8f0", fontWeight: 600 }}>
-                          <span
-                            title={t("双击恢复默认值")}
-                            onDoubleClick={() => updateParam(s.key, DEFAULT_SL_SKIN_PARAMS[s.key])}
-                          >
-                            {localizeFirestormLabel(s.label)}
-                          </span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={val}
-                            onChange={(e) => updateParam(s.key, Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
-                            style={{
-                              width: 46,
-                              fontSize: 11,
-                              textAlign: "right",
-                              padding: "1px 5px",
-                              borderRadius: 3,
-                              border: "1px solid #5a5a54",
-                              background: "#dcdcd6",
-                              color: "#111110",
-                              fontWeight: 700,
-                            }}
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={val}
-                          onChange={(e) => updateParam(s.key, Number(e.target.value))}
-                          style={{ width: "100%", accentColor: "#7888d1" }}
-                        />
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#94a3b8" }}>
-                          <span>{s.minLabel}</span>
-                          <span>{s.maxLabel}</span>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {/* Extended PBR Maps Accordion Tab */}
         <div style={{ borderRadius: 4, overflow: "hidden", border: "1px solid #3a3a35" }}>
-          <button
-            type="button"
-            aria-expanded={activeTab === "pbr"}
-            onClick={() => setActiveTab("pbr")}
+          <div
             style={{
               width: "100%",
               display: "flex",
@@ -2033,43 +1846,15 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
               fontSize: 11,
               fontWeight: 700,
               padding: "5px 8px",
-              border: "none",
-              background: activeTab === "pbr" ? "#4c568c" : "#32322e",
+              background: "#4c568c",
               color: "#ffffff",
-              cursor: "pointer",
-              textAlign: "left",
             }}
           >
-            <span>{activeTab === "pbr" ? "▾" : "▸"} PBR Maps ({activeZone.toUpperCase()})</span>
-            <span style={{ fontSize: 10, color: activeTab === "pbr" ? "#dbeafe" : "#94a3b8" }}>5</span>
-          </button>
+            <span>▾ PBR Maps ({activeZone.toUpperCase()})</span>
+            <span style={{ fontSize: 10, color: "#dbeafe" }}>5</span>
+          </div>
 
-          {activeTab === "pbr" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, background: "#1e1e1c" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, paddingBottom: 6, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
-                <label style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 600 }}>
-                  Roughness：{params.skinRoughness}
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={params.skinRoughness}
-                    onChange={(e) => updateParam("skinRoughness", Number(e.target.value))}
-                    style={{ width: "100%", accentColor: "#7888d1" }}
-                  />
-                </label>
-                <label style={{ fontSize: 10, color: "#e2e8f0", fontWeight: 600 }}>
-                  Metallic：{params.skinMetallic}
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={params.skinMetallic}
-                    onChange={(e) => updateParam("skinMetallic", Number(e.target.value))}
-                    style={{ width: "100%", accentColor: "#7888d1" }}
-                  />
-                </label>
-              </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 7, padding: 8, background: "#1e1e1c" }}>
               {SKIN_PBR_CHANNELS.map((ch) => {
                 const url = pbr[activeZone][ch.key];
                 const refKey = `${activeZone}-${ch.key}`;
@@ -2129,7 +1914,6 @@ export function SlSkinEditorPanel({ active = true }: { active?: boolean }) {
                 );
               })}
             </div>
-          )}
         </div>
       </div>
 

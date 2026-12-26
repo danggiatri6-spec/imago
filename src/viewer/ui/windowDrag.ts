@@ -156,13 +156,20 @@ function positionWindow(root: HTMLElement, left: number, top: number, width?: nu
 
 export function defaultBounds(): { left: number; top: number; right: number; bottom: number } {
   if (typeof document !== "undefined") {
+    let minTop = 0;
+    const topStack = document.querySelector(".fs-top-stack");
+    if (topStack instanceof HTMLElement) {
+      const tr = topStack.getBoundingClientRect();
+      if (tr.height > 0) minTop = Math.ceil(tr.bottom + 6);
+    }
     const viewer = document.querySelector(".viewer-runtime-container");
     if (viewer instanceof HTMLElement) {
       const rect = viewer.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+        return { left: rect.left, top: Math.max(rect.top, minTop), right: rect.right, bottom: rect.bottom };
       }
     }
+    return { left: 0, top: minTop, right: window.innerWidth, bottom: window.innerHeight };
   }
   return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
 }
