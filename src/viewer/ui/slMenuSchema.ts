@@ -431,11 +431,11 @@ export const SL_ACTION_REGISTRY: Readonly<Record<SlActionId, SlActionRegistryEnt
   "build.upload.slXml": {
     actionId: "build.upload.slXml",
     menuPath: "Build > Import SL XML",
-    implementation: "ViewerRuntime -> ObjectEditPanel XML upload flow",
+    implementation: "ViewerRuntime -> explicit unsupported notice (parser not wired to viewer upload flow)",
     permission: "creator",
-    status: "implemented",
-    test: "slXmlObjectImport.test.ts",
-    fallback: "Blocked with notice in Player mode",
+    status: "partial",
+    test: "slMenuSchema.test.ts",
+    fallback: "Explains SL XML / OXP import is not yet connected; does not launch mesh picker",
   },
   "build.upload.exhibit": {
     actionId: "build.upload.exhibit",
@@ -872,6 +872,9 @@ export type PieActionId =
 export const UNIMPLEMENTED_PIE_ACTIONS: ReadonlySet<PieActionId> = new Set<PieActionId>([
   "hudMenu",
   "gestures",
+  "inviteGroup",
+  "giveCard",
+  "drop",
   "textures",
   "displayNormal",
   "displayNever",

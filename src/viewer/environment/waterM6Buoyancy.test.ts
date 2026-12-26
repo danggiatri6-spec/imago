@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_BOAT_BUOYANCY,
+  DEFAULT_SCENE_OBJECT_BUOYANCY,
+  detectSceneObjectWaterEntry,
+  stepSceneBuoyantObject,
   WaterRippleSimulator,
   sampleSimpleWaveHeight,
   stepBuoyantBody,

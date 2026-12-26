@@ -176,6 +176,7 @@ export function ObjectEditPanel({
   hideWater = false,
   onChangeHideWater,
   onOpenCreatorGlbPanel,
+  onImportLocalMesh,
   onExportEntireSkyboxGlb,
   onRunInventoryScript,
   onStopInventoryScript,
@@ -674,6 +675,18 @@ export function ObjectEditPanel({
 
   return (
     <>
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept=".glb,.gltf,.obj,.fbx,.stl,.ply,.dae,.3ds,.usdz,.3mf,.amf,.wrl,model/gltf-binary,model/gltf+json,model/obj,model/stl"
+        hidden
+        aria-label="导入 3D 模型文件"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) onImportLocalMesh?.(file);
+          event.currentTarget.value = "";
+        }}
+      />
       {/* SL Top-Center Live X / Y / Z Readout Pill (matches SL screenshot!) */}
       {item && (
         <div

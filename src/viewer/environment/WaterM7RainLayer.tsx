@@ -16,6 +16,7 @@ export interface WaterM7RainLayerProps {
   visible: boolean;
   avatarPosRef: MutableRefObject<THREE.Vector3>;
   sampleGroundHeight?: (x: number, z: number) => number;
+  sampleWaterSurface?: (x: number, z: number) => number | null;
   thunderEnabled?: boolean;
   lightningEnabled?: boolean;
 }
@@ -121,6 +122,7 @@ export function WaterM7RainLayer({
   visible,
   avatarPosRef,
   sampleGroundHeight,
+  sampleWaterSurface,
   thunderEnabled = false,
   lightningEnabled = false,
 }: WaterM7RainLayerProps) {
@@ -180,6 +182,15 @@ export function WaterM7RainLayer({
   useEffect(() => {
     stormAudioRef.current?.setRainWeather(visible ? weather : "clear");
   }, [weather, visible]);
+
+  const getImpactHeight = (x: number, z: number) => {
+    const localWaterY = sampleWaterSurface?.(x, z);
+    const waterY = localWaterY !== null && localWaterY !== undefined && Number.isFinite(localWaterY)
+      ? localWaterY
+      : waterLevelY;
+    const groundY = sampleGroundHeight ? sampleGroundHeight(x, z) : waterY;
+    return Math.max(waterY, Number.isFinite(groundY) ? groundY : waterY);
+  };
 
   const isRain = weather === "light-rain" || weather === "heavy-rain" || rainIntensity > 0.05;
   const isSnow = weather === "snow";
@@ -365,7 +376,7 @@ export function WaterM7RainLayer({
           emitAccumRef.current -= 1;
           const sx = av.x + (Math.random() - 0.5) * 18;
           const sz = av.z + (Math.random() - 0.5) * 18;
-          const baseGround = Math.max(waterLevelY, sampleGroundHeight ? sampleGroundHeight(sx, sz) : waterLevelY);
+          const baseGround = getImpactHeight(sx, sz);
           const roofTop = sampleRoofTop(sx, sz, shelters);
           const sy = (roofTop !== null ? Math.max(baseGround, roofTop) : baseGround) + 0.04;
           splashSimRef.current.emit(
@@ -460,7 +471,7 @@ export function WaterM7RainLayer({
         st.vx = 0;
         st.vy = -0.35 - Math.random() * 0.4;
         st.vz = 0;
-        st.groundY = Math.max(waterLevelY, sampleGroundHeight ? sampleGroundHeight(dx, dz) : waterLevelY);
+        st.groundY = getImpactHeight(dx, dz);
         st.age = 0;
         st.maxAge = 1.1;
       }
@@ -502,8 +513,8 @@ export function WaterM7RainLayer({
         let y = arr[i * 3 + 1]! - (1.45 + (i % 5) * 0.25) * dt;
         let z = arr[i * 3 + 2]! + Math.cos(t * 1.1 + phase) * 0.7 * dt;
         const roofTop = sampleRoofTop(x, z, shelters);
-        if (y < waterLevelY - 0.1 || (roofTop !== null && y <= roofTop + 0.1)) {
-          y = waterLevelY + 12 + Math.random() * 3;
+        if (y < getImpactHeight(x, z) - 0.1 || (roofTop !== null && y <= roofTop + 0.1)) {
+          y = getImpactHeight(x, z) + 12 + Math.random() * 3;
           x = av.x + (Math.random() - 0.5) * 24;
           z = av.z + (Math.random() - 0.5) * 24;
         }

@@ -118,7 +118,7 @@ export function buildRiverSplineMeshData(
   }
 
   // Subdivide polyline smoothly using Catmull-Rom interpolation
-  const sampled: Array<{ x: number; z: number; width: number; s: number }> = [];
+  const sampled: Array<{ x: number; y: number; z: number; width: number; s: number }> = [];
   let accumS = 0;
 
   for (let seg = 0; seg < points.length - 1; seg++) {
@@ -143,13 +143,14 @@ export function buildRiverSplineMeshData(
 
       const x = catmull(p0.x, p1.x, p2.x, p3.x);
       const z = catmull(p0.z, p1.z, p2.z, p3.z);
+      const y = catmull(p0.y ?? surfaceY, p1.y ?? surfaceY, p2.y ?? surfaceY, p3.y ?? surfaceY);
       const width = Math.max(0.5, p1.widthMeters + (p2.widthMeters - p1.widthMeters) * t);
 
       if (sampled.length > 0) {
         const prev = sampled[sampled.length - 1]!;
         accumS += Math.hypot(x - prev.x, z - prev.z);
       }
-      sampled.push({ x, z, width, s: accumS });
+      sampled.push({ x, y, z, width, s: accumS });
     }
   }
 
@@ -178,7 +179,7 @@ export function buildRiverSplineMeshData(
       const offset = (frac - 0.5) * curr.width;
       const vi = r * cols + c;
       positions[vi * 3] = curr.x + nx * offset;
-      positions[vi * 3 + 1] = surfaceY;
+      positions[vi * 3 + 1] = curr.y;
       positions[vi * 3 + 2] = curr.z + nz * offset;
 
       normals[vi * 3] = 0;

@@ -1,4 +1,4 @@
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -6,15 +6,28 @@ import {
   applyTerraformBrush,
   type LandParcel,
   sampleTerrainHeight,
-  TERRAIN_RESOLUTION,
   TERRAIN_SIZE,
   type TerraformTool,
 } from "./terrainEngine";
 import {
-  createProceduralTerrainTexture,
+  buildTerrainChunkGeometryData,
+  createTerrainChunks,
+  getTerrainChunkSegments,
+  getTerrainChunkSegmentsWithHysteresis,
+  getTerrainChunkNeighborSegments,
+  getTerrainChunkBoundaryNormal,
+  getTerrainChunksIntersectingBrush,
+  type TerrainChunkNeighborSegments,
+} from "./terrainLod";
+import {
   type TerrainElevationRanges,
   type TerrainTextureLayer,
 } from "./terrainTextures";
+import {
+  buildTerrainPbrAtlases,
+  disposeTerrainPbrAtlases,
+  type TerrainPbrAtlases,
+} from "./terrainPbrAtlas";
 
 export interface TerrainSurfaceProps {
   heightsRef: MutableRefObject<Float32Array>;
@@ -61,12 +74,13 @@ const TERRAIN_VERTEX_SHADER = /* glsl */ `
 `;
 
 const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uTex0;
-  uniform sampler2D uTex1;
-  uniform sampler2D uTex2;
-  uniform sampler2D uTex3;
-  uniform vec4 uTileScales;   // x=L1, y=L2, z=L3, w=L4
-  uniform vec3 uLevels;       // x=L1->L2, y=L2->L3, z=L3->L4
+  uniform sampler2D uAlbedoAtlas;
+  uniform sampler2D uNormalAtlas;
+  uniform sampler2D uOrmAtlas;
+  uniform vec4 uTileScalesA;
+  uniform vec4 uTileScalesB;
+  uniform vec4 uElevationLevelsA;
+  uniform vec3 uElevationLevelsB;
   uniform float uBlendWidth;
   uniform float uWaterLevelY;
   uniform vec3 uSunDir;
@@ -79,6 +93,31 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
 
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
+
+  vec2 terrainAtlasUv(vec2 worldUv, float layerIndex) {
+    vec2 tile = fract(worldUv);
+    vec2 tileOffset = vec2(mod(layerIndex, 4.0), floor(layerIndex * 0.25)) * vec2(0.25, 0.5);
+    return tileOffset + vec2(8.5 / 2048.0, 8.5 / 1024.0) + tile * vec2(495.0 / 2048.0, 495.0 / 1024.0);
+  }
+
+  const float TERRAIN_PI = 3.14159265359;
+
+  float distributionGGX(float nDotH, float roughnessValue) {
+    float a = roughnessValue * roughnessValue;
+    float a2 = a * a;
+    float denominator = nDotH * nDotH * (a2 - 1.0) + 1.0;
+    return a2 / max(TERRAIN_PI * denominator * denominator, 0.0001);
+  }
+
+  float geometrySchlickGGX(float nDotX, float roughnessValue) {
+    float r = roughnessValue + 1.0;
+    float k = (r * r) / 8.0;
+    return nDotX / max(nDotX * (1.0 - k) + k, 0.0001);
+  }
+
+  vec3 fresnelSchlick(float cosine, vec3 f0) {
+    return f0 + (1.0 - f0) * pow(1.0 - clamp(cosine, 0.0, 1.0), 5.0);
+  }
 
   float hash21(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
@@ -146,33 +185,90 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 xz = vWorldPos.xz;
-    vec3 N = normalize(vWorldNormal);
+    vec3 baseN = normalize(vWorldNormal);
     vec3 L = normalize(uSunDir);
 
-    // Sample all 4 SL elevation terrain textures with per-layer tiling
-    vec3 c0 = texture2D(uTex0, xz * uTileScales.x).rgb;
-    vec3 c1 = texture2D(uTex1, xz * uTileScales.y).rgb;
-    vec3 c2 = texture2D(uTex2, xz * uTileScales.z).rgb;
-    vec3 c3 = texture2D(uTex3, xz * uTileScales.w).rgb;
+    // Eight independently tiled material layers share three packed GPU atlases.
+    vec2 uv0 = terrainAtlasUv(xz * uTileScalesA.x, 0.0);
+    vec2 uv1 = terrainAtlasUv(xz * uTileScalesA.y, 1.0);
+    vec2 uv2 = terrainAtlasUv(xz * uTileScalesA.z, 2.0);
+    vec2 uv3 = terrainAtlasUv(xz * uTileScalesA.w, 3.0);
+    vec2 uv4 = terrainAtlasUv(xz * uTileScalesB.x, 4.0);
+    vec2 uv5 = terrainAtlasUv(xz * uTileScalesB.y, 5.0);
+    vec2 uv6 = terrainAtlasUv(xz * uTileScalesB.z, 6.0);
+    vec2 uv7 = terrainAtlasUv(xz * uTileScalesB.w, 7.0);
+    vec3 c0 = texture2D(uAlbedoAtlas, uv0).rgb;
+    vec3 c1 = texture2D(uAlbedoAtlas, uv1).rgb;
+    vec3 c2 = texture2D(uAlbedoAtlas, uv2).rgb;
+    vec3 c3 = texture2D(uAlbedoAtlas, uv3).rgb;
+    vec3 c4 = texture2D(uAlbedoAtlas, uv4).rgb;
+    vec3 c5 = texture2D(uAlbedoAtlas, uv5).rgb;
+    vec3 c6 = texture2D(uAlbedoAtlas, uv6).rgb;
+    vec3 c7 = texture2D(uAlbedoAtlas, uv7).rgb;
+    vec3 n0 = texture2D(uNormalAtlas, uv0).rgb * 2.0 - 1.0;
+    vec3 n1 = texture2D(uNormalAtlas, uv1).rgb * 2.0 - 1.0;
+    vec3 n2 = texture2D(uNormalAtlas, uv2).rgb * 2.0 - 1.0;
+    vec3 n3 = texture2D(uNormalAtlas, uv3).rgb * 2.0 - 1.0;
+    vec3 n4 = texture2D(uNormalAtlas, uv4).rgb * 2.0 - 1.0;
+    vec3 n5 = texture2D(uNormalAtlas, uv5).rgb * 2.0 - 1.0;
+    vec3 n6 = texture2D(uNormalAtlas, uv6).rgb * 2.0 - 1.0;
+    vec3 n7 = texture2D(uNormalAtlas, uv7).rgb * 2.0 - 1.0;
+    vec3 orm0 = texture2D(uOrmAtlas, uv0).rgb;
+    vec3 orm1 = texture2D(uOrmAtlas, uv1).rgb;
+    vec3 orm2 = texture2D(uOrmAtlas, uv2).rgb;
+    vec3 orm3 = texture2D(uOrmAtlas, uv3).rgb;
+    vec3 orm4 = texture2D(uOrmAtlas, uv4).rgb;
+    vec3 orm5 = texture2D(uOrmAtlas, uv5).rgb;
+    vec3 orm6 = texture2D(uOrmAtlas, uv6).rgb;
+    vec3 orm7 = texture2D(uOrmAtlas, uv7).rgb;
 
     // Organic FBM height perturbation prevents artificial horizontal stripes
-    float halfBlend = max(uBlendWidth * 0.5, 0.05);
+    float halfBlend = max(uBlendWidth * 0.5, 0.005);
     float organicNoise = (fbm(xz * 0.14) - 0.5) * uBlendWidth * 0.82;
     float h = vWorldPos.y + organicNoise;
 
-    // SL 4-layer smooth elevation blending: Layer 1 -> Layer 2 -> Layer 3 -> Layer 4
-    float b12 = smoothstep(uLevels.x - halfBlend, uLevels.x + halfBlend, h);
-    float b23 = smoothstep(uLevels.y - halfBlend, uLevels.y + halfBlend, h);
-    float b34 = smoothstep(uLevels.z - halfBlend, uLevels.z + halfBlend, h);
+    // Seven centimeter-adjustable boundaries blend eight terrain material layers.
+    float b12 = smoothstep(uElevationLevelsA.x - halfBlend, uElevationLevelsA.x + halfBlend, h);
+    float b23 = smoothstep(uElevationLevelsA.y - halfBlend, uElevationLevelsA.y + halfBlend, h);
+    float b34 = smoothstep(uElevationLevelsA.z - halfBlend, uElevationLevelsA.z + halfBlend, h);
+    float b45 = smoothstep(uElevationLevelsA.w - halfBlend, uElevationLevelsA.w + halfBlend, h);
+    float b56 = smoothstep(uElevationLevelsB.x - halfBlend, uElevationLevelsB.x + halfBlend, h);
+    float b67 = smoothstep(uElevationLevelsB.y - halfBlend, uElevationLevelsB.y + halfBlend, h);
+    float b78 = smoothstep(uElevationLevelsB.z - halfBlend, uElevationLevelsB.z + halfBlend, h);
 
     vec3 albedo = mix(c0, c1, b12);
     albedo = mix(albedo, c2, b23);
     albedo = mix(albedo, c3, b34);
+    albedo = mix(albedo, c4, b45);
+    albedo = mix(albedo, c5, b56);
+    albedo = mix(albedo, c6, b67);
+    albedo = mix(albedo, c7, b78);
+
+    vec3 tangentNormal = mix(n0, n1, b12);
+    tangentNormal = mix(tangentNormal, n2, b23);
+    tangentNormal = mix(tangentNormal, n3, b34);
+    tangentNormal = mix(tangentNormal, n4, b45);
+    tangentNormal = mix(tangentNormal, n5, b56);
+    tangentNormal = mix(tangentNormal, n6, b67);
+    tangentNormal = normalize(mix(tangentNormal, n7, b78));
+    vec3 orm = mix(orm0, orm1, b12);
+    orm = mix(orm, orm2, b23);
+    orm = mix(orm, orm3, b34);
+    orm = mix(orm, orm4, b45);
+    orm = mix(orm, orm5, b56);
+    orm = mix(orm, orm6, b67);
+    orm = mix(orm, orm7, b78);
+    float roughness = clamp(orm.g, 0.04, 1.0);
+    float ambientOcclusion = clamp(orm.r, 0.0, 1.0);
+    float metallic = clamp(orm.b, 0.0, 1.0);
+    vec3 tangent = normalize(vec3(1.0, 0.0, 0.0) - baseN * baseN.x);
+    vec3 bitangent = normalize(cross(tangent, baseN));
+    vec3 N = normalize(tangent * tangentNormal.x + bitangent * tangentNormal.y + baseN * tangentNormal.z);
 
     // Subtle cliff slope blending toward Layer 3 rock on steep slopes above water
     float slope = 1.0 - clamp(N.y, 0.0, 1.0);
     float cliffMask = smoothstep(0.18, 0.45, slope) * smoothstep(uWaterLevelY + 0.1, uWaterLevelY + 1.2, vWorldPos.y);
-    albedo = mix(albedo, c2 * 0.92, cliffMask * 0.72);
+    albedo = mix(albedo, c5 * 0.92, cliffMask * 0.72);
 
     // Wet shoreline darkening right around water level
     float wetBand = 1.0 - smoothstep(uWaterLevelY - 0.2, uWaterLevelY + 0.35, vWorldPos.y);
@@ -190,20 +286,32 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     float wetness = clamp(uRainWetness, 0.0, 1.0);
     albedo *= mix(1.0, 0.66, wetness * (0.35 + 0.65 * puddleMask));
 
-    // Physically balanced hemisphere + directional sun lighting
+    // Cook-Torrance GGX metallic-roughness lighting with tangent-space normal and AO.
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 H = normalize(L + V);
     float NdotL = max(dot(N, L), 0.0);
+    float NdotV = max(dot(N, V), 0.001);
+    float NdotH = max(dot(N, H), 0.0);
+    float VdotH = max(dot(V, H), 0.0);
     vec3 hemiLight = mix(vec3(0.20, 0.25, 0.28), uSkyColor * 0.72, N.y * 0.5 + 0.5);
-    vec3 directLight = uSunColor * NdotL * 1.15;
-    vec3 litColor = albedo * (hemiLight * 0.62 + directLight * 0.85);
+    vec3 F0 = mix(vec3(0.04), albedo, metallic);
+    vec3 F = fresnelSchlick(VdotH, F0);
+    float D = distributionGGX(NdotH, roughness);
+    float G = geometrySchlickGGX(NdotV, roughness) * geometrySchlickGGX(max(NdotL, 0.001), roughness);
+    vec3 specular = (D * G * F) / max(4.0 * NdotV * max(NdotL, 0.001), 0.001);
+    vec3 diffuseWeight = (vec3(1.0) - F) * (1.0 - metallic);
+    vec3 diffuse = diffuseWeight * albedo / TERRAIN_PI;
+    vec3 ambientLight = albedo * (1.0 - metallic) * hemiLight * 0.62 * mix(1.0, ambientOcclusion, 0.85);
+    vec3 directLight = (diffuse + specular) * uSunColor * NdotL * 1.15;
+    vec3 litColor = ambientLight + directLight;
 
     if (wetness > 0.01 && uRainReflectivity > 0.01) {
-      vec3 V = normalize(cameraPosition - vWorldPos);
       vec2 rip = computeTerrainRainRipple(xz, uTime) * wetness * (0.35 + 0.65 * puddleMask) * flatMask * aboveWater;
       vec3 Nrip = normalize(N + vec3(rip.x * 0.48, 0.0, rip.y * 0.48));
       vec3 R = reflect(-V, Nrip);
-      vec3 H = normalize(L + V);
+      vec3 Hwet = normalize(L + V);
       float fresnel = 0.1 + 0.9 * pow(1.0 - max(dot(Nrip, V), 0.0), 2.1);
-      float spec = pow(max(dot(Nrip, H), 0.0), mix(28.0, 96.0, puddleMask));
+      float spec = pow(max(dot(Nrip, Hwet), 0.0), mix(96.0, 28.0, roughness));
       float reflStrength = wetness * clamp(uRainReflectivity, 0.0, 1.8) * (0.42 + 0.58 * puddleMask) * aboveWater;
       vec3 invertedSkyRefl = mix(uFogColor * 1.02, uSkyColor * 1.12, pow(clamp(R.y, 0.0, 1.0), 0.55));
       float sunDiscRefl = pow(max(dot(R, L), 0.0), 42.0);
@@ -237,11 +345,12 @@ function ParcelBorders({
   const lines = useMemo(() => {
     void revision;
     const heights = heightsRef.current;
+    const sourceResolution = Math.round(Math.sqrt(heights.length));
     return parcels.map((parcel) => {
       const pts: THREE.Vector3[] = [];
       const steps = 18;
       const sampleY = (x: number, z: number) =>
-        Math.max(sampleTerrainHeight(heights, TERRAIN_RESOLUTION, terrainSize, x, z), -0.15) + 0.14;
+        Math.max(sampleTerrainHeight(heights, sourceResolution, terrainSize, x, z), -0.15) + 0.14;
 
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
@@ -297,6 +406,54 @@ function ParcelBorders({
   );
 }
 
+type TerrainChunkMeshProps = {
+  chunk: ReturnType<typeof createTerrainChunks>[number];
+  segments: number;
+  neighborSegments: TerrainChunkNeighborSegments;
+  rebuildToken: number;
+  terrainRevision: number;
+  heightsRef: MutableRefObject<Float32Array>;
+  sourceResolution: number;
+  terrainSize: number;
+  material: THREE.Material;
+  onPointerDown: (event: ThreeEvent<PointerEvent>) => void;
+  onPointerMove: (event: ThreeEvent<PointerEvent>) => void;
+  onPointerUp: (event: ThreeEvent<PointerEvent>) => void;
+  onPointerOut: (event: ThreeEvent<PointerEvent>) => void;
+};
+
+function TerrainChunkMesh({ chunk, segments, neighborSegments, rebuildToken, terrainRevision, heightsRef, sourceResolution, terrainSize, material, onPointerDown, onPointerMove, onPointerUp, onPointerOut }: TerrainChunkMeshProps) {
+  const geometry = useMemo(() => {
+    const data = buildTerrainChunkGeometryData(heightsRef.current, sourceResolution, terrainSize, chunk, segments, 8, neighborSegments);
+    const next = new THREE.BufferGeometry();
+    next.setAttribute("position", new THREE.BufferAttribute(data.positions, 3));
+    next.setIndex(Array.from(data.indices));
+    next.computeVertexNormals();
+    const normalAttribute = next.getAttribute("normal") as THREE.BufferAttribute;
+    const setBoundaryNormal = (vertexIndex: number, edge: keyof TerrainChunkNeighborSegments, t: number) => {
+      const normal = getTerrainChunkBoundaryNormal(
+        heightsRef.current, sourceResolution, terrainSize, chunk, edge, t, segments, neighborSegments,
+      );
+      normalAttribute.setXYZ(vertexIndex, normal[0], normal[1], normal[2]);
+    };
+    const side = segments + 1;
+    if (neighborSegments.west !== undefined) for (let z = 0; z <= segments; z++) setBoundaryNormal(z * side, "west", z / segments);
+    if (neighborSegments.east !== undefined) for (let z = 0; z <= segments; z++) setBoundaryNormal(z * side + segments, "east", z / segments);
+    if (neighborSegments.north !== undefined) for (let x = 0; x <= segments; x++) setBoundaryNormal(x, "north", x / segments);
+    if (neighborSegments.south !== undefined) for (let x = 0; x <= segments; x++) setBoundaryNormal(segments * side + x, "south", x / segments);
+    normalAttribute.needsUpdate = true;
+    next.computeBoundingSphere();
+    return next;
+  }, [heightsRef, sourceResolution, terrainSize, chunk, segments, neighborSegments, rebuildToken, terrainRevision]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  return (
+    <mesh name={"WorldSlTerrain-" + chunk.id} geometry={geometry} material={material} receiveShadow castShadow
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerOut={onPointerOut}
+    />
+  );
+}
 /**
  * Second Life-style sculpted heightmap terrain with:
  * - 4-Layer Elevation Custom Texture Splatting & organic gradient blending (GLSL)
@@ -332,7 +489,6 @@ export function TerrainSurface({
   onLongPressTerrain,
   onClickTerrainPoint,
 }: TerrainSurfaceProps) {
-  const meshRef = useRef<THREE.Mesh>(null);
   const sculptingRef = useRef(false);
   const flattenHeightRef = useRef(0.5);
   const longPressTimerRef = useRef<number | null>(null);
@@ -341,6 +497,35 @@ export function TerrainSurface({
   const [landSelectionRect, setLandSelectionRect] = useState<{ minX: number; maxX: number; minZ: number; maxZ: number } | null>(null);
   const landSelectionStartRef = useRef<{ x: number; z: number } | null>(null);
   const [localRev, setLocalRev] = useState(0);
+  const [chunkDirtyVersions, setChunkDirtyVersions] = useState<Record<string, number>>({});
+  const sourceResolution = Math.round(Math.sqrt(heightsRef.current.length));
+  const camera = useThree((state) => state.camera);
+  const chunkSize = terrainSize > 512 ? 128 : terrainSize > 256 ? 64 : 32;
+  const chunks = useMemo(() => createTerrainChunks(terrainSize, chunkSize), [terrainSize, chunkSize]);
+  const lodCameraPositionRef = useRef(new THREE.Vector3());
+  const lodCheckElapsedRef = useRef(0);
+  const [chunkSegments, setChunkSegments] = useState<number[]>(() =>
+    chunks.map((chunk) => getTerrainChunkSegments(
+      camera.position.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
+      sourceResolution,
+      terrainSize,
+      chunk,
+    )),
+  );
+
+  // Reinitialize LOD when a different terrain or heightmap is loaded. The state
+  // initializer only runs on mount, so relying on it alone leaves stale segment
+  // counts when the chunk layout or source sample density changes.
+  useEffect(() => {
+    camera.getWorldPosition(lodCameraPositionRef.current);
+    const cameraPosition = lodCameraPositionRef.current;
+    setChunkSegments(chunks.map((chunk) => getTerrainChunkSegments(
+      cameraPosition.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
+      sourceResolution,
+      terrainSize,
+      chunk,
+    )));
+  }, [camera, chunks, sourceResolution, terrainSize]);
 
   const cancelLongPress = () => {
     if (longPressTimerRef.current !== null) {
@@ -350,107 +535,79 @@ export function TerrainSurface({
     longPressStartRef.current = null;
   };
 
-  // Build & manage 4 textures (procedural preset or user-uploaded custom image per height layer)
-  const [resolvedTextures, setResolvedTextures] = useState<THREE.Texture[]>(() =>
-    layers.map((layer) => createProceduralTerrainTexture(layer.preset)),
-  );
+  // Build one albedo atlas, one normal atlas and one packed AO/roughness/metallic atlas.
+  const fallbackAtlases = useMemo<TerrainPbrAtlases>(() => {
+    const make = (rgba: [number, number, number, number], colorSpace: THREE.ColorSpace) => {
+      const texture = new THREE.DataTexture(new Uint8Array(rgba), 1, 1, THREE.RGBAFormat);
+      texture.colorSpace = colorSpace;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearFilter;
+      texture.needsUpdate = true;
+      return texture;
+    };
+    return {
+      albedo: make([128, 128, 128, 255], THREE.SRGBColorSpace),
+      normal: make([128, 128, 255, 255], THREE.NoColorSpace),
+      orm: make([255, 255, 0, 255], THREE.NoColorSpace),
+    };
+  }, []);
+  const [resolvedAtlases, setResolvedAtlases] = useState<TerrainPbrAtlases>(fallbackAtlases);
+  const atlasRef = useRef<TerrainPbrAtlases>(fallbackAtlases);
+  const retiredAtlasesRef = useRef<TerrainPbrAtlases[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    const loader = new THREE.TextureLoader();
-    const created: THREE.Texture[] = [];
-
-    const nextTextures: THREE.Texture[] = layers.map((layer) => {
-      const fallback = createProceduralTerrainTexture(layer.preset);
-      created.push(fallback);
-      return fallback;
+    void buildTerrainPbrAtlases(layers).then((atlases) => {
+      if (cancelled) {
+        disposeTerrainPbrAtlases(atlases);
+        return;
+      }
+      const previous = atlasRef.current;
+      atlasRef.current = atlases;
+      setResolvedAtlases(atlases);
+      retiredAtlasesRef.current.push(previous);
+    }).catch((error) => {
+      if (!cancelled) console.warn("Terrain PBR atlas build failed; using previous textures.", error);
     });
-
-    setResolvedTextures(nextTextures);
-
-    layers.forEach((layer, idx) => {
-      if (!layer.customUrl) return;
-      loader.load(
-        layer.customUrl,
-        (loadedTex) => {
-          if (cancelled) {
-            loadedTex.dispose();
-            return;
-          }
-          loadedTex.wrapS = THREE.RepeatWrapping;
-          loadedTex.wrapT = THREE.RepeatWrapping;
-          loadedTex.colorSpace = THREE.SRGBColorSpace;
-          loadedTex.needsUpdate = true;
-          created.push(loadedTex);
-          setResolvedTextures((prev) => {
-            const copy = [...prev];
-            copy[idx] = loadedTex;
-            return copy;
-          });
-        },
-        undefined,
-        () => {
-          // Keep procedural preset fallback if custom texture fails to decode
-        },
-      );
-    });
-
     return () => {
       cancelled = true;
-      for (const tex of created) {
-        tex.dispose();
-      }
     };
   }, [
-    layers[0].preset,
-    layers[0].customUrl,
-    layers[1].preset,
-    layers[1].customUrl,
-    layers[2].preset,
-    layers[2].customUrl,
-    layers[3].preset,
-    layers[3].customUrl,
+    layers[0].preset, layers[0].customUrl, layers[0].normalUrl, layers[0].roughnessUrl, layers[0].aoUrl, layers[0].metallicUrl,
+    layers[1].preset, layers[1].customUrl, layers[1].normalUrl, layers[1].roughnessUrl, layers[1].aoUrl, layers[1].metallicUrl,
+    layers[2].preset, layers[2].customUrl, layers[2].normalUrl, layers[2].roughnessUrl, layers[2].aoUrl, layers[2].metallicUrl,
+    layers[3].preset, layers[3].customUrl, layers[3].normalUrl, layers[3].roughnessUrl, layers[3].aoUrl, layers[3].metallicUrl,
   ]);
 
-  const geometry = useMemo(() => {
-    const geom = new THREE.PlaneGeometry(
-      terrainSize,
-      terrainSize,
-      TERRAIN_RESOLUTION - 1,
-      TERRAIN_RESOLUTION - 1,
-    );
-    geom.rotateX(-Math.PI / 2);
-    return geom;
-  }, [terrainSize]);
-
-  useEffect(() => {
-    return () => {
-      geometry.dispose();
-    };
-  }, [geometry]);
+  useEffect(() => () => {
+    disposeTerrainPbrAtlases(atlasRef.current);
+    for (const atlases of retiredAtlasesRef.current) disposeTerrainPbrAtlases(atlases);
+    retiredAtlasesRef.current = [];
+  }, []);
 
   const material = useMemo(() => {
     return new THREE.ShaderMaterial({
       vertexShader: TERRAIN_VERTEX_SHADER,
       fragmentShader: TERRAIN_FRAGMENT_SHADER,
       uniforms: {
-        uTex0: { value: resolvedTextures[0] },
-        uTex1: { value: resolvedTextures[1] },
-        uTex2: { value: resolvedTextures[2] },
-        uTex3: { value: resolvedTextures[3] },
-        uTileScales: {
+        uAlbedoAtlas: { value: resolvedAtlases.albedo },
+        uNormalAtlas: { value: resolvedAtlases.normal },
+        uOrmAtlas: { value: resolvedAtlases.orm },
+        uTileScalesA: {
+          value: new THREE.Vector4(layers[0].tileScale, layers[1].tileScale, layers[2].tileScale, layers[3].tileScale),
+        },
+        uTileScalesB: {
+          value: new THREE.Vector4(layers[4].tileScale, layers[5].tileScale, layers[6].tileScale, layers[7].tileScale),
+        },
+        uElevationLevelsA: {
           value: new THREE.Vector4(
-            layers[0].tileScale,
-            layers[1].tileScale,
-            layers[2].tileScale,
-            layers[3].tileScale,
+            elevationRanges.level1To2, elevationRanges.level2To3,
+            elevationRanges.level3To4, elevationRanges.level4To5,
           ),
         },
-        uLevels: {
+        uElevationLevelsB: {
           value: new THREE.Vector3(
-            elevationRanges.level1To2,
-            elevationRanges.level2To3,
-            elevationRanges.level3To4,
+            elevationRanges.level5To6, elevationRanges.level6To7, elevationRanges.level7To8,
           ),
         },
         uBlendWidth: { value: elevationRanges.blendWidth },
@@ -467,8 +624,30 @@ export function TerrainSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useFrame((_, delta) => {
+  const neighborSegmentsByChunk = useMemo(() => {
+    const segmentsById = Object.fromEntries(chunks.map((chunk, index) => [chunk.id, chunkSegments[index] ?? 8]));
+    return Object.fromEntries(chunks.map((chunk) => [chunk.id, getTerrainChunkNeighborSegments(chunks, segmentsById, chunk)])) as Record<string, TerrainChunkNeighborSegments>;
+  }, [chunks, chunkSegments]);
+
+  useFrame(({ camera: activeCamera }, delta) => {
     material.uniforms.uTime.value += Math.min(delta, 0.05);
+    lodCheckElapsedRef.current += delta;
+    if (lodCheckElapsedRef.current < 0.25) return;
+    lodCheckElapsedRef.current = 0;
+    activeCamera.getWorldPosition(lodCameraPositionRef.current);
+    const cameraPosition = lodCameraPositionRef.current;
+    setChunkSegments((previous) => {
+      const nextSegments = chunks.map((chunk, index) => getTerrainChunkSegmentsWithHysteresis(
+        cameraPosition.distanceTo(new THREE.Vector3(chunk.centerX, 0, chunk.centerZ)),
+        previous[index] ?? 8,
+        sourceResolution,
+        terrainSize,
+        chunk,
+      ));
+      return previous.length === nextSegments.length && previous.every((value, index) => value === nextSegments[index])
+        ? previous
+        : nextSegments;
+    });
   });
 
   useEffect(() => {
@@ -479,20 +658,21 @@ export function TerrainSurface({
 
   // Keep shader uniforms live-synced without recreating ShaderMaterial
   useEffect(() => {
-    material.uniforms.uTex0.value = resolvedTextures[0];
-    material.uniforms.uTex1.value = resolvedTextures[1];
-    material.uniforms.uTex2.value = resolvedTextures[2];
-    material.uniforms.uTex3.value = resolvedTextures[3];
-    (material.uniforms.uTileScales.value as THREE.Vector4).set(
-      layers[0].tileScale,
-      layers[1].tileScale,
-      layers[2].tileScale,
-      layers[3].tileScale,
+    material.uniforms.uAlbedoAtlas.value = resolvedAtlases.albedo;
+    material.uniforms.uNormalAtlas.value = resolvedAtlases.normal;
+    material.uniforms.uOrmAtlas.value = resolvedAtlases.orm;
+    (material.uniforms.uTileScalesA.value as THREE.Vector4).set(
+      layers[0].tileScale, layers[1].tileScale, layers[2].tileScale, layers[3].tileScale,
     );
-    (material.uniforms.uLevels.value as THREE.Vector3).set(
-      elevationRanges.level1To2,
-      elevationRanges.level2To3,
-      elevationRanges.level3To4,
+    (material.uniforms.uTileScalesB.value as THREE.Vector4).set(
+      layers[4].tileScale, layers[5].tileScale, layers[6].tileScale, layers[7].tileScale,
+    );
+    (material.uniforms.uElevationLevelsA.value as THREE.Vector4).set(
+      elevationRanges.level1To2, elevationRanges.level2To3,
+      elevationRanges.level3To4, elevationRanges.level4To5,
+    );
+    (material.uniforms.uElevationLevelsB.value as THREE.Vector3).set(
+      elevationRanges.level5To6, elevationRanges.level6To7, elevationRanges.level7To8,
     );
     material.uniforms.uBlendWidth.value = elevationRanges.blendWidth;
     material.uniforms.uWaterLevelY.value = waterLevelY;
@@ -502,9 +682,11 @@ export function TerrainSurface({
     (material.uniforms.uFogColor.value as THREE.Color).set(fogColor);
     material.uniforms.uRainWetness.value = rainWetness;
     material.uniforms.uRainReflectivity.value = rainGroundReflectivity;
+    for (const retired of retiredAtlasesRef.current) disposeTerrainPbrAtlases(retired);
+    retiredAtlasesRef.current = [];
   }, [
     material,
-    resolvedTextures,
+    resolvedAtlases,
     layers,
     elevationRanges,
     waterLevelY,
@@ -515,22 +697,6 @@ export function TerrainSurface({
     rainWetness,
     rainGroundReflectivity,
   ]);
-
-  const syncGeometryFromHeights = () => {
-    const heights = heightsRef.current;
-    const posAttr = geometry.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < heights.length; i++) {
-      posAttr.setY(i, heights[i]);
-    }
-    posAttr.needsUpdate = true;
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-  };
-
-  useEffect(() => {
-    syncGeometryFromHeights();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [terrainRevision, geometry]);
 
   useEffect(() => {
     const stopSculpting = () => {
@@ -551,7 +717,7 @@ export function TerrainSurface({
     const changed = applyTerraformBrush(
       heightsRef.current,
       baseHeightsRef.current,
-      TERRAIN_RESOLUTION,
+      sourceResolution,
       terrainSize,
       point.x,
       point.z,
@@ -561,8 +727,15 @@ export function TerrainSurface({
       flattenHeightRef.current,
     );
     if (changed) {
-      syncGeometryFromHeights();
       setLocalRev((r) => r + 1);
+      const affectedChunkIds = getTerrainChunksIntersectingBrush(chunks, point.x, point.z, brushRadius);
+      if (affectedChunkIds.length > 0) {
+        setChunkDirtyVersions((previous) => {
+          const next = { ...previous };
+          for (const id of affectedChunkIds) next[id] = (previous[id] ?? 0) + 1;
+          return next;
+        });
+      }
     }
   };
 
@@ -671,18 +844,24 @@ export function TerrainSurface({
 
   return (
     <>
-      <mesh
-        ref={meshRef}
-        name="WorldSlTerrain"
-        geometry={geometry}
-        material={material}
-        receiveShadow
-        castShadow
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerOut={handlePointerOut}
-      />
+      {chunks.map((chunk, index) => (
+        <TerrainChunkMesh
+          key={chunk.id}
+          chunk={chunk}
+          segments={chunkSegments[index] ?? 8}
+          neighborSegments={neighborSegmentsByChunk[chunk.id] ?? {}}
+          rebuildToken={chunkDirtyVersions[chunk.id] ?? 0}
+          terrainRevision={terrainRevision}
+          heightsRef={heightsRef}
+          sourceResolution={sourceResolution}
+          terrainSize={terrainSize}
+          material={material}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerOut={handlePointerOut}
+        />
+      ))}
 
       {editMode && cursorPos && (
         <mesh position={cursorPos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
@@ -709,7 +888,7 @@ export function TerrainSurface({
         <mesh
           position={[
             (landSelectionRect.minX + landSelectionRect.maxX) * 0.5,
-            sampleTerrainHeight(heightsRef.current, TERRAIN_RESOLUTION, terrainSize, (landSelectionRect.minX + landSelectionRect.maxX) * 0.5, (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5) + 0.18,
+            sampleTerrainHeight(heightsRef.current, sourceResolution, terrainSize, (landSelectionRect.minX + landSelectionRect.maxX) * 0.5, (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5) + 0.18,
             (landSelectionRect.minZ + landSelectionRect.maxZ) * 0.5,
           ]}
           rotation={[-Math.PI / 2, 0, 0]}

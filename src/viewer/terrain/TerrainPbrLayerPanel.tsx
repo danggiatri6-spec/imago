@@ -1,62 +1,52 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  DEFAULT_TERRAIN_LAYERS,
   TERRAIN_TEXTURE_PRESETS,
   type TerrainTextureLayer,
   type TerrainTexturePresetId,
 } from "./terrainTextures";
-
-export const TERRAIN_PBR_STORAGE_PREFIX = "inrealm_terrain_pbr_v1_";
-export const TERRAIN_PBR_SAVE_EVENT = "inrealm:terrain-pbr-save";
+import { loadSavedTerrainPbrLayers, saveTerrainPbrLayers, TERRAIN_PBR_SAVE_EVENT } from "./terrainPbrStorage";
 
 type PbrSlotKey = "customUrl" | "normalUrl" | "roughnessUrl" | "aoUrl" | "metallicUrl";
 
 const PBR_SLOTS: Array<{ key: PbrSlotKey; label: string; hint: string }> = [
   { key: "customUrl", label: "Albedo", hint: "漫反射颜色" },
-  { key: "normalUrl", label: "Normal", hint: "法线贴图" },
-  { key: "roughnessUrl", label: "Roughness", hint: "粗糙度" },
-  { key: "aoUrl", label: "AO", hint: "环境遮蔽" },
-  { key: "metallicUrl", label: "Metallic", hint: "金属度" },
+  { key: "normalUrl", label: "Normal", hint: "切线空间 RGB 法线贴图" },
+  { key: "roughnessUrl", label: "Roughness", hint: "灰度贴图 · 白色更粗糙" },
+  { key: "aoUrl", label: "AO", hint: "灰度贴图 · 白色无遮挡" },
+  { key: "metallicUrl", label: "Metallic", hint: "灰度贴图 · 白色为金属" },
 ];
-
-export function loadSavedTerrainPbrLayers(simId: string): TerrainTextureLayer[] {
-  if (typeof window === "undefined") return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-  try {
-    const raw = window.localStorage.getItem(`${TERRAIN_PBR_STORAGE_PREFIX}${simId}`);
-    if (!raw) return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-    const parsed = JSON.parse(raw) as TerrainTextureLayer[];
-    if (!Array.isArray(parsed) || parsed.length !== 4) {
-      return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-    }
-    return parsed.map((l, idx) => ({
-      ...DEFAULT_TERRAIN_LAYERS[idx],
-      ...l,
-    }));
-  } catch {
-    return DEFAULT_TERRAIN_LAYERS.map((l) => ({ ...l }));
-  }
-}
 
 export interface TerrainPbrLayerPanelProps {
   simId: string;
+  onChange?: (layers: TerrainTextureLayer[]) => void;
 }
 
-export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
+export function TerrainPbrLayerPanel({ simId, onChange }: TerrainPbrLayerPanelProps) {
   const [layers, setLayers] = useState<TerrainTextureLayer[]>(() => loadSavedTerrainPbrLayers(simId));
-  const [activeLayerIdx, setActiveLayerIdx] = useState<0 | 1 | 2 | 3>(1);
+  const [activeLayerIdx, setActiveLayerIdx] = useState<TerrainTextureLayer["index"]>(1);
   const [notice, setNotice] = useState<string | null>(null);
   const fileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
 
   const persist = (next: TerrainTextureLayer[]) => {
     setLayers(next);
-    try {
-      window.localStorage.setItem(`${TERRAIN_PBR_STORAGE_PREFIX}${simId}`, JSON.stringify(next));
-      window.dispatchEvent(new CustomEvent(TERRAIN_PBR_SAVE_EVENT, { detail: { simId, layers: next } }));
-    } catch {
-      setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
-      window.dispatchEvent(new CustomEvent(TERRAIN_PBR_SAVE_EVENT, { detail: { simId, layers: next } }));
-    }
+    const saved = saveTerrainPbrLayers(simId, next);
+    onChange?.(next);
+    if (!saved) setNotice("贴图较大，当前会话已生效（浏览器本地缓存已满）");
   };
+
+  useEffect(() => {
+    const next = loadSavedTerrainPbrLayers(simId);
+    setLayers(next);
+    onChange?.(next);
+    const handleExternalSave = (event: Event) => {
+      const detail = (event as CustomEvent<{ simId?: string; layers?: TerrainTextureLayer[] }>).detail;
+      if (detail?.simId !== simId || !Array.isArray(detail.layers) || detail.layers.length !== 8) return;
+      setLayers(detail.layers);
+      onChange?.(detail.layers);
+    };
+    window.addEventListener(TERRAIN_PBR_SAVE_EVENT, handleExternalSave);
+    return () => window.removeEventListener(TERRAIN_PBR_SAVE_EVENT, handleExternalSave);
+  }, [simId, onChange]);
 
   const activeLayer = layers[activeLayerIdx];
 
@@ -75,15 +65,15 @@ export function TerrainPbrLayerPanel({ simId }: TerrainPbrLayerPanelProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <strong style={{ fontSize: 13 }}>PBR 地形材质贴图（4 层）</strong>
+      <strong style={{ fontSize: 13 }}>PBR 地形材质贴图（8 层）</strong>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
-        {([0, 1, 2, 3] as const).map((idx) => (
+        {layers.map((layer, idx) => (
           <button
-            key={idx}
+            key={layer.index}
             type="button"
             className={activeLayerIdx === idx ? "filter active" : "filter"}
             style={{ fontSize: 11, padding: "5px 4px" }}
-            onClick={() => setActiveLayerIdx(idx)}
+            onClick={() => setActiveLayerIdx(idx as TerrainTextureLayer["index"])}
           >
             层 {idx + 1}
           </button>

@@ -18,6 +18,7 @@ export interface WaterM6InteractionLayerProps {
   qualityPreset: QualityPreset;
   visible: boolean;
   avatarPosRef: MutableRefObject<THREE.Vector3>;
+  sampleWaterSurface?: (x: number, z: number) => number | null;
 }
 
 const MAX_RIPPLE_MESHES = 20;
@@ -102,6 +103,7 @@ export function WaterM6InteractionLayer({
   qualityPreset,
   visible,
   avatarPosRef,
+  sampleWaterSurface,
 }: WaterM6InteractionLayerProps) {
   const boatGroupRef = useRef<THREE.Group | null>(null);
   const floatRingRef = useRef<THREE.Mesh | null>(null);
@@ -113,6 +115,10 @@ export function WaterM6InteractionLayer({
   const lastAvatarRippleRef = useRef({ x: 0, z: 0, t: 0 });
   const lastBoatRippleT = useRef(0);
   const foamCursorRef = useRef(0);
+
+  const showBuoyantProps = waterEnabled ||
+    (sampleWaterSurface?.(11.5, -10.5) !== null && sampleWaterSurface?.(11.5, -10.5) !== undefined) ||
+    (sampleWaterSurface?.(7.4, -8.2) !== null && sampleWaterSurface?.(7.4, -8.2) !== undefined);
 
   const softFoamTexture = useMemo(() => createSoftFoamTexture(), []);
   useEffect(() => {
@@ -180,27 +186,41 @@ export function WaterM6InteractionLayer({
   });
 
   useFrame((_, delta) => {
-    if (!waterEnabled || !visible) return;
+    if (!visible) return;
     const dt = Math.min(delta, 0.05);
     timeRef.current += dt;
     const t = timeRef.current;
 
     const sampleY = (x: number, z: number) =>
       sampleSimpleWaveHeight(x, z, waterLevelY, t, waveHeight, Math.max(0.2, waveSpeed));
+    const sampleSurfaceY = (x: number, z: number): number | null => {
+      const local = sampleWaterSurface?.(x, z);
+      if (local !== null && local !== undefined && Number.isFinite(local)) return local;
+      return waterEnabled ? sampleY(x, z) : null;
+    };
+    const stepBuoyantOnAvailableWater = (
+      state: BuoyantBodyState,
+      buoyancy: typeof DEFAULT_BOAT_BUOYANCY,
+    ) => {
+      const centerWaterY = sampleSurfaceY(state.x, state.z);
+      if (centerWaterY === null) return state;
+      return stepBuoyantBody(state, dt, (x, z) => {
+        const localWaterY = sampleWaterSurface?.(x, z);
+        if (localWaterY !== null && localWaterY !== undefined && Number.isFinite(localWaterY)) {
+          return localWaterY;
+        }
+        return waterEnabled ? sampleY(x, z) : centerWaterY;
+      }, buoyancy);
+    };
 
-    boatStateRef.current = stepBuoyantBody(
-      boatStateRef.current,
-      dt,
-      sampleY,
-      DEFAULT_BOAT_BUOYANCY,
-    );
+    boatStateRef.current = stepBuoyantOnAvailableWater(boatStateRef.current, DEFAULT_BOAT_BUOYANCY);
     if (boatGroupRef.current) {
       const b = boatStateRef.current;
       boatGroupRef.current.position.set(b.x, b.y, b.z);
       boatGroupRef.current.rotation.set(b.pitch, b.yaw, b.roll);
     }
 
-    ringStateRef.current = stepBuoyantBody(ringStateRef.current, dt, sampleY, {
+    ringStateRef.current = stepBuoyantOnAvailableWater(ringStateRef.current, {
       halfLength: 0.55,
       halfWidth: 0.55,
       draftOffset: 0.06,
@@ -220,7 +240,7 @@ export function WaterM6InteractionLayer({
     const dz = av.z - lastAvatarRippleRef.current.z;
     const movedDist = Math.hypot(dx, dz);
     if (
-      av.y <= waterLevelY + 0.35 &&
+      sampleSurfaceY(av.x, av.z) !== null && av.y <= (sampleSurfaceY(av.x, av.z) ?? waterLevelY) + 0.35 &&
       (movedDist > 0.32 || t - lastAvatarRippleRef.current.t > 0.95)
     ) {
       const movingFast = movedDist > 0.32;
@@ -243,7 +263,7 @@ export function WaterM6InteractionLayer({
         f.active = true;
         f.x = av.x - dirX * 0.22 + perpX * side * (0.14 + Math.random() * 0.16);
         f.z = av.z - dirZ * 0.22 + perpZ * side * (0.14 + Math.random() * 0.16);
-        f.y = Math.max(waterLevelY + 0.012, sampleY(f.x, f.z) + 0.012);
+        f.y = (sampleSurfaceY(f.x, f.z) ?? -999) + 0.012;
         f.vx = (-dirX * 0.18 + perpX * side * 0.32) + (Math.random() - 0.5) * 0.18;
         f.vz = (-dirZ * 0.18 + perpZ * side * 0.32) + (Math.random() - 0.5) * 0.18;
         f.age = 0;
@@ -271,7 +291,7 @@ export function WaterM6InteractionLayer({
           f.z += f.vz * dt;
           f.vx *= 0.92;
           f.vz *= 0.92;
-          f.y = Math.max(waterLevelY + 0.012, sampleY(f.x, f.z) + 0.012);
+          f.y = (sampleSurfaceY(f.x, f.z) ?? -999) + 0.012;
           fArr[i * 3] = f.x;
           fArr[i * 3 + 1] = f.y;
           fArr[i * 3 + 2] = f.z;
@@ -281,7 +301,7 @@ export function WaterM6InteractionLayer({
     }
 
     // Periodic gentle wake ripple under buoyant boat
-    if (t - lastBoatRippleT.current > 2.4) {
+    if (sampleSurfaceY(boatStateRef.current.x, boatStateRef.current.z) !== null && t - lastBoatRippleT.current > 2.4) {
       simRef.current.spawn(boatStateRef.current.x, boatStateRef.current.z, 0.55, 1.8, 1.9);
       lastBoatRippleT.current = t;
     }
@@ -298,7 +318,12 @@ export function WaterM6InteractionLayer({
         continue;
       }
       const rad = WaterRippleSimulator.sampleRadius(r);
-      const surfaceY = Math.max(waterLevelY + 0.016, sampleY(r.x, r.z) + 0.016);
+      const sampledSurface = sampleSurfaceY(r.x, r.z);
+      if (sampledSurface === null) {
+        mesh.visible = false;
+        continue;
+      }
+      const surfaceY = sampledSurface + 0.016;
       mesh.visible = true;
       mesh.position.set(r.x, surfaceY, r.z);
       mesh.scale.set(rad, rad, 1);
@@ -308,10 +333,11 @@ export function WaterM6InteractionLayer({
     }
   });
 
-  if (!waterEnabled || !visible) return null;
+  if (!visible) return null;
 
   return (
     <group name="WaterM6InteractionLayer">
+      {showBuoyantProps && <>
       {/* Buoyant Cozy ACG Wooden Rowboat */}
       <group ref={boatGroupRef} position={[11.5, waterLevelY + 0.14, -10.5]} name="BuoyantRowboat">
         <mesh castShadow receiveShadow position={[0, 0.08, 0]}>
@@ -352,6 +378,7 @@ export function WaterM6InteractionLayer({
         <torusGeometry args={[0.52, 0.17, 12, 24]} />
         <meshStandardMaterial color="#fb7185" roughness={0.35} metalness={0.05} />
       </mesh>
+      </>}
 
       {/* Soft Feathered Wake Foam Puffs */}
       <points ref={wakeFoamPointsRef} frustumCulled={false} renderOrder={3}>

@@ -157,3 +157,66 @@ export function stepBuoyantBody(
     roll: state.roll + (targetRoll - state.roll) * angLerp,
   };
 }
+
+
+/** Generic box-hull water interaction for authored GLB props (not avatar/player physics). */
+export interface SceneBuoyantObjectState {
+  x: number; y: number; z: number;
+  vx: number; vy: number; vz: number;
+  pitch: number; roll: number; yaw: number;
+  submerged: boolean;
+}
+
+export interface SceneBuoyantObjectConfig {
+  halfLength: number;
+  halfWidth: number;
+  draftOffset: number;
+  buoyancyStiffness: number;
+  verticalDamping: number;
+  gravity: number;
+  waterDrag: number;
+  currentX?: number;
+  currentZ?: number;
+}
+
+export const DEFAULT_SCENE_OBJECT_BUOYANCY: SceneBuoyantObjectConfig = {
+  halfLength: 0.5, halfWidth: 0.5, draftOffset: 0.05,
+  buoyancyStiffness: 20, verticalDamping: 5.2, gravity: 9.81,
+  waterDrag: 1.8, currentX: 0, currentZ: 0,
+};
+
+/** Samples four rotated hull points; returns unchanged motion over dry terrain/water gaps. */
+export function stepSceneBuoyantObject(
+  state: SceneBuoyantObjectState,
+  dtSec: number,
+  sampleWaterY: (x: number, z: number) => number | null,
+  cfg: SceneBuoyantObjectConfig = DEFAULT_SCENE_OBJECT_BUOYANCY,
+): SceneBuoyantObjectState {
+  const dt = Math.max(0.001, Math.min(0.05, dtSec));
+  const c = Math.cos(state.yaw), s = Math.sin(state.yaw);
+  const point = (lx: number, lz: number): [number, number] =>
+    [state.x + lx * c + lz * s, state.z - lx * s + lz * c];
+  const samples = [point(0, cfg.halfLength), point(0, -cfg.halfLength),
+    point(-cfg.halfWidth, 0), point(cfg.halfWidth, 0)]
+    .map(([x, z]) => sampleWaterY(x, z));
+  const valid = samples.filter((y): y is number => y !== null && Number.isFinite(y));
+  if (valid.length === 0) return { ...state, submerged: false };
+  const surface = valid.reduce((sum, y) => sum + y, 0) / valid.length;
+  const targetY = surface + cfg.draftOffset;
+  const accelY = (targetY - state.y) * cfg.buoyancyStiffness - state.vy * cfg.verticalDamping;
+  const nextVy = state.vy + accelY * dt;
+  const nextY = state.y + nextVy * dt;
+  const pitch = valid.length >= 2 ? Math.atan2(valid[0]! - valid[1]!, cfg.halfLength * 2) * 0.7 : state.pitch;
+  const roll = valid.length >= 4 ? Math.atan2(valid[2]! - valid[3]!, cfg.halfWidth * 2) * 0.7 : state.roll;
+  const drag = Math.max(0, Math.min(20, cfg.waterDrag)) * dt;
+  const vx = state.vx + ((cfg.currentX ?? 0) - state.vx) * Math.min(1, drag);
+  const vz = state.vz + ((cfg.currentZ ?? 0) - state.vz) * Math.min(1, drag);
+  return { ...state, x: state.x + vx * dt, z: state.z + vz * dt, y: nextY, vx, vz, vy: nextVy,
+    pitch: state.pitch + (pitch - state.pitch) * Math.min(1, dt * 5),
+    roll: state.roll + (roll - state.roll) * Math.min(1, dt * 5), submerged: state.y < surface + cfg.halfWidth };
+}
+
+/** Detects a dry→wet transition for a one-shot splash event; caller owns particle/audio effects. */
+export function detectSceneObjectWaterEntry(previous: boolean, current: boolean): boolean {
+  return !previous && current;
+}
