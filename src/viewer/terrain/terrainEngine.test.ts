@@ -34,6 +34,21 @@ describe("SL-style terrain engine", () => {
     expect(base.every((value) => value === -1)).toBe(true);
   });
 
+  it("limits rectangular patch merges to the authored footprint, not square padding", () => {
+    const base = new Float32Array(25).fill(-10);
+    const patch = new Float32Array(9).fill(5);
+    const merged = applyTerrainHeightfieldPatch(base, 5, 8, patch, 3, 4, { x: 0, z: 0 }, {
+      minX: -1, maxX: 1, minZ: -1, maxZ: 1,
+    });
+    // Base samples are at -4, -2, 0, 2, 4: only the center sample lies inside.
+    expect(merged[2 * 5 + 2]).toBe(5);
+    expect(merged[2 * 5 + 1]).toBe(-10);
+    expect(merged[2 * 5 + 3]).toBe(-10);
+    expect(merged[1 * 5 + 2]).toBe(-10);
+    expect(merged[3 * 5 + 2]).toBe(-10);
+    expect(base.every((value) => value === -10)).toBe(true);
+  });
+
   it("generates deterministic heightfields per preset and seed", () => {
     const a = generateTerrainHeightfield(33, 64, "island", 42);
     const b = generateTerrainHeightfield(33, 64, "island", 42);
