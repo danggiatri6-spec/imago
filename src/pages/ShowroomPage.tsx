@@ -116,6 +116,17 @@ export async function loadLocalModelBlob(key: string): Promise<Blob | null> {
   return blob;
 }
 
+export async function deleteLocalModelBlob(key: string): Promise<void> {
+  const db = await openModelDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
 function buildMannequin(kind: "female" | "male"): THREE.Group {
   const group = new THREE.Group();
   group.name = `showroom-mannequin-${kind}`;
@@ -324,7 +335,17 @@ export function buildShowroomShareUrl(item: ShowroomItem): string {
   return `${origin}/showroom?${params.toString()}`;
 }
 
-export function ShowroomPage() {
+export interface ShowroomPageProps {
+  creatorMode?: boolean;
+  creatorAccount?: {
+    avatarName: string;
+    inrealmUsername?: string;
+    balanceL?: number;
+    onLogout: () => void;
+  };
+}
+
+export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPageProps = {}) {
   const initialParams = useMemo(() => new URLSearchParams(window.location.search), []);
   const urlCat = initialParams.get("cat");
   const isEmbedPreview = initialParams.has("model");
@@ -335,6 +356,7 @@ export function ShowroomPage() {
 
   // Creator auth lives only at /showroom/creator; the viewer just remembers the avatar name.
   const [slAvatarName] = useState<string>(() => localStorage.getItem(STORAGE_AVATAR_KEY) || "");
+  const effectiveAvatarName = (creatorAccount?.avatarName || slAvatarName).trim();
 
   // Item & viewer state
   const [title, setTitle] = useState<string>(initialParams.get("title") || "");
@@ -565,7 +587,7 @@ export function ShowroomPage() {
     };
   }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint]);
 
-  const effectiveInRealmName = slAvatarName.trim();
+  const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
 
   const handleLocalFile = (file: File | undefined) => {
     if (!file) return;
@@ -615,11 +637,7 @@ export function ShowroomPage() {
   }, []);
 
   const handlePublishItem = async () => {
-    const avatar = slAvatarName.trim();
-    if (!avatar) {
-      setStatusMsg("请先填写 SL Avatar 名。");
-      return;
-    }
+    const avatar = effectiveAvatarName || "creator";
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setStatusMsg("请输入商品名称。");
@@ -686,8 +704,20 @@ export function ShowroomPage() {
     }
   };
 
+  const handleDeleteItem = useCallback((target: ShowroomItem) => {
+    setItems((prev) => {
+      const next = prev.filter((item) => item.id !== target.id);
+      saveItems(next);
+      return next;
+    });
+    if (target.localBlobKey) {
+      void deleteLocalModelBlob(target.localBlobKey).catch(() => {});
+    }
+    setStatusMsg(`已删除商品：${target.title}`);
+  }, []);
+
   const displayTitle = title.trim() || initialParams.get("title") || `${meta.label} Showcase`;
-  const displayAvatar = initialParams.get("avatar") || slAvatarName || "";
+  const displayAvatar = initialParams.get("avatar") || effectiveAvatarName || "";
 
   return (
     <div
@@ -733,9 +763,15 @@ export function ShowroomPage() {
             <a href="/" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 12 }}>
               ← Imago
             </a>
-            <a href="/showroom/creator" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 12 }}>
-              创作者上传
-            </a>
+            {creatorMode ? (
+              <span style={{ color: meta.accent, fontSize: 12, fontWeight: 600 }}>
+                Creator Studio
+              </span>
+            ) : (
+              <a href="/showroom/creator" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 12 }}>
+                创作者上传
+              </a>
+            )}
             <span style={{ opacity: 0.35 }}>|</span>
             <strong style={{ fontSize: 14 }}>{displayTitle}</strong>
             {displayAvatar && <span style={{ fontSize: 12, color: meta.accent }}>by {displayAvatar}</span>}
@@ -856,19 +892,55 @@ export function ShowroomPage() {
             </p>
           </div>
 
-          {/* Creator account: registration / login / upload live at /showroom/creator only */}
-          <section style={{ display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
-            <strong style={{ fontSize: 12 }}>创作者账号</strong>
-            <span style={{ fontSize: 11, color: "#94a3b8", lineHeight: 1.5 }}>
-              注册、登录与作品上传请前往 Creator Studio。
-            </span>
-            <a
-              href="/showroom/creator"
-              style={{ padding: "8px 12px", borderRadius: 8, background: meta.accent, color: "#fff", fontSize: 12, fontWeight: 600, textAlign: "center", textDecoration: "none" }}
-            >
-              前往 Creator 登录 / 上传 →
-            </a>
-          </section>
+          {/* Creator account: signed-in bar in /showroom/creator, or link from /showroom */}
+          {creatorMode && creatorAccount ? (
+            <section style={{ display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                  <strong style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {creatorAccount.avatarName}
+                  </strong>
+                  {creatorAccount.inrealmUsername && (
+                    <span style={{ fontSize: 11, color: "#94a3b8" }}>@{creatorAccount.inrealmUsername}</span>
+                  )}
+                </div>
+                <span
+                  title="InRealm 钱包余额（Linden Dollar）"
+                  style={{ padding: "3px 8px", borderRadius: 999, border: "1px solid rgba(251,191,36,0.35)", background: "rgba(251,191,36,0.10)", color: "#fbbf24", fontSize: 11, fontWeight: 600, whiteSpace: "nowrap" }}
+                >
+                  L$ {(creatorAccount.balanceL ?? 0).toLocaleString()}
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <a
+                  href="/showroom"
+                  style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.16)", color: "#cbd5e1", fontSize: 11, textAlign: "center", textDecoration: "none" }}
+                >
+                  公开 Showroom
+                </a>
+                <button
+                  type="button"
+                  onClick={creatorAccount.onLogout}
+                  style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.16)", background: "transparent", color: "#cbd5e1", fontSize: 11, cursor: "pointer" }}
+                >
+                  退出登录
+                </button>
+              </div>
+            </section>
+          ) : (
+            <section style={{ display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
+              <strong style={{ fontSize: 12 }}>创作者账号</strong>
+              <span style={{ fontSize: 11, color: "#94a3b8", lineHeight: 1.5 }}>
+                注册、登录与作品上传请前往 Creator Studio。
+              </span>
+              <a
+                href="/showroom/creator"
+                style={{ padding: "8px 12px", borderRadius: 8, background: meta.accent, color: "#fff", fontSize: 12, fontWeight: 600, textAlign: "center", textDecoration: "none" }}
+              >
+                前往 Creator 登录 / 上传 →
+              </a>
+            </section>
+          )}
 
           {/* 2. Upload & Configure Item */}
           <section style={{ display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
@@ -879,7 +951,7 @@ export function ShowroomPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="商品名称（例如：Summer Silk Dress）"
-              style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
+              style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
             />
 
             <label style={{ fontSize: 11, color: "#cbd5e1", display: "grid", gap: 4 }}>
@@ -892,14 +964,14 @@ export function ShowroomPage() {
               value={modelUrlInput}
               onChange={(e) => setModelUrlInput(e.target.value)}
               placeholder="公网 HTTPS GLB URL（用于生成 Marketplace 永久链接）"
-              style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
+              style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
             />
 
             <input
               value={marketplaceUrlInput}
               onChange={(e) => setMarketplaceUrlInput(e.target.value)}
               placeholder="SL Marketplace 商品链接（可选）"
-              style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
+              style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
             />
 
             {category === "fashion" && (
@@ -1015,18 +1087,18 @@ export function ShowroomPage() {
           {items.length > 0 && (
             <section style={{ display: "grid", gap: 6 }}>
               <strong style={{ fontSize: 12 }}>已保存商品（{items.length}）</strong>
-              {items.slice(0, 12).map((item) => {
+              {items.map((item) => {
                 const url = buildShowroomShareUrl(item);
                 return (
                   <div key={item.id} style={{ display: "grid", gap: 4, padding: 8, borderRadius: 8, background: "rgba(255,255,255,0.04)", fontSize: 11 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-                      <strong>{item.title}</strong>
-                      <span style={{ color: CATEGORY_META[item.category].accent }}>{CATEGORY_META[item.category].label}</span>
+                      <strong style={{ wordBreak: "break-word" }}>{item.title}</strong>
+                      <span style={{ color: CATEGORY_META[item.category].accent, whiteSpace: "nowrap" }}>{CATEGORY_META[item.category].label}</span>
                     </div>
                     <span style={{ fontSize: 10, color: url ? "#34d399" : "#fbbf24" }}>
                       {url ? "永久公网链接已就绪" : "仅本机 IndexedDB 缓存（缺公网 GLB URL）"}
                     </span>
-                    <div style={{ display: "flex", gap: 6 }}>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <button
                         type="button"
                         onClick={() => void handlePreviewItem(item)}
@@ -1043,6 +1115,13 @@ export function ShowroomPage() {
                           复制 URL
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteItem(item)}
+                        style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, border: "1px solid rgba(248,113,113,0.45)", background: "rgba(239,68,68,0.14)", color: "#fca5a5", cursor: "pointer", marginLeft: "auto" }}
+                      >
+                        删除
+                      </button>
                     </div>
                   </div>
                 );
