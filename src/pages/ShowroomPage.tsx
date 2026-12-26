@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import {
   attachWearableToSlAvatar,
   inspectWearableObject3D,
@@ -301,6 +303,45 @@ function fitCameraToObject(
   controls.update();
 }
 
+function stripNonRenderables(root: THREE.Object3D): void {
+  const toRemove: THREE.Object3D[] = [];
+  root.traverse((obj) => {
+    if (obj !== root && (obj instanceof THREE.Camera || obj instanceof THREE.Light)) {
+      toRemove.push(obj);
+    }
+  });
+  for (const obj of toRemove) {
+    obj.parent?.remove(obj);
+  }
+}
+
+async function convertDaeFileToGlb(daeFile: File): Promise<File> {
+  const xmlText = await daeFile.text();
+  const loader = new ColladaLoader();
+  const collada = loader.parse(xmlText, "");
+  const root = collada.scene;
+  stripNonRenderables(root);
+
+  const exporter = new GLTFExporter();
+  const glbBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+    exporter.parse(
+      root,
+      (result) => {
+        if (result instanceof ArrayBuffer) {
+          resolve(result);
+        } else {
+          reject(new Error("GLTFExporter did not return binary GLB data."));
+        }
+      },
+      (err) => reject(err instanceof Error ? err : new Error(String(err))),
+      { binary: true },
+    );
+  });
+
+  const glbName = daeFile.name.replace(/\.dae$/i, ".glb");
+  return new File([glbBuffer], glbName, { type: "model/gltf-binary" });
+}
+
 export function loadSavedItems(): ShowroomItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_ITEMS_KEY);
@@ -589,19 +630,36 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
   const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
 
-  const handleLocalFile = (file: File | undefined) => {
+  const handleLocalFile = async (file: File | undefined) => {
     if (!file) return;
-    if (!/\.(glb|gltf)$/i.test(file.name)) {
-      setStatusMsg("请选择 .glb 或 .gltf 格式的 3D 模型文件。");
+    if (!/\.(glb|gltf|dae)$/i.test(file.name)) {
+      setStatusMsg("请选择 .dae、.glb 或 .gltf 格式的 3D 模型文件。");
       return;
     }
+
+    let preparedFile = file;
+    if (/\.dae$/i.test(file.name)) {
+      setStatusMsg(`正在用本机浏览器将 ${file.name} 转换为 .glb…（不消耗服务器算力）`);
+      try {
+        preparedFile = await convertDaeFileToGlb(file);
+        const srcKb = Math.max(1, Math.round(file.size / 1024));
+        const outKb = Math.max(1, Math.round(preparedFile.size / 1024));
+        setStatusMsg(`已用本机算力完成转换：${file.name} (${srcKb} KB) → ${preparedFile.name} (${outKb} KB)，已自动缩放全景预览。`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "未知错误";
+        setStatusMsg(`转换 .dae 失败：${msg}。请确认是有效的 Collada (.dae) 文件（若含外挂贴图建议先打包或导出 .glb）。`);
+        return;
+      }
+    } else {
+      setStatusMsg(`已加载本地模型：${file.name}（已自动缩放到全景）。`);
+    }
+
     if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
-    const nextUrl = URL.createObjectURL(file);
-    setLocalFile(file);
+    const nextUrl = URL.createObjectURL(preparedFile);
+    setLocalFile(preparedFile);
     setLocalObjectUrl(nextUrl);
-    setLocalFileName(file.name);
-    if (!title.trim()) setTitle(file.name.replace(/\.(glb|gltf)$/i, ""));
-    setStatusMsg(`已加载本地模型：${file.name}（已自动缩放到全景）。点击「保存商品」会持久化到本机 IndexedDB。`);
+    setLocalFileName(preparedFile.name);
+    if (!title.trim()) setTitle(file.name.replace(/\.(glb|gltf|dae)$/i, ""));
   };
 
   const handlePreviewItem = useCallback(async (item: ShowroomItem) => {
@@ -955,17 +1013,22 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             />
 
             <label style={{ fontSize: 11, color: "#cbd5e1", display: "grid", gap: 4 }}>
-              导入 `.glb` 模型（保存后写入本机 IndexedDB 持久化）
-              <input type="file" accept=".glb,.gltf" onChange={(e) => handleLocalFile(e.target.files?.[0])} style={{ fontSize: 11 }} />
-              {localFileName && <span style={{ color: "#38bdf8" }}>已选：{localFileName}</span>}
+              导入 `.dae` / `.glb` 模型（`.dae` 在本机浏览器自动转 `.glb`）
+              <input type="file" accept=".dae,.glb,.gltf" onChange={(e) => void handleLocalFile(e.target.files?.[0])} style={{ fontSize: 11 }} />
+              {localFileName && <span style={{ color: "#38bdf8" }}>已就绪：{localFileName}</span>}
             </label>
 
-            <input
-              value={modelUrlInput}
-              onChange={(e) => setModelUrlInput(e.target.value)}
-              placeholder="公网 HTTPS GLB URL（用于生成 Marketplace 永久链接）"
-              style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
-            />
+            <details style={{ fontSize: 11, color: "#94a3b8" }}>
+              <summary style={{ cursor: "pointer", userSelect: "none", marginBottom: 6 }}>
+                高级选项：已有公网模型 URL（可选）
+              </summary>
+              <input
+                value={modelUrlInput}
+                onChange={(e) => setModelUrlInput(e.target.value)}
+                placeholder="https://.../model.glb（可选）"
+                style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
+              />
+            </details>
 
             <input
               value={marketplaceUrlInput}
