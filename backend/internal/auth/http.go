@@ -155,6 +155,8 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Burn a comparable bcrypt comparison so account existence is not exposed by timing.
 		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(in.Password))
+		writeError(w, 401, "invalid email or password")
+		return
 		writeError(w, 401, "invalid email or password"); return
 	}
 	if err != nil { writeError(w, 500, "database unavailable"); return }
