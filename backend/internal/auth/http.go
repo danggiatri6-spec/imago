@@ -151,7 +151,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	if !s.checkRateLimits(w, r, "login", email, 10, 30, 15*time.Minute) { return }
 	var id, hash, accountStatus string
 	var verifiedAt *time.Time
-	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash,email_verified_at,account_status FROM imago_users WHERE email=$1`, email).Scan(&id,&hash,&verifiedAt,&accountStatus)
+	err := s.DB.QueryRow(r.Context(), `SELECT id::text,password_hash,email_verified_at,COALESCE(account_status,'active') FROM imago_users WHERE email=$1`, email).Scan(&id,&hash,&verifiedAt,&accountStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Burn a comparable bcrypt comparison so account existence is not exposed by timing.
 		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(in.Password))
@@ -159,7 +159,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		return
 		writeError(w, 401, "invalid email or password"); return
 	}
-	if err != nil { writeError(w, 500, "database unavailable"); return }
+	if err != nil { log.Printf("login query failed for %s: %v", email, err); writeError(w, 500, "database unavailable"); return }
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil { writeError(w, 401, "invalid email or password"); return }
 	if verifiedAt == nil { writeError(w, http.StatusForbidden, "email verification required"); return }
 	// Never mint a session for a suspended/frozen account; Require would
