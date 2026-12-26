@@ -55,6 +55,7 @@ export function CreatorPage() {
   const [inrealmUsername, setInrealmUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
   const [authMsg, setAuthMsg] = useState("");
@@ -87,6 +88,7 @@ export function CreatorPage() {
   const switchAuthView = (view: AuthView) => {
     setAuthView(view);
     setAuthMsg("");
+    setConfirmPassword("");
     if (view === "login") setVerificationSent(false);
   };
 
@@ -105,8 +107,20 @@ export function CreatorPage() {
       setAuthMsg("请输入有效的邮箱地址（用于接收验证邮件）。");
       return;
     }
-    if (password.length < 8) {
-      setAuthMsg("密码至少需要 8 位。");
+    if (password.length < 10) {
+      setAuthMsg("密码至少需要 10 个字符。");
+      return;
+    }
+    if (!/[A-Z]/.test(password)) {
+      setAuthMsg("密码必须包含至少 1 个大写字母。");
+      return;
+    }
+    if (!/[^A-Za-z0-9]/.test(password)) {
+      setAuthMsg("密码必须包含至少 1 个特殊符号（如 ! @ # $ %）。");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setAuthMsg("两次输入的密码不一致。");
       return;
     }
     setAuthBusy(true);
@@ -373,9 +387,17 @@ export function CreatorPage() {
                 <Field
                   label="密码"
                   type="password"
-                  placeholder="至少 8 位"
+                  placeholder="至少 10 个字符，含大写字母和特殊符号"
                   value={password}
                   onChange={setPassword}
+                  hint="至少 10 个字符，包含至少 1 个大写字母（A-Z）和 1 个特殊符号（如 ! @ # $ %）"
+                />
+                <Field
+                  label="确认密码"
+                  type="password"
+                  placeholder="再次输入密码"
+                  value={confirmPassword}
+                  onChange={setConfirmPassword}
                 />
 
                 <button
@@ -643,16 +665,50 @@ function Field(props: {
   type?: string;
   hint?: string;
 }) {
+  const isPassword = props.type === "password";
+  const [showPassword, setShowPassword] = useState(false);
+  const inputType = isPassword ? (showPassword ? "text" : "password") : (props.type ?? "text");
+
   return (
     <label style={{ display: "grid", gap: 6, fontSize: 12, color: "#cbd5e1" }}>
       {props.label}
-      <input
-        type={props.type ?? "text"}
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        placeholder={props.placeholder}
-        style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 13 }}
-      />
+      <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+        <input
+          type={inputType}
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+          placeholder={props.placeholder}
+          style={{
+            width: "100%",
+            padding: isPassword ? "10px 42px 10px 12px" : "10px 12px",
+            borderRadius: 10,
+            border: "1px solid rgba(255,255,255,0.14)",
+            background: "#0f172a",
+            color: "#f8fafc",
+            fontSize: 13,
+          }}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            aria-label={showPassword ? "隐藏密码" : "显示密码"}
+            onClick={() => setShowPassword((v) => !v)}
+            style={{
+              position: "absolute",
+              right: 8,
+              background: "transparent",
+              border: "none",
+              color: "#94a3b8",
+              cursor: "pointer",
+              padding: "4px 6px",
+              fontSize: 14,
+              lineHeight: 1,
+            }}
+          >
+            {showPassword ? "🙈" : "👁"}
+          </button>
+        )}
+      </div>
       {props.hint && <span style={{ fontSize: 11, color: "#64748b" }}>{props.hint}</span>}
     </label>
   );
