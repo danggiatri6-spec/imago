@@ -7,14 +7,6 @@ import {
   inspectWearableObject3D,
   type RiggedWearableReport,
 } from "../viewer/avatar/riggedWearableImport";
-import {
-  type AuthSessionUser,
-  fetchCurrentUser,
-  loginAccount,
-  logoutAccount,
-  registerAccount,
-} from "../services/worldApi";
-
 export type ShowroomCategory = "fashion" | "nature" | "home";
 export type FashionSlot = "outfit" | "hair" | "avatar";
 
@@ -341,15 +333,8 @@ export function ShowroomPage() {
     urlCat === "fashion" || urlCat === "nature" || urlCat === "home" ? urlCat : "fashion",
   );
 
-  // Real auth state (SL Avatar name + InRealm username + email verification + password)
-  const [authMode, setAuthMode] = useState<"register" | "login">("register");
-  const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
-  const [slAvatarName, setSlAvatarName] = useState<string>(() => localStorage.getItem(STORAGE_AVATAR_KEY) || "");
-  const [sameAsSlAvatar, setSameAsSlAvatar] = useState<boolean>(true);
-  const [inrealmUsername, setInrealmUsername] = useState<string>(() => localStorage.getItem(STORAGE_AVATAR_KEY) || "");
-  const [email, setEmail] = useState<string>("");
-  const [password, setPassword] = useState<string>("");
-  const [authBusy, setAuthBusy] = useState<boolean>(false);
+  // Creator auth lives only at /showroom/creator; the viewer just remembers the avatar name.
+  const [slAvatarName] = useState<string>(() => localStorage.getItem(STORAGE_AVATAR_KEY) || "");
 
   // Item & viewer state
   const [title, setTitle] = useState<string>(initialParams.get("title") || "");
@@ -389,20 +374,6 @@ export function ShowroomPage() {
   const frameFnRef = useRef<(() => void) | null>(null);
   const activeModelUrl = localObjectUrl || (isSafeHttpUrl(modelUrlInput) ? modelUrlInput : "");
   const meta = CATEGORY_META[category];
-
-  useEffect(() => {
-    void fetchCurrentUser()
-      .then((user) => {
-        setSessionUser(user);
-        if (!slAvatarName && user.displayName) {
-          setSlAvatarName(user.displayName);
-          if (sameAsSlAvatar) setInrealmUsername(user.displayName);
-        }
-      })
-      .catch(() => {
-        setSessionUser(null);
-      });
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -594,71 +565,7 @@ export function ShowroomPage() {
     };
   }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint]);
 
-  const effectiveInRealmName = sameAsSlAvatar ? slAvatarName.trim() : inrealmUsername.trim();
-
-  const handleRegister = async () => {
-    const cleanSl = slAvatarName.trim();
-    const cleanUser = effectiveInRealmName;
-    if (!isValidAvatarName(cleanSl)) {
-      setStatusMsg("请输入有效的 SL Avatar 名（2–63 位字母、数字、空格或 . - _）。");
-      return;
-    }
-    if (!isValidAvatarName(cleanUser)) {
-      setStatusMsg("请输入有效的 InRealm 用户名（或勾选与 SL Avatar 同名）。");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setStatusMsg("请输入有效的邮箱地址（用于接收验证邮件）。");
-      return;
-    }
-    if (password.length < 8) {
-      setStatusMsg("密码至少需要 8 位。");
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const res = await registerAccount({
-        email: email.trim(),
-        password,
-        displayName: cleanUser,
-      });
-      localStorage.setItem(STORAGE_AVATAR_KEY, cleanSl);
-      setStatusMsg(res.message || "验证邮件已发送，请到邮箱点击验证链接后再登录。");
-      setAuthMode("login");
-    } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "注册失败，请稍后重试。");
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleLogin = async () => {
-    if (!email.trim() || !password) {
-      setStatusMsg("请输入邮箱和密码登录。");
-      return;
-    }
-    setAuthBusy(true);
-    try {
-      const user = await loginAccount(email.trim(), password);
-      setSessionUser(user);
-      const nextSl = slAvatarName.trim() || user.displayName || "";
-      if (nextSl) {
-        setSlAvatarName(nextSl);
-        localStorage.setItem(STORAGE_AVATAR_KEY, nextSl);
-      }
-      setStatusMsg(`登录成功：${user.displayName || user.email}`);
-    } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "登录失败，请确认已完成邮箱验证且密码正确。");
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    await logoutAccount().catch(() => {});
-    setSessionUser(null);
-    setStatusMsg("已退出登录。");
-  };
+  const effectiveInRealmName = slAvatarName.trim();
 
   const handleLocalFile = (file: File | undefined) => {
     if (!file) return;
@@ -708,9 +615,9 @@ export function ShowroomPage() {
   }, []);
 
   const handlePublishItem = async () => {
-    const avatar = (slAvatarName.trim() || sessionUser?.displayName || "").trim();
+    const avatar = slAvatarName.trim();
     if (!avatar) {
-      setStatusMsg("请先填写 SL Avatar 名并完成注册/登录。");
+      setStatusMsg("请先填写 SL Avatar 名。");
       return;
     }
     const cleanTitle = title.trim();
@@ -780,7 +687,7 @@ export function ShowroomPage() {
   };
 
   const displayTitle = title.trim() || initialParams.get("title") || `${meta.label} Showcase`;
-  const displayAvatar = initialParams.get("avatar") || slAvatarName || sessionUser?.displayName || "";
+  const displayAvatar = initialParams.get("avatar") || slAvatarName || "";
 
   return (
     <div
@@ -949,97 +856,23 @@ export function ShowroomPage() {
             </p>
           </div>
 
-          {/* 1. Account Registration / Login with Email Verification */}
+          {/* Creator account: registration / login / upload live at /showroom/creator only */}
           <section style={{ display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <strong style={{ fontSize: 12 }}>1. 创作者账号</strong>
-              {!sessionUser && (
-                <div style={{ display: "flex", gap: 6, fontSize: 11 }}>
-                  <button type="button" onClick={() => setAuthMode("register")} style={{ background: "none", border: "none", cursor: "pointer", color: authMode === "register" ? meta.accent : "#94a3b8", fontWeight: authMode === "register" ? 700 : 400 }}>注册</button>
-                  <button type="button" onClick={() => setAuthMode("login")} style={{ background: "none", border: "none", cursor: "pointer", color: authMode === "login" ? meta.accent : "#94a3b8", fontWeight: authMode === "login" ? 700 : 400 }}>登录</button>
-                </div>
-              )}
-            </div>
-
-            {sessionUser ? (
-              <div style={{ display: "grid", gap: 6, fontSize: 12 }}>
-                <span style={{ color: "#34d399" }}>已登录：{sessionUser.displayName}（{sessionUser.email}）</span>
-                <input
-                  value={slAvatarName}
-                  onChange={(e) => {
-                    setSlAvatarName(e.target.value);
-                    localStorage.setItem(STORAGE_AVATAR_KEY, e.target.value);
-                  }}
-                  placeholder="SL Avatar 名字"
-                  style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
-                />
-                <button type="button" onClick={() => void handleLogout()} style={{ padding: "5px 10px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.18)", background: "transparent", color: "#cbd5e1", fontSize: 11, cursor: "pointer" }}>
-                  退出登录
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: "grid", gap: 6 }}>
-                <input
-                  value={slAvatarName}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setSlAvatarName(v);
-                    if (sameAsSlAvatar) setInrealmUsername(v);
-                  }}
-                  placeholder="SL Avatar 名字（必填，如 fashiona）"
-                  style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
-                />
-                {authMode === "register" && (
-                  <>
-                    <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#cbd5e1", cursor: "pointer" }}>
-                      <input
-                        type="checkbox"
-                        checked={sameAsSlAvatar}
-                        onChange={(e) => {
-                          setSameAsSlAvatar(e.target.checked);
-                          if (e.target.checked) setInrealmUsername(slAvatarName);
-                        }}
-                      />
-                      InRealm 用户名与 SL Avatar 同名
-                    </label>
-                    <input
-                      value={sameAsSlAvatar ? slAvatarName : inrealmUsername}
-                      disabled={sameAsSlAvatar}
-                      onChange={(e) => setInrealmUsername(e.target.value)}
-                      placeholder="InRealm 用户名"
-                      style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: sameAsSlAvatar ? "#1e293b" : "#0f172a", color: sameAsSlAvatar ? "#94a3b8" : "#f8fafc", fontSize: 12 }}
-                    />
-                  </>
-                )}
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="邮箱（用于邮箱验证）"
-                  style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
-                />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={authMode === "register" ? "创建密码（至少 8 位）" : "密码"}
-                  style={{ padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
-                />
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => void (authMode === "register" ? handleRegister() : handleLogin())}
-                  style={{ padding: "8px 12px", borderRadius: 8, border: "none", background: meta.accent, color: "#fff", fontSize: 12, fontWeight: 600, cursor: authBusy ? "wait" : "pointer" }}
-                >
-                  {authBusy ? "处理中…" : authMode === "register" ? "注册并发送验证邮件" : "登录"}
-                </button>
-              </div>
-            )}
+            <strong style={{ fontSize: 12 }}>创作者账号</strong>
+            <span style={{ fontSize: 11, color: "#94a3b8", lineHeight: 1.5 }}>
+              注册、登录与作品上传请前往 Creator Studio。
+            </span>
+            <a
+              href="/showroom/creator"
+              style={{ padding: "8px 12px", borderRadius: 8, background: meta.accent, color: "#fff", fontSize: 12, fontWeight: 600, textAlign: "center", textDecoration: "none" }}
+            >
+              前往 Creator 登录 / 上传 →
+            </a>
           </section>
 
           {/* 2. Upload & Configure Item */}
           <section style={{ display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
-            <strong style={{ fontSize: 12 }}>2. 上传商品（自动缩放到全景）</strong>
+            <strong style={{ fontSize: 12 }}>上传商品（自动缩放到全景）</strong>
             <span style={{ fontSize: 11, color: "#94a3b8" }}>{meta.subtitle}</span>
 
             <input
