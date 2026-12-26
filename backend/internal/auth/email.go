@@ -37,9 +37,9 @@ func (s *Service) sendVerificationEmail(ctx context.Context, email, token string
 	payload := map[string]any{
 		"from": s.ResendFromEmail,
 		"to": []string{email},
-		"subject": "Verify your Imago account",
-		"text": "Verify your Imago account using this one-time link (valid for 24 hours): " + verifyURL,
-		"html": fmt.Sprintf("<p>Welcome to Imago.</p><p><a href=\"%s\">Verify your email address</a></p><p>This one-time link expires in 24 hours.</p>", html.EscapeString(verifyURL)),
+		"subject": "Verify your Inrealm account",
+		"text": "Verify your Inrealm account using this one-time link (valid for 24 hours): " + verifyURL,
+		"html": fmt.Sprintf("<p>Welcome to Inrealm.</p><p><a href=\"%s\">Verify your email address</a></p><p>This one-time link expires in 24 hours.</p>", html.EscapeString(verifyURL)),
 	}
 	body, err := json.Marshal(payload)
 	if err != nil { return err }
@@ -65,7 +65,7 @@ func (s *Service) verificationPrompt(w http.ResponseWriter, r *http.Request) {
 	if _, err := hex.DecodeString(token); err != nil { http.Error(w, "Invalid or expired verification link.", http.StatusBadRequest); return }
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verify Imago email</title><body><main><h1>Verify your Imago email</h1><p>Press the button below to confirm this email address.</p><form method="post" action="/api/auth/verify-email"><input type="hidden" name="token" value="%s"><button type="submit">Confirm email address</button></form></main></body></html>`, token)
+	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verify Inrealm email</title><body><main><h1>Verify your Inrealm email</h1><p>Press the button below to confirm this email address.</p><form method="post" action="/api/auth/verify-email"><input type="hidden" name="token" value="%s"><button type="submit">Confirm email address</button></form></main></body></html>`, token)
 }
 
 func (s *Service) verifyEmail(w http.ResponseWriter, r *http.Request) {
