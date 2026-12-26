@@ -28,6 +28,8 @@ describe("mesh-to-terrain baker", () => {
     expect(result.terrain.heights).toHaveLength(256 * 256);
     expect(result.heightRangeMeters).toEqual([0, 6]);
     expect(result.sizeMeters).toBe(10);
+    expect(result.footprintMeters).toEqual({ minX: -5, maxX: 5, minZ: -5, maxZ: 5 });
+    expect(result.terrain.footprintMeters).toEqual(result.footprintMeters);
     expect(result.terrain.heights.every((height) => height >= 0 && height <= 1)).toBe(true);
     const maximumHeight = result.terrain.heights.reduce((max, height) => Math.max(max, height), 0);
     expect(maximumHeight).toBeGreaterThan(0.8);
