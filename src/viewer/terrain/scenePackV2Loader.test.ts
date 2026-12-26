@@ -41,10 +41,12 @@ describe("Scene Pack v2 loader", () => {
   it("round-trips local terrain center metadata", async () => {
     const sourceTerrain = terrain();
     sourceTerrain.centerMeters = { x: 23.75, z: -11.5 };
+    sourceTerrain.footprintMeters = { minX: 20.75, maxX: 26.75, minZ: -14.5, maxZ: -8.5 };
     const manifest = createSceneManifestV2(sourceTerrain, [0, 10], environment);
     const archive = await createScenePackV2Archive(sourceTerrain, manifest, water);
     const loaded = await loadScenePackV2Archive(archive);
     expect(loaded.scene.terrain.centerMeters).toEqual({ x: 23.75, z: -11.5 });
+    expect(loaded.scene.terrain.footprintMeters).toEqual({ minX: 20.75, maxX: 26.75, minZ: -14.5, maxZ: -8.5 });
   });
 
   it("decodes little-endian Float32 heightmaps and rejects invalid samples", async () => {
