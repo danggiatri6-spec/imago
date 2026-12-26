@@ -56,6 +56,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.HandleFunc("GET /api/showroom/settings", h.getPublicSettings)
 	mux.Handle("GET /api/admin/showroom/settings", require(http.HandlerFunc(h.getAdminSettings)))
 	mux.Handle("PUT /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
+	mux.Handle("PATCH /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
+	mux.Handle("GET /api/admin/showroom/creators", require(http.HandlerFunc(h.listCreatorBilling)))
 	mux.Handle("GET /api/showroom/items", require(http.HandlerFunc(h.listMyItems)))
 	mux.Handle("POST /api/showroom/items", require(http.HandlerFunc(h.createItem)))
 	mux.Handle("DELETE /api/showroom/items/{id}", require(http.HandlerFunc(h.deleteItem)))
@@ -176,6 +178,79 @@ func (h *Handler) updateAdminSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
+}
+
+type CreatorBillingSummary struct {
+	UserID          string     `json:"userId"`
+	Email           string     `json:"email"`
+	DisplayName     string     `json:"displayName"`
+	AvatarName      string     `json:"avatarName"`
+	InRealmUsername string     `json:"inrealmUsername"`
+	BalanceL        int64      `json:"balanceL"`
+	TotalItems      int        `json:"totalItems"`
+	FreeItems       int        `json:"freeItems"`
+	ActiveItems     int        `json:"activeItems"`
+	GraceItems      int        `json:"graceItems"`
+	BillableItems   int        `json:"billableItems"`
+	WeeklyCostL     int        `json:"weeklyCostL"`
+	LastUploadAt    *time.Time `json:"lastUploadAt"`
+}
+
+func (h *Handler) listCreatorBilling(w http.ResponseWriter, r *http.Request) {
+	u, ok := auth.UserFromContext(r.Context())
+	if !ok || !h.isAdmin(u) {
+		fail(w, http.StatusForbidden, "admin access required")
+		return
+	}
+	s, err := h.loadSettings(r.Context())
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load showroom settings")
+		return
+	}
+	rows, err := h.DB.Query(r.Context(), `
+		SELECT
+			u.id::text,
+			u.email,
+			u.display_name,
+			COALESCE(u.avatar_name, ''),
+			COALESCE(u.inrealm_username, ''),
+			COALESCE(u.balance_l, 0),
+			COUNT(i.id) FILTER (WHERE i.status <> 'deleted') AS total_items,
+			COUNT(i.id) FILTER (WHERE i.status = 'active' AND i.free_until >= now()) AS free_items,
+			COUNT(i.id) FILTER (WHERE i.status = 'active') AS active_items,
+			COUNT(i.id) FILTER (WHERE i.status = 'grace') AS grace_items,
+			COUNT(i.id) FILTER (WHERE i.status <> 'deleted' AND i.free_until < now()) AS billable_items,
+			MAX(i.created_at) FILTER (WHERE i.status <> 'deleted') AS last_upload_at
+		FROM imago_users u
+		LEFT JOIN imago_showroom_items i ON i.user_id = u.id
+		GROUP BY u.id
+		HAVING COUNT(i.id) FILTER (WHERE i.status <> 'deleted') > 0 OR COALESCE(u.balance_l, 0) > 0 OR COALESCE(u.avatar_name, '') <> ''
+		ORDER BY total_items DESC, COALESCE(u.balance_l, 0) DESC, u.created_at DESC
+		LIMIT 300
+	`)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not load creator billing stats")
+		return
+	}
+	defer rows.Close()
+	creators := []CreatorBillingSummary{}
+	for rows.Next() {
+		var c CreatorBillingSummary
+		if err := rows.Scan(
+			&c.UserID, &c.Email, &c.DisplayName, &c.AvatarName, &c.InRealmUsername,
+			&c.BalanceL, &c.TotalItems, &c.FreeItems, &c.ActiveItems, &c.GraceItems,
+			&c.BillableItems, &c.LastUploadAt,
+		); err != nil {
+			fail(w, http.StatusInternalServerError, "could not read creator billing row")
+			return
+		}
+		c.WeeklyCostL = c.BillableItems * s.WeeklyFeeL
+		creators = append(creators, c)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"settings": s,
+		"creators": creators,
+	})
 }
 
 func (h *Handler) listMyItems(w http.ResponseWriter, r *http.Request) {

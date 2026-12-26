@@ -826,6 +826,23 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       setActiveShareUrl(url);
       if (url) {
         setModelUrlInput(resolvedModelUrl);
+        const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
+        void fetch(`${apiBase}/api/showroom/items`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: item.id,
+            title: item.title,
+            category: item.category,
+            avatarName: item.avatarName,
+            modelUrl: resolvedModelUrl,
+            marketplaceUrl: item.marketplaceUrl || "",
+            mannequin: item.mannequin || "none",
+            fashionSlot: item.fashionSlot || "",
+            skyboxMode: Boolean(item.skyboxMode),
+          }),
+        }).catch(() => {});
         setStatusMsg("已上传至云端并生成 SL Marketplace 永久展示链接，直接复制粘贴即可。");
       } else {
         setStatusMsg(
@@ -857,6 +874,11 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     if (target.localBlobKey) {
       void deleteLocalModelBlob(target.localBlobKey).catch(() => {});
     }
+    const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
+    void fetch(`${apiBase}/api/showroom/items/${encodeURIComponent(target.id)}`, {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
     setStatusMsg(`已删除商品：${target.title}`);
   }, []);
 

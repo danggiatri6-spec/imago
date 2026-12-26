@@ -8,6 +8,22 @@ interface ShowroomSettings {
   updatedAt?: string;
 }
 
+interface CreatorBillingSummary {
+  userId: string;
+  email: string;
+  displayName: string;
+  avatarName: string;
+  inrealmUsername: string;
+  balanceL: number;
+  totalItems: number;
+  freeItems: number;
+  activeItems: number;
+  graceItems: number;
+  billableItems: number;
+  weeklyCostL: number;
+  lastUploadAt?: string | null;
+}
+
 const API_BASE = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
 
 export function ShowroomAdminPage() {
@@ -29,6 +45,10 @@ export function ShowroomAdminPage() {
   const [msg, setMsg] = useState("");
   const [msgKind, setMsgKind] = useState<"ok" | "err" | "info">("info");
 
+  // Creators billing table
+  const [creators, setCreators] = useState<CreatorBillingSummary[]>([]);
+  const [loadingCreators, setLoadingCreators] = useState(false);
+
   const loadSettings = async () => {
     try {
       const r = await fetch(`${API_BASE}/api/admin/showroom/settings`, { credentials: "include" });
@@ -49,11 +69,25 @@ export function ShowroomAdminPage() {
     }
   };
 
+  const loadCreators = async () => {
+    setLoadingCreators(true);
+    try {
+      const r = await fetch(`${API_BASE}/api/admin/showroom/creators`, { credentials: "include" });
+      if (!r.ok) return;
+      const data = (await r.json()) as { creators?: CreatorBillingSummary[] };
+      setCreators(Array.isArray(data.creators) ? data.creators : []);
+    } catch {
+      // Keep existing list on transient error
+    } finally {
+      setLoadingCreators(false);
+    }
+  };
+
   useEffect(() => {
     void fetchCurrentUser()
-      .then((u) => {
+      .then(async (u) => {
         setUser(u);
-        return loadSettings();
+        await Promise.all([loadSettings(), loadCreators()]);
       })
       .catch(() => setUser(null))
       .finally(() => setReady(true));
@@ -70,7 +104,7 @@ export function ShowroomAdminPage() {
     try {
       const u = await loginAccount(email.trim(), password);
       setUser(u);
-      await loadSettings();
+      await Promise.all([loadSettings(), loadCreators()]);
     } catch (e) {
       setMsgKind("err");
       setMsg(e instanceof Error ? e.message : "登录失败");
@@ -103,7 +137,7 @@ export function ShowroomAdminPage() {
     setMsg("");
     try {
       const r = await fetch(`${API_BASE}/api/admin/showroom/settings`, {
-        method: "PUT",
+        method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ freeDays: fd, weeklyFeeL: fee, graceDays: gd }),
@@ -119,6 +153,7 @@ export function ShowroomAdminPage() {
       setUpdatedAt(saved.updatedAt || "");
       setMsgKind("ok");
       setMsg(`已保存生效：每件前 ${saved.freeDays} 天免费，期满后每周 ${saved.weeklyFeeL} L$，欠费保留 ${saved.graceDays} 天后自动清除。`);
+      void loadCreators();
     } catch (e) {
       setMsgKind("err");
       setMsg(`保存失败：${e instanceof Error ? e.message : String(e)}`);
@@ -126,6 +161,10 @@ export function ShowroomAdminPage() {
       setSaving(false);
     }
   };
+
+  const totalItemsAll = creators.reduce((sum, c) => sum + c.totalItems, 0);
+  const totalBillableAll = creators.reduce((sum, c) => sum + c.billableItems, 0);
+  const totalWeeklyL = creators.reduce((sum, c) => sum + c.weeklyCostL, 0);
 
   if (!ready) {
     return (
@@ -156,12 +195,12 @@ export function ShowroomAdminPage() {
         )}
       </header>
 
-      <main style={cardStyle}>
+      <main style={{ maxWidth: 960, width: "calc(100% - 32px)", margin: "28px auto", display: "grid", gap: 20 }}>
         {!user ? (
-          <>
+          <section style={{ ...cardStyle, maxWidth: 460, margin: "20px auto", width: "100%" }}>
             <h1 style={{ fontSize: 20, margin: 0 }}>管理员登录</h1>
             <p style={{ fontSize: 13, color: "#94a3b8", margin: "6px 0 18px" }}>
-              使用超级管理员账号登录，修改 Showroom 收费与自动清除策略。
+              使用超级管理员账号登录，修改 Showroom 收费与自动清除策略，并查看各创作者商品数与费用。
             </p>
             <div style={{ display: "grid", gap: 12 }}>
               <label style={labelStyle}>
@@ -192,45 +231,129 @@ export function ShowroomAdminPage() {
               </button>
               {msg && <div style={msgStyle(msgKind)}>{msg}</div>}
             </div>
-          </>
+          </section>
         ) : (
           <>
-            <h1 style={{ fontSize: 20, margin: 0 }}>Showroom 收费与自动清除设置</h1>
-            <p style={{ fontSize: 13, color: "#94a3b8", margin: "6px 0 20px", lineHeight: 1.55 }}>
-              与 InRealm 场景（粉色 ATM）独立计算。保存后立即在 <a href="/showroom/creator" style={{ color: "#7c6cff" }}>/showroom/creator</a> 生效，并同步驱动后端每小时的自动扣费与清理任务。
-            </p>
-
-            <div style={{ display: "grid", gap: 14 }}>
-              <label style={labelStyle}>
-                每件商品免费天数（天）
-                <input type="number" min={0} max={365} value={freeDays} onChange={(e) => setFreeDays(e.target.value)} style={inputStyle} />
-                <span style={{ fontSize: 11, color: "#64748b" }}>默认 14 天（2 周免费展示期）</span>
-              </label>
-
-              <label style={labelStyle}>
-                期满后每件每周费用（L$）
-                <input type="number" min={0} max={100000} value={weeklyFeeL} onChange={(e) => setWeeklyFeeL(e.target.value)} style={inputStyle} />
-                <span style={{ fontSize: 11, color: "#64748b" }}>默认 5 L$ / 件 / 周（设 0 表示永久免费）</span>
-              </label>
-
-              <label style={labelStyle}>
-                欠费后自动清除保留天数（天）
-                <input type="number" min={0} max={365} value={graceDays} onChange={(e) => setGraceDays(e.target.value)} style={inputStyle} />
-                <span style={{ fontSize: 11, color: "#64748b" }}>默认 14 天；到期未续费进入宽限期，超期后自动清除商品</span>
-              </label>
-
-              <button type="button" disabled={saving} onClick={() => void handleSave()} style={primaryBtnStyle}>
-                {saving ? "保存中…" : "保存设置并立即生效"}
-              </button>
-
-              {updatedAt && (
-                <div style={{ fontSize: 11, color: "#64748b" }}>
-                  上次更新：{new Date(updatedAt).toLocaleString()}
-                </div>
-              )}
-
-              {msg && <div style={msgStyle(msgKind)}>{msg}</div>}
+            {/* Top summary KPIs */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
+              <div style={kpiCardStyle}>
+                <span style={{ fontSize: 12, color: "#94a3b8" }}>创作者数</span>
+                <strong style={{ fontSize: 26, color: "#f8fafc" }}>{creators.length}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span style={{ fontSize: 12, color: "#94a3b8" }}>总上传商品数</span>
+                <strong style={{ fontSize: 26, color: "#38bdf8" }}>{totalItemsAll}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span style={{ fontSize: 12, color: "#94a3b8" }}>已过免费期商品</span>
+                <strong style={{ fontSize: 26, color: "#fbbf24" }}>{totalBillableAll}</strong>
+              </div>
+              <div style={kpiCardStyle}>
+                <span style={{ fontSize: 12, color: "#94a3b8" }}>预计每周总费用</span>
+                <strong style={{ fontSize: 26, color: "#34d399" }}>L$ {totalWeeklyL.toLocaleString()}</strong>
+              </div>
             </div>
+
+            {/* Settings card */}
+            <section style={cardStyle}>
+              <h1 style={{ fontSize: 18, margin: 0 }}>Showroom 收费与自动清除设置</h1>
+              <p style={{ fontSize: 12, color: "#94a3b8", margin: "6px 0 16px", lineHeight: 1.55 }}>
+                与 InRealm 场景（粉色 ATM）独立计算。保存后立即在 <a href="/showroom/creator" style={{ color: "#7c6cff" }}>/showroom/creator</a> 生效，并同步驱动后端每小时的自动扣费与清理任务。
+              </p>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+                <label style={labelStyle}>
+                  每件商品免费天数（天）
+                  <input type="number" min={0} max={365} value={freeDays} onChange={(e) => setFreeDays(e.target.value)} style={inputStyle} />
+                  <span style={{ fontSize: 11, color: "#64748b" }}>默认 14 天（2 周免费展示期）</span>
+                </label>
+
+                <label style={labelStyle}>
+                  期满后每件每周费用（L$）
+                  <input type="number" min={0} max={100000} value={weeklyFeeL} onChange={(e) => setWeeklyFeeL(e.target.value)} style={inputStyle} />
+                  <span style={{ fontSize: 11, color: "#64748b" }}>默认 5 L$ / 件 / 周（设 0 表示永久免费）</span>
+                </label>
+
+                <label style={labelStyle}>
+                  欠费后自动清除保留天数（天）
+                  <input type="number" min={0} max={365} value={graceDays} onChange={(e) => setGraceDays(e.target.value)} style={inputStyle} />
+                  <span style={{ fontSize: 11, color: "#64748b" }}>默认 14 天；超期未续费自动清除</span>
+                </label>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16, flexWrap: "wrap" }}>
+                <button type="button" disabled={saving} onClick={() => void handleSave()} style={primaryBtnStyle}>
+                  {saving ? "保存中…" : "保存设置并立即生效"}
+                </button>
+                {updatedAt && (
+                  <span style={{ fontSize: 11, color: "#64748b" }}>
+                    上次更新：{new Date(updatedAt).toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              {msg && <div style={{ ...msgStyle(msgKind), marginTop: 12 }}>{msg}</div>}
+            </section>
+
+            {/* Creators billing table */}
+            <section style={cardStyle}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
+                <h2 style={{ fontSize: 17, margin: 0 }}>创作者费用与上传件数</h2>
+                <button type="button" disabled={loadingCreators} onClick={() => void loadCreators()} style={ghostBtnStyle}>
+                  {loadingCreators ? "刷新中…" : "刷新列表"}
+                </button>
+              </div>
+
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", color: "#94a3b8", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+                      <th style={thStyle}>Creator</th>
+                      <th style={thStyle}>邮箱</th>
+                      <th style={thStyle}>余额 (L$)</th>
+                      <th style={thStyle}>上传件数</th>
+                      <th style={thStyle}>免费期内</th>
+                      <th style={thStyle}>计费中</th>
+                      <th style={thStyle}>待清除</th>
+                      <th style={thStyle}>每周费用</th>
+                      <th style={thStyle}>最近上传</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {creators.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} style={{ padding: "20px 10px", textAlign: "center", color: "#64748b" }}>
+                          暂无创作者上传记录
+                        </td>
+                      </tr>
+                    ) : (
+                      creators.map((c) => (
+                        <tr key={c.userId} style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+                          <td style={tdStyle}>
+                            <strong style={{ color: "#f8fafc" }}>{c.avatarName || c.displayName || "-"}</strong>
+                            {c.inrealmUsername && (
+                              <div style={{ fontSize: 11, color: "#64748b" }}>@{c.inrealmUsername}</div>
+                            )}
+                          </td>
+                          <td style={{ ...tdStyle, color: "#cbd5e1" }}>{c.email}</td>
+                          <td style={{ ...tdStyle, color: "#fbbf24", fontWeight: 600 }}>L$ {c.balanceL.toLocaleString()}</td>
+                          <td style={{ ...tdStyle, color: "#38bdf8", fontWeight: 600 }}>{c.totalItems}</td>
+                          <td style={{ ...tdStyle, color: "#94a3b8" }}>{c.freeItems}</td>
+                          <td style={{ ...tdStyle, color: "#e2e8f0" }}>{c.billableItems}</td>
+                          <td style={{ ...tdStyle, color: c.graceItems > 0 ? "#fca5a5" : "#64748b" }}>{c.graceItems}</td>
+                          <td style={{ ...tdStyle, color: c.weeklyCostL > 0 ? "#34d399" : "#94a3b8", fontWeight: 600 }}>
+                            L$ {c.weeklyCostL.toLocaleString()} / 周
+                          </td>
+                          <td style={{ ...tdStyle, color: "#94a3b8", fontSize: 11 }}>
+                            {c.lastUploadAt ? new Date(c.lastUploadAt).toLocaleString() : "-"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </>
         )}
       </main>
@@ -259,13 +382,19 @@ const headerStyle: CSSProperties = {
 };
 
 const cardStyle: CSSProperties = {
-  maxWidth: 520,
-  width: "calc(100% - 32px)",
-  margin: "40px auto",
-  padding: 24,
+  padding: 22,
   borderRadius: 16,
   background: "rgba(19,22,41,0.9)",
-  border: "1px solid rgba(124,108,255,0.35)",
+  border: "1px solid rgba(124,108,255,0.3)",
+};
+
+const kpiCardStyle: CSSProperties = {
+  display: "grid",
+  gap: 4,
+  padding: "14px 16px",
+  borderRadius: 14,
+  background: "rgba(19,22,41,0.9)",
+  border: "1px solid rgba(255,255,255,0.08)",
 };
 
 const labelStyle: CSSProperties = {
@@ -287,12 +416,12 @@ const inputStyle: CSSProperties = {
 };
 
 const primaryBtnStyle: CSSProperties = {
-  padding: "11px 14px",
+  padding: "10px 18px",
   borderRadius: 10,
   border: "none",
   background: "#7c6cff",
   color: "#fff",
-  fontSize: 14,
+  fontSize: 13,
   fontWeight: 700,
   cursor: "pointer",
 };
@@ -305,6 +434,18 @@ const ghostBtnStyle: CSSProperties = {
   color: "#cbd5e1",
   fontSize: 12,
   cursor: "pointer",
+};
+
+const thStyle: CSSProperties = {
+  padding: "8px 10px",
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+};
+
+const tdStyle: CSSProperties = {
+  padding: "10px 10px",
+  verticalAlign: "middle",
+  whiteSpace: "nowrap",
 };
 
 function msgStyle(kind: "ok" | "err" | "info"): CSSProperties {
