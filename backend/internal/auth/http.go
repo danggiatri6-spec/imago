@@ -112,6 +112,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusAccepted, map[string]string{"status":"verification_required","message":"Check your email to verify your account before signing in."})
 			return
 		}
+		log.Printf("register insert imago_users failed for %s: %v", email, err)
 		writeError(w, 500, "could not create account")
 		return
 	}
@@ -119,13 +120,14 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	// Scoped Creator rights are derived from ownership of this land, never from
 	// a self-selected account role. This is atomic with account registration.
 	if err = createPlayerHomestead(r.Context(), tx, userID, displayName); err != nil {
+		log.Printf("register createPlayerHomestead failed for %s: %v", email, err)
 		writeError(w, 500, "could not provision personal land")
 		return
 	}
 	rawToken, tokenHash, err := newToken()
 	if err != nil { writeError(w, 500, "could not create verification token"); return }
 	if _, err = tx.Exec(r.Context(), `INSERT INTO imago_email_verification_tokens(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')`, tokenHash, userID); err != nil { writeError(w, 500, "could not create verification token"); return }
-	if err = tx.Commit(r.Context()); err != nil { writeError(w, 500, "could not create account"); return }
+	if err = tx.Commit(r.Context()); err != nil { log.Printf("register tx.Commit failed for %s: %v", email, err); writeError(w, 500, "could not create account"); return }
 	if err = s.sendVerificationEmail(r.Context(), email, rawToken); err != nil {
 		log.Printf("send verification email failed for %s: %v", email, err)
 		writeError(w, http.StatusBadGateway, "account created; email delivery failed, request another verification email")
