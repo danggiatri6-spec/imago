@@ -43,19 +43,39 @@ func main() {
 	if err != nil { log.Fatalf("create database pool: %v", err) }
 	defer db.Close()
 
-	// Ensure SL Showroom creator identity columns/index exist on startup (idempotent 0032).
+	// Ensure homestead, promotion and SL Showroom creator identity schema exist on startup (idempotent 0030/0032).
 	{
-		migCtx, migCancel := context.WithTimeout(ctx, 15*time.Second)
+		migCtx, migCancel := context.WithTimeout(ctx, 20*time.Second)
 		if _, err := db.Exec(migCtx, `
+			CREATE TABLE IF NOT EXISTS imago_user_homesteads (
+				user_id UUID PRIMARY KEY REFERENCES imago_users(id) ON DELETE CASCADE,
+				space_id UUID NOT NULL UNIQUE REFERENCES imago_spaces(id) ON DELETE CASCADE,
+				parcel_id UUID REFERENCES imago_land_parcels(id) ON DELETE SET NULL,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			);
+			CREATE TABLE IF NOT EXISTS imago_creator_promotion_requests (
+				id UUID PRIMARY KEY,
+				user_id UUID NOT NULL REFERENCES imago_users(id) ON DELETE CASCADE,
+				reason TEXT NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 10 AND 1000),
+				status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+				reviewed_by UUID REFERENCES imago_users(id) ON DELETE SET NULL,
+				review_note TEXT NOT NULL DEFAULT '' CHECK (char_length(review_note) <= 500),
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+				reviewed_at TIMESTAMPTZ
+			);
+			CREATE UNIQUE INDEX IF NOT EXISTS imago_creator_promotion_one_pending_idx
+				ON imago_creator_promotion_requests(user_id) WHERE status = 'pending';
+			CREATE INDEX IF NOT EXISTS imago_creator_promotion_status_idx
+				ON imago_creator_promotion_requests(status, created_at DESC);
 			ALTER TABLE imago_users ADD COLUMN IF NOT EXISTS avatar_name TEXT NOT NULL DEFAULT '';
 			ALTER TABLE imago_users ADD COLUMN IF NOT EXISTS inrealm_username TEXT NOT NULL DEFAULT '';
 			CREATE UNIQUE INDEX IF NOT EXISTS imago_users_inrealm_username_unique
 				ON imago_users (lower(inrealm_username))
 				WHERE inrealm_username <> '';
 		`); err != nil {
-			log.Printf("startup migration 0032 warning: %v", err)
+			log.Printf("startup migration 0030/0032 warning: %v", err)
 		} else {
-			log.Printf("startup migration 0032 ensured (avatar_name, inrealm_username)")
+			log.Printf("startup migration 0030/0032 ensured")
 		}
 		migCancel()
 	}
