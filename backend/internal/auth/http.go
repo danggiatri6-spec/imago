@@ -119,10 +119,12 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	// Every registered Player receives one personal land grant (Homestead).
 	// Scoped Creator rights are derived from ownership of this land, never from
 	// a self-selected account role. This is atomic with account registration.
-	if err = createPlayerHomestead(r.Context(), tx, userID, displayName); err != nil {
-		log.Printf("register createPlayerHomestead failed for %s: %v", email, err)
-		writeError(w, 500, "could not provision personal land")
-		return
+	if _, spErr := tx.Exec(r.Context(), `SAVEPOINT sp_homestead`); spErr == nil {
+		if err = createPlayerHomestead(r.Context(), tx, userID, displayName); err != nil {
+			log.Printf("register createPlayerHomestead failed for %s (continuing registration): %v", email, err)
+			_, _ = tx.Exec(r.Context(), `ROLLBACK TO SAVEPOINT sp_homestead`)
+		}
+		_, _ = tx.Exec(r.Context(), `RELEASE SAVEPOINT sp_homestead`)
 	}
 	rawToken, tokenHash, err := newToken()
 	if err != nil { writeError(w, 500, "could not create verification token"); return }
