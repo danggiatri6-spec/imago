@@ -69,6 +69,7 @@ func main() {
 				ON imago_creator_promotion_requests(status, created_at DESC);
 			ALTER TABLE imago_users ADD COLUMN IF NOT EXISTS avatar_name TEXT NOT NULL DEFAULT '';
 			ALTER TABLE imago_users ADD COLUMN IF NOT EXISTS inrealm_username TEXT NOT NULL DEFAULT '';
+			ALTER TABLE imago_users ADD COLUMN IF NOT EXISTS balance_l INTEGER NOT NULL DEFAULT 0;
 			CREATE UNIQUE INDEX IF NOT EXISTS imago_users_inrealm_username_unique
 				ON imago_users (lower(inrealm_username))
 				WHERE inrealm_username <> '';
