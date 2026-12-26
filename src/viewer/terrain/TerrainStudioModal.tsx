@@ -11,7 +11,7 @@ import { classifyMeshScene, createMeshSelectionRoot, type MeshSceneAction, type 
 import { extractWaterFromMesh } from "./waterMeshExtractor";
 import { createTerrainV2FromHeightfield } from "./terrainStudioV2";
 import { resampleHeightfield, resampleSplatWeights } from "./terrainResampling";
-import { createSceneManifestV2, createScenePackV2Archive, editorToSourceXZ, sourceToEditorXZ, transformSceneLengthToEditor, transformSceneLengthToSource, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackTerrainMaterialLayerV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
+import { createSceneManifestV2, createScenePackV2Archive, editorToSourceXZ, editorToSourceTerrainFootprint, sourceToEditorXZ, sourceToEditorTerrainFootprint, transformSceneLengthToEditor, transformSceneLengthToSource, encodeHeightmapPng, encodeSplatmapPng, serializeWaterV2, type ScenePackAssetInput, type ScenePackSceneObjectV2, type ScenePackTerrainMaterialLayerV2, type ScenePackWaterV2, type ScenePackWaterfallV2 } from "./scenePackV2";
 import { applySceneObjectActions, decodeScenePackHeightmap, decodeScenePackHeightmapFloat32, decodeScenePackSplatmap, loadScenePackV2Archive } from "./scenePackV2Loader";
 import { listInRealmCloudScenes, uploadTerrainWaterRevision, type InRealmCloudScene } from "../../services/terrainWaterCloudApi";
 import {
@@ -1143,19 +1143,7 @@ export function TerrainStudioModal({
       terrain.heights = new Float32Array(highResolutionSource.heights);
       if (highResolutionSource.centerMeters) terrain.centerMeters = toSourcePoint(highResolutionSource.centerMeters.x, highResolutionSource.centerMeters.z);
       if (highResolutionSource.footprintMeters) {
-        const footprint = highResolutionSource.footprintMeters;
-        const corners = [
-          toSourcePoint(footprint.minX, footprint.minZ),
-          toSourcePoint(footprint.minX, footprint.maxZ),
-          toSourcePoint(footprint.maxX, footprint.minZ),
-          toSourcePoint(footprint.maxX, footprint.maxZ),
-        ];
-        terrain.footprintMeters = {
-          minX: Math.min(...corners.map((point) => point.x)),
-          maxX: Math.max(...corners.map((point) => point.x)),
-          minZ: Math.min(...corners.map((point) => point.z)),
-          maxZ: Math.max(...corners.map((point) => point.z)),
-        };
+        terrain.footprintMeters = editorToSourceTerrainFootprint(highResolutionSource.footprintMeters, sourceTransform);
       }
     }
     if (highResolutionSplatWeightsRef.current) {
@@ -1392,19 +1380,7 @@ export function TerrainStudioModal({
         sizeMeters: importedTerrainSize,
         centerMeters: importedTerrainCenter,
         ...(loaded.scene.terrain.footprintMeters ? (() => {
-          const sourceFootprint = loaded.scene.terrain.footprintMeters!;
-          const corners = [
-            transformSourcePoint(sourceFootprint.minX, sourceFootprint.minZ),
-            transformSourcePoint(sourceFootprint.minX, sourceFootprint.maxZ),
-            transformSourcePoint(sourceFootprint.maxX, sourceFootprint.minZ),
-            transformSourcePoint(sourceFootprint.maxX, sourceFootprint.maxZ),
-          ];
-          return { footprintMeters: {
-            minX: Math.min(...corners.map((point) => point.x)),
-            maxX: Math.max(...corners.map((point) => point.x)),
-            minZ: Math.min(...corners.map((point) => point.z)),
-            maxZ: Math.max(...corners.map((point) => point.z)),
-          } };
+          return { footprintMeters: sourceToEditorTerrainFootprint(loaded.scene.terrain.footprintMeters!, sourceTransform) };
         })() : {}),
       };
       terrainFrameRef.current = { sizeMeters: importedTerrainSize, centerMeters: importedTerrainCenter };
