@@ -34,8 +34,8 @@ export interface ShowroomItem {
   createdAt: number;
 }
 
-const STORAGE_AVATAR_KEY = "inrealm.showroom.avatarName";
-const STORAGE_ITEMS_KEY = "inrealm.showroom.items";
+export const STORAGE_AVATAR_KEY = "inrealm.showroom.avatarName";
+export const STORAGE_ITEMS_KEY = "inrealm.showroom.items";
 const IDB_NAME = "inrealm-showroom-glb-v1";
 const IDB_STORE = "models";
 
@@ -72,12 +72,12 @@ const CATEGORY_META: Record<
   },
 };
 
-function isValidAvatarName(name: string): boolean {
+export function isValidAvatarName(name: string): boolean {
   const trimmed = name.trim();
   return trimmed.length >= 2 && trimmed.length <= 63 && /^[A-Za-z0-9._\-\s]+$/.test(trimmed);
 }
 
-function isSafeHttpUrl(url: string): boolean {
+export function isSafeHttpUrl(url: string): boolean {
   if (!url) return false;
   try {
     const parsed = new URL(url);
@@ -101,7 +101,7 @@ function openModelDb(): Promise<IDBDatabase> {
   });
 }
 
-async function saveLocalModelBlob(key: string, blob: Blob): Promise<void> {
+export async function saveLocalModelBlob(key: string, blob: Blob): Promise<void> {
   const db = await openModelDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, "readwrite");
@@ -112,7 +112,7 @@ async function saveLocalModelBlob(key: string, blob: Blob): Promise<void> {
   db.close();
 }
 
-async function loadLocalModelBlob(key: string): Promise<Blob | null> {
+export async function loadLocalModelBlob(key: string): Promise<Blob | null> {
   const db = await openModelDb();
   const blob = await new Promise<Blob | null>((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, "readonly");
@@ -298,7 +298,7 @@ function fitCameraToObject(
   controls.update();
 }
 
-function loadSavedItems(): ShowroomItem[] {
+export function loadSavedItems(): ShowroomItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_ITEMS_KEY);
     if (!raw) return [];
@@ -309,7 +309,7 @@ function loadSavedItems(): ShowroomItem[] {
   }
 }
 
-function saveItems(items: ShowroomItem[]): void {
+export function saveItems(items: ShowroomItem[]): void {
   try {
     localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items.slice(0, 100)));
   } catch {
@@ -825,6 +825,9 @@ export function ShowroomPage() {
           >
             <a href="/" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 12 }}>
               ← Imago
+            </a>
+            <a href="/showroom/creator" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 12 }}>
+              创作者上传
             </a>
             <span style={{ opacity: 0.35 }}>|</span>
             <strong style={{ fontSize: 14 }}>{displayTitle}</strong>

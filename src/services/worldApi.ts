@@ -1,5 +1,5 @@
 import type { ApiErrorPayload, CreatorPublicSummary, PaginatedWorldsResponse, WorldDetail } from "../types";
-export interface AuthSessionUser { id: string; email: string; displayName: string; role: "player" | "creator" | "moderator" | "admin"; creatorId?: string; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
+export interface AuthSessionUser { id: string; email: string; displayName: string; avatarName?: string; inrealmUsername?: string; role: "player" | "creator" | "moderator" | "admin"; creatorId?: string; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
 export class WorldApiError extends Error {
   readonly statusCode: number; readonly code: string; readonly requestId?: string;
   constructor(payload: ApiErrorPayload) { super(payload.message); this.name = "WorldApiError"; this.statusCode = payload.statusCode; this.code = payload.code; this.requestId = payload.requestId; }
@@ -37,12 +37,14 @@ async function requestJson<T>(path: string, options: WorldApiRequestOptions & { 
     throw new WorldApiError({ statusCode: 0, code: "NETWORK_ERROR", message: "Unable to reach the WORLD API. Check network or CORS settings." });
   } finally { clearTimeout(timeoutId); options.signal?.removeEventListener("abort", onExternalAbort); }
 }
-interface BackendUser { id: string; email: string; displayName: string; accountRole: "admin" | "creator" | "player"; effectiveRole: "admin" | "creator" | "player"; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
+interface BackendUser { id: string; email: string; displayName: string; avatarName?: string; inrealmUsername?: string; accountRole: "admin" | "creator" | "player"; effectiveRole: "admin" | "creator" | "player"; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
 function toSessionUser(user: BackendUser): AuthSessionUser {
   return {
     id: user.id,
     email: user.email,
     displayName: user.displayName || (user.email ?? "").split("@")[0] || "Imago user",
+    avatarName: user.avatarName || user.displayName || "",
+    inrealmUsername: user.inrealmUsername || "",
     role: user.effectiveRole === "admin" ? "admin" : user.effectiveRole === "creator" ? "creator" : "player",
     homesteadSpaceId: user.homesteadSpaceId,
     homesteadSlug: user.homesteadSlug,
@@ -69,7 +71,7 @@ export interface RegisterAccountResult {
 // because new registrations must confirm their email address before they can sign in.
 // The account is NOT authenticated at this point, so the caller must not treat
 // the response as a signed-in session.
-export async function registerAccount(input: { email: string; password: string; displayName: string; role?: "player" }, options: WorldApiRequestOptions = {}): Promise<RegisterAccountResult> {
+export async function registerAccount(input: { email: string; password: string; displayName: string; avatarName?: string; inrealmUsername?: string; role?: "player" }, options: WorldApiRequestOptions = {}): Promise<RegisterAccountResult> {
   // Public registration never accepts a self-selected role; the API always creates a Player.
   const payload = await authRequest<{ status?: string; message?: string }>("register", { ...input, role: "player" }, options);
   if (payload && typeof payload === "object" && payload.status === "verification_required") {
@@ -78,6 +80,9 @@ export async function registerAccount(input: { email: string; password: string; 
   throw new WorldApiError({ statusCode: 0, code: "AUTH_UNEXPECTED_RESPONSE", message: "服务器返回了无法识别的注册响应，请稍后重试。" });
 }
 export async function loginAccount(email: string, password: string, options: WorldApiRequestOptions = {}): Promise<AuthSessionUser> { await authRequest<{ status: string }>("login", { email, password }, options); return fetchCurrentUser(options); }
+export async function resendVerificationEmail(email: string, options: WorldApiRequestOptions = {}): Promise<{ status: string; message: string }> {
+  return authRequest<{ status: string; message: string }>("resend-verification", { email }, options);
+}
 export async function logoutAccount(options: WorldApiRequestOptions = {}): Promise<void> { await authRequest<{ status: string }>("logout", {}, options); }
 export async function requestPasswordReset(email: string, options: WorldApiRequestOptions = {}): Promise<{ status: string; message: string }> {
   return authRequest<{ status: string; message: string }>("password-reset/request", { email }, options);

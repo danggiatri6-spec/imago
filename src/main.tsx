@@ -4,13 +4,19 @@ import App from "./App";
 import "./styles.css";
 
 const ShowroomPage = lazy(() => import("./pages/ShowroomPage"));
-const isShowroomRoute =
-  typeof window !== "undefined" &&
-  (window.location.pathname === "/showroom" || window.location.pathname.startsWith("/showroom/"));
+const CreatorPage = lazy(() => import("./pages/CreatorPage"));
+
+const path = typeof window !== "undefined" ? window.location.pathname : "";
+const isCreatorRoute = path === "/showroom/creator" || path.startsWith("/showroom/creator/");
+const isShowroomRoute = path === "/showroom" || path.startsWith("/showroom/");
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {isShowroomRoute ? (
+    {isCreatorRoute ? (
+      <Suspense fallback={<div style={{ padding: 24, color: "#cbd5e1" }}>Loading Creator Studio…</div>}>
+        <CreatorPage />
+      </Suspense>
+    ) : isShowroomRoute ? (
       <Suspense fallback={<div style={{ padding: 24, color: "#cbd5e1" }}>Loading SL Showroom…</div>}>
         <ShowroomPage />
       </Suspense>
