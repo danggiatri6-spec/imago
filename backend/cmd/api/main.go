@@ -106,6 +106,15 @@ func main() {
 			);
 			CREATE INDEX IF NOT EXISTS imago_showroom_items_user_idx ON imago_showroom_items(user_id, created_at DESC);
 			CREATE INDEX IF NOT EXISTS imago_showroom_items_expiry_idx ON imago_showroom_items(status, delete_after);
+			CREATE TABLE IF NOT EXISTS imago_showroom_payments (
+				external_tx_id TEXT PRIMARY KEY,
+				user_id UUID NOT NULL REFERENCES imago_users(id) ON DELETE CASCADE,
+				avatar_name TEXT NOT NULL DEFAULT '',
+				avatar_uuid TEXT NOT NULL DEFAULT '',
+				amount_l INTEGER NOT NULL CHECK (amount_l > 0),
+				plan TEXT NOT NULL DEFAULT 'showroom_topup',
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			);
 		`); err != nil {
 			log.Printf("startup migration 0030/0032 warning: %v", err)
 		} else {
@@ -218,6 +227,7 @@ func main() {
 	showroomHandler := &showroom.Handler{
 		DB:               db,
 		SuperAdminEmails: splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), ""),
+		ProvisioningKey:  firstNonEmpty(os.Getenv("IMAGO_SHOWROOM_PROVISIONING_KEY"), os.Getenv("INREALM_PROVISIONING_KEY")),
 	}
 	showroomHandler.RegisterRoutes(mux, authService.Require)
 	showroomHandler.StartCleanupWorker(ctx)
@@ -295,6 +305,15 @@ func splitCSV(raw, fallback string) []string {
 func env(key, fallback string) string {
 	if value := os.Getenv(key); value != "" { return value }
 	return fallback
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
 }
 
 // parseAllowedOrigins splits the comma-separated IMAGO_ALLOWED_ORIGIN value.

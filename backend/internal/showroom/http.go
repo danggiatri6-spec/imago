@@ -2,6 +2,7 @@ package showroom
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log"
@@ -50,10 +51,12 @@ type Item struct {
 type Handler struct {
 	DB               *pgxpool.Pool
 	SuperAdminEmails []string
+	ProvisioningKey  string
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) http.Handler) {
 	mux.HandleFunc("GET /api/showroom/settings", h.getPublicSettings)
+	mux.HandleFunc("POST /api/showroom/provisioning/terminal-payment", h.recordTerminalPayment)
 	mux.Handle("GET /api/admin/showroom/settings", require(http.HandlerFunc(h.getAdminSettings)))
 	mux.Handle("PUT /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
 	mux.Handle("PATCH /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
@@ -565,6 +568,112 @@ func (h *Handler) runBillingAndCleanup(ctx context.Context) {
 	} else if ct.RowsAffected() > 0 {
 		log.Printf("showroom cleanup: auto-deleted %d expired items", ct.RowsAffected())
 	}
+}
+
+func normalizeAvatarKey(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	s = strings.ReplaceAll(s, ".", " ")
+	fields := strings.Fields(s)
+	return strings.Join(fields, " ")
+}
+
+func (h *Handler) recordTerminalPayment(w http.ResponseWriter, r *http.Request) {
+	expected := strings.TrimSpace(h.ProvisioningKey)
+	if expected == "" {
+		fail(w, http.StatusServiceUnavailable, "provisioning key not configured")
+		return
+	}
+	provided := strings.TrimSpace(r.Header.Get("X-Provisioning-Key"))
+	if subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
+		fail(w, http.StatusUnauthorized, "invalid provisioning key")
+		return
+	}
+	var in struct {
+		ExternalTxID string `json:"external_tx_id"`
+		AvatarUUID   string `json:"avatar_uuid"`
+		AvatarName   string `json:"avatar_name"`
+		AmountLinden int    `json:"amount_linden"`
+		Plan         string `json:"plan"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in); err != nil {
+		fail(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	txID := strings.TrimSpace(in.ExternalTxID)
+	avatarKey := normalizeAvatarKey(in.AvatarName)
+	if txID == "" || avatarKey == "" || in.AmountLinden <= 0 {
+		fail(w, http.StatusBadRequest, "external_tx_id, avatar_name, and positive amount_linden are required")
+		return
+	}
+	plan := strings.TrimSpace(in.Plan)
+	if plan == "" {
+		plan = "showroom_topup"
+	}
+
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "database unavailable")
+		return
+	}
+	defer tx.Rollback(r.Context())
+
+	// Match imago_users by normalized avatar_name (dot/space insensitive).
+	var userID, matchedAvatar string
+	var balance int64
+	err = tx.QueryRow(r.Context(), `
+		SELECT id::text, COALESCE(avatar_name, display_name), COALESCE(balance_l, 0)
+		FROM imago_users
+		WHERE regexp_replace(lower(replace(btrim(COALESCE(avatar_name, '')), '.', ' ')), '\s+', ' ', 'g') = $1
+		   OR regexp_replace(lower(replace(btrim(COALESCE(display_name, '')), '.', ' ')), '\s+', ' ', 'g') = $1
+		ORDER BY created_at ASC
+		LIMIT 1
+		FOR UPDATE
+	`, avatarKey).Scan(&userID, &matchedAvatar, &balance)
+	if errors.Is(err, pgx.ErrNoRows) {
+		fail(w, http.StatusNotFound, "no Showroom Creator account found for this SL avatar name; please register at https://inrealm.cc/showroom/creator first")
+		return
+	}
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not look up account")
+		return
+	}
+
+	// Idempotent insert into ledger
+	ct, err := tx.Exec(r.Context(), `
+		INSERT INTO imago_showroom_payments (external_tx_id, user_id, avatar_name, avatar_uuid, amount_l, plan)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (external_tx_id) DO NOTHING
+	`, txID, userID, strings.TrimSpace(in.AvatarName), strings.TrimSpace(in.AvatarUUID), in.AmountLinden, plan)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, "could not record payment")
+		return
+	}
+	if ct.RowsAffected() == 0 {
+		_ = tx.Commit(r.Context())
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":                  true,
+			"duplicate":           true,
+			"avatar_name":         matchedAvatar,
+			"paid_balance_linden": balance,
+		})
+		return
+	}
+
+	newBalance := balance + int64(in.AmountLinden)
+	if _, err := tx.Exec(r.Context(), `UPDATE imago_users SET balance_l=$1, updated_at=now() WHERE id=$2`, newBalance, userID); err != nil {
+		fail(w, http.StatusInternalServerError, "could not credit balance")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		fail(w, http.StatusInternalServerError, "could not commit payment")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":                  true,
+		"avatar_name":         matchedAvatar,
+		"amount_linden":       in.AmountLinden,
+		"paid_balance_linden": newBalance,
+	})
 }
 
 func fail(w http.ResponseWriter, status int, message string) {
