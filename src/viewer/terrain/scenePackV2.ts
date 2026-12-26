@@ -329,7 +329,7 @@ export function serializeWaterV2(input: ScenePackWaterV2): string {
 export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (input.version !== 2) throw new Error("仅支持 Scene Pack v2");
   if (!Number.isInteger(input.terrain.resolution) || input.terrain.resolution < 256 || input.terrain.resolution > 2048) {
-    throw new Error("地形分辨率必须为 256 或 512");
+    throw new Error("地形分辨率必须在 256–2048 之间");
   }
   const terrainCenter = input.terrain.centerMeters ?? { x: 0, z: 0 };
   const footprint = input.terrain.footprintMeters;
