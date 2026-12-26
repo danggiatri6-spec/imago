@@ -120,6 +120,11 @@ func main() {
 		} else {
 			log.Printf("startup migration 0030/0032 ensured")
 		}
+		for _, superEmail := range splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "") {
+			if _, err := db.Exec(migCtx, `UPDATE imago_users SET account_role='admin', updated_at=now() WHERE lower(email)=$1 AND account_role <> 'admin'`, superEmail); err != nil {
+				log.Printf("ensure super admin role warning: %v", err)
+			}
+		}
 		migCancel()
 	}
 
