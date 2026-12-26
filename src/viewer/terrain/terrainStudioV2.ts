@@ -23,6 +23,8 @@ export interface TerrainV2Data {
   sizeMeters: number;
   /** World-space X/Z center of this terrain patch; omitted means legacy origin (0,0). */
   centerMeters?: TerrainPoint;
+  /** Actual authored rectangular X/Z source footprint; excludes square-heightfield padding. */
+  footprintMeters?: { minX: number; maxX: number; minZ: number; maxZ: number };
   seed: number;
   preset: TerrainV2Preset;
   heights: Float32Array;
