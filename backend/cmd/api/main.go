@@ -43,6 +43,23 @@ func main() {
 	if err != nil { log.Fatalf("create database pool: %v", err) }
 	defer db.Close()
 
+	// Ensure SL Showroom creator identity columns/index exist on startup (idempotent 0032).
+	{
+		migCtx, migCancel := context.WithTimeout(ctx, 15*time.Second)
+		if _, err := db.Exec(migCtx, `
+			ALTER TABLE imago_users ADD COLUMN IF NOT EXISTS avatar_name TEXT NOT NULL DEFAULT '';
+			ALTER TABLE imago_users ADD COLUMN IF NOT EXISTS inrealm_username TEXT NOT NULL DEFAULT '';
+			CREATE UNIQUE INDEX IF NOT EXISTS imago_users_inrealm_username_unique
+				ON imago_users (lower(inrealm_username))
+				WHERE inrealm_username <> '';
+		`); err != nil {
+			log.Printf("startup migration 0032 warning: %v", err)
+		} else {
+			log.Printf("startup migration 0032 ensured (avatar_name, inrealm_username)")
+		}
+		migCancel()
+	}
+
 	mux := http.NewServeMux()
 	health := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
