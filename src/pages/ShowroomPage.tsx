@@ -131,6 +131,54 @@ export async function deleteLocalModelBlob(key: string): Promise<void> {
   db.close();
 }
 
+const MANNEQUIN_GLB_URLS: Record<"female" | "male", string> = {
+  female: "/models/mannequins/female-ak-mannequin-sl.glb",
+  male: "/models/mannequins/male-ak-mannequin-sl.glb",
+};
+const mannequinBufferCache = new Map<"female" | "male", Promise<ArrayBuffer>>();
+
+function fetchMannequinBuffer(kind: "female" | "male"): Promise<ArrayBuffer> {
+  const cached = mannequinBufferCache.get(kind);
+  if (cached) return cached;
+  const url = MANNEQUIN_GLB_URLS[kind];
+  const req = fetch(url).then((res) => {
+    if (!res.ok) throw new Error(`Failed to fetch mannequin (${res.status}): ${url}`);
+    return res.arrayBuffer();
+  });
+  req.catch(() => mannequinBufferCache.delete(kind));
+  mannequinBufferCache.set(kind, req);
+  return req;
+}
+
+async function loadAkMannequin(kind: "female" | "male"): Promise<THREE.Group> {
+  const buf = await fetchMannequinBuffer(kind);
+  const loader = new GLTFLoader();
+  const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+    loader.parse(buf.slice(0), "", (parsed) => resolve(parsed), reject);
+  });
+  const group = new THREE.Group();
+  group.name = `showroom-mannequin-${kind}`;
+  const model = gltf.scene;
+  model.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+  group.add(model);
+  // Both AK SL mannequins face +X with arms along Z; rotate -PI/2 around Y so they face +Z (camera).
+  group.rotation.y = -Math.PI / 2;
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  group.position.x -= center.x;
+  group.position.z -= center.z;
+  group.position.y -= box.min.y;
+  group.updateMatrixWorld(true);
+  return group;
+}
+
 function buildMannequin(kind: "female" | "male"): THREE.Group {
   const group = new THREE.Group();
   group.name = `showroom-mannequin-${kind}`;
@@ -549,12 +597,6 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const showcaseGroup = new THREE.Group();
     scene.add(showcaseGroup);
 
-    const mannequinObj =
-      category === "fashion" && mannequin !== "none" ? buildMannequin(mannequin) : null;
-    if (mannequinObj) {
-      showcaseGroup.add(mannequinObj);
-    }
-
     let cancelled = false;
     frameFnRef.current = () => {
       if (showcaseGroup.children.length > 0) {
@@ -562,13 +604,45 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       }
     };
 
+    const mannequinPromise: Promise<THREE.Group | null> =
+      category === "fashion" && mannequin !== "none"
+        ? (() => {
+            setStatusMsg(`正在加载${mannequin === "female" ? "女" : "男"}性人台模型…`);
+            return loadAkMannequin(mannequin)
+              .then((loaded) => {
+                if (cancelled) return null;
+                showcaseGroup.add(loaded);
+                setStatusMsg((prev) => (prev.startsWith("正在加载") ? "" : prev));
+                if (!activeModelUrl) {
+                  fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
+                }
+                return loaded;
+              })
+              .catch((err) => {
+                console.warn("[Showroom] AK mannequin load failed, falling back to primitive mannequin:", err);
+                if (cancelled) return null;
+                const fallback = buildMannequin(mannequin);
+                showcaseGroup.add(fallback);
+                setStatusMsg((prev) => (prev.startsWith("正在加载") ? "" : prev));
+                if (!activeModelUrl) {
+                  fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
+                }
+                return fallback;
+              });
+          })()
+        : Promise.resolve(null);
+
     if (activeModelUrl) {
       setLoadState("loading");
       setRigBadge(null);
       const loader = new GLTFLoader();
-      loader.load(
-        activeModelUrl,
-        (gltf) => {
+      Promise.all([
+        mannequinPromise,
+        new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+          loader.load(activeModelUrl, (gltf) => resolve(gltf), undefined, reject);
+        }),
+      ])
+        .then(([mannequinObj, gltf]) => {
           if (cancelled) return;
           const root = gltf.scene;
           const box = new THREE.Box3().setFromObject(root);
@@ -630,14 +704,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
           // Automatically zoom & frame the whole object (panorama fit)
           fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
           setLoadState("ready");
-        },
-        undefined,
-        () => {
+        })
+        .catch(() => {
           if (cancelled) return;
           setLoadState("error");
           setStatusMsg("模型加载失败，请确认 GLB 链接允许跨域访问（CORS）且为有效 .glb 文件。");
-        },
-      );
+        });
     } else {
       setLoadState("idle");
       if (category !== "fashion" || mannequin === "none") {
@@ -647,8 +719,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         );
         placeholder.position.y = 0.65;
         showcaseGroup.add(placeholder);
+        fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }
-      fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
     }
 
     const onResize = () => {
