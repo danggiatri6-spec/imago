@@ -14,6 +14,8 @@ export interface MeshBakeResult {
   terrain: TerrainV2Data;
   heightRangeMeters: [number, number];
   sizeMeters: number;
+  /** Actual source coverage before square heightfield padding. */
+  footprintMeters: MeshTerrainBakeRegion;
   warning: string;
 }
 
@@ -150,7 +152,7 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number,
   }
   fillUncoveredHeights(heights, covered, resolution);
   const terrain: TerrainV2Data = {
-    resolution, sizeMeters, centerMeters: { x: centerX, z: centerZ }, seed: 0, preset: "coral-island", heights,
+    resolution, sizeMeters, centerMeters: { x: centerX, z: centerZ }, footprintMeters: { ...footprint }, seed: 0, preset: "coral-island", heights,
     splatWeights: new Float32Array(resolution * resolution * 3),
   };
   rebuildTerrainSplatWeights(terrain, 0.02);
@@ -158,6 +160,7 @@ export function bakeObjectToTerrainCpu(root: THREE.Object3D, resolution: number,
     terrain,
     heightRangeMeters: [minY, maxY],
     sizeMeters,
+    footprintMeters: { ...footprint },
     warning: "已按原始宽高比适配正方形地形范围，并以最近有效地表高度填充模型覆盖区外的空白；高度图仍为 2.5D，洞穴或悬空结构请保留为独立 GLB。原模型 Albedo/PBR 贴图尚未烘焙。",
   };
 }
