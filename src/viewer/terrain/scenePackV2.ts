@@ -139,6 +139,8 @@ export interface ScenePackSceneV2 {
     sizeMeters: number;
     /** X/Z center in the original source-GLB world frame; absent in legacy v2 packs (defaults to 0,0). */
     centerMeters?: { x: number; z: number };
+    /** Exact source coverage; square heightmap padding must not be treated as converted terrain. */
+    footprintMeters?: { minX: number; maxX: number; minZ: number; maxZ: number };
     heightRangeMeters: [number, number];
     heightmap: string;
     splatmap: string;
@@ -285,7 +287,10 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
   }
   if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0] ||
       (input.terrain.centerMeters !== undefined &&
-        (!Number.isFinite(input.terrain.centerMeters.x) || !Number.isFinite(input.terrain.centerMeters.z)))) {
+        (!Number.isFinite(input.terrain.centerMeters.x) || !Number.isFinite(input.terrain.centerMeters.z))) ||
+      (input.terrain.footprintMeters !== undefined &&
+        (![input.terrain.footprintMeters.minX, input.terrain.footprintMeters.maxX, input.terrain.footprintMeters.minZ, input.terrain.footprintMeters.maxZ].every(Number.isFinite) === false ||
+          input.terrain.footprintMeters.maxX <= input.terrain.footprintMeters.minX || input.terrain.footprintMeters.maxZ <= input.terrain.footprintMeters.minZ))) {
     throw new Error("地形尺寸或高度范围无效");
   }
   if (input.terrain.elevationRanges !== undefined) {
@@ -343,6 +348,7 @@ export function createSceneManifestV2(
     terrain: {
       sizeMeters: terrain.sizeMeters,
       ...(terrain.centerMeters ? { centerMeters: { ...terrain.centerMeters } } : {}),
+      ...(terrain.footprintMeters ? { footprintMeters: { ...terrain.footprintMeters } } : {}),
       heightRangeMeters,
       heightmap: "terrain/heightmap.png",
       splatmap: "terrain/splatmap.png",
