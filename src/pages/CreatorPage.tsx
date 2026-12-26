@@ -20,7 +20,7 @@ import {
   type ShowroomItem,
 } from "./ShowroomPage";
 
-type AuthMode = "register" | "login";
+type AuthView = "login" | "register";
 
 const CATEGORY_LABEL: Record<ShowroomCategory, { label: string; accent: string; subtitle: string }> = {
   fashion: { label: "Fashion", accent: "#ec4899", subtitle: "衣服 / 头发 / Avatar" },
@@ -38,15 +38,19 @@ function normalizeInrealmUsername(raw: string): string {
 
 /**
  * Gated creator studio at /showroom/creator.
- * Registration collects SL Avatar name, InRealm username, password and email
- * (email verification required), then login unlocks the creator upload page.
+ * - Not signed in: lands on the creator login page first; registration is a
+ *   separate view (SL Avatar name + InRealm username + email + password, with
+ *   email verification required), reachable from the login page.
+ * - Signed in: only the creator upload page is rendered, with just the
+ *   username and logout button in the top-right header. No auth forms remain
+ *   on that page.
  */
 export function CreatorPage() {
   const [sessionUser, setSessionUser] = useState<AuthSessionUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>("register");
 
-  // Registration / login fields
+  // Login / register page state (only rendered while signed out)
+  const [authView, setAuthView] = useState<AuthView>("login");
   const [avatarName, setAvatarName] = useState(() => localStorage.getItem(STORAGE_AVATAR_KEY) || "");
   const [inrealmUsername, setInrealmUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -55,7 +59,7 @@ export function CreatorPage() {
   const [verificationSent, setVerificationSent] = useState(false);
   const [authMsg, setAuthMsg] = useState("");
 
-  // Upload fields
+  // Upload fields (only rendered while signed in)
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<ShowroomCategory>("fashion");
   const [modelUrlInput, setModelUrlInput] = useState("");
@@ -79,6 +83,12 @@ export function CreatorPage() {
       .finally(() => setAuthReady(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const switchAuthView = (view: AuthView) => {
+    setAuthView(view);
+    setAuthMsg("");
+    if (view === "login") setVerificationSent(false);
+  };
 
   const handleRegister = async () => {
     const cleanAvatar = avatarName.trim();
@@ -112,7 +122,6 @@ export function CreatorPage() {
       localStorage.setItem(STORAGE_AVATAR_KEY, cleanAvatar);
       setVerificationSent(true);
       setAuthMsg(res.message || "验证邮件已发送，请到邮箱点击验证链接后再登录。");
-      setAuthMode("login");
     } catch (err) {
       setAuthMsg(err instanceof Error ? err.message : "注册失败，请稍后重试。");
     } finally {
@@ -163,6 +172,8 @@ export function CreatorPage() {
     await logoutAccount().catch(() => {});
     setSessionUser(null);
     setStatusMsg("");
+    setAuthView("login");
+    setPassword("");
   };
 
   const handleLocalFile = (file: File | undefined) => {
@@ -250,52 +261,94 @@ export function CreatorPage() {
   }, []);
 
   const accent = CATEGORY_LABEL[category].accent;
-  const ready = authReady;
 
-  if (!ready) {
+  if (!authReady) {
     return <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#0b1020", color: "#94a3b8", fontSize: 13 }}>正在检查登录状态…</div>;
   }
 
-  // ---- Gated: not signed in → show registration / login ----
+  // ---- Signed out → dedicated login page (register is a separate view) ----
   if (!sessionUser) {
     return (
       <div style={pageShellStyle}>
         <Header />
-        <div style={{ maxWidth: 460, width: "100%", margin: "40px auto", padding: 24, borderRadius: 16, background: "rgba(19,22,41,0.9)", border: "1px solid rgba(124,108,255,0.35)" }}>
-          <h1 style={{ fontSize: 22, margin: 0, color: "#f8fafc" }}>InRealm Creator Studio</h1>
-          <p style={{ fontSize: 13, color: "#94a3b8", margin: "6px 0 0", lineHeight: 1.6 }}>
-            登录后才能进入创作者上传页面。注册需填写 SL Avatar 名字、InRealm 用户名、密码，并完成邮箱验证。
-          </p>
+        <div style={authCardStyle}>
+          {authView === "login" ? (
+            <>
+              <h1 style={{ fontSize: 22, margin: 0, color: "#f8fafc" }}>Creator 登录</h1>
+              <p style={{ fontSize: 13, color: "#94a3b8", margin: "6px 0 0", lineHeight: 1.6 }}>
+                使用注册邮箱和密码登录，登录后进入创作者上传页面。
+              </p>
 
-          <div style={{ display: "flex", gap: 8, margin: "18px 0 14px" }}>
-            {(["register", "login"] as AuthMode[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setAuthMode(m);
-                  setAuthMsg("");
-                }}
-                style={{
-                  flex: 1,
-                  padding: "9px 12px",
-                  borderRadius: 10,
-                  border: "1px solid rgba(255,255,255,0.14)",
-                  background: authMode === m ? "#7c6cff" : "transparent",
-                  color: authMode === m ? "#fff" : "#cbd5e1",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                {m === "register" ? "注册" : "登录"}
-              </button>
-            ))}
-          </div>
+              <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
+                <Field
+                  label="邮箱"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={setEmail}
+                />
+                <Field
+                  label="密码"
+                  type="password"
+                  placeholder="你的密码"
+                  value={password}
+                  onChange={setPassword}
+                />
 
-          <div style={{ display: "grid", gap: 10 }}>
-            {authMode === "register" && (
-              <>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void handleLogin()}
+                  style={primaryBtnStyle}
+                >
+                  {authBusy ? "处理中…" : "登录"}
+                </button>
+
+                {authMsg && <div style={{ fontSize: 12, color: "#fbbf24", lineHeight: 1.5 }}>{authMsg}</div>}
+
+                <div style={{ fontSize: 12, color: "#94a3b8", textAlign: "center", marginTop: 4 }}>
+                  还没有账号？{" "}
+                  <button type="button" onClick={() => switchAuthView("register")} style={linkBtnStyle}>
+                    注册 Creator 账号
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : verificationSent ? (
+            <>
+              <h1 style={{ fontSize: 22, margin: 0, color: "#f8fafc" }}>验证邮件已发送</h1>
+              <p style={{ fontSize: 13, color: "#94a3b8", margin: "6px 0 0", lineHeight: 1.6 }}>
+                请到 <strong style={{ color: "#e2e8f0" }}>{email.trim()}</strong> 查收验证邮件，点击验证链接完成验证后，再登录进入创作者页面。
+              </p>
+
+              <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => switchAuthView("login")}
+                  style={primaryBtnStyle}
+                >
+                  前往登录
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void handleResendVerification()}
+                  style={ghostBtnStyle}
+                >
+                  重发验证邮件
+                </button>
+                {authMsg && <div style={{ fontSize: 12, color: "#fbbf24", lineHeight: 1.5 }}>{authMsg}</div>}
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 style={{ fontSize: 22, margin: 0, color: "#f8fafc" }}>注册 Creator 账号</h1>
+              <p style={{ fontSize: 13, color: "#94a3b8", margin: "6px 0 0", lineHeight: 1.6 }}>
+                填写 SL Avatar 名字、InRealm 用户名、邮箱和密码，注册后需完成邮箱验证才能登录。
+              </p>
+
+              <div style={{ display: "grid", gap: 10, marginTop: 18 }}>
                 <Field
                   label="SL Avatar 名字"
                   placeholder="例如 fashiona"
@@ -309,59 +362,48 @@ export function CreatorPage() {
                   onChange={setInrealmUsername}
                   hint="SL 风格用户名，自动转为 firstname.lastname 小写格式"
                 />
-              </>
-            )}
-            <Field
-              label="邮箱"
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={setEmail}
-              hint={authMode === "register" ? "用于接收验证邮件" : undefined}
-            />
-            <Field
-              label="密码"
-              type="password"
-              placeholder={authMode === "register" ? "至少 8 位" : "你的密码"}
-              value={password}
-              onChange={setPassword}
-            />
+                <Field
+                  label="邮箱"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={setEmail}
+                  hint="用于接收验证邮件"
+                />
+                <Field
+                  label="密码"
+                  type="password"
+                  placeholder="至少 8 位"
+                  value={password}
+                  onChange={setPassword}
+                />
 
-            <button
-              type="button"
-              disabled={authBusy}
-              onClick={() => void (authMode === "register" ? handleRegister() : handleLogin())}
-              style={{
-                padding: "11px 14px",
-                borderRadius: 10,
-                border: "none",
-                background: "#7c6cff",
-                color: "#fff",
-                fontSize: 14,
-                fontWeight: 700,
-                cursor: authBusy ? "wait" : "pointer",
-              }}
-            >
-              {authBusy ? "处理中…" : authMode === "register" ? "注册并发送验证邮件" : "登录"}
-            </button>
-
-            {authMode === "register" && verificationSent && (
-              <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(16,185,129,0.14)", border: "1px solid rgba(16,185,129,0.4)", fontSize: 12, color: "#34d399", lineHeight: 1.6 }}>
-                验证邮件已发送。请到邮箱点击验证链接完成验证，然后回到这里登录。
-                <button type="button" onClick={() => void handleResendVerification()} disabled={authBusy} style={{ display: "block", marginTop: 8, background: "none", border: "none", color: "#6ee7b7", cursor: "pointer", textDecoration: "underline", fontSize: 12 }}>
-                  重发验证邮件
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void handleRegister()}
+                  style={primaryBtnStyle}
+                >
+                  {authBusy ? "处理中…" : "注册并发送验证邮件"}
                 </button>
-              </div>
-            )}
 
-            {authMsg && <div style={{ fontSize: 12, color: "#fbbf24", lineHeight: 1.5 }}>{authMsg}</div>}
-          </div>
+                {authMsg && <div style={{ fontSize: 12, color: "#fbbf24", lineHeight: 1.5 }}>{authMsg}</div>}
+
+                <div style={{ fontSize: 12, color: "#94a3b8", textAlign: "center", marginTop: 4 }}>
+                  已有账号？{" "}
+                  <button type="button" onClick={() => switchAuthView("login")} style={linkBtnStyle}>
+                    返回登录
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     );
   }
 
-  // ---- Signed in → creator upload page ----
+  // ---- Signed in → creator upload page (only username + logout in header) ----
   return (
     <div style={pageShellStyle}>
       <Header
@@ -371,7 +413,13 @@ export function CreatorPage() {
               {sessionUser.avatarName || sessionUser.displayName}
               {sessionUser.inrealmUsername ? ` · @${sessionUser.inrealmUsername}` : ""}
             </span>
-            <button type="button" onClick={() => void handleLogout()} style={ghostBtnStyle}>
+            <span
+              title="InRealm 钱包余额（Linden Dollar）"
+              style={{ padding: "4px 10px", borderRadius: 999, border: "1px solid rgba(251,191,36,0.35)", background: "rgba(251,191,36,0.10)", color: "#fbbf24", fontSize: 12, fontWeight: 600 }}
+            >
+              L$ {(sessionUser.balanceL ?? 0).toLocaleString()}
+            </span>
+            <button type="button" onClick={() => void handleLogout()} style={logoutBtnStyle}>
               退出登录
             </button>
           </div>
@@ -508,6 +556,47 @@ const pageShellStyle: CSSProperties = {
   background: "linear-gradient(180deg, #12121f 0%, #1a1530 100%)",
   color: "#f8fafc",
   fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+};
+
+const authCardStyle: CSSProperties = {
+  maxWidth: 460,
+  width: "100%",
+  margin: "40px auto",
+  padding: 24,
+  borderRadius: 16,
+  background: "rgba(19,22,41,0.9)",
+  border: "1px solid rgba(124,108,255,0.35)",
+};
+
+const primaryBtnStyle: CSSProperties = {
+  padding: "11px 14px",
+  borderRadius: 10,
+  border: "none",
+  background: "#7c6cff",
+  color: "#fff",
+  fontSize: 14,
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+const linkBtnStyle: CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  color: "#7c6cff",
+  fontSize: 12,
+  cursor: "pointer",
+  textDecoration: "underline",
+};
+
+const logoutBtnStyle: CSSProperties = {
+  padding: "7px 12px",
+  borderRadius: 999,
+  border: "1px solid rgba(255,255,255,0.18)",
+  background: "transparent",
+  color: "#cbd5e1",
+  fontSize: 12,
+  cursor: "pointer",
 };
 
 const ghostBtnStyle: CSSProperties = {
