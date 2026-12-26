@@ -235,7 +235,7 @@ export function TerrainStudioModal({
   const highResolutionSplatWeightsRef = useRef<Float32Array | null>(null);
   const terrainFrameRef = useRef<{ sizeMeters: number; centerMeters: { x: number; z: number } }>({ sizeMeters: terrainSize, centerMeters: { x: 0, z: 0 } });
   const sourceSceneTransformRef = useRef<{ scale: number; centerX: number; centerZ: number }>({ scale: 1, centerX: 0, centerZ: 0 });
-  const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number]; sizeMeters: number; centerMeters?: { x: number; z: number } } | null>(null);
+  const highResolutionHeightmapRef = useRef<{ heights: Float32Array; resolution: number; heightRangeMeters: [number, number]; sizeMeters: number; centerMeters?: { x: number; z: number }; footprintMeters?: { minX: number; maxX: number; minZ: number; maxZ: number } } | null>(null);
   const historyRef = useRef<Float32Array[]>([]);
   const redoRef = useRef<Float32Array[]>([]);
   const historyFrameRef = useRef<Array<{ sizeMeters: number; centerMeters: { x: number; z: number } }>>([]);
@@ -1142,6 +1142,21 @@ export function TerrainStudioModal({
     if (highResolutionSource) {
       terrain.heights = new Float32Array(highResolutionSource.heights);
       if (highResolutionSource.centerMeters) terrain.centerMeters = toSourcePoint(highResolutionSource.centerMeters.x, highResolutionSource.centerMeters.z);
+      if (highResolutionSource.footprintMeters) {
+        const footprint = highResolutionSource.footprintMeters;
+        const corners = [
+          toSourcePoint(footprint.minX, footprint.minZ),
+          toSourcePoint(footprint.minX, footprint.maxZ),
+          toSourcePoint(footprint.maxX, footprint.minZ),
+          toSourcePoint(footprint.maxX, footprint.maxZ),
+        ];
+        terrain.footprintMeters = {
+          minX: Math.min(...corners.map((point) => point.x)),
+          maxX: Math.max(...corners.map((point) => point.x)),
+          minZ: Math.min(...corners.map((point) => point.z)),
+          maxZ: Math.max(...corners.map((point) => point.z)),
+        };
+      }
     }
     if (highResolutionSplatWeightsRef.current) {
       terrain.splatWeights = new Float32Array(highResolutionSplatWeightsRef.current);
@@ -1376,6 +1391,21 @@ export function TerrainStudioModal({
         heightRangeMeters: [minY, maxY],
         sizeMeters: importedTerrainSize,
         centerMeters: importedTerrainCenter,
+        ...(loaded.scene.terrain.footprintMeters ? (() => {
+          const sourceFootprint = loaded.scene.terrain.footprintMeters!;
+          const corners = [
+            transformSourcePoint(sourceFootprint.minX, sourceFootprint.minZ),
+            transformSourcePoint(sourceFootprint.minX, sourceFootprint.maxZ),
+            transformSourcePoint(sourceFootprint.maxX, sourceFootprint.minZ),
+            transformSourcePoint(sourceFootprint.maxX, sourceFootprint.maxZ),
+          ];
+          return { footprintMeters: {
+            minX: Math.min(...corners.map((point) => point.x)),
+            maxX: Math.max(...corners.map((point) => point.x)),
+            minZ: Math.min(...corners.map((point) => point.z)),
+            maxZ: Math.max(...corners.map((point) => point.z)),
+          } };
+        })() : {}),
       };
       terrainFrameRef.current = { sizeMeters: importedTerrainSize, centerMeters: importedTerrainCenter };
       baselineRef.current = new Float32Array(restoredHeights);
@@ -1667,6 +1697,7 @@ export function TerrainStudioModal({
           heightRangeMeters: [minY, maxY],
           sizeMeters: baked.sizeMeters,
           centerMeters: baked.terrain.centerMeters ?? { x: 0, z: 0 },
+          ...(baked.terrain.footprintMeters ? { footprintMeters: { ...baked.terrain.footprintMeters } } : {}),
         };
         terrainFrameRef.current = { sizeMeters: baked.sizeMeters, centerMeters: baked.terrain.centerMeters ?? { x: 0, z: 0 } };
         baselineRef.current = new Float32Array(heightsRef.current);
