@@ -44,7 +44,14 @@ export const ANNA_OCEAN_SIZE = 960;
 export const SANDBOX_TERRAIN_SIZE = 1024;
 export const SANDBOX_OCEAN_SIZE = 1600;
 export const TERRAIN_RESOLUTION = 97; // 96x96 quads = 1m per vertex
-export const SL_PARCEL_GRID_STEP = 4; // Second Life standard 4m x 4m parcel subdivision grid
+export const SL_PARCEL_GRID_STEP = 4;
+
+/** Caps the live terrain mesh vertex grid while retaining the original high-resolution heightfield for sampling and editing. */
+export function getTerrainRenderResolution(sourceResolution: number, maximumResolution = 513): number {
+  if (!Number.isInteger(sourceResolution) || sourceResolution < 2) throw new Error("Terrain source resolution must be an integer >= 2");
+  if (!Number.isInteger(maximumResolution) || maximumResolution < 2) throw new Error("Terrain render limit must be an integer >= 2");
+  return Math.min(sourceResolution, maximumResolution);
+} // Second Life standard 4m x 4m parcel subdivision grid
 
 function hash2D(ix: number, iz: number, seed: number): number {
   let n = ix * 374761393 + iz * 668265263 + seed * 1442695041;
@@ -267,6 +274,47 @@ export function resampleTerrainHeightfield(
     }
   }
   return out;
+}
+
+/** Applies a square patch heightfield to the matching world-space XZ region of a larger terrain. */
+export function applyTerrainHeightfieldPatch(
+  base: Float32Array,
+  baseResolution: number,
+  baseSizeMeters: number,
+  patch: Float32Array,
+  patchResolution: number,
+  patchSizeMeters: number,
+  patchCenter: { x: number; z: number },
+): Float32Array {
+  if (baseResolution < 2 || patchResolution < 2 ||
+      base.length !== baseResolution * baseResolution ||
+      patch.length !== patchResolution * patchResolution ||
+      !Number.isFinite(baseSizeMeters) || baseSizeMeters <= 0 ||
+      !Number.isFinite(patchSizeMeters) || patchSizeMeters <= 0 ||
+      !Number.isFinite(patchCenter.x) || !Number.isFinite(patchCenter.z)) {
+    throw new Error("Invalid terrain patch dimensions or frame");
+  }
+  const output = new Float32Array(base);
+  const halfBase = baseSizeMeters * 0.5;
+  const halfPatch = patchSizeMeters * 0.5;
+  for (let z = 0; z < baseResolution; z++) {
+    const worldZ = (z / (baseResolution - 1)) * baseSizeMeters - halfBase;
+    const v = (worldZ - patchCenter.z + halfPatch) / patchSizeMeters;
+    if (v < -1e-6 || v > 1 + 1e-6) continue;
+    const pz = Math.min(1, Math.max(0, v)) * (patchResolution - 1);
+    const z0 = Math.floor(pz), z1 = Math.min(patchResolution - 1, z0 + 1), tz = pz - z0;
+    for (let x = 0; x < baseResolution; x++) {
+      const worldX = (x / (baseResolution - 1)) * baseSizeMeters - halfBase;
+      const u = (worldX - patchCenter.x + halfPatch) / patchSizeMeters;
+      if (u < -1e-6 || u > 1 + 1e-6) continue;
+      const px = Math.min(1, Math.max(0, u)) * (patchResolution - 1);
+      const x0 = Math.floor(px), x1 = Math.min(patchResolution - 1, x0 + 1), tx = px - x0;
+      const a = patch[z0 * patchResolution + x0] * (1 - tx) + patch[z0 * patchResolution + x1] * tx;
+      const b = patch[z1 * patchResolution + x0] * (1 - tx) + patch[z1 * patchResolution + x1] * tx;
+      output[z * baseResolution + x] = a * (1 - tz) + b * tz;
+    }
+  }
+  return output;
 }
 
 /**

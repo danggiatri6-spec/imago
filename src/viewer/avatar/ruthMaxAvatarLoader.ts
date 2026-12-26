@@ -29,10 +29,6 @@ export const RUTH_MAX_GITHUB_URL = "https://github.com/RuthAndRoth/Max";
 export const RUTH_MAX_LICENSE = "CC-BY-4.0 (RuthAndRoth Community / Linden Lab UV)";
 export const RUTH_MAX_URI_PREFIX = "ruth-max://";
 
-const REPO_TREE_API_URL = `https://api.github.com/repos/${RUTH_MAX_GITHUB_REPO}/git/trees/${RUTH_MAX_GITHUB_BRANCH}?recursive=1`;
-const REPO_TREE_CACHE_KEY = "world_ruth_max_repo_tree_v1";
-const REPO_TREE_TTL_MS = 12 * 60 * 60 * 1000;
-
 export interface RuthMaxPresetSpec {
   id: RuthMaxVariant;
   uri: string;
@@ -271,50 +267,6 @@ export function buildRuthMaxCdnUrls(repoPath: string): string[] {
     `https://cdn.jsdelivr.net/gh/${RUTH_MAX_GITHUB_REPO}@${RUTH_MAX_GITHUB_BRANCH}/${encoded}`,
     `https://raw.githubusercontent.com/${RUTH_MAX_GITHUB_REPO}/${RUTH_MAX_GITHUB_BRANCH}/${encoded}`,
   ];
-}
-
-async function discoverRuthMaxRepoPaths(signal?: AbortSignal): Promise<string[]> {
-  if (typeof window !== "undefined") {
-    try {
-      const cachedRaw = window.localStorage.getItem(REPO_TREE_CACHE_KEY);
-      if (cachedRaw) {
-        const parsed = JSON.parse(cachedRaw) as { fetchedAt?: number; paths?: string[] };
-        if (
-          typeof parsed.fetchedAt === "number" &&
-          Array.isArray(parsed.paths) &&
-          Date.now() - parsed.fetchedAt < REPO_TREE_TTL_MS
-        ) {
-          return parsed.paths;
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }
-
-  const res = await fetch(REPO_TREE_API_URL, {
-    signal,
-    headers: { Accept: "application/vnd.github+json" },
-  });
-  if (!res.ok) {
-    throw new Error(`GitHub tree API returned HTTP ${res.status}`);
-  }
-  const json = (await res.json()) as { tree?: Array<{ path?: string; type?: string }> };
-  const paths = (json.tree ?? [])
-    .filter((entry) => entry.type === "blob" && typeof entry.path === "string")
-    .map((entry) => entry.path as string);
-
-  if (typeof window !== "undefined" && paths.length > 0) {
-    try {
-      window.localStorage.setItem(
-        REPO_TREE_CACHE_KEY,
-        JSON.stringify({ fetchedAt: Date.now(), paths }),
-      );
-    } catch {
-      // ignore quota errors
-    }
-  }
-  return paths;
 }
 
 function mapSlBentoBones(root: THREE.Object3D): {
@@ -573,7 +525,6 @@ export async function loadRuthMaxAvatarFromRepo(
   variant: RuthMaxVariant,
   signal?: AbortSignal,
 ): Promise<RuthMaxRigInstance | null> {
-  // Tier 1: Local bundled assets under public/avatars/ruth-max/
   const rawBase =
     typeof import.meta !== "undefined" && import.meta.env?.BASE_URL
       ? import.meta.env.BASE_URL
@@ -597,30 +548,11 @@ export async function loadRuthMaxAvatarFromRepo(
     if (loaded) return loaded;
   }
 
-  // Tier 2: Auto-discover latest mesh directly from GitHub RuthAndRoth/Max
-  try {
-    const repoPaths = await discoverRuthMaxRepoPaths(signal);
-    const bestPath = selectBestRuthMaxRepoPath(repoPaths, variant);
-    if (!bestPath) return null;
-
-    const cdnUrls = buildRuthMaxCdnUrls(bestPath);
-    const sourceKind = bestPath.toLowerCase().endsWith(".dae") ? "github-dae" : "github-glb";
-    for (const cdnUrl of cdnUrls) {
-      if (signal?.aborted) return null;
-      const loaded = await tryLoadExternalAssetUrl(
-        cdnUrl,
-        variant,
-        sourceKind,
-        `GitHub ${RUTH_MAX_GITHUB_REPO} (${bestPath.split("/").pop()})`,
-        signal,
-      );
-      if (loaded) return loaded;
-    }
-  } catch {
-    // Graceful offline fallback handled by Tier 3 built-in SL Bento sculpted rig
-  }
-
-  return null;
+  if (signal?.aborted) return null;
+  // No runtime GitHub/CDN requests: use the bundled procedural Bento skeleton when local assets are absent.
+  const fallback = buildBuiltinRuthMaxAvatar(variant);
+  fallback.sourceLabel = "本地 Ruth-Max 模型未找到，已回退到内置基础 Bento 骨架";
+  return fallback;
 }
 
 /**

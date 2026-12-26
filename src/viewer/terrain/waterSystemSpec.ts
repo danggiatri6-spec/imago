@@ -25,6 +25,7 @@ export interface StreamSplineWater {
   points: StreamControlPoint[];
   widthMeters: number;
   flowSpeed: number;
+  foamIntensity?: number;
   reverseFlow?: boolean;
   shallowColor: string;
   foamColor: string;
@@ -55,6 +56,86 @@ export interface SceneWaterSystemState {
   waterfalls: WaterfallCurtain[];
   waterfallSlopeThresholdDeg: number;
   waterfallMinDropMeters: number;
+}
+
+export interface SceneWaterSurfaceHit {
+  type: "lake" | "stream";
+  id: string;
+  levelY: number;
+  flowSpeed: number;
+}
+
+/** Returns the highest extracted lake or stream surface covering a world XZ point. */
+export function sampleSceneWaterSurface(
+  x: number,
+  z: number,
+  state: SceneWaterSystemState,
+): SceneWaterSurfaceHit | null {
+  if (!Number.isFinite(x) || !Number.isFinite(z) || !state ||
+      !Array.isArray(state.lakes) || !Array.isArray(state.streams)) return null;
+  let best: SceneWaterSurfaceHit | null = null;
+  for (const lake of state.lakes) {
+    if (!lake || !Number.isFinite(lake.centerX) || !Number.isFinite(lake.centerZ) ||
+        !Number.isFinite(lake.waterLevelY) || !Number.isFinite(lake.radiusX) ||
+        !Number.isFinite(lake.radiusZ) || lake.radiusX <= 0 || lake.radiusZ <= 0) continue;
+    const nx = (x - lake.centerX) / lake.radiusX;
+    const nz = (z - lake.centerZ) / lake.radiusZ;
+    if (nx * nx + nz * nz <= 1 && (!best || lake.waterLevelY > best.levelY)) {
+      best = { type: "lake", id: lake.id, levelY: lake.waterLevelY, flowSpeed: 0 };
+    }
+  }
+  for (const stream of state.streams) {
+    if (!stream || !Array.isArray(stream.points) || stream.points.length < 2 || !Number.isFinite(stream.widthMeters) ||
+        stream.widthMeters <= 0) continue;
+    const points = stream.reverseFlow ? [...stream.points].reverse() : stream.points;
+    const isValidPoint = (point: StreamControlPoint) =>
+      Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.z);
+    const catmull = (p0: number, p1: number, p2: number, p3: number, t: number) => {
+      const t2 = t * t;
+      const t3 = t2 * t;
+      return 0.5 * (2 * p1 + (-p0 + p2) * t +
+        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+        (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+    };
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = points[Math.max(0, i - 1)];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = points[Math.min(points.length - 1, i + 2)];
+      if (!p0 || !p1 || !p2 || !p3 ||
+          ![p0, p1, p2, p3].every(isValidPoint)) continue;
+      const steps = 8;
+      for (let step = 0; step < steps; step++) {
+        const t0 = step / steps;
+        const t1 = (step + 1) / steps;
+        const sample = (t: number) => ({
+          x: catmull(p0.x, p1.x, p2.x, p3.x, t),
+          y: catmull(p0.y, p1.y, p2.y, p3.y, t),
+          z: catmull(p0.z, p1.z, p2.z, p3.z, t),
+        });
+        const a = sample(t0);
+        const b = sample(t1);
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const lengthSq = dx * dx + dz * dz;
+        if (lengthSq <= 1e-8 || !Number.isFinite(lengthSq)) continue;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq));
+        const px = a.x + dx * t;
+        const pz = a.z + dz * t;
+        if (Math.hypot(x - px, z - pz) > stream.widthMeters * 0.5) continue;
+        const levelY = a.y + (b.y - a.y) * t;
+        if (!best || levelY > best.levelY) {
+          best = {
+            type: "stream",
+            id: stream.id,
+            levelY,
+            flowSpeed: Number.isFinite(stream.flowSpeed) ? stream.flowSpeed : 0,
+          };
+        }
+      }
+    }
+  }
+  return best;
 }
 
 export interface WaterQualityPolicy {

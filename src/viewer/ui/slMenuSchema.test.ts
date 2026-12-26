@@ -33,6 +33,12 @@ function flattenMenuItems(nodes: readonly SlMenuItemNode[]): SlMenuItemNode[] {
 }
 
 describe("Firestorm-compatible fixed eight-sector menus", () => {
+  it("does not advertise SL XML import as complete while its viewer upload flow is disconnected", () => {
+    expect(SL_ACTION_REGISTRY["build.upload.glb"].status).toBe("implemented");
+    expect(SL_ACTION_REGISTRY["build.upload.slXml"].status).toBe("partial");
+    expect(SL_ACTION_REGISTRY["build.upload.slXml"].implementation).toContain("explicit unsupported notice");
+  });
+
   it("renders top-level menu labels in Chinese-English bilingual mode", () => {
     expect(getMenuLabel({ label: "Avatar 化身" }, "bi")).toBe("化身 / Avatar");
     expect(getMenuLabel({ label: "个人资料 Profile" }, "bi")).toBe("个人资料 / Profile");
@@ -177,6 +183,10 @@ describe("PC Top Menu Registry, Permissions & Unimplemented Pie Guards", () => {
     const reportSector = getPieSubmenuSectors("object", ["more", "more"]).find((s) => s.id === "report")!;
     const touchSector = getPieSectors("object").find((s) => s.id === "touch")!;
     expect(UNIMPLEMENTED_PIE_ACTIONS.has("pay")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("inviteGroup")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("giveCard")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("drop")).toBe(true);
+    expect(UNIMPLEMENTED_PIE_ACTIONS.has("gestures")).toBe(true);
     expect(isPieSectorLocked(reportSector, "creator", true)).toBe(true);
     expect(getPieSectorDisabledReason(reportSector, "creator", true)).toBe("Not yet implemented");
     expect(isPieSectorLocked(touchSector, "player", false)).toBe(false);

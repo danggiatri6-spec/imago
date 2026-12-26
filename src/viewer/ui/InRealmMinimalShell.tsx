@@ -118,8 +118,14 @@ export function InRealmMinimalShell({
   // Alt+I / menu "My Inventory" opens the same docked rail panel, not a second window.
   useEffect(() => {
     const onOpenRailPanel = (event: Event) => {
-      const id = (event as CustomEvent<IrRailPanelId | undefined>).detail;
-      if (!id) return;
+      const detail = (event as CustomEvent<IrRailPanelId | { id: IrRailPanelId; avatarTab?: "presets" | "outfits" } | undefined>).detail;
+      if (!detail) return;
+      const id = typeof detail === "string" ? detail : detail.id;
+      if (typeof detail === "object" && detail.avatarTab) {
+        setAvatarTab(detail.avatarTab);
+        setOpenPanels((cur) => cur.includes("avatar") ? cur : toggleIrPanel(cur, "avatar"));
+        return;
+      }
       setOpenPanels((cur) => toggleIrPanel(cur.filter((item) => item !== id), id));
     };
     window.addEventListener("inrealm:open-rail-panel", onOpenRailPanel);

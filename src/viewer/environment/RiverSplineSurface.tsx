@@ -17,6 +17,8 @@ export interface RiverSplineSurfaceProps {
   sunDirection?: [number, number, number];
   shallowColor?: string;
   deepColor?: string;
+  foamColor?: string;
+  foamIntensity?: number;
   visible?: boolean;
 }
 
@@ -44,6 +46,8 @@ const RIVER_FRAGMENT_SHADER = /* glsl */ `
   uniform float uReflectivity;
   uniform vec3 uShallowColor;
   uniform vec3 uDeepColor;
+  uniform vec3 uFoamColor;
+  uniform float uFoamIntensity;
   uniform vec3 uSunDir;
   uniform sampler2D uFlowmap;
 
@@ -60,7 +64,7 @@ const RIVER_FRAGMENT_SHADER = /* glsl */ `
     // Bank coastal foam & depth color gradient
     float bankFoam = smoothstep(0.74, 0.98, bankDist) * (0.65 + 0.35 * sin(vUv.y * 14.0 - uTime * 2.5));
     vec3 baseColor = mix(uDeepColor, uShallowColor, smoothstep(0.15, 0.9, bankDist));
-    baseColor = mix(baseColor, vec3(0.92, 0.98, 1.0), clamp(bankFoam * 0.8 + currentMask * 0.22, 0.0, 1.0));
+    baseColor = mix(baseColor, uFoamColor, clamp(bankFoam * 0.8 + currentMask * 0.22, 0.0, 1.0) * uFoamIntensity);
 
     // Fresnel & Sun specular shimmer
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
@@ -83,6 +87,8 @@ export function RiverSplineSurface({
   sunDirection = [0.6, 0.7, 0.4],
   shallowColor = "#38d9c0",
   deepColor = "#0f5c7a",
+  foamColor = "#e8fbff",
+  foamIntensity = 0.8,
   visible = true,
 }: RiverSplineSurfaceProps) {
   const matRef = useRef<THREE.ShaderMaterial | null>(null);
@@ -112,6 +118,8 @@ export function RiverSplineSurface({
       uReflectivity: { value: reflectivity },
       uShallowColor: { value: new THREE.Color(shallowColor) },
       uDeepColor: { value: new THREE.Color(deepColor) },
+      uFoamColor: { value: new THREE.Color(foamColor) },
+      uFoamIntensity: { value: foamIntensity },
       uSunDir: { value: new THREE.Vector3(...sunDirection) },
       uFlowmap: { value: flowTexture },
     }),
@@ -127,6 +135,8 @@ export function RiverSplineSurface({
     mat.uniforms.uReflectivity!.value = reflectivity;
     (mat.uniforms.uShallowColor!.value as THREE.Color).set(shallowColor);
     (mat.uniforms.uDeepColor!.value as THREE.Color).set(deepColor);
+    (mat.uniforms.uFoamColor!.value as THREE.Color).set(foamColor);
+    mat.uniforms.uFoamIntensity!.value = foamIntensity;
     (mat.uniforms.uSunDir!.value as THREE.Vector3).set(...sunDirection);
   });
 

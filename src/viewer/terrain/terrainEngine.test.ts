@@ -5,6 +5,7 @@ import {
   SANDBOX_OCEAN_SIZE,
   SANDBOX_TERRAIN_SIZE,
   applyTerraformBrush,
+  applyTerrainHeightfieldPatch,
   computeTerrainVertexColors,
   createAnnaParcel,
   createSandboxParcel,
@@ -12,6 +13,7 @@ import {
   generateTerrainHeightfield,
   generateArchipelagoHeightfield,
   resampleTerrainHeightfield,
+  getTerrainRenderResolution,
   offsetTerrainHeightfield,
   mergeAdjacentParcels,
   sampleTerrainHeight,
@@ -19,6 +21,19 @@ import {
 } from "./terrainEngine";
 
 describe("SL-style terrain engine", () => {
+  it("merges an offset local terrain patch without changing samples outside its footprint", () => {
+    const base = new Float32Array(25).fill(-1);
+    const patch = Float32Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const merged = applyTerrainHeightfieldPatch(base, 5, 8, patch, 3, 4, { x: 2, z: -2 });
+    expect(merged[0]).toBe(-1);
+    expect(merged[0 * 5 + 2]).toBe(0);
+    expect(merged[0 * 5 + 3]).toBe(1);
+    expect(merged[0 * 5 + 4]).toBe(2);
+    expect(merged[2 * 5 + 2]).toBe(6);
+    expect(merged[2 * 5 + 0]).toBe(-1);
+    expect(base.every((value) => value === -1)).toBe(true);
+  });
+
   it("generates deterministic heightfields per preset and seed", () => {
     const a = generateTerrainHeightfield(33, 64, "island", 42);
     const b = generateTerrainHeightfield(33, 64, "island", 42);
@@ -52,6 +67,14 @@ describe("SL-style terrain engine", () => {
     expect(raised[4] - raised[0]).toBeCloseTo(source[4] - source[0], 6);
     expect(source).toEqual(new Float32Array([-8, -2, 0, 7.5, 18]));
     expect(() => offsetTerrainHeightfield(source, Number.NaN)).toThrow();
+  });
+
+  it("caps runtime mesh resolution without changing the editable source resolution", () => {
+    expect(getTerrainRenderResolution(97)).toBe(97);
+    expect(getTerrainRenderResolution(512)).toBe(512);
+    expect(getTerrainRenderResolution(2048)).toBe(513);
+    expect(getTerrainRenderResolution(2048, 257)).toBe(257);
+    expect(() => getTerrainRenderResolution(1)).toThrow();
   });
 
   it("resamples high-resolution terrain to the live viewer grid while preserving bounds", () => {
