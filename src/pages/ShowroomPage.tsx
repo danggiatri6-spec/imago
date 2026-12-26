@@ -4,6 +4,8 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { uploadExhibitToR2 } from "../api/r2Upload";
+import type { ExhibitCategory } from "../converter/folderReader";
 import {
   attachWearableToSlAvatar,
   inspectWearableObject3D,
@@ -342,6 +344,39 @@ async function convertDaeFileToGlb(daeFile: File): Promise<File> {
   return new File([glbBuffer], glbName, { type: "model/gltf-binary" });
 }
 
+function toExhibitCategory(cat: ShowroomCategory): ExhibitCategory {
+  if (cat === "home") return "building";
+  if (cat === "nature") return "foliage";
+  return "other";
+}
+
+async function captureCanvasThumbBlob(host: HTMLDivElement | null): Promise<Blob> {
+  const sourceCanvas = host?.querySelector("canvas");
+  const thumb = document.createElement("canvas");
+  thumb.width = 512;
+  thumb.height = 384;
+  const ctx = thumb.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = "#14182a";
+    ctx.fillRect(0, 0, thumb.width, thumb.height);
+    if (sourceCanvas && sourceCanvas.width > 0 && sourceCanvas.height > 0) {
+      try {
+        ctx.drawImage(sourceCanvas, 0, 0, thumb.width, thumb.height);
+      } catch {
+        // Keep solid background if canvas readback fails
+      }
+    }
+  }
+  const blob = await new Promise<Blob | null>((resolve) =>
+    thumb.toBlob((b) => resolve(b), "image/webp", 0.85),
+  );
+  if (blob && blob.size > 0) return blob;
+  const pngBlob = await new Promise<Blob | null>((resolve) =>
+    thumb.toBlob((b) => resolve(b), "image/png"),
+  );
+  return pngBlob ?? new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });
+}
+
 export function loadSavedItems(): ShowroomItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_ITEMS_KEY);
@@ -431,6 +466,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     totalBoneCount: number;
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
   const [panelOpen, setPanelOpen] = useState<boolean>(!isEmbedPreview);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
@@ -454,7 +490,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight), 0.05, 500);
     camera.position.set(2.4, category === "home" ? 3.2 : 1.7, category === "home" ? 5.6 : 3.2);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -713,43 +749,76 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
     const itemId = `sr_${Date.now().toString(36)}`;
     let localBlobKey: string | undefined;
-    if (localFile) {
-      localBlobKey = itemId;
-      try {
-        await saveLocalModelBlob(localBlobKey, localFile);
-      } catch {
-        setStatusMsg("保存本地模型失败（浏览器存储空间不足），请改填公网 HTTPS GLB URL。");
-        return;
+    let resolvedModelUrl = remoteUrl || "";
+    let uploadErrorMsg = "";
+
+    setIsPublishing(true);
+    try {
+      if (localFile && !resolvedModelUrl) {
+        setStatusMsg("正在自动上传模型到云端服务器（Cloudflare R2）…");
+        try {
+          const thumbBlob = await captureCanvasThumbBlob(canvasHostRef.current);
+          const uploaded = await uploadExhibitToR2({
+            title: cleanTitle,
+            category: toExhibitCategory(category),
+            glbBlob: localFile,
+            thumbBlob,
+            marketplaceUrl: isSafeHttpUrl(marketplaceUrlInput.trim()) ? marketplaceUrlInput.trim() : undefined,
+            onProgress: (stage, pct) => setStatusMsg(`${stage} (${pct}%)`),
+          });
+          resolvedModelUrl = uploaded.modelUrl;
+        } catch (err) {
+          uploadErrorMsg = err instanceof Error ? err.message : String(err);
+        }
       }
-    }
 
-    const item: ShowroomItem = {
-      id: itemId,
-      title: cleanTitle,
-      category,
-      avatarName: avatar,
-      inrealmUsername: effectiveInRealmName || avatar,
-      modelUrl: remoteUrl || undefined,
-      localBlobKey,
-      localFileName: localFile?.name,
-      marketplaceUrl: isSafeHttpUrl(marketplaceUrlInput.trim()) ? marketplaceUrlInput.trim() : undefined,
-      mannequin: category === "fashion" ? mannequin : "none",
-      fashionSlot: category === "fashion" ? fashionSlot : undefined,
-      skyboxMode: category === "home" ? skyboxMode : false,
-      createdAt: Date.now(),
-    };
+      if (localFile) {
+        localBlobKey = itemId;
+        try {
+          await saveLocalModelBlob(localBlobKey, localFile);
+        } catch {
+          if (!resolvedModelUrl) {
+            setStatusMsg("云端上传失败且本机缓存写入失败，请稍后重试。");
+            return;
+          }
+        }
+      }
 
-    const nextItems = [item, ...items];
-    setItems(nextItems);
-    saveItems(nextItems);
-    localStorage.setItem(STORAGE_AVATAR_KEY, avatar);
+      const item: ShowroomItem = {
+        id: itemId,
+        title: cleanTitle,
+        category,
+        avatarName: avatar,
+        inrealmUsername: effectiveInRealmName || avatar,
+        modelUrl: resolvedModelUrl || undefined,
+        localBlobKey,
+        localFileName: localFile?.name,
+        marketplaceUrl: isSafeHttpUrl(marketplaceUrlInput.trim()) ? marketplaceUrlInput.trim() : undefined,
+        mannequin: category === "fashion" ? mannequin : "none",
+        fashionSlot: category === "fashion" ? fashionSlot : undefined,
+        skyboxMode: category === "home" ? skyboxMode : false,
+        createdAt: Date.now(),
+      };
 
-    const url = buildShowroomShareUrl(item);
-    setActiveShareUrl(url);
-    if (url) {
-      setStatusMsg("已永久保存并生成 SL Showroom 链接，复制后直接贴到 SL Marketplace 即可。");
-    } else {
-      setStatusMsg("已持久化保存到本机 IndexedDB（刷新不丢）！注意：未填公网 HTTPS GLB URL 时无法生成给他人访问的 Marketplace 链接，请补充公网 URL 或等 upload.inrealm.cc R2 上传上线。");
+      const nextItems = [item, ...items];
+      setItems(nextItems);
+      saveItems(nextItems);
+      localStorage.setItem(STORAGE_AVATAR_KEY, avatar);
+
+      const url = buildShowroomShareUrl(item);
+      setActiveShareUrl(url);
+      if (url) {
+        setModelUrlInput(resolvedModelUrl);
+        setStatusMsg("已上传至云端并生成 SL Marketplace 永久展示链接，直接复制粘贴即可。");
+      } else {
+        setStatusMsg(
+          uploadErrorMsg
+            ? `云端上传失败：${uploadErrorMsg}。已暂存本机预览（买家暂时无法访问），待 upload.inrealm.cc 部署完成后重试。`
+            : "已暂存本机 IndexedDB（未上传云端，买家无法访问）。",
+        );
+      }
+    } finally {
+      setIsPublishing(false);
     }
   };
 
@@ -1115,10 +1184,11 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
             <button
               type="button"
+              disabled={isPublishing}
               onClick={() => void handlePublishItem()}
-              style={{ padding: "9px 12px", borderRadius: 8, border: "none", background: meta.accent, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+              style={{ padding: "9px 12px", borderRadius: 8, border: "none", background: meta.accent, color: "#fff", fontSize: 12, fontWeight: 600, cursor: isPublishing ? "wait" : "pointer", opacity: isPublishing ? 0.7 : 1 }}
             >
-              保存商品并生成展示链接
+              {isPublishing ? "正在上传到云端…" : "保存商品并生成展示链接"}
             </button>
           </section>
 
@@ -1159,7 +1229,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                       <span style={{ color: CATEGORY_META[item.category].accent, whiteSpace: "nowrap" }}>{CATEGORY_META[item.category].label}</span>
                     </div>
                     <span style={{ fontSize: 10, color: url ? "#34d399" : "#fbbf24" }}>
-                      {url ? "永久公网链接已就绪" : "仅本机 IndexedDB 缓存（缺公网 GLB URL）"}
+                      {url ? "云端永久链接已就绪" : "仅本机缓存（未上传云端）"}
                     </span>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <button
