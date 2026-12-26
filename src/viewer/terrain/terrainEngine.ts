@@ -288,14 +288,20 @@ export function applyTerrainHeightfieldPatch(
   /** Optional authored rectangle inside the square patch; padding must not overwrite base terrain. */
   patchFootprint?: { minX: number; maxX: number; minZ: number; maxZ: number },
 ): Float32Array {
+  const footprintValid = patchFootprint === undefined ||
+    ([patchFootprint.minX, patchFootprint.maxX, patchFootprint.minZ, patchFootprint.maxZ].every(Number.isFinite) &&
+      patchFootprint.maxX > patchFootprint.minX && patchFootprint.maxZ > patchFootprint.minZ &&
+      patchFootprint.minX >= patchCenter.x - patchSizeMeters * 0.5 - 1e-6 &&
+      patchFootprint.maxX <= patchCenter.x + patchSizeMeters * 0.5 + 1e-6 &&
+      patchFootprint.minZ >= patchCenter.z - patchSizeMeters * 0.5 - 1e-6 &&
+      patchFootprint.maxZ <= patchCenter.z + patchSizeMeters * 0.5 + 1e-6);
   if (baseResolution < 2 || patchResolution < 2 ||
       base.length !== baseResolution * baseResolution ||
       patch.length !== patchResolution * patchResolution ||
       !Number.isFinite(baseSizeMeters) || baseSizeMeters <= 0 ||
       !Number.isFinite(patchSizeMeters) || patchSizeMeters <= 0 ||
       !Number.isFinite(patchCenter.x) || !Number.isFinite(patchCenter.z) ||
-      (patchFootprint !== undefined && (![patchFootprint.minX, patchFootprint.maxX, patchFootprint.minZ, patchFootprint.maxZ].every(Number.isFinite) ||
-        patchFootprint.maxX <= patchFootprint.minX || patchFootprint.maxZ <= patchFootprint.minZ))) {
+      !footprintValid) {
     throw new Error("Invalid terrain patch dimensions or frame");
   }
   const output = new Float32Array(base);
