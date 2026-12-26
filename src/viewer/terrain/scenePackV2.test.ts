@@ -3,7 +3,9 @@ import {
   createSceneManifestV2,
   createScenePackV2Archive,
   editorToSourceXZ,
+  editorToSourceTerrainFootprint,
   sourceToEditorXZ,
+  sourceToEditorTerrainFootprint,
   transformSceneLengthToEditor,
   transformSceneLengthToSource,
   serializeSceneV2,
@@ -40,6 +42,17 @@ describe("Scene Pack v2 source assets", () => {
     expect(editorPoint).toEqual({ x: 31.875, z: 61.5625 });
     expect(editorToSourceXZ(editorPoint, transform)).toEqual(sourcePoint);
     expect(transformSceneLengthToSource(transformSceneLengthToEditor(24, transform), transform)).toBeCloseTo(24);
+  });
+
+  it("round-trips local rectangular terrain footprints through source/editor fitting", () => {
+    const transform = { scale: 1.25, centerX: 42, centerZ: -18 };
+    const sourceFootprint = { minX: 40, maxX: 48, minZ: -22, maxZ: -10 };
+    const editorFootprint = sourceToEditorTerrainFootprint(sourceFootprint, transform);
+    expect(editorFootprint).toEqual({ minX: -2.5, maxX: 7.5, minZ: -5, maxZ: 10 });
+    expect(editorToSourceTerrainFootprint(editorFootprint, transform)).toEqual(sourceFootprint);
+    expect(() => sourceToEditorTerrainFootprint(
+      { minX: 1, maxX: 1, minZ: 0, maxZ: 2 }, transform,
+    )).toThrow("地形覆盖范围无效");
   });
 
   it("declares and archives a self-contained source GLB without changing legacy manifests", async () => {
