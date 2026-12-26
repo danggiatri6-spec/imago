@@ -43,6 +43,8 @@ type User struct {
 	DisplayName string `json:"displayName"`
 	AvatarName string `json:"avatarName,omitempty"`
 	InRealmUsername string `json:"inrealmUsername,omitempty"`
+	// BalanceL is the creator's InRealm wallet balance in Linden dollars (L$).
+	BalanceL int64 `json:"balanceL"`
 	AccountRole string `json:"accountRole"`
 	EffectiveRole string `json:"effectiveRole"`
 	HomesteadSpaceID string `json:"homesteadSpaceId,omitempty"`
@@ -195,12 +197,12 @@ func (s *Service) Require(next http.Handler) http.Handler {
 		var u User
 		var trialEnd, paidUntil *time.Time
 		err = s.DB.QueryRow(r.Context(), `
-			SELECT u.id::text,u.email,u.display_name,u.avatar_name,u.inrealm_username,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
+			SELECT u.id::text,u.email,u.display_name,u.avatar_name,u.inrealm_username,u.balance_l,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
 			FROM imago_sessions s
 			JOIN imago_users u ON u.id=s.user_id
 			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
 			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
-		`, sum[:]).Scan(&u.ID,&u.Email,&u.DisplayName,&u.AvatarName,&u.InRealmUsername,&u.AccountRole,&u.AccountStatus,&trialEnd,&paidUntil)
+		`, sum[:]).Scan(&u.ID,&u.Email,&u.DisplayName,&u.AvatarName,&u.InRealmUsername,&u.BalanceL,&u.AccountRole,&u.AccountStatus,&trialEnd,&paidUntil)
 		if errors.Is(err, pgx.ErrNoRows) { writeError(w, 401, "session expired"); return }
 		if err != nil { writeError(w, 500, "database unavailable"); return }
 		if u.AccountStatus != "active" { writeError(w, 403, "account suspended"); return }
@@ -225,12 +227,12 @@ func (s *Service) Optional(next http.Handler) http.Handler {
 		var u User
 		var trialEnd, paidUntil *time.Time
 		err = s.DB.QueryRow(r.Context(), `
-			SELECT u.id::text,u.email,u.display_name,u.avatar_name,u.inrealm_username,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
+			SELECT u.id::text,u.email,u.display_name,u.avatar_name,u.inrealm_username,u.balance_l,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
 			FROM imago_sessions s
 			JOIN imago_users u ON u.id=s.user_id
 			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
 			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
-		`, sum[:]).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarName, &u.InRealmUsername, &u.AccountRole, &u.AccountStatus, &trialEnd, &paidUntil)
+		`, sum[:]).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarName, &u.InRealmUsername, &u.BalanceL, &u.AccountRole, &u.AccountStatus, &trialEnd, &paidUntil)
 		if err != nil || u.AccountStatus != "active" {
 			next.ServeHTTP(w, r)
 			return
