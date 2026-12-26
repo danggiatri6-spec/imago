@@ -205,6 +205,7 @@ import { InRealmControlPanel } from "./ui/InRealmControlPanel";
 import { LocalMapModal } from "./social/LocalMapModal";
 import { createPlacedGlbObject, stripMeshExtension, validateMeshFile, validateMeshUrl, type ImportedGlbAsset } from "./social/creatorGlbImport";
 import { exportEntireSkyboxToGlb, exportUserItemsAndTexturesToGlb, filterUserPlacedObjects } from "./social/userGlbBundleExporter";
+import { saveImagoSceneToInRealm } from "../services/inrealmSceneBridge";
 import type { SlPrimShape } from "./social/slXmlObjectImport";
 import { registerLocalMeshFile, registerObjCompanionAssets, type ObjCompanionAssets } from "./assets/UniversalMeshModel";
 import {
@@ -373,6 +374,8 @@ function MetricsMonitor({
 export interface ViewerRuntimeProps {
   worldId: string;
   title: string;
+  description?: string;
+  visibility?: string;
   isDemo?: boolean;
   manifest?: WorldSceneManifest;
   budget?: PerformanceBudget;
@@ -473,6 +476,8 @@ function resolveInRealmWaterTint(
 export function ViewerRuntime({
   worldId,
   title,
+  description = "",
+  visibility = "private",
   manifest = DEFAULT_DEMO_SCENE,
   showHud = true,
   defaultVrmUrl = getDefaultVrmAvatarUrl(),
@@ -7252,6 +7257,41 @@ export function ViewerRuntime({
               onUndo={handleUndo}
               onRedo={handleRedo}
               onSaveWorkspace={handleSaveWorkspace}
+              onSaveToInRealm={
+                sessionUserId &&
+                (sessionRole === "creator" || sessionRole === "admin") &&
+                !worldId.startsWith("demo-") &&
+                !worldId.startsWith("sim-")
+                  ? async () => {
+                      try {
+                        if (!sceneRef.current) throw new Error("3D 场景尚未就绪");
+                        setInteractionNotice("正在导出并保存到 InRealm Viewer…");
+                        const { blob, summary } = await exportEntireSkyboxToGlb({
+                          scene: sceneRef.current,
+                          worldTitle: title,
+                          includeTerrain: true,
+                        });
+                        const saved = await saveImagoSceneToInRealm({
+                          sourceSceneId: worldId,
+                          title,
+                          description,
+                          visibility: visibility === "public" || visibility === "unlisted" ? visibility : "private",
+                          sourceRevision: "current",
+                          sceneManifest: manifest as unknown as Record<string, unknown>,
+                          glb: blob,
+                          fileName: summary.fileName,
+                        });
+                        setInteractionNotice(
+                          `☁️ 已保存到 InRealm：${title} · Revision ${saved.revisionNumber} · ${saved.sceneId}`,
+                        );
+                      } catch (error) {
+                        setInteractionNotice(
+                          `保存到 InRealm 失败：${error instanceof Error ? error.message : String(error)}`,
+                        );
+                      }
+                    }
+                  : undefined
+              }
               onToggleInRealmControl={() => setInRealmControlOpen((v) => !v)}
               onCloseWorkspace={handleCloseWorkspace}
               onImportGlb={() => {

@@ -16,7 +16,7 @@ services:
         sync: false
       # Comma-separated exact origins accepted by both the CORS and CSRF layers.
       # Set every web origin that calls the API, e.g.
-      # https://inrealm.cc,https://imago-web.onrender.com
+      # https://inrealm.cc,https://viewer.inrealm.cc,https://imago-web.onrender.com
       # The CORS response echoes the matched origin and sends Vary: Origin.
       - key: IMAGO_ALLOWED_ORIGIN
         sync: false
@@ -51,6 +51,9 @@ services:
         sync: false
       # Required (fail-closed) for HMAC-SHA256 verification of X-InRealm-SL-* requests.
       - key: IMAGO_INREALM_VIEWER_SECRET
+        sync: false
+      # Must exactly match INREALM_BRIDGE_SECRET on the InRealm Cloud API.
+      - key: IMAGO_INREALM_BRIDGE_SECRET
         sync: false
       # Single-use SL Viewer nonces are mandatory by default; never disable in production.
       - key: IMAGO_INREALM_REQUIRE_SL_NONCE
@@ -87,6 +90,8 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
+      - key: VITE_INREALM_VIEWER_API_BASE_URL
+        value: https://viewer.inrealm.cc
       # Optional: override the same-origin presign endpoint and the R2 public CDN base.
       # Defaults are /api/upload/presign and empty (URLs returned by the Worker).
       - key: VITE_R2_PRESIGN_API

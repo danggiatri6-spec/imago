@@ -32,6 +32,7 @@ type Service struct {
 	ResendFromEmail string
 	PublicAPIURL string
 	PublicWebURL string
+	InRealmBridgeSecret string
 }
 
 type User struct {
@@ -61,6 +62,8 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/password-reset/reset", s.passwordResetPrompt)
 	mux.HandleFunc("POST /api/auth/password-reset/confirm", s.passwordResetConfirm)
 	mux.Handle("GET /api/auth/me", s.Require(http.HandlerFunc(s.me)))
+	mux.Handle("POST /api/inrealm/export-token", s.Require(http.HandlerFunc(s.issueInRealmExportToken)))
+	mux.Handle("POST /api/inrealm/scene-list-token", s.Require(http.HandlerFunc(s.issueInRealmSceneListToken)))
 }
 
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
