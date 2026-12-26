@@ -26,7 +26,7 @@ interface CreatorBillingSummary {
 
 const API_BASE = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
 
-export function ShowroomAdminPage() {
+export function ShowroomAdminPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [user, setUser] = useState<AuthSessionUser | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -175,25 +175,27 @@ export function ShowroomAdminPage() {
   }
 
   return (
-    <div style={pageStyle}>
-      <header style={headerStyle}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <a href="/showroom/creator" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 13 }}>← Creator Studio</a>
-          <strong style={{ fontSize: 15 }}>SL Showroom 管理后台</strong>
-        </div>
-        {user && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ fontSize: 12, color: "#94a3b8" }}>{user.email}</span>
-            <button
-              type="button"
-              onClick={() => void logoutAccount().catch(() => {}).finally(() => setUser(null))}
-              style={ghostBtnStyle}
-            >
-              退出登录
-            </button>
+    <div style={embedded ? { color: "#f8fafc" } : pageStyle}>
+      {!embedded && (
+        <header style={headerStyle}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <a href="/admin" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 13 }}>← 总管理控制台</a>
+            <strong style={{ fontSize: 15 }}>SL Showroom 管理后台</strong>
           </div>
-        )}
-      </header>
+          {user && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 12, color: "#94a3b8" }}>{user.email}</span>
+              <button
+                type="button"
+                onClick={() => void logoutAccount().catch(() => {}).finally(() => setUser(null))}
+                style={ghostBtnStyle}
+              >
+                退出登录
+              </button>
+            </div>
+          )}
+        </header>
+      )}
 
       <main style={{ maxWidth: 960, width: "calc(100% - 32px)", margin: "28px auto", display: "grid", gap: 20 }}>
         {!user ? (

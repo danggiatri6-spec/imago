@@ -5,18 +5,23 @@ import "./styles.css";
 
 const ShowroomPage = lazy(() => import("./pages/ShowroomPage"));
 const CreatorPage = lazy(() => import("./pages/CreatorPage"));
-const ShowroomAdminPage = lazy(() => import("./pages/ShowroomAdminPage"));
+const UnifiedAdminPage = lazy(() => import("./pages/UnifiedAdminPage"));
 
 const path = typeof window !== "undefined" ? window.location.pathname : "";
+const isUnifiedAdminRoute = path === "/admin" || path.startsWith("/admin/");
 const isShowroomAdminRoute = path === "/showroom/admin" || path.startsWith("/showroom/admin/");
 const isCreatorRoute = path === "/showroom/creator" || path.startsWith("/showroom/creator/");
 const isShowroomRoute = path === "/showroom" || path.startsWith("/showroom/");
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    {isShowroomAdminRoute ? (
+    {isUnifiedAdminRoute ? (
+      <Suspense fallback={<div style={{ padding: 24, color: "#cbd5e1" }}>Loading InRealm Admin Hub…</div>}>
+        <UnifiedAdminPage defaultTab="inrealm" />
+      </Suspense>
+    ) : isShowroomAdminRoute ? (
       <Suspense fallback={<div style={{ padding: 24, color: "#cbd5e1" }}>Loading Showroom Admin…</div>}>
-        <ShowroomAdminPage />
+        <UnifiedAdminPage defaultTab="showroom" />
       </Suspense>
     ) : isCreatorRoute ? (
       <Suspense fallback={<div style={{ padding: 24, color: "#cbd5e1" }}>Loading Creator Studio…</div>}>
