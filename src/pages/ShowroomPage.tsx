@@ -885,6 +885,87 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const displayTitle = title.trim() || initialParams.get("title") || `${meta.label} Showcase`;
   const displayAvatar = initialParams.get("avatar") || effectiveAvatarName || "";
 
+  // Bare /showroom (no ?model= and not in /showroom/creator): render a clean entry hub
+  // instead of an empty mannequin + duplicate upload form.
+  if (!creatorMode && !isEmbedPreview) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          padding: 24,
+          background: "linear-gradient(180deg, #12121f 0%, #1a1530 100%)",
+          color: "#f8fafc",
+          fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 520,
+            width: "100%",
+            padding: 32,
+            borderRadius: 20,
+            background: "rgba(19,22,41,0.92)",
+            border: "1px solid rgba(124,108,255,0.32)",
+            display: "grid",
+            gap: 16,
+            textAlign: "center",
+          }}
+        >
+          <div style={{ fontSize: 12, color: "#ec4899", fontWeight: 700, letterSpacing: "0.08em" }}>
+            INREALM SL SHOWROOM
+          </div>
+          <h1 style={{ fontSize: 26, margin: 0, lineHeight: 1.25 }}>3D 商品展示链接生成器</h1>
+          <p style={{ fontSize: 14, color: "#94a3b8", margin: 0, lineHeight: 1.65 }}>
+            买家通过具体商品链接直接打开全屏 3D 预览（无需登录）。创作者请在 Creator Studio 上传 `.dae` 或 `.glb` 模型，自动生成可贴入 SL Marketplace 的永久展示 URL。
+          </p>
+          <div
+            style={{
+              fontSize: 12,
+              color: "#fbbf24",
+              padding: "10px 14px",
+              borderRadius: 10,
+              background: "rgba(251,191,36,0.08)",
+              border: "1px solid rgba(251,191,36,0.22)",
+            }}
+          >
+            每件商品前 <strong>{billingPolicy.freeDays}</strong> 天免费 · 期满后每周 <strong>{billingPolicy.weeklyFeeL} L$</strong> · 欠费保留 <strong>{billingPolicy.graceDays}</strong> 天后自动清除
+          </div>
+          <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
+            <a
+              href="/showroom/creator"
+              style={{
+                padding: "12px 18px",
+                borderRadius: 12,
+                background: "#ec4899",
+                color: "#fff",
+                fontSize: 14,
+                fontWeight: 700,
+                textDecoration: "none",
+              }}
+            >
+              进入 Creator Studio 上传 / 管理商品 →
+            </a>
+            <a
+              href="/"
+              style={{
+                padding: "10px 16px",
+                borderRadius: 12,
+                border: "1px solid rgba(255,255,255,0.16)",
+                color: "#cbd5e1",
+                fontSize: 13,
+                textDecoration: "none",
+              }}
+            >
+              ← 返回 Imago 首页
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
@@ -978,62 +1059,66 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 前往 SL Marketplace ↗
               </a>
             )}
-            <button
-              type="button"
-              onClick={() => setPanelOpen((v) => !v)}
-              style={{
-                padding: "8px 12px",
-                borderRadius: 999,
-                border: "1px solid rgba(255,255,255,0.18)",
-                background: "rgba(15, 23, 42, 0.75)",
-                color: "#f8fafc",
-                fontSize: 12,
-                cursor: "pointer",
-              }}
-            >
-              {panelOpen ? "隐藏面板" : "上传 / 切换专区"}
-            </button>
+            {!isEmbedPreview && (
+              <button
+                type="button"
+                onClick={() => setPanelOpen((v) => !v)}
+                style={{
+                  padding: "8px 12px",
+                  borderRadius: 999,
+                  border: "1px solid rgba(255,255,255,0.18)",
+                  background: "rgba(15, 23, 42, 0.75)",
+                  color: "#f8fafc",
+                  fontSize: 12,
+                  cursor: "pointer",
+                }}
+              >
+                {panelOpen ? "隐藏面板" : "显示面板"}
+              </button>
+            )}
           </div>
         </div>
 
-        <div
-          style={{
-            position: "absolute",
-            bottom: 16,
-            left: "50%",
-            transform: "translateX(-50%)",
-            display: "flex",
-            gap: 8,
-            padding: 6,
-            borderRadius: 999,
-            background: "rgba(15, 23, 42, 0.72)",
-            border: "1px solid rgba(255,255,255,0.12)",
-            backdropFilter: "blur(8px)",
-          }}
-        >
-          {(["fashion", "nature", "home"] as ShowroomCategory[]).map((cat) => {
-            const active = category === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: 999,
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  background: active ? CATEGORY_META[cat].accent : "transparent",
-                  color: active ? "#fff" : "#cbd5e1",
-                }}
-              >
-                {CATEGORY_META[cat].label}
-              </button>
-            );
-          })}
-        </div>
+        {!isEmbedPreview && (
+          <div
+            style={{
+              position: "absolute",
+              bottom: 16,
+              left: "50%",
+              transform: "translateX(-50%)",
+              display: "flex",
+              gap: 8,
+              padding: 6,
+              borderRadius: 999,
+              background: "rgba(15, 23, 42, 0.72)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              backdropFilter: "blur(8px)",
+            }}
+          >
+            {(["fashion", "nature", "home"] as ShowroomCategory[]).map((cat) => {
+              const active = category === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory(cat)}
+                  style={{
+                    padding: "6px 14px",
+                    borderRadius: 999,
+                    border: "none",
+                    cursor: "pointer",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    background: active ? CATEGORY_META[cat].accent : "transparent",
+                    color: active ? "#fff" : "#cbd5e1",
+                  }}
+                >
+                  {CATEGORY_META[cat].label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Right Creator Sidebar */}
