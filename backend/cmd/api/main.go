@@ -30,6 +30,7 @@ import (
 	"github.com/danggiatri6-spec/imago/backend/internal/multiplayer"
 	"github.com/danggiatri6-spec/imago/backend/internal/catalog"
 	"github.com/danggiatri6-spec/imago/backend/internal/uploads"
+	"github.com/danggiatri6-spec/imago/backend/internal/showroom"
 )
 
 func main() {
@@ -73,6 +74,38 @@ func main() {
 			CREATE UNIQUE INDEX IF NOT EXISTS imago_users_inrealm_username_unique
 				ON imago_users (lower(inrealm_username))
 				WHERE inrealm_username <> '';
+			CREATE TABLE IF NOT EXISTS imago_showroom_settings (
+				id INTEGER PRIMARY KEY CHECK (id = 1),
+				free_days INTEGER NOT NULL DEFAULT 14 CHECK (free_days >= 0 AND free_days <= 365),
+				weekly_fee_l INTEGER NOT NULL DEFAULT 5 CHECK (weekly_fee_l >= 0 AND weekly_fee_l <= 100000),
+				grace_days INTEGER NOT NULL DEFAULT 14 CHECK (grace_days >= 0 AND grace_days <= 365),
+				updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			);
+			INSERT INTO imago_showroom_settings (id, free_days, weekly_fee_l, grace_days)
+			VALUES (1, 14, 5, 14)
+			ON CONFLICT (id) DO NOTHING;
+			CREATE TABLE IF NOT EXISTS imago_showroom_items (
+				id TEXT PRIMARY KEY,
+				user_id UUID NOT NULL REFERENCES imago_users(id) ON DELETE CASCADE,
+				title TEXT NOT NULL,
+				category TEXT NOT NULL CHECK (category IN ('fashion', 'nature', 'home')),
+				avatar_name TEXT NOT NULL DEFAULT '',
+				inrealm_username TEXT NOT NULL DEFAULT '',
+				model_url TEXT NOT NULL,
+				r2_item_id TEXT NOT NULL DEFAULT '',
+				marketplace_url TEXT NOT NULL DEFAULT '',
+				mannequin TEXT NOT NULL DEFAULT 'none',
+				fashion_slot TEXT NOT NULL DEFAULT '',
+				skybox_mode BOOLEAN NOT NULL DEFAULT FALSE,
+				status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'grace', 'deleted')),
+				free_until TIMESTAMPTZ NOT NULL,
+				paid_until TIMESTAMPTZ,
+				delete_after TIMESTAMPTZ,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+				updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			);
+			CREATE INDEX IF NOT EXISTS imago_showroom_items_user_idx ON imago_showroom_items(user_id, created_at DESC);
+			CREATE INDEX IF NOT EXISTS imago_showroom_items_expiry_idx ON imago_showroom_items(status, delete_after);
 		`); err != nil {
 			log.Printf("startup migration 0030/0032 warning: %v", err)
 		} else {
@@ -181,6 +214,13 @@ func main() {
 	inrealmDecorHandler.RegisterRoutes(mux, authService.Optional)
 	uploadHandler := &uploads.Handler{Secret: strings.TrimSpace(os.Getenv("IMAGO_UPLOAD_PRESIGN_SECRET"))}
 	uploadHandler.RegisterRoutes(mux, authService.Require)
+
+	showroomHandler := &showroom.Handler{
+		DB:               db,
+		SuperAdminEmails: splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), ""),
+	}
+	showroomHandler.RegisterRoutes(mux, authService.Require)
+	showroomHandler.StartCleanupWorker(ctx)
 
 	multiplayerHandler := &multiplayer.Handler{
 		DB:                db,

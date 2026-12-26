@@ -468,6 +468,23 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
   const [panelOpen, setPanelOpen] = useState<boolean>(!isEmbedPreview);
+  const [billingPolicy, setBillingPolicy] = useState<{ freeDays: number; weeklyFeeL: number; graceDays: number }>({
+    freeDays: 14,
+    weeklyFeeL: 5,
+    graceDays: 14,
+  });
+
+  useEffect(() => {
+    const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
+    fetch(`${apiBase}/api/showroom/settings`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { freeDays?: number; weeklyFeeL?: number; graceDays?: number } | null) => {
+        if (data && typeof data.freeDays === "number" && typeof data.weeklyFeeL === "number" && typeof data.graceDays === "number") {
+          setBillingPolicy({ freeDays: data.freeDays, weeklyFeeL: data.weeklyFeeL, graceDays: data.graceDays });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const frameFnRef = useRef<(() => void) | null>(null);
@@ -806,15 +823,15 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       localStorage.setItem(STORAGE_AVATAR_KEY, avatar);
 
       const url = buildShowroomShareUrl(item);
-      setActiveShareUrl("");
+      setActiveShareUrl(url);
       if (url) {
         setModelUrlInput(resolvedModelUrl);
-        setStatusMsg(`已保存商品「${cleanTitle}」。点击列表里该商品后面的「URL」按钮即可生成并复制展示链接。`);
+        setStatusMsg("已上传至云端并生成 SL Marketplace 永久展示链接，直接复制粘贴即可。");
       } else {
         setStatusMsg(
           uploadErrorMsg
-            ? `云端上传失败：${uploadErrorMsg}。已保存到本机缓存（暂无法生成公网 URL）。`
-            : `已保存商品「${cleanTitle}」到本机缓存。若要生成他人可打开的 URL，请先补充公网 HTTPS GLB URL。`,
+            ? `云端上传失败：${uploadErrorMsg}。已暂存本机预览（买家暂时无法访问），待 upload.inrealm.cc 部署完成后重试。`
+            : "已暂存本机 IndexedDB（未上传云端，买家无法访问）。",
         );
       }
     } finally {
@@ -1073,6 +1090,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
           <section style={{ display: "grid", gap: 8, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.04)" }}>
             <strong style={{ fontSize: 12 }}>上传商品（自动缩放到全景）</strong>
             <span style={{ fontSize: 11, color: "#94a3b8" }}>{meta.subtitle}</span>
+            <div style={{ fontSize: 11, color: "#fbbf24", padding: "6px 8px", borderRadius: 6, background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.22)", lineHeight: 1.45 }}>
+              收费规则：每件商品前 <strong>{billingPolicy.freeDays}</strong> 天免费，到期后每件每周 <strong>{billingPolicy.weeklyFeeL} L$</strong>（欠费保留 <strong>{billingPolicy.graceDays}</strong> 天后自动清除）
+            </div>
 
             <input
               value={title}
@@ -1188,7 +1208,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               onClick={() => void handlePublishItem()}
               style={{ padding: "9px 12px", borderRadius: 8, border: "none", background: meta.accent, color: "#fff", fontSize: 12, fontWeight: 600, cursor: isPublishing ? "wait" : "pointer", opacity: isPublishing ? 0.7 : 1 }}
             >
-              {isPublishing ? "正在上传到云端…" : "保存商品"}
+              {isPublishing ? "正在上传到云端…" : "保存商品并生成展示链接"}
             </button>
           </section>
 
@@ -1229,7 +1249,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                       <span style={{ color: CATEGORY_META[item.category].accent, whiteSpace: "nowrap" }}>{CATEGORY_META[item.category].label}</span>
                     </div>
                     <span style={{ fontSize: 10, color: url ? "#34d399" : "#fbbf24" }}>
-                      {url ? "公网链接已就绪" : "仅本机缓存"}
+                      {url ? "云端永久链接已就绪" : "仅本机缓存（未上传云端）"}
                     </span>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <button
@@ -1239,21 +1259,15 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                       >
                         预览
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!url) {
-                            setActiveShareUrl("");
-                            setStatusMsg(`「${item.title}」目前仅在本机缓存，没有公网 HTTPS GLB URL，暂时无法生成给买家打开的链接。`);
-                            return;
-                          }
-                          setActiveShareUrl(url);
-                          void handleCopyUrl(url);
-                        }}
-                        style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, border: "none", background: url ? "#10b981" : "rgba(255,255,255,0.12)", color: url ? "#06281e" : "#cbd5e1", fontWeight: url ? 700 : 400, cursor: "pointer" }}
-                      >
-                        URL
-                      </button>
+                      {url && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyUrl(url)}
+                          style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, border: "none", background: "rgba(255,255,255,0.12)", color: "#fff", cursor: "pointer" }}
+                        >
+                          复制 URL
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleDeleteItem(item)}
