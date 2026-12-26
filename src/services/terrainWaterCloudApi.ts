@@ -49,14 +49,83 @@ export async function listInRealmCloudScenes(base: string, ownerApiKey: string):
   );
 }
 
+export interface ScenePackCloudAsset {
+  path: string;
+  file: Blob;
+  filename?: string;
+}
+
 export async function uploadTerrainWaterRevision(
   base: string,
   ownerApiKey: string,
   sceneId: string,
-  files: { sceneJson: string; waterJson: string; heightmap: Blob; splatmap: Blob },
+  files: { sceneJson: string; waterJson: string; heightmap: Blob; splatmap: Blob; assets?: ScenePackCloudAsset[] },
 ): Promise<TerrainWaterRevisionResult> {
   if (!ownerApiKey.trim()) throw new Error("请填写 Owner API Key");
   if (!sceneId.trim()) throw new Error("请选择目标 Scene");
+
+  // Validate the complete sceneDocument asset manifest before uploading any
+  // bytes, so a mismatched declaration cannot leave orphaned cloud assets.
+  let sceneDocument: { version?: unknown; assets?: unknown };
+  try {
+    sceneDocument = JSON.parse(files.sceneJson) as { version?: unknown; assets?: unknown };
+  } catch {
+    throw new Error("Scene Pack v2 scene.json 不是有效 JSON");
+  }
+  if (!sceneDocument || sceneDocument.version !== 2) {
+    throw new Error("scene.json 必须是 Scene Pack v2 文档");
+  }
+  const declaredAssets = sceneDocument.assets ?? [];
+  if (!Array.isArray(declaredAssets)) throw new Error("scene.json assets 必须是数组");
+  const suppliedAssets = files.assets ?? [];
+  if (declaredAssets.length !== suppliedAssets.length) {
+    throw new Error("scene.json 资产声明与上传文件数量不一致");
+  }
+  const declaredByPath = new Map<string, string>();
+  for (const item of declaredAssets) {
+    if (!item || typeof item !== "object" ||
+        typeof (item as { path?: unknown }).path !== "string" ||
+        typeof (item as { contentType?: unknown }).contentType !== "string") {
+      throw new Error("scene.json 中存在无效资产声明");
+    }
+    const row = item as { path: string; contentType: string };
+    if (declaredByPath.has(row.path)) throw new Error(`scene.json 资产路径重复：${row.path}`);
+    declaredByPath.set(row.path, row.contentType);
+  }
+
+  // Scene Pack v2 declares optional model assets in sceneDocument.assets.
+  // Upload them first: Cloud validates their ownership/storage presence while
+  // creating the immutable revision in the terrain-water request below.
+  const seenAssetPaths = new Set<string>();
+  for (const asset of files.assets ?? []) {
+    const path = asset.path.trim();
+    const segments = path.split("/");
+    if (!path || path.startsWith("/") || path.includes("\\") ||
+        segments.some((part) => !part || part === "." || part === "..") ||
+        !path.startsWith("assets/models/") || !/\.(glb|gltf)$/i.test(path)) {
+      throw new Error(`Scene Pack 资产路径无效：${asset.path}`);
+    }
+    if (seenAssetPaths.has(path)) throw new Error(`Scene Pack 资产路径重复：${path}`);
+    seenAssetPaths.add(path);
+    if (!declaredByPath.has(path)) throw new Error(`上传文件未在 scene.json 中声明：${path}`);
+    if (declaredByPath.get(path) !== (asset.file.type || declaredByPath.get(path))) {
+      throw new Error(`scene.json 资产类型与文件不匹配：${path}`);
+    }
+    const encodedPath = segments.map(encodeURIComponent).join("/");
+    const assetBody = new FormData();
+    const filename = asset.filename || segments[segments.length - 1];
+    assetBody.append("file", asset.file, filename);
+    const assetResponse = await fetch(
+      apiUrl(base, `/api/v1/scenes/${encodeURIComponent(sceneId)}/assets/${encodedPath}`),
+      {
+        method: "PUT",
+        headers: { "X-API-Key": ownerApiKey.trim(), Accept: "application/json" },
+        body: assetBody,
+      },
+    );
+    if (!assetResponse.ok) throw new Error(await readError(assetResponse));
+  }
+
   const body = new FormData();
   body.append("scene_json", new Blob([files.sceneJson], { type: "application/json" }), "scene.json");
   body.append("water_json", new Blob([files.waterJson], { type: "application/json" }), "water.json");

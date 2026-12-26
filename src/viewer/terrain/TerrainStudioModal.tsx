@@ -505,15 +505,24 @@ export function TerrainStudioModal({
       y: top + ((wz + terrainSize / 2) / terrainSize) * mapSize,
     });
     for (const lake of waterSystem.lakes) {
-      const c = worldToPx(lake.centerX, lake.centerZ);
-      const rxPx = (lake.radiusX / terrainSize) * mapSize;
-      const rzPx = (lake.radiusZ / terrainSize) * mapSize;
       ctx.save();
       ctx.fillStyle = "rgba(56, 189, 248, 0.42)";
       ctx.strokeStyle = "#7dd3fc";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.ellipse(c.x, c.y, Math.max(4, rxPx), Math.max(4, rzPx), 0, 0, Math.PI * 2);
+      if (lake.boundaryPoints && lake.boundaryPoints.length >= 3) {
+        lake.boundaryPoints.forEach((point, index) => {
+          const p = worldToPx(point.x, point.z);
+          if (index === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.closePath();
+      } else {
+        const c = worldToPx(lake.centerX, lake.centerZ);
+        const rxPx = (lake.radiusX / terrainSize) * mapSize;
+        const rzPx = (lake.radiusZ / terrainSize) * mapSize;
+        ctx.ellipse(c.x, c.y, Math.max(4, rxPx), Math.max(4, rzPx), 0, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -745,9 +754,38 @@ export function TerrainStudioModal({
     const localWaterGeometries: THREE.BufferGeometry[] = [];
     const localWaterMaterials: THREE.Material[] = [];
     for (const lake of waterSystem.lakes) {
-      const geometry = new THREE.CircleGeometry(1, 48);
-      geometry.rotateX(-Math.PI / 2);
-      geometry.scale(Math.max(1, lake.radiusX), 1, Math.max(1, lake.radiusZ));
+      let geometry: THREE.BufferGeometry;
+      if (lake.boundaryPoints && lake.boundaryPoints.length >= 3) {
+        const points = lake.boundaryPoints
+          .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.z))
+          .filter((point, index, all) => index === 0 ||
+            Math.hypot(point.x - all[index - 1]!.x, point.z - all[index - 1]!.z) > 1e-4);
+        if (points.length > 2 && Math.hypot(
+          points[0]!.x - points[points.length - 1]!.x,
+          points[0]!.z - points[points.length - 1]!.z,
+        ) < 1e-4) points.pop();
+        const contour = points.map((point) => new THREE.Vector2(point.x, point.z));
+        const triangles = contour.length >= 3 ? THREE.ShapeUtils.triangulateShape(contour, []) : [];
+        if (triangles.length > 0) {
+          geometry = new THREE.BufferGeometry();
+          // boundaryPoints are stored in Scene Root local X/Z coordinates.
+          // The lake mesh itself is positioned at centerX/centerZ below, so its
+          // geometry must be center-relative or the polygon is translated twice.
+          geometry.setAttribute("position", new THREE.Float32BufferAttribute(
+            points.flatMap((point) => [point.x - lake.centerX, 0, point.z - lake.centerZ]), 3,
+          ));
+          geometry.setIndex(triangles.flatMap((triangle) => triangle));
+          geometry.computeVertexNormals();
+        } else {
+          geometry = new THREE.CircleGeometry(1, 48);
+          geometry.rotateX(-Math.PI / 2);
+          geometry.scale(Math.max(1, lake.radiusX), 1, Math.max(1, lake.radiusZ));
+        }
+      } else {
+        geometry = new THREE.CircleGeometry(1, 48);
+        geometry.rotateX(-Math.PI / 2);
+        geometry.scale(Math.max(1, lake.radiusX), 1, Math.max(1, lake.radiusZ));
+      }
       const material = new THREE.MeshPhysicalMaterial({
         color: lake.shallowColor, roughness: 0.16, metalness: 0.08,
         transparent: true, opacity: lake.opacity, clearcoat: 0.85,
@@ -812,6 +850,68 @@ export function TerrainStudioModal({
       localWaterGeometries.push(geometry);
       localWaterMaterials.push(material);
       flowMaterials.push(material);
+    }
+
+    // Render waterfall curtains in the 3D authoring preview as well as on the 2D map.
+    for (const waterfall of waterSystem.waterfalls) {
+      const dx = waterfall.bottomX - waterfall.topX;
+      const dz = waterfall.bottomZ - waterfall.topZ;
+      const horizontalLength = Math.hypot(dx, dz);
+      if (waterfall.widthMeters <= 0 || waterfall.dropHeightMeters <= 0) continue;
+      const halfWidth = waterfall.widthMeters * 0.5;
+      // A near-vertical fall has no horizontal flow vector; use world X as
+      // its width axis instead of suppressing the waterfall preview.
+      const sideX = horizontalLength < 0.01 ? halfWidth : (-dz / horizontalLength) * halfWidth;
+      const sideZ = horizontalLength < 0.01 ? 0 : (dx / horizontalLength) * halfWidth;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute([
+        waterfall.topX + sideX, waterfall.topY, waterfall.topZ + sideZ,
+        waterfall.topX - sideX, waterfall.topY, waterfall.topZ - sideZ,
+        waterfall.bottomX + sideX, waterfall.bottomY, waterfall.bottomZ + sideZ,
+        waterfall.bottomX - sideX, waterfall.bottomY, waterfall.bottomZ - sideZ,
+      ], 3));
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      geometry.setIndex([0, 2, 1, 2, 3, 1]);
+      geometry.computeVertexNormals();
+      const material = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uSpeed: { value: Math.max(0.1, waterfall.flowSpeed) },
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float uTime; uniform float uSpeed; varying vec2 vUv; void main() { float streak = sin(vUv.x * 42.0 + vUv.y * 8.0 - uTime * uSpeed * 5.0) * 0.5 + 0.5; float flow = smoothstep(0.08, 0.9, fract(vUv.y * 2.8 - uTime * uSpeed * 0.32)); float alpha = 0.34 + streak * 0.22 + flow * 0.16; vec3 color = mix(vec3(0.45, 0.78, 0.91), vec3(0.88, 0.97, 1.0), streak * 0.65); gl_FragColor = vec4(color, alpha); }`,
+      });
+      const curtain = new THREE.Mesh(geometry, material);
+      curtain.renderOrder = 4;
+      scene.add(curtain);
+      localWaterGeometries.push(geometry);
+      localWaterMaterials.push(material);
+      flowMaterials.push(material);
+      if (waterfall.mistEnabled) {
+        const mistGeometry = new THREE.BufferGeometry();
+        const mistPositions: number[] = [];
+        for (let i = 0; i < 18; i++) {
+          const t = i / 17;
+          const spread = (0.25 + t * 0.75) * halfWidth;
+          const angle = i * 2.399963229728653;
+          mistPositions.push(
+            waterfall.bottomX + Math.cos(angle) * spread,
+            waterfall.bottomY + 0.15 + (i % 5) * 0.12,
+            waterfall.bottomZ + Math.sin(angle) * spread,
+          );
+        }
+        mistGeometry.setAttribute("position", new THREE.Float32BufferAttribute(mistPositions, 3));
+        const mistMaterial = new THREE.PointsMaterial({
+          color: "#dff6ff", size: 0.22, transparent: true, opacity: 0.48,
+          depthWrite: false, sizeAttenuation: true,
+        });
+        const mist = new THREE.Points(mistGeometry, mistMaterial);
+        mist.renderOrder = 5;
+        scene.add(mist);
+        localWaterGeometries.push(mistGeometry);
+        localWaterMaterials.push(mistMaterial);
+      }
     }
 
     const groundGeometry = new THREE.PlaneGeometry(terrainSize * 2.8, terrainSize * 2.8);
@@ -973,7 +1073,13 @@ export function TerrainStudioModal({
       regionStartRef.current = world;
       setRegionSelection({ x0: world.x, z0: world.z, x1: world.x, z1: world.z });
     } else if (toolMode === "spline") {
-      setSplinePoints((prev) => [...prev, world]);
+      setSplinePoints((prev) => {
+        if (prev.length >= 256) {
+          setStatusNotice("自由水体岸线最多允许 256 个控制点，请完成当前印章或清空后重画。");
+          return prev;
+        }
+        return [...prev, world];
+      });
     }
   };
 
@@ -1059,6 +1165,7 @@ export function TerrainStudioModal({
         radiusMeters: toSourceLength(Math.max(lake.radiusX, lake.radiusZ)),
         radiusX: toSourceLength(lake.radiusX), radiusZ: toSourceLength(lake.radiusZ),
         elevationMeters: lake.waterLevelY, rippleStrength: 0.18,
+        ...(lake.boundaryPoints?.length ? { boundaryPoints: lake.boundaryPoints.map((point) => ({ x: point.x, z: point.z })) } : {}),
         shallowColor: lake.shallowColor, deepColor: lake.deepColor, opacity: lake.opacity,
       })),
       streams: waterSystem.streams.map((stream) => ({
@@ -2185,6 +2292,75 @@ export function TerrainStudioModal({
             </div>
           )}
 
+          {toolMode === "spline" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong style={{ fontSize: 13 }}>湖溪水体印章 · 溪流路径</strong>
+              <label style={{ fontSize: 12 }}>溪流宽度：{splineWidth}m
+                <input type="range" min={2} max={40} value={splineWidth} onChange={(e) => setSplineWidth(Number(e.target.value))} style={{ width: "100%" }} />
+              </label>
+              <div style={{ fontSize: 11, color: "#94a3b8" }}>在俯视图逐点绘制溪流中心线（至少 2 点），完成后生成水体并写入 Scene Pack。</div>
+              <button type="button" className="filter" disabled={splinePoints.length < 3 || splinePoints.length > 256} onClick={() => {
+                pushSnapshot();
+                const source = heightsRef.current;
+                const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+                const xs = splinePoints.map((p) => p.x), zs = splinePoints.map((p) => p.z);
+                const centerX = (Math.min(...xs) + Math.max(...xs)) / 2;
+                const centerZ = (Math.min(...zs) + Math.max(...zs)) / 2;
+                const radiusX = Math.max(1, (Math.max(...xs) - Math.min(...xs)) / 2);
+                const radiusZ = Math.max(1, (Math.max(...zs) - Math.min(...zs)) / 2);
+                const waterLevelY = Math.max(...splinePoints.map((p) => sampleHeightAtWorld(source, GRID_RES, terrainSize, p.x, p.z)));
+                carveLakeBasin(terrain, {
+                  center: { x: centerX, z: centerZ },
+                  radiusMeters: Math.max(radiusX, radiusZ),
+                  depthMeters: Math.max(1, Math.abs(stampAmplitude)),
+                  elevationMeters: waterLevelY,
+                  boundaryPoints: splinePoints,
+                  bankMeters: Math.max(2, Math.min(radiusX, radiusZ) * 0.18),
+                });
+                const minHeight = terrain.minHeightMeters ?? 0;
+                const heightSpan = terrain.heightRangeMeters ?? 1;
+                heightsRef.current = Float32Array.from(terrain.heights, (value) => minHeight + value * heightSpan);
+                const lake: LakeWaterBody = {
+                  id: "lake-poly-" + Date.now().toString(36), name: "自由湖泊 #" + (waterSystem.lakes.length + 1),
+                  centerX, centerZ, radiusX, radiusZ, waterLevelY,
+                  shallowColor: "#38bdf8", deepColor: "#0c4a6e", opacity: 0.85,
+                  boundaryPoints: splinePoints.map((p) => ({ x: p.x, z: p.z })),
+                };
+                setWaterSystem((prev) => ({ ...prev, lakes: [...prev.lakes, lake] }));
+                setSplinePoints([]);
+                setRenderTick((tick) => tick + 1);
+                setStatusNotice("已创建自由岸线湖泊，并按真实多边形雕刻湖盆与浅水岸坡；水位和岸线将写入 Scene Pack。");
+              }}>完成自由湖泊印章 ({splinePoints.length} 点)</button>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" className="filter" style={{ flex: 1 }} disabled={splinePoints.length < 3 || splinePoints.length > 8} onClick={() => {
+                  pushSnapshot();
+                  const source = heightsRef.current;
+                  const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+                  carveStreamChannel(terrain, { points: splinePoints, widthMeters: splineWidth });
+                  const minHeight = terrain.minHeightMeters ?? 0;
+                  const heightSpan = terrain.heightRangeMeters ?? 1;
+                  heightsRef.current = Float32Array.from(terrain.heights, (value) => minHeight + value * heightSpan);
+                  const stream: StreamSplineWater = {
+                    id: "stream-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5),
+                    name: "溪流 #" + (waterSystem.streams.length + 1),
+                    // Sample the newly carved channel so the preview ribbon follows the river bed.
+                    points: splinePoints.map((p) => ({ x: p.x, y: sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, p.x, p.z) + 0.08, z: p.z })),
+                    widthMeters: splineWidth, flowSpeed: 1.2, foamIntensity: 0.35,
+                    reverseFlow:
+                      sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, splinePoints[0]!.x, splinePoints[0]!.z) <
+                      sampleHeightAtWorld(heightsRef.current, GRID_RES, terrainSize, splinePoints[splinePoints.length - 1]!.x, splinePoints[splinePoints.length - 1]!.z),
+                    shallowColor: "#38bdf8", foamColor: "#e0f2fe",
+                  };
+                  setWaterSystem((prev) => ({ ...prev, streams: [...prev.streams, stream] }));
+                  setSplinePoints([]);
+                  setRenderTick((tick) => tick + 1);
+                  setStatusNotice("已创建「" + stream.name + "」，并雕刻河床、刷写河岸材质；路径与流速将随水体数据保存");
+                }}>完成溪流印章 ({splinePoints.length} 点)</button>
+                <button type="button" className="filter" onClick={() => setSplinePoints([])}>清空路径</button>
+              </div>
+            </div>
+          )}
+
           {toolMode === "region" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <strong style={{ fontSize: 13 }}>区域框选批量整形</strong>
@@ -2256,6 +2432,21 @@ export function TerrainStudioModal({
                   disabled={splineMode === "river" ? splinePoints.length < 3 || splinePoints.length > 8 : splinePoints.length < 2}
                   onClick={() => {
                     pushSnapshot();
+                    if (splineMode === "river") {
+                      if (splinePoints.length < 3 || splinePoints.length > 8) {
+                        setStatusNotice("溪流路径需要 3 到 8 个控制点");
+                        return;
+                      }
+                      const source = heightsRef.current;
+                      let min = Number.POSITIVE_INFINITY, max = Number.NEGATIVE_INFINITY;
+                      for (const value of source) { min = Math.min(min, value); max = Math.max(max, value); }
+                      const span = Math.max(0.0001, max - min);
+                      const terrain = createTerrainV2FromHeightfield(source, GRID_RES, terrainSize, seaLevel);
+                      carveStreamChannel(terrain, { points: splinePoints, widthMeters: splineWidth, depthMeters: 1.2 });
+                      heightsRef.current = Float32Array.from(terrain.heights, (value) => min + value * span);
+                    } else {
+                      applySplineStroke(heightsRef.current, GRID_RES, terrainSize, splinePoints, splineWidth, splineMode);
+                    }
                     if (splineMode === "river") {
                       if (splinePoints.length < 3 || splinePoints.length > 8) {
                         setStatusNotice("溪流路径需要 3 到 8 个控制点");

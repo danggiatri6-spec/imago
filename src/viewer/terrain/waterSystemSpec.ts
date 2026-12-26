@@ -11,6 +11,8 @@ export interface LakeWaterBody {
   shallowColor: string;
   deepColor: string;
   opacity: number;
+  /** Optional freeform shoreline polygon in scene-root local X/Z meters. */
+  boundaryPoints?: Array<{ x: number; z: number }>;
 }
 
 export interface StreamControlPoint {

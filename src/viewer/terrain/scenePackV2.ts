@@ -39,6 +39,8 @@ export interface ScenePackOceanV2 {
 }
 export interface ScenePackLakeV2 {
   id: string; center: TerrainPoint; radiusMeters: number; elevationMeters: number; rippleStrength: number;
+  /** Optional freeform shoreline polygon in scene-root local X/Z meters. */
+  boundaryPoints?: TerrainPoint[];
   /** Optional v2 extensions; older packs use radiusMeters for both axes. */
   radiusX?: number; radiusZ?: number; shallowColor?: string; deepColor?: string; opacity?: number;
 }
