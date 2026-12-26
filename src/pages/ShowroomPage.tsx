@@ -27,6 +27,12 @@ export interface ShowroomItem {
   mannequin?: "female" | "male" | "none";
   fashionSlot?: FashionSlot;
   skyboxMode?: boolean;
+  lightIntensity?: number;
+  lightAngle?: number;
+  pedestalScale?: number;
+  offsetY?: number;
+  offsetZ?: number;
+  wearableScale?: number;
   createdAt: number;
 }
 
@@ -454,6 +460,24 @@ export function buildShowroomShareUrl(item: ShowroomItem): string {
   if (item.mannequin && item.category === "fashion") params.set("mannequin", item.mannequin);
   if (item.fashionSlot && item.category === "fashion") params.set("slot", item.fashionSlot);
   if (item.skyboxMode && item.category === "home") params.set("skybox", "1");
+  if (typeof item.lightIntensity === "number" && Math.abs(item.lightIntensity - 1) > 0.01) {
+    params.set("li", item.lightIntensity.toFixed(2));
+  }
+  if (typeof item.lightAngle === "number" && Math.abs(item.lightAngle - 40) > 0.5) {
+    params.set("la", String(Math.round(item.lightAngle)));
+  }
+  if (typeof item.pedestalScale === "number" && Math.abs(item.pedestalScale - 1) > 0.01) {
+    params.set("ps", item.pedestalScale.toFixed(2));
+  }
+  if (typeof item.offsetY === "number" && Math.abs(item.offsetY) > 0.005) {
+    params.set("oy", item.offsetY.toFixed(2));
+  }
+  if (typeof item.offsetZ === "number" && Math.abs(item.offsetZ) > 0.005) {
+    params.set("oz", item.offsetZ.toFixed(2));
+  }
+  if (typeof item.wearableScale === "number" && Math.abs(item.wearableScale - 1) > 0.005) {
+    params.set("ws", item.wearableScale.toFixed(2));
+  }
   params.set("model", item.modelUrl);
   if (item.marketplaceUrl && isSafeHttpUrl(item.marketplaceUrl)) params.set("mp", item.marketplaceUrl);
   return `${origin}/showroom?${params.toString()}`;
@@ -514,9 +538,30 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     totalBoneCount: number;
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [offsetY, setOffsetY] = useState<number>(0);
-  const [offsetZ, setOffsetZ] = useState<number>(0);
-  const [wearableScale, setWearableScale] = useState<number>(1);
+  const [lightIntensity, setLightIntensity] = useState<number>(() => {
+    const v = Number(initialParams.get("li"));
+    return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.3, 2.5) : 1;
+  });
+  const [lightAngle, setLightAngle] = useState<number>(() => {
+    const v = Number(initialParams.get("la"));
+    return Number.isFinite(v) ? ((v % 360) + 360) % 360 : 40;
+  });
+  const [pedestalScale, setPedestalScale] = useState<number>(() => {
+    const v = Number(initialParams.get("ps"));
+    return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.3, 3.0) : 1;
+  });
+  const [offsetY, setOffsetY] = useState<number>(() => {
+    const v = Number(initialParams.get("oy"));
+    return Number.isFinite(v) ? THREE.MathUtils.clamp(v, -1.2, 1.2) : 0;
+  });
+  const [offsetZ, setOffsetZ] = useState<number>(() => {
+    const v = Number(initialParams.get("oz"));
+    return Number.isFinite(v) ? THREE.MathUtils.clamp(v, -0.5, 0.5) : 0;
+  });
+  const [wearableScale, setWearableScale] = useState<number>(() => {
+    const v = Number(initialParams.get("ws"));
+    return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.5, 1.5) : 1;
+  });
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
   const [panelOpen, setPanelOpen] = useState<boolean>(!isEmbedPreview);
   const [billingPolicy, setBillingPolicy] = useState<{ freeDays: number; weeklyFeeL: number; graceDays: number }>({
@@ -541,14 +586,38 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const frameFnRef = useRef<(() => void) | null>(null);
   const wearableRootRef = useRef<THREE.Object3D | null>(null);
   const wearableBaseTransformRef = useRef<{ pos: THREE.Vector3; scale: THREE.Vector3 } | null>(null);
+  const hemiLightRef = useRef<THREE.HemisphereLight | null>(null);
+  const keyLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const floorMeshRef = useRef<THREE.Mesh | null>(null);
+  const skipNextOffsetResetRef = useRef<boolean>(true);
   const activeModelUrl = localObjectUrl || (isSafeHttpUrl(modelUrlInput) ? modelUrlInput : "");
   const meta = CATEGORY_META[category];
 
   useEffect(() => {
+    if (skipNextOffsetResetRef.current) {
+      skipNextOffsetResetRef.current = false;
+      return;
+    }
     setOffsetY(0);
     setOffsetZ(0);
     setWearableScale(1);
   }, [activeModelUrl, mannequin]);
+
+  useEffect(() => {
+    const hemi = hemiLightRef.current;
+    const key = keyLightRef.current;
+    const rim = rimLightRef.current;
+    const floor = floorMeshRef.current;
+    if (hemi) hemi.intensity = 0.95 * lightIntensity;
+    if (key) {
+      key.intensity = 1.85 * lightIntensity;
+      const rad = (lightAngle * Math.PI) / 180;
+      key.position.set(Math.sin(rad) * 6.4, 7, Math.cos(rad) * 6.4);
+    }
+    if (rim) rim.intensity = 0.65 * lightIntensity;
+    if (floor) floor.scale.set(pedestalScale, 1, pedestalScale);
+  }, [lightIntensity, lightAngle, pedestalScale]);
 
   useEffect(() => {
     const root = wearableRootRef.current;
@@ -593,16 +662,20 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     controls.target.set(0, category === "fashion" ? 0.95 : 0.6, 0);
     controls.maxPolarAngle = skyboxMode ? Math.PI : Math.PI * 0.495;
 
-    const hemi = new THREE.HemisphereLight(meta.lightTint, meta.floorColor, 0.95);
+    const hemi = new THREE.HemisphereLight(meta.lightTint, meta.floorColor, 0.95 * lightIntensity);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(meta.lightTint, 1.85);
-    key.position.set(4, 7, 5);
+    hemiLightRef.current = hemi;
+    const key = new THREE.DirectionalLight(meta.lightTint, 1.85 * lightIntensity);
+    const keyRad = (lightAngle * Math.PI) / 180;
+    key.position.set(Math.sin(keyRad) * 6.4, 7, Math.cos(keyRad) * 6.4);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(new THREE.Color(meta.accent), 0.65);
+    keyLightRef.current = key;
+    const rim = new THREE.DirectionalLight(new THREE.Color(meta.accent), 0.65 * lightIntensity);
     rim.position.set(-4, 3, -4);
     scene.add(rim);
+    rimLightRef.current = rim;
 
     if (!(category === "home" && skyboxMode)) {
       const floorGeo = new THREE.CircleGeometry(category === "home" ? 24 : category === "nature" ? 10 : 3.2, 64);
@@ -613,8 +686,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         metalness: 0.08,
       });
       const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.scale.set(pedestalScale, 1, pedestalScale);
       floor.receiveShadow = true;
       scene.add(floor);
+      floorMeshRef.current = floor;
+    } else {
+      floorMeshRef.current = null;
     }
 
     const showcaseGroup = new THREE.Group();
@@ -729,6 +806,16 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             pos: root.position.clone(),
             scale: root.scale.clone(),
           };
+          root.position.set(
+            wearableBaseTransformRef.current.pos.x,
+            wearableBaseTransformRef.current.pos.y + offsetY,
+            wearableBaseTransformRef.current.pos.z + offsetZ,
+          );
+          root.scale.set(
+            wearableBaseTransformRef.current.scale.x * wearableScale,
+            wearableBaseTransformRef.current.scale.y * wearableScale,
+            wearableBaseTransformRef.current.scale.z * wearableScale,
+          );
           // Automatically zoom & frame the whole object (panorama fit)
           fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
           setLoadState("ready");
@@ -775,6 +862,10 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       frameFnRef.current = null;
       wearableRootRef.current = null;
       wearableBaseTransformRef.current = null;
+      hemiLightRef.current = null;
+      keyLightRef.current = null;
+      rimLightRef.current = null;
+      floorMeshRef.current = null;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
       controls.dispose();
@@ -824,6 +915,13 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     setMarketplaceUrlInput(item.marketplaceUrl || "");
     if (item.mannequin) setMannequin(item.mannequin);
     setSkyboxMode(Boolean(item.skyboxMode));
+    setLightIntensity(typeof item.lightIntensity === "number" ? item.lightIntensity : 1);
+    setLightAngle(typeof item.lightAngle === "number" ? item.lightAngle : 40);
+    setPedestalScale(typeof item.pedestalScale === "number" ? item.pedestalScale : 1);
+    skipNextOffsetResetRef.current = true;
+    setOffsetY(typeof item.offsetY === "number" ? item.offsetY : 0);
+    setOffsetZ(typeof item.offsetZ === "number" ? item.offsetZ : 0);
+    setWearableScale(typeof item.wearableScale === "number" ? item.wearableScale : 1);
 
     if (item.localBlobKey && !item.modelUrl) {
       try {
@@ -916,6 +1014,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         mannequin: category === "fashion" ? mannequin : "none",
         fashionSlot: category === "fashion" ? fashionSlot : undefined,
         skyboxMode: category === "home" ? skyboxMode : false,
+        lightIntensity,
+        lightAngle,
+        pedestalScale,
+        offsetY: category === "fashion" ? offsetY : 0,
+        offsetZ: category === "fashion" ? offsetZ : 0,
+        wearableScale: category === "fashion" ? wearableScale : 1,
         createdAt: Date.now(),
       };
 
@@ -1460,6 +1564,56 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 Skybox 模式（隐藏地面底座，支持室内外自由环视）
               </label>
             )}
+
+            <div
+              style={{
+                display: "grid",
+                gap: 5,
+                padding: "6px 8px",
+                borderRadius: 6,
+                background: "rgba(15,23,42,0.65)",
+                border: "1px solid rgba(255,255,255,0.12)",
+                fontSize: 11,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ color: "#cbd5e1" }}>展台与灯光（同步给访客）</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightIntensity(1);
+                    setLightAngle(40);
+                    setPedestalScale(1);
+                  }}
+                  style={{
+                    padding: "2px 6px",
+                    borderRadius: 4,
+                    border: "1px solid rgba(255,255,255,0.16)",
+                    background: "#1e293b",
+                    color: "#e2e8f0",
+                    fontSize: 10,
+                    cursor: "pointer",
+                  }}
+                >
+                  重置
+                </button>
+              </div>
+              <label style={{ display: "grid", gridTemplateColumns: "54px 1fr 40px", alignItems: "center", gap: 6, fontSize: 10 }}>
+                <span>灯光亮度</span>
+                <input type="range" min={0.3} max={2.5} step={0.05} value={lightIntensity} onChange={(e) => setLightIntensity(Number(e.target.value))} />
+                <span style={{ textAlign: "right", color: "#94a3b8" }}>{lightIntensity.toFixed(2)}</span>
+              </label>
+              <label style={{ display: "grid", gridTemplateColumns: "54px 1fr 40px", alignItems: "center", gap: 6, fontSize: 10 }}>
+                <span>灯光角度</span>
+                <input type="range" min={0} max={360} step={5} value={lightAngle} onChange={(e) => setLightAngle(Number(e.target.value))} />
+                <span style={{ textAlign: "right", color: "#94a3b8" }}>{Math.round(lightAngle)}°</span>
+              </label>
+              <label style={{ display: "grid", gridTemplateColumns: "54px 1fr 40px", alignItems: "center", gap: 6, fontSize: 10 }}>
+                <span>基座大小</span>
+                <input type="range" min={0.3} max={3.0} step={0.05} value={pedestalScale} onChange={(e) => setPedestalScale(Number(e.target.value))} />
+                <span style={{ textAlign: "right", color: "#94a3b8" }}>{pedestalScale.toFixed(2)}x</span>
+              </label>
+            </div>
 
             <button
               type="button"
