@@ -19,6 +19,52 @@ export function editorToSourceXZ(point: { x: number; z: number }, transform: Sce
   return { x: point.x / transform.scale + transform.centerX, z: point.z / transform.scale + transform.centerZ };
 }
 
+export interface ScenePackTerrainFootprintV2 {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+function transformTerrainFootprint(
+  footprint: ScenePackTerrainFootprintV2,
+  transformPoint: (point: { x: number; z: number }) => { x: number; z: number },
+): ScenePackTerrainFootprintV2 {
+  const values = [footprint.minX, footprint.maxX, footprint.minZ, footprint.maxZ];
+  if (!values.every(Number.isFinite) || footprint.maxX <= footprint.minX || footprint.maxZ <= footprint.minZ) {
+    throw new Error("地形覆盖范围无效");
+  }
+  const corners = [
+    transformPoint({ x: footprint.minX, z: footprint.minZ }),
+    transformPoint({ x: footprint.minX, z: footprint.maxZ }),
+    transformPoint({ x: footprint.maxX, z: footprint.minZ }),
+    transformPoint({ x: footprint.maxX, z: footprint.maxZ }),
+  ];
+  return {
+    minX: Math.min(...corners.map((point) => point.x)),
+    maxX: Math.max(...corners.map((point) => point.x)),
+    minZ: Math.min(...corners.map((point) => point.z)),
+    maxZ: Math.max(...corners.map((point) => point.z)),
+  };
+}
+
+/** Transforms the authored rectangle from source GLB coordinates into the fitted editor frame. */
+export function sourceToEditorTerrainFootprint(
+  footprint: ScenePackTerrainFootprintV2,
+  transform: ScenePackSourceTransformV2,
+): ScenePackTerrainFootprintV2 {
+  if (!Number.isFinite(transform.scale) || transform.scale <= 0) throw new Error("场景坐标缩放无效");
+  return transformTerrainFootprint(footprint, (point) => sourceToEditorXZ(point, transform));
+}
+
+/** Transforms the authored rectangle back to source GLB coordinates for Scene Pack export. */
+export function editorToSourceTerrainFootprint(
+  footprint: ScenePackTerrainFootprintV2,
+  transform: ScenePackSourceTransformV2,
+): ScenePackTerrainFootprintV2 {
+  return transformTerrainFootprint(footprint, (point) => editorToSourceXZ(point, transform));
+}
+
 export function transformSceneLengthToEditor(value: number, transform: ScenePackSourceTransformV2): number {
   return value * transform.scale;
 }
