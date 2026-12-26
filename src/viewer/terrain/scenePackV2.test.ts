@@ -88,6 +88,8 @@ describe("Scene Pack v2 source assets", () => {
     expect(manifest.terrain.centerMeters).toEqual({ x: 18.5, z: -42.25 });
     expect(manifest.terrain.footprintMeters).toEqual({ minX: 16.5, maxX: 20.5, minZ: -44.25, maxZ: -40.25 });
     expect(() => serializeSceneV2({ ...manifest, terrain: { ...manifest.terrain, footprintMeters: { minX: 1, maxX: 1, minZ: 0, maxZ: 2 } } })).toThrow("地形尺寸或高度范围无效");
+    expect(() => serializeSceneV2({ ...manifest, terrain: { ...manifest.terrain, footprintMeters: { minX: -130, maxX: -120, minZ: -2, maxZ: 2 } } })).toThrow("地形尺寸或高度范围无效");
+    expect(() => serializeSceneV2({ ...manifest, terrain: { ...manifest.terrain, heightRangeMeters: [0, Number.POSITIVE_INFINITY] } })).toThrow("地形尺寸或高度范围无效");
     expect(() => serializeSceneV2({ ...manifest, terrain: { ...manifest.terrain, centerMeters: { x: Number.NaN, z: 0 } } })).toThrow("地形尺寸或高度范围无效");
     expect(createSceneManifestV2(createTerrain(), [0, 4], environment).terrain.centerMeters).toBeUndefined();
   });
