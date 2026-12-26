@@ -122,6 +122,11 @@ export function SlSellersSection({
           <p className="sl-sellers-lead">
             {t("聚焦花草树木、房子建筑、皮肤与服饰卖家，免装客户端、零脚本稳定交互，把链接直接发给全球买家实景逛店。")}
           </p>
+          <div style={{ marginTop: 12 }}>
+            <a href="/showroom" className="primary" style={{ display: "inline-block", textDecoration: "none" }}>
+              {t("打开 SL Showroom 专区（Fashion / Nature / Home）→")}
+            </a>
+          </div>
         </div>
       </div>
 
