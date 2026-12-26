@@ -1,5 +1,5 @@
 import type { ApiErrorPayload, CreatorPublicSummary, PaginatedWorldsResponse, WorldDetail } from "../types";
-export interface AuthSessionUser { id: string; email: string; displayName: string; avatarName?: string; inrealmUsername?: string; role: "player" | "creator" | "moderator" | "admin"; creatorId?: string; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
+export interface AuthSessionUser { id: string; email: string; displayName: string; avatarName?: string; inrealmUsername?: string; balanceL?: number; role: "player" | "creator" | "moderator" | "admin"; creatorId?: string; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
 export class WorldApiError extends Error {
   readonly statusCode: number; readonly code: string; readonly requestId?: string;
   constructor(payload: ApiErrorPayload) { super(payload.message); this.name = "WorldApiError"; this.statusCode = payload.statusCode; this.code = payload.code; this.requestId = payload.requestId; }
@@ -37,7 +37,7 @@ async function requestJson<T>(path: string, options: WorldApiRequestOptions & { 
     throw new WorldApiError({ statusCode: 0, code: "NETWORK_ERROR", message: "Unable to reach the WORLD API. Check network or CORS settings." });
   } finally { clearTimeout(timeoutId); options.signal?.removeEventListener("abort", onExternalAbort); }
 }
-interface BackendUser { id: string; email: string; displayName: string; avatarName?: string; inrealmUsername?: string; accountRole: "admin" | "creator" | "player"; effectiveRole: "admin" | "creator" | "player"; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
+interface BackendUser { id: string; email: string; displayName: string; avatarName?: string; inrealmUsername?: string; balanceL?: number; accountRole: "admin" | "creator" | "player"; effectiveRole: "admin" | "creator" | "player"; homesteadSpaceId?: string; homesteadSlug?: string; creatorRequestStatus?: string; }
 function toSessionUser(user: BackendUser): AuthSessionUser {
   return {
     id: user.id,
@@ -45,6 +45,7 @@ function toSessionUser(user: BackendUser): AuthSessionUser {
     displayName: user.displayName || (user.email ?? "").split("@")[0] || "Imago user",
     avatarName: user.avatarName || user.displayName || "",
     inrealmUsername: user.inrealmUsername || "",
+    balanceL: Number.isFinite(Number(user.balanceL)) ? Math.max(0, Math.trunc(Number(user.balanceL ?? 0))) : 0,
     role: user.effectiveRole === "admin" ? "admin" : user.effectiveRole === "creator" ? "creator" : "player",
     homesteadSpaceId: user.homesteadSpaceId,
     homesteadSlug: user.homesteadSlug,
