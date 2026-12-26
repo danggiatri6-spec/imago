@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/danggiatri6-spec/imago/backend/internal/slauth"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -40,6 +41,8 @@ type User struct {
 	AccountStatus string `json:"accountStatus"`
 	Email string `json:"email"`
 	DisplayName string `json:"displayName"`
+	AvatarName string `json:"avatarName,omitempty"`
+	InRealmUsername string `json:"inrealmUsername,omitempty"`
 	AccountRole string `json:"accountRole"`
 	EffectiveRole string `json:"effectiveRole"`
 	HomesteadSpaceID string `json:"homesteadSpaceId,omitempty"`
@@ -67,7 +70,7 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 }
 
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
-	var in struct { Email string `json:"email"`; Password string `json:"password"`; Role string `json:"role"`; DisplayName string `json:"displayName"` }
+	var in struct { Email string `json:"email"`; Password string `json:"password"`; Role string `json:"role"`; DisplayName string `json:"displayName"`; AvatarName string `json:"avatarName"`; InRealmUsername string `json:"inrealmUsername"` }
 	if !decode(w, r, &in) { return }
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	if !validEmail(email) { writeError(w, 400, "invalid email"); return }
@@ -75,6 +78,15 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if !s.mailConfigured() { writeError(w, http.StatusServiceUnavailable, "email delivery is not configured"); return }
 	displayName := strings.TrimSpace(in.DisplayName)
 	if n := utf8.RuneCountInString(displayName); n < 2 || n > 80 { writeError(w, 400, "display name must be 2-80 characters"); return }
+	// SL Avatar display name (optional, falls back to display name).
+	avatarName := strings.TrimSpace(in.AvatarName)
+	if avatarName == "" { avatarName = displayName }
+	if n := utf8.RuneCountInString(avatarName); n < 2 || n > 63 { writeError(w, 400, "avatar name must be 2-63 characters"); return }
+	// SL-style username ("firstname.lastname"), optional for backwards compatibility.
+	inrealmUsername := slauth.NormalizeUsername(in.InRealmUsername)
+	if inrealmUsername != "" {
+		if n := utf8.RuneCountInString(inrealmUsername); n < 3 || n > 63 || !strings.Contains(inrealmUsername, ".") { writeError(w, 400, "inrealm username must be 3-63 characters in firstname.lastname form"); return }
+	}
 	if msg := validatePassword(in.Password); msg != "" { writeError(w, 400, msg); return }
 	// Public registration always creates a standard player account.
 	// Creator privileges are granted later via admin approval / upgrade.
@@ -86,8 +98,12 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	tx, err := s.DB.Begin(r.Context())
 	if err != nil { writeError(w, 500, "database unavailable"); return }
 	defer tx.Rollback(r.Context())
-	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role,display_name) VALUES($1,$2,$3,$4,$5)`, userID, email, string(hash), role, displayName)
+	_, err = tx.Exec(r.Context(), `INSERT INTO imago_users(id,email,password_hash,account_role,display_name,avatar_name,inrealm_username) VALUES($1,$2,$3,$4,$5,$6,$7)`, userID, email, string(hash), role, displayName, avatarName, inrealmUsername)
 	if err != nil {
+		if isUniqueViolationOn(err, "imago_users_inrealm_username_unique") {
+			writeError(w, 409, "inrealm username is already taken")
+			return
+		}
 		if isUniqueViolation(err) {
 			// Answer exactly like a fresh registration so the endpoint cannot
 			// be used to enumerate registered addresses.
@@ -179,12 +195,12 @@ func (s *Service) Require(next http.Handler) http.Handler {
 		var u User
 		var trialEnd, paidUntil *time.Time
 		err = s.DB.QueryRow(r.Context(), `
-			SELECT u.id::text,u.email,u.display_name,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
+			SELECT u.id::text,u.email,u.display_name,u.avatar_name,u.inrealm_username,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
 			FROM imago_sessions s
 			JOIN imago_users u ON u.id=s.user_id
 			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
 			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
-		`, sum[:]).Scan(&u.ID,&u.Email,&u.DisplayName,&u.AccountRole,&u.AccountStatus,&trialEnd,&paidUntil)
+		`, sum[:]).Scan(&u.ID,&u.Email,&u.DisplayName,&u.AvatarName,&u.InRealmUsername,&u.AccountRole,&u.AccountStatus,&trialEnd,&paidUntil)
 		if errors.Is(err, pgx.ErrNoRows) { writeError(w, 401, "session expired"); return }
 		if err != nil { writeError(w, 500, "database unavailable"); return }
 		if u.AccountStatus != "active" { writeError(w, 403, "account suspended"); return }
@@ -209,12 +225,12 @@ func (s *Service) Optional(next http.Handler) http.Handler {
 		var u User
 		var trialEnd, paidUntil *time.Time
 		err = s.DB.QueryRow(r.Context(), `
-			SELECT u.id::text,u.email,u.display_name,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
+			SELECT u.id::text,u.email,u.display_name,u.avatar_name,u.inrealm_username,u.account_role,u.account_status,e.trial_ends_at,e.paid_until
 			FROM imago_sessions s
 			JOIN imago_users u ON u.id=s.user_id
 			LEFT JOIN imago_creator_entitlements e ON e.user_id=u.id
 			WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now()
-		`, sum[:]).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AccountRole, &u.AccountStatus, &trialEnd, &paidUntil)
+		`, sum[:]).Scan(&u.ID, &u.Email, &u.DisplayName, &u.AvatarName, &u.InRealmUsername, &u.AccountRole, &u.AccountStatus, &trialEnd, &paidUntil)
 		if err != nil || u.AccountStatus != "active" {
 			next.ServeHTTP(w, r)
 			return
@@ -362,6 +378,10 @@ func writeError(w http.ResponseWriter,status int,message string){writeJSON(w,sta
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+func isUniqueViolationOn(err error, constraint string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == constraint
 }
 func validEmail(email string) bool {
 	if email == "" || len(email) > 254 { return false }
