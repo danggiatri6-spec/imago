@@ -50,6 +50,7 @@ describe("mesh-to-terrain baker", () => {
     root.position.set(37, 0, -22);
     const result = bakeObjectToTerrainCpu(root, 256);
     expect(result.terrain.centerMeters).toEqual({ x: 37, z: -22 });
+    expect(result.terrain.footprintMeters).toEqual({ minX: 32, maxX: 42, minZ: -27, maxZ: -17 });
     expect(result.terrain.sizeMeters).toBe(10);
     root.traverse((object) => {
       if (object instanceof THREE.Mesh) {
@@ -85,6 +86,8 @@ describe("mesh-to-terrain baker", () => {
     const result = bakeObjectToTerrainCpu(root, 256, region);
     expect(result.sizeMeters).toBe(4);
     expect(result.terrain.centerMeters).toEqual({ x: 0, z: -1 });
+    expect(result.terrain.footprintMeters).toEqual({ minX: -2, maxX: 2, minZ: -3, maxZ: 1 });
+    expect(result.footprintMeters).toEqual(result.terrain.footprintMeters);
     expect(result.terrain.resolution).toBe(256);
     expect(result.terrain.heights).toHaveLength(256 * 256);
     expect(result.heightRangeMeters[0]).toBeCloseTo(1.4, 4);
