@@ -331,12 +331,21 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
   if (!Number.isInteger(input.terrain.resolution) || input.terrain.resolution < 256 || input.terrain.resolution > 2048) {
     throw new Error("地形分辨率必须为 256 或 512");
   }
-  if (!(input.terrain.sizeMeters > 0) || input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0] ||
-      (input.terrain.centerMeters !== undefined &&
-        (!Number.isFinite(input.terrain.centerMeters.x) || !Number.isFinite(input.terrain.centerMeters.z))) ||
-      (input.terrain.footprintMeters !== undefined &&
-        (![input.terrain.footprintMeters.minX, input.terrain.footprintMeters.maxX, input.terrain.footprintMeters.minZ, input.terrain.footprintMeters.maxZ].every(Number.isFinite) === false ||
-          input.terrain.footprintMeters.maxX <= input.terrain.footprintMeters.minX || input.terrain.footprintMeters.maxZ <= input.terrain.footprintMeters.minZ))) {
+  const terrainCenter = input.terrain.centerMeters ?? { x: 0, z: 0 };
+  const footprint = input.terrain.footprintMeters;
+  const footprintFitsTerrainFrame = !footprint || (
+    footprint.minX >= terrainCenter.x - input.terrain.sizeMeters * 0.5 - 1e-6 &&
+    footprint.maxX <= terrainCenter.x + input.terrain.sizeMeters * 0.5 + 1e-6 &&
+    footprint.minZ >= terrainCenter.z - input.terrain.sizeMeters * 0.5 - 1e-6 &&
+    footprint.maxZ <= terrainCenter.z + input.terrain.sizeMeters * 0.5 + 1e-6
+  );
+  if (!Number.isFinite(input.terrain.sizeMeters) || !(input.terrain.sizeMeters > 0) ||
+      !input.terrain.heightRangeMeters.every(Number.isFinite) ||
+      input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0] ||
+      !Number.isFinite(terrainCenter.x) || !Number.isFinite(terrainCenter.z) ||
+      (footprint !== undefined &&
+        (![footprint.minX, footprint.maxX, footprint.minZ, footprint.maxZ].every(Number.isFinite) === false ||
+          footprint.maxX <= footprint.minX || footprint.maxZ <= footprint.minZ || !footprintFitsTerrainFrame))) {
     throw new Error("地形尺寸或高度范围无效");
   }
   if (input.terrain.elevationRanges !== undefined) {
