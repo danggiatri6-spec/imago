@@ -34,6 +34,27 @@ describe("SL-style terrain engine", () => {
     expect(base.every((value) => value === -1)).toBe(true);
   });
 
+  it("merges local patches against a destination terrain with a non-origin world center", () => {
+    const base = new Float32Array(25).fill(-1);
+    const patch = Float32Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const merged = applyTerrainHeightfieldPatch(
+      base, 5, 8, patch, 3, 4, { x: 12, z: -8 }, undefined, { x: 10, z: -6 },
+    );
+    // Destination X samples: 6, 8, 10, 12, 14; Z samples: -10, -8, -6, -4, -2.
+    // The patch covers X=[10,14], Z=[-10,-6], aligned to a 3x3 patch grid.
+    expect(merged[0 * 5 + 2]).toBe(0);
+    expect(merged[0 * 5 + 3]).toBe(1);
+    expect(merged[0 * 5 + 4]).toBe(2);
+    expect(merged[1 * 5 + 2]).toBe(3);
+    expect(merged[1 * 5 + 3]).toBe(4);
+    expect(merged[1 * 5 + 4]).toBe(5);
+    expect(merged[2 * 5 + 2]).toBe(6);
+    expect(merged[2 * 5 + 3]).toBe(7);
+    expect(merged[2 * 5 + 4]).toBe(8);
+    expect(merged[2 * 5 + 1]).toBe(-1);
+    expect(base.every((value) => value === -1)).toBe(true);
+  });
+
   it("limits rectangular patch merges to the authored footprint, not square padding", () => {
     const base = new Float32Array(25).fill(-10);
     const patch = new Float32Array(9).fill(5);
