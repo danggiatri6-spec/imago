@@ -25,6 +25,14 @@ func csrfMiddleware(allowedOrigin string, next http.Handler) http.Handler {
 				return
 			}
 		}
+		if r.Method == http.MethodPost && r.URL.Path == "/api/showroom/provisioning/terminal-payment" {
+			// Server-to-server call from the Second Life blue Showroom ATM (llHTTPRequest has no Origin).
+			// Authenticated solely via X-Provisioning-Key (verified with constant-time compare).
+			if _, err := r.Cookie("imago_session"); err != nil && strings.TrimSpace(r.Header.Get("X-Provisioning-Key")) != "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
 		if r.Method == http.MethodPost && (r.URL.Path == "/api/auth/verify-email" || r.URL.Path == "/api/admin/bootstrap" || r.URL.Path == "/api/auth/password-reset/confirm") {
 			// These endpoints are protected by one-time high-entropy tokens
 			// (email verification / password reset / admin bootstrap token).
