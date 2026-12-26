@@ -49,6 +49,14 @@ describe("SL-style terrain engine", () => {
     expect(base.every((value) => value === -10)).toBe(true);
   });
 
+  it("rejects authored footprints extending beyond the source patch bounds", () => {
+    const base = new Float32Array(25).fill(-1);
+    const patch = new Float32Array(9).fill(2);
+    expect(() => applyTerrainHeightfieldPatch(base, 5, 8, patch, 3, 4, { x: 0, z: 0 }, {
+      minX: -2.1, maxX: 1, minZ: -1, maxZ: 1,
+    })).toThrow("Invalid terrain patch dimensions or frame");
+  });
+
   it("generates deterministic heightfields per preset and seed", () => {
     const a = generateTerrainHeightfield(33, 64, "island", 42);
     const b = generateTerrainHeightfield(33, 64, "island", 42);
