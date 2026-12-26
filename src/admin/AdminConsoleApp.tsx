@@ -672,9 +672,6 @@ function AdminConsoleInner() {
                     {showPassword ? "隐藏" : "显示"}
                   </button>
                 </div>
-                <span style={{ fontSize: 11, color: password.length >= 12 ? "#059669" : "#64748b" }}>
-                  {password.length >= 12 ? "密码长度已符合要求（≥ 12 位）" : `当前 ${password.length} 位，至少需要 12 位`}
-                </span>
               </div>
             </div>
             )}
