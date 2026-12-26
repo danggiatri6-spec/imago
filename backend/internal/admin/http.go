@@ -143,8 +143,8 @@ func (h *Handler) bootstrap(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(in.Email))
 	displayName := strings.TrimSpace(in.DisplayName)
 	displayNameLen := utf8.RuneCountInString(displayName)
-	if !validEmail(email) || displayNameLen < 2 || displayNameLen > 80 || len(in.Password) < 12 || len(in.Password) > 72 {
-		fail(w, http.StatusBadRequest, "valid email, 2-80 character display name and 12-72 byte password are required"); return
+	if !validEmail(email) || displayNameLen < 2 || displayNameLen > 80 || len(in.Password) < 10 || len(in.Password) > 72 {
+		fail(w, http.StatusBadRequest, "valid email, 2-80 character display name and 10-72 byte password are required"); return
 	}
 	hash, err := hashPassword(in.Password)
 	if err != nil { fail(w, http.StatusInternalServerError, "could not hash password"); return }
