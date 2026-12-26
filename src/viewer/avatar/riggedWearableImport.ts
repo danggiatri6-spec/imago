@@ -1,14 +1,51 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SL_BENTO_BONE_ALIASES, MAKEHUMAN_BONE_ALIASES, type CanonicalBoneId } from "./core/avatarDriver";
-import { SL_SKELETON_BONES } from "./core/slSkeleton";
+import { indexSlBentoBones, SL_SKELETON_BONES } from "./core/slSkeleton";
 
 export type WearableRigProfile = "sl-bento" | "makehuman" | "mixamo" | "vrm-humanoid" | "unknown";
 export type WearableRigMatch = "direct" | "retargetable" | "manual-review" | "not-rigged";
+export type SlAttachmentPoint =
+  | "mPelvis"
+  | "mTorso"
+  | "mChest"
+  | "mNeck"
+  | "mHead"
+  | "mCollarLeft"
+  | "mCollarRight"
+  | "mShoulderLeft"
+  | "mShoulderRight"
+  | "mElbowLeft"
+  | "mElbowRight"
+  | "mWristLeft"
+  | "mWristRight"
+  | "mHipLeft"
+  | "mHipRight"
+  | "mKneeLeft"
+  | "mKneeRight"
+  | "mAnkleLeft"
+  | "mAnkleRight"
+  | "mFootLeft"
+  | "mFootRight";
+export type WearableBodySlot =
+  | "full-body"
+  | "upper-body"
+  | "lower-body"
+  | "head"
+  | "hair"
+  | "hands"
+  | "feet"
+  | "accessory"
+  | "unknown";
 
 export interface RiggedWearableReport {
   rigProfile: WearableRigProfile;
   match: WearableRigMatch;
+  isRigged: boolean;
+  attachmentPoint: SlAttachmentPoint;
+  attachmentLabel: string;
+  bodySlot: WearableBodySlot;
+  primaryBoneName: string | null;
   skinnedMeshCount: number;
   sourceBoneCount: number;
   recognizedBoneCount: number;
@@ -18,6 +55,16 @@ export interface RiggedWearableReport {
   canonicalBones: CanonicalBoneId[];
   boneNames: string[];
   recommendation: string;
+}
+
+export interface AttachWearableResult {
+  mode: "rigged" | "attached";
+  attachmentPoint: SlAttachmentPoint;
+  attachmentBoneName: string;
+  skinnedMeshCount: number;
+  reboundBoneCount: number;
+  totalBoneCount: number;
+  unmappedBones: string[];
 }
 
 const CANONICAL_IDS = Object.keys(SL_BENTO_BONE_ALIASES) as CanonicalBoneId[];
@@ -71,6 +118,200 @@ function canonicalForBone(name: string): CanonicalBoneId | null {
   return null;
 }
 
+const CANONICAL_TO_SL_BONE: Record<CanonicalBoneId, SlAttachmentPoint> = {
+  pelvis: "mPelvis",
+  spine: "mTorso",
+  chest: "mChest",
+  neck: "mNeck",
+  head: "mHead",
+  leftShoulder: "mCollarLeft",
+  leftUpperArm: "mShoulderLeft",
+  leftLowerArm: "mElbowLeft",
+  leftHand: "mWristLeft",
+  rightShoulder: "mCollarRight",
+  rightUpperArm: "mShoulderRight",
+  rightLowerArm: "mElbowRight",
+  rightHand: "mWristRight",
+  leftUpperLeg: "mHipLeft",
+  leftLowerLeg: "mKneeLeft",
+  leftFoot: "mFootLeft",
+  rightUpperLeg: "mHipRight",
+  rightLowerLeg: "mKneeRight",
+  rightFoot: "mFootRight",
+};
+
+const ATTACHMENT_LABELS: Record<SlAttachmentPoint, string> = {
+  mPelvis: "Pelvis（骨盆 / 胯部）",
+  mTorso: "Torso（腰腹）",
+  mChest: "Chest（胸部 / 上身）",
+  mNeck: "Neck（颈部）",
+  mHead: "Head（头部）",
+  mCollarLeft: "Left Collar（左锁骨）",
+  mCollarRight: "Right Collar（右锁骨）",
+  mShoulderLeft: "Left Shoulder（左肩）",
+  mShoulderRight: "Right Shoulder（右肩）",
+  mElbowLeft: "Left Elbow（左肘）",
+  mElbowRight: "Right Elbow（右肘）",
+  mWristLeft: "Left Hand（左手 / 腕）",
+  mWristRight: "Right Hand（右手 / 腕）",
+  mHipLeft: "Left Hip（左胯）",
+  mHipRight: "Right Hip（右胯）",
+  mKneeLeft: "Left Knee（左膝）",
+  mKneeRight: "Right Knee（右膝）",
+  mAnkleLeft: "Left Ankle（左踝）",
+  mAnkleRight: "Right Ankle（右踝）",
+  mFootLeft: "Left Foot（左脚）",
+  mFootRight: "Right Foot（右脚）",
+};
+
+export function resolveSlBoneNameForWearableBone(name: string): string | null {
+  const normalized = normalizeBoneName(name).replace(/^avatar/, "");
+  const exact = SL_SKELETON_BONES.find((bone) =>
+    [bone.name, ...bone.aliases].some(
+      (alias) => normalizeBoneName(alias).replace(/^avatar/, "") === normalized,
+    ),
+  );
+  if (exact) return exact.name;
+  // Handle Blender/Collada prefixes like "Armature_mChest"
+  const suffix = name.trim().match(/(m[A-Z][A-Za-z0-9]+)$/);
+  if (suffix) {
+    const bySuffix = SL_SKELETON_BONES.find((bone) => bone.name.toLowerCase() === suffix[1].toLowerCase());
+    if (bySuffix) return bySuffix.name;
+  }
+  const canonical = canonicalForBone(name);
+  return canonical ? CANONICAL_TO_SL_BONE[canonical] : null;
+}
+
+function normalizeToAttachmentPoint(slBone: string | null): SlAttachmentPoint | null {
+  if (!slBone) return null;
+  if (slBone in ATTACHMENT_LABELS) return slBone as SlAttachmentPoint;
+  if (slBone.startsWith("mFace") || slBone.startsWith("mEye") || slBone.startsWith("mSkull")) return "mHead";
+  if (slBone.startsWith("mHand") && slBone.endsWith("Left")) return "mWristLeft";
+  if (slBone.startsWith("mHand") && slBone.endsWith("Right")) return "mWristRight";
+  if (slBone.startsWith("mToe") && slBone.endsWith("Left")) return "mFootLeft";
+  if (slBone.startsWith("mToe") && slBone.endsWith("Right")) return "mFootRight";
+  if (slBone === "mSpine1" || slBone === "mSpine2") return "mTorso";
+  if (slBone === "mSpine3" || slBone === "mSpine4") return "mChest";
+  if (slBone === "mTail1" || slBone === "mGroin" || slBone === "mHindLimbsRoot") return "mPelvis";
+  if (slBone.startsWith("mWing")) return "mChest";
+  return null;
+}
+
+function inferFromFileName(fileNameHint = ""): { attachmentPoint: SlAttachmentPoint; bodySlot: WearableBodySlot } {
+  const lower = fileNameHint.toLowerCase();
+  if (/hair|wig|ponytail|bangs|bun/.test(lower)) return { attachmentPoint: "mHead", bodySlot: "hair" };
+  if (/hat|cap|helmet|crown|tiara|glasses|shades|eyewear|mask|earring|headband|head/.test(lower)) {
+    return { attachmentPoint: "mHead", bodySlot: "head" };
+  }
+  if (/neck|collar|choker|scarf|tie|pendant/.test(lower)) return { attachmentPoint: "mNeck", bodySlot: "accessory" };
+  if (/lhand|left.?hand|left.?glove|watch|bracelet/.test(lower)) return { attachmentPoint: "mWristLeft", bodySlot: "hands" };
+  if (/rhand|right.?hand|right.?glove|ring|sword|wand|bag|purse|clutch|phone/.test(lower)) {
+    return { attachmentPoint: "mWristRight", bodySlot: "hands" };
+  }
+  if (/shoe|boot|heel|sneaker|sandal|sock|foot|feet/.test(lower)) return { attachmentPoint: "mFootLeft", bodySlot: "feet" };
+  if (/skirt|pant|trouser|jeans|short|legging|bikini.?bottom|belt|tail/.test(lower)) {
+    return { attachmentPoint: "mPelvis", bodySlot: "lower-body" };
+  }
+  if (/dress|gown|jumpsuit|bodysuit|swimsuit|outfit|suit|romper/.test(lower)) {
+    return { attachmentPoint: "mPelvis", bodySlot: "full-body" };
+  }
+  if (/shirt|top|blouse|jacket|coat|hoodie|sweater|vest|bra|wing|cape|backpack/.test(lower)) {
+    return { attachmentPoint: "mChest", bodySlot: "upper-body" };
+  }
+  return { attachmentPoint: "mChest", bodySlot: "accessory" };
+}
+
+export function inferWearableAttachment(
+  weightedBoneNames: string[],
+  weightTotalsByBone: Record<string, number> = {},
+  fileNameHint = "",
+): { attachmentPoint: SlAttachmentPoint; attachmentLabel: string; bodySlot: WearableBodySlot; primaryBoneName: string | null } {
+  if (weightedBoneNames.length === 0) {
+    const inferred = inferFromFileName(fileNameHint);
+    return {
+      attachmentPoint: inferred.attachmentPoint,
+      attachmentLabel: ATTACHMENT_LABELS[inferred.attachmentPoint],
+      bodySlot: inferred.bodySlot,
+      primaryBoneName: null,
+    };
+  }
+
+  let primaryBoneName: string | null = null;
+  let maxWeight = -1;
+  let headW = 0;
+  let upperW = 0;
+  let lowerW = 0;
+  let leftHandW = 0;
+  let rightHandW = 0;
+  let leftFootW = 0;
+  let rightFootW = 0;
+  let totalW = 0;
+
+  for (const boneName of weightedBoneNames) {
+    const w = weightTotalsByBone[boneName] ?? 1;
+    totalW += w;
+    if (w > maxWeight) {
+      maxWeight = w;
+      primaryBoneName = boneName;
+    }
+    const point = normalizeToAttachmentPoint(resolveSlBoneNameForWearableBone(boneName));
+    if (!point) continue;
+    if (point === "mHead" || point === "mNeck") headW += w;
+    else if (point === "mWristLeft") leftHandW += w;
+    else if (point === "mWristRight") rightHandW += w;
+    else if (point === "mFootLeft" || point === "mAnkleLeft") leftFootW += w;
+    else if (point === "mFootRight" || point === "mAnkleRight") rightFootW += w;
+    else if (point === "mChest" || point === "mTorso" || point === "mCollarLeft" || point === "mCollarRight" || point === "mShoulderLeft" || point === "mShoulderRight" || point === "mElbowLeft" || point === "mElbowRight") {
+      upperW += w;
+    } else if (point === "mPelvis" || point === "mHipLeft" || point === "mHipRight" || point === "mKneeLeft" || point === "mKneeRight") {
+      lowerW += w;
+    }
+  }
+
+  const safeTotal = totalW || 1;
+  let attachmentPoint: SlAttachmentPoint = "mChest";
+  let bodySlot: WearableBodySlot = "unknown";
+
+  if (headW / safeTotal >= 0.6) {
+    attachmentPoint = "mHead";
+    bodySlot = /hair|wig/.test(fileNameHint.toLowerCase()) ? "hair" : "head";
+  } else if ((leftHandW + rightHandW) / safeTotal >= 0.6) {
+    attachmentPoint = leftHandW >= rightHandW ? "mWristLeft" : "mWristRight";
+    bodySlot = "hands";
+  } else if ((leftFootW + rightFootW) / safeTotal >= 0.6) {
+    // Rigged pair of shoes stays bound on pelvis/both feet; single shoe attaches to dominant foot.
+    const bothFeet = leftFootW > 0 && rightFootW > 0 && Math.min(leftFootW, rightFootW) / Math.max(leftFootW, rightFootW) > 0.35;
+    attachmentPoint = bothFeet ? "mPelvis" : leftFootW >= rightFootW ? "mFootLeft" : "mFootRight";
+    bodySlot = "feet";
+  } else if (upperW / safeTotal >= 0.25 && lowerW / safeTotal >= 0.25) {
+    attachmentPoint = "mPelvis";
+    bodySlot = "full-body";
+  } else if (upperW >= lowerW && upperW > 0) {
+    attachmentPoint = "mChest";
+    bodySlot = "upper-body";
+  } else if (lowerW > 0) {
+    attachmentPoint = "mPelvis";
+    bodySlot = "lower-body";
+  } else {
+    const primarySl = normalizeToAttachmentPoint(primaryBoneName ? resolveSlBoneNameForWearableBone(primaryBoneName) : null);
+    if (primarySl) {
+      attachmentPoint = primarySl;
+      bodySlot = "accessory";
+    } else {
+      const inferred = inferFromFileName(fileNameHint);
+      attachmentPoint = inferred.attachmentPoint;
+      bodySlot = inferred.bodySlot;
+    }
+  }
+
+  return {
+    attachmentPoint,
+    attachmentLabel: ATTACHMENT_LABELS[attachmentPoint],
+    bodySlot,
+    primaryBoneName,
+  };
+}
+
 function profileForNames(names: string[]): WearableRigProfile {
   const normalized = names.map(normalizeBoneName);
   const has = (name: string) => normalized.includes(normalizeBoneName(name));
@@ -99,6 +340,8 @@ export function analyzeWearableBoneNames(
   boneNames: string[],
   weightedBoneNames: string[] = boneNames,
   skinnedMeshCount = 1,
+  weightTotalsByBone: Record<string, number> = {},
+  fileNameHint = "",
 ): RiggedWearableReport {
   const canonical = new Set<CanonicalBoneId>();
   for (const name of boneNames) {
@@ -112,7 +355,9 @@ export function analyzeWearableBoneNames(
   const missing = weightedBoneNames.filter((name) => !isMapped(name));
   const profile = profileForNames(boneNames);
   const coverage = weightedBoneNames.length ? mappedWeighted.length / weightedBoneNames.length : 0;
-  const match: WearableRigMatch = boneNames.length === 0
+  const isRigged = skinnedMeshCount > 0 && boneNames.length > 0;
+  const attachment = inferWearableAttachment(weightedBoneNames, weightTotalsByBone, fileNameHint);
+  const match: WearableRigMatch = !isRigged
     ? "not-rigged"
     : profile === "sl-bento" && coverage >= 0.9
       ? "direct"
@@ -120,15 +365,20 @@ export function analyzeWearableBoneNames(
         ? "retargetable"
         : "manual-review";
   const recommendation = match === "direct"
-    ? "检测到 SL Bento 骨架。保留原蒙皮权重，可直接匹配 Imago SL Bento Avatar。"
+    ? `检测到 SL Bento 骨架，自动识别挂载点：${attachment.attachmentLabel}。保留原蒙皮权重，可直接绑定到 Imago SL Bento Avatar。`
     : match === "retargetable"
-      ? "检测到可识别的人形骨架。上传时保留原权重，并通过骨骼别名映射到目标 Avatar；请在预览中确认肩、髋和手腕位置。"
+      ? `检测到可识别的人形骨架，自动识别挂载点：${attachment.attachmentLabel}。上传时保留原权重并通过骨骼别名映射到目标 Avatar。`
       : match === "not-rigged"
-        ? "文件中没有 SkinnedMesh。它不是 Rigged Clothing；请上传带骨骼和蒙皮权重的 GLB/VRM。"
-        : "骨骼映射覆盖不足。文件仍可保存为草稿，但不能自动宣称兼容；请检查缺失骨骼或提供目标骨架。";
+        ? `未检测到 Rigged 骨架，将作为刚性附件自动挂载到：${attachment.attachmentLabel}。`
+        : `骨骼映射覆盖不足，但已识别建议挂载点：${attachment.attachmentLabel}；请检查缺失骨骼或提供目标骨架。`;
   return {
     rigProfile: profile,
     match,
+    isRigged,
+    attachmentPoint: attachment.attachmentPoint,
+    attachmentLabel: attachment.attachmentLabel,
+    bodySlot: attachment.bodySlot,
+    primaryBoneName: attachment.primaryBoneName,
     skinnedMeshCount,
     sourceBoneCount: boneNames.length,
     recognizedBoneCount: canonical.size,
@@ -141,10 +391,125 @@ export function analyzeWearableBoneNames(
   };
 }
 
+/**
+ * Automatically attaches an uploaded wearable (rigged clothing or rigid accessory)
+ * to an SL Bento avatar root:
+ * - If rigged (SkinnedMesh present): rebinds each SkinnedMesh's skeleton to matching
+ *   canonical SL Bento bones on `targetRoot`, preserving original weights & bone inverses.
+ * - If non-rigged: parents `wearableRoot` directly under the inferred SL attachment bone.
+ */
+export function attachWearableToSlAvatar(
+  wearableRoot: THREE.Object3D,
+  targetRoot: THREE.Object3D,
+  report?: Pick<RiggedWearableReport, "attachmentPoint" | "isRigged">,
+): AttachWearableResult {
+  const slBoneMap = indexSlBentoBones(targetRoot);
+  const skinnedMeshes: THREE.SkinnedMesh[] = [];
+  wearableRoot.traverse((node) => {
+    const mesh = node as THREE.SkinnedMesh;
+    if (mesh.isSkinnedMesh && mesh.skeleton) skinnedMeshes.push(mesh);
+  });
+
+  const targetPoint: SlAttachmentPoint = report?.attachmentPoint ?? "mChest";
+  const shouldUseRig = (report?.isRigged ?? skinnedMeshes.length > 0) && skinnedMeshes.length > 0;
+
+  if (shouldUseRig) {
+    let reboundBoneCount = 0;
+    let totalBoneCount = 0;
+    const unmapped = new Set<string>();
+
+    for (const mesh of skinnedMeshes) {
+      const origBones = mesh.skeleton.bones;
+      const origInverses = mesh.skeleton.boneInverses.map((m) => m.clone());
+      const mappedBones: THREE.Bone[] = [];
+
+      for (const bone of origBones) {
+        totalBoneCount += 1;
+        const slName = resolveSlBoneNameForWearableBone(bone.name);
+        const targetObj = slName ? slBoneMap.get(slName) : undefined;
+        if (targetObj && (targetObj as THREE.Bone).isBone) {
+          mappedBones.push(targetObj as THREE.Bone);
+          reboundBoneCount += 1;
+        } else {
+          mappedBones.push(bone);
+          unmapped.add(bone.name);
+        }
+      }
+
+      const newSkeleton = new THREE.Skeleton(mappedBones, origInverses);
+      mesh.bind(newSkeleton, mesh.bindMatrix.clone());
+    }
+
+    targetRoot.add(wearableRoot);
+    return {
+      mode: "rigged",
+      attachmentPoint: targetPoint,
+      attachmentBoneName: slBoneMap.get(targetPoint)?.name ?? targetPoint,
+      skinnedMeshCount: skinnedMeshes.length,
+      reboundBoneCount,
+      totalBoneCount,
+      unmappedBones: [...unmapped],
+    };
+  }
+
+  const attachBone = slBoneMap.get(targetPoint) ?? targetRoot;
+  attachBone.updateMatrixWorld(true);
+  if (wearableRoot.parent) {
+    wearableRoot.updateMatrixWorld(true);
+    attachBone.attach(wearableRoot);
+  } else {
+    attachBone.add(wearableRoot);
+  }
+  return {
+    mode: "attached",
+    attachmentPoint: targetPoint,
+    attachmentBoneName: attachBone.name || targetPoint,
+    skinnedMeshCount: 0,
+    reboundBoneCount: 0,
+    totalBoneCount: 0,
+    unmappedBones: [],
+  };
+}
+
+export function inspectWearableObject3D(
+  root: THREE.Object3D,
+  fileNameHint = "",
+): RiggedWearableReport {
+  const boneNames: string[] = [];
+  const weightedNames = new Set<string>();
+  const weightTotalsByBone: Record<string, number> = {};
+  let skinnedMeshCount = 0;
+  root.traverse((node) => {
+    const mesh = node as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    skinnedMeshCount += 1;
+    for (const bone of mesh.skeleton.bones) {
+      if (!boneNames.includes(bone.name)) boneNames.push(bone.name);
+    }
+    const indices = mesh.geometry.getAttribute("skinIndex");
+    const weights = mesh.geometry.getAttribute("skinWeight");
+    if (!indices || !weights) return;
+    for (let vertex = 0; vertex < weights.count; vertex += 1) {
+      for (let channel = 0; channel < 4; channel += 1) {
+        const w = weights.getComponent(vertex, channel);
+        if (w > 0) {
+          const index = indices.getComponent(vertex, channel);
+          const name = mesh.skeleton.bones[index]?.name;
+          if (name) {
+            weightedNames.add(name);
+            weightTotalsByBone[name] = (weightTotalsByBone[name] ?? 0) + w;
+          }
+        }
+      }
+    }
+  });
+  return analyzeWearableBoneNames(boneNames, [...weightedNames], skinnedMeshCount, weightTotalsByBone, fileNameHint);
+}
+
 export async function inspectRiggedWearable(file: File): Promise<RiggedWearableReport> {
   const extension = file.name.toLowerCase().split(".").pop();
   if (extension !== "glb" && extension !== "gltf" && extension !== "vrm") {
-    return analyzeWearableBoneNames([], [], 0);
+    return analyzeWearableBoneNames([], [], 0, {}, file.name);
   }
   const loader = new GLTFLoader();
   const buffer = await file.arrayBuffer();
@@ -152,31 +517,7 @@ export async function inspectRiggedWearable(file: File): Promise<RiggedWearableR
     loader.parse(buffer, "", (result) => resolve(result), reject);
   });
   try {
-    const boneNames: string[] = [];
-    const weightedNames = new Set<string>();
-    let skinnedMeshCount = 0;
-    gltf.scene.traverse((node) => {
-      const mesh = node as THREE.SkinnedMesh;
-      if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
-      skinnedMeshCount += 1;
-      for (const bone of mesh.skeleton.bones) {
-        if (!boneNames.includes(bone.name)) boneNames.push(bone.name);
-      }
-      const indices = mesh.geometry.getAttribute("skinIndex");
-      const weights = mesh.geometry.getAttribute("skinWeight");
-      if (!indices || !weights) return;
-      const used = new Set<number>();
-      for (let vertex = 0; vertex < weights.count; vertex += 1) {
-        for (let channel = 0; channel < 4; channel += 1) {
-          if (weights.getComponent(vertex, channel) > 0) used.add(indices.getComponent(vertex, channel));
-        }
-      }
-      for (const index of used) {
-        const name = mesh.skeleton.bones[index]?.name;
-        if (name) weightedNames.add(name);
-      }
-    });
-    return analyzeWearableBoneNames(boneNames, [...weightedNames], skinnedMeshCount);
+    return inspectWearableObject3D(gltf.scene, file.name);
   } finally {
     disposeScene(gltf.scene);
   }

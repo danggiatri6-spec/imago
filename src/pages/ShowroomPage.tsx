@@ -3,6 +3,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
+  attachWearableToSlAvatar,
+  inspectWearableObject3D,
+  type RiggedWearableReport,
+} from "../viewer/avatar/riggedWearableImport";
+import {
   type AuthSessionUser,
   fetchCurrentUser,
   loginAccount,
@@ -131,6 +136,41 @@ function buildMannequin(kind: "female" | "male"): THREE.Group {
   const shoulderW = kind === "female" ? 0.36 : 0.44;
   const waistW = kind === "female" ? 0.24 : 0.30;
   const hipW = kind === "female" ? 0.34 : 0.32;
+
+  // Named SL Bento bone hierarchy so uploaded rigged wearables bind directly
+  // and rigid accessories auto-attach to the matching SL body bone.
+  const makeBone = (name: string, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Bone => {
+    const bone = new THREE.Bone();
+    bone.name = name;
+    bone.position.set(x, y, z);
+    parent.add(bone);
+    return bone;
+  };
+  const mPelvis = makeBone("mPelvis", 0, 0.98, 0, group);
+  const mTorso = makeBone("mTorso", 0, 0.14, 0, mPelvis);
+  const mChest = makeBone("mChest", 0, 0.15, 0, mTorso);
+  const mNeck = makeBone("mNeck", 0, 0.22, 0, mChest);
+  makeBone("mHead", 0, 0.13, 0, mNeck);
+
+  const mCollarLeft = makeBone("mCollarLeft", shoulderW * 0.22, 0.17, 0, mChest);
+  const mShoulderLeft = makeBone("mShoulderLeft", shoulderW * 0.30, -0.02, 0, mCollarLeft);
+  const mElbowLeft = makeBone("mElbowLeft", shoulderW * 0.06, -0.26, 0, mShoulderLeft);
+  makeBone("mWristLeft", shoulderW * 0.04, -0.24, 0, mElbowLeft);
+
+  const mCollarRight = makeBone("mCollarRight", -shoulderW * 0.22, 0.17, 0, mChest);
+  const mShoulderRight = makeBone("mShoulderRight", -shoulderW * 0.30, -0.02, 0, mCollarRight);
+  const mElbowRight = makeBone("mElbowRight", -shoulderW * 0.06, -0.26, 0, mShoulderRight);
+  makeBone("mWristRight", -shoulderW * 0.04, -0.24, 0, mElbowRight);
+
+  const mHipLeft = makeBone("mHipLeft", hipW * 0.26, -0.06, 0, mPelvis);
+  const mKneeLeft = makeBone("mKneeLeft", 0, -0.44, 0, mHipLeft);
+  const mAnkleLeft = makeBone("mAnkleLeft", 0, -0.40, 0, mKneeLeft);
+  makeBone("mFootLeft", 0, -0.08, 0.06, mAnkleLeft);
+
+  const mHipRight = makeBone("mHipRight", -hipW * 0.26, -0.06, 0, mPelvis);
+  const mKneeRight = makeBone("mKneeRight", 0, -0.44, 0, mHipRight);
+  const mAnkleRight = makeBone("mAnkleRight", 0, -0.40, 0, mKneeRight);
+  makeBone("mFootRight", 0, -0.08, 0.06, mAnkleRight);
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 24), skinMat);
   head.position.y = 1.62;
@@ -336,6 +376,12 @@ export function ShowroomPage() {
   const [items, setItems] = useState<ShowroomItem[]>(() => loadSavedItems());
   const [activeShareUrl, setActiveShareUrl] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string>("");
+  const [rigBadge, setRigBadge] = useState<{
+    report: RiggedWearableReport;
+    mode: "rigged" | "attached";
+    reboundBoneCount: number;
+    totalBoneCount: number;
+  } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [panelOpen, setPanelOpen] = useState<boolean>(!isEmbedPreview);
 
@@ -416,8 +462,10 @@ export function ShowroomPage() {
     const showcaseGroup = new THREE.Group();
     scene.add(showcaseGroup);
 
-    if (category === "fashion" && mannequin !== "none") {
-      showcaseGroup.add(buildMannequin(mannequin));
+    const mannequinObj =
+      category === "fashion" && mannequin !== "none" ? buildMannequin(mannequin) : null;
+    if (mannequinObj) {
+      showcaseGroup.add(mannequinObj);
     }
 
     let cancelled = false;
@@ -429,6 +477,7 @@ export function ShowroomPage() {
 
     if (activeModelUrl) {
       setLoadState("loading");
+      setRigBadge(null);
       const loader = new GLTFLoader();
       loader.load(
         activeModelUrl,
@@ -441,11 +490,49 @@ export function ShowroomPage() {
           box.getSize(size);
           box.getCenter(center);
 
-          if (category === "fashion" && mannequin !== "none") {
-            fitFashionItemToMannequin(root, fashionSlot, title || localFileName);
+          if (category === "fashion" && mannequinObj) {
+            const report = inspectWearableObject3D(root, title || localFileName);
+            const autoSlot: FashionSlot =
+              fashionSlot === "avatar"
+                ? "avatar"
+                : report.bodySlot === "hair" || report.bodySlot === "head"
+                  ? "hair"
+                  : fashionSlot;
+            if (!report.isRigged && autoSlot !== "avatar") {
+              fitFashionItemToMannequin(root, autoSlot, title || localFileName);
+              showcaseGroup.add(root);
+              showcaseGroup.updateMatrixWorld(true);
+              const attached = attachWearableToSlAvatar(root, mannequinObj, report);
+              setRigBadge({
+                report,
+                mode: attached.mode,
+                reboundBoneCount: attached.reboundBoneCount,
+                totalBoneCount: attached.totalBoneCount,
+              });
+            } else if (report.isRigged && autoSlot !== "avatar") {
+              const attached = attachWearableToSlAvatar(root, mannequinObj, report);
+              // Keep model centered above floor if source bind space wasn't normalized
+              root.updateMatrixWorld(true);
+              setRigBadge({
+                report,
+                mode: attached.mode,
+                reboundBoneCount: attached.reboundBoneCount,
+                totalBoneCount: attached.totalBoneCount,
+              });
+            } else {
+              fitFashionItemToMannequin(root, autoSlot, title || localFileName);
+              showcaseGroup.add(root);
+              setRigBadge({
+                report,
+                mode: report.isRigged ? "rigged" : "attached",
+                reboundBoneCount: report.mappedWeightedBoneCount,
+                totalBoneCount: report.weightedBoneCount,
+              });
+            }
           } else {
             root.position.sub(center);
             root.position.y += size.y * 0.5;
+            showcaseGroup.add(root);
           }
           root.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
@@ -453,7 +540,6 @@ export function ShowroomPage() {
               obj.receiveShadow = true;
             }
           });
-          showcaseGroup.add(root);
           // Automatically zoom & frame the whole object (panorama fit)
           fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
           setLoadState("ready");
@@ -1024,6 +1110,28 @@ export function ShowroomPage() {
                     </button>
                   ))}
                 </div>
+                {rigBadge && (
+                  <div
+                    role="status"
+                    style={{
+                      padding: "6px 8px",
+                      borderRadius: 6,
+                      background: "rgba(56,189,248,0.10)",
+                      border: "1px solid rgba(56,189,248,0.28)",
+                      color: "#e2e8f0",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <div>
+                      自动挂载：<strong>{rigBadge.report.attachmentLabel}</strong>
+                    </div>
+                    <div style={{ color: "#93c5fd" }}>
+                      {rigBadge.mode === "rigged"
+                        ? `Rigged 蒙皮绑定（${rigBadge.report.rigProfile} · ${rigBadge.reboundBoneCount}/${rigBadge.totalBoneCount} 骨骼）`
+                        : "刚性附件已挂载到对应 SL 骨骼"}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
