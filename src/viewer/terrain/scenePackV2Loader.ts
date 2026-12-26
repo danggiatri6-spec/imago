@@ -150,6 +150,11 @@ function validateSceneManifest(value: unknown): ScenePackSceneV2 {
   if (!Number.isFinite(terrain.sizeMeters) || Number(terrain.sizeMeters) <= 0 ||
       (terrain.centerMeters !== undefined && (!isRecord(terrain.centerMeters) ||
         !finiteNumber(terrain.centerMeters.x) || !finiteNumber(terrain.centerMeters.z))) ||
+      (terrain.footprintMeters !== undefined && (!isRecord(terrain.footprintMeters) ||
+        !finiteNumber(terrain.footprintMeters.minX) || !finiteNumber(terrain.footprintMeters.maxX) ||
+        !finiteNumber(terrain.footprintMeters.minZ) || !finiteNumber(terrain.footprintMeters.maxZ) ||
+        Number(terrain.footprintMeters.maxX) <= Number(terrain.footprintMeters.minX) ||
+        Number(terrain.footprintMeters.maxZ) <= Number(terrain.footprintMeters.minZ))) ||
       !Array.isArray(range) || range.length !== 2 ||
       !range.every((v) => typeof v === "number" && Number.isFinite(v)) ||
       Number(range[1]) <= Number(range[0]) ||
