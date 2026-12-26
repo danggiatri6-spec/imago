@@ -514,6 +514,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     totalBoneCount: number;
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [offsetY, setOffsetY] = useState<number>(0);
+  const [offsetZ, setOffsetZ] = useState<number>(0);
+  const [wearableScale, setWearableScale] = useState<number>(1);
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
   const [panelOpen, setPanelOpen] = useState<boolean>(!isEmbedPreview);
   const [billingPolicy, setBillingPolicy] = useState<{ freeDays: number; weeklyFeeL: number; graceDays: number }>({
@@ -536,8 +539,28 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const frameFnRef = useRef<(() => void) | null>(null);
+  const wearableRootRef = useRef<THREE.Object3D | null>(null);
+  const wearableBaseTransformRef = useRef<{ pos: THREE.Vector3; scale: THREE.Vector3 } | null>(null);
   const activeModelUrl = localObjectUrl || (isSafeHttpUrl(modelUrlInput) ? modelUrlInput : "");
   const meta = CATEGORY_META[category];
+
+  useEffect(() => {
+    setOffsetY(0);
+    setOffsetZ(0);
+    setWearableScale(1);
+  }, [activeModelUrl, mannequin]);
+
+  useEffect(() => {
+    const root = wearableRootRef.current;
+    const base = wearableBaseTransformRef.current;
+    if (!root || !base) return;
+    root.position.set(base.pos.x, base.pos.y + offsetY, base.pos.z + offsetZ);
+    root.scale.set(
+      base.scale.x * wearableScale,
+      base.scale.y * wearableScale,
+      base.scale.z * wearableScale,
+    );
+  }, [offsetY, offsetZ, wearableScale]);
 
   useEffect(() => {
     return () => {
@@ -701,6 +724,11 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               obj.receiveShadow = true;
             }
           });
+          wearableRootRef.current = root;
+          wearableBaseTransformRef.current = {
+            pos: root.position.clone(),
+            scale: root.scale.clone(),
+          };
           // Automatically zoom & frame the whole object (panorama fit)
           fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
           setLoadState("ready");
@@ -745,6 +773,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     return () => {
       cancelled = true;
       frameFnRef.current = null;
+      wearableRootRef.current = null;
+      wearableBaseTransformRef.current = null;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
       controls.dispose();
@@ -1349,6 +1379,56 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                     </button>
                   ))}
                 </div>
+                {activeModelUrl && (
+                  <div
+                    style={{
+                      display: "grid",
+                      gap: 5,
+                      padding: "6px 8px",
+                      borderRadius: 6,
+                      background: "rgba(15,23,42,0.65)",
+                      border: "1px solid rgba(255,255,255,0.12)",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ color: "#cbd5e1" }}>位置微调</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOffsetY(0);
+                          setOffsetZ(0);
+                          setWearableScale(1);
+                        }}
+                        style={{
+                          padding: "2px 6px",
+                          borderRadius: 4,
+                          border: "1px solid rgba(255,255,255,0.16)",
+                          background: "#1e293b",
+                          color: "#e2e8f0",
+                          fontSize: 10,
+                          cursor: "pointer",
+                        }}
+                      >
+                        重置
+                      </button>
+                    </div>
+                    <label style={{ display: "grid", gridTemplateColumns: "48px 1fr 38px", alignItems: "center", gap: 6, fontSize: 10 }}>
+                      <span>高度 Y</span>
+                      <input type="range" min={-1.2} max={1.2} step={0.02} value={offsetY} onChange={(e) => setOffsetY(Number(e.target.value))} />
+                      <span style={{ textAlign: "right", color: "#94a3b8" }}>{offsetY.toFixed(2)}</span>
+                    </label>
+                    <label style={{ display: "grid", gridTemplateColumns: "48px 1fr 38px", alignItems: "center", gap: 6, fontSize: 10 }}>
+                      <span>前后 Z</span>
+                      <input type="range" min={-0.5} max={0.5} step={0.02} value={offsetZ} onChange={(e) => setOffsetZ(Number(e.target.value))} />
+                      <span style={{ textAlign: "right", color: "#94a3b8" }}>{offsetZ.toFixed(2)}</span>
+                    </label>
+                    <label style={{ display: "grid", gridTemplateColumns: "48px 1fr 38px", alignItems: "center", gap: 6, fontSize: 10 }}>
+                      <span>缩放</span>
+                      <input type="range" min={0.5} max={1.5} step={0.02} value={wearableScale} onChange={(e) => setWearableScale(Number(e.target.value))} />
+                      <span style={{ textAlign: "right", color: "#94a3b8" }}>{wearableScale.toFixed(2)}</span>
+                    </label>
+                  </div>
+                )}
                 {rigBadge && (
                   <div
                     role="status"

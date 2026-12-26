@@ -391,11 +391,121 @@ export function analyzeWearableBoneNames(
   };
 }
 
+const SL_COLLISION_VOLUME_TO_MBONE: Record<string, SlAttachmentPoint> = {
+  PELVIS: "mPelvis",
+  BELLY: "mTorso",
+  LOWER_BACK: "mTorso",
+  CHEST: "mChest",
+  UPPER_BACK: "mChest",
+  NECK: "mNeck",
+  HEAD: "mHead",
+  L_CLAVICLE: "mCollarLeft",
+  R_CLAVICLE: "mCollarRight",
+  L_UPPER_ARM: "mShoulderLeft",
+  R_UPPER_ARM: "mShoulderRight",
+  L_LOWER_ARM: "mElbowLeft",
+  R_LOWER_ARM: "mElbowRight",
+  L_HAND: "mWristLeft",
+  R_HAND: "mWristRight",
+  L_UPPER_LEG: "mHipLeft",
+  R_UPPER_LEG: "mHipRight",
+  L_LOWER_LEG: "mKneeLeft",
+  R_LOWER_LEG: "mKneeRight",
+  L_FOOT: "mFootLeft",
+  R_FOOT: "mFootRight",
+};
+
+function buildMannequinBoneMap(targetRoot: THREE.Object3D): Map<string, THREE.Object3D> {
+  const map = indexSlBentoBones(targetRoot);
+  targetRoot.traverse((node) => {
+    const mapped = SL_COLLISION_VOLUME_TO_MBONE[node.name];
+    if (mapped && !map.has(mapped)) {
+      map.set(mapped, node);
+    }
+  });
+  return map;
+}
+
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+function computeRigAlignmentMatrix(
+  origBones: THREE.Bone[],
+  origInverses: THREE.Matrix4[],
+  targetBoneMap: Map<string, THREE.Object3D>,
+  targetInverseByBone: Map<THREE.Object3D, THREE.Matrix4>,
+): THREE.Matrix4 {
+  const pairRest = new Map<string, { pg: THREE.Vector3; pt: THREE.Vector3 }>();
+  let firstPair: { pg: THREE.Vector3; pt: THREE.Vector3 } | null = null;
+
+  for (let i = 0; i < origBones.length; i++) {
+    const slName = resolveSlBoneNameForWearableBone(origBones[i].name);
+    if (!slName) continue;
+    const targetObj = targetBoneMap.get(slName);
+    if (!targetObj) continue;
+    const targetInv = targetInverseByBone.get(targetObj);
+    if (!targetInv) continue;
+
+    const origRest = origInverses[i].clone().invert();
+    const targetRest = targetInv.clone().invert();
+    const pg = new THREE.Vector3().setFromMatrixPosition(origRest);
+    const pt = new THREE.Vector3().setFromMatrixPosition(targetRest);
+    if (!pairRest.has(slName)) {
+      pairRest.set(slName, { pg, pt });
+    }
+    if (!firstPair) {
+      firstPair = { pg, pt };
+    }
+  }
+
+  if (!firstPair) return new THREE.Matrix4().identity();
+
+  const lrCandidates: Array<[string, string]> = [
+    ["mShoulderLeft", "mShoulderRight"],
+    ["mCollarLeft", "mCollarRight"],
+    ["mHipLeft", "mHipRight"],
+  ];
+  let rotY = 0;
+  for (const [leftName, rightName] of lrCandidates) {
+    const left = pairRest.get(leftName);
+    const right = pairRest.get(rightName);
+    if (!left || !right) continue;
+    const vg = left.pg.clone().sub(right.pg);
+    vg.y = 0;
+    const vt = left.pt.clone().sub(right.pt);
+    vt.y = 0;
+    if (vg.lengthSq() < 1e-6 || vt.lengthSq() < 1e-6) continue;
+    // Rotate vg around Y by rawYaw so it aligns with vt:
+    // For R_y(θ): angle = atan2(vt.x, vt.z) - atan2(vg.x, vg.z)
+    let rawYaw = Math.atan2(vt.x, vt.z) - Math.atan2(vg.x, vg.z);
+    while (rawYaw > Math.PI) rawYaw -= 2 * Math.PI;
+    while (rawYaw < -Math.PI) rawYaw += 2 * Math.PI;
+    if (vg.clone().applyAxisAngle(Y_AXIS, rawYaw).dot(vt) < 0) {
+      rawYaw = -rawYaw;
+    }
+    const snapped = Math.round(rawYaw / (Math.PI / 2)) * (Math.PI / 2);
+    rotY = Math.abs(rawYaw - snapped) <= 0.35 ? snapped : 0;
+    break;
+  }
+
+  const anchor =
+    pairRest.get("mPelvis") ??
+    pairRest.get("mTorso") ??
+    pairRest.get("mChest") ??
+    firstPair;
+  const pgRot = anchor.pg.clone().applyAxisAngle(Y_AXIS, rotY);
+  const delta = anchor.pt.clone().sub(pgRot);
+
+  return new THREE.Matrix4()
+    .makeTranslation(delta.x, delta.y, delta.z)
+    .multiply(new THREE.Matrix4().makeRotationY(rotY));
+}
+
 /**
  * Automatically attaches an uploaded wearable (rigged clothing or rigid accessory)
  * to an SL Bento avatar root:
  * - If rigged (SkinnedMesh present): rebinds each SkinnedMesh's skeleton to matching
- *   canonical SL Bento bones on `targetRoot`, preserving original weights & bone inverses.
+ *   canonical SL Bento / Collision Volume bones on `targetRoot`, aligning garment rest
+ *   pose to the target mannequin's bind pose so clothing follows posed limbs cleanly.
  * - If non-rigged: parents `wearableRoot` directly under the inferred SL attachment bone.
  */
 export function attachWearableToSlAvatar(
@@ -403,7 +513,20 @@ export function attachWearableToSlAvatar(
   targetRoot: THREE.Object3D,
   report?: Pick<RiggedWearableReport, "attachmentPoint" | "isRigged">,
 ): AttachWearableResult {
-  const slBoneMap = indexSlBentoBones(targetRoot);
+  const slBoneMap = buildMannequinBoneMap(targetRoot);
+  const targetInverseByBone = new Map<THREE.Object3D, THREE.Matrix4>();
+  targetRoot.traverse((node) => {
+    const tm = node as THREE.SkinnedMesh;
+    if (!tm.isSkinnedMesh || !tm.skeleton) return;
+    for (let j = 0; j < tm.skeleton.bones.length; j++) {
+      const b = tm.skeleton.bones[j];
+      const inv = tm.skeleton.boneInverses[j];
+      if (b && inv && !targetInverseByBone.has(b)) {
+        targetInverseByBone.set(b, inv.clone());
+      }
+    }
+  });
+
   const skinnedMeshes: THREE.SkinnedMesh[] = [];
   wearableRoot.traverse((node) => {
     const mesh = node as THREE.SkinnedMesh;
@@ -417,29 +540,47 @@ export function attachWearableToSlAvatar(
     let reboundBoneCount = 0;
     let totalBoneCount = 0;
     const unmapped = new Set<string>();
+    const hasTargetInverses = targetInverseByBone.size > 0;
 
     for (const mesh of skinnedMeshes) {
       const origBones = mesh.skeleton.bones;
       const origInverses = mesh.skeleton.boneInverses.map((m) => m.clone());
+      const alignMatrix = hasTargetInverses
+        ? computeRigAlignmentMatrix(origBones, origInverses, slBoneMap, targetInverseByBone)
+        : null;
       const mappedBones: THREE.Bone[] = [];
+      const newInverses: THREE.Matrix4[] = [];
 
-      for (const bone of origBones) {
+      for (let i = 0; i < origBones.length; i++) {
+        const bone = origBones[i];
         totalBoneCount += 1;
         const slName = resolveSlBoneNameForWearableBone(bone.name);
         const targetObj = slName ? slBoneMap.get(slName) : undefined;
         if (targetObj && (targetObj as THREE.Bone).isBone) {
           mappedBones.push(targetObj as THREE.Bone);
+          const targetInv = hasTargetInverses ? targetInverseByBone.get(targetObj) : undefined;
+          if (targetInv && alignMatrix) {
+            newInverses.push(targetInv.clone().multiply(alignMatrix));
+          } else {
+            newInverses.push(origInverses[i]);
+          }
           reboundBoneCount += 1;
         } else {
           mappedBones.push(bone);
+          newInverses.push(origInverses[i]);
           unmapped.add(bone.name);
         }
       }
 
-      const newSkeleton = new THREE.Skeleton(mappedBones, origInverses);
+      const newSkeleton = new THREE.Skeleton(mappedBones, newInverses);
       mesh.bind(newSkeleton, mesh.bindMatrix.clone());
     }
 
+    if (hasTargetInverses) {
+      wearableRoot.position.set(0, 0, 0);
+      wearableRoot.rotation.set(0, 0, 0);
+      wearableRoot.scale.set(1, 1, 1);
+    }
     targetRoot.add(wearableRoot);
     return {
       mode: "rigged",
