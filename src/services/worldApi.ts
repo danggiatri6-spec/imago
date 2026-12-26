@@ -24,7 +24,7 @@ async function requestJson<T>(path: string, options: WorldApiRequestOptions & { 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   try {
-    const response = await fetchImpl(`${origin}/api/auth`.replace("/api/auth", "/api/v1") + path, { method: options.method ?? "GET", headers, body: options.body === undefined ? undefined : JSON.stringify(options.body), signal: controller.signal, credentials: "include" });
+    const response = await fetchImpl(`${origin}/api/v1${path}`, { method: options.method ?? "GET", headers, body: options.body === undefined ? undefined : JSON.stringify(options.body), signal: controller.signal, credentials: "include" });
     if (!response.ok) {
       let payload: ApiErrorPayload | null = null; try { payload = await response.json() as ApiErrorPayload; } catch { payload = null; }
       const fallback = response.status === 401 || response.status === 403 ? "You do not have permission to view this world." : response.status === 404 ? "The requested world was not found." : response.status === 429 ? "Too many requests. Please wait a moment and try again." : "The WORLD API returned an unexpected error.";
