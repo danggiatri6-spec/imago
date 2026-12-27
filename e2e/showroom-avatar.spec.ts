@@ -29,6 +29,16 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     await expect(page.getByText(/运行时 19\/19/)).toBeVisible();
     await expect(page.getByText(/层级异常 0/)).toBeVisible();
 
+    const gestureSelect = page.locator("select").filter({
+      has: page.locator('option[value="walk"]'),
+    }).first();
+    await gestureSelect.selectOption("walk");
+    await expect(gestureSelect).toHaveValue("walk");
+    const femaleWalkFrameA = await page.locator("canvas").screenshot();
+    await page.waitForTimeout(350);
+    const femaleWalkFrameB = await page.locator("canvas").screenshot();
+    expect(femaleWalkFrameB.equals(femaleWalkFrameA)).toBe(false);
+
     await page.getByRole("button", { name: "男性 · 178 cm" }).click();
     await expect(page.getByText(/SL Roth \+ AK Mesh Head 已就绪/)).toBeVisible({ timeout: 35_000 });
     expect(avatarResponses).toContainEqual(expect.objectContaining({
@@ -39,16 +49,11 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     await expect(page.getByText(/运行时 19\/19/)).toBeVisible();
     await expect(page.getByText(/层级异常 0/)).toBeVisible();
 
-    const gestureSelect = page.locator("select").filter({
-      has: page.locator('option[value="walk"]'),
-    }).first();
-    await gestureSelect.selectOption("walk");
     await expect(gestureSelect).toHaveValue("walk");
+    const maleWalkFrameA = await page.locator("canvas").screenshot();
     await page.waitForTimeout(350);
-    const firstWalkFrame = await page.locator("canvas").screenshot();
-    await page.waitForTimeout(350);
-    const secondWalkFrame = await page.locator("canvas").screenshot();
-    expect(secondWalkFrame.equals(firstWalkFrame)).toBe(false);
+    const maleWalkFrameB = await page.locator("canvas").screenshot();
+    expect(maleWalkFrameB.equals(maleWalkFrameA)).toBe(false);
 
     expect(pageErrors).toEqual([]);
     expect(webglErrors).toEqual([]);
