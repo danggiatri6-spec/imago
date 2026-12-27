@@ -463,7 +463,7 @@ async function convertGltfFileToGlb(gltfFile: File): Promise<File> {
     exporter.parse(gltf.scene, (result) => { if (result instanceof ArrayBuffer) resolve(result); else reject(new Error("GLTFExporter did not return binary GLB data.")); },
       (err) => reject(err instanceof Error ? err : new Error(String(err))), { binary: true });
   });
-  return new File([glbBuffer], gltfFile.name.replace(/\\.gltf$/i, ".glb"), { type: "model/gltf-binary" });
+  return new File([glbBuffer], gltfFile.name.replace(/\.gltf$/i, ".glb"), { type: "model/gltf-binary" });
 }
 async function convertDaeFileToGlb(daeFile: File): Promise<File> {
   const xmlText = await daeFile.text();
@@ -729,7 +729,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   useEffect(() => {
     if (!creatorMode || !creatorAccount?.avatarName || sceneCloudLoaded || sceneObjects.length > 0) return;
     let cancelled = false;
-    const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\\/+$/, "");
+    const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
     void fetch(apiBase + "/api/showroom/scene", { credentials: "include" })
       .then(async (response) => { if (!response.ok) throw new Error("HTTP " + response.status); return response.json() as Promise<{ objects?: ShowroomSceneObject[] }>; })
       .then((data) => { if (cancelled) return; const restored = Array.isArray(data.objects) ? data.objects.map((item) => ({ ...item, blobKey: item.blobKey || item.id })) : []; if (restored.length) setSceneObjects(restored); setSceneCloudLoaded(true); })
@@ -1229,7 +1229,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         }
         uploadedObjects.push({ ...item, modelUrl });
       }
-      const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\\/+$/, "");
+      const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
       const response = await fetch(apiBase + "/api/showroom/scene", { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objects: uploadedObjects }) });
       if (!response.ok) throw new Error("云端保存失败 (" + response.status + ") " + await response.text().catch(() => ""));
       setSceneObjects(uploadedObjects); setSceneCloudLoaded(true);
