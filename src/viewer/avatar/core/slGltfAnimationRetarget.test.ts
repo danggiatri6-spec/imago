@@ -70,7 +70,10 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     const finger = new THREE.Bone();
     finger.name = "mHandThumb1Left";
     root.add(pelvis, torso, finger);
-    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0, 1, 2, 0], 4));
+    geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([1, 0, 0, 0], 4));
+    const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
     mesh.add(pelvis);
     mesh.add(torso);
     mesh.add(finger);
@@ -80,6 +83,8 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(report.hasSkinnedMesh).toBe(true);
     expect(report.skinnedMeshCount).toBe(1);
     expect(report.skeletonBoneCount).toBe(3);
+    expect(report.weightedBoneCount).toBe(1);
+    expect(report.weightedBoneNames).toEqual(["mPelvis"]);
     expect(report.bentoExtendedBoneCount).toBe(1);
     expect(report.missingCoreJointIds.length).toBeGreaterThan(0);
     expect(report.hierarchyIssues.length).toBeGreaterThan(0);
