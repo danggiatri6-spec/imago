@@ -20,6 +20,8 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     await page.goto("/showroom?preview=base-body", { waitUntil: "domcontentloaded" });
     await expect(page.locator("canvas")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/SL Ruth \+ AK Mesh Head 已就绪/)).toBeVisible({ timeout: 35_000 });
+    await expect(page.getByLabel("整体亮度")).toBeVisible();
+    await expect(page.getByLabel("日光方向")).toBeVisible();
     expect(avatarResponses).toContainEqual(expect.objectContaining({
       url: expect.stringContaining("/models/avatars/female-ak-final-sl.glb"),
       status: 200,
