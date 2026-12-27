@@ -77,8 +77,13 @@ describe("canonical SL Bento skeleton", () => {
       source.set(name, bone);
     });
     root.updateMatrixWorld(true);
-    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0, 1, 2, 3], 4));
+    geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([0.4, 0.3, 0.2, 0.1], 4));
+    const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
     mesh.bind(new THREE.Skeleton([...source.values()]));
+    const originalSkinIndices = Array.from(geometry.getAttribute("skinIndex").array as ArrayLike<number>);
+    const originalSkinWeights = Array.from(geometry.getAttribute("skinWeight").array as ArrayLike<number>);
     root.add(mesh);
     root.updateMatrixWorld(true);
     const before = new Map([...source].map(([name, bone]) => [name, bone.matrixWorld.clone()]));
@@ -87,6 +92,8 @@ describe("canonical SL Bento skeleton", () => {
     expect(result.bones.size).toBe(133);
     expect(result.synthesizedBoneCount).toBe(114);
     expect(mesh.skeleton.bones).toHaveLength(133);
+    expect(Array.from(geometry.getAttribute("skinIndex").array as ArrayLike<number>)).toEqual(originalSkinIndices);
+    expect(Array.from(geometry.getAttribute("skinWeight").array as ArrayLike<number>)).toEqual(originalSkinWeights);
     for (const [name, bone] of source) {
       bone.matrixWorld.elements.forEach((value, index) => expect(value).toBeCloseTo(before.get(name)!.elements[index], 6));
     }
