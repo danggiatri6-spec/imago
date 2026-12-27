@@ -18,6 +18,36 @@ import { importSlWearableBatch, bindImportedSlWearableBatch, validateSlWearableB
 export type ShowroomCategory = "fashion" | "nature" | "home";
 export type FashionSlot = "outfit" | "hair" | "avatar";
 
+export interface ShowroomSceneObject {
+  id: string; title: string; fileName: string; blobKey: string;
+  position: [number, number, number]; rotation: [number, number, number];
+  scale: [number, number, number]; visible: boolean;
+}
+const STORAGE_SCENE_OBJECTS_KEY = "inrealm.showroom.sceneObjects";
+export function loadSavedSceneObjects(): ShowroomSceneObject[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_SCENE_OBJECTS_KEY);
+    const parsed = raw ? JSON.parse(raw) as unknown : [];
+    return Array.isArray(parsed) ? parsed.filter((item): item is ShowroomSceneObject =>
+      Boolean(item && typeof item.id === "string" && typeof item.blobKey === "string" &&
+      Array.isArray(item.position) && item.position.length === 3 &&
+      Array.isArray(item.rotation) && item.rotation.length === 3 &&
+      Array.isArray(item.scale) && item.scale.length === 3)) : [];
+  } catch { return []; }
+}
+export function saveSceneObjects(objects: ShowroomSceneObject[]): void {
+  try { localStorage.setItem(STORAGE_SCENE_OBJECTS_KEY, JSON.stringify(objects.slice(0, 40))); } catch { /* storage quota */ }
+}
+function disposeSceneObject(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach((material) => material.dispose());
+    }
+  });
+}
+
+
 export interface ShowroomItem {
   id: string;
   title: string;
@@ -583,6 +613,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [localFileName, setLocalFileName] = useState<string>("");
   const [batchWearableFiles, setBatchWearableFiles] = useState<File[]>([]);
   const [batchWearableStatus, setBatchWearableStatus] = useState<string>("");
+  const [sceneObjects, setSceneObjects] = useState<ShowroomSceneObject[]>(() => loadSavedSceneObjects());
+  const [selectedSceneObjectId, setSelectedSceneObjectId] = useState<string>("");
+  const [sceneReadyToken, setSceneReadyToken] = useState(0);
   const [items, setItems] = useState<ShowroomItem[]>(() => loadSavedItems());
   const [activeShareUrl, setActiveShareUrl] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string>("");
@@ -672,9 +705,50 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const keyLightRef = useRef<THREE.DirectionalLight | null>(null);
   const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
   const floorMeshRef = useRef<THREE.Mesh | null>(null);
+  const showcaseGroupRef = useRef<THREE.Group | null>(null);
+  const sceneObjectsGroupRef = useRef<THREE.Group | null>(null);
   const skipNextOffsetResetRef = useRef<boolean>(true);
   const activeModelUrl = localObjectUrl || (isSafeHttpUrl(modelUrlInput) ? modelUrlInput : "");
   const meta = CATEGORY_META[category];
+  const selectedSceneObject = sceneObjects.find((object) => object.id === selectedSceneObjectId) || null;
+
+  useEffect(() => {
+    saveSceneObjects(sceneObjects);
+    if (selectedSceneObjectId && !sceneObjects.some((object) => object.id === selectedSceneObjectId)) setSelectedSceneObjectId("");
+  }, [sceneObjects, selectedSceneObjectId]);
+
+  useEffect(() => {
+    const hostGroup = showcaseGroupRef.current;
+    if (!hostGroup || sceneReadyToken === 0) return;
+    let cancelled = false;
+    const previous = sceneObjectsGroupRef.current;
+    if (previous) { disposeSceneObject(previous); hostGroup.remove(previous); }
+    const group = new THREE.Group();
+    group.name = "creator-environment-objects";
+    sceneObjectsGroupRef.current = group;
+    hostGroup.add(group);
+    const urls: string[] = [];
+    const loader = new GLTFLoader();
+    void Promise.all(sceneObjects.map(async (item) => {
+      const blob = await loadLocalModelBlob(item.blobKey);
+      if (!blob) throw new Error(`找不到本机模型缓存：${item.fileName}`);
+      const url = URL.createObjectURL(blob); urls.push(url);
+      return new Promise<{ item: ShowroomSceneObject; root: THREE.Group }>((resolve, reject) => {
+        loader.load(url, (gltf) => resolve({ item, root: gltf.scene }), undefined, reject);
+      });
+    })).then((loaded) => {
+      if (cancelled) { loaded.forEach(({ root }) => disposeSceneObject(root)); return; }
+      for (const { item, root } of loaded) {
+        root.name = item.title;
+        root.position.set(...item.position); root.rotation.set(...item.rotation); root.scale.set(...item.scale);
+        root.visible = item.visible;
+        root.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; } });
+        group.add(root);
+      }
+      hostGroup.updateMatrixWorld(true);
+    }).catch((error) => { if (!cancelled) setStatusMsg(error instanceof Error ? `环境构件加载失败：${error.message}` : "环境构件加载失败。"); });
+    return () => { cancelled = true; urls.forEach((url) => URL.revokeObjectURL(url)); disposeSceneObject(group); };
+  }, [sceneObjects, sceneReadyToken]);
 
   useEffect(() => {
     if (skipNextOffsetResetRef.current) {
@@ -780,6 +854,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
     const showcaseGroup = new THREE.Group();
     scene.add(showcaseGroup);
+    showcaseGroupRef.current = showcaseGroup;
+    setSceneReadyToken((value) => value + 1);
     const baseBodyModels: THREE.Group[] = [];
     const baseBodyAnimationBindings: SlBvhRigBinding[] = [];
 
@@ -1060,6 +1136,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       baseBodyReadyRef.current = false;
       baseBodyGestureStartRef.current = null;
       frameFnRef.current = null;
+      showcaseGroupRef.current = null;
+      sceneObjectsGroupRef.current = null;
       wearableRootRef.current = null;
       wearableBaseTransformRef.current = null;
       hemiLightRef.current = null;
@@ -1076,6 +1154,46 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodyGender, batchWearableFiles]);
 
   const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
+
+  const handleEnvironmentFiles = async (files: File[]) => {
+    if (!files.length) return;
+    if (sceneObjects.length + files.length > 40) { setStatusMsg("一个 Showroom 场景最多保存 40 件环境构件，请先删除部分物件。"); return; }
+    if (files.some((file) => !/\.(glb|gltf|dae)$/i.test(file.name))) { setStatusMsg("环境构件只接受 .glb、.gltf 或 .dae 文件。"); return; }
+    if (files.some((file) => file.size > 100 * 1024 * 1024)) { setStatusMsg("单个环境构件不能超过 100 MB。"); return; }
+    setStatusMsg(`正在导入 ${files.length} 件环境构件…`);
+    const added: ShowroomSceneObject[] = [];
+    try {
+      for (const [index, sourceFile] of files.entries()) {
+        const file = /\.dae$/i.test(sourceFile.name) ? await convertDaeFileToGlb(sourceFile) : sourceFile;
+        const id = `scene_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        await saveLocalModelBlob(id, file);
+        added.push({ id, title: sourceFile.name.replace(/\.(glb|gltf|dae)$/i, ""), fileName: sourceFile.name, blobKey: id,
+          position: [((sceneObjects.length + index) % 5 - 2) * 1.25, 0, Math.floor((sceneObjects.length + index) / 5) * 1.25],
+          rotation: [0, 0, 0], scale: [1, 1, 1], visible: true });
+      }
+      setSceneObjects((current) => [...current, ...added]);
+      if (added.length) setSelectedSceneObjectId(added[added.length - 1].id);
+      setStatusMsg(`已添加 ${added.length} 件环境构件。可逐件调整位置、旋转和缩放。`);
+    } catch (error) {
+      await Promise.all(added.map((item) => deleteLocalModelBlob(item.blobKey).catch(() => {})));
+      setStatusMsg(error instanceof Error ? `导入失败：${error.message}` : "环境构件导入失败。");
+    }
+  };
+  const updateSceneObject = (id: string, patch: Partial<ShowroomSceneObject>) => {
+    setSceneObjects((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+  };
+  const duplicateSceneObject = async (item: ShowroomSceneObject) => {
+    const blob = await loadLocalModelBlob(item.blobKey);
+    if (!blob) { setStatusMsg(`复制失败：找不到 ${item.fileName} 的缓存。`); return; }
+    const id = `scene_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const copy = { ...item, id, title: `${item.title} 副本`, blobKey: id,
+      position: [item.position[0] + 1, item.position[1], item.position[2] + 1] as [number, number, number] };
+    await saveLocalModelBlob(id, blob); setSceneObjects((current) => [...current, copy]); setSelectedSceneObjectId(id);
+  };
+  const deleteSceneObject = (item: ShowroomSceneObject) => {
+    setSceneObjects((current) => current.filter((entry) => entry.id !== item.id));
+    void deleteLocalModelBlob(item.blobKey).catch(() => {}); setStatusMsg(`已删除环境构件：${item.title}`);
+  };
 
   const handleLocalFile = async (file: File | undefined) => {
     if (!file) return;
@@ -1613,6 +1731,35 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               >
                 前往 Creator 登录 / 上传 →
               </a>
+            </section>
+          )}
+
+          {creatorMode && (
+            <section style={{ display: "grid", gap: 9, padding: 12, borderRadius: 12, background: "rgba(56,189,248,0.07)", border: "1px solid rgba(56,189,248,0.2)" }}>
+              <strong style={{ fontSize: 12 }}>环境构件编辑器</strong>
+              <span style={{ fontSize: 11, color: "#94a3b8", lineHeight: 1.5 }}>家具、灯具、植物、建筑和装饰可反复导入同一场景，不会覆盖已有物件。支持 GLB / GLTF / DAE；GLTF 请确保贴图已内嵌。</span>
+              <label style={{ display: "grid", gap: 5, padding: 9, border: "1px dashed rgba(148,163,184,0.45)", borderRadius: 8, fontSize: 11, cursor: "pointer" }}>
+                <span>＋ 多次导入环境构件（最多 40 件，每件 100 MB）</span>
+                <input type="file" multiple accept=".glb,.gltf,.dae" onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; void handleEnvironmentFiles(files); }} />
+              </label>
+              {sceneObjects.length > 0 && <div style={{ display: "grid", gap: 7 }}>
+                <strong style={{ fontSize: 11 }}>场景对象（{sceneObjects.length}）</strong>
+                <div style={{ display: "grid", gap: 5, maxHeight: 190, overflowY: "auto" }}>
+                  {sceneObjects.map((item) => <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 5, padding: 6, borderRadius: 6, background: selectedSceneObjectId === item.id ? "rgba(56,189,248,0.16)" : "rgba(15,23,42,0.7)" }}>
+                    <button type="button" onClick={() => setSelectedSceneObjectId(item.id)} style={{ flex: 1, minWidth: 0, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", border: 0, background: "transparent", color: "#e2e8f0", fontSize: 11, cursor: "pointer" }}>{item.title}</button>
+                    <button type="button" onClick={() => updateSceneObject(item.id, { visible: !item.visible })} style={{ border: 0, background: "transparent", color: "#94a3b8", cursor: "pointer" }}>{item.visible ? "隐藏" : "显示"}</button>
+                    <button type="button" onClick={() => void duplicateSceneObject(item)} style={{ border: 0, background: "transparent", color: "#94a3b8", cursor: "pointer" }}>复制</button>
+                    <button type="button" onClick={() => deleteSceneObject(item)} style={{ border: 0, background: "transparent", color: "#fca5a5", cursor: "pointer" }}>×</button>
+                  </div>)}
+                </div>
+                {selectedSceneObject && <div style={{ display: "grid", gap: 7, padding: 8, borderRadius: 8, background: "rgba(15,23,42,0.72)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong style={{ fontSize: 11 }}>变换：{selectedSceneObject.title}</strong><button type="button" onClick={() => updateSceneObject(selectedSceneObject.id, { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] })} style={{ border: 0, background: "transparent", color: "#7dd3fc", fontSize: 10, cursor: "pointer" }}>重置</button></div>
+                  {(["位置 X", "位置 Y", "位置 Z"] as const).map((label, axis) => <label key={label} style={{ display: "grid", gridTemplateColumns: "48px 1fr 42px", alignItems: "center", gap: 5, fontSize: 10 }}><span>{label}</span><input type="range" min={-20} max={20} step={0.05} value={selectedSceneObject.position[axis]} onChange={(event) => { const next = [...selectedSceneObject.position] as [number, number, number]; next[axis] = Number(event.target.value); updateSceneObject(selectedSceneObject.id, { position: next }); }} /><span style={{ textAlign: "right", color: "#94a3b8" }}>{selectedSceneObject.position[axis].toFixed(2)}</span></label>)}
+                  {(["旋转 X", "旋转 Y", "旋转 Z"] as const).map((label, axis) => <label key={label} style={{ display: "grid", gridTemplateColumns: "48px 1fr 42px", alignItems: "center", gap: 5, fontSize: 10 }}><span>{label}</span><input type="range" min={-180} max={180} step={1} value={THREE.MathUtils.radToDeg(selectedSceneObject.rotation[axis])} onChange={(event) => { const next = [...selectedSceneObject.rotation] as [number, number, number]; next[axis] = THREE.MathUtils.degToRad(Number(event.target.value)); updateSceneObject(selectedSceneObject.id, { rotation: next }); }} /><span style={{ textAlign: "right", color: "#94a3b8" }}>{Math.round(THREE.MathUtils.radToDeg(selectedSceneObject.rotation[axis]))}°</span></label>)}
+                  <label style={{ display: "grid", gridTemplateColumns: "48px 1fr 42px", alignItems: "center", gap: 5, fontSize: 10 }}><span>整体缩放</span><input type="range" min={0.05} max={5} step={0.05} value={selectedSceneObject.scale[0]} onChange={(event) => { const value = Number(event.target.value); updateSceneObject(selectedSceneObject.id, { scale: [value, value, value] }); }} /><span style={{ textAlign: "right", color: "#94a3b8" }}>{selectedSceneObject.scale[0].toFixed(2)}x</span></label>
+                  <span style={{ fontSize: 10, color: "#64748b" }}>变换与对象清单自动保存在本机浏览器。</span>
+                </div>}
+              </div>}
             </section>
           )}
 
