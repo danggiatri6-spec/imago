@@ -19,6 +19,9 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
 
     await page.goto("/showroom?preview=base-body", { waitUntil: "domcontentloaded" });
     await expect(page.locator("canvas")).toBeVisible({ timeout: 20_000 });
+    const wearableUpload = page.getByLabel("上传 Rigged 衣服鞋子或头发");
+    await expect(wearableUpload).toBeVisible();
+    await expect(wearableUpload).toHaveAttribute("accept", ".glb,.gltf,.dae");
     await expect(page.getByText(/SL Ruth \+ AK Mesh Head 已就绪/)).toBeVisible({ timeout: 35_000 });
     const brightnessControl = page.getByLabel("整体亮度");
     const sunDirectionControl = page.getByLabel("日光方向");
