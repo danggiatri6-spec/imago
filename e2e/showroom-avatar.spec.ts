@@ -34,6 +34,7 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     }).first();
     await gestureSelect.selectOption("walk");
     await expect(gestureSelect).toHaveValue("walk");
+    await page.waitForTimeout(500);
     const femaleWalkFrameA = await page.locator("canvas").screenshot();
     await page.waitForTimeout(350);
     const femaleWalkFrameB = await page.locator("canvas").screenshot();
@@ -50,6 +51,7 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     await expect(page.getByText(/层级异常 0/)).toBeVisible();
 
     await expect(gestureSelect).toHaveValue("walk");
+    await page.waitForTimeout(500);
     const maleWalkFrameA = await page.locator("canvas").screenshot();
     await page.waitForTimeout(350);
     const maleWalkFrameB = await page.locator("canvas").screenshot();
