@@ -29,6 +29,18 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
   });
 
 
+  it("resolves official avatar_skeleton.xml aliases through the canonical index", () => {
+    const root = new THREE.Group();
+    const pelvis = new THREE.Bone();
+    pelvis.name = "avatar_mPelvis";
+    const hip = new THREE.Bone();
+    hip.name = "avatar_mHipLeft";
+    root.add(pelvis, hip);
+    const binding = createSlBvhRigBinding(root);
+    expect(binding.bones.pelvis).toBe(pelvis);
+    expect(binding.bones.leftUpperLeg).toBe(hip);
+  });
+
   it("reports skinned mesh presence, skeleton coverage and Bento extensions", () => {
     const root = new THREE.Group();
     const pelvis = new THREE.Bone();
