@@ -106,6 +106,11 @@ func main() {
 			);
 			CREATE INDEX IF NOT EXISTS imago_showroom_items_user_idx ON imago_showroom_items(user_id, created_at DESC);
 			CREATE INDEX IF NOT EXISTS imago_showroom_items_expiry_idx ON imago_showroom_items(status, delete_after);
+			CREATE TABLE IF NOT EXISTS imago_showroom_scenes (
+				user_id UUID PRIMARY KEY REFERENCES imago_users(id) ON DELETE CASCADE,
+				scene_json JSONB NOT NULL DEFAULT '{"objects":[]}'::jsonb,
+				updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			);
 			CREATE TABLE IF NOT EXISTS imago_showroom_payments (
 				external_tx_id TEXT PRIMARY KEY,
 				user_id UUID NOT NULL REFERENCES imago_users(id) ON DELETE CASCADE,
