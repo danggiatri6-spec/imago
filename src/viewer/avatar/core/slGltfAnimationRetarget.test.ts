@@ -61,6 +61,25 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(report.hierarchyIssues).toEqual([]);
   });
 
+  it("prefers weighted AK compatibility aliases over unweighted original SL joint names", () => {
+    const root = new THREE.Group();
+    const originalPelvis = new THREE.Bone(); originalPelvis.name = "mPelvis";
+    const weightedPelvis = new THREE.Bone(); weightedPelvis.name = "PELVIS";
+    root.add(originalPelvis, weightedPelvis);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([1, 0, 0, 0], 4));
+    geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([1, 0, 0, 0], 4));
+    const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+    mesh.bind(new THREE.Skeleton([originalPelvis, weightedPelvis]));
+    root.add(mesh);
+
+    const binding = createSlBvhRigBinding(root);
+    expect(binding.bones.pelvis).toBe(weightedPelvis);
+    expect(binding.mappedNames.pelvis).toBe("PELVIS");
+    expect(originalPelvis.name).toBe("mPelvis");
+    expect(mesh.skeleton.bones).toEqual([originalPelvis, weightedPelvis]);
+  });
+
   it("reports skinned mesh presence, skeleton coverage and Bento extensions", () => {
     const root = new THREE.Group();
     const pelvis = new THREE.Bone();
