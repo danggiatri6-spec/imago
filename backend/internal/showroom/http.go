@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -136,6 +137,25 @@ func (h *Handler) isAdmin(u auth.User) bool {
 
 func (h *Handler) canManageShowroom(u auth.User) bool {
 	return auth.CanWriteAssets(strings.ToLower(strings.TrimSpace(u.EffectiveRole))) || h.isAdmin(u)
+}
+
+func validSceneTransform(object SceneObject) bool {
+	for _, value := range object.Position {
+		if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 1000 {
+			return false
+		}
+	}
+	for _, value := range object.Rotation {
+		if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 2*math.Pi {
+			return false
+		}
+	}
+	for _, value := range object.Scale {
+		if math.IsNaN(value) || math.IsInf(value, 0) || value <= 0 || value > 100 {
+			return false
+		}
+	}
+	return true
 }
 
 func isPublicHTTPSURL(raw string) bool {
@@ -340,7 +360,7 @@ func (h *Handler) saveScene(w http.ResponseWriter, r *http.Request) {
 	for _, object := range scene.Objects {
 		if strings.TrimSpace(object.ID) == "" || len(object.ID) > 100 || strings.TrimSpace(object.Title) == "" || len(object.Title) > 120 { fail(w, http.StatusBadRequest, "every scene object needs a valid id and title"); return }
 		if !isPublicHTTPSURL(object.ModelURL) { fail(w, http.StatusBadRequest, "every scene object needs a public HTTPS modelUrl"); return }
-		for _, value := range object.Scale { if value <= 0 || value > 100 { fail(w, http.StatusBadRequest, "scene object scale must be greater than 0 and no more than 100"); return } }
+		if !validSceneTransform(object) { fail(w, http.StatusBadRequest, "scene object transform is outside the supported range"); return }
 	}
 	if scene.Objects == nil { scene.Objects = []SceneObject{} }
 	payload, err := json.Marshal(SceneDocument{Objects: scene.Objects})
