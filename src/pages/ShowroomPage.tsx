@@ -946,10 +946,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     window.addEventListener("resize", onResize);
 
     let raf = 0;
-    const animateStart = performance.now();
     const animate = () => {
       raf = requestAnimationFrame(animate);
-      const elapsed = (performance.now() - animateStart) / 1000;
       const gestureStartedAt = baseBodyGestureStartRef.current;
       const gestureElapsed = gestureStartedAt === null ? 0 : Math.max(0, performance.now() / 1000 - gestureStartedAt);
       for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodyGestureRef.current, gestureElapsed, 0.35);
