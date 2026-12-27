@@ -24,9 +24,10 @@ export interface ShowroomSceneObject {
   scale: [number, number, number]; visible: boolean;
 }
 const STORAGE_SCENE_OBJECTS_KEY = "inrealm.showroom.sceneObjects";
-export function loadSavedSceneObjects(): ShowroomSceneObject[] {
+export function loadSavedSceneObjects(ownerKey?: string): ShowroomSceneObject[] {
   try {
-    const raw = localStorage.getItem(STORAGE_SCENE_OBJECTS_KEY);
+    const storageKey = ownerKey ? `${STORAGE_SCENE_OBJECTS_KEY}.${encodeURIComponent(ownerKey.trim().toLowerCase())}` : STORAGE_SCENE_OBJECTS_KEY;
+    const raw = localStorage.getItem(storageKey);
     const parsed = raw ? JSON.parse(raw) as unknown : [];
     return Array.isArray(parsed) ? parsed.filter((item): item is ShowroomSceneObject =>
       Boolean(item && typeof item.id === "string" && typeof item.blobKey === "string" &&
@@ -35,8 +36,11 @@ export function loadSavedSceneObjects(): ShowroomSceneObject[] {
       Array.isArray(item.scale) && item.scale.length === 3)) : [];
   } catch { return []; }
 }
-export function saveSceneObjects(objects: ShowroomSceneObject[]): void {
-  try { localStorage.setItem(STORAGE_SCENE_OBJECTS_KEY, JSON.stringify(objects.slice(0, 40))); } catch { /* storage quota */ }
+export function saveSceneObjects(objects: ShowroomSceneObject[], ownerKey?: string): void {
+  try {
+    const storageKey = ownerKey ? `${STORAGE_SCENE_OBJECTS_KEY}.${encodeURIComponent(ownerKey.trim().toLowerCase())}` : STORAGE_SCENE_OBJECTS_KEY;
+    localStorage.setItem(storageKey, JSON.stringify(objects.slice(0, 40)));
+  } catch { /* storage quota */ }
 }
 function disposeSceneObject(root: THREE.Object3D): void {
   root.traverse((obj) => {
@@ -526,20 +530,25 @@ async function captureCanvasThumbBlob(host: HTMLDivElement | null): Promise<Blob
   return pngBlob ?? new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type: "image/png" });
 }
 
-export function loadSavedItems(): ShowroomItem[] {
+export function loadSavedItems(ownerKey?: string): ShowroomItem[] {
   try {
-    const raw = localStorage.getItem(STORAGE_ITEMS_KEY);
+    const storageKey = ownerKey ? `${STORAGE_ITEMS_KEY}.${encodeURIComponent(ownerKey.trim().toLowerCase())}` : STORAGE_ITEMS_KEY;
+    const raw = localStorage.getItem(storageKey) || (ownerKey ? localStorage.getItem(STORAGE_ITEMS_KEY) : null);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as ShowroomItem[]) : [];
+    const items = Array.isArray(parsed) ? (parsed as ShowroomItem[]) : [];
+    return ownerKey && !localStorage.getItem(storageKey)
+      ? items.filter((item) => (item.inrealmUsername || "").trim().toLowerCase() === ownerKey.trim().toLowerCase())
+      : items;
   } catch {
     return [];
   }
 }
 
-export function saveItems(items: ShowroomItem[]): void {
+export function saveItems(items: ShowroomItem[], ownerKey?: string): void {
   try {
-    localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items.slice(0, 100)));
+    const storageKey = ownerKey ? `${STORAGE_ITEMS_KEY}.${encodeURIComponent(ownerKey.trim().toLowerCase())}` : STORAGE_ITEMS_KEY;
+    localStorage.setItem(storageKey, JSON.stringify(items.slice(0, 100)));
   } catch {
     // Ignore storage quota errors.
   }
@@ -593,6 +602,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const urlCat = initialParams.get("cat");
   const isBaseBodyPreview = initialParams.get("preview") === "base-body";
   const publicCreatorUsername = (initialParams.get("creator") || "").trim();
+  const creatorStorageKey = creatorMode ? (creatorAccount?.inrealmUsername || creatorAccount?.avatarName || "").trim().toLowerCase() || undefined : undefined;
   const isEmbedPreview = initialParams.has("model") || isBaseBodyPreview || Boolean(publicCreatorUsername);
 
   const [category, setCategory] = useState<ShowroomCategory>(
@@ -627,12 +637,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [localFileName, setLocalFileName] = useState<string>("");
   const [batchWearableFiles, setBatchWearableFiles] = useState<File[]>([]);
   const [batchWearableStatus, setBatchWearableStatus] = useState<string>("");
-  const [sceneObjects, setSceneObjects] = useState<ShowroomSceneObject[]>(() => publicCreatorUsername ? [] : loadSavedSceneObjects());
+  const [sceneObjects, setSceneObjects] = useState<ShowroomSceneObject[]>(() => publicCreatorUsername ? [] : loadSavedSceneObjects(creatorStorageKey));
   const [selectedSceneObjectId, setSelectedSceneObjectId] = useState<string>("");
   const [sceneReadyToken, setSceneReadyToken] = useState(0);
   const [isSavingScene, setIsSavingScene] = useState(false);
   const [sceneCloudLoaded, setSceneCloudLoaded] = useState(false);
-  const [items, setItems] = useState<ShowroomItem[]>(() => publicCreatorUsername ? [] : loadSavedItems());
+  const [items, setItems] = useState<ShowroomItem[]>(() => publicCreatorUsername ? [] : loadSavedItems(creatorStorageKey));
   const [activeShareUrl, setActiveShareUrl] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [rigBadge, setRigBadge] = useState<{
@@ -771,9 +781,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     return () => { cancelled = true; };
   }, [publicCreatorUsername, creatorMode]);
   useEffect(() => {
-    if (!publicCreatorUsername) saveSceneObjects(sceneObjects);
+    if (!publicCreatorUsername) saveSceneObjects(sceneObjects, creatorStorageKey);
     if (selectedSceneObjectId && !sceneObjects.some((object) => object.id === selectedSceneObjectId)) setSelectedSceneObjectId("");
-  }, [sceneObjects, selectedSceneObjectId, publicCreatorUsername]);
+  }, [sceneObjects, selectedSceneObjectId, publicCreatorUsername, creatorStorageKey]);
 
   useEffect(() => {
     const hostGroup = showcaseGroupRef.current;
@@ -1463,7 +1473,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
       const nextItems = [item, ...items];
       setItems(nextItems);
-      saveItems(nextItems);
+      saveItems(nextItems, creatorStorageKey);
       localStorage.setItem(STORAGE_AVATAR_KEY, avatar);
 
       const url = buildShowroomShareUrl(item);
@@ -1513,7 +1523,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const handleDeleteItem = useCallback((target: ShowroomItem) => {
     setItems((prev) => {
       const next = prev.filter((item) => item.id !== target.id);
-      saveItems(next);
+      saveItems(next, creatorStorageKey);
       return next;
     });
     if (target.localBlobKey) {
