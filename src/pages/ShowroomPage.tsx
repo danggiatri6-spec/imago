@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { uploadExhibitToR2 } from "../api/r2Upload";
+import { applySlBentoPoseFrame, buildBuiltinRuthMaxAvatar, loadRuthMaxAvatarFromRepo, type RuthMaxRigInstance } from "../viewer/avatar/ruthMaxAvatarLoader";
 import type { ExhibitCategory } from "../converter/folderReader";
 import {
   attachWearableToSlAvatar,
@@ -538,6 +539,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     totalBoneCount: number;
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [baseBodiesWalking, setBaseBodiesWalking] = useState<boolean>(true);
   const [lightIntensity, setLightIntensity] = useState<number>(() => {
     const v = Number(initialParams.get("li"));
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.3, 2.5) : 1;
@@ -696,6 +698,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
     const showcaseGroup = new THREE.Group();
     scene.add(showcaseGroup);
+    const baseBodyRigs: RuthMaxRigInstance[] = [];
 
     let cancelled = false;
     frameFnRef.current = () => {
@@ -703,6 +706,38 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }
     };
+
+    // Default showroom scene: show both actual Ruth-Max base bodies side by side.
+    // The female body is normalized to 165 cm and the male body to 178 cm.
+    if (category === "fashion" && !activeModelUrl) {
+      setStatusMsg("正在加载男女 Base Body 素体…");
+      Promise.all([
+        loadRuthMaxAvatarFromRepo("maxine").then((rig) => rig ?? buildBuiltinRuthMaxAvatar("maxine")),
+        loadRuthMaxAvatarFromRepo("maxwell").then((rig) => rig ?? buildBuiltinRuthMaxAvatar("maxwell")),
+      ]).then(([femaleRig, maleRig]) => {
+        if (cancelled) {
+          femaleRig.dispose();
+          maleRig.dispose();
+          return;
+        }
+        femaleRig.root.scale.multiplyScalar(1.65 / 1.68);
+        femaleRig.root.position.x = -0.72;
+        femaleRig.root.position.z = 0;
+        femaleRig.root.userData.showroomHeightCm = 165;
+        femaleRig.root.userData.showroomGender = "female";
+        maleRig.root.scale.multiplyScalar(1.78 / 1.78);
+        maleRig.root.position.x = 0.72;
+        maleRig.root.position.z = 0;
+        maleRig.root.userData.showroomHeightCm = 178;
+        maleRig.root.userData.showroomGender = "male";
+        showcaseGroup.add(femaleRig.root, maleRig.root);
+        baseBodyRigs.push(femaleRig, maleRig);
+        setStatusMsg("Base Body 已就绪：女性 165 cm · 男性 178 cm");
+        fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
+      }).catch((err) => {
+        if (!cancelled) setStatusMsg(err instanceof Error ? `Base Body 加载失败：${err.message}` : "Base Body 加载失败");
+      });
+    }
 
     const mannequinPromise: Promise<THREE.Group | null> =
       category === "fashion" && mannequin !== "none"
@@ -850,8 +885,13 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     window.addEventListener("resize", onResize);
 
     let raf = 0;
+    const animateStart = performance.now();
     const animate = () => {
       raf = requestAnimationFrame(animate);
+      if (baseBodiesWalking) {
+        const elapsed = (performance.now() - animateStart) / 1000;
+        for (const rig of baseBodyRigs) applySlBentoPoseFrame(rig, "walk", elapsed);
+      }
       controls.update();
       renderer.render(scene, camera);
     };
@@ -870,9 +910,10 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       window.removeEventListener("resize", onResize);
       controls.dispose();
       renderer.dispose();
-      scene.remove(showcaseGroup);
+      for (const rig of baseBodyRigs) rig.dispose();
+    scene.remove(showcaseGroup);
     };
-  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint]);
+  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodiesWalking]);
 
   const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
 
@@ -1438,6 +1479,17 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               placeholder="SL Marketplace 商品链接（可选）"
               style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
             />
+
+            {category === "fashion" && !activeModelUrl && (
+              <section style={{ display: "grid", gap: 8, padding: 10, borderRadius: 8, background: "rgba(56,189,248,0.08)", border: "1px solid rgba(56,189,248,0.22)" }}>
+                <strong style={{ fontSize: 11 }}>Base Body 双素体展厅</strong>
+                <span style={{ fontSize: 10, color: "#94a3b8" }}>女性 Maxine · 165 cm　|　男性 Maxwell · 178 cm</span>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, cursor: "pointer" }}>
+                  <input type="checkbox" checked={baseBodiesWalking} onChange={(e) => setBaseBodiesWalking(e.target.checked)} />
+                  行走动画（Walk）
+                </label>
+              </section>
+            )}
 
             {category === "fashion" && (
               <div style={{ display: "grid", gap: 6, fontSize: 11 }}>
