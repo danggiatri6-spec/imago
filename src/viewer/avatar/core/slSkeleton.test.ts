@@ -59,6 +59,39 @@ describe("canonical SL Bento skeleton", () => {
     rightHip.matrixWorld.elements.forEach((value, index) => expect(value).toBeCloseTo(rightBefore.elements[index], 6));
   });
 
+  it("completes the female AK core rig to 133 Bento joints while preserving weighted joint transforms", () => {
+    const root = new THREE.Group();
+    const names = ["mPelvis", "mTorso", "mChest", "mNeck", "mHead",
+      "mCollarLeft", "mShoulderLeft", "mElbowLeft", "mWristLeft",
+      "mCollarRight", "mShoulderRight", "mElbowRight", "mWristRight",
+      "mHipLeft", "mKneeLeft", "mAnkleLeft", "mHipRight", "mKneeRight", "mAnkleRight"];
+    const source = new Map<string, THREE.Bone>();
+    names.forEach((name, index) => {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      bone.position.set(index * 0.012, 0.8 + index * 0.025, -index * 0.004);
+      root.add(bone);
+      source.set(name, bone);
+    });
+    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.bind(new THREE.Skeleton([...source.values()]));
+    root.add(mesh);
+    root.updateMatrixWorld(true);
+    const before = new Map([...source].map(([name, bone]) => [name, bone.matrixWorld.clone()]));
+    const result = completeSlBentoHierarchy(root, 1);
+    root.updateMatrixWorld(true);
+    expect(result.bones.size).toBe(133);
+    expect(result.synthesizedBoneCount).toBe(114);
+    expect(mesh.skeleton.bones).toHaveLength(133);
+    for (const [name, bone] of source) {
+      bone.matrixWorld.elements.forEach((value, index) => expect(value).toBeCloseTo(before.get(name)!.elements[index], 6));
+    }
+    const report = validateSlBentoRig(root);
+    expect(report.mappedCoreJointCount).toBe(19);
+    expect(report.missingCoreJointIds).toEqual([]);
+    expect(report.hierarchyIssues).toEqual([]);
+  });
+
   it("reparents flattened male AK joints without changing bind-pose world matrices", () => {
     const root = new THREE.Group();
     const names = ["PELVIS", "BELLY", "CHEST", "NECK", "HEAD"];
