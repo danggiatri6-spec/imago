@@ -793,6 +793,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         const rigReport = validateSlBentoRig(body);
         const animationBinding = createSlBvhRigBinding(body);
         baseBodyAnimationBindings.push(animationBinding);
+        body.userData.slBentoSourceWeightedBoneCount = sourceRigReport.weightedBoneCount;
+        body.userData.slBentoSourceWeightedBoneNames = sourceRigReport.weightedBoneNames;
         body.userData.slBentoMappedBoneCount = animationBinding.mappedBoneCount;
         body.userData.slBentoMappedBoneNames = animationBinding.mappedNames;
         body.userData.slBentoMissingBoneIds = rigReport.missingCoreJointIds;
@@ -809,7 +811,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation("cheer");
         void preloadSlBvhAnimation("laugh");
         void preloadSlBvhAnimation("jump-charge");
-        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · 原始核心关节 " + sourceRigReport.mappedCoreJointCount + "/19" + (sourceRigReport.missingCoreJointIds.length ? " · 原始缺骨骼：" + sourceRigReport.missingCoreJointIds.join(", ") : " · 原始核心关节齐全") + " · 运行时 " + animationBinding.mappedBoneCount + "/19" + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · 骨骼 " + sourceRigReport.skeletonBoneCount + "→" + rigReport.skeletonBoneCount + " · Bento 扩展 " + sourceRigReport.bentoExtendedBoneCount + " · 新建关节 " + skeletonCompletion.synthesizedBoneCount + " · 层级重排 " + skeletonCompletion.reparentedCount + " · 层级异常 " + rigReport.hierarchyIssues.length);
+        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · 原始核心关节 " + sourceRigReport.mappedCoreJointCount + "/19" + (sourceRigReport.missingCoreJointIds.length ? " · 原始缺骨骼：" + sourceRigReport.missingCoreJointIds.join(", ") : " · 原始核心关节齐全") + " · 运行时 " + animationBinding.mappedBoneCount + "/19" + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · 有权重关节 " + sourceRigReport.weightedBoneCount + " · 骨骼 " + sourceRigReport.skeletonBoneCount + "→" + rigReport.skeletonBoneCount + " · Bento 扩展 " + sourceRigReport.bentoExtendedBoneCount + " · 新建关节 " + skeletonCompletion.synthesizedBoneCount + " · 层级重排 " + skeletonCompletion.reparentedCount + " · 层级异常 " + rigReport.hierarchyIssues.length);
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
