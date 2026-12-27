@@ -192,37 +192,6 @@ async function loadAkBaseBody(kind: "female" | "male", targetHeight: number): Pr
   return group;
 }
 
-function animateAkSlWalk(root: THREE.Object3D, elapsedSec: number): void {
-  const phase = elapsedSec * Math.PI * 2 * 1.65;
-  const bones = new Map<string, THREE.Bone>();
-  root.traverse((obj) => { if (obj instanceof THREE.Bone) bones.set(obj.name.toLowerCase(), obj); });
-  const find = (...names: string[]) => names.map((name) => bones.get(name.toLowerCase())).find(Boolean);
-  const leftHip = find("mHipLeft", "L_UPPER_LEG", "hip_left", "left_hip");
-  const rightHip = find("mHipRight", "R_UPPER_LEG", "hip_right", "right_hip");
-  const leftKnee = find("mKneeLeft", "L_LOWER_LEG", "knee_left", "left_knee");
-  const rightKnee = find("mKneeRight", "R_LOWER_LEG", "knee_right", "right_knee");
-  const leftAnkle = find("mAnkleLeft", "ankle_left", "left_ankle");
-  const rightAnkle = find("mAnkleRight", "ankle_right", "right_ankle");
-  const leftShoulder = find("mShoulderLeft");
-  const rightShoulder = find("mShoulderRight");
-  const leftElbow = find("mElbowLeft");
-  const rightElbow = find("mElbowRight");
-  const swing = Math.sin(phase) * 0.34;
-  const leftKneeLift = Math.max(0, Math.sin(phase + Math.PI)) * 0.48;
-  const rightKneeLift = Math.max(0, Math.sin(phase)) * 0.48;
-  if (leftHip) leftHip.rotation.x = swing;
-  if (rightHip) rightHip.rotation.x = -swing;
-  if (leftKnee) leftKnee.rotation.x = leftKneeLift;
-  if (rightKnee) rightKnee.rotation.x = rightKneeLift;
-  if (leftAnkle) leftAnkle.rotation.x = -leftKneeLift * 0.35;
-  if (rightAnkle) rightAnkle.rotation.x = -rightKneeLift * 0.35;
-  if (leftShoulder) leftShoulder.rotation.x = -swing * 0.55;
-  if (rightShoulder) rightShoulder.rotation.x = swing * 0.55;
-  if (leftElbow) leftElbow.rotation.x = -0.12;
-  if (rightElbow) rightElbow.rotation.x = -0.12;
-}
-
-
 function fetchMannequinBuffer(kind: "female" | "male"): Promise<ArrayBuffer> {
   const cached = mannequinBufferCache.get(kind);
   if (cached) return cached;
