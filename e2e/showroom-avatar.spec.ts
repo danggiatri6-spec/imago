@@ -53,6 +53,12 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     const femaleWalkFrameB = await page.locator("canvas").screenshot();
     expect(femaleWalkFrameB.equals(femaleWalkFrameA)).toBe(false);
 
+    // Use the real female SL rig as a skinned wearable fixture. This exercises
+    // the base-body target path and verifies that its meshes rebind to the avatar.
+    await wearableUpload.setInputFiles("public/models/avatars/female-ak-final-sl.glb");
+    await expect(page.getByText(/穿戴绑定结果：/)).toBeVisible({ timeout: 35_000 });
+    await expect(page.getByText(/SL Rigged：\d+\/\d+ 骨骼已重绑定/)).toBeVisible();
+
     await page.getByRole("button", { name: "男性 · 178 cm" }).click();
     await expect(page.getByText(/SL Roth \+ AK Mesh Head 已就绪/)).toBeVisible({ timeout: 35_000 });
     expect(avatarResponses).toContainEqual(expect.objectContaining({
