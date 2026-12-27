@@ -6,6 +6,21 @@ import {
   type RiggedWearableReport,
 } from "./riggedWearableImport";
 
+export const SL_WEARABLE_BATCH_MAX_ITEMS = 12;
+export const SL_WEARABLE_BATCH_MAX_FILE_BYTES = 100 * 1024 * 1024;
+
+/** Return a user-facing validation message, or null when a batch is acceptable. */
+export function validateSlWearableBatchFiles(files: File[]): string | null {
+  if (files.length > SL_WEARABLE_BATCH_MAX_ITEMS) {
+    return `批量上限为 ${SL_WEARABLE_BATCH_MAX_ITEMS} 件，请分批选择。`;
+  }
+  const invalid = files.find((file) => !/\\.(glb|gltf)$/i.test(file.name));
+  if (invalid) return `不支持 ${invalid.name}，批量穿戴只接受 GLB / GLTF。`;
+  const oversized = files.find((file) => file.size > SL_WEARABLE_BATCH_MAX_FILE_BYTES);
+  if (oversized) return `${oversized.name} 超过单件 100 MB 限制。`;
+  return null;
+}
+
 export interface SlWearableSetItem {
   id: string;
   root: THREE.Object3D;
