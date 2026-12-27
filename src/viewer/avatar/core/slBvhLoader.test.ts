@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import * as THREE from "three";
 import { parseSlBvh, sampleSlBvhQuaternions } from "./slBvhLoader";
 
 describe("SL/OpenSim BVH animation loader", () => {
@@ -19,6 +20,25 @@ describe("SL/OpenSim BVH animation loader", () => {
     expect(sample.leftUpperLeg).toBeDefined();
     expect(sample.rightUpperLeg).toBeDefined();
     expect(sample.head).toBeDefined();
+  });
+
+  it("returns rotation deltas relative to frame-zero reference pose", () => {
+    const clip = { name: "reference-delta-test", frameTime: 0.1, frameCount: 3,
+      joints: [{ boneId: "pelvis" as const, rawName: "hip", hasPosition: false, rotOrder: "ZXY" as const, channelOffset: 0, channelCount: 3 }],
+      frames: [Float32Array.from([30, 0, 0]), Float32Array.from([40, 0, 0]), Float32Array.from([50, 0, 0])],
+    };
+    const sampled = sampleSlBvhQuaternions(clip, 0, "bvh-yup", true);
+    const euler = new THREE.Euler().setFromQuaternion(sampled.pelvis!, "ZXY");
+    expect(THREE.MathUtils.radToDeg(euler.z)).toBeCloseTo(10, 3);
+  });
+
+  it("returns identity after a non-looping gesture has completed", () => {
+    const clip = { name: "one-shot-test", frameTime: 0.1, frameCount: 3,
+      joints: [{ boneId: "pelvis" as const, rawName: "hip", hasPosition: false, rotOrder: "ZXY" as const, channelOffset: 0, channelCount: 3 }],
+      frames: [Float32Array.from([0, 0, 0]), Float32Array.from([15, 0, 0]), Float32Array.from([25, 0, 0])],
+    };
+    const sampled = sampleSlBvhQuaternions(clip, 1, "bvh-yup", false);
+    expect(sampled.pelvis?.angleTo(new THREE.Quaternion())).toBeCloseTo(0, 6);
   });
 
   it("parses avatar_stand.bvh and avatar_fly.bvh cleanly", () => {
