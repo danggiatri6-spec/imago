@@ -2816,3 +2816,44 @@ export function attachMissingSlBentoBones(
   }
   return added;
 }
+
+/**
+ * Completes and reparents an AK avatar to the canonical 133-joint SL Bento
+ * hierarchy. Existing weighted joints are reused; only missing joints are
+ * synthesized, and every existing joint keeps its bind-pose world matrix.
+ */
+export function completeSlBentoHierarchy(
+  root: THREE.Object3D,
+  scale = 1,
+): { bones: Map<string, THREE.Object3D>; synthesizedBoneCount: number; reparentedCount: number } {
+  const bones = indexSlBentoBones(root);
+  const aliases: Array<[string, string]> = [
+    ["mPelvis", "PELVIS"], ["mTorso", "BELLY"], ["mChest", "CHEST"], ["mNeck", "NECK"], ["mHead", "HEAD"],
+    ["mCollarLeft", "L_CLAVICLE"], ["mShoulderLeft", "L_UPPER_ARM"],
+    ["mElbowLeft", "L_LOWER_ARM"], ["mHipLeft", "L_UPPER_LEG"], ["mKneeLeft", "L_LOWER_LEG"],
+    ["mCollarRight", "R_CLAVICLE"], ["mShoulderRight", "R_UPPER_ARM"],
+    ["mElbowRight", "R_LOWER_ARM"], ["mHipRight", "R_UPPER_LEG"], ["mKneeRight", "R_LOWER_LEG"],
+  ];
+  const byName = new Map<string, THREE.Object3D>();
+  root.traverse((obj) => { if (obj.name) byName.set(obj.name.trim().toLowerCase(), obj); });
+  for (const [canonicalName, sourceName] of aliases) {
+    if (!bones.has(canonicalName)) {
+      const source = byName.get(sourceName.toLowerCase());
+      if (source) bones.set(canonicalName, source);
+    }
+  }
+
+  const synthesizedBoneCount = attachMissingSlBentoBones(bones, scale);
+  root.updateMatrixWorld(true);
+  let reparentedCount = 0;
+  for (const def of SL_SKELETON_BONES) {
+    if (!def.parent) continue;
+    const child = bones.get(def.name);
+    const parent = bones.get(def.parent);
+    if (!child || !parent || child === parent || child.parent === parent) continue;
+    parent.attach(child);
+    reparentedCount++;
+  }
+  root.updateMatrixWorld(true);
+  return { bones, synthesizedBoneCount, reparentedCount };
+}
