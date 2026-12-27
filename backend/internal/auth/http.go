@@ -157,7 +157,6 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(in.Password))
 		writeError(w, 401, "invalid email or password")
 		return
-		writeError(w, 401, "invalid email or password"); return
 	}
 	if err != nil { log.Printf("login query failed for %s: %v", email, err); writeError(w, 500, "database unavailable"); return }
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil { writeError(w, 401, "invalid email or password"); return }
