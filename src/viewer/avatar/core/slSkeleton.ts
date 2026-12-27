@@ -2728,8 +2728,11 @@ const SL_TO_THREE_ROTATION_BASIS = new THREE.Quaternion().setFromAxisAngle(
 const SL_TO_THREE_ROTATION_BASIS_INVERSE = SL_TO_THREE_ROTATION_BASIS.clone().invert();
 
 /** Converts a local rotation delta from SL Z-up axes into Three.js Y-up axes. */
-export function slRotationToThree(rotationSl: THREE.Quaternion): THREE.Quaternion {
-  return SL_TO_THREE_ROTATION_BASIS.clone()
+export function slRotationToThree(
+  rotationSl: THREE.Quaternion,
+  target = new THREE.Quaternion(),
+): THREE.Quaternion {
+  return target.copy(SL_TO_THREE_ROTATION_BASIS)
     .multiply(rotationSl)
     .multiply(SL_TO_THREE_ROTATION_BASIS_INVERSE)
     .normalize();
