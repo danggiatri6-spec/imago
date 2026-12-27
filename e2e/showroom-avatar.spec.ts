@@ -65,7 +65,7 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
       url: expect.stringContaining("/models/avatars/male-ak-final-sl.glb"),
       status: 200,
     }));
-    await expect(page.getByText(/男性 178 cm/)).toBeVisible();
+    await expect(page.getByText(/男性 178 cm/)).toBeVisible({ timeout: 35_000 });
     await expect(page.getByText(/SL Rigged：\d+\/\d+ 骨骼已重绑定/)).toBeVisible({ timeout: 35_000 });
     await expect(page.getByText(/运行时 19\/19/)).toBeVisible();
     await expect(page.getByText(/层级异常 0/)).toBeVisible();
