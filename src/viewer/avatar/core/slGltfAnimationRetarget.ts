@@ -3,7 +3,7 @@ import type { AvatarGesturePreset } from "../../../types";
 import type { CanonicalBoneId } from "./avatarDriver";
 import { SL_BENTO_BONE_ALIASES } from "./avatarDriver";
 import { isSlGestureLooped } from "./slInternalAnimations";
-import { indexSlBentoBones } from "./slSkeleton";
+import { indexSlBentoBones, slRotationToThree } from "./slSkeleton";
 import { getCachedSlBvhClip, preloadSlBvhClip, sampleSlBvhQuaternions } from "./slBvhLoader";
 
 export interface SlBvhRigBinding {
@@ -174,7 +174,7 @@ export function applySlBvhAnimation(
     const bone = binding.bones[id];
     const rest = binding.restQuats[id];
     if (!bone || !rest) continue;
-    const target = rest.clone().multiply(targetDelta);
+    const target = rest.clone().multiply(slRotationToThree(targetDelta));
     bone.quaternion.slerp(target, alpha);
     applied++;
   }
