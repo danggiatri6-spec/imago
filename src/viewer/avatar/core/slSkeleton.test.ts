@@ -23,6 +23,9 @@ describe("canonical SL Bento skeleton", () => {
 
   it("contains the complete 133-joint official definition", () => {
     expect(SL_SKELETON_BONES).toHaveLength(133);
+    const names = new Set(SL_SKELETON_BONES.map((bone) => bone.name));
+    expect(names.size).toBe(133);
+    expect(SL_SKELETON_BONES.every((bone) => bone.parent === null || names.has(bone.parent))).toBe(true);
     expect(SL_SKELETON_BONES[0].name).toBe("mPelvis");
     expect(SL_SKELETON_BONES.find((bone) => bone.name === "mFaceRoot")?.parent).toBe("mHead");
   });
