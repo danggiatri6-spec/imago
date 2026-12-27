@@ -134,17 +134,35 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
         "L_UPPER_LEG", "L_LOWER_LEG", "L_FOOT",
         "R_UPPER_LEG", "R_LOWER_LEG", "R_FOOT",
       ];
+      const boneByName = new Map<string, THREE.Bone>();
       for (const name of names) {
         const bone = new THREE.Bone();
         bone.name = name;
+        boneByName.set(name, bone);
         root.add(bone);
       }
+
+      const skeletonBones = [...boneByName.values()];
+      const leftLegIndex = skeletonBones.indexOf(boneByName.get("L_UPPER_LEG")!);
+      const rightLegIndex = skeletonBones.indexOf(boneByName.get("R_UPPER_LEG")!);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        "skinIndex",
+        new THREE.Uint16BufferAttribute([leftLegIndex, 0, 0, 0, rightLegIndex, 0, 0, 0], 4),
+      );
+      geometry.setAttribute(
+        "skinWeight",
+        new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0], 4),
+      );
+      const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+      mesh.bind(new THREE.Skeleton(skeletonBones));
+      root.add(mesh);
 
       const binding = createSlBvhRigBinding(root);
       const leftLeg = binding.bones.leftUpperLeg;
       const rightLeg = binding.bones.rightUpperLeg;
-      expect(leftLeg).toBeDefined();
-      expect(rightLeg).toBeDefined();
+      expect(leftLeg?.name).toBe("L_UPPER_LEG");
+      expect(rightLeg?.name).toBe("R_UPPER_LEG");
 
       const restLeft = leftLeg!.quaternion.clone();
       const restRight = rightLeg!.quaternion.clone();
