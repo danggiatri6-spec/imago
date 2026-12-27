@@ -905,6 +905,11 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       ])
         .then(([mannequinObj, gltf]) => {
           if (cancelled) return;
+          if (isBaseBodyPreview && !mannequinObj) {
+            setLoadState("error");
+            setStatusMsg("真实 SL 素体未能加载，已阻止穿戴物脱离骨架单独显示。");
+            return;
+          }
           const root = gltf.scene;
           const box = new THREE.Box3().setFromObject(root);
           const size = new THREE.Vector3();
