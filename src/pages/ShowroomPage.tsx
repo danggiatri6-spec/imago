@@ -740,7 +740,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     }
 
     const mannequinPromise: Promise<THREE.Group | null> =
-      category === "fashion" && mannequin !== "none"
+      category === "fashion" && mannequin !== "none" && Boolean(activeModelUrl)
         ? (() => {
             setStatusMsg(`正在加载${mannequin === "female" ? "女" : "男"}性人台模型…`);
             return loadAkMannequin(mannequin)
@@ -890,7 +890,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       raf = requestAnimationFrame(animate);
       if (baseBodiesWalking) {
         const elapsed = (performance.now() - animateStart) / 1000;
-        for (const rig of baseBodyRigs) applySlBentoPoseFrame(rig, "walk", elapsed);
+        for (const rig of baseBodyRigs) applySlBentoPoseFrame(rig, "walk", elapsed, false, 0.35);
       }
       controls.update();
       renderer.render(scene, camera);
@@ -1651,12 +1651,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 </button>
               </div>
               <label style={{ display: "grid", gridTemplateColumns: "54px 1fr 40px", alignItems: "center", gap: 6, fontSize: 10 }}>
-                <span>灯光亮度</span>
+                <span>整体亮度</span>
                 <input type="range" min={0.3} max={2.5} step={0.05} value={lightIntensity} onChange={(e) => setLightIntensity(Number(e.target.value))} />
                 <span style={{ textAlign: "right", color: "#94a3b8" }}>{lightIntensity.toFixed(2)}</span>
               </label>
               <label style={{ display: "grid", gridTemplateColumns: "54px 1fr 40px", alignItems: "center", gap: 6, fontSize: 10 }}>
-                <span>灯光角度</span>
+                <span>日光方向</span>
                 <input type="range" min={0} max={360} step={5} value={lightAngle} onChange={(e) => setLightAngle(Number(e.target.value))} />
                 <span style={{ textAlign: "right", color: "#94a3b8" }}>{Math.round(lightAngle)}°</span>
               </label>
