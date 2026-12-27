@@ -41,6 +41,51 @@ describe("SL/OpenSim BVH animation loader", () => {
     expect(sampled.pelvis?.angleTo(new THREE.Quaternion())).toBeCloseTo(0, 6);
   });
 
+  it("rejects truncated BVH frames instead of silently accepting partial channel data", () => {
+    const malformed = `HIERARCHY
+ROOT hip
+{
+  OFFSET 0 0 0
+  CHANNELS 3 Xrotation Yrotation Zrotation
+}
+MOTION
+Frames: 1
+Frame Time: 0.033333
+0 10
+`;
+    expect(() => parseSlBvh(malformed)).toThrow(/expected 3/);
+  });
+
+  it("rejects a mismatch between declared and parsed frame counts", () => {
+    const malformed = `HIERARCHY
+ROOT hip
+{
+  OFFSET 0 0 0
+  CHANNELS 3 Xrotation Yrotation Zrotation
+}
+MOTION
+Frames: 2
+Frame Time: 0.033333
+0 0 0
+`;
+    expect(() => parseSlBvh(malformed)).toThrow(/declares 2 frames but contains 1/);
+  });
+
+  it("rejects non-finite channel values", () => {
+    const malformed = `HIERARCHY
+ROOT hip
+{
+  OFFSET 0 0 0
+  CHANNELS 3 Xrotation Yrotation Zrotation
+}
+MOTION
+Frames: 1
+Frame Time: 0.033333
+0 NaN 0
+`;
+    expect(() => parseSlBvh(malformed)).toThrow(/Invalid numeric data/);
+  });
+
   it("parses avatar_stand.bvh and avatar_fly.bvh cleanly", () => {
     for (const file of ["avatar_stand.bvh", "avatar_fly.bvh", "avatar_sit.bvh"]) {
       const text = fs.readFileSync(
