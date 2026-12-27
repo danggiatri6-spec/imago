@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { createSlBvhRigBinding } from "./slGltfAnimationRetarget";
+import { createSlBvhRigBinding, validateSlBentoRig } from "./slGltfAnimationRetarget";
 
 describe("SL BVH retargeting on GLB bone hierarchies", () => {
   it("maps standard SL skeleton names to canonical avatar joints and snapshots bind rotations", () => {
@@ -26,6 +26,30 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(binding.restQuats.head?.length()).toBeCloseTo(1);
     expect(binding.missingBoneIds).toEqual([]);
     expect(binding.mappedNames.pelvis).toBe("mPelvis");
+  });
+
+
+  it("reports skinned mesh presence, skeleton coverage and Bento extensions", () => {
+    const root = new THREE.Group();
+    const pelvis = new THREE.Bone();
+    pelvis.name = "mPelvis";
+    const torso = new THREE.Bone();
+    torso.name = "mTorso";
+    const finger = new THREE.Bone();
+    finger.name = "mHandThumb1Left";
+    root.add(pelvis, torso, finger);
+    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.add(pelvis);
+    mesh.add(torso);
+    mesh.add(finger);
+    mesh.bind(new THREE.Skeleton([pelvis, torso, finger]));
+    root.add(mesh);
+    const report = validateSlBentoRig(root);
+    expect(report.hasSkinnedMesh).toBe(true);
+    expect(report.skinnedMeshCount).toBe(1);
+    expect(report.skeletonBoneCount).toBe(3);
+    expect(report.bentoExtendedBoneCount).toBe(1);
+    expect(report.missingCoreJointIds.length).toBeGreaterThan(0);
   });
 
   it("accepts common GLTF humanoid bone aliases after name normalization", () => {
