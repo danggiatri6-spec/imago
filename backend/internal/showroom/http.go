@@ -48,6 +48,20 @@ type Item struct {
 	CreatedAt       time.Time  `json:"createdAt"`
 }
 
+type SceneObject struct {
+	ID string `json:"id"`
+	Title string `json:"title"`
+	FileName string `json:"fileName"`
+	ModelURL string `json:"modelUrl"`
+	Position [3]float64 `json:"position"`
+	Rotation [3]float64 `json:"rotation"`
+	Scale [3]float64 `json:"scale"`
+	Visible bool `json:"visible"`
+}
+type SceneDocument struct {
+	Objects []SceneObject `json:"objects"`
+	UpdatedAt time.Time `json:"updatedAt,omitempty"`
+}
 type Handler struct {
 	DB               *pgxpool.Pool
 	SuperAdminEmails []string
@@ -61,6 +75,8 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("PUT /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
 	mux.Handle("PATCH /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
 	mux.Handle("GET /api/admin/showroom/creators", require(http.HandlerFunc(h.listCreatorBilling)))
+	mux.Handle("GET /api/showroom/scene", require(http.HandlerFunc(h.getScene)))
+	mux.Handle("PUT /api/showroom/scene", require(http.HandlerFunc(h.saveScene)))
 	mux.Handle("GET /api/showroom/items", require(http.HandlerFunc(h.listMyItems)))
 	mux.Handle("POST /api/showroom/items", require(http.HandlerFunc(h.createItem)))
 	mux.Handle("DELETE /api/showroom/items/{id}", require(http.HandlerFunc(h.deleteItem)))
@@ -256,6 +272,40 @@ func (h *Handler) listCreatorBilling(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) getScene(w http.ResponseWriter, r *http.Request) {
+	u, ok := auth.UserFromContext(r.Context())
+	if !ok || u.ID == "" { fail(w, http.StatusUnauthorized, "authentication required"); return }
+	var raw []byte
+	var updatedAt time.Time
+	err := h.DB.QueryRow(r.Context(), `SELECT scene_json, updated_at FROM imago_showroom_scenes WHERE user_id=$1`, u.ID).Scan(&raw, &updatedAt)
+	if errors.Is(err, pgx.ErrNoRows) { writeJSON(w, http.StatusOK, SceneDocument{Objects: []SceneObject{}}); return }
+	if err != nil { fail(w, http.StatusInternalServerError, "could not load creator scene"); return }
+	var scene SceneDocument
+	if err := json.Unmarshal(raw, &scene); err != nil { fail(w, http.StatusInternalServerError, "stored creator scene is invalid"); return }
+	scene.UpdatedAt = updatedAt
+	if scene.Objects == nil { scene.Objects = []SceneObject{} }
+	writeJSON(w, http.StatusOK, scene)
+}
+
+func (h *Handler) saveScene(w http.ResponseWriter, r *http.Request) {
+	u, ok := auth.UserFromContext(r.Context())
+	if !ok || u.ID == "" { fail(w, http.StatusUnauthorized, "authentication required"); return }
+	var scene SceneDocument
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256*1024)).Decode(&scene); err != nil { fail(w, http.StatusBadRequest, "invalid scene JSON or scene exceeds 256 KB"); return }
+	if len(scene.Objects) > 40 { fail(w, http.StatusBadRequest, "scene may contain at most 40 objects"); return }
+	for _, object := range scene.Objects {
+		if strings.TrimSpace(object.ID) == "" || len(object.ID) > 100 || strings.TrimSpace(object.Title) == "" || len(object.Title) > 120 { fail(w, http.StatusBadRequest, "every scene object needs a valid id and title"); return }
+		if !strings.HasPrefix(object.ModelURL, "https://") && !strings.HasPrefix(object.ModelURL, "http://") { fail(w, http.StatusBadRequest, "every scene object needs a public modelUrl"); return }
+		for _, value := range object.Scale { if value <= 0 || value > 100 { fail(w, http.StatusBadRequest, "scene object scale must be greater than 0 and no more than 100"); return } }
+	}
+	if scene.Objects == nil { scene.Objects = []SceneObject{} }
+	payload, err := json.Marshal(SceneDocument{Objects: scene.Objects})
+	if err != nil { fail(w, http.StatusBadRequest, "could not encode scene document"); return }
+	var updatedAt time.Time
+	err = h.DB.QueryRow(r.Context(), `INSERT INTO imago_showroom_scenes (user_id, scene_json, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (user_id) DO UPDATE SET scene_json=EXCLUDED.scene_json, updated_at=now() RETURNING updated_at`, u.ID, string(payload)).Scan(&updatedAt)
+	if err != nil { fail(w, http.StatusInternalServerError, "could not save creator scene"); return }
+	writeJSON(w, http.StatusOK, SceneDocument{Objects: scene.Objects, UpdatedAt: updatedAt})
+}
 func (h *Handler) listMyItems(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context())
 	if !ok || u.ID == "" {
