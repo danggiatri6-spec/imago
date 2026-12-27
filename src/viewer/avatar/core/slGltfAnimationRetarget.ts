@@ -43,10 +43,33 @@ export interface SlBentoRigValidationReport {
   mappedCoreJointCount: number;
   missingCoreJointIds: CanonicalBoneId[];
   bentoExtendedBoneCount: number;
+  hierarchyIssues: Array<{ boneId: CanonicalBoneId; expectedParent: CanonicalBoneId | null; actualParent: CanonicalBoneId | null }>;
   skeletonNames: string[];
 }
 
 const BENTO_EXTENDED_BONE_PATTERN = /^m(?:Face|Hand|Wing|Tail|Eye|Jaw|Lip|Tongue|Finger|Thumb|Index|Middle|Ring|Pinky|Toe|Foot|Ear|Breast|Butt|Pec)/i;
+const EXPECTED_CORE_PARENT: Record<CanonicalBoneId, CanonicalBoneId | null> = {
+  pelvis: null,
+  spine: "pelvis",
+  chest: "spine",
+  neck: "chest",
+  head: "neck",
+  leftShoulder: "chest",
+  leftUpperArm: "leftShoulder",
+  leftLowerArm: "leftUpperArm",
+  leftHand: "leftLowerArm",
+  rightShoulder: "chest",
+  rightUpperArm: "rightShoulder",
+  rightLowerArm: "rightUpperArm",
+  rightHand: "rightLowerArm",
+  leftUpperLeg: "pelvis",
+  leftLowerLeg: "leftUpperLeg",
+  leftFoot: "leftLowerLeg",
+  rightUpperLeg: "pelvis",
+  rightLowerLeg: "rightUpperLeg",
+  rightFoot: "rightLowerLeg",
+};
+
 
 /** Inspect imported GLB skinning and report core SL/Bento coverage without altering the source rig. */
 export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationReport {
@@ -61,6 +84,21 @@ export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationRe
     if (obj instanceof THREE.Bone) skeletonNames.add(obj.name);
   });
   const extendedNames = [...skeletonNames].filter((name) => BENTO_EXTENDED_BONE_PATTERN.test(name));
+  const canonicalByBone = new Map<THREE.Bone, CanonicalBoneId>();
+  for (const [id, bone] of Object.entries(binding.bones) as Array<[CanonicalBoneId, THREE.Bone]>) {
+    canonicalByBone.set(bone, id);
+  }
+  const hierarchyIssues: SlBentoRigValidationReport["hierarchyIssues"] = [];
+  for (const [id, bone] of Object.entries(binding.bones) as Array<[CanonicalBoneId, THREE.Bone]>) {
+    let ancestor = bone.parent;
+    let actualParent: CanonicalBoneId | null = null;
+    while (ancestor && !actualParent) {
+      if (ancestor instanceof THREE.Bone) actualParent = canonicalByBone.get(ancestor) ?? null;
+      ancestor = ancestor.parent;
+    }
+    const expectedParent = EXPECTED_CORE_PARENT[id];
+    if (actualParent !== expectedParent) hierarchyIssues.push({ boneId: id, expectedParent, actualParent });
+  }
   return {
     hasSkinnedMesh: skinnedMeshCount > 0,
     skinnedMeshCount,
@@ -68,6 +106,7 @@ export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationRe
     mappedCoreJointCount: binding.mappedBoneCount,
     missingCoreJointIds: binding.missingBoneIds,
     bentoExtendedBoneCount: extendedNames.length,
+    hierarchyIssues,
     skeletonNames: [...skeletonNames].sort(),
   };
 }
