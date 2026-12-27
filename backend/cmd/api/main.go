@@ -122,9 +122,9 @@ func main() {
 				created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 			);
 		`); err != nil {
-			log.Printf("startup migration 0030/0032 warning: %v", err)
+			log.Printf("startup schema bootstrap warning: %v", err)
 		} else {
-			log.Printf("startup migration 0030/0032 ensured")
+			log.Printf("startup schema bootstrap ensured")
 		}
 		for _, superEmail := range splitCSV(os.Getenv("IMAGO_SUPER_ADMIN_EMAIL"), "") {
 			if _, err := db.Exec(migCtx, `UPDATE imago_users SET account_role='admin', updated_at=now() WHERE lower(email)=$1 AND account_role <> 'admin'`, superEmail); err != nil {
