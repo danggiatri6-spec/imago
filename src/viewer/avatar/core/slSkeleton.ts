@@ -2754,6 +2754,42 @@ export function indexSlBentoBones(root: THREE.Object3D): Map<string, THREE.Objec
 }
 
 /**
+ * Rebuilds the legacy AK male GLB's flattened joint tree into a hierarchical
+ * SL-like chain while preserving every joint's bind-pose world transform.
+ * Standard Bento rigs that already contain mPelvis are left untouched.
+ */
+export function normalizeLegacyAkSlHierarchy(root: THREE.Object3D): { applied: boolean; reparentedCount: number } {
+  const byName = new Map<string, THREE.Object3D>();
+  root.traverse((obj) => {
+    if (obj.name) byName.set(obj.name.trim().toLowerCase(), obj);
+  });
+  if (byName.has("mpelvis") || !byName.has("pelvis")) {
+    return { applied: false, reparentedCount: 0 };
+  }
+
+  const links: Array<[string, string]> = [
+    ["BELLY", "PELVIS"], ["CHEST", "BELLY"], ["NECK", "CHEST"], ["HEAD", "NECK"],
+    ["L_CLAVICLE", "CHEST"], ["L_UPPER_ARM", "L_CLAVICLE"],
+    ["L_LOWER_ARM", "L_UPPER_ARM"], ["mWristLeft", "L_LOWER_ARM"], ["L_HAND", "mWristLeft"],
+    ["R_CLAVICLE", "CHEST"], ["R_UPPER_ARM", "R_CLAVICLE"],
+    ["R_LOWER_ARM", "R_UPPER_ARM"], ["mWristRight", "R_LOWER_ARM"], ["R_HAND", "mWristRight"],
+    ["L_UPPER_LEG", "PELVIS"], ["L_LOWER_LEG", "L_UPPER_LEG"], ["mAnkleLeft", "L_LOWER_LEG"],
+    ["R_UPPER_LEG", "PELVIS"], ["R_LOWER_LEG", "R_UPPER_LEG"], ["mAnkleRight", "R_LOWER_LEG"],
+  ];
+  root.updateMatrixWorld(true);
+  let reparentedCount = 0;
+  for (const [childName, parentName] of links) {
+    const child = byName.get(childName.toLowerCase());
+    const parent = byName.get(parentName.toLowerCase());
+    if (!child || !parent || child === parent || child.parent === parent) continue;
+    parent.attach(child);
+    reparentedCount++;
+  }
+  root.updateMatrixWorld(true);
+  return { applied: reparentedCount > 0, reparentedCount };
+}
+
+/**
  * Ensures every bone from the 133-bone SL Bento hierarchy exists on the rig
  * by attaching missing extended/base bones under their SL parent bone.
  * Returns the number of bones synthesized.
