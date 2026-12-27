@@ -73,6 +73,7 @@ describe("canonical SL Bento skeleton", () => {
       root.add(bone);
       source.set(name, bone);
     });
+    root.updateMatrixWorld(true);
     const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     mesh.bind(new THREE.Skeleton([...source.values()]));
     root.add(mesh);
