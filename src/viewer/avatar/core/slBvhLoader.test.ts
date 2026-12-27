@@ -97,10 +97,10 @@ Frame Time: 0.033333
       const sample = sampleSlBvhQuaternions(clip, Math.min(0.2, clip.frameTime), "sl-zup", animation.looped);
       expect(Object.keys(sample).length, animation.id).toBeGreaterThan(10);
       for (const quaternion of Object.values(sample)) {
-        expect(quaternion?.x).toBeFinite();
-        expect(quaternion?.y).toBeFinite();
-        expect(quaternion?.z).toBeFinite();
-        expect(quaternion?.w).toBeFinite();
+        expect(Number.isFinite(quaternion?.x), `x component for ${animation.id}`).toBe(true);
+        expect(Number.isFinite(quaternion?.y), `y component for ${animation.id}`).toBe(true);
+        expect(Number.isFinite(quaternion?.z), `z component for ${animation.id}`).toBe(true);
+        expect(Number.isFinite(quaternion?.w), `w component for ${animation.id}`).toBe(true);
       }
     }
   });
