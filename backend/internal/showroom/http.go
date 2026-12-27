@@ -132,6 +132,10 @@ func (h *Handler) isAdmin(u auth.User) bool {
 	return false
 }
 
+func (h *Handler) canManageShowroom(u auth.User) bool {
+	return auth.CanWriteAssets(strings.ToLower(strings.TrimSpace(u.EffectiveRole))) || h.isAdmin(u)
+}
+
 func (h *Handler) getPublicSettings(w http.ResponseWriter, r *http.Request) {
 	s, err := h.loadSettings(r.Context())
 	if err != nil {
@@ -308,6 +312,7 @@ func (h *Handler) getScene(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) saveScene(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context())
 	if !ok || u.ID == "" { fail(w, http.StatusUnauthorized, "authentication required"); return }
+	if !h.canManageShowroom(u) { fail(w, http.StatusForbidden, "creator access required"); return }
 	var scene SceneDocument
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256*1024)).Decode(&scene); err != nil { fail(w, http.StatusBadRequest, "invalid scene JSON or scene exceeds 256 KB"); return }
 	if len(scene.Objects) > 40 { fail(w, http.StatusBadRequest, "scene may contain at most 40 objects"); return }
@@ -414,6 +419,10 @@ func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context())
 	if !ok || u.ID == "" {
 		fail(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	if !h.canManageShowroom(u) {
+		fail(w, http.StatusForbidden, "creator access required")
 		return
 	}
 	var in struct {
@@ -531,6 +540,10 @@ func (h *Handler) renewItem(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context())
 	if !ok || u.ID == "" {
 		fail(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	if !h.canManageShowroom(u) {
+		fail(w, http.StatusForbidden, "creator access required")
 		return
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
