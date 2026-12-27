@@ -2763,19 +2763,21 @@ export function normalizeLegacyAkSlHierarchy(root: THREE.Object3D): { applied: b
   root.traverse((obj) => {
     if (obj.name) byName.set(obj.name.trim().toLowerCase(), obj);
   });
-  if (byName.has("mpelvis") || !byName.has("pelvis")) {
-    return { applied: false, reparentedCount: 0 };
-  }
+  const standardPelvis = byName.get("mpelvis");
+  const legacyPelvis = byName.get("pelvis");
+  if (!standardPelvis && !legacyPelvis) return { applied: false, reparentedCount: 0 };
 
-  const links: Array<[string, string]> = [
-    ["BELLY", "PELVIS"], ["CHEST", "BELLY"], ["NECK", "CHEST"], ["HEAD", "NECK"],
-    ["L_CLAVICLE", "CHEST"], ["L_UPPER_ARM", "L_CLAVICLE"],
-    ["L_LOWER_ARM", "L_UPPER_ARM"], ["mWristLeft", "L_LOWER_ARM"], ["L_HAND", "mWristLeft"],
-    ["R_CLAVICLE", "CHEST"], ["R_UPPER_ARM", "R_CLAVICLE"],
-    ["R_LOWER_ARM", "R_UPPER_ARM"], ["mWristRight", "R_LOWER_ARM"], ["R_HAND", "mWristRight"],
-    ["L_UPPER_LEG", "PELVIS"], ["L_LOWER_LEG", "L_UPPER_LEG"], ["mAnkleLeft", "L_LOWER_LEG"],
-    ["R_UPPER_LEG", "PELVIS"], ["R_LOWER_LEG", "R_UPPER_LEG"], ["mAnkleRight", "R_LOWER_LEG"],
-  ];
+  const links: Array<[string, string]> = standardPelvis
+    ? [["mHipLeft", "mPelvis"], ["mHipRight", "mPelvis"]]
+    : [
+        ["BELLY", "PELVIS"], ["CHEST", "BELLY"], ["NECK", "CHEST"], ["HEAD", "NECK"],
+        ["L_CLAVICLE", "CHEST"], ["L_UPPER_ARM", "L_CLAVICLE"],
+        ["L_LOWER_ARM", "L_UPPER_ARM"], ["mWristLeft", "L_LOWER_ARM"], ["L_HAND", "mWristLeft"],
+        ["R_CLAVICLE", "CHEST"], ["R_UPPER_ARM", "R_CLAVICLE"],
+        ["R_LOWER_ARM", "R_UPPER_ARM"], ["mWristRight", "R_LOWER_ARM"], ["R_HAND", "mWristRight"],
+        ["L_UPPER_LEG", "PELVIS"], ["L_LOWER_LEG", "L_UPPER_LEG"], ["mAnkleLeft", "L_LOWER_LEG"],
+        ["R_UPPER_LEG", "PELVIS"], ["R_LOWER_LEG", "R_UPPER_LEG"], ["mAnkleRight", "R_LOWER_LEG"],
+      ];
   root.updateMatrixWorld(true);
   let reparentedCount = 0;
   for (const [childName, parentName] of links) {
