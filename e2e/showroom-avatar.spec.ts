@@ -11,12 +11,13 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
       }
     });
 
-    await page.goto("/showroom", { waitUntil: "domcontentloaded" });
-    await expect(page.locator("canvas")).toBeVisible({ timeout: 20_000 });
-    const femaleAsset = await page.waitForResponse(
+    const femaleAssetPromise = page.waitForResponse(
       (response) => response.url().includes("/models/avatars/female-ak-final-sl.glb"),
       { timeout: 60_000 },
     );
+    await page.goto("/showroom", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("canvas")).toBeVisible({ timeout: 20_000 });
+    const femaleAsset = await femaleAssetPromise;
     expect(femaleAsset.status()).toBe(200);
     await expect(page.getByText(/SL Ruth \+ AK Mesh Head 已就绪/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/运行时 19\/19/)).toBeVisible();
