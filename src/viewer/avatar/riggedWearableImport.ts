@@ -75,6 +75,16 @@ function normalizeBoneName(value: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
+// Blender/Collada exporters commonly prefix SL joints (for example
+// Armature_mChest). Resolve the canonical SL suffix before alias matching so
+// these files are recognized as native Bento rigs instead of "unknown".
+function normalizeSlBoneName(value: string): string {
+  const trimmed = value.trim();
+  const suffix = trimmed.match(/(m[A-Z][A-Za-z0-9]+)$/);
+  const candidate = suffix?.[1] ?? trimmed;
+  return normalizeBoneName(candidate).replace(/^avatar/, "");
+}
+
 const VRM_ALIASES: Record<CanonicalBoneId, string[]> = {
   pelvis: ["hips", "pelvis"],
   spine: ["spine"],
@@ -106,14 +116,16 @@ function aliasesFor(id: CanonicalBoneId): string[] {
 }
 
 function isSlBentoBoneName(name: string): boolean {
-  const normalized = normalizeBoneName(name).replace(/^avatar/, "");
-  return SL_SKELETON_BONES.some((bone) => [bone.name, ...bone.aliases].some((alias) => normalizeBoneName(alias).replace(/^avatar/, "") === normalized));
+  const normalized = normalizeSlBoneName(name);
+  return SL_SKELETON_BONES.some((bone) =>
+    [bone.name, ...bone.aliases].some((alias) => normalizeSlBoneName(alias) === normalized),
+  );
 }
 
 function canonicalForBone(name: string): CanonicalBoneId | null {
-  const normalized = normalizeBoneName(name);
+  const normalized = normalizeSlBoneName(name);
   for (const id of CANONICAL_IDS) {
-    if (aliasesFor(id).includes(normalized)) return id;
+    if (aliasesFor(id).includes(normalizeBoneName(name)) || aliasesFor(id).includes(normalized)) return id;
   }
   return null;
 }
@@ -316,10 +328,14 @@ function profileForNames(names: string[]): WearableRigProfile {
   const normalized = names.map(normalizeBoneName);
   const has = (name: string) => normalized.includes(normalizeBoneName(name));
   const slHits = names.filter(isSlBentoBoneName).length;
+  const hasExplicitSlJoint = names.some((name) => /(?:^|[_:])m[A-Z][A-Za-z0-9]+$/.test(name.trim()));
   const mhHits = Object.values(MAKEHUMAN_BONE_ALIASES).flat().filter(has).length;
   const mixamoHits = ["mixamorigHips", "mixamorigSpine", "mixamorigLeftArm", "mixamorigRightArm"].filter(has).length;
   const vrmHits = names.filter((name) => /^J_Bip_/i.test(name)).length;
-  if (slHits >= 4) return "sl-bento";
+  // Small hair/footwear rigs may contain only two or three SL joints. An
+  // explicit m* Bento joint plus another recognized joint is sufficient;
+  // generic aliases such as "hip" alone must not claim an SL rig.
+  if ((slHits >= 2 && hasExplicitSlJoint) || slHits >= 4) return "sl-bento";
   if (vrmHits >= 4) return "vrm-humanoid";
   if (mixamoHits >= 2) return "mixamo";
   if (mhHits >= 4) return "makehuman";
