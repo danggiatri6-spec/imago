@@ -225,6 +225,84 @@ describe("canonical SL Bento skeleton", () => {
     expect(Array.from(headGeometry.getAttribute("skinIndex").array as ArrayLike<number>)).toEqual(headIndicesBefore);
   });
 
+  it("inserts weighted Ruth compatibility aliases into the shared SL motion chain", () => {
+    const root = new THREE.Group();
+    const make = (name: string, parent: THREE.Object3D): THREE.Bone => {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      bone.position.set(0.01, 0.02, 0.03);
+      parent.add(bone);
+      return bone;
+    };
+    const mPelvis = new THREE.Bone(); mPelvis.name = "mPelvis"; root.add(mPelvis);
+    const pelvisAlias = make("PELVIS", mPelvis);
+    const mSpine1 = make("mSpine1", mPelvis);
+    const mSpine2 = make("mSpine2", mSpine1);
+    const mTorso = make("mTorso", mSpine2);
+    const bellyAlias = make("BELLY", mTorso);
+    const mSpine3 = make("mSpine3", mTorso);
+    const mSpine4 = make("mSpine4", mSpine3);
+    const mChest = make("mChest", mSpine4);
+    const chestAlias = make("CHEST", mChest);
+    const mNeck = make("mNeck", mChest);
+    const neckAlias = make("NECK", mNeck);
+    const mHead = make("mHead", mNeck);
+    const headAlias = make("HEAD", mHead);
+    const faceRoot = make("mFaceRoot", mHead);
+    const mCollarLeft = make("mCollarLeft", mChest);
+    const collarAlias = make("L_CLAVICLE", mCollarLeft);
+    const mShoulderLeft = make("mShoulderLeft", mCollarLeft);
+    const upperArmAlias = make("L_UPPER_ARM", mShoulderLeft);
+    const mElbowLeft = make("mElbowLeft", mShoulderLeft);
+    const lowerArmAlias = make("L_LOWER_ARM", mElbowLeft);
+    const mWristLeft = make("mWristLeft", mElbowLeft);
+    const handAlias = make("L_HAND", mWristLeft);
+    const finger = make("mHandIndex1Left", mWristLeft);
+    const mHipLeft = make("mHipLeft", mPelvis);
+    const upperLegAlias = make("L_UPPER_LEG", mHipLeft);
+    const mKneeLeft = make("mKneeLeft", mHipLeft);
+    const lowerLegAlias = make("L_LOWER_LEG", mKneeLeft);
+    const mAnkleLeft = make("mAnkleLeft", mKneeLeft);
+    const footAlias = make("L_FOOT", mAnkleLeft);
+    const foot = make("mFootLeft", mAnkleLeft);
+
+    root.updateMatrixWorld(true);
+    const originalBones = [mPelvis, pelvisAlias, mSpine1, mSpine2, mTorso, bellyAlias, mSpine3, mSpine4,
+      mChest, chestAlias, mNeck, neckAlias, mHead, headAlias, faceRoot, mCollarLeft, collarAlias,
+      mShoulderLeft, upperArmAlias, mElbowLeft, lowerArmAlias, mWristLeft, handAlias, finger,
+      mHipLeft, upperLegAlias, mKneeLeft, lowerLegAlias, mAnkleLeft, footAlias, foot];
+    const bindWorld = new Map(originalBones.map((bone) => [bone, bone.matrixWorld.clone()]));
+    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.bind(new THREE.Skeleton(originalBones));
+    root.add(mesh);
+
+    const result = completeSlBentoHierarchy(root, 1);
+    root.updateMatrixWorld(true);
+
+    expect(result.reparentedCount).toBeGreaterThan(0);
+    expect(mSpine1.parent).toBe(pelvisAlias);
+    expect(mSpine3.parent).toBe(bellyAlias);
+    expect(mNeck.parent).toBe(chestAlias);
+    expect(mHead.parent).toBe(neckAlias);
+    expect(faceRoot.parent).toBe(headAlias);
+    expect(mCollarLeft.parent).toBe(chestAlias);
+    expect(mShoulderLeft.parent).toBe(collarAlias);
+    expect(mElbowLeft.parent).toBe(upperArmAlias);
+    expect(mWristLeft.parent).toBe(lowerArmAlias);
+    expect(finger.parent).toBe(handAlias);
+    expect(mHipLeft.parent).toBe(pelvisAlias);
+    expect(mKneeLeft.parent).toBe(upperLegAlias);
+    expect(mAnkleLeft.parent).toBe(lowerLegAlias);
+    expect(foot.parent).toBe(footAlias);
+    for (const bone of originalBones) {
+      bone.matrixWorld.elements.forEach((value, index) => {
+        expect(value).toBeCloseTo(bindWorld.get(bone)!.elements[index], 6);
+      });
+    }
+    expect(mesh.skeleton.bones).toContain(faceRoot);
+    expect(mesh.skeleton.bones).toContain(finger);
+  });
+
   it("resolves official aliases and prefixed Bento names", () => {
     const root = new THREE.Group();
     const pelvis = new THREE.Bone();
