@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import * as THREE from "three";
-import { createSlBvhRigBinding, validateSlBentoRig } from "./slGltfAnimationRetarget";
+import { applySlBvhAnimation, createSlBvhRigBinding, validateSlBentoRig } from "./slGltfAnimationRetarget";
+import { preloadSlBvhClip } from "./slBvhLoader";
 import { normalizeLegacyAkSlHierarchy } from "./slSkeleton";
 
 describe("SL BVH retargeting on GLB bone hierarchies", () => {
@@ -107,6 +110,56 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(report.bentoExtendedBoneCount).toBe(1);
     expect(report.missingCoreJointIds.length).toBeGreaterThan(0);
     expect(report.hierarchyIssues.length).toBeGreaterThan(0);
+  });
+
+  it("applies changing official SL walk frames to the mapped weighted leg joints", async () => {
+    const bvhText = fs.readFileSync(
+      path.resolve(process.cwd(), "public/animations/sl/avatar_walk.bvh"),
+      "utf8",
+    );
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => bvhText,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const clip = await preloadSlBvhClip("walk");
+      expect(clip).not.toBeNull();
+
+      const root = new THREE.Group();
+      const names = [
+        "PELVIS", "BELLY", "CHEST", "NECK", "HEAD",
+        "L_CLAVICLE", "L_UPPER_ARM", "L_LOWER_ARM", "L_HAND",
+        "R_CLAVICLE", "R_UPPER_ARM", "R_LOWER_ARM", "R_HAND",
+        "L_UPPER_LEG", "L_LOWER_LEG", "L_FOOT",
+        "R_UPPER_LEG", "R_LOWER_LEG", "R_FOOT",
+      ];
+      for (const name of names) {
+        const bone = new THREE.Bone();
+        bone.name = name;
+        root.add(bone);
+      }
+
+      const binding = createSlBvhRigBinding(root);
+      const leftLeg = binding.bones.leftUpperLeg;
+      const rightLeg = binding.bones.rightUpperLeg;
+      expect(leftLeg).toBeDefined();
+      expect(rightLeg).toBeDefined();
+
+      const restLeft = leftLeg!.quaternion.clone();
+      const restRight = rightLeg!.quaternion.clone();
+      expect(applySlBvhAnimation(binding, "walk", 0.2, 1)).toBe(true);
+      const firstLeft = leftLeg!.quaternion.clone();
+      const firstRight = rightLeg!.quaternion.clone();
+      expect(firstLeft.angleTo(restLeft)).toBeGreaterThan(1e-4);
+      expect(firstRight.angleTo(restRight)).toBeGreaterThan(1e-4);
+
+      expect(applySlBvhAnimation(binding, "walk", 0.6, 1)).toBe(true);
+      expect(leftLeg!.quaternion.angleTo(firstLeft)).toBeGreaterThan(1e-4);
+      expect(rightLeg!.quaternion.angleTo(firstRight)).toBeGreaterThan(1e-4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("accepts common GLTF humanoid bone aliases after name normalization", () => {
