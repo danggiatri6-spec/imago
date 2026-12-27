@@ -142,9 +142,32 @@ function normalizeBoneName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+/** Collect bones that actually receive non-zero vertex skin weights. */
+function collectWeightedBones(root: THREE.Object3D): Set<THREE.Bone> {
+  const weighted = new Set<THREE.Bone>();
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.SkinnedMesh)) return;
+    const indices = obj.geometry.getAttribute("skinIndex") as THREE.BufferAttribute | undefined;
+    const weights = obj.geometry.getAttribute("skinWeight") as THREE.BufferAttribute | undefined;
+    if (!indices || !weights) return;
+    const read = (attribute: THREE.BufferAttribute, vertex: number, component: number) =>
+      component === 0 ? attribute.getX(vertex) : component === 1 ? attribute.getY(vertex) :
+        component === 2 ? attribute.getZ(vertex) : attribute.getW(vertex);
+    for (let vertex = 0; vertex < Math.min(indices.count, weights.count); vertex++) {
+      for (let component = 0; component < 4; component++) {
+        if (read(weights, vertex, component) <= 1e-6) continue;
+        const bone = obj.skeleton.bones[Math.round(read(indices, vertex, component))];
+        if (bone) weighted.add(bone);
+      }
+    }
+  });
+  return weighted;
+}
+
 /** Bind an existing skinned GLB skeleton to the shared SL BVH canonical joint map. */
 export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
   const canonicalSlBones = indexSlBentoBones(root);
+  const weightedBones = collectWeightedBones(root);
   const byName = new Map<string, THREE.Bone>();
   root.traverse((obj) => {
     if (obj instanceof THREE.Bone) {
@@ -163,8 +186,14 @@ export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
     ];
     const canonicalName = SL_BENTO_BONE_ALIASES[id][0];
     const indexedBone = canonicalSlBones.get(canonicalName);
-    const bone = (indexedBone instanceof THREE.Bone ? indexedBone : undefined) ??
-      candidates.map((name) => byName.get(normalizeBoneName(name))).find(Boolean);
+    const candidateBones = candidates
+      .map((name) => byName.get(normalizeBoneName(name)))
+      .filter((candidate): candidate is THREE.Bone => candidate instanceof THREE.Bone);
+    // A GLB may contain an unweighted original m* joint alongside a weighted
+    // AK compatibility alias (e.g. female mPelvis + PELVIS). Drive the bone
+    // used by the skin, while retaining the original joint in the hierarchy.
+    const bone = candidateBones.find((candidate) => weightedBones.has(candidate)) ??
+      (indexedBone instanceof THREE.Bone ? indexedBone : undefined) ?? candidateBones[0];
     if (!bone) {
       missingBoneIds.push(id);
       continue;
