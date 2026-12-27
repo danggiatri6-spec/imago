@@ -944,6 +944,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 mode: attached.mode,
                 reboundBoneCount: attached.reboundBoneCount,
                 totalBoneCount: attached.totalBoneCount,
+                unmappedBones: attached.unmappedBones,
               });
             } else {
               fitFashionItemToMannequin(root, autoSlot, title || localFileName);
