@@ -619,6 +619,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "sit" | "wave" | "dance" | "crouch" | "hover">("walk");
+  const baseBodyGestureRef = useRef(baseBodyGesture);
+  useEffect(() => { baseBodyGestureRef.current = baseBodyGesture; }, [baseBodyGesture]);
   const [baseBodyGender, setBaseBodyGender] = useState<"female" | "male">("female");
   const [lightIntensity, setLightIntensity] = useState<number>(() => {
     const v = Number(initialParams.get("li"));
@@ -962,7 +964,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const animate = () => {
       raf = requestAnimationFrame(animate);
       const elapsed = (performance.now() - animateStart) / 1000;
-      for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodyGesture, elapsed, 0.35);
+      for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodyGestureRef.current, elapsed, 0.35);
       controls.update();
       renderer.render(scene, camera);
     };
@@ -984,7 +986,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       for (const body of baseBodyModels) { body.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; for (const mat of mats) mat.dispose(); } }); }
     scene.remove(showcaseGroup);
     };
-  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodyGesture, baseBodyGender]);
+  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodyGender]);
 
   const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
 
