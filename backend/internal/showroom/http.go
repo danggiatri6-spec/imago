@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -134,6 +136,21 @@ func (h *Handler) isAdmin(u auth.User) bool {
 
 func (h *Handler) canManageShowroom(u auth.User) bool {
 	return auth.CanWriteAssets(strings.ToLower(strings.TrimSpace(u.EffectiveRole))) || h.isAdmin(u)
+}
+
+func isPublicHTTPSURL(raw string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()) {
+		return false
+	}
+	return true
 }
 
 func (h *Handler) getPublicSettings(w http.ResponseWriter, r *http.Request) {
@@ -318,7 +335,7 @@ func (h *Handler) saveScene(w http.ResponseWriter, r *http.Request) {
 	if len(scene.Objects) > 40 { fail(w, http.StatusBadRequest, "scene may contain at most 40 objects"); return }
 	for _, object := range scene.Objects {
 		if strings.TrimSpace(object.ID) == "" || len(object.ID) > 100 || strings.TrimSpace(object.Title) == "" || len(object.Title) > 120 { fail(w, http.StatusBadRequest, "every scene object needs a valid id and title"); return }
-		if !strings.HasPrefix(object.ModelURL, "https://") && !strings.HasPrefix(object.ModelURL, "http://") { fail(w, http.StatusBadRequest, "every scene object needs a public modelUrl"); return }
+		if !isPublicHTTPSURL(object.ModelURL) { fail(w, http.StatusBadRequest, "every scene object needs a public HTTPS modelUrl"); return }
 		for _, value := range object.Scale { if value <= 0 || value > 100 { fail(w, http.StatusBadRequest, "scene object scale must be greater than 0 and no more than 100"); return } }
 	}
 	if scene.Objects == nil { scene.Objects = []SceneObject{} }
@@ -459,8 +476,8 @@ func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid category")
 		return
 	}
-	if thumbURL != "" && !strings.HasPrefix(thumbURL, "https://") && !strings.HasPrefix(thumbURL, "http://") { fail(w, http.StatusBadRequest, "invalid thumbUrl"); return }
-	if !strings.HasPrefix(modelURL, "https://") && !strings.HasPrefix(modelURL, "http://") {
+	if thumbURL != "" && !isPublicHTTPSURL(thumbURL) { fail(w, http.StatusBadRequest, "thumbUrl must be a public HTTPS URL"); return }
+	if !isPublicHTTPSURL(modelURL) {
 		fail(w, http.StatusBadRequest, "valid modelUrl is required")
 		return
 	}
