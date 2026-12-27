@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { attachMissingSlBentoBones, indexSlBentoBones, normalizeLegacyAkSlHierarchy, SL_SKELETON_BONES } from "./slSkeleton";
+import { attachMissingSlBentoBones, completeSlBentoHierarchy, indexSlBentoBones, normalizeLegacyAkSlHierarchy, SL_SKELETON_BONES } from "./slSkeleton";
 
 describe("canonical SL Bento skeleton", () => {
   it("contains the complete 133-joint official definition", () => {
@@ -67,6 +67,30 @@ describe("canonical SL Bento skeleton", () => {
       });
     }
     expect(normalizeLegacyAkSlHierarchy(root).reparentedCount).toBe(0);
+  });
+
+  it("completes the legacy male AK joint set into the full 133-bone Bento hierarchy", () => {
+    const root = new THREE.Group();
+    const names = ["PELVIS", "BELLY", "CHEST", "NECK", "HEAD",
+      "L_CLAVICLE", "L_UPPER_ARM", "L_LOWER_ARM", "mWristLeft", "L_HAND",
+      "R_CLAVICLE", "R_UPPER_ARM", "R_LOWER_ARM", "mWristRight", "R_HAND",
+      "L_UPPER_LEG", "L_LOWER_LEG", "mAnkleLeft", "R_UPPER_LEG", "R_LOWER_LEG", "mAnkleRight"];
+    const source = new Map<string, THREE.Bone>();
+    names.forEach((name, index) => { const bone = new THREE.Bone(); bone.name = name; bone.position.set(index * 0.01, 1 + index * 0.02, 0); root.add(bone); source.set(name, bone); });
+    root.updateMatrixWorld(true);
+    const before = new Map([...source].map(([name, bone]) => [name, bone.matrixWorld.clone()]));
+    const result = completeSlBentoHierarchy(root, 1);
+    root.updateMatrixWorld(true);
+    expect(result.bones.size).toBe(133);
+    expect(result.synthesizedBoneCount).toBe(114);
+    expect(result.bones.get("mPelvis")).toBe(source.get("PELVIS"));
+    expect(result.bones.get("mTorso")).toBe(source.get("BELLY"));
+    expect(source.get("BELLY")?.parent?.name).toBe("mSpine2");
+    expect(source.get("CHEST")?.parent?.name).toBe("mSpine4");
+    expect(source.get("L_UPPER_LEG")?.parent?.name).toBe("PELVIS");
+    for (const [name, bone] of source) {
+      bone.matrixWorld.elements.forEach((value, index) => expect(value).toBeCloseTo(before.get(name)!.elements[index], 6));
+    }
   });
 
   it("resolves official aliases and prefixed Bento names", () => {
