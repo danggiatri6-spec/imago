@@ -6,6 +6,7 @@ import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { uploadExhibitToR2 } from "../api/r2Upload";
 import { createSlBvhRigBinding, validateSlBentoRig, applySlBvhAnimation, preloadSlBvhAnimation, type SlBvhRigBinding } from "../viewer/avatar/core/slGltfAnimationRetarget";
+import { attachMissingSlBentoBones, indexSlBentoBones } from "../viewer/avatar/core/slSkeleton";
 
 import type { ExhibitCategory } from "../converter/folderReader";
 import {
@@ -180,6 +181,7 @@ async function loadAkBaseBody(kind: "female" | "male", targetHeight: number): Pr
   group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(group);
   const height = Math.max(0.01, box.max.y - box.min.y);
+  group.userData.slSkeletonLocalScale = height / 1.7;
   group.scale.setScalar(targetHeight / height);
   group.updateMatrixWorld(true);
   const fitted = new THREE.Box3().setFromObject(group);
@@ -776,12 +778,18 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         if (cancelled) return;
         showcaseGroup.add(body);
         baseBodyModels.push(body);
-        const animationBinding = createSlBvhRigBinding(body);
         const rigReport = validateSlBentoRig(body);
+        const canonicalBones = indexSlBentoBones(body);
+        const synthesizedBoneCount = attachMissingSlBentoBones(
+          canonicalBones,
+          Number(body.userData.slSkeletonLocalScale) || 1,
+        );
+        const animationBinding = createSlBvhRigBinding(body);
         baseBodyAnimationBindings.push(animationBinding);
         body.userData.slBentoMappedBoneCount = animationBinding.mappedBoneCount;
         body.userData.slBentoMappedBoneNames = animationBinding.mappedNames;
-        body.userData.slBentoMissingBoneIds = animationBinding.missingBoneIds;
+        body.userData.slBentoMissingBoneIds = rigReport.missingCoreJointIds;
+        body.userData.slBentoSynthesizedBoneCount = synthesizedBoneCount;
         body.userData.slBentoRigValidation = rigReport;
         void preloadSlBvhAnimation("idle");
         void preloadSlBvhAnimation("walk");
@@ -793,7 +801,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation("cheer");
         void preloadSlBvhAnimation("laugh");
         void preloadSlBvhAnimation("jump-charge");
-        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19" + (animationBinding.missingBoneIds.length ? " · 缺骨骼：" + animationBinding.missingBoneIds.join(", ") : " · 核心关节齐全") + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · Bento 扩展 " + rigReport.bentoExtendedBoneCount + " · 层级异常 " + rigReport.hierarchyIssues.length);
+        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19" + (animationBinding.missingBoneIds.length ? " · 缺骨骼：" + animationBinding.missingBoneIds.join(", ") : " · 核心关节齐全") + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · Bento 扩展 " + rigReport.bentoExtendedBoneCount + " · 新建关节 " + synthesizedBoneCount + " · 层级异常 " + rigReport.hierarchyIssues.length);
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
