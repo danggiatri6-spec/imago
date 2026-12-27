@@ -50,6 +50,7 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(report.skeletonBoneCount).toBe(3);
     expect(report.bentoExtendedBoneCount).toBe(1);
     expect(report.missingCoreJointIds.length).toBeGreaterThan(0);
+    expect(report.hierarchyIssues.length).toBeGreaterThan(0);
   });
 
   it("accepts common GLTF humanoid bone aliases after name normalization", () => {
