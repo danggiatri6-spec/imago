@@ -592,12 +592,13 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "jump-charge" | "sit" | "wave" | "bow" | "cheer" | "laugh" | "dance" | "crouch" | "hover">("walk");
   const baseBodyGestureRef = useRef(baseBodyGesture);
   const baseBodyGestureStartRef = useRef<number | null>(null);
+  const baseBodyReadyRef = useRef(false);
   useEffect(() => {
     baseBodyGestureRef.current = baseBodyGesture;
     let cancelled = false;
     baseBodyGestureStartRef.current = null;
     void preloadSlBvhAnimation(baseBodyGesture).then((clip) => {
-      if (!cancelled && clip) baseBodyGestureStartRef.current = performance.now() / 1000;
+      if (!cancelled && clip && baseBodyReadyRef.current) baseBodyGestureStartRef.current = performance.now() / 1000;
     });
     return () => { cancelled = true; };
   }, [baseBodyGesture]);
@@ -705,6 +706,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const host = canvasHostRef.current;
     if (!host) return;
 
+    baseBodyReadyRef.current = false;
+    baseBodyGestureStartRef.current = null;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(meta.bgTop);
 
@@ -778,6 +781,10 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         if (cancelled) return;
         showcaseGroup.add(body);
         baseBodyModels.push(body);
+        baseBodyReadyRef.current = true;
+        void preloadSlBvhAnimation(baseBodyGestureRef.current).then((clip) => {
+          if (clip && baseBodyReadyRef.current) baseBodyGestureStartRef.current = performance.now() / 1000;
+        });
         const sourceRigReport = validateSlBentoRig(body);
         const skeletonCompletion = completeSlBentoHierarchy(
           body,
@@ -967,6 +974,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
     return () => {
       cancelled = true;
+      baseBodyReadyRef.current = false;
+      baseBodyGestureStartRef.current = null;
       frameFnRef.current = null;
       wearableRootRef.current = null;
       wearableBaseTransformRef.current = null;
