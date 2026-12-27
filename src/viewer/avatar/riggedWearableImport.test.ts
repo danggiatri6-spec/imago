@@ -144,6 +144,30 @@ describe("riggedWearableImport auto-attachment & rigging", () => {
     }
     expect(wearableRoot.parent).toBe(avatarRoot);
   });
+  it("prefers the avatar bone that actually carries skin weights over an unweighted canonical alias", () => {
+    const avatarRoot = new THREE.Group();
+    const canonicalPelvis = new THREE.Bone(); canonicalPelvis.name = "mPelvis";
+    const weightedLegacyPelvis = new THREE.Bone(); weightedLegacyPelvis.name = "PELVIS";
+    avatarRoot.add(canonicalPelvis, weightedLegacyPelvis);
+
+    const bodyGeometry = new THREE.BufferGeometry();
+    bodyGeometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([1, 0, 0, 0], 4));
+    bodyGeometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([1, 0, 0, 0], 4));
+    const bodyMesh = new THREE.SkinnedMesh(bodyGeometry, new THREE.MeshBasicMaterial());
+    bodyMesh.bind(new THREE.Skeleton([canonicalPelvis, weightedLegacyPelvis]));
+    avatarRoot.add(bodyMesh);
+
+    const sourcePelvis = new THREE.Bone(); sourcePelvis.name = "mPelvis";
+    const wearableRoot = new THREE.Group();
+    wearableRoot.add(sourcePelvis);
+    const clothingMesh = new THREE.SkinnedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    clothingMesh.bind(new THREE.Skeleton([sourcePelvis]));
+    wearableRoot.add(clothingMesh);
+
+    const result = attachWearableToSlAvatar(wearableRoot, avatarRoot, { attachmentPoint: "mPelvis", isRigged: true });
+    expect(result.mode).toBe("rigged");
+    expect(clothingMesh.skeleton.bones[0]).toBe(weightedLegacyPelvis);
+  });
   it("parents non-rigged accessory directly under the inferred SL attachment bone", () => {
     const avatarRoot = new THREE.Group();
     const avatarHead = new THREE.Bone();
