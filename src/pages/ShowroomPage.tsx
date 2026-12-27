@@ -730,15 +730,15 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const sceneObjectAssetKey = useMemo(() => sceneObjects.map((item) => item.id + ":" + item.blobKey + ":" + (item.modelUrl || "")).join("|"), [sceneObjects]);
 
   useEffect(() => {
-    if (!creatorMode || !creatorAccount?.avatarName || sceneCloudLoaded || sceneObjects.length > 0) return;
+    if (!creatorMode || !creatorAccount?.avatarName || sceneCloudLoaded) return;
     let cancelled = false;
     const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
     void fetch(apiBase + "/api/showroom/scene", { credentials: "include" })
-      .then(async (response) => { if (!response.ok) throw new Error("HTTP " + response.status); return response.json() as Promise<{ objects?: ShowroomSceneObject[] }>; })
-      .then((data) => { if (cancelled) return; const restored = Array.isArray(data.objects) ? data.objects.map((item) => ({ ...item, blobKey: item.blobKey || item.id })) : []; if (restored.length) setSceneObjects(restored); setSceneCloudLoaded(true); })
+      .then(async (response) => { if (!response.ok) throw new Error("HTTP " + response.status); return response.json() as Promise<{ objects?: ShowroomSceneObject[]; updatedAt?: string }>; })
+      .then((data) => { if (cancelled) return; const restored = Array.isArray(data.objects) ? data.objects.map((item) => ({ ...item, blobKey: item.blobKey || item.id })) : []; if (restored.length || data.updatedAt) setSceneObjects(restored); setSceneCloudLoaded(true); })
       .catch(() => { if (!cancelled) setSceneCloudLoaded(true); });
     return () => { cancelled = true; };
-  }, [creatorMode, creatorAccount?.avatarName, sceneCloudLoaded, sceneObjects.length]);
+  }, [creatorMode, creatorAccount?.avatarName, sceneCloudLoaded]);
 
   useEffect(() => {
     if (!publicCreatorUsername) return;
@@ -1260,7 +1260,6 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   };
   const handleSaveSceneToCloud = async () => {
     if (!creatorMode || !creatorAccount) { setStatusMsg("请先登录 Creator 账号，再保存场景到云端。"); return; }
-    if (!sceneObjects.length) { setStatusMsg("场景中还没有环境构件。"); return; }
     setIsSavingScene(true);
     try {
       const thumbBlob = await captureCanvasThumbBlob(canvasHostRef.current);
@@ -1885,7 +1884,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 <span>＋ 多次导入环境构件（最多 40 件，每件 100 MB）</span>
                 <input type="file" multiple accept=".glb,.gltf,.dae" onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; void handleEnvironmentFiles(files); }} />
               </label>
-              {sceneObjects.length > 0 && <div style={{ display: "grid", gap: 7 }}>
+              {(sceneObjects.length > 0 || sceneCloudLoaded) && <div style={{ display: "grid", gap: 7 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                   <strong style={{ fontSize: 11 }}>场景对象（{sceneObjects.length}）</strong>
                   <button type="button" disabled={isSavingScene} onClick={() => void handleSaveSceneToCloud()} style={{ padding: "5px 8px", border: 0, borderRadius: 6, background: meta.accent, color: "#fff", fontSize: 10, fontWeight: 700, cursor: isSavingScene ? "wait" : "pointer", opacity: isSavingScene ? 0.65 : 1 }}>{isSavingScene ? "正在保存…" : "保存场景到云端"}</button>
