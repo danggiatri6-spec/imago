@@ -2874,6 +2874,35 @@ export function completeSlBentoHierarchy(
   }
   root.updateMatrixWorld(true);
 
+  // Some Ruth exports contain a second, weighted compatibility joint as a
+  // leaf directly below its canonical m* joint (for example PELVIS below
+  // mPelvis, BELLY below mTorso, and L_UPPER_LEG below mHipLeft). Insert that
+  // weighted joint into the motion chain by moving the canonical joint's
+  // other children beneath it. Object3D.attach preserves each child's bind-
+  // pose world transform, while BVH rotations on the weighted alias now carry
+  // the downstream spine, head, arm, leg, hand, and Bento facial joints.
+  const weightedAliasPairs: Array<[string, string]> = [
+    ["mPelvis", "PELVIS"], ["mTorso", "BELLY"], ["mChest", "CHEST"],
+    ["mNeck", "NECK"], ["mHead", "HEAD"],
+    ["mCollarLeft", "L_CLAVICLE"], ["mShoulderLeft", "L_UPPER_ARM"],
+    ["mElbowLeft", "L_LOWER_ARM"], ["mWristLeft", "L_HAND"],
+    ["mCollarRight", "R_CLAVICLE"], ["mShoulderRight", "R_UPPER_ARM"],
+    ["mElbowRight", "R_LOWER_ARM"], ["mWristRight", "R_HAND"],
+    ["mHipLeft", "L_UPPER_LEG"], ["mKneeLeft", "L_LOWER_LEG"], ["mAnkleLeft", "L_FOOT"],
+    ["mHipRight", "R_UPPER_LEG"], ["mKneeRight", "R_LOWER_LEG"], ["mAnkleRight", "R_FOOT"],
+  ];
+  for (const [canonicalName, aliasName] of weightedAliasPairs) {
+    const canonical = byName.get(canonicalName.toLowerCase());
+    const alias = byName.get(aliasName.toLowerCase());
+    if (!(canonical instanceof THREE.Bone) || !(alias instanceof THREE.Bone) || alias.parent !== canonical) continue;
+    for (const child of [...canonical.children]) {
+      if (child === alias) continue;
+      alias.attach(child);
+      reparentedCount++;
+    }
+  }
+  root.updateMatrixWorld(true);
+
   // Add every canonical joint to each imported SkinnedMesh skeleton as well
   // as the scene graph. New joints receive bind inverses from their preserved
   // bind-pose world matrices; existing skin indices and weights are unchanged.
