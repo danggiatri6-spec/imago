@@ -133,8 +133,13 @@ export async function importSlWearableBatch(files: File[]): Promise<ImportedSlWe
     let suffix = 2;
     while (seen.has(id)) id = `${idBase}-${suffix++}`;
     seen.add(id);
-    const report = inspectWearableObject3D(gltf.scene, file.name);
-    return { id, fileName: file.name, root: gltf.scene, report };
+    try {
+      const report = inspectWearableObject3D(gltf.scene, file.name);
+      return { id, fileName: file.name, root: gltf.scene, report };
+    } catch (error) {
+      disposeSlWearable(gltf.scene);
+      throw new Error(`无法分析 ${file.name} 的 SL 骨架：${error instanceof Error ? error.message : String(error)}`);
+    }
   }));
 
   const prepared = parsed.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
