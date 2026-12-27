@@ -2768,7 +2768,7 @@ export function attachMissingSlBentoBones(
     if (!def.parent) continue;
     const parentObj = bones.get(def.parent);
     if (!parentObj) continue;
-    const node = new THREE.Group();
+    const node = new THREE.Bone();
     node.name = def.name;
     const [tx, ty, tz] = slPosToThree(def.posSl, scale);
     node.position.set(tx, ty, tz);
