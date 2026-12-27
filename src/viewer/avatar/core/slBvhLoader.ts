@@ -102,6 +102,7 @@ export function parseSlBvh(bvhText: string, name = "sl-bvh"): ParsedSlBvhClip {
   let channelOffset = 0;
   let inMotion = false;
   let frameTime = 1 / 30;
+  let declaredFrameCount: number | null = null;
   const frames: Float32Array[] = [];
 
   for (let i = 0; i < lines.length; i++) {
@@ -143,17 +144,34 @@ export function parseSlBvh(bvhText: string, name = "sl-bvh"): ParsedSlBvhClip {
         channelOffset += count;
       }
     } else {
-      if (line.startsWith("Frames:")) continue;
+      if (line.startsWith("Frames:")) {
+        const count = Number.parseInt(line.slice("Frames:".length).trim(), 10);
+        if (!Number.isInteger(count) || count < 1) throw new Error(`Invalid BVH Frames declaration: ${line}`);
+        declaredFrameCount = count;
+        continue;
+      }
       if (line.startsWith("Frame Time:")) {
         const ft = parseFloat(line.split(":")[1]);
         if (Number.isFinite(ft) && ft > 0) frameTime = ft;
         continue;
       }
       const nums = line.split(/\s+/).map(Number);
-      if (nums.length >= channelOffset && !Number.isNaN(nums[0])) {
-        frames.push(Float32Array.from(nums));
+      if (nums.some((value) => !Number.isFinite(value))) {
+        throw new Error(\`Invalid numeric data in BVH frame \${frames.length + 1}\`);
       }
+      if (nums.length !== channelOffset) {
+        throw new Error(\`BVH frame \${frames.length + 1} has \${nums.length} channels; expected \${channelOffset}\`);
+      }
+      frames.push(Float32Array.from(nums));
     }
+  }
+
+  if (!inMotion || channelOffset === 0 || joints.length === 0) {
+    throw new Error("Invalid BVH: missing hierarchy channels or MOTION section");
+  }
+  if (frames.length === 0) throw new Error("Invalid BVH: no motion frames found");
+  if (declaredFrameCount !== null && frames.length !== declaredFrameCount) {
+    throw new Error(`BVH declares ${declaredFrameCount} frames but contains ${frames.length}`);
   }
 
   return {
