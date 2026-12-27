@@ -589,7 +589,16 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "jump-charge" | "sit" | "wave" | "bow" | "cheer" | "laugh" | "dance" | "crouch" | "hover">("walk");
   const baseBodyGestureRef = useRef(baseBodyGesture);
-  useEffect(() => { baseBodyGestureRef.current = baseBodyGesture; }, [baseBodyGesture]);
+  const baseBodyGestureStartRef = useRef<number | null>(null);
+  useEffect(() => {
+    baseBodyGestureRef.current = baseBodyGesture;
+    let cancelled = false;
+    baseBodyGestureStartRef.current = null;
+    void preloadSlBvhAnimation(baseBodyGesture).then((clip) => {
+      if (!cancelled && clip) baseBodyGestureStartRef.current = performance.now() / 1000;
+    });
+    return () => { cancelled = true; };
+  }, [baseBodyGesture]);
   const [baseBodyGender, setBaseBodyGender] = useState<"female" | "male">("female");
   const [lightIntensity, setLightIntensity] = useState<number>(() => {
     const v = Number(initialParams.get("li"));
@@ -941,7 +950,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const animate = () => {
       raf = requestAnimationFrame(animate);
       const elapsed = (performance.now() - animateStart) / 1000;
-      for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodyGestureRef.current, elapsed, 0.35);
+      const gestureStartedAt = baseBodyGestureStartRef.current;
+      const gestureElapsed = gestureStartedAt === null ? 0 : Math.max(0, performance.now() / 1000 - gestureStartedAt);
+      for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodyGestureRef.current, gestureElapsed, 0.35);
       controls.update();
       renderer.render(scene, camera);
     };
