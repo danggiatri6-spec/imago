@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { attachMissingSlBentoBones, completeSlBentoHierarchy, indexSlBentoBones, normalizeLegacyAkSlHierarchy, slRotationToThree, SL_SKELETON_BONES } from "./slSkeleton";
+import { validateSlBentoRig } from "./slGltfAnimationRetarget";
 
 describe("canonical SL Bento skeleton", () => {
   it("converts SL Z-up local rotations into Three.js Y-up axes", () => {
@@ -104,6 +105,33 @@ describe("canonical SL Bento skeleton", () => {
     for (const [name, bone] of source) {
       bone.matrixWorld.elements.forEach((value, index) => expect(value).toBeCloseTo(before.get(name)!.elements[index], 6));
     }
+  });
+
+  it("is idempotent and completes every distinct imported skin skeleton", () => {
+    const root = new THREE.Group();
+    const pelvis = new THREE.Bone();
+    pelvis.name = "mPelvis";
+    root.add(pelvis);
+    const first = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    first.bind(new THREE.Skeleton([pelvis]));
+    const second = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    second.bind(new THREE.Skeleton([pelvis]));
+    root.add(first, second);
+
+    const firstPass = completeSlBentoHierarchy(root, 1);
+    const secondPass = completeSlBentoHierarchy(root, 1);
+    expect(firstPass.bones.size).toBe(133);
+    expect(firstPass.synthesizedBoneCount).toBe(132);
+    expect(secondPass.synthesizedBoneCount).toBe(0);
+    expect(secondPass.reparentedCount).toBe(0);
+    expect(first.skeleton.bones).toHaveLength(133);
+    expect(second.skeleton.bones).toHaveLength(133);
+    expect(first.skeleton.boneInverses).toHaveLength(133);
+    expect(second.skeleton.boneInverses).toHaveLength(133);
+    const report = validateSlBentoRig(root);
+    expect(report.mappedCoreJointCount).toBe(19);
+    expect(report.missingCoreJointIds).toEqual([]);
+    expect(report.hierarchyIssues).toEqual([]);
   });
 
   it("resolves official aliases and prefixed Bento names", () => {
