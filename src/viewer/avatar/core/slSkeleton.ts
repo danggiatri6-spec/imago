@@ -2855,5 +2855,25 @@ export function completeSlBentoHierarchy(
     reparentedCount++;
   }
   root.updateMatrixWorld(true);
+
+  // Add every canonical joint to each imported SkinnedMesh skeleton as well
+  // as the scene graph. New joints receive bind inverses from their preserved
+  // bind-pose world matrices; existing skin indices and weights are unchanged.
+  const skeletons = new Set<THREE.Skeleton>();
+  root.traverse((obj) => {
+    if (obj instanceof THREE.SkinnedMesh && obj.skeleton) skeletons.add(obj.skeleton);
+  });
+  for (const skeleton of skeletons) {
+    const present = new Set(skeleton.bones);
+    for (const def of SL_SKELETON_BONES) {
+      const bone = bones.get(def.name);
+      if (!(bone instanceof THREE.Bone) || present.has(bone)) continue;
+      skeleton.bones.push(bone);
+      skeleton.boneInverses.push(bone.matrixWorld.clone().invert());
+      present.add(bone);
+    }
+    skeleton.init();
+    skeleton.update();
+  }
   return { bones, synthesizedBoneCount, reparentedCount };
 }
