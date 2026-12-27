@@ -155,6 +155,7 @@ export function parseSlBvh(bvhText: string, name = "sl-bvh"): ParsedSlBvhClip {
         if (Number.isFinite(ft) && ft > 0) frameTime = ft;
         continue;
       }
+      // Reject malformed numeric rows before building the typed frame buffer.
       const nums = line.split(/\s+/).map(Number);
       if (nums.some((value) => !Number.isFinite(value))) {
         throw new Error(`Invalid numeric data in BVH frame ${frames.length + 1}`);
