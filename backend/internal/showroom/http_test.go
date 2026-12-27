@@ -66,6 +66,7 @@ func TestIsPublicHTTPSURL(t *testing.T) {
 		{url: "https://127.0.0.1/model.glb", want: false},
 		{url: "https://192.168.1.10/model.glb", want: false},
 		{url: "https://storage.internal/model.glb", want: false},
+		{url: "https://metadata/model.glb", want: false},
 		{url: "https://user:pass@cdn.inrealm.cc/model.glb", want: false},
 		{url: "/items/123/model.glb", want: false},
 	}
