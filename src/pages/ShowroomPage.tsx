@@ -770,6 +770,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         const animationBinding = createSlBvhRigBinding(body);
         baseBodyAnimationBindings.push(animationBinding);
         body.userData.slBentoMappedBoneCount = animationBinding.mappedBoneCount;
+        body.userData.slBentoMappedBoneNames = animationBinding.mappedNames;
+        body.userData.slBentoMissingBoneIds = animationBinding.missingBoneIds;
         void preloadSlBvhAnimation("idle");
         void preloadSlBvhAnimation("walk");
         void preloadSlBvhAnimation("run");
@@ -780,7 +782,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation("cheer");
         void preloadSlBvhAnimation("laugh");
         void preloadSlBvhAnimation("jump-charge");
-        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19");
+        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19" + (animationBinding.missingBoneIds.length ? " · 缺骨骼：" + animationBinding.missingBoneIds.join(", ") : " · 核心关节齐全"));
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
