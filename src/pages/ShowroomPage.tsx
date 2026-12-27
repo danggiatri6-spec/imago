@@ -196,10 +196,10 @@ function animateAkSlWalk(root: THREE.Object3D, elapsedSec: number): void {
   const bones = new Map<string, THREE.Bone>();
   root.traverse((obj) => { if (obj instanceof THREE.Bone) bones.set(obj.name.toLowerCase(), obj); });
   const find = (...names: string[]) => names.map((name) => bones.get(name.toLowerCase())).find(Boolean);
-  const leftHip = find("mHipLeft", "hip_left", "left_hip");
-  const rightHip = find("mHipRight", "hip_right", "right_hip");
-  const leftKnee = find("mKneeLeft", "knee_left", "left_knee");
-  const rightKnee = find("mKneeRight", "knee_right", "right_knee");
+  const leftHip = find("mHipLeft", "L_UPPER_LEG", "hip_left", "left_hip");
+  const rightHip = find("mHipRight", "R_UPPER_LEG", "hip_right", "right_hip");
+  const leftKnee = find("mKneeLeft", "L_LOWER_LEG", "knee_left", "left_knee");
+  const rightKnee = find("mKneeRight", "R_LOWER_LEG", "knee_right", "right_knee");
   const leftAnkle = find("mAnkleLeft", "ankle_left", "left_ankle");
   const rightAnkle = find("mAnkleRight", "ankle_right", "right_ankle");
   const leftShoulder = find("mShoulderLeft");
