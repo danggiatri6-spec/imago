@@ -224,7 +224,12 @@ export function sampleSlBvhQuaternions(
       evalJoint(row1, j, q1);
       _tmpQuat.slerp(q1, frac);
     }
-    out[j.boneId] = _tmpQuat.clone();
+    // Frame 0 is the BVH source rig's reference pose. Retarget only its
+    // relative rotation delta so the target GLB keeps its own bind pose.
+    const sourceRest = new THREE.Quaternion();
+    evalJoint(clip.frames[0], j, sourceRest);
+    const delta = sourceRest.invert().multiply(_tmpQuat).normalize();
+    out[j.boneId] = delta;
   }
 
   return out;
