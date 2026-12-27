@@ -61,7 +61,7 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(report.hierarchyIssues).toEqual([]);
   });
 
-  it("prefers weighted AK compatibility aliases over unweighted original SL joint names", () => {
+  it("drives the SL-compatible joint actually referenced by skin weights", () => {
     const root = new THREE.Group();
     const originalPelvis = new THREE.Bone(); originalPelvis.name = "mPelvis";
     const weightedPelvis = new THREE.Bone(); weightedPelvis.name = "PELVIS";
