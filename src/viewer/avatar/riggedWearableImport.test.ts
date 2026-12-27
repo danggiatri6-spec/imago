@@ -89,6 +89,61 @@ describe("riggedWearableImport auto-attachment & rigging", () => {
     expect(wearableRoot.parent).toBe(avatarRoot);
   });
 
+  it("classifies a Bento-weighted hair mesh by head and face bones", () => {
+    const result = inferWearableAttachment(
+      ["mHead", "mFaceRoot", "mFaceJaw"],
+      { mHead: 80, mFaceRoot: 35, mFaceJaw: 20 },
+      "long_ponytail.glb",
+    );
+    expect(result.bodySlot).toBe("hair");
+    expect(result.attachmentPoint).toBe("mHead");
+  });
+
+  it("keeps a pair of rigged shoes attached to both SL feet", () => {
+    const result = inferWearableAttachment(
+      ["mFootLeft", "mFootRight", "mToeLeft", "mToeRight"],
+      { mFootLeft: 100, mFootRight: 100, mToeLeft: 25, mToeRight: 25 },
+      "rigged_sneakers.glb",
+    );
+    expect(result.bodySlot).toBe("feet");
+    expect(result.attachmentPoint).toBe("mPelvis");
+  });
+
+  it("rebinds head, face, and bilateral foot wearable meshes to the shared avatar rig", () => {
+    const avatarRoot = new THREE.Group();
+    const avatarPelvis = new THREE.Bone(); avatarPelvis.name = "mPelvis";
+    const avatarHead = new THREE.Bone(); avatarHead.name = "mHead";
+    const avatarFace = new THREE.Bone(); avatarFace.name = "mFaceRoot";
+    const avatarLeftFoot = new THREE.Bone(); avatarLeftFoot.name = "mFootLeft";
+    const avatarRightFoot = new THREE.Bone(); avatarRightFoot.name = "mFootRight";
+    avatarRoot.add(avatarPelvis);
+    avatarPelvis.add(avatarHead, avatarLeftFoot, avatarRightFoot);
+    avatarHead.add(avatarFace);
+
+    const sourceBones = [
+      Object.assign(new THREE.Bone(), { name: "mHead" }),
+      Object.assign(new THREE.Bone(), { name: "mFaceRoot" }),
+      Object.assign(new THREE.Bone(), { name: "mFootLeft" }),
+      Object.assign(new THREE.Bone(), { name: "mFootRight" }),
+    ];
+    const sourceSkeleton = new THREE.Skeleton(sourceBones);
+    const wearableRoot = new THREE.Group();
+    wearableRoot.add(sourceBones[0]);
+    const hair = new THREE.SkinnedMesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial());
+    const shoes = new THREE.SkinnedMesh(new THREE.BoxGeometry(0.3, 0.1, 0.5), new THREE.MeshBasicMaterial());
+    hair.bind(sourceSkeleton);
+    shoes.bind(sourceSkeleton);
+    wearableRoot.add(hair, shoes);
+
+    const result = attachWearableToSlAvatar(wearableRoot, avatarRoot, { attachmentPoint: "mHead", isRigged: true });
+    expect(result.mode).toBe("rigged");
+    expect(result.reboundBoneCount).toBe(8);
+    expect(result.unmappedBones).toEqual([]);
+    for (const mesh of [hair, shoes]) {
+      expect(mesh.skeleton.bones).toEqual([avatarHead, avatarFace, avatarLeftFoot, avatarRightFoot]);
+    }
+    expect(wearableRoot.parent).toBe(avatarRoot);
+  });
   it("parents non-rigged accessory directly under the inferred SL attachment bone", () => {
     const avatarRoot = new THREE.Group();
     const avatarHead = new THREE.Bone();
