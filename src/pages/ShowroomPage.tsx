@@ -833,28 +833,60 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     }
 
     const mannequinPromise: Promise<THREE.Group | null> =
-      category === "fashion" && mannequin !== "none" && Boolean(activeModelUrl)
+      category === "fashion" && (isBaseBodyPreview || mannequin !== "none") && Boolean(activeModelUrl)
         ? (() => {
-            setStatusMsg(`正在加载${mannequin === "female" ? "女" : "男"}性人台模型…`);
-            return loadAkMannequin(mannequin)
+            const avatarKind = isBaseBodyPreview ? baseBodyGender : mannequin;
+            setStatusMsg(isBaseBodyPreview
+              ? `正在加载真实 SL ${avatarKind === "female" ? "Ruth" : "Roth"} + AK Mesh Head…`
+              : `正在加载${avatarKind === "female" ? "女" : "男"}性人台模型…`);
+            const avatarPromise = isBaseBodyPreview
+              ? loadSlRuthRothAvatar(avatarKind, avatarKind === "female" ? 1.65 : 1.78)
+              : loadAkMannequin(avatarKind);
+            return avatarPromise
               .then((loaded) => {
                 if (cancelled) return null;
                 showcaseGroup.add(loaded);
-                setStatusMsg((prev) => (prev.startsWith("正在加载") ? "" : prev));
-                if (!activeModelUrl) {
-                  fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
+                if (isBaseBodyPreview) {
+                  const completion = completeSlBentoHierarchy(
+                    loaded,
+                    Number(loaded.userData.slSkeletonLocalScale) || 1,
+                  );
+                  const binding = createSlBvhRigBinding(loaded);
+                  const report = validateSlBentoRig(loaded, binding);
+                  baseBodyModels.push(loaded);
+                  baseBodyAnimationBindings.push(binding);
+                  baseBodyReadyRef.current = true;
+                  loaded.userData.slBentoRigValidation = report;
+                  loaded.userData.slBentoSynthesizedBoneCount = completion.synthesizedBoneCount;
+                  loaded.userData.slBentoHierarchyReparentedCount = completion.reparentedCount;
+                  void preloadSlBvhAnimation(baseBodyGestureRef.current).then((clip) => {
+                    if (!cancelled && clip && baseBodyReadyRef.current) {
+                      baseBodyGestureStartRef.current = performance.now() / 1000;
+                    }
+                  });
+                  void preloadSlBvhAnimation("idle");
+                  void preloadSlBvhAnimation("walk");
+                  void preloadSlBvhAnimation("run");
+                  setStatusMsg(
+                    `真实 SL ${avatarKind === "female" ? "Ruth" : "Roth"} + AK Mesh Head 已就绪 · SL 骨骼 ${binding.mappedBoneCount}/19 · 层级异常 ${report.hierarchyIssues.length} · 新建关节 ${completion.synthesizedBoneCount}`,
+                  );
+                } else {
+                  setStatusMsg((prev) => (prev.startsWith("正在加载") ? "" : prev));
                 }
+                if (!activeModelUrl) fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
                 return loaded;
               })
               .catch((err) => {
+                if (isBaseBodyPreview) {
+                  if (!cancelled) setStatusMsg(err instanceof Error ? "真实 SL 素体加载失败：" + err.message : "真实 SL 素体加载失败");
+                  return null;
+                }
                 console.warn("[Showroom] AK mannequin load failed, falling back to primitive mannequin:", err);
                 if (cancelled) return null;
-                const fallback = buildMannequin(mannequin);
+                const fallback = buildMannequin(avatarKind);
                 showcaseGroup.add(fallback);
                 setStatusMsg((prev) => (prev.startsWith("正在加载") ? "" : prev));
-                if (!activeModelUrl) {
-                  fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
-                }
+                if (!activeModelUrl) fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
                 return fallback;
               });
           })()
@@ -879,6 +911,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
           box.getSize(size);
           box.getCenter(center);
 
+          let preserveRiggedAvatarBinding = false;
           if (category === "fashion" && mannequinObj) {
             const report = inspectWearableObject3D(root, title || localFileName);
             const autoSlot: FashionSlot =
@@ -900,7 +933,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               });
             } else if (report.isRigged && autoSlot !== "avatar") {
               const attached = attachWearableToSlAvatar(root, mannequinObj, report);
-              // Keep model centered above floor if source bind space wasn't normalized
+              // A rebound SkinnedMesh now uses the avatar's live skeleton. Scaling or
+              // offsetting its wrapper would invalidate the shared avatar bind space.
+              preserveRiggedAvatarBinding = attached.mode === "rigged";
               root.updateMatrixWorld(true);
               setRigBadge({
                 report,
@@ -934,16 +969,18 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             pos: root.position.clone(),
             scale: root.scale.clone(),
           };
-          root.position.set(
-            wearableBaseTransformRef.current.pos.x,
-            wearableBaseTransformRef.current.pos.y + offsetY,
-            wearableBaseTransformRef.current.pos.z + offsetZ,
-          );
-          root.scale.set(
-            wearableBaseTransformRef.current.scale.x * wearableScale,
-            wearableBaseTransformRef.current.scale.y * wearableScale,
-            wearableBaseTransformRef.current.scale.z * wearableScale,
-          );
+          if (!preserveRiggedAvatarBinding) {
+            root.position.set(
+              wearableBaseTransformRef.current.pos.x,
+              wearableBaseTransformRef.current.pos.y + offsetY,
+              wearableBaseTransformRef.current.pos.z + offsetZ,
+            );
+            root.scale.set(
+              wearableBaseTransformRef.current.scale.x * wearableScale,
+              wearableBaseTransformRef.current.scale.y * wearableScale,
+              wearableBaseTransformRef.current.scale.z * wearableScale,
+            );
+          }
           // Automatically zoom & frame the whole object (panorama fit)
           fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
           setLoadState("ready");
@@ -1897,6 +1934,39 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               官方 Ruth / Roth 身体 + AK Mesh Head，共用 SL Bento 骨架。
             </p>
           </div>
+
+          <section style={{ display: "grid", gap: 8 }}>
+            <strong style={{ fontSize: 12 }}>Rigged 穿戴测试</strong>
+            <p style={{ fontSize: 11, color: "#94a3b8", margin: 0, lineHeight: 1.5 }}>
+              上传 Rigged 衣服、鞋子或头发 GLB/GLTF/DAE，直接绑定到当前真实 SL Bento 素体并测试动作。
+            </p>
+            <label style={{ display: "grid", gap: 6, padding: 10, border: "1px dashed rgba(148,163,184,0.45)", borderRadius: 8, color: "#e2e8f0", fontSize: 12, cursor: "pointer" }}>
+              <span>{localFileName ? `当前穿戴测试：${localFileName}` : "选择 Rigged 穿戴模型"}</span>
+              <input
+                aria-label="上传 Rigged 衣服鞋子或头发"
+                type="file"
+                accept=".glb,.gltf,.dae"
+                onChange={(event) => { void handleLocalFile(event.target.files?.[0]); event.currentTarget.value = ""; }}
+                style={{ width: "100%", fontSize: 11, color: "#94a3b8" }}
+              />
+            </label>
+            {activeModelUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+                  setLocalObjectUrl(null);
+                  setLocalFile(null);
+                  setLocalFileName("");
+                  setTitle("");
+                  setStatusMsg("已移除穿戴测试模型。");
+                }}
+                style={{ padding: "6px 9px", borderRadius: 6, border: "1px solid rgba(248,113,113,0.4)", background: "rgba(127,29,29,0.2)", color: "#fecaca", fontSize: 11, cursor: "pointer" }}
+              >
+                移除穿戴模型
+              </button>
+            )}
+          </section>
 
           <section style={{ display: "grid", gap: 8 }}>
             <strong style={{ fontSize: 12 }}>选择素体</strong>
