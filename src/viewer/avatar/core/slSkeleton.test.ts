@@ -187,6 +187,44 @@ describe("canonical SL Bento skeleton", () => {
     expect(report.hierarchyIssues).toEqual([]);
   });
 
+
+  it("keeps AK head facial joints on the same completed SL skeleton as the Ruth/Roth body", () => {
+    const root = new THREE.Group();
+    const pelvis = new THREE.Bone(); pelvis.name = "mPelvis";
+    const neck = new THREE.Bone(); neck.name = "mNeck";
+    const head = new THREE.Bone(); head.name = "mHead";
+    const faceRoot = new THREE.Bone(); faceRoot.name = "mFaceRoot";
+    const lipCorner = new THREE.Bone(); lipCorner.name = "mFaceLipCornerLeft";
+    root.add(pelvis, neck, head, faceRoot, lipCorner);
+    neck.add(head);
+    head.add(faceRoot);
+    faceRoot.add(lipCorner);
+
+    const sharedSkeleton = new THREE.Skeleton([pelvis, neck, head, faceRoot, lipCorner]);
+    const bodyGeometry = new THREE.BufferGeometry();
+    bodyGeometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0, 0, 0, 0], 4));
+    bodyGeometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([1, 0, 0, 0], 4));
+    const bodyMesh = new THREE.SkinnedMesh(bodyGeometry, new THREE.MeshBasicMaterial());
+    bodyMesh.bind(sharedSkeleton);
+    const headGeometry = new THREE.BufferGeometry();
+    headGeometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([2, 3, 4, 0], 4));
+    headGeometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([0.5, 0.3, 0.2, 0], 4));
+    const headMesh = new THREE.SkinnedMesh(headGeometry, new THREE.MeshBasicMaterial());
+    headMesh.bind(sharedSkeleton);
+    root.add(bodyMesh, headMesh);
+
+    const bodyIndicesBefore = Array.from(bodyGeometry.getAttribute("skinIndex").array as ArrayLike<number>);
+    const headIndicesBefore = Array.from(headGeometry.getAttribute("skinIndex").array as ArrayLike<number>);
+    completeSlBentoHierarchy(root, 1);
+
+    expect(bodyMesh.skeleton).toBe(headMesh.skeleton);
+    expect(bodyMesh.skeleton.bones).toContain(head);
+    expect(bodyMesh.skeleton.bones).toContain(faceRoot);
+    expect(bodyMesh.skeleton.bones).toContain(lipCorner);
+    expect(Array.from(bodyGeometry.getAttribute("skinIndex").array as ArrayLike<number>)).toEqual(bodyIndicesBefore);
+    expect(Array.from(headGeometry.getAttribute("skinIndex").array as ArrayLike<number>)).toEqual(headIndicesBefore);
+  });
+
   it("resolves official aliases and prefixed Bento names", () => {
     const root = new THREE.Group();
     const pelvis = new THREE.Bone();
