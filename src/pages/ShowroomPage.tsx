@@ -547,7 +547,8 @@ export interface ShowroomPageProps {
 export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPageProps = {}) {
   const initialParams = useMemo(() => new URLSearchParams(window.location.search), []);
   const urlCat = initialParams.get("cat");
-  const isEmbedPreview = initialParams.has("model");
+  const isBaseBodyPreview = initialParams.get("preview") === "base-body";
+  const isEmbedPreview = initialParams.has("model") || isBaseBodyPreview;
 
   const [category, setCategory] = useState<ShowroomCategory>(
     urlCat === "fashion" || urlCat === "nature" || urlCat === "home" ? urlCat : "fashion",
@@ -628,7 +629,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.5, 1.5) : 1;
   });
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
-  const [panelOpen, setPanelOpen] = useState<boolean>(!isEmbedPreview);
+  const [panelOpen, setPanelOpen] = useState<boolean>(!isEmbedPreview || isBaseBodyPreview);
   const [billingPolicy, setBillingPolicy] = useState<{ freeDays: number; weeklyFeeL: number; graceDays: number }>({
     freeDays: 14,
     weeklyFeeL: 5,
@@ -1260,6 +1261,20 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
           </div>
           <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
             <a
+              href="/showroom?preview=base-body"
+              style={{
+                padding: "12px 18px",
+                borderRadius: 12,
+                background: "#2563eb",
+                color: "#fff",
+                fontSize: 14,
+                fontWeight: 700,
+                textDecoration: "none",
+              }}
+            >
+              进入男女 SL 素体展示 →
+            </a>
+            <a
               href="/showroom/creator"
               style={{
                 padding: "12px 18px",
@@ -1448,7 +1463,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       </div>
 
       {/* Right Creator Sidebar */}
-      {panelOpen && (
+      {panelOpen && !isBaseBodyPreview && (
         <aside
           style={{
             width: 356,
@@ -1846,6 +1861,108 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               })}
             </section>
           )}
+        </aside>
+      )}
+
+      {panelOpen && isBaseBodyPreview && (
+        <aside
+          style={{
+            width: 320,
+            maxWidth: "92vw",
+            overflowY: "auto",
+            background: "rgba(10, 14, 24, 0.96)",
+            borderLeft: "1px solid rgba(255,255,255,0.10)",
+            padding: 18,
+            display: "grid",
+            gap: 16,
+            alignContent: "start",
+          }}
+        >
+          <div>
+            <h1 style={{ fontSize: 18, margin: 0 }}>SL Base Body Showroom</h1>
+            <p style={{ fontSize: 12, color: "#94a3b8", lineHeight: 1.6 }}>
+              官方 Ruth / Roth 身体 + AK Mesh Head，共用 SL Bento 骨架。
+            </p>
+          </div>
+
+          <section style={{ display: "grid", gap: 8 }}>
+            <strong style={{ fontSize: 12 }}>选择素体</strong>
+            <div style={{ display: "flex", gap: 8 }}>
+              {([{ id: "female", label: "女性 · 165 cm" }, { id: "male", label: "男性 · 178 cm" }] as const).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setBaseBodyGender(option.id)}
+                  style={{
+                    flex: 1,
+                    padding: "9px 8px",
+                    borderRadius: 8,
+                    border: baseBodyGender === option.id ? `1px solid ${meta.accent}` : "1px solid rgba(255,255,255,0.16)",
+                    background: baseBodyGender === option.id ? meta.accent : "#0f172a",
+                    color: "#fff",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <label style={{ display: "grid", gap: 6, fontSize: 12 }}>
+              SL 默认动作
+              <select
+                value={baseBodyGesture}
+                onChange={(e) => setBaseBodyGesture(e.target.value as typeof baseBodyGesture)}
+                style={{ width: "100%", padding: "9px 10px", borderRadius: 8, background: "#0f172a", color: "#e2e8f0", border: "1px solid #334155" }}
+              >
+                <option value="idle">站立（Stand）</option>
+                <option value="walk">行走（Walk）</option>
+                <option value="run">奔跑（Run）</option>
+                <option value="fly">飞行（Fly）</option>
+                <option value="jump-charge">起跳准备（Pre-jump）</option>
+                <option value="jump">跳跃（Jump）</option>
+                <option value="sit">坐姿（Sit）</option>
+                <option value="wave">挥手（Hello）</option>
+                <option value="bow">鞠躬（Bow）</option>
+                <option value="cheer">欢呼（Jump for joy）</option>
+                <option value="laugh">短笑（Laugh）</option>
+                <option value="dance">舞蹈（Dance）</option>
+                <option value="crouch">蹲伏（Crouch）</option>
+                <option value="hover">悬停（Hover）</option>
+              </select>
+            </label>
+          </section>
+
+          <section style={{ display: "grid", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong style={{ fontSize: 12 }}>日光与亮度</strong>
+              <button
+                type="button"
+                onClick={() => { setLightIntensity(1); setLightAngle(40); }}
+                style={{ padding: "3px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.16)", background: "#1e293b", color: "#e2e8f0", fontSize: 11 }}
+              >
+                重置
+              </button>
+            </div>
+            <label style={{ display: "grid", gridTemplateColumns: "70px 1fr 42px", alignItems: "center", gap: 6, fontSize: 11 }}>
+              <span>整体亮度</span>
+              <input aria-label="整体亮度" type="range" min={0.3} max={2.5} step={0.05} value={lightIntensity} onChange={(e) => setLightIntensity(Number(e.target.value))} />
+              <span style={{ textAlign: "right", color: "#94a3b8" }}>{lightIntensity.toFixed(2)}</span>
+            </label>
+            <label style={{ display: "grid", gridTemplateColumns: "70px 1fr 42px", alignItems: "center", gap: 6, fontSize: 11 }}>
+              <span>日光方向</span>
+              <input aria-label="日光方向" type="range" min={0} max={360} step={5} value={lightAngle} onChange={(e) => setLightAngle(Number(e.target.value))} />
+              <span style={{ textAlign: "right", color: "#94a3b8" }}>{Math.round(lightAngle)}°</span>
+            </label>
+          </section>
+
+          {statusMsg && (
+            <div style={{ fontSize: 11, color: "#cbd5e1", padding: "8px 10px", borderRadius: 8, background: "rgba(255,255,255,0.06)", lineHeight: 1.5 }}>
+              {statusMsg}
+            </div>
+          )}
+          <a href="/showroom" style={{ color: "#94a3b8", fontSize: 12, textDecoration: "none" }}>← 返回 Showroom</a>
         </aside>
       )}
     </div>
