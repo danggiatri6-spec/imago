@@ -9,6 +9,8 @@ export interface SlBvhRigBinding {
   bones: Partial<Record<CanonicalBoneId, THREE.Bone>>;
   restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
   mappedBoneCount: number;
+  mappedNames: Partial<Record<CanonicalBoneId, string>>;
+  missingBoneIds: CanonicalBoneId[];
 }
 
 const EXTRA_ALIASES: Partial<Record<CanonicalBoneId, string[]>> = {
@@ -48,17 +50,23 @@ export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
 
   const bones: Partial<Record<CanonicalBoneId, THREE.Bone>> = {};
   const restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>> = {};
+  const mappedNames: Partial<Record<CanonicalBoneId, string>> = {};
+  const missingBoneIds: CanonicalBoneId[] = [];
   for (const id of Object.keys(SL_BENTO_BONE_ALIASES) as CanonicalBoneId[]) {
     const candidates = [
       ...SL_BENTO_BONE_ALIASES[id],
       ...(EXTRA_ALIASES[id] ?? []),
     ];
     const bone = candidates.map((name) => byName.get(normalizeBoneName(name))).find(Boolean);
-    if (!bone) continue;
+    if (!bone) {
+      missingBoneIds.push(id);
+      continue;
+    }
     bones[id] = bone;
+    mappedNames[id] = bone.name;
     restQuats[id] = bone.quaternion.clone();
   }
-  return { root, bones, restQuats, mappedBoneCount: Object.keys(bones).length };
+  return { root, bones, restQuats, mappedBoneCount: Object.keys(bones).length, mappedNames, missingBoneIds };
 }
 
 /** Fetch/cache one bundled SL internal BVH clip (stand, walk, run, fly, jump, sit, etc.). */
