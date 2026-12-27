@@ -36,6 +36,42 @@ const EXTRA_ALIASES: Partial<Record<CanonicalBoneId, string[]>> = {
   rightFoot: ["rfoot", "mAnkleRight", "rightfoot", "foot_r"],
 };
 
+export interface SlBentoRigValidationReport {
+  hasSkinnedMesh: boolean;
+  skinnedMeshCount: number;
+  skeletonBoneCount: number;
+  mappedCoreJointCount: number;
+  missingCoreJointIds: CanonicalBoneId[];
+  bentoExtendedBoneCount: number;
+  skeletonNames: string[];
+}
+
+const BENTO_EXTENDED_BONE_PATTERN = /^m(?:Face|Hand|Wing|Tail|Eye|Jaw|Lip|Tongue|Finger|Thumb|Index|Middle|Ring|Pinky|Toe|Foot|Ear|Breast|Butt| pec|Pec)/i;
+
+/** Inspect imported GLB skinning and report core SL/Bento coverage without altering the source rig. */
+export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationReport {
+  const binding = createSlBvhRigBinding(root);
+  const skeletonNames = new Set<string>();
+  let skinnedMeshCount = 0;
+  root.traverse((obj) => {
+    if (obj instanceof THREE.SkinnedMesh) {
+      skinnedMeshCount++;
+      for (const bone of obj.skeleton.bones) skeletonNames.add(bone.name);
+    }
+    if (obj instanceof THREE.Bone) skeletonNames.add(obj.name);
+  });
+  const extendedNames = [...skeletonNames].filter((name) => BENTO_EXTENDED_BONE_PATTERN.test(name));
+  return {
+    hasSkinnedMesh: skinnedMeshCount > 0,
+    skinnedMeshCount,
+    skeletonBoneCount: skeletonNames.size,
+    mappedCoreJointCount: binding.mappedBoneCount,
+    missingCoreJointIds: binding.missingBoneIds,
+    bentoExtendedBoneCount: extendedNames.length,
+    skeletonNames: [...skeletonNames].sort(),
+  };
+}
+
 function normalizeBoneName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
