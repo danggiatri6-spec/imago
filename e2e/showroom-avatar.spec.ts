@@ -44,7 +44,11 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     }).first();
     await gestureSelect.selectOption("walk");
     await expect(gestureSelect).toHaveValue("walk");
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(350);
+    const firstWalkFrame = await page.locator("canvas").screenshot();
+    await page.waitForTimeout(350);
+    const secondWalkFrame = await page.locator("canvas").screenshot();
+    expect(secondWalkFrame.equals(firstWalkFrame)).toBe(true === false);
 
     expect(pageErrors).toEqual([]);
     expect(webglErrors).toEqual([]);
