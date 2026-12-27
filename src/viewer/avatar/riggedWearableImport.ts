@@ -417,11 +417,31 @@ const SL_COLLISION_VOLUME_TO_MBONE: Record<string, SlAttachmentPoint> = {
 
 function buildMannequinBoneMap(targetRoot: THREE.Object3D): Map<string, THREE.Object3D> {
   const map = indexSlBentoBones(targetRoot);
+  const weightedBySlBone = new Map<string, THREE.Bone>();
+  targetRoot.traverse((node) => {
+    const mesh = node as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    const indices = mesh.geometry.getAttribute("skinIndex") as THREE.BufferAttribute | undefined;
+    const weights = mesh.geometry.getAttribute("skinWeight") as THREE.BufferAttribute | undefined;
+    if (!indices || !weights) return;
+    for (let vertex = 0; vertex < Math.min(indices.count, weights.count); vertex += 1) {
+      for (let channel = 0; channel < 4; channel += 1) {
+        if (weights.getComponent(vertex, channel) <= 1e-6) continue;
+        const bone = mesh.skeleton.bones[Math.round(indices.getComponent(vertex, channel))];
+        if (!bone) continue;
+        const slName = SL_COLLISION_VOLUME_TO_MBONE[bone.name] ?? resolveSlBoneNameForWearableBone(bone.name);
+        if (!slName) continue;
+        const existing = weightedBySlBone.get(slName);
+        // Match avatar animation retargeting: prefer the canonical m* joint when
+        // it is weighted; otherwise use the weighted legacy SL alias (e.g. PELVIS).
+        if (!existing || bone.name === slName) weightedBySlBone.set(slName, bone);
+      }
+    }
+  });
+  for (const [slName, bone] of weightedBySlBone) map.set(slName, bone);
   targetRoot.traverse((node) => {
     const mapped = SL_COLLISION_VOLUME_TO_MBONE[node.name];
-    if (mapped && !map.has(mapped)) {
-      map.set(mapped, node);
-    }
+    if (mapped && !map.has(mapped)) map.set(mapped, node);
   });
   return map;
 }
