@@ -120,7 +120,7 @@ export interface ImportedSlWearable {
 export async function importSlWearableBatch(files: File[]): Promise<ImportedSlWearable[]> {
   const loader = new GLTFLoader();
   const seen = new Set<string>();
-  const prepared = await Promise.all(files.map(async (file, index) => {
+  const parsed = await Promise.allSettled(files.map(async (file, index) => {
     const extension = file.name.toLowerCase().split(".").pop();
     if (extension !== "glb" && extension !== "gltf") {
       throw new Error(`Unsupported wearable format: ${file.name}. Use GLB or GLTF.`);
@@ -136,6 +136,16 @@ export async function importSlWearableBatch(files: File[]): Promise<ImportedSlWe
     const report = inspectWearableObject3D(gltf.scene, file.name);
     return { id, fileName: file.name, root: gltf.scene, report };
   }));
+
+  const prepared = parsed.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
+  const failed = parsed.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (failed) {
+    // Promise.allSettled lets every parse finish before we dispose successful
+    // siblings; otherwise a rejected batch leaked the GLTFs that parsed first.
+    for (const item of prepared) disposeSlWearable(item.root);
+    const reason = failed.reason instanceof Error ? failed.reason.message : String(failed.reason);
+    throw new Error(`穿戴批次导入失败：${reason}`);
+  }
   return prepared;
 }
 
