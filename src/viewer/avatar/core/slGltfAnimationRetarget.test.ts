@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { createSlBvhRigBinding, validateSlBentoRig } from "./slGltfAnimationRetarget";
+import { normalizeLegacyAkSlHierarchy } from "./slSkeleton";
 
 describe("SL BVH retargeting on GLB bone hierarchies", () => {
   it("maps standard SL skeleton names to canonical avatar joints and snapshots bind rotations", () => {
@@ -39,6 +40,25 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     const binding = createSlBvhRigBinding(root);
     expect(binding.bones.pelvis).toBe(pelvis);
     expect(binding.bones.leftUpperLeg).toBe(hip);
+  });
+
+  it("binds all 19 core SL joints on the flattened AK male naming scheme", () => {
+    const root = new THREE.Group();
+    const names = [
+      "PELVIS", "BELLY", "CHEST", "NECK", "HEAD",
+      "L_CLAVICLE", "L_UPPER_ARM", "L_LOWER_ARM", "mWristLeft", "L_HAND",
+      "R_CLAVICLE", "R_UPPER_ARM", "R_LOWER_ARM", "mWristRight", "R_HAND",
+      "L_UPPER_LEG", "L_LOWER_LEG", "mAnkleLeft",
+      "R_UPPER_LEG", "R_LOWER_LEG", "mAnkleRight",
+    ];
+    for (const name of names) { const bone = new THREE.Bone(); bone.name = name; root.add(bone); }
+    const normalized = normalizeLegacyAkSlHierarchy(root);
+    const binding = createSlBvhRigBinding(root);
+    const report = validateSlBentoRig(root);
+    expect(normalized.reparentedCount).toBeGreaterThan(0);
+    expect(binding.mappedBoneCount).toBe(19);
+    expect(binding.missingBoneIds).toEqual([]);
+    expect(report.hierarchyIssues).toEqual([]);
   });
 
   it("reports skinned mesh presence, skeleton coverage and Bento extensions", () => {
