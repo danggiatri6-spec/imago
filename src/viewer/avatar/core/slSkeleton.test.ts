@@ -23,6 +23,24 @@ describe("canonical SL Bento skeleton", () => {
     expect(bones.get("mHandIndex1Left")?.parent?.name).toBe("mWristLeft");
   });
 
+  it("reparents female AK hip joints under mPelvis without changing bind pose", () => {
+    const root = new THREE.Group();
+    const pelvis = new THREE.Bone(); pelvis.name = "mPelvis"; pelvis.position.y = 1.06;
+    const leftHip = new THREE.Bone(); leftHip.name = "mHipLeft"; leftHip.position.set(0.03, 1.02, 0.12);
+    const rightHip = new THREE.Bone(); rightHip.name = "mHipRight"; rightHip.position.set(-0.03, 1.02, 0.12);
+    root.add(pelvis, leftHip, rightHip);
+    root.updateMatrixWorld(true);
+    const leftBefore = leftHip.matrixWorld.clone();
+    const rightBefore = rightHip.matrixWorld.clone();
+    const result = normalizeLegacyAkSlHierarchy(root);
+    root.updateMatrixWorld(true);
+    expect(result.reparentedCount).toBe(2);
+    expect(leftHip.parent).toBe(pelvis);
+    expect(rightHip.parent).toBe(pelvis);
+    leftHip.matrixWorld.elements.forEach((value, index) => expect(value).toBeCloseTo(leftBefore.elements[index], 6));
+    rightHip.matrixWorld.elements.forEach((value, index) => expect(value).toBeCloseTo(rightBefore.elements[index], 6));
+  });
+
   it("reparents flattened male AK joints without changing bind-pose world matrices", () => {
     const root = new THREE.Group();
     const names = ["PELVIS", "BELLY", "CHEST", "NECK", "HEAD"];
