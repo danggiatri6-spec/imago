@@ -44,6 +44,8 @@ export interface SlBentoRigValidationReport {
   hasSkinnedMesh: boolean;
   skinnedMeshCount: number;
   skeletonBoneCount: number;
+  weightedBoneCount: number;
+  weightedBoneNames: string[];
   mappedCoreJointCount: number;
   missingCoreJointIds: CanonicalBoneId[];
   bentoExtendedBoneCount: number;
@@ -80,10 +82,29 @@ export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationRe
   const binding = createSlBvhRigBinding(root);
   const skeletonNames = new Set<string>();
   let skinnedMeshCount = 0;
+  const weightedBoneNames = new Set<string>();
   root.traverse((obj) => {
     if (obj instanceof THREE.SkinnedMesh) {
       skinnedMeshCount++;
       for (const bone of obj.skeleton.bones) skeletonNames.add(bone.name);
+      const skinIndices = obj.geometry.getAttribute("skinIndex") as THREE.BufferAttribute | undefined;
+      const skinWeights = obj.geometry.getAttribute("skinWeight") as THREE.BufferAttribute | undefined;
+      if (skinIndices && skinWeights) {
+        const readComponent = (attribute: THREE.BufferAttribute, vertex: number, component: number) => {
+          if (component === 0) return attribute.getX(vertex);
+          if (component === 1) return attribute.getY(vertex);
+          if (component === 2) return attribute.getZ(vertex);
+          return attribute.getW(vertex);
+        };
+        for (let vertex = 0; vertex < Math.min(skinIndices.count, skinWeights.count); vertex++) {
+          for (let component = 0; component < 4; component++) {
+            if (readComponent(skinWeights, vertex, component) <= 1e-6) continue;
+            const boneIndex = Math.round(readComponent(skinIndices, vertex, component));
+            const bone = obj.skeleton.bones[boneIndex];
+            if (bone) weightedBoneNames.add(bone.name);
+          }
+        }
+      }
     }
     if (obj instanceof THREE.Bone) skeletonNames.add(obj.name);
   });
@@ -107,6 +128,8 @@ export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationRe
     hasSkinnedMesh: skinnedMeshCount > 0,
     skinnedMeshCount,
     skeletonBoneCount: skeletonNames.size,
+    weightedBoneCount: weightedBoneNames.size,
+    weightedBoneNames: [...weightedBoneNames].sort(),
     mappedCoreJointCount: binding.mappedBoneCount,
     missingCoreJointIds: binding.missingBoneIds,
     bentoExtendedBoneCount: extendedNames.length,
