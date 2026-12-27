@@ -145,7 +145,7 @@ func TestCreatePreviewSessionVerifiesSignatureBeforeDecodingBody(t *testing.T) {
 func TestCreatePreviewSessionDecodesBodyAfterSignatureVerification(t *testing.T) {
 	h := signedPreviewHandler(testSecret)
 	body := `{"sceneRef":"https://evil.example/s/gallery","avatarUuid":"` + testAvatarA + `"}`
-	req := signedPreviewRequest(t, testSecret, body, testAvatarA, "", "nonce-decode-after-0001", "192.0.2.21:1234")
+	req := signedPreviewRequest(t, testSecret, body, testAvatarA, "Test Resident", "nonce-decode-after-0001", "192.0.2.21:1234")
 	rec := httptest.NewRecorder()
 	h.createPreviewSession(rec, req)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "only inrealm.cc scene URLs are allowed") {
