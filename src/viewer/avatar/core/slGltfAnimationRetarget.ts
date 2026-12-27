@@ -46,7 +46,7 @@ export interface SlBentoRigValidationReport {
   skeletonNames: string[];
 }
 
-const BENTO_EXTENDED_BONE_PATTERN = /^m(?:Face|Hand|Wing|Tail|Eye|Jaw|Lip|Tongue|Finger|Thumb|Index|Middle|Ring|Pinky|Toe|Foot|Ear|Breast|Butt| pec|Pec)/i;
+const BENTO_EXTENDED_BONE_PATTERN = /^m(?:Face|Hand|Wing|Tail|Eye|Jaw|Lip|Tongue|Finger|Thumb|Index|Middle|Ring|Pinky|Toe|Foot|Ear|Breast|Butt|Pec)/i;
 
 /** Inspect imported GLB skinning and report core SL/Bento coverage without altering the source rig. */
 export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationReport {
