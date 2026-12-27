@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { AvatarGesturePreset } from "../../../types";
 import type { CanonicalBoneId } from "./avatarDriver";
 import { SL_BENTO_BONE_ALIASES } from "./avatarDriver";
+import { isSlGestureLooped } from "./slInternalAnimations";
 import { getCachedSlBvhClip, preloadSlBvhClip, sampleSlBvhQuaternions } from "./slBvhLoader";
 
 export interface SlBvhRigBinding {
@@ -86,7 +87,7 @@ export function applySlBvhAnimation(
     void preloadSlBvhClip(gesture);
     return false;
   }
-  const sampled = sampleSlBvhQuaternions(clip, elapsedSec, "sl-zup", true);
+  const sampled = sampleSlBvhQuaternions(clip, elapsedSec, "sl-zup", isSlGestureLooped(gesture));
   const alpha = THREE.MathUtils.clamp(smoothAlpha, 0.01, 1);
   let applied = 0;
   for (const [id, targetDelta] of Object.entries(sampled) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
