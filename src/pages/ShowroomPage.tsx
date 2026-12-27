@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { uploadExhibitToR2 } from "../api/r2Upload";
-import { applySlBentoPoseFrame, buildBuiltinRuthMaxAvatar, loadRuthMaxAvatarFromRepo, type RuthMaxRigInstance } from "../viewer/avatar/ruthMaxAvatarLoader";
+
 import type { ExhibitCategory } from "../converter/folderReader";
 import {
   attachWearableToSlAvatar,
@@ -143,6 +143,84 @@ const MANNEQUIN_GLB_URLS: Record<"female" | "male", string> = {
   male: "/models/mannequins/male-ak-mannequin-sl.glb",
 };
 const mannequinBufferCache = new Map<"female" | "male", Promise<ArrayBuffer>>();
+
+
+const BASE_BODY_GLB_URLS: Record<"female" | "male", string> = {
+  female: "/models/avatars/female-ak-final-sl.glb",
+  male: "/models/avatars/male-ak-final-sl.glb",
+};
+const baseBodyBufferCache = new Map<"female" | "male", Promise<ArrayBuffer>>();
+
+async function loadAkBaseBody(kind: "female" | "male", targetHeight: number): Promise<THREE.Group> {
+  let bufferPromise = baseBodyBufferCache.get(kind);
+  if (!bufferPromise) {
+    const url = BASE_BODY_GLB_URLS[kind];
+    bufferPromise = fetch(url).then((res) => {
+      if (!res.ok) throw new Error("素体资源加载失败（" + res.status + "）：" + url);
+      return res.arrayBuffer();
+    });
+    bufferPromise.catch(() => baseBodyBufferCache.delete(kind));
+    baseBodyBufferCache.set(kind, bufferPromise);
+  }
+  const buffer = await bufferPromise;
+  const loader = new GLTFLoader();
+  const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+    loader.parse(buffer, "", (parsed) => resolve(parsed), reject);
+  });
+  const group = new THREE.Group();
+  group.name = "showroom-ak-base-body-" + kind;
+  const model = gltf.scene;
+  model.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; }
+  });
+  group.add(model);
+  // SL avatars face +X; orient toward the showroom camera (+Z).
+  group.rotation.y = -Math.PI / 2;
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const height = Math.max(0.01, box.max.y - box.min.y);
+  group.scale.setScalar(targetHeight / height);
+  group.updateMatrixWorld(true);
+  const fitted = new THREE.Box3().setFromObject(group);
+  const center = new THREE.Vector3();
+  fitted.getCenter(center);
+  group.position.set(-center.x, -fitted.min.y, -center.z);
+  group.userData.showroomHeightCm = Math.round(targetHeight * 100);
+  group.userData.showroomGender = kind;
+  group.updateMatrixWorld(true);
+  return group;
+}
+
+function animateAkSlWalk(root: THREE.Object3D, elapsedSec: number): void {
+  const phase = elapsedSec * Math.PI * 2 * 1.65;
+  const bones = new Map<string, THREE.Bone>();
+  root.traverse((obj) => { if (obj instanceof THREE.Bone) bones.set(obj.name.toLowerCase(), obj); });
+  const find = (...names: string[]) => names.map((name) => bones.get(name.toLowerCase())).find(Boolean);
+  const leftHip = find("mHipLeft", "hip_left", "left_hip");
+  const rightHip = find("mHipRight", "hip_right", "right_hip");
+  const leftKnee = find("mKneeLeft", "knee_left", "left_knee");
+  const rightKnee = find("mKneeRight", "knee_right", "right_knee");
+  const leftAnkle = find("mAnkleLeft", "ankle_left", "left_ankle");
+  const rightAnkle = find("mAnkleRight", "ankle_right", "right_ankle");
+  const leftShoulder = find("mShoulderLeft");
+  const rightShoulder = find("mShoulderRight");
+  const leftElbow = find("mElbowLeft");
+  const rightElbow = find("mElbowRight");
+  const swing = Math.sin(phase) * 0.34;
+  const leftKneeLift = Math.max(0, Math.sin(phase + Math.PI)) * 0.48;
+  const rightKneeLift = Math.max(0, Math.sin(phase)) * 0.48;
+  if (leftHip) leftHip.rotation.x = swing;
+  if (rightHip) rightHip.rotation.x = -swing;
+  if (leftKnee) leftKnee.rotation.x = leftKneeLift;
+  if (rightKnee) rightKnee.rotation.x = rightKneeLift;
+  if (leftAnkle) leftAnkle.rotation.x = -leftKneeLift * 0.35;
+  if (rightAnkle) rightAnkle.rotation.x = -rightKneeLift * 0.35;
+  if (leftShoulder) leftShoulder.rotation.x = -swing * 0.55;
+  if (rightShoulder) rightShoulder.rotation.x = swing * 0.55;
+  if (leftElbow) leftElbow.rotation.x = -0.12;
+  if (rightElbow) rightElbow.rotation.x = -0.12;
+}
+
 
 function fetchMannequinBuffer(kind: "female" | "male"): Promise<ArrayBuffer> {
   const cached = mannequinBufferCache.get(kind);
@@ -699,7 +777,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
 
     const showcaseGroup = new THREE.Group();
     scene.add(showcaseGroup);
-    const baseBodyRigs: RuthMaxRigInstance[] = [];
+    const baseBodyModels: THREE.Group[] = [];
 
     let cancelled = false;
     frameFnRef.current = () => {
@@ -708,26 +786,18 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       }
     };
 
-    // User-selectable single Ruth-Max Base Body, with SL Bento locomotion.
+    // Load the user's final AK SL GLB as the actual showroom base body.
     if (category === "fashion" && !activeModelUrl) {
-      const selectedVariant = baseBodyGender === "female" ? "maxine" : "maxwell";
       const selectedHeight = baseBodyGender === "female" ? 1.65 : 1.78;
-      setStatusMsg(`正在加载${baseBodyGender === "female" ? "女性" : "男性"} Base Body 素体…`);
-      loadRuthMaxAvatarFromRepo(selectedVariant).then((loadedRig) => loadedRig ?? buildBuiltinRuthMaxAvatar(selectedVariant)).then((rig) => {
-        if (cancelled) {
-          rig.dispose();
-          return;
-        }
-        rig.root.scale.multiplyScalar(selectedHeight / (baseBodyGender === "female" ? 1.68 : 1.78));
-        rig.root.position.set(0, 0, 0);
-        rig.root.userData.showroomHeightCm = Math.round(selectedHeight * 100);
-        rig.root.userData.showroomGender = baseBodyGender;
-        showcaseGroup.add(rig.root);
-        baseBodyRigs.push(rig);
-        setStatusMsg(`Base Body 已就绪：${baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm"}`);
+      setStatusMsg("正在加载" + (baseBodyGender === "female" ? "女性" : "男性") + " AK SL 素体…");
+      loadAkBaseBody(baseBodyGender, selectedHeight).then((body) => {
+        if (cancelled) return;
+        showcaseGroup.add(body);
+        baseBodyModels.push(body);
+        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm"));
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
-        if (!cancelled) setStatusMsg(err instanceof Error ? `Base Body 加载失败：${err.message}` : "Base Body 加载失败");
+        if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
       });
     }
 
@@ -882,7 +952,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       raf = requestAnimationFrame(animate);
       if (baseBodiesWalking) {
         const elapsed = (performance.now() - animateStart) / 1000;
-        for (const rig of baseBodyRigs) applySlBentoPoseFrame(rig, "walk", elapsed, false, 0.35);
+        for (const body of baseBodyModels) animateAkSlWalk(body, elapsed);
       }
       controls.update();
       renderer.render(scene, camera);
@@ -902,7 +972,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       window.removeEventListener("resize", onResize);
       controls.dispose();
       renderer.dispose();
-      for (const rig of baseBodyRigs) rig.dispose();
+      for (const body of baseBodyModels) { body.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; for (const mat of mats) mat.dispose(); } }); }
     scene.remove(showcaseGroup);
     };
   }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodiesWalking, baseBodyGender]);
