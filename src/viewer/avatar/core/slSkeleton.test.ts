@@ -78,11 +78,16 @@ describe("canonical SL Bento skeleton", () => {
     const source = new Map<string, THREE.Bone>();
     names.forEach((name, index) => { const bone = new THREE.Bone(); bone.name = name; bone.position.set(index * 0.01, 1 + index * 0.02, 0); root.add(bone); source.set(name, bone); });
     root.updateMatrixWorld(true);
+    const skinMesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    skinMesh.bind(new THREE.Skeleton([source.get("PELVIS")!]));
+    root.add(skinMesh);
     const before = new Map([...source].map(([name, bone]) => [name, bone.matrixWorld.clone()]));
     const result = completeSlBentoHierarchy(root, 1);
     root.updateMatrixWorld(true);
     expect(result.bones.size).toBe(133);
     expect(result.synthesizedBoneCount).toBe(114);
+    expect(skinMesh.skeleton.bones).toHaveLength(133);
+    expect(skinMesh.skeleton.boneInverses).toHaveLength(133);
     expect(result.bones.get("mPelvis")).toBe(source.get("PELVIS"));
     expect(result.bones.get("mTorso")).toBe(source.get("BELLY"));
     expect(source.get("BELLY")?.parent?.name).toBe("mSpine2");
