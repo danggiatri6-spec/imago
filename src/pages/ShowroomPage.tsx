@@ -588,6 +588,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     mode: "rigged" | "attached";
     reboundBoneCount: number;
     totalBoneCount: number;
+    unmappedBones: string[];
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "jump-charge" | "sit" | "wave" | "bow" | "cheer" | "laugh" | "dance" | "crouch" | "hover">("walk");
@@ -930,6 +931,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 mode: attached.mode,
                 reboundBoneCount: attached.reboundBoneCount,
                 totalBoneCount: attached.totalBoneCount,
+                unmappedBones: attached.unmappedBones,
               });
             } else if (report.isRigged && autoSlot !== "avatar") {
               const attached = attachWearableToSlAvatar(root, mannequinObj, report);
@@ -951,6 +953,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 mode: report.isRigged ? "rigged" : "attached",
                 reboundBoneCount: report.mappedWeightedBoneCount,
                 totalBoneCount: report.weightedBoneCount,
+                unmappedBones: report.missingWeightedBones,
               });
             }
           } else {
@@ -1765,11 +1768,16 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                     <div>
                       自动挂载：<strong>{rigBadge.report.attachmentLabel}</strong>
                     </div>
-                    <div style={{ color: "#93c5fd" }}>
+                    <div style={{ color: rigBadge.unmappedBones.length ? "#fca5a5" : "#93c5fd" }}>
                       {rigBadge.mode === "rigged"
                         ? `Rigged 蒙皮绑定（${rigBadge.report.rigProfile} · ${rigBadge.reboundBoneCount}/${rigBadge.totalBoneCount} 骨骼）`
                         : "刚性附件已挂载到对应 SL 骨骼"}
                     </div>
+                    {rigBadge.unmappedBones.length > 0 && (
+                      <div style={{ color: "#fca5a5", fontSize: 10 }}>
+                        注意：{rigBadge.unmappedBones.length} 个未映射骨骼（{rigBadge.unmappedBones.slice(0, 8).join(", ")}）。相关蒙皮区域可能不会跟随 SL 动作。
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
