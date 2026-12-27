@@ -36,6 +36,7 @@ type Item struct {
 	AvatarName      string     `json:"avatarName"`
 	InRealmUsername string     `json:"inrealmUsername"`
 	ModelURL        string     `json:"modelUrl"`
+	ThumbURL        string     `json:"thumbUrl"`
 	R2ItemID        string     `json:"r2ItemId"`
 	MarketplaceURL  string     `json:"marketplaceUrl"`
 	Mannequin       string     `json:"mannequin"`
@@ -75,6 +76,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("PUT /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
 	mux.Handle("PATCH /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
 	mux.Handle("GET /api/admin/showroom/creators", require(http.HandlerFunc(h.listCreatorBilling)))
+	mux.HandleFunc("GET /api/showroom/public/{username}/items", h.listPublicItems)
 	mux.Handle("GET /api/showroom/scene", require(http.HandlerFunc(h.getScene)))
 	mux.Handle("PUT /api/showroom/scene", require(http.HandlerFunc(h.saveScene)))
 	mux.Handle("GET /api/showroom/items", require(http.HandlerFunc(h.listMyItems)))
@@ -313,7 +315,7 @@ func (h *Handler) listMyItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT id, user_id::text, title, category, avatar_name, inrealm_username, model_url, r2_item_id,
+		SELECT id, user_id::text, title, category, avatar_name, inrealm_username, model_url, thumb_url, r2_item_id,
 		       marketplace_url, mannequin, fashion_slot, skybox_mode, status,
 		       free_until, paid_until, delete_after, created_at
 		FROM imago_showroom_items
@@ -331,7 +333,7 @@ func (h *Handler) listMyItems(w http.ResponseWriter, r *http.Request) {
 		var it Item
 		if err := rows.Scan(
 			&it.ID, &it.UserID, &it.Title, &it.Category, &it.AvatarName, &it.InRealmUsername,
-			&it.ModelURL, &it.R2ItemID, &it.MarketplaceURL, &it.Mannequin, &it.FashionSlot,
+			&it.ModelURL, &it.ThumbURL, &it.R2ItemID, &it.MarketplaceURL, &it.Mannequin, &it.FashionSlot,
 			&it.SkyboxMode, &it.Status, &it.FreeUntil, &it.PaidUntil, &it.DeleteAfter, &it.CreatedAt,
 		); err != nil {
 			fail(w, http.StatusInternalServerError, "could not read showroom item")
@@ -342,6 +344,27 @@ func (h *Handler) listMyItems(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
+func (h *Handler) listPublicItems(w http.ResponseWriter, r *http.Request) {
+	username := strings.TrimSpace(r.PathValue("username"))
+	if username == "" || len(username) > 80 { fail(w, http.StatusBadRequest, "creator username is required"); return }
+	rows, err := h.DB.Query(r.Context(), `
+		SELECT i.id, i.user_id::text, i.title, i.category, i.avatar_name, i.inrealm_username, i.model_url, i.thumb_url, i.r2_item_id,
+		       i.marketplace_url, i.mannequin, i.fashion_slot, i.skybox_mode, i.status,
+		       i.free_until, i.paid_until, i.delete_after, i.created_at
+		FROM imago_showroom_items i JOIN imago_users u ON u.id = i.user_id
+		WHERE lower(u.inrealm_username) = lower($1) AND i.status = 'active' AND COALESCE(i.paid_until, i.free_until) > now()
+		ORDER BY i.created_at DESC LIMIT 100
+	`, username)
+	if err != nil { fail(w, http.StatusInternalServerError, "could not list public showroom items"); return }
+	defer rows.Close()
+	items := []Item{}
+	for rows.Next() {
+		var item Item
+		if err := rows.Scan(&item.ID, &item.UserID, &item.Title, &item.Category, &item.AvatarName, &item.InRealmUsername, &item.ModelURL, &item.ThumbURL, &item.R2ItemID, &item.MarketplaceURL, &item.Mannequin, &item.FashionSlot, &item.SkyboxMode, &item.Status, &item.FreeUntil, &item.PaidUntil, &item.DeleteAfter, &item.CreatedAt); err != nil { fail(w, http.StatusInternalServerError, "could not read public showroom item"); return }
+		items = append(items, item)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
 func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 	u, ok := auth.UserFromContext(r.Context())
 	if !ok || u.ID == "" {
@@ -354,6 +377,7 @@ func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 		Category       string `json:"category"`
 		AvatarName     string `json:"avatarName"`
 		ModelURL       string `json:"modelUrl"`
+		ThumbURL       string `json:"thumbUrl"`
 		R2ItemID       string `json:"r2ItemId"`
 		MarketplaceURL string `json:"marketplaceUrl"`
 		Mannequin      string `json:"mannequin"`
@@ -368,6 +392,7 @@ func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 	title := strings.TrimSpace(in.Title)
 	cat := strings.TrimSpace(in.Category)
 	modelURL := strings.TrimSpace(in.ModelURL)
+	thumbURL := strings.TrimSpace(in.ThumbURL)
 	if id == "" || len(id) > 80 {
 		fail(w, http.StatusBadRequest, "valid id is required")
 		return
@@ -380,6 +405,7 @@ func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid category")
 		return
 	}
+	if thumbURL != "" && !strings.HasPrefix(thumbURL, "https://") && !strings.HasPrefix(thumbURL, "http://") { fail(w, http.StatusBadRequest, "invalid thumbUrl"); return }
 	if !strings.HasPrefix(modelURL, "https://") && !strings.HasPrefix(modelURL, "http://") {
 		fail(w, http.StatusBadRequest, "valid modelUrl is required")
 		return
@@ -402,17 +428,17 @@ func (h *Handler) createItem(w http.ResponseWriter, r *http.Request) {
 	err = h.DB.QueryRow(r.Context(), `
 		INSERT INTO imago_showroom_items (
 			id, user_id, title, category, avatar_name, inrealm_username,
-			model_url, r2_item_id, marketplace_url, mannequin, fashion_slot,
+			model_url, thumb_url, r2_item_id, marketplace_url, mannequin, fashion_slot,
 			skybox_mode, status, free_until
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'active',$13)
-		RETURNING id, user_id::text, title, category, avatar_name, inrealm_username, model_url, r2_item_id,
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'active',$14)
+		RETURNING id, user_id::text, title, category, avatar_name, inrealm_username, model_url, thumb_url, r2_item_id,
 		          marketplace_url, mannequin, fashion_slot, skybox_mode, status,
 		          free_until, paid_until, delete_after, created_at
-	`, id, u.ID, title, cat, avatarName, u.InRealmUsername, modelURL, strings.TrimSpace(in.R2ItemID),
+	`, id, u.ID, title, cat, avatarName, u.InRealmUsername, modelURL, thumbURL, strings.TrimSpace(in.R2ItemID),
 		strings.TrimSpace(in.MarketplaceURL), mannequin, strings.TrimSpace(in.FashionSlot), in.SkyboxMode, freeUntil,
 	).Scan(
 		&it.ID, &it.UserID, &it.Title, &it.Category, &it.AvatarName, &it.InRealmUsername,
-		&it.ModelURL, &it.R2ItemID, &it.MarketplaceURL, &it.Mannequin, &it.FashionSlot,
+		&it.ModelURL, &it.ThumbURL, &it.R2ItemID, &it.MarketplaceURL, &it.Mannequin, &it.FashionSlot,
 		&it.SkyboxMode, &it.Status, &it.FreeUntil, &it.PaidUntil, &it.DeleteAfter, &it.CreatedAt,
 	)
 	if err != nil {
