@@ -15,6 +15,33 @@ describe("riggedWearableImport auto-attachment & rigging", () => {
     expect(resolveSlBoneNameForWearableBone("J_Bip_C_Head")).toBe("mHead");
   });
 
+  it("recognizes prefixed SL Bento hair and shoe bones as a direct native rig", () => {
+    const hair = analyzeWearableBoneNames(
+      ["Armature_mHead", "Armature_mFaceRoot", "Armature_mFaceJaw"],
+      ["Armature_mHead", "Armature_mFaceRoot", "Armature_mFaceJaw"],
+      1,
+      { Armature_mHead: 80, Armature_mFaceRoot: 35, Armature_mFaceJaw: 20 },
+      "long_hair.glb",
+    );
+    expect(hair.rigProfile).toBe("sl-bento");
+    expect(hair.match).toBe("direct");
+    expect(hair.missingWeightedBones).toEqual([]);
+    expect(hair.bodySlot).toBe("hair");
+    expect(hair.attachmentPoint).toBe("mHead");
+
+    const shoes = analyzeWearableBoneNames(
+      ["Armature_mFootLeft", "Armature_mFootRight"],
+      ["Armature_mFootLeft", "Armature_mFootRight"],
+      1,
+      { Armature_mFootLeft: 100, Armature_mFootRight: 100 },
+      "rigged_shoes.glb",
+    );
+    expect(shoes.rigProfile).toBe("sl-bento");
+    expect(shoes.match).toBe("direct");
+    expect(shoes.missingWeightedBones).toEqual([]);
+    expect(shoes.bodySlot).toBe("feet");
+  });
+
   it("detects SL Bento upper-body clothing and recommends mChest", () => {
     const bones = ["mChest", "mTorso", "mCollarLeft", "mCollarRight", "mShoulderLeft", "mShoulderRight"];
     const report = analyzeWearableBoneNames(
