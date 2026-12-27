@@ -2771,8 +2771,8 @@ export function indexSlBentoBones(root: THREE.Object3D): Map<string, THREE.Objec
 }
 
 /**
- * Rebuilds the legacy AK male GLB's flattened joint tree into a hierarchical
- * SL-like chain while preserving every joint's bind-pose world transform.
+ * Rebuilds a legacy SL-compatible flattened joint tree into the canonical
+ * SL chain while preserving every joint's bind-pose world transform.
  * Standard Bento rigs that already contain mPelvis are left untouched.
  */
 export function normalizeLegacyAkSlHierarchy(root: THREE.Object3D): { applied: boolean; reparentedCount: number } {
@@ -2835,9 +2835,10 @@ export function attachMissingSlBentoBones(
 }
 
 /**
- * Completes and reparents an AK avatar to the canonical 133-joint SL Bento
- * hierarchy. Existing weighted joints are reused; only missing joints are
- * synthesized, and every existing joint keeps its bind-pose world matrix.
+ * Completes an SL-compatible avatar rig with the canonical 133-joint SL Bento
+ * hierarchy. Existing body and head joints are reused; only missing joints are
+ * synthesized. Existing joints are reparented only to complete the canonical
+ * SL hierarchy, with their bind-pose world matrices preserved.
  */
 export function completeSlBentoHierarchy(
   root: THREE.Object3D,
