@@ -1520,7 +1520,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   }, []);
 
   const displayTitle = title.trim() || initialParams.get("title") || `${meta.label} Showcase`;
-  const displayAvatar = initialParams.get("avatar") || effectiveAvatarName || "";
+  const displayAvatar = initialParams.get("avatar") || publicCreatorUsername || effectiveAvatarName || "";
 
   // Bare /showroom (no ?model= and not in /showroom/creator): render a clean entry hub
   // instead of an empty mannequin + duplicate upload form.
