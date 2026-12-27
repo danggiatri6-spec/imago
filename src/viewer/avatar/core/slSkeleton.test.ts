@@ -20,7 +20,7 @@ describe("canonical SL Bento skeleton", () => {
     expect(bones.size).toBe(133);
     expect(bones.get("mFaceRoot")).toBeInstanceOf(THREE.Bone);
     expect(bones.get("mFaceRoot")?.parent?.name).toBe("mHead");
-    expect(bones.get("mHandIndex1Left")?.parent?.name).toBe("mHandIndex0Left");
+    expect(bones.get("mHandIndex1Left")?.parent?.name).toBe("mWristLeft");
   });
 
   it("resolves official aliases and prefixed Bento names", () => {
