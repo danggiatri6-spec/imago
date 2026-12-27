@@ -24,6 +24,8 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(binding.bones.leftUpperLeg?.name).toBe("mHipLeft");
     expect(binding.bones.rightFoot?.name).toBe("mAnkleRight");
     expect(binding.restQuats.head?.length()).toBeCloseTo(1);
+    expect(binding.missingBoneIds).toEqual([]);
+    expect(binding.mappedNames.pelvis).toBe("mPelvis");
   });
 
   it("accepts common GLTF humanoid bone aliases after name normalization", () => {
@@ -37,5 +39,7 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(binding.bones.pelvis?.name).toBe("Hips");
     expect(binding.bones.head?.name).toBe("Head");
     expect(binding.mappedBoneCount).toBeGreaterThanOrEqual(8);
+    expect(binding.missingBoneIds).toContain("leftFoot");
+    expect(binding.mappedNames.head).toBe("Head");
   });
 });
