@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   attachWearableToSlAvatar,
+  inspectWearableObject3D,
   type RiggedWearableReport,
 } from "./riggedWearableImport";
 
@@ -79,4 +81,47 @@ export function disposeSlWearable(root: THREE.Object3D): void {
   for (const geometry of geometries) geometry.dispose();
   for (const material of materials) material.dispose();
   for (const texture of textures) texture.dispose();
+}
+
+
+export interface ImportedSlWearable {
+  id: string;
+  fileName: string;
+  root: THREE.Group;
+  report: RiggedWearableReport;
+}
+
+/** Parse a batch of user-selected GLB/GLTF wearable files, preserving each as
+ * an independent scene root so it can be replaced or removed separately. */
+export async function importSlWearableBatch(files: File[]): Promise<ImportedSlWearable[]> {
+  const loader = new GLTFLoader();
+  const seen = new Set<string>();
+  const prepared = await Promise.all(files.map(async (file, index) => {
+    const extension = file.name.toLowerCase().split(".").pop();
+    if (extension !== "glb" && extension !== "gltf") {
+      throw new Error(`Unsupported wearable format: ${file.name}. Use GLB or GLTF.`);
+    }
+    const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+      void file.arrayBuffer().then((buffer) => loader.parse(buffer, "", resolve, reject), reject);
+    });
+    const idBase = file.name.replace(/\.[^.]+$/, "").trim() || `wearable-${index + 1}`;
+    let id = idBase;
+    let suffix = 2;
+    while (seen.has(id)) id = `${idBase}-${suffix++}`;
+    seen.add(id);
+    const report = inspectWearableObject3D(gltf.scene, file.name);
+    return { id, fileName: file.name, root: gltf.scene, report };
+  }));
+  return prepared;
+}
+
+/** Bind a fully parsed import batch to one avatar skeleton in a single call. */
+export function bindImportedSlWearableBatch(
+  imported: ImportedSlWearable[],
+  targetRoot: THREE.Object3D,
+): SlWearableSetResult[] {
+  return attachWearableSetToSlAvatar(
+    imported.map(({ id, root, report }) => ({ id, root, report })),
+    targetRoot,
+  );
 }
