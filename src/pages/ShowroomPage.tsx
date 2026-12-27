@@ -869,7 +869,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                   void preloadSlBvhAnimation("walk");
                   void preloadSlBvhAnimation("run");
                   setStatusMsg(
-                    `真实 SL ${avatarKind === "female" ? "Ruth" : "Roth"} + AK Mesh Head 已就绪 · ${avatarKind === "female" ? "女性 165 cm" : "男性 178 cm"} · SL 骨骼 ${binding.mappedBoneCount}/19 · 层级异常 ${report.hierarchyIssues.length} · 新建关节 ${completion.synthesizedBoneCount}`,
+                    `真实 SL ${avatarKind === "female" ? "Ruth" : "Roth"} + AK Mesh Head 已就绪 · ${avatarKind === "female" ? "女性 165 cm" : "男性 178 cm"} · 运行时 ${binding.mappedBoneCount}/19 SL 骨骼 · 层级异常 ${report.hierarchyIssues.length} · 新建关节 ${completion.synthesizedBoneCount}`,
                   );
                 } else {
                   setStatusMsg((prev) => (prev.startsWith("正在加载") ? "" : prev));
