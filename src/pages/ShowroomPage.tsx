@@ -223,7 +223,7 @@ async function loadAkMannequin(kind: "female" | "male"): Promise<THREE.Group> {
     }
   });
   group.add(model);
-  // Both AK SL mannequins face +X with arms along Z; rotate -PI/2 around Y so they face +Z (camera).
+  // SL Ruth/Roth bodies face +X; rotate -PI/2 around Y so they face +Z (camera).
   group.rotation.y = -Math.PI / 2;
   group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(group);
@@ -773,10 +773,10 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       }
     };
 
-    // Load the user's final AK SL GLB as the actual showroom base body.
+    // Load the user's final SL Ruth/Roth body with AK mesh head as the showroom base avatar.
     if (category === "fashion" && !activeModelUrl) {
       const selectedHeight = baseBodyGender === "female" ? 1.65 : 1.78;
-      setStatusMsg("正在加载" + (baseBodyGender === "female" ? "女性" : "男性") + " AK SL 素体…");
+      setStatusMsg("正在加载 SL " + (baseBodyGender === "female" ? "Ruth" : "Roth") + " + AK Mesh Head…");
       loadAkBaseBody(baseBodyGender, selectedHeight).then((body) => {
         if (cancelled) return;
         showcaseGroup.add(body);
@@ -814,7 +814,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         setStatusMsg("SL " + (baseBodyGender === "female" ? "Ruth" : "Roth") + " + AK Mesh Head 已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · 原始核心关节 " + sourceRigReport.mappedCoreJointCount + "/19" + (sourceRigReport.missingCoreJointIds.length ? " · 原始缺骨骼：" + sourceRigReport.missingCoreJointIds.join(", ") : " · 原始核心关节齐全") + " · 运行时 " + animationBinding.mappedBoneCount + "/19" + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · 有权重关节 " + sourceRigReport.weightedBoneCount + " · 骨骼 " + sourceRigReport.skeletonBoneCount + "→" + rigReport.skeletonBoneCount + " · Bento 扩展 " + sourceRigReport.bentoExtendedBoneCount + " · 新建关节 " + skeletonCompletion.synthesizedBoneCount + " · 层级重排 " + skeletonCompletion.reparentedCount + " · 层级异常 " + rigReport.hierarchyIssues.length);
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
-        if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "SL Ruth/Roth + AK Mesh Head 素体加载失败");
+        if (!cancelled) setStatusMsg(err instanceof Error ? "SL Ruth/Roth + AK Mesh Head 加载失败：" + err.message : "SL Ruth/Roth + AK Mesh Head 素体加载失败");
       });
     }
 
