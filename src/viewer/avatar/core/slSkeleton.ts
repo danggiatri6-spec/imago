@@ -2721,6 +2721,20 @@ export const SL_BONE_ALIAS_INDEX: ReadonlyMap<string, string> = (() => {
  * into Three.js Y-up space (+X left/right, +Y up, +Z forward) matching
  * -90deg X rotation of SL Collada exports.
  */
+const SL_TO_THREE_ROTATION_BASIS = new THREE.Quaternion().setFromAxisAngle(
+  new THREE.Vector3(1, 0, 0),
+  -Math.PI / 2,
+);
+const SL_TO_THREE_ROTATION_BASIS_INVERSE = SL_TO_THREE_ROTATION_BASIS.clone().invert();
+
+/** Converts a local rotation delta from SL Z-up axes into Three.js Y-up axes. */
+export function slRotationToThree(rotationSl: THREE.Quaternion): THREE.Quaternion {
+  return SL_TO_THREE_ROTATION_BASIS.clone()
+    .multiply(rotationSl)
+    .multiply(SL_TO_THREE_ROTATION_BASIS_INVERSE)
+    .normalize();
+}
+
 export function slPosToThree(posSl: readonly [number, number, number], scale = 1): [number, number, number] {
   const [x, y, z] = posSl;
   return [x * scale, z * scale, -y * scale];
