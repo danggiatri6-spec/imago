@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { completeSlBentoHierarchy, SL_SKELETON_BONES } from "./core/slSkeleton";
 import {
   analyzeWearableBoneNames,
   attachWearableToSlAvatar,
@@ -195,6 +196,51 @@ describe("riggedWearableImport auto-attachment & rigging", () => {
     expect(result.mode).toBe("rigged");
     expect(clothingMesh.skeleton.bones[0]).toBe(weightedLegacyPelvis);
   });
+  it("rebinds a full 133-joint Bento wearable to the completed Ruth/Roth target hierarchy", () => {
+    const avatarRoot = new THREE.Group();
+    const pelvis = new THREE.Bone();
+    pelvis.name = "mPelvis";
+    avatarRoot.add(pelvis);
+
+    const bodyMesh = new THREE.SkinnedMesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshBasicMaterial(),
+    );
+    bodyMesh.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute([0, 0, 0, 0], 4));
+    bodyMesh.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute([1, 0, 0, 0], 4));
+    bodyMesh.bind(new THREE.Skeleton([pelvis]));
+    avatarRoot.add(bodyMesh);
+    const completion = completeSlBentoHierarchy(avatarRoot, 1);
+    expect(completion.bones.size).toBe(133);
+
+    const sourceBones = SL_SKELETON_BONES.map((definition) => {
+      const bone = new THREE.Bone();
+      bone.name = definition.name;
+      return bone;
+    });
+    const sourceSkeleton = new THREE.Skeleton(sourceBones);
+    const wearableRoot = new THREE.Group();
+    for (const bone of sourceBones) wearableRoot.add(bone);
+    const garment = new THREE.SkinnedMesh(
+      new THREE.BoxGeometry(0.2, 0.2, 0.2),
+      new THREE.MeshBasicMaterial(),
+    );
+    garment.bind(sourceSkeleton);
+    wearableRoot.add(garment);
+
+    const result = attachWearableToSlAvatar(wearableRoot, avatarRoot, {
+      attachmentPoint: "mPelvis",
+      isRigged: true,
+    });
+    expect(result.mode).toBe("rigged");
+    expect(result.totalBoneCount).toBe(133);
+    expect(result.reboundBoneCount).toBe(133);
+    expect(result.unmappedBones).toEqual([]);
+    for (const definition of SL_SKELETON_BONES) {
+      expect(garment.skeleton.bones[SL_SKELETON_BONES.indexOf(definition)]).toBe(completion.bones.get(definition.name));
+    }
+  });
+
   it("parents non-rigged accessory directly under the inferred SL attachment bone", () => {
     const avatarRoot = new THREE.Group();
     const avatarHead = new THREE.Bone();
