@@ -1412,7 +1412,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             onProgress: (stage, pct) => setStatusMsg(`${stage} (${pct}%)`),
           });
           resolvedModelUrl = uploaded.modelUrl;
-          resolvedThumbUrl = uploaded.thumbUrl;
+          resolvedThumbUrl = isSafeHttpUrl(uploaded.thumbUrl) ? uploaded.thumbUrl : new URL(uploaded.thumbUrl, window.location.origin).toString();
         } catch (err) {
           uploadErrorMsg = err instanceof Error ? err.message : String(err);
         }
