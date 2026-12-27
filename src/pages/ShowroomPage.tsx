@@ -771,9 +771,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     return () => { cancelled = true; };
   }, [publicCreatorUsername, creatorMode]);
   useEffect(() => {
-    saveSceneObjects(sceneObjects);
+    if (!publicCreatorUsername) saveSceneObjects(sceneObjects);
     if (selectedSceneObjectId && !sceneObjects.some((object) => object.id === selectedSceneObjectId)) setSelectedSceneObjectId("");
-  }, [sceneObjects, selectedSceneObjectId]);
+  }, [sceneObjects, selectedSceneObjectId, publicCreatorUsername]);
 
   useEffect(() => {
     const hostGroup = showcaseGroupRef.current;
