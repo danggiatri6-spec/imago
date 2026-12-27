@@ -14,7 +14,7 @@ import {
   inspectWearableObject3D,
   type RiggedWearableReport,
 } from "../viewer/avatar/riggedWearableImport";
-import { importSlWearableBatch, bindImportedSlWearableBatch, validateSlWearableBatchFiles } from "../viewer/avatar/riggedWearableSet";
+import { importSlWearableBatch, bindImportedSlWearableBatch, disposeSlWearable, validateSlWearableBatchFiles } from "../viewer/avatar/riggedWearableSet";
 export type ShowroomCategory = "fashion" | "nature" | "home";
 export type FashionSlot = "outfit" | "hair" | "avatar";
 
@@ -969,6 +969,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     setSceneReadyToken((value) => value + 1);
     const baseBodyModels: THREE.Group[] = [];
     const baseBodyAnimationBindings: SlBvhRigBinding[] = [];
+    const importedWearableRoots: THREE.Object3D[] = [];
 
     let cancelled = false;
     frameFnRef.current = () => {
@@ -990,15 +991,24 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
           setBatchWearableStatus(`正在将 ${batchWearableFiles.length} 件穿戴物绑定到当前 SL 骨架…`);
           void importSlWearableBatch(batchWearableFiles)
             .then((imported) => {
-              if (cancelled) return;
-              const bound = bindImportedSlWearableBatch(imported, body);
-              for (const result of bound) {
-                result.root.traverse((obj) => {
-                  if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; }
-                });
+              if (cancelled) {
+                imported.forEach((item) => disposeSlWearable(item.root));
+                return;
               }
-              setBatchWearableStatus(`批量绑定完成：${bound.length} 件 · ${bound.filter((item) => item.mode === "rigged").length} 件 Rigged 共用 SL 骨架 · ${bound.reduce((sum, item) => sum + item.unmappedBones.length, 0)} 个未映射骨骼`);
-              fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
+              try {
+                const bound = bindImportedSlWearableBatch(imported, body);
+                importedWearableRoots.push(...imported.map((item) => item.root));
+                for (const result of bound) {
+                  result.root.traverse((obj) => {
+                    if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; }
+                  });
+                }
+                setBatchWearableStatus(`批量绑定完成：${bound.length} 件 · ${bound.filter((item) => item.mode === "rigged").length} 件 Rigged 共用 SL 骨架 · ${bound.reduce((sum, item) => sum + item.unmappedBones.length, 0)} 个未映射骨骼`);
+                fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
+              } catch (error) {
+                imported.forEach((item) => disposeSlWearable(item.root));
+                throw error;
+              }
             })
             .catch((err) => {
               if (!cancelled) setBatchWearableStatus(`批量绑定失败：${err instanceof Error ? err.message : "模型解析或绑定错误"}`);
@@ -1304,8 +1314,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       window.removeEventListener("blur", clearMovementKeys);
       controls.dispose();
       renderer.dispose();
+      for (const root of importedWearableRoots) disposeSlWearable(root);
       for (const body of baseBodyModels) { body.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; for (const mat of mats) mat.dispose(); } }); }
-    scene.remove(showcaseGroup);
+      scene.remove(showcaseGroup);
     };
   }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodyGender, batchWearableFiles]);
 
