@@ -350,7 +350,19 @@ func (h *Handler) getPublicScene(w http.ResponseWriter, r *http.Request) {
 	if username == "" || len(username) > 80 { fail(w, http.StatusBadRequest, "creator username is required"); return }
 	var raw []byte
 	var updatedAt time.Time
-	err := h.DB.QueryRow(r.Context(), `SELECT s.scene_json, s.updated_at FROM imago_showroom_scenes s JOIN imago_users u ON u.id=s.user_id WHERE lower(u.inrealm_username)=lower($1)`, username).Scan(&raw, &updatedAt)
+	err := h.DB.QueryRow(r.Context(), `
+		SELECT s.scene_json, s.updated_at
+		FROM imago_showroom_scenes s
+		JOIN imago_users u ON u.id = s.user_id
+		WHERE lower(u.inrealm_username) = lower($1)
+		  AND EXISTS (
+			SELECT 1 FROM imago_showroom_items i
+			WHERE i.user_id = u.id
+			  AND i.status = 'active'
+			  AND COALESCE(i.paid_until, i.free_until) > now()
+		  AND i.model_url <> ''
+		  )
+	`, username).Scan(&raw, &updatedAt)
 	if errors.Is(err, pgx.ErrNoRows) { writeJSON(w, http.StatusOK, SceneDocument{Objects: []SceneObject{}}); return }
 	if err != nil { fail(w, http.StatusInternalServerError, "could not load public creator scene"); return }
 	var scene SceneDocument
@@ -377,6 +389,10 @@ func (h *Handler) listPublicItems(w http.ResponseWriter, r *http.Request) {
 		var item Item
 		if err := rows.Scan(&item.ID, &item.UserID, &item.Title, &item.Category, &item.AvatarName, &item.InRealmUsername, &item.ModelURL, &item.ThumbURL, &item.R2ItemID, &item.MarketplaceURL, &item.Mannequin, &item.FashionSlot, &item.SkyboxMode, &item.Status, &item.FreeUntil, &item.PaidUntil, &item.DeleteAfter, &item.CreatedAt); err != nil { fail(w, http.StatusInternalServerError, "could not read public showroom item"); return }
 		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		fail(w, http.StatusInternalServerError, "could not finish reading public showroom items")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
