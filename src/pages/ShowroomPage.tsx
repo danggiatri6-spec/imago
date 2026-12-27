@@ -783,7 +783,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         baseBodyModels.push(body);
         baseBodyReadyRef.current = true;
         void preloadSlBvhAnimation(baseBodyGestureRef.current).then((clip) => {
-          if (clip && baseBodyReadyRef.current) baseBodyGestureStartRef.current = performance.now() / 1000;
+          if (!cancelled && clip && baseBodyReadyRef.current) baseBodyGestureStartRef.current = performance.now() / 1000;
         });
         const sourceRigReport = validateSlBentoRig(body);
         const skeletonCompletion = completeSlBentoHierarchy(
