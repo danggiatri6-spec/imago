@@ -19,6 +19,19 @@ describe("Second Life internal animation registry", () => {
     }
   });
 
+  it("parses and samples every registered SL default animation", () => {
+    for (const animation of SL_INTERNAL_ANIMATIONS) {
+      const text = fs.readFileSync(
+        path.resolve(process.cwd(), "public/animations/sl", animation.bvhFile),
+        "utf8",
+      );
+      const clip = parseSlBvh(text, animation.bvhFile);
+      expect(clip.frameCount, animation.id).toBeGreaterThan(0);
+      const sampled = sampleSlBvhQuaternions(clip, 0.1, "sl-zup", animation.looped && !animation.viewerAutoStop);
+      expect(Object.keys(sampled).length, animation.id).toBeGreaterThanOrEqual(18);
+    }
+  });
+
   it("exposes SL metadata and viewer auto-stop semantics", () => {
     expect(getSlInternalAnimation("walk")?.priority).toBe(3);
     expect(getSlInternalAnimation("sit")?.priority).toBe(4);
