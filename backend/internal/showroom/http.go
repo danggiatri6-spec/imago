@@ -49,6 +49,21 @@ type Item struct {
 	CreatedAt       time.Time  `json:"createdAt"`
 }
 
+type PublicItem struct {
+	ID              string    `json:"id"`
+	Title           string    `json:"title"`
+	Category        string    `json:"category"`
+	AvatarName      string    `json:"avatarName"`
+	InRealmUsername string    `json:"inrealmUsername"`
+	ModelURL        string    `json:"modelUrl"`
+	ThumbURL        string    `json:"thumbUrl"`
+	MarketplaceURL  string    `json:"marketplaceUrl"`
+	Mannequin       string    `json:"mannequin"`
+	FashionSlot     string    `json:"fashionSlot"`
+	SkyboxMode      bool      `json:"skyboxMode"`
+	CreatedAt       time.Time `json:"createdAt"`
+}
+
 type SceneObject struct {
 	ID string `json:"id"`
 	Title string `json:"title"`
@@ -375,19 +390,18 @@ func (h *Handler) listPublicItems(w http.ResponseWriter, r *http.Request) {
 	username := strings.TrimSpace(r.PathValue("username"))
 	if username == "" || len(username) > 80 { fail(w, http.StatusBadRequest, "creator username is required"); return }
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT i.id, i.user_id::text, i.title, i.category, i.avatar_name, i.inrealm_username, i.model_url, i.thumb_url, i.r2_item_id,
-		       i.marketplace_url, i.mannequin, i.fashion_slot, i.skybox_mode, i.status,
-		       i.free_until, i.paid_until, i.delete_after, i.created_at
+		SELECT i.id, i.title, i.category, i.avatar_name, i.inrealm_username, i.model_url, i.thumb_url,
+		       i.marketplace_url, i.mannequin, i.fashion_slot, i.skybox_mode, i.created_at
 		FROM imago_showroom_items i JOIN imago_users u ON u.id = i.user_id
 		WHERE lower(u.inrealm_username) = lower($1) AND i.status = 'active' AND COALESCE(i.paid_until, i.free_until) > now()
 		ORDER BY i.created_at DESC LIMIT 100
 	`, username)
 	if err != nil { fail(w, http.StatusInternalServerError, "could not list public showroom items"); return }
 	defer rows.Close()
-	items := []Item{}
+	items := []PublicItem{}
 	for rows.Next() {
-		var item Item
-		if err := rows.Scan(&item.ID, &item.UserID, &item.Title, &item.Category, &item.AvatarName, &item.InRealmUsername, &item.ModelURL, &item.ThumbURL, &item.R2ItemID, &item.MarketplaceURL, &item.Mannequin, &item.FashionSlot, &item.SkyboxMode, &item.Status, &item.FreeUntil, &item.PaidUntil, &item.DeleteAfter, &item.CreatedAt); err != nil { fail(w, http.StatusInternalServerError, "could not read public showroom item"); return }
+		var item PublicItem
+		if err := rows.Scan(&item.ID, &item.Title, &item.Category, &item.AvatarName, &item.InRealmUsername, &item.ModelURL, &item.ThumbURL, &item.MarketplaceURL, &item.Mannequin, &item.FashionSlot, &item.SkyboxMode, &item.CreatedAt); err != nil { fail(w, http.StatusInternalServerError, "could not read public showroom item"); return }
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
