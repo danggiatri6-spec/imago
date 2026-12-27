@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { uploadExhibitToR2 } from "../api/r2Upload";
+import { createSlBvhRigBinding, applySlBvhAnimation, preloadSlBvhAnimation, type SlBvhRigBinding } from "../viewer/avatar/core/slGltfAnimationRetarget";
 
 import type { ExhibitCategory } from "../converter/folderReader";
 import {
@@ -778,6 +779,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const showcaseGroup = new THREE.Group();
     scene.add(showcaseGroup);
     const baseBodyModels: THREE.Group[] = [];
+    const baseBodyAnimationBindings: SlBvhRigBinding[] = [];
 
     let cancelled = false;
     frameFnRef.current = () => {
@@ -794,7 +796,14 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         if (cancelled) return;
         showcaseGroup.add(body);
         baseBodyModels.push(body);
-        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm"));
+        baseBodyAnimationBindings.push(createSlBvhRigBinding(body));
+        void preloadSlBvhAnimation("idle");
+        void preloadSlBvhAnimation("walk");
+        void preloadSlBvhAnimation("run");
+        void preloadSlBvhAnimation("fly");
+        void preloadSlBvhAnimation("jump");
+        void preloadSlBvhAnimation("sit");
+        setStatusMsg("AK SL 素体已就绪（SL BVH 骨骼映射）：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm"));
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
@@ -952,7 +961,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       raf = requestAnimationFrame(animate);
       if (baseBodiesWalking) {
         const elapsed = (performance.now() - animateStart) / 1000;
-        for (const body of baseBodyModels) animateAkSlWalk(body, elapsed);
+        for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodiesWalking ? "walk" : "idle", elapsed);
       }
       controls.update();
       renderer.render(scene, camera);
