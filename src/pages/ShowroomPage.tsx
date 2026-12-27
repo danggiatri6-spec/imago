@@ -835,7 +835,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const mannequinPromise: Promise<THREE.Group | null> =
       category === "fashion" && (isBaseBodyPreview || mannequin !== "none") && Boolean(activeModelUrl)
         ? (() => {
-            const avatarKind = isBaseBodyPreview ? baseBodyGender : mannequin;
+            const avatarKind: "female" | "male" = isBaseBodyPreview ? baseBodyGender : mannequin === "male" ? "male" : "female";
             setStatusMsg(isBaseBodyPreview
               ? `正在加载真实 SL ${avatarKind === "female" ? "Ruth" : "Roth"} + AK Mesh Head…`
               : `正在加载${avatarKind === "female" ? "女" : "男"}性人台模型…`);
