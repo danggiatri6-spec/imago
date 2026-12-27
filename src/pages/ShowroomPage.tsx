@@ -1102,6 +1102,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     }
 
     if (localObjectUrl) URL.revokeObjectURL(localObjectUrl);
+    setBatchWearableFiles([]);
+    setBatchWearableStatus("");
     const nextUrl = URL.createObjectURL(preparedFile);
     setLocalFile(preparedFile);
     setLocalObjectUrl(nextUrl);
@@ -1988,7 +1990,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             <label style={{ display: "grid", gap: 6, padding: 10, border: "1px dashed rgba(148,163,184,0.45)", borderRadius: 8, color: "#e2e8f0", fontSize: 12, cursor: "pointer" }}>
               <span>一次选择多件衣服、鞋子、头发（推荐 GLB；GLTF 请确保资源内嵌）</span>
               <span style={{ color: "#94a3b8", fontSize: 10 }}>最多 12 件，每件不超过 100 MB。选中文件后会自动解析并绑定；切换男女素体会重新绑定。</span>
-              <input type="file" multiple accept=".glb,.gltf" aria-label="批量上传 SL Rigged 穿戴模型" style={{ width: "100%", fontSize: 11, color: "#94a3b8" }} onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; const validation = validateSlWearableBatchFiles(files); if (validation) { setBatchWearableStatus(validation); return; } setBatchWearableFiles(files); setBatchWearableStatus(files.length ? `正在解析并绑定 ${files.length} 件穿戴模型…` : "已清空批量选择。"); }} />
+              <input type="file" multiple accept=".glb,.gltf" aria-label="批量上传 SL Rigged 穿戴模型" style={{ width: "100%", fontSize: 11, color: "#94a3b8" }} onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; const validation = validateSlWearableBatchFiles(files); if (validation) { setBatchWearableStatus(validation); return; } if (localObjectUrl) URL.revokeObjectURL(localObjectUrl); setLocalObjectUrl(null); setLocalFile(null); setLocalFileName(""); setModelUrlInput(""); setBatchWearableFiles(files); setBatchWearableStatus(files.length ? `正在解析并绑定 ${files.length} 件穿戴模型…` : "已清空批量选择。"); }} />
             </label>
             {batchWearableFiles.length > 0 && <div style={{ display: "grid", gap: 6, fontSize: 11, color: "#cbd5e1" }}>{batchWearableFiles.map((file, index) => <div key={`${file.name}-${index}`} style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{index + 1}. {file.name}</span><button type="button" aria-label={`移除 ${file.name}`} onClick={() => { const next = batchWearableFiles.filter((_, fileIndex) => fileIndex !== index); setBatchWearableFiles(next); setBatchWearableStatus(next.length ? `已移除 ${file.name}，正在重新绑定剩余 ${next.length} 件。` : `已移除 ${file.name}，批量列表为空。`); }} style={{ padding: "3px 6px", borderRadius: 5, border: "1px solid rgba(248,113,113,0.4)", background: "rgba(127,29,29,0.2)", color: "#fecaca", fontSize: 10, cursor: "pointer" }}>移除</button></div>)}<button type="button" onClick={() => { setBatchWearableFiles([]); setBatchWearableStatus("已清除批量穿戴列表。"); }} style={{ padding: "6px 9px", borderRadius: 6, border: "1px solid rgba(248,113,113,0.4)", background: "rgba(127,29,29,0.2)", color: "#fecaca", fontSize: 11, cursor: "pointer" }}>清除批量列表</button></div>}
             {batchWearableStatus && <div role="status" style={{ fontSize: 11, color: "#93c5fd" }}>{batchWearableStatus}</div>}
