@@ -776,7 +776,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation("fly");
         void preloadSlBvhAnimation("jump");
         void preloadSlBvhAnimation("sit");
-        setStatusMsg("AK SL 素体已就绪（SL BVH 骨骼映射）：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm"));
+        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19");
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
