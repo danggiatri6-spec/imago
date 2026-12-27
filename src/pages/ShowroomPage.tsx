@@ -618,7 +618,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     totalBoneCount: number;
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [baseBodiesWalking, setBaseBodiesWalking] = useState<boolean>(true);
+  const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "sit" | "wave" | "dance" | "crouch" | "hover">("walk");
   const [baseBodyGender, setBaseBodyGender] = useState<"female" | "male">("female");
   const [lightIntensity, setLightIntensity] = useState<number>(() => {
     const v = Number(initialParams.get("li"));
@@ -796,7 +796,9 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         if (cancelled) return;
         showcaseGroup.add(body);
         baseBodyModels.push(body);
-        baseBodyAnimationBindings.push(createSlBvhRigBinding(body));
+        const animationBinding = createSlBvhRigBinding(body);
+        baseBodyAnimationBindings.push(animationBinding);
+        body.userData.slBentoMappedBoneCount = animationBinding.mappedBoneCount;
         void preloadSlBvhAnimation("idle");
         void preloadSlBvhAnimation("walk");
         void preloadSlBvhAnimation("run");
@@ -959,10 +961,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const animateStart = performance.now();
     const animate = () => {
       raf = requestAnimationFrame(animate);
-      if (baseBodiesWalking) {
-        const elapsed = (performance.now() - animateStart) / 1000;
-        for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodiesWalking ? "walk" : "idle", elapsed);
-      }
+      const elapsed = (performance.now() - animateStart) / 1000;
+      for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodyGesture, elapsed, 0.35);
       controls.update();
       renderer.render(scene, camera);
     };
@@ -984,7 +984,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       for (const body of baseBodyModels) { body.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; for (const mat of mats) mat.dispose(); } }); }
     scene.remove(showcaseGroup);
     };
-  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodiesWalking, baseBodyGender]);
+  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodyGesture, baseBodyGender]);
 
   const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
 
@@ -1559,9 +1559,20 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                     <button key={option.id} type="button" onClick={() => setBaseBodyGender(option.id)} style={{ flex: 1, padding: "7px 10px", borderRadius: 7, border: baseBodyGender === option.id ? `1px solid ${meta.accent}` : "1px solid rgba(255,255,255,0.16)", background: baseBodyGender === option.id ? meta.accent : "#0f172a", color: "#fff", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>{option.label}</button>
                   ))}
                 </div>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, cursor: "pointer" }}>
-                  <input type="checkbox" checked={baseBodiesWalking} onChange={(e) => setBaseBodiesWalking(e.target.checked)} />
-                  行走动画（Walk）
+                <label style={{ display: "grid", gap: 5, fontSize: 11 }}>
+                  SL 默认动作
+                  <select value={baseBodyGesture} onChange={(e) => setBaseBodyGesture(e.target.value as typeof baseBodyGesture)} style={{ width: "100%", padding: "7px 8px", borderRadius: 6, background: "#0f172a", color: "#e2e8f0", border: "1px solid #334155" }}>
+                    <option value="idle">站立（Stand）</option>
+                    <option value="walk">行走（Walk）</option>
+                    <option value="run">奔跑（Run）</option>
+                    <option value="fly">飞行（Fly）</option>
+                    <option value="jump">跳跃（Jump）</option>
+                    <option value="sit">坐姿（Sit）</option>
+                    <option value="wave">挥手（Hello）</option>
+                    <option value="dance">舞蹈（Dance）</option>
+                    <option value="crouch">蹲伏（Crouch）</option>
+                    <option value="hover">悬停（Hover）</option>
+                  </select>
                 </label>
               </section>
             )}
