@@ -19,7 +19,7 @@ export type ShowroomCategory = "fashion" | "nature" | "home";
 export type FashionSlot = "outfit" | "hair" | "avatar";
 
 export interface ShowroomSceneObject {
-  id: string; title: string; fileName: string; blobKey: string;
+  id: string; title: string; fileName: string; blobKey: string; modelUrl?: string;
   position: [number, number, number]; rotation: [number, number, number];
   scale: [number, number, number]; visible: boolean;
 }
@@ -453,6 +453,18 @@ function stripNonRenderables(root: THREE.Object3D): void {
   }
 }
 
+async function convertGltfFileToGlb(gltfFile: File): Promise<File> {
+  const jsonText = await gltfFile.text();
+  const loader = new GLTFLoader();
+  const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => { loader.parse(jsonText, "", (parsed) => resolve(parsed), reject); });
+  stripNonRenderables(gltf.scene);
+  const exporter = new GLTFExporter();
+  const glbBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+    exporter.parse(gltf.scene, (result) => { if (result instanceof ArrayBuffer) resolve(result); else reject(new Error("GLTFExporter did not return binary GLB data.")); },
+      (err) => reject(err instanceof Error ? err : new Error(String(err))), { binary: true });
+  });
+  return new File([glbBuffer], gltfFile.name.replace(/\\.gltf$/i, ".glb"), { type: "model/gltf-binary" });
+}
 async function convertDaeFileToGlb(daeFile: File): Promise<File> {
   const xmlText = await daeFile.text();
   const loader = new ColladaLoader();
@@ -616,6 +628,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [sceneObjects, setSceneObjects] = useState<ShowroomSceneObject[]>(() => loadSavedSceneObjects());
   const [selectedSceneObjectId, setSelectedSceneObjectId] = useState<string>("");
   const [sceneReadyToken, setSceneReadyToken] = useState(0);
+  const [isSavingScene, setIsSavingScene] = useState(false);
+  const [sceneCloudLoaded, setSceneCloudLoaded] = useState(false);
   const [items, setItems] = useState<ShowroomItem[]>(() => loadSavedItems());
   const [activeShareUrl, setActiveShareUrl] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string>("");
@@ -713,6 +727,17 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const selectedSceneObject = sceneObjects.find((object) => object.id === selectedSceneObjectId) || null;
 
   useEffect(() => {
+    if (!creatorMode || !creatorAccount?.avatarName || sceneCloudLoaded || sceneObjects.length > 0) return;
+    let cancelled = false;
+    const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\\/+$/, "");
+    void fetch(apiBase + "/api/showroom/scene", { credentials: "include" })
+      .then(async (response) => { if (!response.ok) throw new Error("HTTP " + response.status); return response.json() as Promise<{ objects?: ShowroomSceneObject[] }>; })
+      .then((data) => { if (cancelled) return; const restored = Array.isArray(data.objects) ? data.objects.map((item) => ({ ...item, blobKey: item.blobKey || item.id })) : []; if (restored.length) setSceneObjects(restored); setSceneCloudLoaded(true); })
+      .catch(() => { if (!cancelled) setSceneCloudLoaded(true); });
+    return () => { cancelled = true; };
+  }, [creatorMode, creatorAccount?.avatarName, sceneCloudLoaded, sceneObjects.length]);
+
+  useEffect(() => {
     saveSceneObjects(sceneObjects);
     if (selectedSceneObjectId && !sceneObjects.some((object) => object.id === selectedSceneObjectId)) setSelectedSceneObjectId("");
   }, [sceneObjects, selectedSceneObjectId]);
@@ -730,8 +755,13 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const urls: string[] = [];
     const loader = new GLTFLoader();
     void Promise.all(sceneObjects.map(async (item) => {
+      if (item.modelUrl && isSafeHttpUrl(item.modelUrl)) {
+        return new Promise<{ item: ShowroomSceneObject; root: THREE.Group }>((resolve, reject) => {
+          loader.load(item.modelUrl as string, (gltf) => resolve({ item, root: gltf.scene }), undefined, reject);
+        });
+      }
       const blob = await loadLocalModelBlob(item.blobKey);
-      if (!blob) throw new Error(`找不到本机模型缓存：${item.fileName}`);
+      if (!blob) throw new Error("找不到本机模型缓存：" + item.fileName);
       const url = URL.createObjectURL(blob); urls.push(url);
       return new Promise<{ item: ShowroomSceneObject; root: THREE.Group }>((resolve, reject) => {
         loader.load(url, (gltf) => resolve({ item, root: gltf.scene }), undefined, reject);
@@ -1165,7 +1195,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const added: ShowroomSceneObject[] = [];
     try {
       for (const [index, sourceFile] of files.entries()) {
-        const file = /\.dae$/i.test(sourceFile.name) ? await convertDaeFileToGlb(sourceFile) : sourceFile;
+        const file = /\.dae$/i.test(sourceFile.name) ? await convertDaeFileToGlb(sourceFile) : /\.gltf$/i.test(sourceFile.name) ? await convertGltfFileToGlb(sourceFile) : sourceFile;
         const id = `scene_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
         await saveLocalModelBlob(id, file);
         added.push({ id, title: sourceFile.name.replace(/\.(glb|gltf|dae)$/i, ""), fileName: sourceFile.name, blobKey: id,
@@ -1179,6 +1209,33 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       await Promise.all(added.map((item) => deleteLocalModelBlob(item.blobKey).catch(() => {})));
       setStatusMsg(error instanceof Error ? `导入失败：${error.message}` : "环境构件导入失败。");
     }
+  };
+  const handleSaveSceneToCloud = async () => {
+    if (!creatorMode || !creatorAccount) { setStatusMsg("请先登录 Creator 账号，再保存场景到云端。"); return; }
+    if (!sceneObjects.length) { setStatusMsg("场景中还没有环境构件。"); return; }
+    setIsSavingScene(true);
+    try {
+      const thumbBlob = await captureCanvasThumbBlob(canvasHostRef.current);
+      const uploadedObjects: ShowroomSceneObject[] = [];
+      for (const item of sceneObjects) {
+        let modelUrl = item.modelUrl || "";
+        if (!modelUrl) {
+          const blob = await loadLocalModelBlob(item.blobKey);
+          if (!blob) throw new Error("本机缓存缺失：" + item.fileName);
+          setStatusMsg("正在上传环境构件：" + item.title);
+          const uploaded = await uploadExhibitToR2({ title: item.title, category: toExhibitCategory(category), glbBlob: blob, thumbBlob,
+            onProgress: (stage, pct) => setStatusMsg(item.title + " · " + stage + " (" + pct + "%)") });
+          modelUrl = uploaded.modelUrl;
+        }
+        uploadedObjects.push({ ...item, modelUrl });
+      }
+      const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\\/+$/, "");
+      const response = await fetch(apiBase + "/api/showroom/scene", { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objects: uploadedObjects }) });
+      if (!response.ok) throw new Error("云端保存失败 (" + response.status + ") " + await response.text().catch(() => ""));
+      setSceneObjects(uploadedObjects); setSceneCloudLoaded(true);
+      setStatusMsg("场景已保存到云端：" + uploadedObjects.length + " 件构件。登录同一 Creator 账号可恢复。");
+    } catch (error) { setStatusMsg(error instanceof Error ? "场景保存失败：" + error.message : "场景保存失败。"); }
+    finally { setIsSavingScene(false); }
   };
   const updateSceneObject = (id: string, patch: Partial<ShowroomSceneObject>) => {
     setSceneObjects((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
@@ -1744,7 +1801,10 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 <input type="file" multiple accept=".glb,.gltf,.dae" onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; void handleEnvironmentFiles(files); }} />
               </label>
               {sceneObjects.length > 0 && <div style={{ display: "grid", gap: 7 }}>
-                <strong style={{ fontSize: 11 }}>场景对象（{sceneObjects.length}）</strong>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                  <strong style={{ fontSize: 11 }}>场景对象（{sceneObjects.length}）</strong>
+                  <button type="button" disabled={isSavingScene} onClick={() => void handleSaveSceneToCloud()} style={{ padding: "5px 8px", border: 0, borderRadius: 6, background: meta.accent, color: "#fff", fontSize: 10, fontWeight: 700, cursor: isSavingScene ? "wait" : "pointer", opacity: isSavingScene ? 0.65 : 1 }}>{isSavingScene ? "正在保存…" : "保存场景到云端"}</button>
+                </div>
                 <div style={{ display: "grid", gap: 5, maxHeight: 190, overflowY: "auto" }}>
                   {sceneObjects.map((item) => <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 5, padding: 6, borderRadius: 6, background: selectedSceneObjectId === item.id ? "rgba(56,189,248,0.16)" : "rgba(15,23,42,0.7)" }}>
                     <button type="button" onClick={() => setSelectedSceneObjectId(item.id)} style={{ flex: 1, minWidth: 0, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", border: 0, background: "transparent", color: "#e2e8f0", fontSize: 11, cursor: "pointer" }}>{item.title}</button>
