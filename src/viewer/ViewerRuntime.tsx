@@ -228,8 +228,12 @@ import {
   type TerraformTool,
 } from "./terrain/terrainEngine";
 import { TerrainSurface } from "./terrain/TerrainSurface";
+import { ForestGladeLayer } from "./terrain/ForestGladeLayer";
+import { FOREST_GLADE_CLEAR_HALF } from "./terrain/treegen";
 import {
   DEFAULT_ELEVATION_RANGES,
+  FOREST_GLADE_ELEVATION_RANGES,
+  FOREST_GLADE_TERRAIN_LAYERS,
   normalizeTerrainElevationRanges,
   type TerrainElevationRanges,
   type TerrainTextureLayer,
@@ -1832,9 +1836,14 @@ export function ViewerRuntime({
   }, [atmosphere.horizon, atmosphere.fogColor]);
   const activeWaterLevelY = envSettings.waterMode === "off" ? -10 : envSettings.waterLevelY;
 
+  const isForestGlade = terrainPreset === "forest-glade";
   const sunPosition = useMemo<[number, number, number]>(
-    () => [atmosphere.sunDir.x * 38, atmosphere.sunDir.y * 38, atmosphere.sunDir.z * 38],
-    [atmosphere],
+    () => [
+      atmosphere.sunDir.x * (isForestGlade ? 54 : 38),
+      atmosphere.sunDir.y * (isForestGlade ? 54 : 38),
+      atmosphere.sunDir.z * (isForestGlade ? 54 : 38),
+    ],
+    [atmosphere, isForestGlade],
   );
 
 
@@ -2217,6 +2226,10 @@ export function ViewerRuntime({
       setTerrainPreset(nextPreset);
       setTerrainSeed(nextSeed);
       setTerrainRevision((r) => r + 1);
+      if (nextPreset === "forest-glade") {
+        setTerrainLayers(FOREST_GLADE_TERRAIN_LAYERS.map((layer) => ({ ...layer })));
+        setElevationRanges(normalizeTerrainElevationRanges(FOREST_GLADE_ELEVATION_RANGES));
+      }
       setInteractionNotice(`已生成 SL 地形预设: ${nextPreset} (${targetSize}×${targetSize}m, Seed #${nextSeed})`);
     },
     [terrainSeed],
@@ -4520,7 +4533,11 @@ export function ViewerRuntime({
             />
 
             <hemisphereLight
-              args={[atmosphere.horizon, "#243b4d", atmosphere.ambientIntensity]}
+              args={[
+                isForestGlade ? "#b8d8ff" : atmosphere.horizon,
+                isForestGlade ? "#2e3c2d" : "#243b4d",
+                isForestGlade ? atmosphere.ambientIntensity * 0.92 : atmosphere.ambientIntensity,
+              ]}
             />
             <directionalLight
               position={[
@@ -4533,18 +4550,20 @@ export function ViewerRuntime({
             />
             <directionalLight
               position={sunPosition}
-              color={atmosphere.sunColor}
-              intensity={spaceTier === "chatroom" ? 0 : atmosphere.sunIntensity}
+              color={isForestGlade ? "#fff1d0" : atmosphere.sunColor}
+              intensity={spaceTier === "chatroom" ? 0 : (isForestGlade ? atmosphere.sunIntensity * 1.15 : atmosphere.sunIntensity)}
               castShadow={quality.shadows}
-              shadow-mapSize-width={quality.shadowMapSize}
-              shadow-mapSize-height={quality.shadowMapSize}
+              shadow-mapSize-width={isForestGlade && quality.shadows ? Math.max(quality.shadowMapSize, 2048) : quality.shadowMapSize}
+              shadow-mapSize-height={isForestGlade && quality.shadows ? Math.max(quality.shadowMapSize, 2048) : quality.shadowMapSize}
               shadow-camera-near={1}
-              shadow-camera-far={95}
-              shadow-camera-left={-28}
-              shadow-camera-right={28}
-              shadow-camera-top={28}
-              shadow-camera-bottom={-28}
-              shadow-bias={-0.0004}
+              shadow-camera-far={isForestGlade ? 150 : 95}
+              shadow-camera-left={isForestGlade ? -44 : -28}
+              shadow-camera-right={isForestGlade ? 44 : 28}
+              shadow-camera-top={isForestGlade ? 44 : 28}
+              shadow-camera-bottom={isForestGlade ? -44 : -28}
+              shadow-bias={isForestGlade ? -0.00025 : -0.0004}
+              shadow-normalBias={isForestGlade ? 0.035 : 0.0}
+              shadow-radius={isForestGlade ? 2.5 : 1}
             />
 
             <Environment resolution={quality.preset === "low" ? 64 : quality.preset === "medium" ? 128 : 256}>
@@ -4591,6 +4610,7 @@ export function ViewerRuntime({
               fogColor={atmosphere.fogColor}
               rainWetness={envSettings.weather === "heavy-rain" ? 1.0 : envSettings.weather === "light-rain" ? 0.65 : 0}
               rainGroundReflectivity={envSettings.rainGroundReflectivity ?? 0.85}
+              forestGladeDetail={isForestGlade}
               editMode={landEditMode && canEditLand}
               tool={terraformTool}
               brushRadius={brushRadius}
@@ -4628,6 +4648,20 @@ export function ViewerRuntime({
                 setInteractionNotice("⛰️ 已进入土地编辑菜单");
               }}
             />
+            {isForestGlade && (
+              <ForestGladeLayer
+                heightsRef={heightsRef}
+                terrainRevision={terrainRevision}
+                terrainSize={activeTerrainSize}
+                seed={terrainSeed}
+                sunDir={atmosphere.sunDir}
+                sunColor="#fff1d0"
+                skyColor={atmosphere.horizon}
+                fogColor={atmosphere.fogColor}
+                clearHalfMeters={FOREST_GLADE_CLEAR_HALF}
+                enableShadows={quality.shadows}
+              />
+            )}
 
             {envSettings.waterMode === "off" && (
               <Grid

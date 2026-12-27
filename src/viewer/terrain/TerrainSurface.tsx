@@ -42,6 +42,7 @@ export interface TerrainSurfaceProps {
   fogColor: string;
   rainWetness?: number;
   rainGroundReflectivity?: number;
+  forestGladeDetail?: boolean;
   editMode: boolean;
   tool: TerraformTool;
   brushRadius: number;
@@ -89,6 +90,7 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uFogColor;
   uniform float uRainWetness;
   uniform float uRainReflectivity;
+  uniform float uForestGlade;
   uniform float uTime;
 
   varying vec3 vWorldPos;
@@ -281,6 +283,30 @@ const TERRAIN_FRAGMENT_SHADER = /* glsl */ `
     // Rainy ground wetness & puddle reflection
     float puddleNoise = fbm(xz * 0.16);
     float flatMask = smoothstep(0.28, 0.04, slope);
+
+    // Forest glade mottled grass / moss / warm soil ground enhancement (central 68x68m & rim)
+    if (uForestGlade > 0.5) {
+      float patchMacro = fbm(xz * 0.068 + vec2(3.1, -2.4));
+      float patchMid = fbm(xz * 0.19 - vec2(5.7, 1.3));
+      float microGrain = fbm(xz * 0.62 + vec2(9.4, 4.2));
+      float mossBlend = smoothstep(0.42, 0.76, patchMacro * 0.7 + patchMid * 0.3) * flatMask;
+      float soilBlend = smoothstep(0.68, 0.88, 1.0 - patchMacro * 0.6 + (microGrain - 0.5) * 0.38) * flatMask;
+      float gladeEdge = smoothstep(24.0, 38.0, max(abs(xz.x), abs(xz.y)));
+
+      vec3 lushGrass = vec3(0.28, 0.48, 0.20);
+      vec3 mossyShade = vec3(0.16, 0.32, 0.15);
+      vec3 warmSoil = vec3(0.32, 0.24, 0.16);
+      vec3 gladeMix = mix(lushGrass, mossyShade, clamp(mossBlend * 0.68 + gladeEdge * 0.38, 0.0, 0.85));
+      gladeMix = mix(gladeMix, warmSoil, soilBlend * 0.42 * (1.0 - gladeEdge * 0.5));
+      albedo = mix(albedo, mix(albedo, gladeMix, 0.58), 0.72 * flatMask);
+
+      // Dual-scale procedural normal perturbation & roughness breakup
+      float bumpDx = (fbm((xz + vec2(0.18, 0.0)) * 0.52) - fbm((xz - vec2(0.18, 0.0)) * 0.52)) * 0.42;
+      float bumpDz = (fbm((xz + vec2(0.0, 0.18)) * 0.52) - fbm((xz - vec2(0.0, 0.18)) * 0.52)) * 0.42;
+      N = normalize(N + vec3(-bumpDx, 0.0, -bumpDz) * flatMask);
+      roughness = clamp(mix(0.68, 0.94, soilBlend * 0.7 + microGrain * 0.3), 0.52, 0.96);
+    }
+
     float aboveWater = smoothstep(uWaterLevelY + 0.02, uWaterLevelY + 0.25, vWorldPos.y);
     float puddleMask = smoothstep(0.42, 0.68, puddleNoise) * flatMask * aboveWater;
     float wetness = clamp(uRainWetness, 0.0, 1.0);
@@ -473,6 +499,7 @@ export function TerrainSurface({
   fogColor,
   rainWetness = 0,
   rainGroundReflectivity = 0.85,
+  forestGladeDetail = false,
   editMode,
   terrainSize = TERRAIN_SIZE,
   tool,
@@ -618,6 +645,7 @@ export function TerrainSurface({
         uFogColor: { value: new THREE.Color(fogColor) },
         uRainWetness: { value: rainWetness },
         uRainReflectivity: { value: rainGroundReflectivity },
+        uForestGlade: { value: forestGladeDetail ? 1.0 : 0.0 },
         uTime: { value: 0 },
       },
     });
@@ -682,6 +710,7 @@ export function TerrainSurface({
     (material.uniforms.uFogColor.value as THREE.Color).set(fogColor);
     material.uniforms.uRainWetness.value = rainWetness;
     material.uniforms.uRainReflectivity.value = rainGroundReflectivity;
+    material.uniforms.uForestGlade.value = forestGladeDetail ? 1.0 : 0.0;
     for (const retired of retiredAtlasesRef.current) disposeTerrainPbrAtlases(retired);
     retiredAtlasesRef.current = [];
   }, [
@@ -696,6 +725,7 @@ export function TerrainSurface({
     fogColor,
     rainWetness,
     rainGroundReflectivity,
+    forestGladeDetail,
   ]);
 
   useEffect(() => {

@@ -1,4 +1,4 @@
-export type TerrainPreset = "island" | "archipelago" | "coastal-bay" | "alpine-valley" | "flat-sandbox";
+export type TerrainPreset = "island" | "archipelago" | "coastal-bay" | "alpine-valley" | "flat-sandbox" | "forest-glade";
 
 export type TerraformTool = "raise" | "lower" | "flatten" | "smooth" | "roughen" | "revert";
 
@@ -131,6 +131,13 @@ export function generateTerrainHeightfield(
         const valley = smoothstep(0.08, 0.52, Math.abs(wx + Math.sin(wz * 0.08) * 6) / half);
         const edgeFade = 1 - smoothstep(0.75, 1.0, dist);
         h = (-1.4 + valley * 9.5 * nMain + nDetail * 1.4) * edgeFade - 1.6 * (1 - edgeFade);
+      } else if (preset === "forest-glade") {
+        // Open, sunny 68x68m central clearing (|x| <= 34, |z| <= 34) framed by gentle wooded foothills
+        const clearDist = Math.max(Math.abs(wx), Math.abs(wz));
+        const clearingBlend = smoothstep(30, 44, clearDist);
+        const meadowBase = 0.92 + (nDetail - 0.5) * 0.16;
+        const foothills = (nMain * 3.8 + nDetail * 0.9 + 0.65) * clearingBlend;
+        h = meadowBase + foothills;
       } else {
         // Default: Tropical Island with walkable central beach plaza + scenic hills
         const islandEnvelope = 1 - smoothstep(0.28, 0.78, dist);

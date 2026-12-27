@@ -80,6 +80,7 @@ const PRESETS: Array<{ id: TerrainPreset; label: string }> = [
   { id: "island", label: "热带海岛" },
   { id: "coastal-bay", label: "海湾悬崖" },
   { id: "alpine-valley", label: "高山河谷" },
+  { id: "forest-glade", label: "森林空地" },
   { id: "flat-sandbox", label: "平坦建地" },
 ];
 

@@ -68,6 +68,31 @@ export const DEFAULT_ELEVATION_RANGES: TerrainElevationRanges = {
   blendWidth: 0.55,
 };
 
+/**
+ * Curated PBR layer preset for `forest_glade` (rich grass, mossy glade edges, soil, rock & alpine peaks).
+ */
+export const FOREST_GLADE_TERRAIN_LAYERS: TerrainTextureLayer[] = [
+  { index: 0, name: "高度层 1（林间湿土/小径）", preset: "sand", customUrl: null, tileScale: 0.24 },
+  { index: 1, name: "高度层 2（阳光草地）", preset: "grass", customUrl: null, tileScale: 0.22 },
+  { index: 2, name: "高度层 3（森林苔藓）", preset: "moss", customUrl: null, tileScale: 0.20 },
+  { index: 3, name: "高度层 4（林缘草坡）", preset: "grass", customUrl: null, tileScale: 0.16 },
+  { index: 4, name: "高度层 5（碎石/石径）", preset: "cobble", customUrl: null, tileScale: 0.18 },
+  { index: 5, name: "高度层 6（山坡/岩石）", preset: "rock", customUrl: null, tileScale: 0.16 },
+  { index: 6, name: "高度层 7（高山/玄武岩）", preset: "basalt", customUrl: null, tileScale: 0.14 },
+  { index: 7, name: "高度层 8（雪线/雪顶）", preset: "snow", customUrl: null, tileScale: 0.12 },
+];
+
+export const FOREST_GLADE_ELEVATION_RANGES: TerrainElevationRanges = {
+  level1To2: 0.35,
+  level2To3: 1.55,
+  level3To4: 2.4,
+  level4To5: 3.4,
+  level5To6: 4.15,
+  level6To7: 4.95,
+  level7To8: 5.75,
+  blendWidth: 0.72,
+};
+
 const ELEVATION_BOUNDARY_KEYS = [
   "level1To2", "level2To3", "level3To4", "level4To5",
   "level5To6", "level6To7", "level7To8",
