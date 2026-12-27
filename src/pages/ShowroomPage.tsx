@@ -725,6 +725,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const activeModelUrl = localObjectUrl || (isSafeHttpUrl(modelUrlInput) ? modelUrlInput : "");
   const meta = CATEGORY_META[category];
   const selectedSceneObject = sceneObjects.find((object) => object.id === selectedSceneObjectId) || null;
+  const sceneObjectAssetKey = useMemo(() => sceneObjects.map((item) => item.id + ":" + item.blobKey + ":" + (item.modelUrl || "")).join("|"), [sceneObjects]);
 
   useEffect(() => {
     if (!creatorMode || !creatorAccount?.avatarName || sceneCloudLoaded || sceneObjects.length > 0) return;
@@ -770,6 +771,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       if (cancelled) { loaded.forEach(({ root }) => disposeSceneObject(root)); return; }
       for (const { item, root } of loaded) {
         root.name = item.title;
+        root.userData.showroomSceneObjectId = item.id;
         root.position.set(...item.position); root.rotation.set(...item.rotation); root.scale.set(...item.scale);
         root.visible = item.visible;
         root.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; } });
@@ -779,6 +781,20 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       frameFnRef.current?.();
     }).catch((error) => { if (!cancelled) setStatusMsg(error instanceof Error ? `环境构件加载失败：${error.message}` : "环境构件加载失败。"); });
     return () => { cancelled = true; urls.forEach((url) => URL.revokeObjectURL(url)); disposeSceneObject(group); };
+  }, [sceneObjectAssetKey, sceneReadyToken]);
+
+  useEffect(() => {
+    const group = sceneObjectsGroupRef.current;
+    if (!group) return;
+    for (const root of group.children) {
+      const item = sceneObjects.find((entry) => entry.id === root.userData.showroomSceneObjectId);
+      if (!item) continue;
+      root.position.set(...item.position);
+      root.rotation.set(...item.rotation);
+      root.scale.set(...item.scale);
+      root.visible = item.visible;
+    }
+    group.updateMatrixWorld(true);
   }, [sceneObjects, sceneReadyToken]);
 
   useEffect(() => {
