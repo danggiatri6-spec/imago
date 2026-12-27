@@ -42,18 +42,27 @@ export function attachWearableSetToSlAvatar(
     }
   }
 
-  return items.map(({ id, root, report }) => {
-    const result = attachWearableToSlAvatar(root, targetRoot, report);
-    return {
-      id,
-      root,
-      mode: result.mode,
-      attachmentPoint: result.attachmentBoneName,
-      reboundBoneCount: result.reboundBoneCount,
-      totalBoneCount: result.totalBoneCount,
-      unmappedBones: result.unmappedBones,
-    };
-  });
+  const attachedRoots: THREE.Object3D[] = [];
+  try {
+    return items.map(({ id, root, report }) => {
+      const result = attachWearableToSlAvatar(root, targetRoot, report);
+      attachedRoots.push(root);
+      return {
+        id,
+        root,
+        mode: result.mode,
+        attachmentPoint: result.attachmentBoneName,
+        reboundBoneCount: result.reboundBoneCount,
+        totalBoneCount: result.totalBoneCount,
+        unmappedBones: result.unmappedBones,
+      };
+    });
+  } catch (error) {
+    // Batch binding is atomic from the scene's perspective: a bad item must
+    // not leave earlier pieces attached while later ones fail.
+    for (const root of attachedRoots) root.parent?.remove(root);
+    throw error;
+  }
 }
 
 /** Remove an individual wearable root without touching the avatar or other items. */
