@@ -6,6 +6,9 @@ import { isSlGestureLooped } from "./slInternalAnimations";
 import { indexSlBentoBones, slRotationToThree } from "./slSkeleton";
 import { getCachedSlBvhClip, preloadSlBvhClip, sampleSlBvhQuaternions } from "./slBvhLoader";
 
+const _convertedSlDelta = new THREE.Quaternion();
+const _targetBoneRotation = new THREE.Quaternion();
+
 export interface SlBvhRigBinding {
   root: THREE.Object3D;
   bones: Partial<Record<CanonicalBoneId, THREE.Bone>>;
@@ -174,7 +177,7 @@ export function applySlBvhAnimation(
     const bone = binding.bones[id];
     const rest = binding.restQuats[id];
     if (!bone || !rest) continue;
-    const target = rest.clone().multiply(slRotationToThree(targetDelta));
+    const target = _targetBoneRotation.copy(rest).multiply(slRotationToThree(targetDelta, _convertedSlDelta));
     bone.quaternion.slerp(target, alpha);
     applied++;
   }
