@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { attachMissingSlBentoBones, completeSlBentoHierarchy, indexSlBentoBones, normalizeLegacyAkSlHierarchy, SL_SKELETON_BONES } from "./slSkeleton";
+import { attachMissingSlBentoBones, completeSlBentoHierarchy, indexSlBentoBones, normalizeLegacyAkSlHierarchy, slRotationToThree, SL_SKELETON_BONES } from "./slSkeleton";
 
 describe("canonical SL Bento skeleton", () => {
+  it("converts SL Z-up local rotations into Three.js Y-up axes", () => {
+    const slRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+    const converted = slRotationToThree(slRotation);
+    const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(converted);
+    const expected = new THREE.Vector3(0, 1, 0);
+    expect(axis.distanceTo(expected)).toBeLessThan(1e-6);
+  });
+
   it("contains the complete 133-joint official definition", () => {
     expect(SL_SKELETON_BONES).toHaveLength(133);
     expect(SL_SKELETON_BONES[0].name).toBe("mPelvis");
