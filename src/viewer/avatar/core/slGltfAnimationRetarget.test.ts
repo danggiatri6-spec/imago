@@ -42,7 +42,7 @@ describe("SL BVH retargeting on GLB bone hierarchies", () => {
     expect(binding.bones.leftUpperLeg).toBe(hip);
   });
 
-  it("binds all 19 core SL joints on the flattened AK male naming scheme", () => {
+  it("binds all 19 core SL joints on the legacy compatibility-alias naming scheme", () => {
     const root = new THREE.Group();
     const names = [
       "PELVIS", "BELLY", "CHEST", "NECK", "HEAD",
