@@ -1982,6 +1982,21 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             )}
           </section>
 
+          {rigBadge && (
+            <section role="status" style={{ display: "grid", gap: 5, padding: 10, borderRadius: 8, background: "rgba(56,189,248,0.10)", border: "1px solid rgba(56,189,248,0.28)", fontSize: 11, lineHeight: 1.5 }}>
+              <strong>穿戴绑定结果：{rigBadge.report.bodySlot === "hair" ? "头发" : rigBadge.report.bodySlot === "feet" ? "鞋子" : rigBadge.report.bodySlot === "head" ? "头部附件" : "服装"}</strong>
+              <span>挂接点：{rigBadge.report.attachmentLabel}</span>
+              <span style={{ color: rigBadge.unmappedBones.length ? "#fca5a5" : "#93c5fd" }}>
+                {rigBadge.mode === "rigged" ? `SL Rigged：${rigBadge.reboundBoneCount}/${rigBadge.totalBoneCount} 骨骼已重绑定` : "刚性附件已挂接"}
+              </span>
+              {rigBadge.unmappedBones.length > 0 && (
+                <span style={{ color: "#fca5a5" }}>
+                  {rigBadge.unmappedBones.length} 个未映射骨骼：{rigBadge.unmappedBones.slice(0, 8).join(", ")}
+                </span>
+              )}
+            </section>
+          )}
+
           <section style={{ display: "grid", gap: 8 }}>
             <strong style={{ fontSize: 12 }}>选择素体</strong>
             <div style={{ display: "flex", gap: 8 }}>
