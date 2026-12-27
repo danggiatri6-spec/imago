@@ -274,7 +274,7 @@ export function inferWearableAttachment(
 
   if (headW / safeTotal >= 0.6) {
     attachmentPoint = "mHead";
-    bodySlot = /hair|wig/.test(fileNameHint.toLowerCase()) ? "hair" : "head";
+    bodySlot = /hair|wig|ponytail|bangs|bun|髮|发/.test(fileNameHint.toLowerCase()) ? "hair" : "head";
   } else if ((leftHandW + rightHandW) / safeTotal >= 0.6) {
     attachmentPoint = leftHandW >= rightHandW ? "mWristLeft" : "mWristRight";
     bodySlot = "hands";
