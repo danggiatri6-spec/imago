@@ -53,3 +53,27 @@ func TestCanManageShowroomRequiresCreatorOrAdmin(t *testing.T) {
 		})
 	}
 }
+
+func TestIsPublicHTTPSURL(t *testing.T) {
+	cases := []struct {
+		url  string
+		want bool
+	}{
+		{url: "https://cdn.inrealm.cc/items/123/model.glb", want: true},
+		{url: "https://assets.example.com/model.glb?version=2", want: true},
+		{url: "http://cdn.inrealm.cc/model.glb", want: false},
+		{url: "https://localhost/model.glb", want: false},
+		{url: "https://127.0.0.1/model.glb", want: false},
+		{url: "https://192.168.1.10/model.glb", want: false},
+		{url: "https://storage.internal/model.glb", want: false},
+		{url: "https://user:pass@cdn.inrealm.cc/model.glb", want: false},
+		{url: "/items/123/model.glb", want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.url, func(t *testing.T) {
+			if got := isPublicHTTPSURL(tc.url); got != tc.want {
+				t.Fatalf("isPublicHTTPSURL(%q) = %v, want %v", tc.url, got, tc.want)
+			}
+		})
+	}
+}
