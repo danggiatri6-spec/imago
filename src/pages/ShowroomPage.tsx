@@ -605,27 +605,39 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   }, [baseBodyGesture]);
   const [baseBodyGender, setBaseBodyGender] = useState<"female" | "male">("female");
   const [lightIntensity, setLightIntensity] = useState<number>(() => {
-    const v = Number(initialParams.get("li"));
+    const raw = initialParams.get("li");
+    if (raw === null || raw.trim() === "") return 1;
+    const v = Number(raw);
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.3, 2.5) : 1;
   });
   const [lightAngle, setLightAngle] = useState<number>(() => {
-    const v = Number(initialParams.get("la"));
+    const raw = initialParams.get("la");
+    if (raw === null || raw.trim() === "") return 40;
+    const v = Number(raw);
     return Number.isFinite(v) ? ((v % 360) + 360) % 360 : 40;
   });
   const [pedestalScale, setPedestalScale] = useState<number>(() => {
-    const v = Number(initialParams.get("ps"));
+    const raw = initialParams.get("ps");
+    if (raw === null || raw.trim() === "") return 1;
+    const v = Number(raw);
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.3, 3.0) : 1;
   });
   const [offsetY, setOffsetY] = useState<number>(() => {
-    const v = Number(initialParams.get("oy"));
+    const raw = initialParams.get("oy");
+    if (raw === null || raw.trim() === "") return 0;
+    const v = Number(raw);
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, -1.2, 1.2) : 0;
   });
   const [offsetZ, setOffsetZ] = useState<number>(() => {
-    const v = Number(initialParams.get("oz"));
+    const raw = initialParams.get("oz");
+    if (raw === null || raw.trim() === "") return 0;
+    const v = Number(raw);
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, -0.5, 0.5) : 0;
   });
   const [wearableScale, setWearableScale] = useState<number>(() => {
-    const v = Number(initialParams.get("ws"));
+    const raw = initialParams.get("ws");
+    if (raw === null || raw.trim() === "") return 1;
+    const v = Number(raw);
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.5, 1.5) : 1;
   });
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
