@@ -1289,12 +1289,21 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     setSceneObjects((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
   const duplicateSceneObject = async (item: ShowroomSceneObject) => {
-    const blob = await loadLocalModelBlob(item.blobKey);
-    if (!blob) { setStatusMsg(`复制失败：找不到 ${item.fileName} 的缓存。`); return; }
+    if (sceneObjects.length >= 40) { setStatusMsg("一个 Showroom 场景最多保存 40 件环境构件。"); return; }
     const id = `scene_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    const copy = { ...item, id, title: `${item.title} 副本`, blobKey: id,
+    let blobKey = id;
+    if (!item.modelUrl) {
+      const blob = await loadLocalModelBlob(item.blobKey);
+      if (!blob) { setStatusMsg(`复制失败：找不到 ${item.fileName} 的缓存。`); return; }
+      await saveLocalModelBlob(id, blob);
+    } else {
+      // Cloud-restored objects already have a durable model URL; reuse it instead
+      // of requiring a browser-local IndexedDB copy.
+      blobKey = item.blobKey || id;
+    }
+    const copy = { ...item, id, title: `${item.title} 副本`, blobKey,
       position: [item.position[0] + 1, item.position[1], item.position[2] + 1] as [number, number, number] };
-    await saveLocalModelBlob(id, blob); setSceneObjects((current) => [...current, copy]); setSelectedSceneObjectId(id);
+    setSceneObjects((current) => [...current, copy]); setSelectedSceneObjectId(id);
   };
   const deleteSceneObject = (item: ShowroomSceneObject) => {
     setSceneObjects((current) => current.filter((entry) => entry.id !== item.id));
