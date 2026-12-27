@@ -2,6 +2,7 @@ package showroom
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +75,35 @@ func TestIsPublicHTTPSURL(t *testing.T) {
 		t.Run(tc.url, func(t *testing.T) {
 			if got := isPublicHTTPSURL(tc.url); got != tc.want {
 				t.Fatalf("isPublicHTTPSURL(%q) = %v, want %v", tc.url, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidSceneTransformBounds(t *testing.T) {
+	valid := SceneObject{
+		Position: [3]float64{20, 0, -20},
+		Rotation: [3]float64{0, 1.2, 0},
+		Scale: [3]float64{1, 1, 1},
+	}
+	if !validSceneTransform(valid) {
+		t.Fatal("expected ordinary showroom transform to be valid")
+	}
+	cases := []struct {
+		name string
+		edit func(*SceneObject)
+	}{
+		{name: "position too large", edit: func(o *SceneObject) { o.Position[0] = 1001 }},
+		{name: "rotation too large", edit: func(o *SceneObject) { o.Rotation[1] = 7 }},
+		{name: "zero scale", edit: func(o *SceneObject) { o.Scale[2] = 0 }},
+		{name: "infinite scale", edit: func(o *SceneObject) { o.Scale[0] = math.Inf(1) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			object := valid
+			tc.edit(&object)
+			if validSceneTransform(object) {
+				t.Fatal("expected invalid transform to be rejected")
 			}
 		})
 	}
