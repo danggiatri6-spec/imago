@@ -153,7 +153,7 @@ const BASE_BODY_GLB_URLS: Record<"female" | "male", string> = {
 };
 const baseBodyBufferCache = new Map<"female" | "male", Promise<ArrayBuffer>>();
 
-async function loadAkBaseBody(kind: "female" | "male", targetHeight: number): Promise<THREE.Group> {
+async function loadSlRuthRothAvatar(kind: "female" | "male", targetHeight: number): Promise<THREE.Group> {
   let bufferPromise = baseBodyBufferCache.get(kind);
   if (!bufferPromise) {
     const url = BASE_BODY_GLB_URLS[kind];
@@ -777,7 +777,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     if (category === "fashion" && !activeModelUrl) {
       const selectedHeight = baseBodyGender === "female" ? 1.65 : 1.78;
       setStatusMsg("正在加载 SL " + (baseBodyGender === "female" ? "Ruth" : "Roth") + " + AK Mesh Head…");
-      loadAkBaseBody(baseBodyGender, selectedHeight).then((body) => {
+      loadSlRuthRothAvatar(baseBodyGender, selectedHeight).then((body) => {
         if (cancelled) return;
         showcaseGroup.add(body);
         baseBodyModels.push(body);
