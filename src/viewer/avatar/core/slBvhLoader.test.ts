@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as THREE from "three";
 import { parseSlBvh, sampleSlBvhQuaternions } from "./slBvhLoader";
+import { SL_INTERNAL_ANIMATIONS } from "./slInternalAnimations";
 
 describe("SL/OpenSim BVH animation loader", () => {
   it("parses official avatar_walk.bvh and samples SL Z-up bone quaternions", () => {
@@ -84,6 +85,24 @@ Frame Time: 0.033333
 0 NaN 0
 `;
     expect(() => parseSlBvh(malformed)).toThrow(/Invalid numeric data/);
+  });
+
+  it("loads and samples every BVH asset exposed as a playable SL internal animation", () => {
+    for (const animation of SL_INTERNAL_ANIMATIONS) {
+      const bvhPath = path.resolve(process.cwd(), "public/animations/sl", animation.bvhFile);
+      expect(fs.existsSync(bvhPath), `missing BVH asset for ${animation.id}: ${animation.bvhFile}`).toBe(true);
+      const clip = parseSlBvh(fs.readFileSync(bvhPath, "utf8"), animation.bvhFile);
+      expect(clip.frameCount, animation.id).toBeGreaterThan(1);
+      expect(clip.joints.some((joint) => joint.boneId !== null), animation.id).toBe(true);
+      const sample = sampleSlBvhQuaternions(clip, Math.min(0.2, clip.frameTime), "sl-zup", animation.looped);
+      expect(Object.keys(sample).length, animation.id).toBeGreaterThan(10);
+      for (const quaternion of Object.values(sample)) {
+        expect(quaternion?.x).toBeFinite();
+        expect(quaternion?.y).toBeFinite();
+        expect(quaternion?.z).toBeFinite();
+        expect(quaternion?.w).toBeFinite();
+      }
+    }
   });
 
   it("parses avatar_stand.bvh and avatar_fly.bvh cleanly", () => {
