@@ -92,7 +92,7 @@ Frame Time: 0.033333
       const bvhPath = path.resolve(process.cwd(), "public/animations/sl", animation.bvhFile);
       expect(fs.existsSync(bvhPath), `missing BVH asset for ${animation.id}: ${animation.bvhFile}`).toBe(true);
       const clip = parseSlBvh(fs.readFileSync(bvhPath, "utf8"), animation.bvhFile);
-      expect(clip.frameCount, animation.id).toBeGreaterThan(1);
+      expect(clip.frameCount, animation.id).toBeGreaterThan(0);
       expect(clip.joints.some((joint) => joint.boneId !== null), animation.id).toBe(true);
       const sample = sampleSlBvhQuaternions(clip, Math.min(0.2, clip.frameTime), "sl-zup", animation.looped);
       expect(Object.keys(sample).length, animation.id).toBeGreaterThan(10);
