@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ColladaLoader } from "three/examples/jsm/loaders/ColladaLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { uploadExhibitToR2 } from "../api/r2Upload";
-import { createSlBvhRigBinding, applySlBvhAnimation, preloadSlBvhAnimation, type SlBvhRigBinding } from "../viewer/avatar/core/slGltfAnimationRetarget";
+import { createSlBvhRigBinding, validateSlBentoRig, applySlBvhAnimation, preloadSlBvhAnimation, type SlBvhRigBinding } from "../viewer/avatar/core/slGltfAnimationRetarget";
 
 import type { ExhibitCategory } from "../converter/folderReader";
 import {
@@ -768,10 +768,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         showcaseGroup.add(body);
         baseBodyModels.push(body);
         const animationBinding = createSlBvhRigBinding(body);
+        const rigReport = validateSlBentoRig(body);
         baseBodyAnimationBindings.push(animationBinding);
         body.userData.slBentoMappedBoneCount = animationBinding.mappedBoneCount;
         body.userData.slBentoMappedBoneNames = animationBinding.mappedNames;
         body.userData.slBentoMissingBoneIds = animationBinding.missingBoneIds;
+        body.userData.slBentoRigValidation = rigReport;
         void preloadSlBvhAnimation("idle");
         void preloadSlBvhAnimation("walk");
         void preloadSlBvhAnimation("run");
@@ -782,7 +784,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation("cheer");
         void preloadSlBvhAnimation("laugh");
         void preloadSlBvhAnimation("jump-charge");
-        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19" + (animationBinding.missingBoneIds.length ? " · 缺骨骼：" + animationBinding.missingBoneIds.join(", ") : " · 核心关节齐全"));
+        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19" + (animationBinding.missingBoneIds.length ? " · 缺骨骼：" + animationBinding.missingBoneIds.join(", ") : " · 核心关节齐全") + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · Bento 扩展 " + rigReport.bentoExtendedBoneCount);
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
