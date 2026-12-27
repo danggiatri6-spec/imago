@@ -344,7 +344,7 @@ export function serializeSceneV2(input: ScenePackSceneV2): string {
       input.terrain.heightRangeMeters[1] <= input.terrain.heightRangeMeters[0] ||
       !Number.isFinite(terrainCenter.x) || !Number.isFinite(terrainCenter.z) ||
       (footprint !== undefined &&
-        (![footprint.minX, footprint.maxX, footprint.minZ, footprint.maxZ].every(Number.isFinite) === false ||
+        (![footprint.minX, footprint.maxX, footprint.minZ, footprint.maxZ].every(Number.isFinite) ||
           footprint.maxX <= footprint.minX || footprint.maxZ <= footprint.minZ || !footprintFitsTerrainFrame))) {
     throw new Error("地形尺寸或高度范围无效");
   }
