@@ -627,12 +627,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [localFileName, setLocalFileName] = useState<string>("");
   const [batchWearableFiles, setBatchWearableFiles] = useState<File[]>([]);
   const [batchWearableStatus, setBatchWearableStatus] = useState<string>("");
-  const [sceneObjects, setSceneObjects] = useState<ShowroomSceneObject[]>(() => loadSavedSceneObjects());
+  const [sceneObjects, setSceneObjects] = useState<ShowroomSceneObject[]>(() => publicCreatorUsername ? [] : loadSavedSceneObjects());
   const [selectedSceneObjectId, setSelectedSceneObjectId] = useState<string>("");
   const [sceneReadyToken, setSceneReadyToken] = useState(0);
   const [isSavingScene, setIsSavingScene] = useState(false);
   const [sceneCloudLoaded, setSceneCloudLoaded] = useState(false);
-  const [items, setItems] = useState<ShowroomItem[]>(() => loadSavedItems());
+  const [items, setItems] = useState<ShowroomItem[]>(() => publicCreatorUsername ? [] : loadSavedItems());
   const [activeShareUrl, setActiveShareUrl] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string>("");
   const [rigBadge, setRigBadge] = useState<{
