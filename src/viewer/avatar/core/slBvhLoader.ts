@@ -157,10 +157,10 @@ export function parseSlBvh(bvhText: string, name = "sl-bvh"): ParsedSlBvhClip {
       }
       const nums = line.split(/\s+/).map(Number);
       if (nums.some((value) => !Number.isFinite(value))) {
-        throw new Error(\`Invalid numeric data in BVH frame \${frames.length + 1}\`);
+        throw new Error(`Invalid numeric data in BVH frame ${frames.length + 1}`);
       }
       if (nums.length !== channelOffset) {
-        throw new Error(\`BVH frame \${frames.length + 1} has \${nums.length} channels; expected \${channelOffset}\`);
+        throw new Error(`BVH frame ${frames.length + 1} has ${nums.length} channels; expected ${channelOffset}`);
       }
       frames.push(Float32Array.from(nums));
     }
