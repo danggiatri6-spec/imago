@@ -58,6 +58,11 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     await wearableUpload.setInputFiles("public/models/avatars/female-ak-final-sl.glb");
     await expect(page.getByText(/穿戴绑定结果：/)).toBeVisible({ timeout: 35_000 });
     await expect(page.getByText(/SL Rigged：\d+\/\d+ 骨骼已重绑定/)).toBeVisible();
+    await page.waitForTimeout(500);
+    const femaleWearableFrameA = await page.locator("canvas").screenshot();
+    await page.waitForTimeout(350);
+    const femaleWearableFrameB = await page.locator("canvas").screenshot();
+    expect(femaleWearableFrameB.equals(femaleWearableFrameA)).toBe(false);
 
     await page.getByRole("button", { name: "男性 · 178 cm" }).click();
     await expect(page.getByText(/SL Roth \+ AK Mesh Head 已就绪/)).toBeVisible({ timeout: 35_000 });
