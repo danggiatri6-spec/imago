@@ -587,7 +587,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     totalBoneCount: number;
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "sit" | "wave" | "dance" | "crouch" | "hover">("walk");
+  const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "jump-charge" | "sit" | "wave" | "bow" | "cheer" | "laugh" | "dance" | "crouch" | "hover">("walk");
   const baseBodyGestureRef = useRef(baseBodyGesture);
   useEffect(() => { baseBodyGestureRef.current = baseBodyGesture; }, [baseBodyGesture]);
   const [baseBodyGender, setBaseBodyGender] = useState<"female" | "male">("female");
@@ -776,6 +776,10 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation("fly");
         void preloadSlBvhAnimation("jump");
         void preloadSlBvhAnimation("sit");
+        void preloadSlBvhAnimation("bow");
+        void preloadSlBvhAnimation("cheer");
+        void preloadSlBvhAnimation("laugh");
+        void preloadSlBvhAnimation("jump-charge");
         setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19");
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
@@ -1537,9 +1541,13 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                     <option value="walk">行走（Walk）</option>
                     <option value="run">奔跑（Run）</option>
                     <option value="fly">飞行（Fly）</option>
+                    <option value="jump-charge">起跳准备（Pre-jump）</option>
                     <option value="jump">跳跃（Jump）</option>
                     <option value="sit">坐姿（Sit）</option>
                     <option value="wave">挥手（Hello）</option>
+                    <option value="bow">鞠躬（Bow）</option>
+                    <option value="cheer">欢呼（Jump for joy）</option>
+                    <option value="laugh">短笑（Laugh）</option>
                     <option value="dance">舞蹈（Dance）</option>
                     <option value="crouch">蹲伏（Crouch）</option>
                     <option value="hover">悬停（Hover）</option>
