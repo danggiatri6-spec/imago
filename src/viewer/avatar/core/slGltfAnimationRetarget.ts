@@ -16,6 +16,7 @@ export interface SlBvhRigBinding {
   mappedBoneCount: number;
   mappedNames: Partial<Record<CanonicalBoneId, string>>;
   missingBoneIds: CanonicalBoneId[];
+  weightedBoneNames: string[];
 }
 
 const EXTRA_ALIASES: Partial<Record<CanonicalBoneId, string[]>> = {
@@ -78,33 +79,16 @@ const EXPECTED_CORE_PARENT: Record<CanonicalBoneId, CanonicalBoneId | null> = {
 
 
 /** Inspect imported GLB skinning and report core SL/Bento coverage without altering the source rig. */
-export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationReport {
-  const binding = createSlBvhRigBinding(root);
+export function validateSlBentoRig(
+  root: THREE.Object3D,
+  binding: SlBvhRigBinding = createSlBvhRigBinding(root),
+): SlBentoRigValidationReport {
   const skeletonNames = new Set<string>();
   let skinnedMeshCount = 0;
-  const weightedBoneNames = new Set<string>();
   root.traverse((obj) => {
     if (obj instanceof THREE.SkinnedMesh) {
       skinnedMeshCount++;
       for (const bone of obj.skeleton.bones) skeletonNames.add(bone.name);
-      const skinIndices = obj.geometry.getAttribute("skinIndex") as THREE.BufferAttribute | undefined;
-      const skinWeights = obj.geometry.getAttribute("skinWeight") as THREE.BufferAttribute | undefined;
-      if (skinIndices && skinWeights) {
-        const readComponent = (attribute: THREE.BufferAttribute, vertex: number, component: number) => {
-          if (component === 0) return attribute.getX(vertex);
-          if (component === 1) return attribute.getY(vertex);
-          if (component === 2) return attribute.getZ(vertex);
-          return attribute.getW(vertex);
-        };
-        for (let vertex = 0; vertex < Math.min(skinIndices.count, skinWeights.count); vertex++) {
-          for (let component = 0; component < 4; component++) {
-            if (readComponent(skinWeights, vertex, component) <= 1e-6) continue;
-            const boneIndex = Math.round(readComponent(skinIndices, vertex, component));
-            const bone = obj.skeleton.bones[boneIndex];
-            if (bone) weightedBoneNames.add(bone.name);
-          }
-        }
-      }
     }
     if (obj instanceof THREE.Bone) skeletonNames.add(obj.name);
   });
@@ -128,8 +112,8 @@ export function validateSlBentoRig(root: THREE.Object3D): SlBentoRigValidationRe
     hasSkinnedMesh: skinnedMeshCount > 0,
     skinnedMeshCount,
     skeletonBoneCount: skeletonNames.size,
-    weightedBoneCount: weightedBoneNames.size,
-    weightedBoneNames: [...weightedBoneNames].sort(),
+    weightedBoneCount: binding.weightedBoneNames.length,
+    weightedBoneNames: binding.weightedBoneNames,
     mappedCoreJointCount: binding.mappedBoneCount,
     missingCoreJointIds: binding.missingBoneIds,
     bentoExtendedBoneCount: extendedNames.length,
@@ -204,7 +188,15 @@ export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
     mappedNames[id] = bone.name;
     restQuats[id] = bone.quaternion.clone();
   }
-  return { root, bones, restQuats, mappedBoneCount: Object.keys(bones).length, mappedNames, missingBoneIds };
+  return {
+    root,
+    bones,
+    restQuats,
+    mappedBoneCount: Object.keys(bones).length,
+    mappedNames,
+    missingBoneIds,
+    weightedBoneNames: [...weightedBones].map((bone) => bone.name).sort(),
+  };
 }
 
 /** Fetch/cache one bundled SL internal BVH clip (stand, walk, run, fly, jump, sit, etc.). */
