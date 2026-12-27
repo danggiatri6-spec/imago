@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   attachWearableSetToSlAvatar,
   detachWearableFromSlAvatar,
+  validateSlWearableBatchFiles,
 } from "./riggedWearableSet";
 
 function makeAvatar() {
@@ -73,5 +74,28 @@ describe("riggedWearableSet", () => {
     ], avatar.root)).toThrow(/Duplicate wearable item id/);
     expect(first.root.parent).toBeNull();
     expect(second.root.parent).toBeNull();
+  });
+});
+
+describe("validateSlWearableBatchFiles", () => {
+  it("accepts a batch of GLB and embedded-resource GLTF files within limits", () => {
+    expect(validateSlWearableBatchFiles([
+      new File(["glb"], "shirt.glb"),
+      new File(["gltf"], "hair.gltf"),
+    ])).toBeNull();
+  });
+
+  it("rejects batches over the item limit", () => {
+    const files = Array.from({ length: 13 }, (_, index) => new File(["x"], `wearable-${index}.glb`));
+    expect(validateSlWearableBatchFiles(files)).toMatch(/上限为 12 件/);
+  });
+
+  it("rejects unsupported formats", () => {
+    expect(validateSlWearableBatchFiles([new File(["x"], "shoe.dae")])).toMatch(/只接受 GLB \/ GLTF/);
+  });
+
+  it("rejects an individual file larger than 100 MB", () => {
+    const large = { name: "large.glb", size: 100 * 1024 * 1024 + 1 } as File;
+    expect(validateSlWearableBatchFiles([large])).toMatch(/超过单件 100 MB 限制/);
   });
 });
