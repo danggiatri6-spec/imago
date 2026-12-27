@@ -1734,6 +1734,11 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       {/* Pure 3D Showroom Viewport */}
       <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
         <div ref={canvasHostRef} style={{ position: "absolute", inset: 0 }} />
+        {category === "fashion" && !activeModelUrl && (
+          <div style={{ position: "absolute", left: 12, bottom: 12, zIndex: 2, pointerEvents: "none", padding: "6px 9px", borderRadius: 7, background: "rgba(7,12,24,0.72)", color: "#e2e8f0", fontSize: 10, backdropFilter: "blur(6px)" }}>
+            点击展台后使用 WASD / 方向键移动 · Shift 奔跑 · 鼠标拖动调整视角
+          </div>
+        )}
 
         <div
           style={{
