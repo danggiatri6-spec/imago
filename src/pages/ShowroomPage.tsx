@@ -1225,7 +1225,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
           setStatusMsg("正在上传环境构件：" + item.title);
           const uploaded = await uploadExhibitToR2({ title: item.title, category: toExhibitCategory(category), glbBlob: blob, thumbBlob,
             onProgress: (stage, pct) => setStatusMsg(item.title + " · " + stage + " (" + pct + "%)") });
-          modelUrl = uploaded.modelUrl;
+          modelUrl = isSafeHttpUrl(uploaded.modelUrl) ? uploaded.modelUrl : new URL(uploaded.modelUrl, window.location.origin).toString();
         }
         uploadedObjects.push({ ...item, modelUrl });
       }
