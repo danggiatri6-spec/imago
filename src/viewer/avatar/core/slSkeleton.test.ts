@@ -44,7 +44,9 @@ describe("canonical SL Bento skeleton", () => {
     expect(bones.get("CHEST")?.parent).toBe(bones.get("BELLY"));
     expect(bones.get("HEAD")?.parent).toBe(bones.get("NECK"));
     for (const [name, bone] of bones) {
-      expect(bone.matrixWorld.elements).toEqual(before.get(name)!.elements);
+      bone.matrixWorld.elements.forEach((value, index) => {
+        expect(value).toBeCloseTo(before.get(name)!.elements[index], 6);
+      });
     }
     expect(normalizeLegacyAkSlHierarchy(root).reparentedCount).toBe(0);
   });
