@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { AvatarExpressionPreset, AvatarGesturePreset } from "../../types";
 import { configureCompressedGltfLoader } from "../assets/compressedAssetLoaders";
 import { SL_BENTO_BONE_ALIASES, type CanonicalBoneId } from "./core/avatarDriver";
-import { attachMissingSlBentoBones, indexSlBentoBones } from "./core/slSkeleton";
+import { attachMissingSlBentoBones, indexSlBentoBones, slRotationToThree } from "./core/slSkeleton";
 import {
   getCachedSlBvhClip,
   preloadCoreSlAnimations,
@@ -1054,7 +1054,7 @@ export function applySlBentoPoseFrame(
         const bone = rig.bones[id];
         const rest = rig.restQuats[id];
         if (!bone || !rest) continue;
-        _targetQuat.copy(rest).multiply(q);
+        _targetQuat.copy(rest).multiply(slRotationToThree(q));
         if (id === "head" && faceW > 0.001 && liveFace) {
           _poseEuler.set(0, liveFace.headPitch * faceW, liveFace.headYaw * faceW, "ZXY");
           _deltaQuat.setFromEuler(_poseEuler);
