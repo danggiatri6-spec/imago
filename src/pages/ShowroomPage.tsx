@@ -1232,10 +1232,51 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     window.addEventListener("resize", onResize);
 
     let raf = 0;
+    let previousFrameTime = performance.now();
+    let autoLocomotionActive = false;
     const animate = () => {
       raf = requestAnimationFrame(animate);
+      const now = performance.now();
+      const deltaSeconds = Math.min(0.05, Math.max(0, (now - previousFrameTime) / 1000));
+      previousFrameTime = now;
+
+      if (baseBodyModels.length > 0 && movementKeys.size > 0) {
+        const forward = camera.getWorldDirection(new THREE.Vector3());
+        forward.y = 0;
+        if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
+        forward.normalize();
+        const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+        const movement = new THREE.Vector3();
+        if (movementKeys.has("w") || movementKeys.has("arrowup")) movement.add(forward);
+        if (movementKeys.has("s") || movementKeys.has("arrowdown")) movement.sub(forward);
+        if (movementKeys.has("d") || movementKeys.has("arrowright")) movement.add(right);
+        if (movementKeys.has("a") || movementKeys.has("arrowleft")) movement.sub(right);
+        if (movement.lengthSq() > 0.0001) {
+          movement.normalize();
+          const running = movementKeys.has("shift");
+          movement.multiplyScalar((running ? 5.13 : 3.2) * deltaSeconds);
+          for (const body of baseBodyModels) {
+            body.position.add(movement);
+            body.rotation.y = Math.atan2(-movement.z, movement.x);
+          }
+          camera.position.add(movement);
+          controls.target.add(movement);
+          const nextGesture = running ? "run" : "walk";
+          if (!autoLocomotionActive || baseBodyGestureRef.current !== nextGesture) {
+            autoLocomotionActive = true;
+            setBaseBodyGesture(nextGesture);
+          }
+        } else if (autoLocomotionActive) {
+          autoLocomotionActive = false;
+          setBaseBodyGesture("idle");
+        }
+      } else if (autoLocomotionActive) {
+        autoLocomotionActive = false;
+        setBaseBodyGesture("idle");
+      }
+
       const gestureStartedAt = baseBodyGestureStartRef.current;
-      const gestureElapsed = gestureStartedAt === null ? 0 : Math.max(0, performance.now() / 1000 - gestureStartedAt);
+      const gestureElapsed = gestureStartedAt === null ? 0 : Math.max(0, now / 1000 - gestureStartedAt);
       for (const binding of baseBodyAnimationBindings) applySlBvhAnimation(binding, baseBodyGestureRef.current, gestureElapsed, 0.35);
       controls.update();
       renderer.render(scene, camera);
