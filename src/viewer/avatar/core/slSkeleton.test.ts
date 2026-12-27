@@ -12,6 +12,15 @@ describe("canonical SL Bento skeleton", () => {
     expect(axis.distanceTo(expected)).toBeLessThan(1e-6);
   });
 
+  it("preserves rotation behavior under the SL-to-Three basis change", () => {
+    const basis = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    const sourceRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.63);
+    const sourceVector = new THREE.Vector3(0.3, 0.7, 0.2).normalize();
+    const expected = sourceVector.clone().applyQuaternion(sourceRotation).applyQuaternion(basis);
+    const actual = sourceVector.clone().applyQuaternion(basis).applyQuaternion(slRotationToThree(sourceRotation));
+    expect(actual.distanceTo(expected)).toBeLessThan(1e-6);
+  });
+
   it("contains the complete 133-joint official definition", () => {
     expect(SL_SKELETON_BONES).toHaveLength(133);
     expect(SL_SKELETON_BONES[0].name).toBe("mPelvis");
