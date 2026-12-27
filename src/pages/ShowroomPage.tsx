@@ -793,7 +793,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation("cheer");
         void preloadSlBvhAnimation("laugh");
         void preloadSlBvhAnimation("jump-charge");
-        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19" + (animationBinding.missingBoneIds.length ? " · 缺骨骼：" + animationBinding.missingBoneIds.join(", ") : " · 核心关节齐全") + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · Bento 扩展 " + rigReport.bentoExtendedBoneCount);
+        setStatusMsg("AK SL 素体已就绪：" + (baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm") + " · SL 动作骨骼映射 " + animationBinding.mappedBoneCount + "/19" + (animationBinding.missingBoneIds.length ? " · 缺骨骼：" + animationBinding.missingBoneIds.join(", ") : " · 核心关节齐全") + " · SkinnedMesh " + rigReport.skinnedMeshCount + " · Bento 扩展 " + rigReport.bentoExtendedBoneCount + " · 层级异常 " + rigReport.hierarchyIssues.length);
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? "AK SL 素体加载失败：" + err.message : "AK SL 素体加载失败");
