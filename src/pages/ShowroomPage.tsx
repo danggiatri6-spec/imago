@@ -786,13 +786,14 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         void preloadSlBvhAnimation(baseBodyGestureRef.current).then((clip) => {
           if (!cancelled && clip && baseBodyReadyRef.current) baseBodyGestureStartRef.current = performance.now() / 1000;
         });
-        const sourceRigReport = validateSlBentoRig(body);
+        const sourceRigBinding = createSlBvhRigBinding(body);
+        const sourceRigReport = validateSlBentoRig(body, sourceRigBinding);
         const skeletonCompletion = completeSlBentoHierarchy(
           body,
           Number(body.userData.slSkeletonLocalScale) || 1,
         );
-        const rigReport = validateSlBentoRig(body);
         const animationBinding = createSlBvhRigBinding(body);
+        const rigReport = validateSlBentoRig(body, animationBinding);
         baseBodyAnimationBindings.push(animationBinding);
         body.userData.slBentoSourceWeightedBoneCount = sourceRigReport.weightedBoneCount;
         body.userData.slBentoSourceWeightedBoneNames = sourceRigReport.weightedBoneNames;
