@@ -760,6 +760,17 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     return () => { cancelled = true; };
   }, [publicCreatorUsername]);
   useEffect(() => {
+    if (!publicCreatorUsername || creatorMode) return;
+    let cancelled = false;
+    const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
+    const endpoint = apiBase + "/api/showroom/public/" + encodeURIComponent(publicCreatorUsername) + "/scene";
+    void fetch(endpoint)
+      .then(async (response) => { if (!response.ok) throw new Error("HTTP " + response.status); return response.json() as Promise<{ objects?: ShowroomSceneObject[] }>; })
+      .then((data) => { if (!cancelled && Array.isArray(data.objects)) setSceneObjects(data.objects.map((item) => ({ ...item, blobKey: item.blobKey || item.id }))); })
+      .catch(() => { if (!cancelled) setStatusMsg("创作者 3D 展台场景暂时无法加载。"); });
+    return () => { cancelled = true; };
+  }, [publicCreatorUsername, creatorMode]);
+  useEffect(() => {
     saveSceneObjects(sceneObjects);
     if (selectedSceneObjectId && !sceneObjects.some((object) => object.id === selectedSceneObjectId)) setSelectedSceneObjectId("");
   }, [sceneObjects, selectedSceneObjectId]);
