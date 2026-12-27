@@ -653,7 +653,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     unmappedBones: string[];
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "jump-charge" | "sit" | "wave" | "bow" | "cheer" | "laugh" | "dance" | "crouch" | "hover">("walk");
+  const [baseBodyGesture, setBaseBodyGesture] = useState<"idle" | "walk" | "run" | "fly" | "jump" | "jump-charge" | "sit" | "wave" | "bow" | "cheer" | "laugh" | "dance" | "crouch" | "hover">("idle");
   const baseBodyGestureRef = useRef(baseBodyGesture);
   const baseBodyGestureStartRef = useRef<number | null>(null);
   const baseBodyReadyRef = useRef(false);
@@ -925,7 +925,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     rimLightRef.current = rim;
 
     if (!(category === "home" && skyboxMode)) {
-      const floorGeo = new THREE.CircleGeometry(category === "home" ? 24 : category === "nature" ? 10 : 3.2, 64);
+      const floorGeo = new THREE.CircleGeometry(creatorMode || publicCreatorUsername ? 24 : category === "home" ? 24 : category === "nature" ? 10 : 3.2, 64);
       floorGeo.rotateX(-Math.PI / 2);
       const floorMat = new THREE.MeshStandardMaterial({
         color: meta.floorColor,
