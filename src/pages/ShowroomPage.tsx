@@ -1557,16 +1557,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               </section>
             )}
 
-            {category === "fashion" && !activeModelUrl && (
-              <section style={{ display: "grid", gap: 8, padding: 10, borderRadius: 8, background: "rgba(56,189,248,0.08)", border: "1px solid rgba(56,189,248,0.22)" }}>
-                <strong style={{ fontSize: 11 }}>Base Body 双素体展厅</strong>
-                <span style={{ fontSize: 10, color: "#94a3b8" }}>女性 Maxine · 165 cm　|　男性 Maxwell · 178 cm</span>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, cursor: "pointer" }}>
-                  <input type="checkbox" checked={baseBodiesWalking} onChange={(e) => setBaseBodiesWalking(e.target.checked)} />
-                  行走动画（Walk）
-                </label>
-              </section>
-            )}
+
 
             {category === "fashion" && (
               <div style={{ display: "grid", gap: 6, fontSize: 11 }}>
