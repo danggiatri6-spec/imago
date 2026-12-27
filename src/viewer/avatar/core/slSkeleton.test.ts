@@ -6,7 +6,7 @@ describe("canonical SL Bento skeleton", () => {
   it("converts SL Z-up local rotations into Three.js Y-up axes", () => {
     const slRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
     const converted = slRotationToThree(slRotation);
-    const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(converted);
+    const axis = new THREE.Vector3(converted.x, converted.y, converted.z).normalize();
     const expected = new THREE.Vector3(0, 1, 0);
     expect(axis.distanceTo(expected)).toBeLessThan(1e-6);
   });
