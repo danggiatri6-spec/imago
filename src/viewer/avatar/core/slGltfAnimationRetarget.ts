@@ -3,6 +3,7 @@ import type { AvatarGesturePreset } from "../../../types";
 import type { CanonicalBoneId } from "./avatarDriver";
 import { SL_BENTO_BONE_ALIASES } from "./avatarDriver";
 import { isSlGestureLooped } from "./slInternalAnimations";
+import { indexSlBentoBones } from "./slSkeleton";
 import { getCachedSlBvhClip, preloadSlBvhClip, sampleSlBvhQuaternions } from "./slBvhLoader";
 
 export interface SlBvhRigBinding {
@@ -117,6 +118,7 @@ function normalizeBoneName(name: string): string {
 
 /** Bind an existing skinned GLB skeleton to the shared SL BVH canonical joint map. */
 export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
+  const canonicalSlBones = indexSlBentoBones(root);
   const byName = new Map<string, THREE.Bone>();
   root.traverse((obj) => {
     if (obj instanceof THREE.Bone) {
@@ -133,7 +135,10 @@ export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
       ...SL_BENTO_BONE_ALIASES[id],
       ...(EXTRA_ALIASES[id] ?? []),
     ];
-    const bone = candidates.map((name) => byName.get(normalizeBoneName(name))).find(Boolean);
+    const canonicalName = SL_BENTO_BONE_ALIASES[id][0];
+    const indexedBone = canonicalSlBones.get(canonicalName);
+    const bone = (indexedBone instanceof THREE.Bone ? indexedBone : undefined) ??
+      candidates.map((name) => byName.get(normalizeBoneName(name))).find(Boolean);
     if (!bone) {
       missingBoneIds.push(id);
       continue;
