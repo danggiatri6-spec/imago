@@ -1298,6 +1298,10 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       floorMeshRef.current = null;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
+      renderer.domElement.removeEventListener("pointerdown", focusShowroomCanvas);
+      window.removeEventListener("keydown", onMovementKeyDown);
+      window.removeEventListener("keyup", onMovementKeyUp);
+      window.removeEventListener("blur", clearMovementKeys);
       controls.dispose();
       renderer.dispose();
       for (const body of baseBodyModels) { body.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; for (const mat of mats) mat.dispose(); } }); }
