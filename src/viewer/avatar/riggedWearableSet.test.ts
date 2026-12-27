@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   attachWearableSetToSlAvatar,
   detachWearableFromSlAvatar,
+  disposeSlWearable,
   validateSlWearableBatchFiles,
 } from "./riggedWearableSet";
 
@@ -47,6 +48,28 @@ describe("riggedWearableSet", () => {
     expect(clothing.root.parent).toBe(avatar.root);
     expect(hair.root.parent).toBe(avatar.root);
     expect(shoes.root.parent).toBe(avatar.root);
+  });
+
+  it("disposes imported wearable geometry, materials and textures and detaches its root", () => {
+    const avatar = makeAvatar();
+    const item = makeRiggedItem("mChest");
+    const texture = new THREE.Texture();
+    const material = new THREE.MeshBasicMaterial({ map: texture });
+    item.mesh.material = material;
+    avatar.root.add(item.root);
+    const geometryDisposed = vi.fn();
+    const materialDisposed = vi.fn();
+    const textureDisposed = vi.fn();
+    item.mesh.geometry.addEventListener("dispose", geometryDisposed);
+    material.addEventListener("dispose", materialDisposed);
+    texture.addEventListener("dispose", textureDisposed);
+
+    disposeSlWearable(item.root);
+
+    expect(item.root.parent).toBeNull();
+    expect(geometryDisposed).toHaveBeenCalledTimes(1);
+    expect(materialDisposed).toHaveBeenCalledTimes(1);
+    expect(textureDisposed).toHaveBeenCalledTimes(1);
   });
 
   it("removes one wearable without detaching siblings or avatar", () => {
