@@ -74,6 +74,8 @@ const _bvhToSlBasis = new THREE.Quaternion().setFromRotationMatrix(
 const _bvhToSlBasisInv = _bvhToSlBasis.clone().invert();
 const _tmpEuler = new THREE.Euler();
 const _tmpQuat = new THREE.Quaternion();
+const _sourceRestInverse = new THREE.Quaternion();
+const sourceRestCache = new WeakMap<ParsedSlBvhClip, Partial<Record<"sl-zup" | "bvh-yup", Map<SlBvhJointChannel, THREE.Quaternion>>>>();
 
 function parseRotOrder(tokens: string[]): THREE.EulerOrder {
   const letters = tokens
@@ -216,6 +218,23 @@ export function sampleSlBvhQuaternions(
     }
   };
 
+  let restBySpace = sourceRestCache.get(clip);
+  if (!restBySpace) {
+    restBySpace = {};
+    sourceRestCache.set(clip, restBySpace);
+  }
+  let sourceRestForSpace = restBySpace[targetSpace];
+  if (!sourceRestForSpace) {
+    sourceRestForSpace = new Map<SlBvhJointChannel, THREE.Quaternion>();
+    for (const joint of clip.joints) {
+      if (!joint.boneId || joint.channelCount < 3) continue;
+      const rest = new THREE.Quaternion();
+      evalJoint(clip.frames[0], joint, rest);
+      sourceRestForSpace.set(joint, rest);
+    }
+    restBySpace[targetSpace] = sourceRestForSpace;
+  }
+
   const q1 = new THREE.Quaternion();
   for (const j of clip.joints) {
     if (!j.boneId || j.channelCount < 3) continue;
@@ -226,10 +245,10 @@ export function sampleSlBvhQuaternions(
     }
     // Frame 0 is the BVH source rig's reference pose. Retarget only its
     // relative rotation delta so the target GLB keeps its own bind pose.
-    const sourceRest = new THREE.Quaternion();
-    evalJoint(clip.frames[0], j, sourceRest);
-    const delta = sourceRest.invert().multiply(_tmpQuat).normalize();
-    out[j.boneId] = delta;
+    const sourceRest = sourceRestForSpace.get(j);
+    if (!sourceRest) continue;
+    const delta = _sourceRestInverse.copy(sourceRest).invert().multiply(_tmpQuat).normalize();
+    out[j.boneId] = delta.clone();
   }
 
   return out;
