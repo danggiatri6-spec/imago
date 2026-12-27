@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { attachMissingSlBentoBones, indexSlBentoBones, SL_SKELETON_BONES } from "./slSkeleton";
+import { attachMissingSlBentoBones, indexSlBentoBones, normalizeLegacyAkSlHierarchy, SL_SKELETON_BONES } from "./slSkeleton";
 
 describe("canonical SL Bento skeleton", () => {
   it("contains the complete 133-joint official definition", () => {
@@ -21,6 +21,32 @@ describe("canonical SL Bento skeleton", () => {
     expect(bones.get("mFaceRoot")).toBeInstanceOf(THREE.Bone);
     expect(bones.get("mFaceRoot")?.parent?.name).toBe("mHead");
     expect(bones.get("mHandIndex1Left")?.parent?.name).toBe("mWristLeft");
+  });
+
+  it("reparents flattened male AK joints without changing bind-pose world matrices", () => {
+    const root = new THREE.Group();
+    const names = ["PELVIS", "BELLY", "CHEST", "NECK", "HEAD"];
+    const bones = new Map<string, THREE.Bone>();
+    names.forEach((name, index) => {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      bone.position.set(index * 0.03, 1 + index * 0.2, -index * 0.01);
+      root.add(bone);
+      bones.set(name, bone);
+    });
+    root.updateMatrixWorld(true);
+    const before = new Map([...bones].map(([name, bone]) => [name, bone.matrixWorld.clone()]));
+    const result = normalizeLegacyAkSlHierarchy(root);
+    root.updateMatrixWorld(true);
+    expect(result.applied).toBe(true);
+    expect(result.reparentedCount).toBe(4);
+    expect(bones.get("BELLY")?.parent).toBe(bones.get("PELVIS"));
+    expect(bones.get("CHEST")?.parent).toBe(bones.get("BELLY"));
+    expect(bones.get("HEAD")?.parent).toBe(bones.get("NECK"));
+    for (const [name, bone] of bones) {
+      expect(bone.matrixWorld.elements).toEqual(before.get(name)!.elements);
+    }
+    expect(normalizeLegacyAkSlHierarchy(root).reparentedCount).toBe(0);
   });
 
   it("resolves official aliases and prefixed Bento names", () => {
