@@ -909,6 +909,28 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     controls.target.set(0, category === "fashion" ? 0.95 : 0.6, 0);
     controls.maxPolarAngle = skyboxMode ? Math.PI : Math.PI * 0.495;
 
+    const movementKeys = new Set<string>();
+    const movementKeyNames = new Set(["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright", "shift"]);
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.style.outline = "none";
+    const focusShowroomCanvas = () => renderer.domElement.focus();
+    const clearMovementKeys = () => movementKeys.clear();
+    const onMovementKeyDown = (event: KeyboardEvent) => {
+      if (category !== "fashion" || activeModelUrl || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.isContentEditable || (target && ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName))) return;
+      if (!host.contains(document.activeElement)) return;
+      const key = event.key.toLowerCase();
+      if (!movementKeyNames.has(key)) return;
+      movementKeys.add(key);
+      if (key !== "shift") event.preventDefault();
+    };
+    const onMovementKeyUp = (event: KeyboardEvent) => movementKeys.delete(event.key.toLowerCase());
+    renderer.domElement.addEventListener("pointerdown", focusShowroomCanvas);
+    window.addEventListener("keydown", onMovementKeyDown);
+    window.addEventListener("keyup", onMovementKeyUp);
+    window.addEventListener("blur", clearMovementKeys);
+
     const hemi = new THREE.HemisphereLight(meta.lightTint, meta.floorColor, 0.95 * lightIntensity);
     scene.add(hemi);
     hemiLightRef.current = hemi;
