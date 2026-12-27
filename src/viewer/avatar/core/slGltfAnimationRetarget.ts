@@ -189,9 +189,11 @@ export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
     const candidateBones = candidates
       .map((name) => byName.get(normalizeBoneName(name)))
       .filter((candidate): candidate is THREE.Bone => candidate instanceof THREE.Bone);
-    // A GLB may contain an unweighted original m* joint alongside a weighted
-    // AK compatibility alias (e.g. female mPelvis + PELVIS). Drive the bone
-    // used by the skin, while retaining the original joint in the hierarchy.
+    // Some SL-compatible exports retain both an unweighted canonical m* node
+    // and a weighted legacy-named node (for example PELVIS). Both names refer
+    // to the same SL joint role; animate the node actually used by skinning.
+    // The AK Mesh Head is expected to use this same SL-compatible rig, not a
+    // separate head-only skeleton.
     const bone = candidateBones.find((candidate) => weightedBones.has(candidate)) ??
       (indexedBone instanceof THREE.Bone ? indexedBone : undefined) ?? candidateBones[0];
     if (!bone) {
