@@ -48,7 +48,7 @@ test.describe("SL Ruth/Roth Showroom base avatars", () => {
     const firstWalkFrame = await page.locator("canvas").screenshot();
     await page.waitForTimeout(350);
     const secondWalkFrame = await page.locator("canvas").screenshot();
-    expect(secondWalkFrame.equals(firstWalkFrame)).toBe(true === false);
+    expect(secondWalkFrame.equals(firstWalkFrame)).toBe(false);
 
     expect(pageErrors).toEqual([]);
     expect(webglErrors).toEqual([]);
