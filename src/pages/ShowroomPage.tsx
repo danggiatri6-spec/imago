@@ -14,6 +14,7 @@ import {
   inspectWearableObject3D,
   type RiggedWearableReport,
 } from "../viewer/avatar/riggedWearableImport";
+import { importSlWearableBatch, bindImportedSlWearableBatch } from "../viewer/avatar/riggedWearableSet";
 export type ShowroomCategory = "fashion" | "nature" | "home";
 export type FashionSlot = "outfit" | "hair" | "avatar";
 
@@ -580,6 +581,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const [localFile, setLocalFile] = useState<File | null>(null);
   const [localObjectUrl, setLocalObjectUrl] = useState<string | null>(null);
   const [localFileName, setLocalFileName] = useState<string>("");
+  const [batchWearableFiles, setBatchWearableFiles] = useState<File[]>([]);
+  const [batchWearableStatus, setBatchWearableStatus] = useState<string>("");
   const [items, setItems] = useState<ShowroomItem[]>(() => loadSavedItems());
   const [activeShareUrl, setActiveShareUrl] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string>("");
@@ -796,6 +799,24 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         showcaseGroup.add(body);
         baseBodyModels.push(body);
         baseBodyReadyRef.current = true;
+        if (batchWearableFiles.length > 0 && !activeModelUrl) {
+          setBatchWearableStatus(`正在将 ${batchWearableFiles.length} 件穿戴物绑定到当前 SL 骨架…`);
+          void importSlWearableBatch(batchWearableFiles)
+            .then((imported) => {
+              if (cancelled) return;
+              const bound = bindImportedSlWearableBatch(imported, body);
+              for (const result of bound) {
+                result.root.traverse((obj) => {
+                  if (obj instanceof THREE.Mesh) { obj.castShadow = true; obj.receiveShadow = true; }
+                });
+              }
+              setBatchWearableStatus(`批量绑定完成：${bound.length} 件 · ${bound.filter((item) => item.mode === "rigged").length} 件 Rigged 共用 SL 骨架 · ${bound.reduce((sum, item) => sum + item.unmappedBones.length, 0)} 个未映射骨骼`);
+              fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
+            })
+            .catch((err) => {
+              if (!cancelled) setBatchWearableStatus(`批量绑定失败：${err instanceof Error ? err.message : "模型解析或绑定错误"}`);
+            });
+        }
         void preloadSlBvhAnimation(baseBodyGestureRef.current).then((clip) => {
           if (!cancelled && clip && baseBodyReadyRef.current) baseBodyGestureStartRef.current = performance.now() / 1000;
         });
@@ -1052,7 +1073,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       for (const body of baseBodyModels) { body.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; for (const mat of mats) mat.dispose(); } }); }
     scene.remove(showcaseGroup);
     };
-  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodyGender]);
+  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodyGender, batchWearableFiles]);
 
   const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
 
@@ -1950,7 +1971,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
           </div>
 
           <section style={{ display: "grid", gap: 8 }}>
-            <strong style={{ fontSize: 12 }}>Rigged 穿戴测试</strong>
+            <strong style={{ fontSize: 12 }}>Rigged 穿戴测试（单件 / 多件）</strong>
             <p style={{ fontSize: 11, color: "#94a3b8", margin: 0, lineHeight: 1.5 }}>
               上传 Rigged 衣服、鞋子或头发 GLB/GLTF/DAE，直接绑定到当前真实 SL Bento 素体并测试动作。
             </p>
@@ -1964,6 +1985,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                 style={{ width: "100%", fontSize: 11, color: "#94a3b8" }}
               />
             </label>
+            <label style={{ display: "grid", gap: 6, padding: 10, border: "1px dashed rgba(148,163,184,0.45)", borderRadius: 8, color: "#e2e8f0", fontSize: 12, cursor: "pointer" }}>
+              <span>一次选择多件衣服、鞋子、头发（GLB / GLTF）</span>
+              <input type="file" multiple accept=".glb,.gltf" aria-label="批量上传 SL Rigged 穿戴模型" style={{ width: "100%", fontSize: 11, color: "#94a3b8" }} onChange={(event) => { const files = Array.from(event.currentTarget.files || []); setBatchWearableFiles(files); setBatchWearableStatus(files.length ? `已选择 ${files.length} 件，切换素体或刷新场景后开始绑定。` : ""); event.currentTarget.value = ""; }} />
+            </label>
+            {batchWearableFiles.length > 0 && <div style={{ display: "grid", gap: 4, fontSize: 11, color: "#cbd5e1" }}>{batchWearableFiles.map((file, index) => <span key={`${file.name}-${index}`}>{index + 1}. {file.name}</span>)}<button type="button" onClick={() => { setBatchWearableFiles([]); setBatchWearableStatus("已清除批量穿戴列表。"); }} style={{ padding: "6px 9px", borderRadius: 6, border: "1px solid rgba(248,113,113,0.4)", background: "rgba(127,29,29,0.2)", color: "#fecaca", fontSize: 11, cursor: "pointer" }}>清除批量列表</button></div>}
+            {batchWearableStatus && <div role="status" style={{ fontSize: 11, color: "#93c5fd" }}>{batchWearableStatus}</div>}
             {activeModelUrl && (
               <button
                 type="button"
