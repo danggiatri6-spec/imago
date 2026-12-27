@@ -77,6 +77,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux, require func(http.Handler) 
 	mux.Handle("PATCH /api/admin/showroom/settings", require(http.HandlerFunc(h.updateAdminSettings)))
 	mux.Handle("GET /api/admin/showroom/creators", require(http.HandlerFunc(h.listCreatorBilling)))
 	mux.HandleFunc("GET /api/showroom/public/{username}/items", h.listPublicItems)
+	mux.HandleFunc("GET /api/showroom/public/{username}/scene", h.getPublicScene)
 	mux.Handle("GET /api/showroom/scene", require(http.HandlerFunc(h.getScene)))
 	mux.Handle("PUT /api/showroom/scene", require(http.HandlerFunc(h.saveScene)))
 	mux.Handle("GET /api/showroom/items", require(http.HandlerFunc(h.listMyItems)))
@@ -344,6 +345,20 @@ func (h *Handler) listMyItems(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
+func (h *Handler) getPublicScene(w http.ResponseWriter, r *http.Request) {
+	username := strings.TrimSpace(r.PathValue("username"))
+	if username == "" || len(username) > 80 { fail(w, http.StatusBadRequest, "creator username is required"); return }
+	var raw []byte
+	var updatedAt time.Time
+	err := h.DB.QueryRow(r.Context(), `SELECT s.scene_json, s.updated_at FROM imago_showroom_scenes s JOIN imago_users u ON u.id=s.user_id WHERE lower(u.inrealm_username)=lower($1)`, username).Scan(&raw, &updatedAt)
+	if errors.Is(err, pgx.ErrNoRows) { writeJSON(w, http.StatusOK, SceneDocument{Objects: []SceneObject{}}); return }
+	if err != nil { fail(w, http.StatusInternalServerError, "could not load public creator scene"); return }
+	var scene SceneDocument
+	if err := json.Unmarshal(raw, &scene); err != nil { fail(w, http.StatusInternalServerError, "stored creator scene is invalid"); return }
+	scene.UpdatedAt = updatedAt
+	if scene.Objects == nil { scene.Objects = []SceneObject{} }
+	writeJSON(w, http.StatusOK, scene)
+}
 func (h *Handler) listPublicItems(w http.ResponseWriter, r *http.Request) {
 	username := strings.TrimSpace(r.PathValue("username"))
 	if username == "" || len(username) > 80 { fail(w, http.StatusBadRequest, "creator username is required"); return }
