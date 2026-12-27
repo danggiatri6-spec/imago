@@ -540,6 +540,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   } | null>(null);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [baseBodiesWalking, setBaseBodiesWalking] = useState<boolean>(true);
+  const [baseBodyGender, setBaseBodyGender] = useState<"female" | "male">("female");
   const [lightIntensity, setLightIntensity] = useState<number>(() => {
     const v = Number(initialParams.get("li"));
     return Number.isFinite(v) ? THREE.MathUtils.clamp(v, 0.3, 2.5) : 1;
@@ -707,32 +708,23 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       }
     };
 
-    // Default showroom scene: show both actual Ruth-Max base bodies side by side.
-    // The female body is normalized to 165 cm and the male body to 178 cm.
+    // User-selectable single Ruth-Max Base Body, with SL Bento locomotion.
     if (category === "fashion" && !activeModelUrl) {
-      setStatusMsg("正在加载男女 Base Body 素体…");
-      Promise.all([
-        loadRuthMaxAvatarFromRepo("maxine").then((rig) => rig ?? buildBuiltinRuthMaxAvatar("maxine")),
-        loadRuthMaxAvatarFromRepo("maxwell").then((rig) => rig ?? buildBuiltinRuthMaxAvatar("maxwell")),
-      ]).then(([femaleRig, maleRig]) => {
+      const selectedVariant = baseBodyGender === "female" ? "maxine" : "maxwell";
+      const selectedHeight = baseBodyGender === "female" ? 1.65 : 1.78;
+      setStatusMsg(`正在加载${baseBodyGender === "female" ? "女性" : "男性"} Base Body 素体…`);
+      loadRuthMaxAvatarFromRepo(selectedVariant).then((loadedRig) => loadedRig ?? buildBuiltinRuthMaxAvatar(selectedVariant)).then((rig) => {
         if (cancelled) {
-          femaleRig.dispose();
-          maleRig.dispose();
+          rig.dispose();
           return;
         }
-        femaleRig.root.scale.multiplyScalar(1.65 / 1.68);
-        femaleRig.root.position.x = -0.72;
-        femaleRig.root.position.z = 0;
-        femaleRig.root.userData.showroomHeightCm = 165;
-        femaleRig.root.userData.showroomGender = "female";
-        maleRig.root.scale.multiplyScalar(1.78 / 1.78);
-        maleRig.root.position.x = 0.72;
-        maleRig.root.position.z = 0;
-        maleRig.root.userData.showroomHeightCm = 178;
-        maleRig.root.userData.showroomGender = "male";
-        showcaseGroup.add(femaleRig.root, maleRig.root);
-        baseBodyRigs.push(femaleRig, maleRig);
-        setStatusMsg("Base Body 已就绪：女性 165 cm · 男性 178 cm");
+        rig.root.scale.multiplyScalar(selectedHeight / (baseBodyGender === "female" ? 1.68 : 1.78));
+        rig.root.position.set(0, 0, 0);
+        rig.root.userData.showroomHeightCm = Math.round(selectedHeight * 100);
+        rig.root.userData.showroomGender = baseBodyGender;
+        showcaseGroup.add(rig.root);
+        baseBodyRigs.push(rig);
+        setStatusMsg(`Base Body 已就绪：${baseBodyGender === "female" ? "女性 165 cm" : "男性 178 cm"}`);
         fitCameraToObject(camera, controls, showcaseGroup, skyboxMode);
       }).catch((err) => {
         if (!cancelled) setStatusMsg(err instanceof Error ? `Base Body 加载失败：${err.message}` : "Base Body 加载失败");
@@ -913,7 +905,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
       for (const rig of baseBodyRigs) rig.dispose();
     scene.remove(showcaseGroup);
     };
-  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodiesWalking]);
+  }, [activeModelUrl, category, mannequin, fashionSlot, skyboxMode, meta.accent, meta.bgTop, meta.floorColor, meta.lightTint, baseBodiesWalking, baseBodyGender]);
 
   const effectiveInRealmName = (creatorAccount?.inrealmUsername || effectiveAvatarName).trim();
 
@@ -1479,6 +1471,21 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               placeholder="SL Marketplace 商品链接（可选）"
               style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.14)", background: "#0f172a", color: "#f8fafc", fontSize: 12 }}
             />
+
+            {category === "fashion" && !activeModelUrl && (
+              <section style={{ display: "grid", gap: 8, padding: 10, borderRadius: 8, background: "rgba(56,189,248,0.08)", border: "1px solid rgba(56,189,248,0.22)" }}>
+                <strong style={{ fontSize: 11 }}>选择 Base Body 素体</strong>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {([{ id: "female", label: "女性 · 165 cm" }, { id: "male", label: "男性 · 178 cm" }] as const).map((option) => (
+                    <button key={option.id} type="button" onClick={() => setBaseBodyGender(option.id)} style={{ flex: 1, padding: "7px 10px", borderRadius: 7, border: baseBodyGender === option.id ? `1px solid ${meta.accent}` : "1px solid rgba(255,255,255,0.16)", background: baseBodyGender === option.id ? meta.accent : "#0f172a", color: "#fff", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>{option.label}</button>
+                  ))}
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, cursor: "pointer" }}>
+                  <input type="checkbox" checked={baseBodiesWalking} onChange={(e) => setBaseBodiesWalking(e.target.checked)} />
+                  行走动画（Walk）
+                </label>
+              </section>
+            )}
 
             {category === "fashion" && !activeModelUrl && (
               <section style={{ display: "grid", gap: 8, padding: 10, borderRadius: 8, background: "rgba(56,189,248,0.08)", border: "1px solid rgba(56,189,248,0.22)" }}>
