@@ -57,6 +57,7 @@ export interface ShowroomItem {
   modelUrl?: string;
   localBlobKey?: string;
   localFileName?: string;
+  thumbUrl?: string;
   marketplaceUrl?: string;
   mannequin?: "female" | "male" | "none";
   fashionSlot?: FashionSlot;
@@ -591,7 +592,8 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
   const initialParams = useMemo(() => new URLSearchParams(window.location.search), []);
   const urlCat = initialParams.get("cat");
   const isBaseBodyPreview = initialParams.get("preview") === "base-body";
-  const isEmbedPreview = initialParams.has("model") || isBaseBodyPreview;
+  const publicCreatorUsername = (initialParams.get("creator") || "").trim();
+  const isEmbedPreview = initialParams.has("model") || isBaseBodyPreview || Boolean(publicCreatorUsername);
 
   const [category, setCategory] = useState<ShowroomCategory>(
     urlCat === "fashion" || urlCat === "nature" || urlCat === "home" ? urlCat : "fashion",
@@ -738,6 +740,25 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     return () => { cancelled = true; };
   }, [creatorMode, creatorAccount?.avatarName, sceneCloudLoaded, sceneObjects.length]);
 
+  useEffect(() => {
+    if (!publicCreatorUsername) return;
+    let cancelled = false;
+    const apiBase = ((import.meta.env?.VITE_API_BASE_URL as string | undefined)?.trim() || "").replace(/\/+$/, "");
+    const endpoint = apiBase + "/api/showroom/public/" + encodeURIComponent(publicCreatorUsername) + "/items";
+    void fetch(endpoint)
+      .then(async (response) => { if (!response.ok) throw new Error("HTTP " + response.status); return response.json() as Promise<{ items?: Array<Record<string, unknown>> }>; })
+      .then((data) => {
+        if (cancelled) return;
+        const catalog = Array.isArray(data.items) ? data.items.flatMap((raw) => {
+          const category = raw.category === "nature" || raw.category === "home" ? raw.category : raw.category === "fashion" ? "fashion" : null;
+          if (!category || typeof raw.id !== "string" || typeof raw.title !== "string" || typeof raw.modelUrl !== "string") return [];
+          return [{ id: raw.id, title: raw.title, category, avatarName: String(raw.avatarName || ""), inrealmUsername: String(raw.inrealmUsername || ""), modelUrl: raw.modelUrl, thumbUrl: typeof raw.thumbUrl === "string" ? raw.thumbUrl : undefined, marketplaceUrl: typeof raw.marketplaceUrl === "string" ? raw.marketplaceUrl : undefined, mannequin: raw.mannequin === "male" || raw.mannequin === "none" ? raw.mannequin : "female", fashionSlot: raw.fashionSlot === "hair" || raw.fashionSlot === "avatar" ? raw.fashionSlot : "outfit", skyboxMode: Boolean(raw.skyboxMode), createdAt: typeof raw.createdAt === "string" ? Date.parse(raw.createdAt) : Date.now() } as ShowroomItem];
+        }) : [];
+        setItems(catalog);
+      })
+      .catch(() => { if (!cancelled) setStatusMsg("创作者商品册暂时无法加载。"); });
+    return () => { cancelled = true; };
+  }, [publicCreatorUsername]);
   useEffect(() => {
     saveSceneObjects(sceneObjects);
     if (selectedSceneObjectId && !sceneObjects.some((object) => object.id === selectedSceneObjectId)) setSelectedSceneObjectId("");
@@ -1362,6 +1383,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
     const itemId = `sr_${Date.now().toString(36)}`;
     let localBlobKey: string | undefined;
     let resolvedModelUrl = remoteUrl || "";
+    let resolvedThumbUrl = "";
     let uploadErrorMsg = "";
 
     setIsPublishing(true);
@@ -1379,6 +1401,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             onProgress: (stage, pct) => setStatusMsg(`${stage} (${pct}%)`),
           });
           resolvedModelUrl = uploaded.modelUrl;
+          resolvedThumbUrl = uploaded.thumbUrl;
         } catch (err) {
           uploadErrorMsg = err instanceof Error ? err.message : String(err);
         }
@@ -1403,6 +1426,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         avatarName: avatar,
         inrealmUsername: effectiveInRealmName || avatar,
         modelUrl: resolvedModelUrl || undefined,
+        thumbUrl: resolvedThumbUrl || undefined,
         localBlobKey,
         localFileName: localFile?.name,
         marketplaceUrl: isSafeHttpUrl(marketplaceUrlInput.trim()) ? marketplaceUrlInput.trim() : undefined,
@@ -1438,6 +1462,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
             category: item.category,
             avatarName: item.avatarName,
             modelUrl: resolvedModelUrl,
+            thumbUrl: item.thumbUrl || "",
             marketplaceUrl: item.marketplaceUrl || "",
             mannequin: item.mannequin || "none",
             fashionSlot: item.fashionSlot || "",
@@ -1592,6 +1617,24 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
         fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
       }}
     >
+      {items.length > 0 && !isBaseBodyPreview && (
+        <aside style={{ width: 248, maxWidth: "38vw", flexShrink: 0, overflowY: "auto", background: "#f8fafc", color: "#0f172a", borderRight: "1px solid #cbd5e1", padding: 12, display: "grid", alignContent: "start", gap: 12 }}>
+          <div style={{ display: "grid", gap: 3 }}>
+            <strong style={{ fontSize: 15, letterSpacing: "-0.02em" }}>商品册</strong>
+            <span style={{ fontSize: 10, color: "#64748b" }}>{items.length} 件商品 · 选择商品在 3D 展台预览</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            {items.map((item) => (
+              <button key={item.id} type="button" onClick={() => void handlePreviewItem(item)} style={{ minWidth: 0, padding: 0, overflow: "hidden", textAlign: "left", border: "1px solid #e2e8f0", borderRadius: 9, background: "#fff", color: "#0f172a", cursor: "pointer", boxShadow: "0 1px 2px rgba(15,23,42,0.06)" }}>
+                {item.thumbUrl ? <img src={item.thumbUrl} alt={item.title} loading="lazy" style={{ width: "100%", aspectRatio: "1 / 1", objectFit: "cover", display: "block", background: "#e2e8f0" }} /> : <div style={{ width: "100%", aspectRatio: "1 / 1", display: "grid", placeItems: "center", background: item.category === "fashion" ? "linear-gradient(135deg,#fce7f3,#fbcfe8)" : item.category === "nature" ? "linear-gradient(135deg,#d1fae5,#a7f3d0)" : "linear-gradient(135deg,#dbeafe,#bfdbfe)", color: "#475569", fontSize: 11 }}>{CATEGORY_META[item.category].label}</div>}
+                <span style={{ display: "block", padding: "6px 7px 2px", fontSize: 10, fontWeight: 700, lineHeight: 1.3, overflowWrap: "anywhere" }}>{item.title}</span>
+                <span style={{ display: "block", padding: "0 7px 7px", fontSize: 9, color: "#64748b" }}>{CATEGORY_META[item.category].label}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+
       {/* Pure 3D Showroom Viewport */}
       <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
         <div ref={canvasHostRef} style={{ position: "absolute", inset: 0 }} />
@@ -1783,6 +1826,12 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
                   style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.16)", color: "#cbd5e1", fontSize: 11, textAlign: "center", textDecoration: "none" }}
                 >
                   公开 Showroom
+                </a>
+                <a
+                  href={"/showroom?creator=" + encodeURIComponent(creatorAccount.inrealmUsername || creatorAccount.avatarName)}
+                  style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.16)", color: "#cbd5e1", fontSize: 11, textAlign: "center", textDecoration: "none" }}
+                >
+                  公开商品册
                 </a>
                 <button
                   type="button"
