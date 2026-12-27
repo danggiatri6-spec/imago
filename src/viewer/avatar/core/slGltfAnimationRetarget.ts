@@ -1,0 +1,93 @@
+import * as THREE from "three";
+import type { AvatarGesturePreset } from "../../../types";
+import type { CanonicalBoneId } from "./avatarDriver";
+import { SL_BENTO_BONE_ALIASES } from "./avatarDriver";
+import { getCachedSlBvhClip, preloadSlBvhClip, sampleSlBvhQuaternions } from "./slBvhLoader";
+
+export interface SlBvhRigBinding {
+  root: THREE.Object3D;
+  bones: Partial<Record<CanonicalBoneId, THREE.Bone>>;
+  restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>>;
+  mappedBoneCount: number;
+}
+
+const EXTRA_ALIASES: Partial<Record<CanonicalBoneId, string[]>> = {
+  pelvis: ["hip", "hips", "root", "pelvis", "mPelvis"],
+  spine: ["abdomen", "spine", "mTorso", "spine_01"],
+  chest: ["chest", "upperchest", "mChest", "spine_03"],
+  neck: ["neck", "mNeck", "neck_01"],
+  head: ["head", "mHead"],
+  leftShoulder: ["lcollar", "mCollarLeft", "leftshoulder", "clavicle_l"],
+  leftUpperArm: ["lshldr", "mShoulderLeft", "leftupperarm", "upperarm_l"],
+  leftLowerArm: ["lforearm", "mElbowLeft", "leftlowerarm", "lowerarm_l"],
+  leftHand: ["lhand", "mWristLeft", "lefthand", "hand_l"],
+  rightShoulder: ["rcollar", "mCollarRight", "rightshoulder", "clavicle_r"],
+  rightUpperArm: ["rshldr", "mShoulderRight", "rightupperarm", "upperarm_r"],
+  rightLowerArm: ["rforearm", "mElbowRight", "rightlowerarm", "lowerarm_r"],
+  rightHand: ["rhand", "mWristRight", "righthand", "hand_r"],
+  leftUpperLeg: ["lthigh", "mHipLeft", "leftupperleg", "thigh_l"],
+  leftLowerLeg: ["lshin", "mKneeLeft", "leftlowerleg", "shin_l", "calf_l"],
+  leftFoot: ["lfoot", "mAnkleLeft", "leftfoot", "foot_l"],
+  rightUpperLeg: ["rthigh", "mHipRight", "rightupperleg", "thigh_r"],
+  rightLowerLeg: ["rshin", "mKneeRight", "rightlowerleg", "shin_r", "calf_r"],
+  rightFoot: ["rfoot", "mAnkleRight", "rightfoot", "foot_r"],
+};
+
+function normalizeBoneName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Bind an existing skinned GLB skeleton to the shared SL BVH canonical joint map. */
+export function createSlBvhRigBinding(root: THREE.Object3D): SlBvhRigBinding {
+  const byName = new Map<string, THREE.Bone>();
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Bone) {
+      byName.set(normalizeBoneName(obj.name), obj);
+    }
+  });
+
+  const bones: Partial<Record<CanonicalBoneId, THREE.Bone>> = {};
+  const restQuats: Partial<Record<CanonicalBoneId, THREE.Quaternion>> = {};
+  for (const id of Object.keys(SL_BENTO_BONE_ALIASES) as CanonicalBoneId[]) {
+    const candidates = [
+      ...SL_BENTO_BONE_ALIASES[id],
+      ...(EXTRA_ALIASES[id] ?? []),
+    ];
+    const bone = candidates.map((name) => byName.get(normalizeBoneName(name))).find(Boolean);
+    if (!bone) continue;
+    bones[id] = bone;
+    restQuats[id] = bone.quaternion.clone();
+  }
+  return { root, bones, restQuats, mappedBoneCount: Object.keys(bones).length };
+}
+
+/** Fetch/cache one bundled SL internal BVH clip (stand, walk, run, fly, jump, sit, etc.). */
+export function preloadSlBvhAnimation(gesture: AvatarGesturePreset): Promise<unknown> {
+  return preloadSlBvhClip(gesture);
+}
+
+/** Apply native-format SL BVH local rotations onto the matched GLB bones, relative to their bind pose. */
+export function applySlBvhAnimation(
+  binding: SlBvhRigBinding,
+  gesture: AvatarGesturePreset,
+  elapsedSec: number,
+  smoothAlpha = 1,
+): boolean {
+  const clip = getCachedSlBvhClip(gesture);
+  if (!clip) {
+    void preloadSlBvhClip(gesture);
+    return false;
+  }
+  const sampled = sampleSlBvhQuaternions(clip, elapsedSec, "sl-zup", true);
+  const alpha = THREE.MathUtils.clamp(smoothAlpha, 0.01, 1);
+  let applied = 0;
+  for (const [id, targetDelta] of Object.entries(sampled) as Array<[CanonicalBoneId, THREE.Quaternion]>) {
+    const bone = binding.bones[id];
+    const rest = binding.restQuats[id];
+    if (!bone || !rest) continue;
+    const target = rest.clone().multiply(targetDelta);
+    bone.quaternion.slerp(target, alpha);
+    applied++;
+  }
+  return applied > 0;
+}
