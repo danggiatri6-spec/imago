@@ -1159,29 +1159,15 @@ export function ViewerRuntime({
   const [placedObjects, setPlacedObjects] = useState<PlacedWorldObject[]>(() => {
     const perWorld = initialPrefs?.placedObjectsByWorld?.[worldId];
     if (Array.isArray(perWorld)) {
-      return sanitizeRestoredPlacedObjects(perWorld);
+      return sanitizeRestoredPlacedObjects(perWorld).filter((o) => o.instanceId !== "obj-welcome-cafe");
     }
-    if (worldId.startsWith("sim-")) {
+    if (worldId.startsWith("sim-") || worldId.startsWith("inrealm:")) {
       return [];
     }
     if (initialPrefs?.placedObjects && Array.isArray(initialPrefs.placedObjects)) {
-      return sanitizeRestoredPlacedObjects(initialPrefs.placedObjects);
+      return sanitizeRestoredPlacedObjects(initialPrefs.placedObjects).filter((o) => o.instanceId !== "obj-welcome-cafe");
     }
-    return [
-    {
-      instanceId: "obj-welcome-cafe",
-      favoriteId: "fav-obj-cafe",
-      name: "露天海景咖啡桌",
-      objectKind: "cafe-table",
-      accentHex: "#fbbf24",
-      x: -3.2,
-      y: 0.35,
-      z: 6.2,
-      rotationY: 0,
-      scale: 1,
-      elevationOffset: 0,
-    },
-  ];
+    return [];
   });
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -1513,10 +1499,12 @@ export function ViewerRuntime({
         setEnvSettings((prev) => ({ ...prev, ...saved.envSettingsByWorld![worldId] }));
       }
     }
-    const worldSavedPlaced = saved.placedObjectsByWorld?.[worldId] ?? (worldId.startsWith("sim-") ? [] : saved.placedObjects);
+    const worldSavedPlaced = saved.placedObjectsByWorld?.[worldId] ?? ((worldId.startsWith("sim-") || worldId.startsWith("inrealm:")) ? [] : saved.placedObjects);
     if (Array.isArray(saved.importedGlbAssets) || Array.isArray(worldSavedPlaced)) {
       const nextAssets = saved.importedGlbAssets ?? [];
-      const nextPlaced = Array.isArray(worldSavedPlaced) ? sanitizeRestoredPlacedObjects(worldSavedPlaced) : placedObjects;
+      const nextPlaced = Array.isArray(worldSavedPlaced)
+        ? sanitizeRestoredPlacedObjects(worldSavedPlaced).filter((o) => o.instanceId !== "obj-welcome-cafe")
+        : placedObjects;
       setImportedGlbAssets(nextAssets);
       if (Array.isArray(worldSavedPlaced)) {
         setPlacedObjects(nextPlaced);
@@ -1595,7 +1583,7 @@ export function ViewerRuntime({
     };
     const existingPrefs = loadUserPreferences(activeUserPrefKey);
     saveUserPreferences(activeUserPrefKey, {
-      envSettings: worldId.startsWith("sim-") ? (existingPrefs?.envSettings ?? envSettings) : envSettings,
+      envSettings: (worldId.startsWith("sim-") || worldId.startsWith("inrealm:")) ? (existingPrefs?.envSettings ?? envSettings) : envSettings,
       envSettingsByWorld: envSettingsByWorldRef.current,
       avatarStyle,
       outfitTheme,
@@ -1615,7 +1603,7 @@ export function ViewerRuntime({
       multiplayerEnabled,
       spaceTier,
       importedGlbAssets,
-      placedObjects: worldId.startsWith("sim-") ? existingPrefs?.placedObjects : strippedPlaced,
+      placedObjects: (worldId.startsWith("sim-") || worldId.startsWith("inrealm:")) ? existingPrefs?.placedObjects : strippedPlaced,
       placedObjectsByWorld: placedObjectsByWorldRef.current,
       lastAvatarPosByWorld: lastAvatarPosByWorldRef.current,
     });

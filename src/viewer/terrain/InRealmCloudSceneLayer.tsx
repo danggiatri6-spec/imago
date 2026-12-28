@@ -95,9 +95,11 @@ export function InRealmCloudSceneLayer({ sceneId }: { sceneId: string }) {
             const proto = await loadGlb(url);
             if (cancelled || !groupRef.current) return;
             const inst = proto.clone(true);
+            inst.userData.walkable = true;
             inst.traverse((obj) => {
               const mesh = obj as THREE.Mesh;
               if (!mesh.isMesh) return;
+              mesh.userData.walkable = true;
               mesh.castShadow = true;
               mesh.receiveShadow = true;
               const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
