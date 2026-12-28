@@ -230,6 +230,7 @@ import {
 import { TerrainSurface } from "./terrain/TerrainSurface";
 import { ForestGladeLayer } from "./terrain/ForestGladeLayer";
 import { AlpineValleyLayer } from "./terrain/AlpineValleyLayer";
+import { sampleAlpineValleyLocalHeight } from "./terrain/alpineValleyWorld";
 import { FOREST_GLADE_CLEAR_HALF } from "./terrain/treegen";
 import {
   DEFAULT_ELEVATION_RANGES,
@@ -1835,7 +1836,6 @@ export function ViewerRuntime({
   }, [atmosphere.horizon, atmosphere.fogColor]);
   const activeWaterLevelY = envSettings.waterMode === "off" ? -10 : envSettings.waterLevelY;
   const isForestGlade = terrainPreset === "forest-glade";
-  const isAlpineValley = terrainPreset === "alpine-valley";
 
   const sunPosition = useMemo<[number, number, number]>(
     () => [
@@ -1897,6 +1897,9 @@ export function ViewerRuntime({
   const isUltraWaterScene = scenePreset === "ultrawater" || worldId === "sim-ultrawater";
   const isUltraWaterSceneRef = useRef(isUltraWaterScene);
   isUltraWaterSceneRef.current = isUltraWaterScene;
+  const isAlpineValley = terrainPreset === "alpine-valley" || worldId === "demo-alpine-valley";
+  const isAlpineValleyRef = useRef(isAlpineValley);
+  isAlpineValleyRef.current = isAlpineValley;
   const skyboxVariant: InRealmSkyboxVariant | null =
     scenePreset === "skybox-golden" || worldId === "sim-skybox-golden"
       ? "skybox-golden"
@@ -1907,7 +1910,7 @@ export function ViewerRuntime({
           : null;
   const skyboxVariantRef = useRef(skyboxVariant);
   skyboxVariantRef.current = skyboxVariant;
-  const isStandaloneWorld = isPonlaiScene || isUltraWaterScene || Boolean(skyboxVariant);
+  const isStandaloneWorld = isPonlaiScene || isUltraWaterScene || isAlpineValley || Boolean(skyboxVariant);
 
   const activeTerrainSizeRef = useRef(TERRAIN_SIZE);
   activeTerrainSizeRef.current = activeTerrainSize;
@@ -1918,6 +1921,9 @@ export function ViewerRuntime({
     }
     if (isUltraWaterSceneRef.current) {
       return sampleUltraWaterIslandHeight(x, z);
+    }
+    if (isAlpineValleyRef.current) {
+      return sampleAlpineValleyLocalHeight(x, z);
     }
     if (skyboxVariantRef.current) {
       return sampleSkyboxDeckHeight(x, z);
@@ -4497,8 +4503,9 @@ export function ViewerRuntime({
             }}
           >
             <color attach="background" args={[chromaBgHex ?? (spaceTier === "chatroom" ? "#000000" : atmosphere.fogColor)]} />
-            <color attach="background" args={[chromaBgHex ?? (skyboxVariant === "skybox-aurora" ? "#101b2e" : skyboxVariant ? "#b9c8d8" : isUltraWaterScene ? "#8ec5e8" : atmosphere.horizon)]} />
-            {quality.fog && !chromaBgHex && spaceTier !== "chatroom" && !isUltraWaterScene && !skyboxVariant && <fog attach="fog" args={[atmosphere.fogColor, envSettings.weather === "fog" ? 5 : 26, envSettings.weather === "fog" ? (spaceTier === "sandbox" ? 110 : spaceTier === "anna" ? 72 : 36) : (spaceTier === "sandbox" ? 680 : spaceTier === "anna" ? 420 : 135)]} />}
+            <color attach="background" args={[chromaBgHex ?? (isAlpineValley ? "#9ec5e6" : skyboxVariant === "skybox-aurora" ? "#101b2e" : skyboxVariant ? "#b9c8d8" : isUltraWaterScene ? "#8ec5e8" : atmosphere.horizon)]} />
+            {quality.fog && !chromaBgHex && spaceTier !== "chatroom" && !isUltraWaterScene && !isAlpineValley && !skyboxVariant && <fog attach="fog" args={[atmosphere.fogColor, envSettings.weather === "fog" ? 5 : 26, envSettings.weather === "fog" ? (spaceTier === "sandbox" ? 110 : spaceTier === "anna" ? 72 : 36) : (spaceTier === "sandbox" ? 680 : spaceTier === "anna" ? 420 : 135)]} />}
+            {isAlpineValley && !chromaBgHex && <fogExp2 attach="fog" args={["#9ec5e6", 0.0013]} />}
 
             {!chromaBgHex && spaceTier !== "chatroom" && !isStandaloneWorld && (
               <SkyAtmosphere
@@ -4592,7 +4599,6 @@ export function ViewerRuntime({
             <group visible={!chromaBgHex && spaceTier !== "chatroom"}>
             {!isStandaloneWorld && (
             <>
-            {!isAlpineValley && (
             <TerrainSurface
               heightsRef={heightsRef}
               baseHeightsRef={baseHeightsRef}
@@ -4645,9 +4651,6 @@ export function ViewerRuntime({
                 setInteractionNotice("⛰️ 已进入土地编辑菜单");
               }}
             />
-            )}
-
-            {isAlpineValley && <AlpineValleyLayer />}
 
             {isForestGlade && (
               <ForestGladeLayer
@@ -4866,6 +4869,8 @@ export function ViewerRuntime({
                 reducedMotion={reducedMotion}
               />
             )}
+            {isAlpineValley && <AlpineValleyLayer />}
+
             {/* Authentic Ultra-Water FFT Ocean & Island inside the existing ViewerRuntime OS */}
             {isUltraWaterScene && (
               <UltraWaterSceneLayer
