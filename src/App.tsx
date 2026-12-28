@@ -1565,13 +1565,16 @@ export default function App() {
               initialSpaceTier={
                 activeCustomSim
                   ? activeCustomSim.spaceTier
-                  : selectedSpace.id === "demo-anna-island"
+                  : selectedSpace.id === "demo-anna-island" || selectedSpace.id === "demo-alpine-valley"
                     ? "anna"
                     : selectedSpace.id === "demo-sandbox-1024"
                       ? "sandbox"
                       : undefined
               }
-              initialTerrainPreset={activeCustomSim?.terrainPreset}
+              initialTerrainPreset={
+                activeCustomSim?.terrainPreset ??
+                (selectedSpace.id === "demo-alpine-valley" ? "alpine-valley" : undefined)
+              }
               scenePreset={activeCustomSim?.scenePreset}
               initialCreatorMode={
                 Boolean(sessionUser) &&

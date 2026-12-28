@@ -127,10 +127,22 @@ export function generateTerrainHeightfield(
         const falloff = 1 - smoothstep(0.68, 1.0, dist);
         h = (-2.6 + ridge + nMain * 3.4 - cove * 4.5) * falloff - 1.4 * (1 - falloff);
       } else if (preset === "alpine-valley") {
-        // Dramatic peaks on sides with a walkable valley and river bed in center
-        const valley = smoothstep(0.08, 0.52, Math.abs(wx + Math.sin(wz * 0.08) * 6) / half);
-        const edgeFade = 1 - smoothstep(0.75, 1.0, dist);
-        h = (-1.4 + valley * 9.5 * nMain + nDetail * 1.4) * edgeFade - 1.6 * (1 - edgeFade);
+        // Snow Mountain River Valley (雪山河谷): flat walkable meadow + winding river + dramatic surrounding alpine peaks
+        const riverCenterX = Math.sin(wz * 0.015 + 0.15) * 32 + Math.cos(wz * 0.007 + 1.1) * 14 + 28;
+        const distToRiver = Math.abs(wx - riverCenterX);
+        const riverWidth = 18 + 4 * Math.sin(wz * 0.02 + 1.1);
+        const channelT = 1 - smoothstep(riverWidth * 0.25, riverWidth + 5, distToRiver);
+        const bankClear = smoothstep(riverWidth + 3, riverWidth + 28, distToRiver);
+        const dxFlat = Math.max(0, Math.abs(wx + 24) - 34);
+        const dzFlat = Math.max(0, Math.abs(wz - 10) - 34);
+        const dFlat = Math.hypot(dxFlat, dzFlat);
+        const slopeBlend = smoothstep(4, 38, dFlat) * bankClear;
+        const peakBlend = smoothstep(26, 130, dFlat) * bankClear;
+        const mountainH = (slopeBlend * (nMain * 14.0) + peakBlend * (Math.pow(nMain, 1.15) * 42.0)) + nDetail * 1.4 * slopeBlend;
+        const meadowH = 2.4 + (nDetail - 0.5) * 0.35;
+        const riverBedH = -3.8 * channelT;
+        const edgeFade = 1 - smoothstep(0.82, 1.0, dist);
+        h = ((meadowH + mountainH) * (1 - channelT) + riverBedH) * edgeFade - 1.5 * (1 - edgeFade);
       } else if (preset === "forest-glade") {
         // Open, sunny 68x68m central clearing (|x| <= 34, |z| <= 34) framed by gentle wooded foothills
         const clearDist = Math.max(Math.abs(wx), Math.abs(wz));

@@ -145,6 +145,41 @@ export const DEFAULT_DEMO_SCENE: WorldSceneManifest = {
 
 export const DEMO_WORLDS: WorldDetail[] = [
   {
+    id: "demo-alpine-valley",
+    creatorId: "demo-inrealm-alpine",
+    title: "雪山河谷 · Alpine River Valley",
+    thumbnailUrl: makeWorldThumb("#1e60a8", "#bae6fd", "#2f6f44", "#38bdf8", "anna-island"),
+    category: "Nature",
+    status: "published",
+    visibility: "public",
+    description: "雪山主峰、蜿蜒河谷与 80×80m 河畔草甸，支持 Avatar 直接进入漫游与建造。",
+    tags: ["alpine", "river", "snow", "nature", "雪山河谷"],
+    updatedAt: "2026-12-28T00:00:00.000Z",
+    isDemo: true,
+    creator: {
+      id: "demo-inrealm-alpine",
+      handle: "inrealmnature",
+      displayName: "InRealm Nature",
+      bio: "Procedural alpine mountains, river valley, and TreeGen forests.",
+    },
+    performanceBudget: DEFAULT_PERFORMANCE_BUDGET,
+    sceneManifest: {
+      ...DEFAULT_DEMO_SCENE,
+      skyColor: "#9ec5e6",
+      fogColor: "#b8def7",
+      spawnPoint: { x: -24, y: 3.2, z: 12 },
+      cameraTarget: { x: 0, y: 4.0, z: 0 },
+      bounds: { minX: -254, maxX: 254, minZ: -254, maxZ: 254, floorY: 2.2 },
+      water: {
+        ...DEFAULT_DEMO_SCENE.water!,
+        enabled: true,
+        mode: "ocean",
+        levelY: 0.0,
+        size: 960,
+      },
+    },
+  },
+  {
     id: "demo-sandbox-1024",
     creatorId: "demo-sandbox-creator",
     title: "Sandbox · 1024×1024㎡ 自由沙盒",

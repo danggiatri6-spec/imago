@@ -1833,7 +1833,7 @@ export function ViewerRuntime({
     SHARED_WET_UNIFORMS.uFogColor.value.set(atmosphere.fogColor);
   }, [atmosphere.horizon, atmosphere.fogColor]);
   const activeWaterLevelY = envSettings.waterMode === "off" ? -10 : envSettings.waterLevelY;
-  const isForestGlade = terrainPreset === "forest-glade";
+  const isForestGlade = terrainPreset === "forest-glade" || terrainPreset === "alpine-valley";
 
   const sunPosition = useMemo<[number, number, number]>(
     () => [
