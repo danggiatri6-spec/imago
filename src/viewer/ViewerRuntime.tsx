@@ -229,6 +229,7 @@ import {
 } from "./terrain/terrainEngine";
 import { TerrainSurface } from "./terrain/TerrainSurface";
 import { ForestGladeLayer } from "./terrain/ForestGladeLayer";
+import { AlpineValleyLayer } from "./terrain/AlpineValleyLayer";
 import { FOREST_GLADE_CLEAR_HALF } from "./terrain/treegen";
 import {
   DEFAULT_ELEVATION_RANGES,
@@ -1833,7 +1834,8 @@ export function ViewerRuntime({
     SHARED_WET_UNIFORMS.uFogColor.value.set(atmosphere.fogColor);
   }, [atmosphere.horizon, atmosphere.fogColor]);
   const activeWaterLevelY = envSettings.waterMode === "off" ? -10 : envSettings.waterLevelY;
-  const isForestGlade = terrainPreset === "forest-glade" || terrainPreset === "alpine-valley";
+  const isForestGlade = terrainPreset === "forest-glade";
+  const isAlpineValley = terrainPreset === "alpine-valley";
 
   const sunPosition = useMemo<[number, number, number]>(
     () => [
@@ -4590,6 +4592,7 @@ export function ViewerRuntime({
             <group visible={!chromaBgHex && spaceTier !== "chatroom"}>
             {!isStandaloneWorld && (
             <>
+            {!isAlpineValley && (
             <TerrainSurface
               heightsRef={heightsRef}
               baseHeightsRef={baseHeightsRef}
@@ -4642,6 +4645,9 @@ export function ViewerRuntime({
                 setInteractionNotice("⛰️ 已进入土地编辑菜单");
               }}
             />
+            )}
+
+            {isAlpineValley && <AlpineValleyLayer />}
 
             {isForestGlade && (
               <ForestGladeLayer
