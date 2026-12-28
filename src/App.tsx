@@ -684,7 +684,10 @@ export default function App() {
       const customSummaries = visibleCustomSims
         .filter((sim) => (!myScenesOnly || sim.createdByUserId === sessionUser?.id))
         .map(customSimToWorldSummary);
-      return myScenesOnly ? customSummaries : [...customSummaries, ...spaces];
+      if (myScenesOnly) return customSummaries;
+      const alpineDemo = DEMO_WORLDS.find((w) => w.id === "demo-alpine-valley");
+      const hasAlpine = spaces.some((w) => w.id === "demo-alpine-valley") || customSummaries.some((w) => w.id === "demo-alpine-valley");
+      return alpineDemo && !hasAlpine ? [...customSummaries, alpineDemo, ...spaces] : [...customSummaries, ...spaces];
     },
     [visibleCustomSims, spaces, myScenesOnly, sessionUser],
   );
