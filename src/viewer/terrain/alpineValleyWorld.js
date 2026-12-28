@@ -3638,6 +3638,60 @@ function initBirds() {
   initBirds();
   worldGroup.add(birdsGroup);
 
+  // Exact atmospheric sky dome from alpine-valley.html
+  const skyGeo = new THREE.SphereGeometry(980, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTopColor: { value: new THREE.Color(0x1f5ca8) },
+      uHorizonColor: { value: new THREE.Color(0xb8def7) },
+      uSunColor: { value: new THREE.Color(0xfff6e5) },
+      uSunDir: { value: new THREE.Vector3(0.5, 0.6, 0.4).normalize() },
+      uNightFactor: { value: 0.0 }
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTopColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
+      uniform float uNightFactor;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 dir = normalize(vWorldPos);
+        float h = clamp(dir.y, 0.0, 1.0);
+        vec3 sky = mix(uHorizonColor, uTopColor, pow(h, 0.55));
+        float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+        float halo = pow(sunAmt, 14.0) * 0.48 * (1.0 - uNightFactor * 0.7);
+        float disc = smoothstep(0.9982, 0.9994, sunAmt) * (1.0 - uNightFactor * 0.5);
+        sky += uSunColor * (halo + disc * 1.6);
+        if (dir.y < 0.0) {
+          sky = mix(uHorizonColor, uHorizonColor * 0.55, clamp(-dir.y * 4.0, 0.0, 1.0));
+        }
+        gl_FragColor = vec4(sky, 1.0);
+      }
+    `
+  });
+  const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+  skyMesh.position.set(plotCenterX, PLOT_ELEVATION, plotCenterZ);
+  worldGroup.add(skyMesh);
+
+  // Exact morning alpine sun & hemisphere lights
+  const alpineSun = new THREE.DirectionalLight(0xfff5e4, 1.38);
+  alpineSun.position.set(plotCenterX + 160, PLOT_ELEVATION + 180, plotCenterZ + 110);
+  worldGroup.add(alpineSun);
+  const alpineHemi = new THREE.HemisphereLight(0x8ecae6, 0x38422c, 0.65);
+  worldGroup.add(alpineHemi);
+
   worldGroup.position.set(-plotCenterX, -PLOT_ELEVATION, -plotCenterZ);
 
   function update(dt, elapsedSec) {
