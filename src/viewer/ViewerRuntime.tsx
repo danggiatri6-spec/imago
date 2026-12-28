@@ -230,6 +230,7 @@ import {
 import { TerrainSurface } from "./terrain/TerrainSurface";
 import { ForestGladeLayer } from "./terrain/ForestGladeLayer";
 import { AlpineValleyLayer } from "./terrain/AlpineValleyLayer";
+import { InRealmCloudSceneLayer } from "./terrain/InRealmCloudSceneLayer";
 import { sampleAlpineValleyLocalHeight } from "./terrain/alpineValleyWorld";
 import { FOREST_GLADE_CLEAR_HALF } from "./terrain/treegen";
 import {
@@ -1900,6 +1901,9 @@ export function ViewerRuntime({
   const isAlpineValley = terrainPreset === "alpine-valley" || worldId === "demo-alpine-valley";
   const isAlpineValleyRef = useRef(isAlpineValley);
   isAlpineValleyRef.current = isAlpineValley;
+  const isInRealmCloudScene = worldId.startsWith("inrealm:");
+  const isInRealmCloudSceneRef = useRef(isInRealmCloudScene);
+  isInRealmCloudSceneRef.current = isInRealmCloudScene;
   const skyboxVariant: InRealmSkyboxVariant | null =
     scenePreset === "skybox-golden" || worldId === "sim-skybox-golden"
       ? "skybox-golden"
@@ -1910,7 +1914,7 @@ export function ViewerRuntime({
           : null;
   const skyboxVariantRef = useRef(skyboxVariant);
   skyboxVariantRef.current = skyboxVariant;
-  const isStandaloneWorld = isPonlaiScene || isUltraWaterScene || isAlpineValley || Boolean(skyboxVariant);
+  const isStandaloneWorld = isPonlaiScene || isUltraWaterScene || isAlpineValley || isInRealmCloudScene || Boolean(skyboxVariant);
 
   const activeTerrainSizeRef = useRef(TERRAIN_SIZE);
   activeTerrainSizeRef.current = activeTerrainSize;
@@ -4870,6 +4874,7 @@ export function ViewerRuntime({
               />
             )}
             {isAlpineValley && <AlpineValleyLayer />}
+            {isInRealmCloudScene && <InRealmCloudSceneLayer sceneId={worldId.slice("inrealm:".length)} />}
 
             {/* Authentic Ultra-Water FFT Ocean & Island inside the existing ViewerRuntime OS */}
             {isUltraWaterScene && (

@@ -245,6 +245,40 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [spaces, setSpaces] = useState<WorldSummary[]>(apiEnabled ? readCachedWorlds() : DEMO_WORLDS);
+  const [inrealmCloudSpaces, setInrealmCloudSpaces] = useState<WorldSummary[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("https://inrealm2-api.onrender.com/api/v1/inrealm/public/scenes")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { scenes?: Array<{ scene_id: string; title: string; description?: string; creator_name?: string; model_count?: number; updated_at?: string }> } | null) => {
+        if (!active || !data || !Array.isArray(data.scenes)) return;
+        const mapped: WorldSummary[] = data.scenes.map((s) => ({
+          id: `inrealm:${s.scene_id}`,
+          slug: s.scene_id,
+          creatorId: "inrealm-cloud",
+          title: s.title,
+          summary: s.description || `InRealm 云端公开场景 · ${s.model_count ?? 0} 个 GLB`,
+          description: s.description || "",
+          category: "Nature",
+          tags: ["InRealm", "Live Sync"],
+          visibility: "public",
+          status: "published",
+          creator: {
+            id: "inrealm-cloud",
+            handle: (s.creator_name || "inrealm").toLowerCase().replace(/\s+/g, "."),
+            displayName: s.creator_name || "InRealm",
+          },
+          updatedAt: s.updated_at || new Date().toISOString(),
+          isDemo: true,
+        }));
+        setInrealmCloudSpaces(mapped);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [customSims, setCustomSims] = useState<CustomSimRecord[]>(() => {
     purgeExpiredTrialScenes();
     return loadCustomSims();
@@ -687,9 +721,12 @@ export default function App() {
       if (myScenesOnly) return customSummaries;
       const alpineDemo = DEMO_WORLDS.find((w) => w.id === "demo-alpine-valley");
       const hasAlpine = spaces.some((w) => w.id === "demo-alpine-valley") || customSummaries.some((w) => w.id === "demo-alpine-valley");
-      return alpineDemo && !hasAlpine ? [...customSummaries, alpineDemo, ...spaces] : [...customSummaries, ...spaces];
+      const baseList = alpineDemo && !hasAlpine ? [...customSummaries, alpineDemo, ...spaces] : [...customSummaries, ...spaces];
+      const existingIds = new Set(baseList.map((w) => w.id));
+      const syncedInRealm = inrealmCloudSpaces.filter((w) => !existingIds.has(w.id));
+      return [...syncedInRealm, ...baseList];
     },
-    [visibleCustomSims, spaces, myScenesOnly, sessionUser],
+    [visibleCustomSims, spaces, myScenesOnly, sessionUser, inrealmCloudSpaces],
   );
   const ownsAnyLand = useMemo(
     () => Boolean(sessionUser?.id && customSims.some((s) => s.createdByUserId === sessionUser.id)),
