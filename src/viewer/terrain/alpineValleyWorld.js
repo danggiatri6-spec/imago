@@ -1500,8 +1500,8 @@ function clearWorldGroup() {
           shader.vertexShader = shader.vertexShader.replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
-            vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-            vTerrainWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`
+            vTerrainWorldPos = transformed;
+            vTerrainWorldNorm = normalize(objectNormal);`
           );
 
           shader.fragmentShader = `
@@ -3289,7 +3289,8 @@ function clearWorldGroup() {
         });
         if (birchLeafInst) deciduousLeafMeshes.push(birchLeafInst);
 
-        // 4. 山坡与岸边错落花岗岩块（劈裂花岗岩几何 + 凹凸贴图 + 冬季积雪）
+        // 4. 山坡与岸边碎石块已按需求移除
+        if (false && rockCandidates.length > 0) {
         const rockGeo = createSculptedRockGeometry(77113, 3, true);
         const rockMat = new THREE.MeshStandardMaterial({
           color: 0xf6f8fa,
@@ -3317,6 +3318,7 @@ function clearWorldGroup() {
         }
         rockInst.instanceMatrix.needsUpdate = true;
         worldGroup.add(rockInst);
+        }
 
         const totalTrees = cypressCandidates.length + pineCandidates.length + larchCandidates.length + stonePineCandidates.length + birchCandidates.length;
         
@@ -3630,9 +3632,8 @@ function initBirds() {
 
   buildTerrain();
   buildRiverRocks();
-  buildFoothillScenicBoulders();
+  // 已按需求移除山脚巨石与地面 3D 草簇，保留平地原版草地 PBR 贴图
   buildWater();
-  buildMeadowGrass();
   buildForestAndRocks();
   buildMountainMist();
   initBirds();
