@@ -1920,6 +1920,9 @@ export function ViewerRuntime({
     if (skyboxVariantRef.current) {
       return sampleSkyboxDeckHeight(x, z);
     }
+    if (isInRealmCloudSceneRef.current) {
+      return 0;
+    }
     return sampleTerrainHeight(
       heightsRef.current,
       TERRAIN_RESOLUTION,

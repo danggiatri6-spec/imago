@@ -272,6 +272,7 @@ export function SlCameraController({
   const sceneCollidersRef = useRef<DynamicCollider[]>([]);
   const stepSurfacesRef = useRef<StepSurfaceBox[]>([]);
   const walkableMeshesRef = useRef<THREE.Mesh[]>([]);
+  const prevWalkableMeshCountRef = useRef(0);
   const sceneColliderTimerRef = useRef(0);
   const [locomotionGesture, setLocomotionGesture] = useState<AvatarGesturePreset>("idle");
   const lastLocomotionRef = useRef<AvatarGesturePreset>("idle");
@@ -926,6 +927,22 @@ export function SlCameraController({
         sceneCollidersRef.current = scData.colliders;
         stepSurfacesRef.current = scData.stepSurfaces;
         walkableMeshesRef.current = collectWalkableMeshes(scene);
+        // When async cloud GLB terrain finishes loading, lift avatar onto the top surface if currently underneath it
+        if (walkableMeshesRef.current.length > prevWalkableMeshCountRef.current) {
+          const topHit = sampleWalkableMeshGround(
+            walkableMeshesRef.current,
+            posRef.current.x,
+            400,
+            posRef.current.z,
+            400,
+          );
+          if (topHit && topHit.y > posRef.current.y + 0.3 && topHit.y < 300) {
+            posRef.current.y = topHit.y;
+            jumpHeightRef.current = 0;
+            jumpVelRef.current = 0;
+          }
+        }
+        prevWalkableMeshCountRef.current = walkableMeshesRef.current.length;
       }
       isMoving = moveVec.current.lengthSq() > 0;
       if (isMoving && !moveLockRef.current && !keyboardSitRef.current) {

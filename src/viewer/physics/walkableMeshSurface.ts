@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { getOrBuildGeometryBvh, raycastMeshWithBvh } from "./meshBvhAccelerator";
 
-/** cos(51.7°) ≈ 0.62 — slopes gentler than ~52° are walkable; steeper cliffs block movement */
-export const MAX_WALKABLE_SLOPE_COS = 0.62;
-export const MAX_WALKABLE_STEP_UP = 0.68;
+/** cos(63°) ≈ 0.45 — slopes gentler than ~63° are walkable; near-vertical cliffs block movement */
+export const MAX_WALKABLE_SLOPE_COS = 0.45;
+export const MAX_WALKABLE_STEP_UP = 1.05;
 export const FOOT_RIM_PROBE_RADIUS = 0.16;
 
 const _rayOrigin = new THREE.Vector3();
