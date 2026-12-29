@@ -312,7 +312,7 @@ function AdminConsoleInner() {
         padding: "20px 16px 48px",
       }}
     >
-      <div style={{ maxWidth: 1020, margin: "0 auto" }}>
+      <div style={{ maxWidth: "none", width: "calc(100% - 24px)", margin: "0 auto" }}>
         <header
           style={{
             display: "flex",

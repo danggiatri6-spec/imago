@@ -67,7 +67,7 @@ export function UnifiedAdminPage({ defaultTab }: { defaultTab?: UnifiedAdminTab 
 
       {/* Active Portal */}
       {tab === "scene" && (
-        <section style={{ width: "calc(100% - 24px)", maxWidth: "none", margin: "12px auto", display: "grid", gap: 12 }}>
+        <section style={{ width: "calc(100% - 16px)", maxWidth: "none", margin: "8px auto", display: "grid", gap: 10 }}>
           <div style={{ ...portalCardStyle, padding: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
               <div>
