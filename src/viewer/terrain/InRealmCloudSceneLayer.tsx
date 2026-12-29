@@ -95,11 +95,16 @@ export function InRealmCloudSceneLayer({ sceneId }: { sceneId: string }) {
             const proto = await loadGlb(url);
             if (cancelled || !groupRef.current) return;
             const inst = proto.clone(true);
-            inst.userData.walkable = true;
+            const isFoliage = /(tree|palm|coconut|pine|spruce|oak|birch|maple|bush|shrub|grass|fern|foliage|leaf|leaves|plant|flower|vine|hedge|bamboo)/i.test(
+              `${m.name ?? ""} ${apath}`,
+            );
+            inst.userData.walkable = !isFoliage;
+            if (isFoliage) inst.userData.noCollision = true;
             inst.traverse((obj) => {
               const mesh = obj as THREE.Mesh;
               if (!mesh.isMesh) return;
-              mesh.userData.walkable = true;
+              mesh.userData.walkable = !isFoliage;
+              if (isFoliage) mesh.userData.noCollision = true;
               mesh.castShadow = true;
               mesh.receiveShadow = true;
               const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];

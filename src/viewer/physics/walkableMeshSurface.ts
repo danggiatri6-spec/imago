@@ -180,6 +180,21 @@ function sampleSingleRayGround(
   return best;
 }
 
+export function computeWalkableTopY(
+  meshes: readonly THREE.Mesh[],
+  fallbackTop = 400,
+): number {
+  let top = fallbackTop;
+  for (let i = 0; i < meshes.length; i++) {
+    if (computeMeshWorldBox(meshes[i], _worldBox)) {
+      if (_worldBox.max.y + 50 > top) {
+        top = _worldBox.max.y + 50;
+      }
+    }
+  }
+  return top;
+}
+
 export function sampleWalkableMeshGround(
   meshes: readonly THREE.Mesh[],
   x: number,

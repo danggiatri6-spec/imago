@@ -231,6 +231,7 @@ import { TerrainSurface } from "./terrain/TerrainSurface";
 import { ForestGladeLayer } from "./terrain/ForestGladeLayer";
 import { AlpineValleyLayer } from "./terrain/AlpineValleyLayer";
 import { InRealmCloudSceneLayer } from "./terrain/InRealmCloudSceneLayer";
+import { collectWalkableMeshes, computeWalkableTopY, sampleWalkableMeshGround } from "./physics/walkableMeshSurface";
 import { sampleAlpineValleyLocalHeight } from "./terrain/alpineValleyWorld";
 import { FOREST_GLADE_CLEAR_HALF } from "./terrain/treegen";
 import {
@@ -2865,14 +2866,15 @@ export function ViewerRuntime({
           sampleGroundHeight,
         );
       }
-      let rx = Math.max(-44, Math.min(44, hit.x));
-      let rz = Math.max(-44, Math.min(44, hit.z));
+      const maxExtent = isInRealmCloudSceneRef.current ? 480 : Math.max(45, activeTerrainSizeRef.current * 0.5 - 1);
+      let rx = Math.max(-maxExtent, Math.min(maxExtent, hit.x));
+      let rz = Math.max(-maxExtent, Math.min(maxExtent, hit.z));
       let ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
       // Refine once against the terrain height at the hit coordinates.
       const refinedPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -ry);
       if (raycaster.ray.intersectPlane(refinedPlane, hit)) {
-        rx = Math.max(-44, Math.min(44, hit.x));
-        rz = Math.max(-44, Math.min(44, hit.z));
+        rx = Math.max(-maxExtent, Math.min(maxExtent, hit.x));
+        rz = Math.max(-maxExtent, Math.min(maxExtent, hit.z));
         ry = Math.max(-0.4, sampleGroundHeight(rx, rz));
       }
       return { x: Number(rx.toFixed(2)), y: Number(ry.toFixed(2)), z: Number(rz.toFixed(2)) };
@@ -5136,7 +5138,7 @@ export function ViewerRuntime({
               }}
               primitives={manifest.primitives}
               waterLevelY={activeWaterLevelY}
-              dynamicColliders={placedObjects.filter((o) => o.walkable === false && false).map((o): DynamicCollider => ({
+              dynamicColliders={placedObjects.filter((o) => o.walkable === false).map((o): DynamicCollider => ({
                 id: o.instanceId,
                 shape: o.objectKind === "cafe-table" || o.objectKind === "sakura-tree" ? "cylinder" : "obb",
                 x: o.x,
@@ -7651,20 +7653,50 @@ export function ViewerRuntime({
             }}
             onUpdate={(patch) => {
               if (!selectedObjectId) return;
+              const target = placedObjects.find((o) => o.instanceId === selectedObjectId);
+              if (!target) return;
+              if (!showroomStore.getState().permissions.allowModifyObjects) {
+                setInteractionNotice("⛔ 无权限修改场景物体（需要修改权限）");
+                return;
+              }
+              const isUnlockingOnly = Object.keys(patch).length === 1 && patch.locked === false;
+              if (target.locked && !isUnlockingOnly) {
+                setInteractionNotice("🔒 物体已锁定，请先解锁再编辑");
+                return;
+              }
               commitPlacedObjects((prev) =>
                 prev.map((obj) => (obj.instanceId === selectedObjectId ? { ...obj, ...patch } : obj)),
               );
             }}
             onSnapToGround={() => {
               if (!selectedObjectId) return;
+              const target = placedObjects.find((o) => o.instanceId === selectedObjectId);
+              if (!target) return;
+              if (!showroomStore.getState().permissions.allowModifyObjects) {
+                setInteractionNotice("⛔ 无权限修改场景物体");
+                return;
+              }
+              if (target.locked) {
+                setInteractionNotice("🔒 物体已锁定，无法贴地对齐");
+                return;
+              }
+              let glbSurfaceY = -Infinity;
+              if (sceneRef.current) {
+                const walkableMeshes = collectWalkableMeshes(sceneRef.current);
+                if (walkableMeshes.length > 0) {
+                  const topY = computeWalkableTopY(walkableMeshes);
+                  const meshHit = sampleWalkableMeshGround(walkableMeshes, target.x, topY, target.z, topY);
+                  if (meshHit) glbSurfaceY = meshHit.y;
+                }
+              }
               commitPlacedObjects((prev) =>
                 prev.map((obj) => {
                   if (obj.instanceId !== selectedObjectId) return obj;
-                  const gy = Math.max(-0.5, sampleGroundHeight(obj.x, obj.z));
-                  return { ...obj, y: gy, elevationOffset: 0 };
+                  const gy = Math.max(-0.5, sampleGroundHeight(obj.x, obj.z), glbSurfaceY);
+                  return { ...obj, y: Number(gy.toFixed(2)), elevationOffset: 0 };
                 }),
               );
-              setInteractionNotice("已磁吸贴地对齐 (0.00 m)");
+              setInteractionNotice("已磁吸贴地对齐（含 GLB 表面）");
             }}
             onDuplicate={() => {
               const target = placedObjects.find((o) => o.instanceId === selectedObjectId);
@@ -7674,10 +7706,11 @@ export function ViewerRuntime({
                 setInteractionNotice("⛔ 此物体不可复制：需要创建/修改权限或开放「任何人可复制」");
                 return;
               }
+              const maxExtent = isInRealmCloudSceneRef.current ? 480 : Math.max(45, activeTerrainSizeRef.current * 0.5 - 1);
               const copy: PlacedWorldObject = {
                 ...target,
                 instanceId: `obj-${Date.now().toString(36)}`,
-                x: Math.min(44, target.x + 1.8),
+                x: Math.min(maxExtent, target.x + 1.8),
                 inventoryItems: target.inventoryItems ? getCopyableObjectInventoryItems(target.inventoryItems) : undefined,
               };
               commitPlacedObjects((prev) => [...prev, copy]);
@@ -7687,6 +7720,16 @@ export function ViewerRuntime({
             }}
             onDelete={() => {
               if (!selectedObjectId) return;
+              const target = placedObjects.find((o) => o.instanceId === selectedObjectId);
+              if (!target) return;
+              if (!showroomStore.getState().permissions.allowModifyObjects) {
+                setInteractionNotice("⛔ 无权限删除场景物体");
+                return;
+              }
+              if (target.locked) {
+                setInteractionNotice("🔒 物体已锁定，请先解锁再删除");
+                return;
+              }
               commitPlacedObjects((prev) => prev.filter((o) => o.instanceId !== selectedObjectId));
               setSelectedObjectId(null);
               setMultiSelectedIds([]);

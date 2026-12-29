@@ -209,8 +209,8 @@ export function resolveTerrainStep(
   current: SceneVector3,
   proposedXZ: { x: number; z: number },
   sampleGroundHeight: (x: number, z: number) => number,
-  maxSlopeDeg = 58,
-  maxStepHeight = 0.56,
+  maxSlopeDeg = 63,
+  maxStepHeight = 1.05,
 ): TerrainStepResult {
   const curY = sampleGroundHeight(current.x, current.z);
   const nextY = sampleGroundHeight(proposedXZ.x, proposedXZ.z);

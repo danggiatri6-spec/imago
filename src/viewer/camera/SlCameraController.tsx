@@ -31,7 +31,7 @@ import {
   resolveTerrainStep,
 } from "../physics/bounds";
 import { extractSceneCollisionData, sampleWalkableStepHeight, type StepSurfaceBox } from "../physics/sceneColliders";
-import { collectWalkableMeshes, resolveWalkableMeshWallSlide, sampleWalkableMeshGround } from "../physics/walkableMeshSurface";
+import { collectWalkableMeshes, computeWalkableTopY, resolveWalkableMeshWallSlide, sampleWalkableMeshGround } from "../physics/walkableMeshSurface";
 import { showroomStore } from "../store/useShowroomStore";
 import {
   clampFlyAltitude,
@@ -321,11 +321,13 @@ export function SlCameraController({
     if (walkableMeshesRef.current.length === 0) {
       walkableMeshesRef.current = collectWalkableMeshes(scene);
     }
+    const tpTopY = computeWalkableTopY(walkableMeshesRef.current);
     const meshHit = sampleWalkableMeshGround(
       walkableMeshesRef.current,
       teleportRequest.x,
-      400,
+      tpTopY,
       teleportRequest.z,
+      tpTopY,
     );
     const nextY = meshHit ? Math.max(terrainY, meshHit.y) : terrainY;
     posRef.current.set(teleportRequest.x, nextY, teleportRequest.z);
@@ -527,9 +529,7 @@ export function SlCameraController({
       }
 
       if (action === "interact") {
-        if (mode === "flycam") {
-          inputRef.current.flyDown = true;
-        } else if (nearestRef.current) {
+        if (mode !== "flycam" && nearestRef.current) {
           onInteractRef.current?.(nearestRef.current);
         }
         return;
@@ -551,7 +551,6 @@ export function SlCameraController({
       const action = mapKeyCodeToAction(event.code);
       if (!action) return;
       if (action === "interact") {
-        inputRef.current.flyDown = false;
         return;
       }
       if (action === "forward") {
@@ -613,7 +612,8 @@ export function SlCameraController({
       const z = hit.point.z;
       const terrainY = sampleGroundHeight ? Math.max(-0.55, sampleGroundHeight(x, z)) : 0;
       if (walkableMeshesRef.current.length === 0) walkableMeshesRef.current = collectWalkableMeshes(scene);
-      const meshHit = sampleWalkableMeshGround(walkableMeshesRef.current, x, 400, z);
+      const dblTopY = computeWalkableTopY(walkableMeshesRef.current);
+      const meshHit = sampleWalkableMeshGround(walkableMeshesRef.current, x, dblTopY, z, dblTopY);
       const y = meshHit ? Math.max(terrainY, meshHit.y) : terrainY;
       posRef.current.set(x, y, z);
       jumpHeightRef.current = 0;
@@ -929,14 +929,15 @@ export function SlCameraController({
         walkableMeshesRef.current = collectWalkableMeshes(scene);
         // When async cloud GLB terrain finishes loading, lift avatar onto the top surface if currently underneath it
         if (walkableMeshesRef.current.length > prevWalkableMeshCountRef.current) {
+          const snapTopY = computeWalkableTopY(walkableMeshesRef.current, 120);
           const topHit = sampleWalkableMeshGround(
             walkableMeshesRef.current,
             posRef.current.x,
-            120,
+            snapTopY,
             posRef.current.z,
-            120,
+            snapTopY,
           );
-          if (topHit && topHit.y > posRef.current.y + 0.3 && topHit.y < 300) {
+          if (topHit && topHit.y > posRef.current.y + 0.3) {
             posRef.current.y = topHit.y;
             jumpHeightRef.current = 0;
             jumpVelRef.current = 0;
@@ -1047,7 +1048,12 @@ export function SlCameraController({
       const wMod = computeWaterMovementModifier(steppedGroundY, waterLevelY);
       const targetY = wMod.floatingY !== null ? wMod.floatingY : Math.max(-0.55, steppedGroundY);
 
-      if (isAirborne) {
+      if (desktopFlyingRef.current || Boolean(mobileInputRef?.current.flying)) {
+        // Preserve constant world flight altitude when flying over hills/buildings (never yank up/down by terrain below)
+        const clampedGround = Math.min(worldFootY, targetY);
+        posRef.current.y = clampedGround;
+        jumpHeightRef.current = Math.max(0, worldFootY - clampedGround);
+      } else if (isAirborne) {
         if (targetY > posRef.current.y + 0.02 && worldFootY >= targetY - 0.14 && jumpVelRef.current <= 0) {
           const remainingHeight = Math.max(0, worldFootY - targetY);
           posRef.current.y = targetY;
@@ -1152,11 +1158,31 @@ export function SlCameraController({
           jumpVelRef.current = 0;
           forwardLeapVelRef.current = 0;
         } else if (forwardLeapVelRef.current > 0.05) {
-          // Apply forward horizontal leap momentum while airborne
-          const fwdX = Math.sin(yawRef.current);
-          const fwdZ = Math.cos(yawRef.current);
-          posRef.current.x += fwdX * forwardLeapVelRef.current * dt;
-          posRef.current.z += fwdZ * forwardLeapVelRef.current * dt;
+          // Apply forward horizontal leap momentum while airborne (-sin/-cos matches forwardVec) with collision
+          const fwdX = -Math.sin(yawRef.current);
+          const fwdZ = -Math.cos(yawRef.current);
+          const leapNextX = posRef.current.x + fwdX * forwardLeapVelRef.current * dt;
+          const leapNextZ = posRef.current.z + fwdZ * forwardLeapVelRef.current * dt;
+          const leapColliders =
+            dynamicColliders.length > 0
+              ? [...dynamicColliders, ...sceneCollidersRef.current]
+              : sceneCollidersRef.current;
+          const leapBox = resolvePlayerMovement(
+            { x: posRef.current.x, y: 0, z: posRef.current.z },
+            { x: leapNextX, y: 0, z: leapNextZ },
+            primitives,
+            bounds,
+            leapColliders,
+            0.26,
+          );
+          const leapResolved = resolveWalkableMeshWallSlide(
+            walkableMeshesRef.current,
+            { x: posRef.current.x, y: posRef.current.y + jumpHeightRef.current, z: posRef.current.z },
+            leapBox,
+            0.3,
+          );
+          posRef.current.x = leapResolved.x;
+          posRef.current.z = leapResolved.z;
         }
       }
     }
