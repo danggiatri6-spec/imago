@@ -932,9 +932,9 @@ export function SlCameraController({
           const topHit = sampleWalkableMeshGround(
             walkableMeshesRef.current,
             posRef.current.x,
-            400,
+            120,
             posRef.current.z,
-            400,
+            120,
           );
           if (topHit && topHit.y > posRef.current.y + 0.3 && topHit.y < 300) {
             posRef.current.y = topHit.y;
@@ -944,10 +944,19 @@ export function SlCameraController({
         }
         prevWalkableMeshCountRef.current = walkableMeshesRef.current.length;
       }
+      const isFlyingNow = desktopFlyingRef.current || Boolean(mobileInputRef?.current.flying);
       isMoving = moveVec.current.lengthSq() > 0;
       if (isMoving && !moveLockRef.current && !keyboardSitRef.current) {
         moveVec.current.normalize();
         const isSprinting = input.sprint || forwardDoubleTapRef.current.isSprinting() || Boolean(mobileInputRef?.current.sprint) || autoSprint;
+        if (isFlyingNow) {
+          // Free 3D flight: bypass ground wall-slide & terrain-step so flying is never blocked by terrain below
+          const flySpeed = WALK_SPEED * (isSprinting ? SPRINT_MULTIPLIER * 1.6 : 2.0) * (mobileInputRef?.current.speedScale ?? 1);
+          const nextX = posRef.current.x + moveVec.current.x * flySpeed * dt;
+          const nextZ = posRef.current.z + moveVec.current.z * flySpeed * dt;
+          posRef.current.x = Math.max(-500, Math.min(500, nextX));
+          posRef.current.z = Math.max(-500, Math.min(500, nextZ));
+        } else {
         const rawCurGroundY = sampleGroundHeight ? sampleGroundHeight(posRef.current.x, posRef.current.z) : 0;
         const baseCurGroundY = sampleWalkableStepHeight(
           posRef.current.x,
@@ -1010,6 +1019,7 @@ export function SlCameraController({
         } else {
           posRef.current.x = resolved.x;
           posRef.current.z = resolved.z;
+        }
         }
       }
     }

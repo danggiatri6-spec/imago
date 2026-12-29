@@ -162,7 +162,7 @@ function sampleSingleRayGround(
   _rayOrigin.set(x, startY, z);
   _downRaycaster.set(_rayOrigin, _rayDown);
   _downRaycaster.near = 0.01;
-  _downRaycaster.far = 128;
+  _downRaycaster.far = Math.max(128, startY + 128);
 
   let best: WalkableGroundHit | null = null;
   for (let i = 0; i < candidates.length; i++) {
