@@ -232,6 +232,13 @@ import { ForestGladeLayer } from "./terrain/ForestGladeLayer";
 import { AlpineValleyLayer } from "./terrain/AlpineValleyLayer";
 import { InRealmCloudSceneLayer } from "./terrain/InRealmCloudSceneLayer";
 import { collectWalkableMeshes, computeWalkableTopY, sampleWalkableMeshGround } from "./physics/walkableMeshSurface";
+import {
+  listParcelDecorInstances,
+  rezInRealmItem,
+  updateParcelDecorInstance,
+  copyParcelDecorInstance,
+  removeParcelDecorInstance,
+} from "../services/inrealmDecorApi";
 import { sampleAlpineValleyLocalHeight } from "./terrain/alpineValleyWorld";
 import { FOREST_GLADE_CLEAR_HALF } from "./terrain/treegen";
 import {
@@ -1170,6 +1177,59 @@ export function ViewerRuntime({
     }
     return [];
   });
+  // Hydrate cross-device persisted decor instances from backend /api/v1/inrealm/parcels/{worldId}/instances
+  useEffect(() => {
+    if (!worldId) return;
+    let cancelled = false;
+    void listParcelDecorInstances(worldId)
+      .then((instances) => {
+        if (cancelled || !Array.isArray(instances) || instances.length === 0) return;
+        setPlacedObjects((prev) => {
+          const existingCloudIds = new Set(prev.map((o) => o.cloudInstanceId).filter(Boolean));
+          const additions: PlacedWorldObject[] = [];
+          for (const inst of instances) {
+            if (!inst.id || existingCloudIds.has(inst.id) || !inst.assetUrl) continue;
+            const [px, py, pz] = inst.position ?? [0, 0, 0];
+            const [qx, qy, qz, qw] = inst.rotation ?? [0, 0, 0, 1];
+            const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(qx, qy, qz, qw), "YXZ");
+            const [sx, sy, sz] = inst.scale ?? [1, 1, 1];
+            const baseObj = createPlacedGlbObject(
+              {
+                id: inst.ownedItemId || inst.assetId || inst.id,
+                name: inst.itemName || "Decor",
+                fileName: `${inst.itemName || "decor"}.glb`,
+                url: inst.assetUrl,
+                sizeBytes: 0,
+                isBlobUrl: false,
+                importedAtIso: inst.createdAt || new Date().toISOString(),
+              },
+              { x: px, y: py, z: pz },
+            );
+            additions.push({
+              ...baseObj,
+              instanceId: `cloud-${inst.id}`,
+              cloudInstanceId: inst.id,
+              ownedItemId: inst.ownedItemId,
+              ownerId: inst.ownerUserId,
+              rotationX: e.x,
+              rotationY: e.y,
+              rotationZ: e.z,
+              scale: sx,
+              scaleX: sx,
+              scaleY: sy,
+              scaleZ: sz,
+            });
+          }
+          return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+      })
+      .catch(() => {
+        // Offline or unauthenticated guest: keep local state cleanly
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [worldId]);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const [panoramaZoomRequest, setPanoramaZoomRequest] = useState<{ factor: number; resetPos?: { x: number; y: number; z: number }; nonce: number } | null>(null);
@@ -2957,13 +3017,34 @@ export function ViewerRuntime({
           { x: rx, y: ry, z: rz },
         ),
         ownerId: effectiveUserId,
+        ownedItemId: item.id,
       };
       setPlacedObjects((prev) => [...prev, placed]);
       setSelectedObjectId(placed.instanceId);
       setInteractionNotice(`🪄 已在 (${rx}, ${rz}) 摆放云端物品「${item.name}」· 可直接拖拽或调节缩放旋转`);
+      void rezInRealmItem(worldId, {
+        ownedItemId: item.id,
+        regionName: title,
+        position: [rx, ry, rz],
+        rotation: [0, 0, 0, 1],
+        scale: [1, 1, 1],
+      })
+        .then((created) => {
+          if (!created?.id) return;
+          setPlacedObjects((prev) =>
+            prev.map((o) =>
+              o.instanceId === placed.instanceId
+                ? { ...o, cloudInstanceId: created.id, ownedItemId: created.ownedItemId }
+                : o,
+            ),
+          );
+        })
+        .catch(() => {
+          // Offline / unauthenticated guest mode: keep local placement cleanly
+        });
       return true;
     },
-    [sampleGroundHeight, getCameraForwardYaw, effectiveUserId],
+    [sampleGroundHeight, getCameraForwardYaw, effectiveUserId, worldId, title],
   );
 
   const handlePlaceImportedGlb = useCallback(
@@ -7664,9 +7745,21 @@ export function ViewerRuntime({
                 setInteractionNotice("🔒 物体已锁定，请先解锁再编辑");
                 return;
               }
+              const nextObj = { ...target, ...patch };
               commitPlacedObjects((prev) =>
-                prev.map((obj) => (obj.instanceId === selectedObjectId ? { ...obj, ...patch } : obj)),
+                prev.map((obj) => (obj.instanceId === selectedObjectId ? nextObj : obj)),
               );
+              if (target.cloudInstanceId) {
+                const q = new THREE.Quaternion().setFromEuler(
+                  new THREE.Euler(nextObj.rotationX ?? 0, nextObj.rotationY ?? 0, nextObj.rotationZ ?? 0, "YXZ"),
+                );
+                const baseS = nextObj.scale ?? 1;
+                void updateParcelDecorInstance(worldId, target.cloudInstanceId, {
+                  position: [nextObj.x, nextObj.y + (nextObj.elevationOffset ?? 0), nextObj.z],
+                  rotation: [q.x, q.y, q.z, q.w],
+                  scale: [nextObj.scaleX ?? baseS, nextObj.scaleY ?? baseS, nextObj.scaleZ ?? baseS],
+                }).catch(() => {});
+              }
             }}
             onSnapToGround={() => {
               if (!selectedObjectId) return;
@@ -7689,13 +7782,18 @@ export function ViewerRuntime({
                   if (meshHit) glbSurfaceY = meshHit.y;
                 }
               }
+              const snappedY = Number(Math.max(-0.5, sampleGroundHeight(target.x, target.z), glbSurfaceY).toFixed(2));
               commitPlacedObjects((prev) =>
                 prev.map((obj) => {
                   if (obj.instanceId !== selectedObjectId) return obj;
-                  const gy = Math.max(-0.5, sampleGroundHeight(obj.x, obj.z), glbSurfaceY);
-                  return { ...obj, y: Number(gy.toFixed(2)), elevationOffset: 0 };
+                  return { ...obj, y: snappedY, elevationOffset: 0 };
                 }),
               );
+              if (target.cloudInstanceId) {
+                void updateParcelDecorInstance(worldId, target.cloudInstanceId, {
+                  position: [target.x, snappedY, target.z],
+                }).catch(() => {});
+              }
               setInteractionNotice("已磁吸贴地对齐（含 GLB 表面）");
             }}
             onDuplicate={() => {
@@ -7710,6 +7808,7 @@ export function ViewerRuntime({
               const copy: PlacedWorldObject = {
                 ...target,
                 instanceId: `obj-${Date.now().toString(36)}`,
+                cloudInstanceId: undefined,
                 x: Math.min(maxExtent, target.x + 1.8),
                 inventoryItems: target.inventoryItems ? getCopyableObjectInventoryItems(target.inventoryItems) : undefined,
               };
@@ -7717,6 +7816,16 @@ export function ViewerRuntime({
               setSelectedObjectId(copy.instanceId);
               setMultiSelectedIds([copy.instanceId]);
               setInteractionNotice(`已复制物体: ${copy.name}`);
+              if (target.cloudInstanceId) {
+                void copyParcelDecorInstance(worldId, target.cloudInstanceId, [copy.x - target.x, 0, 0])
+                  .then((created) => {
+                    if (!created?.id) return;
+                    setPlacedObjects((prev) =>
+                      prev.map((o) => (o.instanceId === copy.instanceId ? { ...o, cloudInstanceId: created.id } : o)),
+                    );
+                  })
+                  .catch(() => {});
+              }
             }}
             onDelete={() => {
               if (!selectedObjectId) return;
@@ -7736,6 +7845,9 @@ export function ViewerRuntime({
               setTopDownBuildActive(false);
               setIsLiftingObject(false);
               setInteractionNotice("已收回删除选中物体");
+              if (target.cloudInstanceId) {
+                void removeParcelDecorInstance(worldId, target.cloudInstanceId).catch(() => {});
+              }
             }}
             selectedLinkpartName={selectedLinkpartName}
             onSelectLinkpart={setSelectedLinkpartName}

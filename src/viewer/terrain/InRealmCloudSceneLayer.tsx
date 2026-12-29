@@ -95,7 +95,7 @@ export function InRealmCloudSceneLayer({ sceneId }: { sceneId: string }) {
             const proto = await loadGlb(url);
             if (cancelled || !groupRef.current) return;
             const inst = proto.clone(true);
-            const isFoliage = /(tree|palm|coconut|pine|spruce|oak|birch|maple|bush|shrub|grass|fern|foliage|leaf|leaves|plant|flower|vine|hedge|bamboo)/i.test(
+            const isFoliage = /(tree|palm|coconut|pine|spruce|larch|cedar|fir|willow|cypress|redwood|sequoia|acacia|oak|birch|maple|sakura|cherry|blossom|canopy|bush|shrub|grass|fern|foliage|leaf|leaves|plant|flower|vine|hedge|bamboo)/i.test(
               `${m.name ?? ""} ${apath}`,
             );
             inst.userData.walkable = !isFoliage;

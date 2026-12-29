@@ -170,6 +170,8 @@ export interface PlacedWorldObject {
   hiddenSubMeshes?: string[];
   subMeshTransforms?: Record<string, GlbSubMeshTransform>;
   ownerId?: string;
+  cloudInstanceId?: string;
+  ownedItemId?: string;
   slPrimShape?: SlPrimShape;
   slPrimParams?: SlPrimParams;
   slMeshData?: SlMeshGeometryData;
