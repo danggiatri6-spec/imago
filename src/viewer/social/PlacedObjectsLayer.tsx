@@ -1215,22 +1215,31 @@ export function PlacedObjectsLayer({
       return;
     }
 
-    // Require long-press (420ms) on an unselected object before opening its edit menu
+    // Desktop mouse or SL Object Edit Mode: instant left-click selection (no 420ms mobile long-press gate)
+    const isTouchPointer = event.nativeEvent.pointerType === "touch";
     if (selectedObjectId !== item.instanceId) {
-      if (longPressRef.current) {
-        window.clearTimeout(longPressRef.current.timer);
+      const hitMesh = event.object as THREE.Object3D | undefined;
+      const rawPartName = hitMesh?.name && !hitMesh.name.startsWith("Placed_") ? hitMesh.name : undefined;
+      if (!isTouchPointer || interactionMode === "sl") {
+        onSelectObject(item.instanceId, rawPartName);
+        if (interactionMode === "sl" && !topDownBuildActive) {
+          return;
+        }
+      } else {
+        // Mobile touch browse mode: require long-press (420ms) before opening edit menu
+        if (longPressRef.current) {
+          window.clearTimeout(longPressRef.current.timer);
+        }
+        const startX = event.clientX;
+        const startY = event.clientY;
+        const timer = window.setTimeout(() => {
+          longPressRef.current = null;
+          navigator.vibrate?.(20);
+          onSelectObject(item.instanceId, rawPartName);
+        }, 420);
+        longPressRef.current = { id: item.instanceId, startX, startY, timer };
+        return;
       }
-      const startX = event.clientX;
-      const startY = event.clientY;
-      const timer = window.setTimeout(() => {
-        longPressRef.current = null;
-        navigator.vibrate?.(20);
-        const hitMesh = event.object as THREE.Object3D | undefined;
-    const rawPartName = hitMesh?.name && !hitMesh.name.startsWith("Placed_") ? hitMesh.name : undefined;
-    onSelectObject(item.instanceId, rawPartName);
-      }, 420);
-      longPressRef.current = { id: item.instanceId, startX, startY, timer };
-      return;
     }
 
     onSelectObject(item.instanceId, selectedLinkpartName ?? undefined);

@@ -1054,7 +1054,9 @@ export function applySlBentoPoseFrame(
         const bone = rig.bones[id];
         const rest = rig.restQuats[id];
         if (!bone || !rest) continue;
-        _targetQuat.copy(rest).multiply(slRotationToThree(q));
+        // Z-up Collada skeletons (RuthAndRoth/Max) already have bones in SL Z-up local space;
+        // only Y-up builtin rigs need slRotationToThree() basis conversion.
+        _targetQuat.copy(rest).multiply(isZUpCollada ? q : slRotationToThree(q));
         if (id === "head" && faceW > 0.001 && liveFace) {
           _poseEuler.set(0, liveFace.headPitch * faceW, liveFace.headYaw * faceW, "ZXY");
           _deltaQuat.setFromEuler(_poseEuler);

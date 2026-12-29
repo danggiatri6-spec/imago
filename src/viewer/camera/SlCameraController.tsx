@@ -234,6 +234,7 @@ export function SlCameraController({
   const pressedForwardCodesRef = useRef<Set<string>>(new Set());
   const forwardDoubleTapRef = useRef(createForwardDoubleTapTracker(340));
   const yawRef = useRef(0);
+  const visualYawRef = useRef(0);
   const lookPitchRef = useRef(0);
   const mouselookFovRef = useRef(50);
   const flycamFovRef = useRef(50);
@@ -330,6 +331,7 @@ export function SlCameraController({
     avatarPosRef.current.copy(posRef.current);
     if (typeof teleportRequest.yaw === "number") {
       yawRef.current = teleportRequest.yaw;
+      visualYawRef.current = teleportRequest.yaw;
     }
     if (avatarGroupRef.current) {
       avatarGroupRef.current.position.copy(posRef.current);
@@ -1141,7 +1143,16 @@ export function SlCameraController({
         posRef.current.z,
       );
       avatarGroupRef.current.rotation.order = "YXZ";
-      avatarGroupRef.current.rotation.y = yawRef.current;
+      if (moveVec.current.lengthSq() > 1e-4) {
+        const targetVisualYaw = Math.atan2(-moveVec.current.x, -moveVec.current.z);
+        let diff = targetVisualYaw - visualYawRef.current;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        visualYawRef.current += diff * Math.min(1, dt * 12);
+      } else if (cameraMode === "mouselook") {
+        visualYawRef.current = yawRef.current;
+      }
+      avatarGroupRef.current.rotation.y = visualYawRef.current;
       avatarGroupRef.current.rotation.x = isAvatarFlying
         ? (isMoving ? -1.28 : -0.18)
         : isSitting
