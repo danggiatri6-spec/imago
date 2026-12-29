@@ -67,8 +67,8 @@ export function UnifiedAdminPage({ defaultTab }: { defaultTab?: UnifiedAdminTab 
 
       {/* Active Portal */}
       {tab === "scene" && (
-        <section style={{ maxWidth: 1120, width: "calc(100% - 32px)", margin: "20px auto", display: "grid", gap: 14 }}>
-          <div style={portalCardStyle}>
+        <section style={{ width: "calc(100% - 24px)", maxWidth: "none", margin: "12px auto", display: "grid", gap: 12 }}>
+          <div style={{ ...portalCardStyle, padding: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
               <div>
                 <h2 style={{ fontSize: 18, margin: 0, color: "#f8fafc" }}>SL Scene 场景管理控制台</h2>
@@ -96,18 +96,18 @@ export function UnifiedAdminPage({ defaultTab }: { defaultTab?: UnifiedAdminTab 
             </div>
             <div
               style={{
-                marginTop: 14,
+                marginTop: 12,
                 borderRadius: 12,
                 overflow: "hidden",
                 border: "1px solid rgba(255,255,255,0.12)",
                 background: "#0b1020",
-                minHeight: "72vh",
+                minHeight: "calc(100vh - 185px)",
               }}
             >
               <iframe
                 title="InRealm2 Scene Owner Console"
                 src={SCENE_ADMIN_URL}
-                style={{ width: "100%", height: "72vh", border: "none", display: "block" }}
+                style={{ width: "100%", height: "calc(100vh - 185px)", minHeight: 720, border: "none", display: "block" }}
               />
             </div>
           </div>

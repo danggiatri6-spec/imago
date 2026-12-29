@@ -764,7 +764,9 @@ export default function App() {
     if (initialRouteResolvedRef.current) return;
     const urlRegion =
       typeof window !== "undefined"
-        ? (new URLSearchParams(window.location.search).get("region") ?? "").trim().toLowerCase()
+        ? ((new URLSearchParams(window.location.search).get("region") ??
+            new URLSearchParams(window.location.search).get("world") ??
+            "").trim().toLowerCase())
         : "";
     const targetSlug = readSpaceSlugFromLocation() || urlRegion;
     if (!targetSlug) {
