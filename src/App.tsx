@@ -739,8 +739,8 @@ export default function App() {
     setEnteredPreview(false);
     setSelectedSpace(null);
     setPreviewExpanded(false);
-    if (typeof window !== "undefined" && window.location.pathname !== "/") {
-      window.history.pushState({}, "", "/");
+    if (typeof window !== "undefined" && window.location.pathname !== "/imago") {
+      window.history.pushState({}, "", "/imago");
     }
   }, []);
 
@@ -810,9 +810,9 @@ export default function App() {
       }
       document.title = `${selectedSpace.title} — InRealm`;
     } else {
-      document.title = "InRealm — 3D Virtual World & Showroom Viewer";
-      if (window.location.pathname !== "/" && initialRouteResolvedRef.current) {
-        window.history.replaceState({}, "", "/");
+      document.title = "InRealm Imago — 3D Virtual World & Showroom Viewer";
+      if (window.location.pathname !== "/imago" && initialRouteResolvedRef.current) {
+        window.history.replaceState({}, "", "/imago");
       }
     }
   }, [selectedSpace]);

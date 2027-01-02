@@ -32,8 +32,8 @@ export function UnifiedAdminPage({ defaultTab }: { defaultTab?: UnifiedAdminTab 
       {/* Unified Top Bar with 3 Entrances */}
       <header style={headerStyle}>
         <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-          <a href="/" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 13 }}>
-            ← InRealm
+          <a href="/imago" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 13 }}>
+            ← Imago
           </a>
           <strong style={{ fontSize: 16, letterSpacing: "-0.01em" }}>
             InRealm 总管理控制台

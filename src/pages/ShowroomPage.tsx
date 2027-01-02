@@ -1695,7 +1695,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               进入 Creator Studio 上传 / 管理商品 →
             </a>
             <a
-              href="/"
+              href="/imago"
               style={{
                 padding: "10px 16px",
                 borderRadius: 12,
@@ -1777,7 +1777,7 @@ export function ShowroomPage({ creatorMode = false, creatorAccount }: ShowroomPa
               backdropFilter: "blur(8px)",
             }}
           >
-            <a href="/" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 12 }}>
+            <a href="/imago" style={{ color: "#94a3b8", textDecoration: "none", fontSize: 12 }}>
               ← Imago
             </a>
             {creatorMode ? (
