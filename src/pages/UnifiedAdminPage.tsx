@@ -67,50 +67,12 @@ export function UnifiedAdminPage({ defaultTab }: { defaultTab?: UnifiedAdminTab 
 
       {/* Active Portal */}
       {tab === "scene" && (
-        <section style={{ width: "calc(100% - 16px)", maxWidth: "none", margin: "8px auto", display: "grid", gap: 10 }}>
-          <div style={{ ...portalCardStyle, padding: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <h2 style={{ fontSize: 18, margin: 0, color: "#f8fafc" }}>SL Scene 场景管理控制台</h2>
-                <p style={{ fontSize: 12, color: "#94a3b8", margin: "4px 0 0" }}>
-                  管理 Second Life 场景、Region 绑定、粉色 ATM 用户与余额（独立后端 <code>inrealm2-api</code>）。
-                </p>
-              </div>
-              <a
-                href={SCENE_ADMIN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  padding: "9px 16px",
-                  borderRadius: 10,
-                  background: "#ec4899",
-                  color: "#fff",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  textDecoration: "none",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                新窗口打开 Scene 管理台 ↗
-              </a>
-            </div>
-            <div
-              style={{
-                marginTop: 12,
-                borderRadius: 12,
-                overflow: "hidden",
-                border: "1px solid rgba(255,255,255,0.12)",
-                background: "#0b1020",
-                minHeight: "calc(100vh - 185px)",
-              }}
-            >
-              <iframe
-                title="InRealm2 Scene Owner Console"
-                src={SCENE_ADMIN_URL}
-                style={{ width: "100%", height: "calc(100vh - 185px)", minHeight: 720, border: "none", display: "block" }}
-              />
-            </div>
-          </div>
+        <section style={{ width: "100%", margin: 0, padding: 0 }}>
+          <iframe
+            title="InRealm2 Scene Owner Console"
+            src={SCENE_ADMIN_URL}
+            style={{ width: "100%", height: "calc(100vh - 68px)", minHeight: 720, border: "none", display: "block", background: "#0b1020" }}
+          />
         </section>
       )}
 
@@ -181,11 +143,4 @@ const headerStyle: CSSProperties = {
   borderBottom: "1px solid rgba(255,255,255,0.10)",
   background: "rgba(10,14,24,0.92)",
   backdropFilter: "blur(10px)",
-};
-
-const portalCardStyle: CSSProperties = {
-  padding: 20,
-  borderRadius: 16,
-  background: "rgba(19,22,41,0.92)",
-  border: "1px solid rgba(236,72,153,0.3)",
 };

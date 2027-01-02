@@ -309,10 +309,10 @@ function AdminConsoleInner() {
         background: "#f7f8fa",
         color: "#0f172a",
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-        padding: "20px 16px 48px",
+        padding: "12px 16px 36px",
       }}
     >
-      <div style={{ maxWidth: "none", width: "calc(100% - 24px)", margin: "0 auto" }}>
+      <div style={{ maxWidth: "none", width: "100%", margin: 0 }}>
         <header
           style={{
             display: "flex",

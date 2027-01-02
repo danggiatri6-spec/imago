@@ -197,7 +197,7 @@ export function ShowroomAdminPage({ embedded = false }: { embedded?: boolean } =
         </header>
       )}
 
-      <main style={{ maxWidth: "none", width: "calc(100% - 24px)", margin: "16px auto", display: "grid", gap: 20 }}>
+      <main style={{ maxWidth: "none", width: "100%", padding: "12px 16px", boxSizing: "border-box", display: "grid", gap: 20 }}>
         {!user ? (
           <section style={{ ...cardStyle, maxWidth: 460, margin: "20px auto", width: "100%" }}>
             <h1 style={{ fontSize: 20, margin: 0 }}>管理员登录</h1>
